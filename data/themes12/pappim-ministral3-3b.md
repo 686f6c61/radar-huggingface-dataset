@@ -2,114 +2,106 @@
 
 ## Resumen
 
-Pappim-Ministral3-3B es un modelo de visión-lenguaje de 3B parámetros especializado en el reconocimiento óptico de caracteres (OCR) de líneas de texto impreso en escritura Tai Tham (también llamada Lanna o Kam Mueang), utilizada en libros del norte de Tailandia impresos con tipos móviles de plomo entre 1896 y 1964. Lo desarrolla el usuario themes12 y se construye mediante un ajuste fino completo (LoRA all-linear sobre ViT, patch merger y decodificador) del modelo base mistralai/Ministral-3-3B-Instruct-2512-BF16. El resultado se fusiona en pesos bfloat16 independientes.
+Pappim-Ministral3-3B (ᨻᩢ᩠ᨷᨻᩥᨾᩛ᩺ / พับพิมพ์) es un modelo vision-lenguaje de 3B parametros especializado en OCR de linea sobre libros impresos historicos en escritura Tai Tham (Lanna, rango Unicode U+1A20-U+1AAF), publicados entre 1896 y 1964 en el norte de Tailandia. Lo desarrolla el autor independiente themes12 y parte del modelo base mistralai/Ministral-3-3B-Instruct-2512-BF16, sobre el que se aplica un fine-tuning LoRA de pila completa (vision ViT, patch merger y decoder de lenguaje) fusionado en pesos bfloat16 autonomos.
 
-El modelo resuelve un problema muy concreto: la digitalización fiable de documentos históricos en una escritura compleja con más de 1000 años de antigüedad, cuyas reglas de composición (consonante, marca medial, vocal, tono, final) son difíciles de modelar con OCR convencional. Para ello emplea una salida de doble cabeza en una sola pasada: una transcripción diplomática (1:1 con el glifo impreso, que actúa como cadena de pensamiento visual) y una normalización canónica en Unicode moderno con gramática C-M-V-T-F y NFC.
+El modelo resuelve un problema muy concreto: la transcripcion fiel de tipografia movil historica en escritura Lanna, un dominio con escasisima cobertura en los modelos multimodales generalistas. Su salida es de doble cabeza en una sola pasada: una transcripcion diplomatica 1:1 de los glifos impresos (que actua como cadena de pensamiento visual) y una normalizacion canonica a Unicode Tai Tham moderno con la gramatica C-M-V-T-F y NFC, que alcanza un 100 % de validez gramatical segun la model card.
 
-Es relevante ahora porque demuestra que un modelo de 3B parámetros, ejecutable en una GPU de consumo con unos 8 GB de VRAM en bfloat16, puede alcanzar un 94,26 % de precisión de carácter en la tarea, compitiendo con alternativas de 4B, 27B y 2B del mismo autor. La licencia Apache 2.0 y la inclusión del adaptador LoRA en bruto facilitan su reutilización e inspección.
+Es relevante ahora porque forma parte de la familia Pappim (junto a variantes de 2B, 4B y 27B) y porque demuestra que un modelo de 3B, con el fine-tuning adecuado, compite en un nicho especializado con modelos mucho mayores. En el benchmark Pappim-Bench Extended obtiene un 94,26 % de exactitud diplomatica por caracter y un 5,74 % de CER estricto, con licencia Apache 2.0 y pesos en safetensors.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer puro visión-lenguaje (ViT Pixtral + decodificador Ministral-3) |
-| Parámetros totales | 3.849.090.048 (≈3,85B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer puro vision-lenguaje: ViT Pixtral + decoder Ministral-3 |
+| Parametros totales | 3B (heredados del modelo base Ministral-3-3B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en bfloat16; el adaptador LoRA permite otras) |
-| Idiomas soportados | nod (tai del norte), th (tailandés), pi (pali), en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | nod (tai septentrional), th (tailandes), pi (pali), en (ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bfloat16) + adaptador PEFT LoRA en `lora_adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ministral-3-3B-Instruct-2512-BF16, una arquitectura transformer multimodal que combina un codificador visual tipo Pixtral ViT con un decodificador de lenguaje Ministral-3. Sobre esta base se aplica un ajuste fino con LoRA `all-linear` que cubre el ViT, el patch merger y el decodificador de lenguaje; posteriormente los adaptadores se fusionan en pesos bfloat16 autónomos. El `preprocessor_config.json` incluye una resolución visual precalibrada para la tarea de OCR de líneas.
+El modelo es un transformer puro de arquitectura vision-lenguaje. La torre visual es un ViT estilo Pixtral y el decoder de lenguaje procede de Ministral-3-3B-Instruct-2512-BF16. El fine-tuning se realizo con LoRA `all-linear` de pila completa sobre las tres partes (ViT, patch merger y decoder), y posteriormente se fusiono en pesos bfloat16 autonomos. El repo incluye ademas el adaptador LoRA sin fusionar en `lora_adapter/`, lo que permite inspeccionarlo o continuar el ajuste de dominio.
 
-El entrenamiento se realiza sobre el dataset themes12/Pappim-Lanna, compuesto por líneas de libros históricos impresos en tipos de plomo (familias de 1906 y 1954) con condiciones de escaneo nítidas, pesadas y de microfilm. La innovación técnica principal es la salida de doble cabeza en una sola pasada: el modelo genera primero la transcripción diplomática (que sirve como cadena de pensamiento visual) y después la normalización canónica C-M-V-T-F en Unicode NFC, alcanzando un 100 % de tasa de gramática válida. No se documentan detalles sobre número de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF/DPO.
+El entrenamiento se apoya en el dataset themes12/Pappim-Lanna, un corpus de 34 volumenes historicos digitalizados con anotaciones a nivel de linea. La evaluacion se hizo con separacion estricta de paginas (cero solapamiento) sobre la configuracion `benchmark`: 373 lineas verificadas manualmente, 16.874 caracteres diplomaticos, 8 libros, 2 familias tipograficas (1906 y 1954) y condiciones de escaneo nitidas, pesadas y de microfilm. La innovacion principal es la salida de doble cabeza en una sola pasada, donde la transcripcion diplomatica sirve de cadena de pensamiento visual para producir la normalizacion canonica C-M-V-T-F. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) de líneas de texto impreso en escritura Tai Tham (rango U+1A20–U+1AAF).
-- Generación de dos salidas en una sola pasada: transcripción diplomática 1:1 y normalización canónica moderna.
-- Normalización Unicode con gramática C-M-V-T-F y NFC, con tasa de validez del 100 % según el autor.
-- Procesamiento de imágenes de línea (image-text-to-text) con resolución visual precalibrada.
-- Soporte de conversación multimodal mediante plantilla de chat (`apply_chat_template`).
-- Capacidades multilingües limitadas a los idiomas declarados: tai del norte, tailandés, pali e inglés.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso más allá de la cadena diplomática.
-- No se documentan capacidades de audio ni modo de pensamiento explícito.
+- OCR de linea de libros impresos historicos en escritura Tai Tham (Lanna), incluyendo tipografia movil de plomo de 1906 y 1954.
+- Salida dual en una sola pasada: transcripcion diplomatica 1:1 y normalizacion canonica a Unicode Tai Tham moderno (C-M-V-T-F + NFC).
+- Validez gramatical del 100 % en la salida normalizada C-M-V-T-F segun la model card.
+- Procesamiento de imagenes de linea con resolucion visual precalibrada en `preprocessor_config.json`.
+- Manejo de condiciones de escaneo diversas: nitidas, pesadas y microfilm.
+- Capacidades conversacionales y de instruccion heredadas del modelo base Ministral-3-3B-Instruct.
+- Soporte multilingue para tai septentrional (nod), tailandes (th), pali (pi) e ingles (en).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: procesar líneas escaneadas de libros impresos en Lanna entre 1896 y 1964 para obtener texto diplomático y normalizado, adecuado por su entrenamiento específico en tipos de plomo y condiciones de microfilm.
-- Creación de corpus lingüísticos: generar transcripciones normalizadas en Unicode Tai Tham para estudios de lingüística histórica y del tailandés septentrional, gracias a la salida C-M-V-T-F validada al 100 %.
-- Preservación digital en bibliotecas: integrar el modelo en pipelines de digitalización para convertir imágenes de páginas en texto buscable, con la ventaja de que cabe en una GPU de consumo de ~8 GB.
-- Investigación sobre escrituras minoritarias: usar el adaptador LoRA incluido para continuar el ajuste fino hacia otras variantes o dominios documentales.
-- Transcripción asistida para académicos: ofrecer al investigador las dos salidas (diplomática y normalizada) para comparar la forma original del glifo con la forma canónica moderna.
-- Sistemas de lectura accesible: alimentar lectores o interfaces que conviertan imágenes de documentos históricos en texto Tai Tham moderno para hablantes de tai del norte.
-- Evaluación comparativa de OCR histórico: servir como referencia de 3B dentro de la familia Pappim para medir el equilibrio entre precisión y requisitos de hardware.
+- Digitalizacion masiva de fondos bibliograficos Lanna: el modelo procesa linea a linea imagenes de libros impresos entre 1896 y 1964 y devuelve tanto la transcripcion diplomatica como la normalizada, lo que permite generar corpus buscables sin intervencion manual en la mayoria de lineas.
+- Preservacion cultural y archivistica: bibliotecas y centros de documentacion del norte de Tailandia pueden convertir volumenes en peligro de deterioro a texto Unicode Tai Tham valido, con la salida diplomatica como registro fiel del original.
+- Investigacion linguistica y filologica: la doble salida permite estudiar variantes tipograficas historicas (forma diplomatica) frente a la forma canonica moderna, util para analisis de evolucion ortografica.
+- Construccion de corpus paralelos para entrenar otros modelos: las 373 lineas verificadas y el esquema C-M-V-T-F sirven como referencia de anotacion para ampliar datasets de escritura Lanna.
+- Lectura asistida en visores web: integrable en el visor interactivo de la familia Pappim (pappim-lanna.t3m.dev) para resaltar bounding boxes y ofrecer transcripcion alineada con cada linea de la pagina escaneada.
+- Procesamiento de prensa historica en microfilm: el modelo mantiene un CER estricto del 4,79 % en el libro de periodico microfilmado (1906-1926), lo que lo hace util para recuperar contenido de soportes de baja calidad.
+- Despliegue ligero en entornos con recursos limitados: con 3B parametros y aproximadamente 8,2 GB de VRAM en bfloat16, cabe en una unica GPU de consumo alta y permite OCR por lotes sin infraestructura de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Evaluación con cero solapamiento de páginas sobre el conjunto `benchmark` de themes12/Pappim-Lanna (373 líneas verificadas manualmente, 16.874 caracteres diplomáticos, 8 libros, 2 familias tipográficas y condiciones de escaneo nítidas, pesadas y de microfilm):
+Resultados de Pappim-Bench Extended (373 lineas, cero solapamiento de paginas), comparando la familia Pappim:
 
-| Categoría | Subconjunto | Métrica | Pappim-Ministral3-3B | Pappim-Qwen3.5-4B | Pappim-Typhoon2-2B | Pappim-Qwen3.8-27B |
-|---|---|---|---|---|---|---|
-| Global (373 líneas) | Pappim-Bench Extended | Precisión de carácter diplomático (%) | 94,26 | 94,84 | 94,59 | 94,94 |
-| Global | Pappim-Bench Extended | CER diplomático estricto (%) | 5,74 | 5,16 | 5,41 | 5,06 |
-| Global | Pappim-Bench Extended | CER normalizado equivalente (%) | 6,19 | 5,60 | 5,92 | 5,36 |
-| Global | Pappim-Bench Extended | Coincidencia exacta de línea (%) | 26,54 | 31,37 | 29,22 | 30,83 |
-| Global | Pappim-Bench Extended | C-M-V-T-F válido (%) | 100,0 | 100,0 | 100,0 | 100,0 |
-| Núcleo difícil (74 líneas) | Pappim-Bench Core-74 | Precisión de carácter diplomático (%) | 93,75 | 93,72 | 93,69 | 94,12 |
-| Núcleo difícil | Pappim-Bench Core-74 | CER diplomático estricto (%) | 6,25 | 6,28 | 6,31 | 5,88 |
-| Libro E-60--01 (1932) | Dharma Prose | CER diplomático estricto (%) | 5,50 | 5,50 | 4,46 | 4,20 |
-| Libro E-60--02 (c. 1897) | Civil Law Lecture | CER diplomático estricto (%) | 4,65 | 4,38 | 4,81 | 4,34 |
-| Libro E-60--03 (1913) | Lao Second Reader | CER diplomático estricto (%) | 6,96 | 6,29 | 6,24 | 5,01 |
-| Libro E-60--46 (1906) | English-Lao Dictionary | CER diplomático estricto (%) | 5,04 | 5,34 | 5,64 | 5,93 |
-| Libro E-60--46 (1906) | English-Lao Dictionary | Coincidencia exacta de entrada (%) | 66,0 | 80,0 | 66,0 | 72,0 |
-| Libro E-60--48 (1952-1954) | Northern Thai Primer | CER diplomático estricto (%) | 9,28 | 5,02 | 8,04 | 6,80 |
-| Libro E-60--49 (1950) | Lanna Legal Code | CER diplomático estricto (%) | 5,10 | 5,06 | 5,39 | 5,21 |
-| Libro E-60--55 (1896) | Two-Column Geography | CER diplomático estricto (%) | 6,03 | 5,40 | 6,19 | 6,36 |
-| Libro E-60--59 (1906-1926) | Microfilm Newspaper | CER diplomático estricto (%) | 4,79 | 4,72 | 4,07 | 4,11 |
+| Metrica | Pappim ROVER | Qwen3.8-27B | Qwen3.5-4B | Typhoon2-2B | Ministral3-3B |
+|---|---|---|---|---|---|
+| Exactitud diplomatica por caracter (%) | 96,32 | 94,94 | 94,84 | 94,59 | 94,26 |
+| CER diplomatico estricto (%) | 3,68 | 5,06 | 5,16 | 5,41 | 5,74 |
+| CER normalizado equivalente (%) | 4,10 | 5,36 | 5,60 | 5,92 | 6,19 |
+| Coincidencia exacta de linea (%) | 38,87 | 30,83 | 31,37 | 29,22 | 26,54 |
+| C-M-V-T-F valido (%) | 100,0 | 100,0 | 100,0 | 100,0 | 100,0 |
 
-Los datos son los publicados por el autor en la model card. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+En el conjunto Core-74 (74 lineas dificiles), este checkpoint obtiene 93,75 % de exactitud diplomatica y 6,25 % de CER estricto. Por libro, los CER estrictos van de 3,48 % (codigo civil, c. 1897) a 9,28 % (cartilla de tai septentrional, 1952-1954); en el diccionario ingles-lao de 1906 logra un 66,0 % de coincidencia exacta de entrada. En conjunto, el modelo de 3B queda por detras de las variantes de 4B y 27B de la misma familia en casi todas las metricas, pero mantiene la validez gramatical del 100 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,2 GB en bfloat16 (dato del autor); no se documentan cifras para cuantizaciones de 8 o 4 bits.
-- GPU recomendadas: A100 o H100 para despliegue de alto rendimiento; RTX 4090 para uso individual con holgura.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8-12 GB de VRAM (RTX 3080/3090, RTX 4070/4080/4090); no se confirma funcionamiento en GPUs de 6 GB o menos.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `device_map="auto"`; el adaptador LoRA permite despliegues con PEFT. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 8,2 GB en bfloat16 segun la model card; con cuantizacion a 8 bits o 4 bits el requisito baja, aunque no se publican cifras oficiales de cuantizacion.
+- GPU recomendadas: A100, H100 o L40S para procesamiento por lotes de alto rendimiento; RTX 4090 o RTX 3090 para uso individual.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM en bfloat16 (RTX 3090, RTX 4090, RTX 4080), y presumiblemente en tarjetas de 8 GB con cuantizacion, aunque este extremo no esta confirmado en la informacion disponible.
+- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `AutoProcessor` (via oficial); vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta arquitectura vision-lenguaje en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER diplomático estricto (%) | Coincidencia exacta de línea (%) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Pappim-Ministral3-3B | 3,85B | no disponible | 5,74 | 26,54 | Apache 2.0 | Hugging Face |
-| Pappim-Qwen3.5-4B | 4B (aprox.) | no disponible | 5,16 | 31,37 | no disponible | Hugging Face |
-| Pappim-Typhoon2-2B | 2B (aprox.) | no disponible | 5,41 | 29,22 | no disponible | Hugging Face |
-| Pappim-Qwen3.8-27B | 27B (aprox.) | no disponible | 5,06 | 30,83 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | CER estricto (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pappim-Ministral3-3B | 3B | no disponible | 5,74 | Apache 2.0 | Hugging Face |
+| Pappim-Qwen3.5-4B | 4B | no disponible | 5,16 | no disponible | Hugging Face |
+| Pappim-Typhoon2-2B | 2B | no disponible | 5,41 | no disponible | Hugging Face |
+| Pappim-Qwen3.8-27B | 27B | no disponible | 5,06 | no disponible | Hugging Face |
 
-Los cuatro modelos pertenecen a la misma familia Pappim y comparten tarea y dataset de evaluación. El autor recomienda Pappim-Qwen3.5-4B como opción por defecto y Pappim-Qwen3.8-27B como referencia de máxima precisión. No se dispone de datos de contexto ni de licencia de las variantes Qwen y Typhoon en la información proporcionada.
+Dentro de la familia, el modelo de 3B es la opcion de transformer puro, mientras que el de 4B se presenta como predeterminado recomendado y el de 27B como referencia de maxima exactitud. Frente a modelos OCR generalistas multimodales (Qwen-VL, InternVL, etc.), no se han publicado resultados comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en OCR de líneas Tai Tham impresas; no es un modelo de propósito general.
-- Precisión inferior a las variantes de 4B y 27B de la misma familia en CER diplomático (5,74 % frente a 5,16 % y 5,06 %) y en coincidencia exacta de línea (26,54 % frente a 31,37 % y 30,83 %).
-- Rendimiento especialmente débil en el libro E-60--48 (Northern Thai Primer, 1952-1954), con un CER del 9,28 %, muy por encima del resto de libros.
-- Riesgo de alucinación en glifos poco frecuentes o en escaneos de baja calidad; el autor no documenta análisis específicos de sesgos.
-- Idiomas limitados a nod, th, pi y en; no se garantiza un comportamiento correcto fuera de estos.
-- Longitud de contexto no documentada, lo que impide planificar usos con documentos de gran extensión en una sola pasada.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Ministral-3-3B-Instruct-2512-BF16 y del dataset themes12/Pappim-Lanna antes de un uso comercial.
-- El modelo se publicó el 11 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados más allá de los publicados por el autor.
-- No se documentan integraciones probadas con servidores de inferencia de alto rendimiento ni cifras de latencia en producción.
+- Dominio muy restringido: esta especializado en OCR de linea de libros impresos Lanna; no es un modelo generalista y su rendimiento fuera de ese dominio no esta evaluado.
+- Rendimiento por debajo de las variantes mayores de la misma familia: el CER estricto del 5,74 % supera al de los modelos de 4B y 27B, y la coincidencia exacta de linea (26,54 %) es la mas baja de la tabla.
+- Peor resultado en la cartilla de tai septentrional (1952-1954), con un CER estricto del 9,28 %, lo que sugiere dificultades con ciertas familias tipograficas o contenidos didacticos.
+- Riesgo de alucinacion en glifos poco frecuentes o imagenes degradadas; la salida diplomatica puede contener errores que se propaguen a la normalizacion.
+- La evaluacion se limita a 373 lineas de 8 libros; la generalizacion a otros volumenes del corpus de 34 y a fondos externos no esta cuantificada.
+- Idiomas cubiertos muy especificos (nod, th, pi, en); no hay soporte documentado para otras escrituras o lenguas.
+- Contexto maximo no documentado, lo que dificulta planificar el procesamiento de lineas largas o multi-linea.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los derechos sobre las imagenes de los libros historicos utilizados en produccion.
+- El recuento de parametros (3B) no esta verificado de forma independiente y no debe usarse para inferir tamano de pesos ni VRAM reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/themes12/Pappim-Ministral3-3B
-- Dataset Pappim-Lanna: https://huggingface.co/datasets/themes12/Pappim-Lanna
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
-- Variante Pappim-Qwen3.5-4B: https://huggingface.co/themes12/Pappim-Qwen3.5-4B
-- Variante Pappim-Typhoon2-2B: https://huggingface.co/themes12/Pappim-Typhoon2-2B
-- Variante Pappim-Qwen3.8-27B: https://huggingface.co/themes12/Pappim-Qwen3.8-27B
-- Adaptador LoRA incluido: https://huggingface.co/themes12/Pappim-Ministral3-3B/tree/main/lora_adapter
+- Dataset: https://huggingface.co/datasets/themes12/Pappim-Lanna
+- Visor web interactivo: https://pappim-lanna.t3m.dev/
+- Catalogo de 34 volumenes: https://pappim-lanna.t3m.dev/catalog
+- Sobre el proyecto y datasets: https://pappim-lanna.t3m.dev/about
+- Variante 4B: https://huggingface.co/themes12/Pappim-Qwen3.5-4B
+- Variante 2B: https://huggingface.co/themes12/Pappim-Typhoon2-2B
+- Variante 27B: https://huggingface.co/themes12/Pappim-Qwen3.8-27B
+- Adaptador LoRA: https://huggingface.co/themes12/Pappim-Ministral3-3B/tree/main/lora_adapter

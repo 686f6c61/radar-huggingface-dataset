@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`Maneesha9712/flickr8k-captioner` es un modelo publicado en Hugging Face por el usuario Maneesha9712 cuyo nombre sugiere que ha sido entrenado o ajustado sobre el conjunto de datos Flickr8k para la tarea de generacion de descripciones de imagenes (image captioning). El repositorio no incluye una model card descriptiva mas alla del bloque de metadatos de licencia, por lo que no es posible confirmar la arquitectura concreta, el tamano de parametros ni el proceso de entrenamiento a partir de la informacion disponible.
+Flickr8k-captioner es un modelo de generacion de descripciones (image captioning) en ingles desarrollado por Maneesha9712 en el marco del proyecto academico IE7615. Su proposito es generar una frase corta en ingles que describa una fotografia, pensada especificamente para usuarios con discapacidad visual que emplean lectores de pantalla. El modelo combina un codificador convolucional congelado (MobileNetV3Large preentrenado en ImageNet) con un decodificador LSTM de 256 unidades dotado de atencion y busqueda por haz de anchura 3.
 
-El modelo registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-11), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad. No se declara pipeline, idiomas soportados ni resultados de evaluacion.
+El modelo se entrena sobre el split oficial de Flickr8k (6.000 fotografias de entrenamiento) y alcanza un BLEU-4 de validacion de 20,12 ± 0,34 en tres semillas. El repositorio incluye tres pesos entrenados con semillas distintas (42, 43 y 44) en formato Keras, ademas de un vocabulario de 2.533 palabras. Es un modelo pequeno, de tipo investigacion, con licencia restringida a uso de investigacion.
 
-Su relevancia actual es, por tanto, limitada: se trata de un artefacto de investigacion sin documentacion tecnica publica ni benchmarks. Cualquier uso en produccion requeriria una evaluacion independiente previa por parte del equipo adoptante.
+Su relevancia es limitada fuera del ambito academico: no es un modelo de lenguaje generalista ni compite con sistemas multimodales modernos, sino un ejemplo educativo de pipeline codificador-decodificador para captioning con un caso de uso de accesibilidad claro. El tamano del repositorio es de 0,1 GB y la libreria utilizada es Keras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | CNN (MobileNetV3Large congelado) + decodificador LSTM-256 con atencion y beam search de anchura 3 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (captioning de una sola frase por imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | research-only (licencia personalizada, ver LICENSE en el repositorio) |
-| Formato de pesos | no disponible |
+| Idiomas soportados | ingles (captioning); no se documentan otros idiomas |
+| Licencia | research-only (other) |
+| Formato de pesos | Keras (.keras) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre del repositorio sugiere un ajuste sobre Flickr8k, un conjunto de aproximadamente 8.000 imagenes con cinco descripciones por imagen, habitualmente empleado en tareas de captioning, pero no se confirma en la documentacion disponible.
+La arquitectura es un pipeline clasico de captioning: un extractor de caracteristicas visuales congelado (MobileNetV3Large preentrenado en ImageNet) que produce una representacion de la imagen, seguido de un decodificador LSTM de 256 unidades que incorpora atencion sobre las caracteristicas visuales y genera la secuencia de palabras mediante busqueda por haz de anchura 3. El vocabulario consta de 2.533 palabras y las descripciones se generan en ingles.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas asociadas. Toda esta seccion debe considerarse no disponible.
+El entrenamiento se realizo sobre el split oficial de Flickr8k, con 6.000 fotografias de entrenamiento. Se entrenaron tres semillas independientes (42, 43 y 44), de las que la aplicacion utiliza la semilla 44. La metrica reportada es BLEU-4 de validacion: 20,12 ± 0,34 entre las tres semillas. No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF o DPO; el codigo asociado esta disponible en el repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Generacion de descripciones de imagenes: inferida unicamente del nombre del repositorio; no confirmada en la model card.
-- Generacion de texto: no disponible.
-- Razonamiento, codigo o matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de descripciones cortas en ingles para imagenes (una frase por fotografia).
+- Codificacion visual mediante MobileNetV3Large preentrenado en ImageNet.
+- Decodificacion autoregresiva con atencion y busqueda por haz (anchura 3).
+- Orientado a accesibilidad: pensado para lectores de pantalla de usuarios con discapacidad visual.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No soporta vision mas alla del captioning (no hay VQA, deteccion ni segmentacion).
+- No se documentan capacidades multilingues ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-Dado que no se dispone de especificaciones tecnicas ni de evaluacion publicada, los casos de uso solo pueden plantearse como hipotesis a validar:
-
-- Prototipado de captioning sobre Flickr8k: serviria como punto de partida para experimentar con descripcion automatica de imagenes en un entorno de investigacion, siempre que se valide su calidad de salida.
-- Generacion de alt-text en proyectos academicos: util para probar pipelines de accesibilidad en entornos controlados, con revision humana obligatoria.
-- Etiquetado asistido de imagenes: podria emplearse para preanotar descripciones y acelerar el trabajo de anotadores humanos en un corpus propio.
-- Docencia y experimentacion: util como ejemplo practico en cursos de vision por computador o vision-lenguaje, dado su caracter de artefacto de investigacion.
-- Comparacion de baselines: podria actuar como referencia en estudios comparativos de modelos de captioning, aunque su falta de documentacion limita la reproducibilidad.
-- Investigacion sobre sesgos en captioning: permitiria analizar el comportamiento del modelo en subconjuntos de imagenes y detectar sesgos descriptivos, previa validacion de su rendimiento.
-
-En ningun caso se recomienda su uso en produccion sin una evaluacion exhaustiva propia.
+- Descripcion de imagenes para lectores de pantalla: el modelo genera una frase en ingles que un lector de pantalla puede leer en voz alta, mejorando la accesibilidad de contenido visual para usuarios ciegos o con baja vision.
+- Prototipos academicos de captioning: sirve como referencia reproducible (tres semillas, BLEU-4 documentado) para comparar arquitecturas codificador-decodificador en cursos e investigacion.
+- Etiquetado asistido de imagenes en catalogos pequenos: para conjuntos de fotos similares a Flickr8k, puede generar descripciones iniciales que luego se revisan manualmente.
+- Educacion y demostraciones: util para explicar el funcionamiento de la atencion y la busqueda por haz en un pipeline de vision-lenguaje.
+- Generacion de texto alternativo en entornos controlados: en aplicaciones donde las imagenes provienen de dominios parecidos a Flickr8k y la revision humana es posible.
+- Investigacion sobre sesgos de genero en captioning: las limitaciones documentadas sobre el uso incorrecto de terminos de persona (man, woman, girl, boy) lo convierten en un caso de estudio util.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| BLEU-4 (validacion, media de 3 semillas) | 20,12 ± 0,34 |
+| Semillas entrenadas | 42, 43, 44 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; dependeria del formato de pesos, que tampoco se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,1 GB y el codificador es MobileNetV3Large congelado, por lo que la huella es reducida y cabe en GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, GTX 1060 o superior, RTX 2060, RTX 3060, RTX 4090) es suficiente; tambien puede ejecutarse en CPU para inferencia puntual.
+- Cabe en GPU consumer: si, dado el tamano reducido del modelo.
+- Opciones de despliegue: TensorFlow/Keras (carga directa de los ficheros .keras); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer arquitectura, parametros ni resultados. Como referencia cualitativa de la categoria de captioning sobre Flickr8k:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flickr8k-captioner | no disponible | no aplica | BLEU-4 20,12 (Flickr8k val) | research-only | Hugging Face (Keras) |
+| Show-and-Tell (Vinyals et al.) | no disponible | no aplica | BLEU-4 ~16-17 en Flickr8k (referencia historica) | codigo abierto (TF) | GitHub |
+| NIC con atencion (Xu et al.) | no disponible | no aplica | BLEU-4 ~19-20 en Flickr8k (referencia historica) | codigo abierto | GitHub |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Maneesha9712/flickr8k-captioner | no disponible | no disponible | research-only | minima (solo metadatos) |
-| BLIP (Salesforce) | ~223M (base) | no aplica | BSD-3-Clause | model card completa y benchmarks publicados |
-| GIT (Microsoft) | ~129M-681M | no aplica | MIT | model card completa y benchmarks publicados |
-| ViT-GPT2 image captioning | ~150M | 1024 tokens | Apache-2.0 | model card completa |
-
-La comparativa con estos modelos solo es orientativa: no se dispone de datos del modelo evaluado para contrastar rendimiento.
+Los valores de los modelos comparables son referencias historicas de la literatura y no se han verificado en la informacion proporcionada; se incluyen solo como orientacion de categoria. No se dispone de comparativas con modelos multimodales modernos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, evaluacion ni limitaciones conocidas.
-- Licencia research-only: restringe explicitamente el uso comercial; cualquier despliegue productivo requeriria revisar el fichero LICENSE y, probablemente, autorizacion del autor.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion publicada no puede acotarse su magnitud en captioning.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no es posible anticipar sesgos demograficos, culturales o de genero en las descripciones generadas.
-- Idiomas soportados no declarados: no puede asumirse un rendimiento multilingue.
-- Sin validacion comunitaria: 0 descargas y 0 likes implican ausencia de evidencia externa sobre su calidad o estabilidad.
-- Reproducibilidad limitada: sin detalles de entrenamiento ni pesos documentados, los resultados no son replicables.
-- Fecha de publicacion futura en los metadatos (2026-12-11): conviene verificar la integridad del repositorio antes de confiar en el.
+- Frecuentemente usa la palabra incorrecta para personas (man, woman, girl, boy), segun la propia model card.
+- Nunca se ha probado con fotografias fuera de Flickr8k; el rendimiento fuera de ese dominio es desconocido.
+- Una descripcion puede ser erronea aunque el modelo se muestre seguro; no debe usarse donde un error pueda causar dano.
+- Licencia research-only: restringe el uso comercial; es necesario revisar el fichero LICENSE del repositorio.
+- Solo genera descripciones en ingles; no se documentan otros idiomas.
+- Modelo de investigacion con 100 descargas y 0 likes; sin mantenimiento ni soporte documentado.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de alucinacion: puede describir objetos o personas que no aparecen en la imagen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Maneesha9712/flickr8k-captioner
-- Fichero de licencia referenciado: LICENSE (incluido en el repositorio)
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/Maneesha9712/flickr8k-captioner
+- Codigo: https://github.com/Maneesha9712/Image-captioning
+- Licencia: fichero LICENSE en el repositorio de Hugging Face (research-only)

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-CodeMitra-4B-Hinglish es un ajuste fino (fine-tuning) del modelo base `unsloth/Qwen3.5-4B`, desarrollado por Himanvic, orientado a tareas de programación y depuración de errores en hinglish romanizado (es decir, hindi escrito con alfabeto latino, sin emplear el silabario devanagari). El modelo se distribuye en formato GGUF y está pensado para ejecutarse en local, incluso en equipos modestos: portátiles con GPU de 4 GB de VRAM (RTX 3050 / 1650) o PCs con 8 GB de RAM.
+CodeMitra-4B-Hinglish es un ajuste fino (fine-tuning) del modelo base `unsloth/Qwen3.5-4B`, desarrollado por el autor independiente Himanvic. Se trata de un asistente especializado en programación y depuración de código que responde en hinglish romanizado (es decir, hindi escrito con alfabeto latino, sin emplear el silabario devanagari) y está orientado a explicar errores, estructuras de datos y algoritmos (DSA) y stacks tecnológicos modernos. Su propósito declarado es funcionar de forma totalmente offline en equipos modestos, concretamente portátiles con 4 GB de VRAM (RTX 3050 / GTX 1650) o PCs con 8 GB de RAM.
 
-El problema que aborda es concreto: ofrecer asistencia de código en un registro lingüístico natural para desarrolladores del subcontinente indio que mezclan inglés e hindi en su día a día, sin necesidad de conexión a internet ni de APIs de pago. Con 4.326.350.848 parámetros totales, se posiciona como una alternativa ligera frente a asistentes de código de mayor tamaño, priorizando la latencia baja y el despliegue offline.
+El modelo se distribuye en formato GGUF con dos cuantizaciones (Q4_K_M y Q8_0) y está pensado para integrarse en herramientas de desarrollo como Ollama, LM Studio, Continue.dev y VS Code. Con 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y una licencia Apache 2.0, se posiciona como una alternativa ligera y de bajo coste para asistentes de código en entornos con recursos limitados, especialmente para el mercado indio.
 
-La relevancia actual radica en su integración directa con herramientas de desarrollo locales: Ollama, la extensión Continue para VS Code y un cuaderno de demostración en Google Colab. El modelo hereda la arquitectura híbrida SSM de la familia Qwen3.5, lo que condiciona los requisitos de compatibilidad (Ollama v0.40 o superior).
+La relevancia actual del modelo radica en su enfoque en un nicho lingüístico poco cubierto (hinglish para programación) y en su optimización para hardware de consumo, lo que lo hace accesible para estudiantes y desarrolladores que no disponen de GPUs de gama alta. El repositorio acumula 1739 descargas y fue creado en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con componentes SSM (familia Qwen3.5) |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la configuración de ejemplo en Continue usa 4096) |
+| Arquitectura | Transformer híbrido SSM (según referencia a tensores `ssm_beta` de Qwen3.5), basado en Qwen3.5 |
+| Parametros totales | 4.326.350.848 (≈4,3 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (2,82 GB), Q8_0 (4,61 GB) |
-| Idiomas soportados | en, hi (hinglish romanizado) |
+| Idiomas soportados | en, hi (hinglish romanizado, sin devanagari) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 8,1 GB); el modelo base se distribuye en safetensors |
-| Modelo base | unsloth/Qwen3.5-4B |
-| Creador | Himanvic |
-| Fecha de creacion | 2026-12-10 |
-| Dataset de ajuste | himanvic/CodeMitra-Hinglish-Coding-Sample |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen3.5-4B`, un transformer de la familia Qwen3.5 que incorpora tensores de estado híbrido SSM (la model card menciona explícitamente tensores como `blk.0.ssm_beta.weight`). Esta arquitectura híbrida es la razón por la que se exige Ollama v0.40 o superior: versiones anteriores no reconocen esos tensores y fallan al cargar el modelo. El ajuste fino se realizó con Unsloth, una biblioteca de entrenamiento optimizada en memoria, sobre el dataset propio `himanvic/CodeMitra-Hinglish-Coding-Sample`.
+El modelo parte de `unsloth/Qwen3.5-4B`, un transformer de la familia Qwen3.5 que, según la model card, incorpora tensores híbridos SSM (state space model), lo que exige versiones recientes de Ollama (v0.40+) para cargar correctamente los pesos. El ajuste fino se realizó presumiblemente con la librería Unsloth (etiqueta `unsloth` en el repositorio) sobre un dataset propio denominado `himanvic/CodeMitra-Hinglish-Coding-Sample`, orientado a explicaciones de bugs, DSA y stacks tecnológicos de 2026 en hinglish romanizado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco detalla la estrategia de ajuste (LoRA, QLoRA u otras), más allá de atribuir el proceso a Unsloth. La innovación destacable del modelo no está en la arquitectura, sino en el objetivo del ajuste: respuestas en hinglish romanizado estricto (sin devanagari) y una política explícita de rechazo cuando falta contexto para diagnosticar un error, en lugar de inventar una solución.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que el modelo evita "alucinar contexto faltante", lo que sugiere un entrenamiento orientado a la honestidad ante información incompleta, aunque no se detalla la metodología. El modelo base Qwen3.5 incorpora un modo de razonamiento (`Thinking...`) activado por defecto, que puede desactivarse con `--think=false` para respuestas instantáneas.
 
 ## Capacidades
 
-- Generación de explicaciones de errores de programación en hinglish romanizado, con diagnóstico de la causa raíz y propuesta de corrección.
-- Depuración de código en varios lenguajes: los ejemplos de la model card cubren C++ (segmentation faults por comparación signed/unsigned), CSS (Tailwind v4 y modo oscuro) y Python (FastAPI y el ciclo de vida `lifespan`).
-- Explicación de estructuras de datos y algoritmos (DSA) paso a paso.
-- Cobertura de stacks tecnológicos modernos según la model card (referidos como "2026 tech stacks").
-- Modo de razonamiento por pasos heredado de Qwen3.5, activable o desactivable mediante el parámetro `think` (etiquetas think en la traza de razonamiento).
-- Comportamiento anti-alucinación: cuando la consulta no incluye log de error ni fragmento de código, el modelo pide esos datos en lugar de improvisar una solución.
-- Integración como asistente de chat, edición y aplicación de código en VS Code mediante la extensión Continue.
-- Soporte de ejecución offline completa, sin llamadas a servicios externos.
-- No se documentan capacidades de visión, audio, tool calling ni function calling.
+- Generación de texto y explicación de código en hinglish romanizado (sin devanagari).
+- Depuración de errores (debugging): identificación y explicación de bugs.
+- Explicación de estructuras de datos y algoritmos (DSA).
+- Descripción de stacks tecnológicos modernos (referidos como "2026 tech stacks").
+- Modo de razonamiento (`Thinking...`) activado por defecto, desactivable para respuestas rápidas.
+- Soporte de conversación multi-turno (pipeline `conversational`).
+- Integración con herramientas de desarrollo: Ollama, LM Studio, Continue.dev, VS Code.
+- Capacidades multilingües limitadas a inglés e hindi (hinglish).
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Asistencia de código offline en portátiles modestos: un estudiante con una RTX 3050 (4 GB de VRAM) puede ejecutar la cuantización Q4_K_M (2,82 GB) y obtener respuestas de depuración sin conexión, lo que encaja con el objetivo declarado del autor.
-- Copiloto local en VS Code: mediante la extensión Continue y el proveedor Ollama, el modelo se configura con roles de chat, edición y aplicación, de modo que el desarrollador obtiene sugerencias y explicaciones dentro del editor sin enviar código a la nube.
-- Depuración de errores en C++ y otros lenguajes compilados: el modelo identifica causas raíz típicas (por ejemplo, comparaciones entre enteros con signo y `size_t` sin signo) y devuelve el fragmento corregido, útil en sesiones de estudio o revisión rápida.
-- Soporte a estudiantes indios que aprenden en hinglish: al responder en el registro lingüístico natural del alumno, reduce la fricción de traducción al explicar estructuras de datos, algoritmos y errores de compilación.
-- Consultas sobre frameworks y herramientas modernas: los ejemplos de Tailwind CSS v4 (`@custom-variant`) y FastAPI (`lifespan`) muestran su utilidad para resolver dudas de migración de APIs obsoletas.
-- Despliegue en entornos con recursos limitados o sin red: al ser un GGUF de menos de 5 GB, puede ejecutarse en un PC de 8 GB de RAM con CPU, lo que resulta adecuado para aulas, laboratorios o entornos air-gapped.
-- Prototipado rápido de un asistente de código interno: el repositorio incluye un `Modelfile` y un cuaderno de Colab, lo que permite levantar una demo funcional en minutos para evaluar su viabilidad antes de invertir en modelos mayores.
+- Asistente de depuración offline en portátiles modestos: el modelo cabe en 4 GB de VRAM con Q4_K_M, por lo que puede ejecutarse en una RTX 3050 o GTX 1650 para explicar errores de código sin conexión a internet.
+- Tutoría de DSA para estudiantes indios: explica estructuras de datos y algoritmos en hinglish romanizado, facilitando la comprensión a quienes piensan en hindi pero programan en inglés.
+- Integración en VS Code con Continue.dev: permite autocompletado y explicaciones de código dentro del editor, con la persona de CodeMitra precargada mediante los ficheros `system` y `params` incluidos en el repositorio.
+- Soporte en aulas con hardware limitado: al requerir solo 8 GB de RAM en CPU, puede desplegarse en PCs de estudiantes sin GPU dedicada.
+- Explicación de stacks tecnológicos modernos: útil para desarrolladores que migran a frameworks recientes y necesitan explicaciones en su idioma materno romanizado.
+- Prototipado rápido con Ollama: el comando `ollama run hf.co/himanvic/CodeMitra-4B-Hinglish-GGUF:Q4_K_M` permite tener el asistente operativo en minutos, ideal para demos y pruebas.
+- Despliegue en entornos con requisitos de privacidad: al ser 100% offline, es adecuado para código propietario que no puede enviarse a APIs en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos; solo presenta ejemplos cualitativos de salida.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,82 GB para Q4_K_M y 4,61 GB para Q8_0, según los tamaños de fichero indicados por el autor.
-- GPU recomendadas por el autor: RTX 3050 o GTX 1650 (4 GB de VRAM) para Q4_K_M; GPU con 8 GB o más de VRAM para Q8_0.
-- CPU: 8 GB de RAM para Q4_K_M; 16 GB o más para Q8_0 (también en MacBook).
-- Cabe en GPU de consumo: sí, en las gamas indicadas por el autor (RTX 3050, GTX 1650) y en equipos Apple con memoria unificada suficiente.
-- Opciones de despliegue: Ollama (v0.40 o superior, obligatorio por los tensores SSM), extensión Continue para VS Code, `Modelfile` incluido en el repositorio y cuaderno de Google Colab.
-- Latencia y throughput: no disponibles. El autor describe el modelo como de latencia baja en Q4_K_M, pero no aporta cifras.
+- VRAM estimada para inferencia: 4 GB con Q4_K_M (2,82 GB de pesos) y 8 GB o más con Q8_0 (4,61 GB de pesos).
+- GPU recomendadas: RTX 3050 o GTX 1650 (4 GB VRAM) para Q4_K_M; GPU con 8 GB o más para Q8_0.
+- Cabe en GPU de consumo: sí, en RTX 3050, GTX 1650 y similares con Q4_K_M; en GPUs de 8 GB o más con Q8_0.
+- Alternativa en CPU: 8 GB de RAM para Q4_K_M y 16 GB o más para Q8_0 (MacBook o PC).
+- Opciones de despliegue: Ollama (v0.40+ obligatorio por los tensores SSM híbridos), LM Studio, llama.cpp (presumiblemente, al ser GGUF), Continue.dev y VS Code.
+- Latencia y throughput estimados: no disponibles; la model card solo indica que Q4_K_M ofrece "la latencia más baja" y es la opción por defecto en Ollama.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones oficiales con otros modelos en la información proporcionada. A continuación se comparan únicamente los parámetros estructurales conocidos frente al modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
 |---|---|---|---|---|---|
-| CodeMitra-4B-Hinglish | 4.326.350.848 | no disponible | en, hi (hinglish) | apache-2.0 | GGUF |
-| unsloth/Qwen3.5-4B (base) | no disponible | no disponible | no disponible | no disponible | safetensors |
-| Alternativas de código de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CodeMitra-4B-Hinglish | ≈4,3 mil millones | no disponible | Apache 2.0 | GGUF | Código y debugging en hinglish, offline |
+| Qwen2.5-Coder-3B | ≈3 mil millones | 32K (típico en la familia) | Apache 2.0 | safetensors, GGUF | Código general multilingüe |
+| Qwen2.5-Coder-7B | ≈7 mil millones | 32K (típico en la familia) | Apache 2.0 | safetensors, GGUF | Código general multilingüe |
+| DeepSeek-Coder-1.3B | ≈1,3 mil millones | 16K (típico) | DeepSeek License | safetensors, GGUF | Código general |
 
-No se han identificado en la información disponible otros modelos comparables de la misma categoría (asistentes de código de ~4B en hinglish) con los que establecer una comparación rigurosa.
+Nota: los datos de contexto y rendimiento de los modelos comparables no se han verificado en la información proporcionada y deben contrastarse con sus respectivas model cards. La comparativa se basa en categoría (asistentes de código ligeros) y no en benchmarks medidos.
 
 ## Limitaciones y advertencias
 
-- El modelo está ajustado para responder en hinglish romanizado; es probable que su rendimiento en castellano, otros idiomas o incluso en hindi con devanagari sea inferior al de modelos generalistas, aunque no se aportan datos que lo cuantifiquen.
-- Riesgo de alucinación: el autor implementa un comportamiento de rechazo cuando falta el log de error o el código, pero no se documenta ninguna evaluación sistemática de la tasa de alucinación.
-- Sesgos conocidos: no documentados. Al estar entrenado sobre un dataset propio de temática de programación, puede presentar sesgos derivados de la composición de ese corpus, que no se detalla.
-- Limitaciones de contexto: la longitud de contexto del modelo no se especifica; la configuración de ejemplo de Continue fija `contextLength: 4096`, lo que sugiere un uso práctico en torno a esa cifra, pero no confirma el máximo real.
-- Compatibilidad estricta: requiere Ollama v0.40 o superior; versiones anteriores fallan al cargar los tensores SSM del modelo base.
-- Licencia apache-2.0: permite uso comercial y modificación, pero conviene verificar las condiciones del modelo base `unsloth/Qwen3.5-4B` y del dataset de ajuste antes de un despliegue en producción.
-- Madurez: el repositorio registra 6 descargas y 0 "likes" en el momento de la consulta, y no hay pipeline declarado; se trata de un proyecto reciente y de un único autor, sin validación externa publicada.
-- No se documentan capacidades de tool calling, function calling ni uso agéntico, por lo que no debería asumirse su disponibilidad en producción.
+- El modelo está especializado en hinglish romanizado; su rendimiento en castellano, otros idiomas o hindi en devanagari no está documentado y probablemente sea limitado.
+- Riesgo de alucinación: aunque la model card afirma que evita inventar contexto faltante, no se aportan métricas que lo respalden.
+- La longitud de contexto no está especificada, lo que impide planificar su uso en conversaciones o ficheros de código extensos.
+- Requiere Ollama v0.40+ por los tensores SSM híbridos; versiones anteriores fallan al cargar con el error `missing tensor 'blk.0.ssm_beta.weight'`.
+- El modo de razonamiento (`Thinking...`) está activado por defecto y añade latencia; debe desactivarse con `--think=false` para respuestas rápidas.
+- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no es adecuado para pipelines agénticos complejos.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3.5 conviene verificar las condiciones de la licencia del modelo base.
+- El repositorio tiene 0 likes y un autor independiente; no hay garantías de mantenimiento, soporte ni actualizaciones.
+- No se han publicado benchmarks, por lo que la calidad real del ajuste fino no puede verificarse objetivamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/himanvic/CodeMitra-4B-Hinglish-GGUF
+- Hugging Face: https://huggingface.co/himanvic/CodeMitra-4B-Hinglish-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Dataset de ajuste: https://huggingface.co/datasets/himanvic/CodeMitra-Hinglish-Coding-Sample
-- Repositorio GitHub: https://github.com/himanvic/CodeMitra-4B-Hinglish
+- Dataset: https://huggingface.co/datasets/himanvic/CodeMitra-Hinglish-Coding-Sample
+- GitHub del proyecto: https://github.com/himanvic/CodeMitra-4B-Hinglish
 - Demo en Google Colab: https://colab.research.google.com/github/himanvic/CodeMitra-4B-Hinglish/blob/main/CodeMitra_4B_Hinglish_Demo.ipynb
 - Página del autor: https://himanvic.pages.dev
-- Vídeo de demostración: https://huggingface.co/himanvic/CodeMitra-4B-Hinglish-GGUF/resolve/main/CodeMitra-4B-demo.mp4
+- Demo en vídeo: https://huggingface.co/himanvic/CodeMitra-4B-Hinglish-GGUF/resolve/main/CodeMitra-4B-demo.mp4

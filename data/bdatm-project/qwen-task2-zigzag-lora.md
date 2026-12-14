@@ -2,69 +2,80 @@
 
 ## Resumen
 
-El modelo `bdatm-project/qwen-task2-zigzag-lora` es un adaptador LoRA publicado por la organización `bdatm-project` en Hugging Face. El nombre sugiere que se trata de un ajuste fino de bajo rango (Low-Rank Adaptation) sobre un modelo de la familia Qwen, orientado a una tarea específica denominada "task2" con un identificador "zigzag". Sin embargo, la información pública disponible es extremadamente limitada: la model card es una plantilla automática sin datos rellenados, el repositorio tiene un tamaño de 0.0 GB (lo que indica que no contiene pesos subidos o que están pendientes de publicación) y no se han registrado descargas ni interacciones.
+`bdatm-project/qwen-task2-zigzag-lora` es un adaptador LoRA publicado en Hugging Face por el usuario `bdatm-project`, presumiblemente construido sobre un modelo base de la familia Qwen. El nombre sugiere un ajuste fino orientado a una tarea concreta ("task2") mediante una técnica de entrenamiento tipo "zigzag", aunque ni la model card ni los metadatos del repositorio aportan documentación que confirme esta interpretación. La model card es la plantilla autogenerada por Hugging Face y no contiene información sustantiva sobre el modelo.
 
-A día de hoy, este modelo no puede considerarse utilizable en producción debido a la ausencia de artefactos, documentación técnica y licencia. Su relevancia es, por tanto, testimonial: podría tratarse de un experimento de investigación o de un repositorio en fase inicial. No se dispone de información sobre arquitectura, tamaño, contexto o capacidades reales.
+El repositorio ocupa 1,2 GB y contiene pesos en formato safetensors, lo que resulta coherente con un adaptador LoRA de tamaño medio o con un checkpoint parcial, pero no permite deducir el número de parámetros del modelo base ni la longitud de contexto. No se declara licencia, idioma, pipeline ni dataset de entrenamiento.
+
+Por su estado actual, el artefacto debe considerarse un experimento de investigación sin documentación. Es relevante únicamente para quienes sigan el trabajo del autor o quieran inspeccionar los pesos directamente; no es apto para uso en producción ni para evaluación comparativa sin un análisis previo del checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente LoRA sobre un modelo Qwen, sin confirmar) |
+| Arquitectura | no disponible (presumiblemente transformer con adaptador LoRA sobre un modelo Qwen; no confirmado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (segun tag, aunque el repositorio no contiene archivos) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna informacion sobre la arquitectura subyacente, el proceso de entrenamiento, los datos utilizados o las tecnicas de optimizacion. El tag `arxiv:1910.09700` hace referencia al articulo de Lacoste et al. sobre estimacion del impacto ambiental de modelos de machine learning, pero no aporta datos sobre el modelo en si. El tag `endpoints_compatible` sugiere que el adaptador podria ser desplegable en la infraestructura de inferencia de Hugging Face, pero sin pesos no es posible verificarlo.
+No se dispone de información sobre la arquitectura del modelo base. El identificador del repositorio incluye "qwen", lo que apunta a un modelo de la familia Qwen como base, y el sufijo "lora" indica que el artefacto publicado es un adaptador de bajo rango en lugar de un modelo completo. El término "zigzag" podría referirse a una estrategia de entrenamiento por fases alternas, pero no hay documentación que lo respalde.
 
-El nombre "zigzag" podria indicar una estrategia de entrenamiento o una tarea concreta, pero no existe documentacion al respecto. Tampoco se especifica si se utilizo RLHF, DPO u otro metodo de alineacion.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni hiperparámetros como rango del adaptador, alpha o módulos objetivo. La model card remite a "[More Information Needed]" en todas las secciones de entrenamiento y evaluación.
 
 ## Capacidades
 
-No se puede afirmar ninguna capacidad concreta del modelo por falta de informacion. Los unicos datos disponibles son:
-
-- El tag `transformers` indica que es compatible con la libreria homonima.
-- El tag `safetensors` sugiere que los pesos (si existieran) estarian en ese formato.
-- El tag `endpoints_compatible` apunta a que podria desplegarse en los endpoints de Hugging Face.
-- El nombre sugiere que es un adaptador LoRA, por lo que no es un modelo autonomo sino un modulo de ajuste sobre un modelo base (probablemente Qwen).
-
-No hay evidencia de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision, audio ni multilingues.
+- No se documenta ninguna capacidad específica del adaptador.
+- Al estar basado presumiblemente en un modelo Qwen, podría heredar capacidades de generación de texto, razonamiento y código del modelo base, pero esto no está confirmado ni cuantificado.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-Dado que no se dispone de pesos ni documentacion, no es posible recomendar casos de uso concretos. Cualquier aplicacion requeriria primero que el autor publicara los artefactos y especificaciones. En el estado actual, el modelo no es utilizable.
+- Investigación de adaptadores LoRA: inspeccionar la estructura de los pesos publicados para estudiar cómo se organiza un adaptador sobre un modelo Qwen, siempre que se conozca el modelo base exacto.
+- Reproducción experimental: si el autor publica más adelante la configuración de entrenamiento, el checkpoint podría servir para replicar el ajuste fino "task2".
+- Evaluación interna de checkpoints no documentados: un equipo podría cargar el adaptador junto con el modelo base candidato y medir su comportamiento en una tarea concreta antes de decidir si lo adopta.
+- Comparación de técnicas de ajuste: útil como ejemplo de nomenclatura y empaquetado de adaptadores en el Hub, no como referencia de calidad.
+- Docencia sobre el ecosistema Hugging Face: sirve para ilustrar cómo se publica un adaptador con la plantilla de model card autogenerada y qué metadatos faltan.
+- Auditoría de artefactos: analizar los safetensors para verificar rangos, dimensiones y posibles riesgos de seguridad en checkpoints de origen desconocido.
+
+En ningún caso se recomienda su uso directo en atención al cliente, generación de código en producción u otras aplicaciones reales sin documentación y evaluación previas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre requisitos de hardware. Al tratarse de un adaptador LoRA, su inferencia requeriria cargar el modelo base (Qwen) mas el adaptador, pero se desconoce el tamano del modelo base y del propio adaptador. No se puede estimar VRAM, GPUs recomendadas ni opciones de despliegue.
+- VRAM estimada para inferencia: no disponible; depende del modelo base, que no se especifica.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el modelo base.
+- Opciones de despliegue: al ser un adaptador en safetensors para `transformers`, requeriría cargarse junto con el modelo base mediante PEFT; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables dentro de la organizacion `bdatm-project` (existe un `qwen-task1-zigzag-lora` similar, pero tampoco tiene informacion publica). No se puede establecer comparacion con otros LoRA de Qwen sin datos.
+No disponible. No se conocen adaptadores comparables del mismo autor ni se puede identificar el modelo base con certeza, por lo que cualquier comparación sería especulativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos (tamano 0.0 GB), por lo que el modelo no es descargable ni utilizable.
-- La model card es una plantilla generica sin informacion tecnica, de entrenamiento, licencia o uso previsto.
-- No se especifica licencia, lo que impide cualquier uso comercial o incluso de investigacion sin autorizacion explicita.
-- No hay garantias de calidad, seguridad o ausencia de sesgos.
-- El tag `arxiv:1910.09700` no aporta informacion sobre el modelo, solo sobre metodologia de estimacion de emisiones.
-- Cualquier intento de usar este modelo en produccion seria irresponsable sin datos verificados.
+- Ausencia total de documentación: la model card es la plantilla autogenerada y no describe uso, datos ni evaluación.
+- Licencia no declarada: no puede asumirse permiso para uso comercial; es necesario contactar con el autor.
+- Modelo base desconocido: sin saber sobre qué checkpoint Qwen se aplicó el adaptador, no es posible garantizar compatibilidad ni reproducir resultados.
+- Riesgo de alucinación y sesgos: no evaluados; se heredarían, en su caso, los del modelo base.
+- Contexto e idiomas no documentados: no se puede planificar su uso multilingüe ni con ventanas largas.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
+- Riesgo de seguridad: los checkpoints de origen desconocido en safetensors deben auditarse antes de cargarlos en entornos con datos sensibles.
+- Fecha de creación futura en los metadatos (2026): conviene verificar la integridad y procedencia del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bdatm-project/qwen-task2-zigzag-lora
-- Repositorio hermano (sin informacion adicional): https://huggingface.co/bdatm-project/qwen-task1-zigzag-lora
-- Organizacion Qwen (posible base del adaptador): https://huggingface.co/Qwen
-- Repositorio oficial de Qwen: https://github.com/QwenLM/Qwen
-- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
+- Repositorio en Hugging Face: https://huggingface.co/bdatm-project/qwen-task2-zigzag-lora
+- Paper citado en los tags (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact

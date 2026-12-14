@@ -2,83 +2,97 @@
 
 ## Resumen
 
-MedCoast-PRM-dsim0.8-a0.0 es un modelo de recompensa de proceso (process reward model, PRM) orientado a preguntas y respuestas de dominio medico, publicado por el usuario zhongys97. Se trata de un ajuste fino de `answerdotai/ModernBERT-base`, un transformer encoder de tipo ModernBERT, y su funcion no es generar texto, sino puntuar cadenas de razonamiento parciales para evaluar la calidad de pasos intermedios en respuestas medicas.
+MedCoast PRM es una familia de modelos de recompensa de proceso (process reward model, PRM) por pares, especializados en preguntas y respuestas médicas. Está desarrollado por el usuario zhongys97 y se obtiene mediante fine-tuning del encoder `answerdotai/ModernBERT-base`. Su función no es generar texto, sino puntuar cadenas de razonamiento parciales para evaluar y guiar la calidad de respuestas médicas en pipelines de verificación o de búsqueda de respuestas.
 
-El modelo se distribuye como un unico checkpoint `prm.pt` (un diccionario con el `state_dict` en fp32 y la configuracion), no como pesos en formato safetensors o GGUF, y esta pensado exclusivamente para inferencia a traves de la clase `PRMScorer` del repositorio de codigo MedCoast. La variante publicada corresponde a una configuracion concreta de entrenamiento identificada por los hiperparametros `dsim=0.8` y `a=0.0`, con una longitud maxima de 2048 tokens y truncacion por la izquierda.
+El repositorio `MedCoast-PRM-dsim0.8-a0.0` corresponde a uno de los nueve checkpoints publicados, concretamente el que combina un valor de similitud `dsim=0.8` y un parámetro `a=0.0`. Según la model card, este checkpoint alcanza una precisión por pares de validación de 0.6035, el segundo mejor de la familia por detrás de la variante `dsim=0.85, a=0.0` (0.6093). Es relevante ahora porque los PRM se han consolidado como una pieza clave para el filtrado de datos y el reranking en dominios de alto riesgo como el sanitario.
 
-La relevancia de este checkpoint radica en su uso como componente de evaluacion o de guiado en pipelines de razonamiento medico (por ejemplo, reranking de cadenas de pensamiento o busqueda guiada por recompensa), no como modelo conversacional autonomo. La informacion publica disponible es muy escasa: no se documentan licencia, idiomas, volumen de entrenamiento ni resultados de benchmarks.
+La arquitectura subyacente es ModernBERT-base, un transformer encoder con atención de contexto largo, aunque la entrada del PRM está limitada explícitamente a 2048 tokens. Los checkpoints se distribuyen como ficheros `.pt` (no safetensors ni GGUF) que contienen un `state_dict` en fp32 junto con su configuración, y están pensados exclusivamente para inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), ajustado como process reward model |
-| Parametros totales | no disponible (heredados de ModernBERT-base; no se especifica el recuento en la model card) |
+| Arquitectura | Transformer encoder (ModernBERT-base) adaptado como process reward model |
+| Parametros totales | no disponible (heredados de ModernBERT-base; no confirmado en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (truncacion por la izquierda) |
-| Tipos de cuantizacion | no disponible (checkpoint distribuido en fp32) |
+| Longitud de contexto | 2048 tokens (limite de entrada del PRM) |
+| Tipos de cuantizacion | no disponible (checkpoints en fp32) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `prm.pt` (diccionario con `model_state` en fp32 y `config`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.pt` (dict con `model_state` en fp32 y `config`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de la familia ModernBERT, y se ajusta como process reward model para puntuar cadenas de razonamiento parciales en tareas de QA medico. La salida esperada es una puntuacion por paso o por cadena parcial, consumida por el componente `PRMScorer` del codebase MedCoast.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de la familia ModernBERT, y se fine-tunea como PRM por pares: dadas dos cadenas de razonamiento parciales, el modelo produce una puntuación que permite decidir cuál es preferible. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset; únicamente indica que está orientado a QA médico y que la entrada se trunca a 2048 tokens.
 
-La model card solo documenta la configuracion de entrenamiento mediante dos hiperparametros (`dsim=0.8` y `a=0.0`) y el regimen de truncacion a 2048 tokens. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se describen innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras). El checkpoint se declara explicitamente para inferencia unicamente.
+La familia se organiza en una rejilla de hiperparámetros con dos ejes: `dsim` (0.75, 0.8, 0.85) y `a` (0.0, 0.5, 1.0). La precisión por pares en validación decrece de forma monótona al aumentar `a` para cada valor de `dsim`, y mejora ligeramente al aumentar `dsim` cuando `a=0.0`. No se documentan detalles sobre RLHF, DPO ni innovaciones de decodificación, ya que el modelo no genera texto. El uso previsto requiere la clase `PRMScorer` del repositorio de código MedCoast, que carga el `state_dict` sobre ModernBERT-base.
 
 ## Capacidades
 
-- Puntuacion de cadenas de razonamiento parciales en preguntas medicas (funcion principal como PRM).
-- Evaluacion paso a paso de respuestas de QA medico, apta para reranking o seleccion de candidatos.
-- Integracion con el componente `PRMScorer` del codebase MedCoast para su uso en pipelines de inferencia.
-- Procesamiento de secuencias de hasta 2048 tokens con truncacion por la izquierda.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision, audio ni modo de pensamiento explicito.
-- Cobertura multilingue: no disponible.
+- Puntuación de cadenas de razonamiento parciales en contextos de QA médico (scoring por pares).
+- Reranking de respuestas o trayectorias de razonamiento generadas por otros modelos.
+- Filtrado de datos de entrenamiento en dominios sanitarios mediante puntuaciones de preferencia.
+- Evaluación automática de la calidad de razonamientos intermedios, no solo del resultado final.
+- Integración en pipelines de búsqueda de respuestas o de verificación con la clase `PRMScorer`.
+- No soporta generación de texto, tool calling, agentes ni capacidades multimodales.
+- Capacidades multilingües: no disponibles según la información proporcionada.
 
 ## Casos de uso
 
-- Reranking de respuestas medicas: dado un conjunto de cadenas de razonamiento candidatas generadas por un LLM, el PRM las puntua y permite seleccionar la mas fiable antes de devolver la respuesta final.
-- Busqueda guiada por recompensa en QA medico: el modelo actua como funcion de recompensa durante la exploracion de pasos intermedios, descartando ramas de razonamiento de baja calidad.
-- Evaluacion de sistemas de razonamiento medico: sirve como metrica automatica para comparar variantes de un pipeline generativo en funcion de la calidad de sus cadenas de pensamiento.
-- Filtrado de datos de entrenamiento: puntuar cadenas de razonamiento sinteticas para conservar solo aquellas con pasos coherentes antes de usarlas en ajuste fino supervisado.
-- Control de calidad en asistentes clinicos de apoyo: integrado como etapa de verificacion que marca respuestas con cadenas de razonamiento debiles para revision humana.
-- Investigacion en process reward models: al ser un checkpoint pequeno (0,6 GB) basado en ModernBERT, es util para experimentar con senales de recompensa por paso en dominio medico sin requerir infraestructura de gran escala.
+- Reranking de respuestas médicas: dado un conjunto de candidatas generadas por un LLM, el PRM puntúa cada razonamiento parcial y permite seleccionar la trayectoria más fiable antes de mostrar la respuesta final.
+- Filtrado de datasets de instrucciones médicas: se puntúan pares de razonamientos y se descartan los de menor calidad para construir datasets de entrenamiento más limpios.
+- Verificación de cadenas de razonamiento en asistentes clínicos: el modelo actúa como juez intermedio que detecta pasos débiles en el razonamiento antes de que el sistema emita una recomendación.
+- Evaluación de modelos generativos en benchmarks médicos: se usa como métrica automática de calidad de razonamiento, complementaria a la exactitud de la respuesta final.
+- Búsqueda de respuestas (answer search) sobre candidatos: combinado con un generador, el PRM guía la exploración de múltiples cadenas y reduce el coste frente a un verificador generativo.
+- Análisis de errores en producción: al puntuar cadenas parciales, permite identificar en qué paso del razonamiento falla el sistema y priorizar mejoras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card proporciona la precisión por pares en validación para los nueve checkpoints de la familia. No se aportan resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+
+| Checkpoint | dsim | a | Precision por pares (val) |
+|---|---|---|---|
+| medcoast_prm_dsim0.75_a0.0.pt | 0.75 | 0.0 | 0.5995 |
+| medcoast_prm_dsim0.75_a0.5.pt | 0.75 | 0.5 | 0.5757 |
+| medcoast_prm_dsim0.75_a1.0.pt | 0.75 | 1.0 | 0.5225 |
+| medcoast_prm_dsim0.8_a0.0.pt | 0.8 | 0.0 | 0.6035 |
+| medcoast_prm_dsim0.8_a0.5.pt | 0.8 | 0.5 | 0.5590 |
+| medcoast_prm_dsim0.8_a1.0.pt | 0.8 | 1.0 | 0.5143 |
+| medcoast_prm_dsim0.85_a0.0.pt | 0.85 | 0.0 | 0.6093 |
+| medcoast_prm_dsim0.85_a0.5.pt | 0.85 | 0.5 | 0.5411 |
+| medcoast_prm_dsim0.85_a1.0.pt | 0.85 | 1.0 | 0.5101 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,6 GB y el checkpoint se distribuye en fp32; la huella de memoria es reducida y compatible con GPUs de consumo, aunque no se publica una cifra oficial.
-- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del checkpoint, es plausible su ejecucion en GPUs de gama media, pero no se confirma.
-- Cabe en GPU de consumo: no confirmado oficialmente; el tamano del artefacto (0,6 GB) sugiere que si, pero no se documenta.
-- Opciones de despliegue: uso previsto mediante la clase `PRMScorer` del codebase MedCoast (`model/prm_scorer.py`) junto con `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; al derivar de ModernBERT-base y almacenarse en fp32, el checkpoint es ligero y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM debería ser suficiente para inferencia en fp32; para lotes grandes se recomienda A100 o H100.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: la model card solo documenta el uso mediante `PRMScorer` del repositorio MedCoast; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` no es directamente compatible con esos motores sin conversión.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MedCoast-PRM-dsim0.8-a0.0 | no disponible (base ModernBERT-base) | 2048 tokens | Process reward model medico | no disponible | Hugging Face (checkpoint `prm.pt`) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedCoast PRM (este) | PRM sobre ModernBERT-base | 2048 tokens | apache-2.0 | Hugging Face, formato `.pt` |
+| Otros PRM médicos | no disponible | no disponible | no disponible | no disponible |
+| Verificadores generativos (LLM judge) | LLM decoder | variable | variable | amplia |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce puntuaciones de cadenas de razonamiento y requiere el codigo MedCoast (`PRMScorer`) para su uso.
-- La model card no documenta sesgos conocidos, pero al ser un modelo de dominio medico ajustado sobre datos no descritos, existe riesgo de sesgo en la evaluacion de razonamientos de poblaciones o patologias poco representadas.
-- Riesgo de alucinacion: aunque el modelo no genera texto, sus puntuaciones pueden sobrevalorar cadenas de razonamiento plausibles pero incorrectas si el ajuste no cubre esos patrones.
-- Limitacion de contexto: 2048 tokens con truncacion por la izquierda, lo que puede descartar informacion inicial en cadenas de razonamiento largas.
-- Licencia no especificada: no se puede confirmar el uso comercial; debe consultarse con el autor antes de cualquier despliegue en produccion.
-- Idiomas no documentados: no se garantiza un comportamiento adecuado fuera del idioma o idiomas usados en el ajuste.
-- Checkpoint declarado para inferencia unicamente; no esta pensado para reentrenamiento directo sin adaptacion.
-- Ausencia de benchmarks: no hay evidencia publicada de su calidad frente a alternativas, lo que limita su adopcion en entornos regulados.
-- Uso en contexto clinico: cualquier aplicacion debe acompanarse de supervision humana; el modelo no sustituye el juicio medico.
+- El modelo es exclusivamente un scorer de razonamiento; no genera texto ni responde preguntas por sí mismo.
+- La entrada está limitada a 2048 tokens, lo que puede truncar razonamientos médicos largos.
+- La precisión por pares en validación ronda el 0.60, lo que implica una tasa de error considerable para uso clínico directo.
+- No se documentan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar su robustez.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de puntuaciones poco fiables en dominios alejados del QA médico de entrenamiento.
+- La licencia apache-2.0 permite uso comercial, pero el modelo no está validado para decisiones clínicas reales.
+- El formato `.pt` requiere el código MedCoast (`model/prm_scorer.py`) y no es directamente portable a motores de inferencia estándar.
+- No se especifican idiomas soportados; se asume inglés por el modelo base, pero no está confirmado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhongys97/MedCoast-PRM-dsim0.8-a0.0
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
+- Repositorio de código MedCoast (referenciado en la model card, ruta `model/prm_scorer.py`): no disponible como URL directa

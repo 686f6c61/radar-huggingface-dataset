@@ -2,90 +2,99 @@
 
 ## Resumen
 
-`adityachaubey/vision_transform` es un modelo de clasificación de imágenes publicado en Hugging Face por el usuario adityachaubey. Se trata de un Vision Transformer (ViT) de tipo `vits` (la variante "small" de la familia ViT de Google), afinado para clasificación sobre el conjunto de datos CIFAR-100 (`uoft-cs/cifar100`). El repositorio se etiqueta como `base_model` de sí mismo con operación `finetune`, lo que sugiere un ajuste fino a partir de una versión previa del mismo autor.
+Vision Transformer (ViT) es un modelo de clasificacion de imagenes desarrollado por Aditya Chaubey como implementacion propia en PyTorch de la arquitectura Vision Transformer. El modelo divide la imagen en parches, los proyecta a embeddings y los procesa mediante bloques de encoder transformer con self-attention, siguiendo el enfoque introducido en el paper "An Image is Worth 16x16 Words". Resuelve la tarea de clasificacion en las diez categorias de CIFAR-10 y se distribuye como material educativo y de investigacion.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato compatible con la librería `transformers`, y está pensado exclusivamente para inglés (`language: en`). El tamaño del repositorio es de 0,0 GB, lo que indica que los pesos no están efectivamente alojados o que el artefacto es de tamaño despreciable, un detalle relevante a la hora de evaluar su utilidad práctica.
+El modelo se entreno durante 20 epocas sobre CIFAR-10 con batch size de 64 y precision mixta (AMP), lo que lo convierte en un ejemplo compacto de aplicacion de transformers a vision. Su relevancia es fundamentalmente didactica: sirve para comparar CNN frente a ViT, experimentar con mecanismos de atencion en vision y como punto de partida para fine-tuning en otros datasets de clasificacion.
 
-La relevancia de esta ficha es limitada: no hay métricas publicadas, ni descripción de arquitectura, ni detalles de entrenamiento más allá de las etiquetas. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (19 de noviembre de 2026). Se documenta aquí como referencia técnica de un artefacto de bajo perfil, no como una opción recomendada para producción.
+La model card presenta inconsistencias internas: la metadata declara el dataset `uoft-cs/cifar100` mientras el texto describe CIFAR-10, y la licencia figura como apache-2.0 en la cabecera pero como MIT en el cuerpo. El repositorio tiene un tamano de 0.0 GB y no incluye los pesos en formato estandar de transformers (safetensors), sino que requiere cargar un checkpoint `model.pth` mediante una definicion de arquitectura propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT), variante `vits` según tags |
+| Arquitectura | Vision Transformer (ViT) con parches y bloques de encoder transformer |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual definido) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagenes de 32x32) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repo de 0,0 GB; compatible con `transformers`) |
+| Idiomas soportados | no aplica (clasificacion de imagenes); metadata declara `en` |
+| Licencia | apache-2.0 segun metadata; MIT segun el cuerpo de la model card (discrepancia) |
+| Formato de pesos | checkpoint PyTorch (`model.pth`); no se distribuyen safetensors ni GGUF |
+| Framework | PyTorch |
+| Tarea | image-classification |
+| Dataset de entrenamiento | CIFAR-10 (metadata declara `uoft-cs/cifar100`) |
+| Epocas de entrenamiento | 20 |
+| Batch size | 64 |
+| Precision de entrenamiento | Mixed Precision (AMP) |
+| Resolucion de entrada | 32 x 32 pixeles |
+| Clases | 10 (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck) |
 
 ## Arquitectura y entrenamiento
 
-La única información disponible sobre la arquitectura son los tags del repositorio: `vits`, `transformer`, `Pytorch` y `self_attention`. Esto apunta a un Vision Transformer de tamaño "small" (ViT-S), que en la familia original de Google corresponde a 12 capas, 6 cabezas de atención y una dimensión oculta de 384, con parches de 16x16 píxeles. No obstante, el autor no confirma estos hiperparámetros en la model card, por lo que deben considerarse una inferencia a partir del tag, no un dato verificado.
+El modelo sigue la arquitectura Vision Transformer: la imagen de entrada se divide en parches que se proyectan linealmente a embeddings, a los que se anade informacion posicional, y se procesan mediante una pila de bloques de encoder transformer con self-attention. La clasificacion final se realiza sobre la representacion agregada de los parches. La implementacion es propia, en PyTorch, y no reutiliza los pesos preentrenados de ViT de Google ni de otros repositorios.
 
-En cuanto al entrenamiento, la model card solo declara el dataset `uoft-cs/cifar100` y la métrica `accuracy`. No se especifica el número de tokens, la composición del dataset, si hubo aumento de datos, ni si se aplicaron técnicas de regularización como dropout o mixup. Tampoco se documenta si hubo RLHF, DPO ni ninguna innovación técnica destacable (atención lineal, decodificación especulativa, etc.). El campo `base_model` apunta a `adityachaubey/vision_transform` con operación `finetune`, lo que sugiere que el autor reutilizó un checkpoint propio anterior, pero no se detalla de qué modelo original parte.
+El entrenamiento se realizo durante 20 epocas sobre CIFAR-10 (60.000 imagenes de 32x32 en 10 categorias) con batch size de 64 y precision mixta automatica (AMP) sobre GPU. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo fases de RLHF, DPO o aumentacion de datos. Tampoco se especifican el numero de capas, dimensiones de embedding, numero de cabezas de atencion ni el numero total de parametros. No se describe ninguna innovacion tecnica adicional mas alla del uso de AMP.
 
 ## Capacidades
 
-- Clasificación de imágenes en 100 clases, correspondientes a las categorías de CIFAR-100.
-- Procesamiento de imágenes mediante atención auto-regresiva sobre parches (self-attention), según los tags.
-- Inferencia en inglés únicamente, según el campo `language: en`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües más allá del inglés declarado.
-- No se documentan modos especiales (thinking mode, visión adicional, audio, etc.) más allá de la clasificación de imágenes.
+- Clasificacion de imagenes en las diez categorias de CIFAR-10 (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco, camion).
+- Procesamiento de imagenes de baja resolucion (32x32) con la normalizacion estandar de CIFAR-10.
+- Inferencia en CPU o GPU mediante PyTorch.
+- Base para experimentacion educativa con arquitecturas transformer aplicadas a vision.
+- Punto de partida para fine-tuning en otros datasets de clasificacion de imagenes.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No dispone de modo thinking, vision de alta resolucion, audio ni capacidades multimodales mas alla de la clasificacion.
+- Capacidades multilingues no aplicables.
 
 ## Casos de uso
 
-- Prototipado académico de clasificación de imágenes: útil como punto de partida para experimentos con CIFAR-100 en entornos de investigación, dado que el modelo está afinado sobre ese dataset y se carga con `transformers`.
-- Docencia y demostraciones de Vision Transformers: permite ilustrar el flujo de un ViT-S sobre un dataset estándar de 100 clases sin necesidad de entrenar desde cero.
-- Comparación de baselines en experimentos de visión: puede servir como referencia de un ajuste fino ligero frente a modelos preentrenados más grandes, siempre que se validen sus métricas reales.
-- Pruebas de integración de pipelines de `transformers`: útil para verificar que un pipeline de `image-classification` carga y ejecuta correctamente un checkpoint ViT-S.
-- Experimentos de destilación o ajuste fino posterior: al ser un modelo pequeño (ViT-S), puede emplearse como estudiante en técnicas de destilación sobre CIFAR-100.
-- Benchmarking interno de latencia en CPU/GPU para modelos ViT-S: su tamaño reducido permite medir throughput en hardware modesto, aunque no se publican cifras oficiales.
+- Educacion en arquitecturas transformer: el modelo permite a estudiantes cargar la implementacion, inspeccionar los bloques de self-attention y comparar el flujo de datos frente a una CNN equivalente sobre CIFAR-10.
+- Comparativa CNN frente a ViT: sirve como referencia controlada para medir diferencias de precision, coste computacional y convergencia entre ambos enfoques en un dataset de baja resolucion.
+- Fine-tuning en datasets de clasificacion similares: partiendo de los pesos entrenados, se puede reentrenar la cabeza de clasificacion para categorias nuevas con pocas epocas adicionales.
+- Prototipado de pipelines de vision: util para validar el preprocesado (resize a 32x32, normalizacion con medias y desviaciones de CIFAR-10) antes de escalar a modelos mayores.
+- Experimentacion con mecanismos de atencion: permite modificar el numero de cabezas, la dimension de embedding o el tamano de parche y evaluar el impacto en accuracy sobre CIFAR-10.
+- Docencia y talleres de PyTorch: el codigo de carga e inferencia es minimo y reproducible en entornos con GPU consumer, lo que facilita sesiones practicas.
+- Investigacion sobre generalizacion de dominio: util para estudiar como un ViT entrenado en imagenes de 32x32 se degrada al aplicarse a imagenes de mayor resolucion o dominios distintos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card solo declara la métrica `accuracy` como etiqueta, sin valor numérico asociado. No se aportan resultados de MMLU, HumanEval, GSM8K ni de precisión top-1/top-5 sobre CIFAR-100.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica `accuracy` en la metadata, pero no incluye el valor numerico obtenido en el conjunto de test de CIFAR-10 ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse presumiblemente de un ViT-S (≈22 M de parámetros en la variante original), la huella sería muy reducida (del orden de cientos de MB en fp32), pero no se confirma el tamaño real.
-- GPU recomendadas: no disponible. Por el tag `vits`, cualquier GPU consumer moderna (RTX 3060 o superior) sería suficiente en teoría, pero no hay datos oficiales.
-- ¿Cabe en GPU consumer? Probablemente sí si se confirma ViT-S, pero no disponible como dato verificado.
-- Opciones de despliegue: `transformers` (librería declarada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision al no conocerse el numero de parametros; por el tamano del dataset y las 20 epocas, se estima un modelo pequeno que probablemente quepa en menos de 2 GB en fp32, pero es una estimacion no confirmada.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente para inferencia; el entrenamiento se realizo con GPU acelerada segun la model card.
+- Cabe en GPU consumer: muy probablemente si, dado el caracter educativo del modelo y la resolucion de entrada de 32x32, aunque no se confirma el tamano exacto.
+- Opciones de despliegue: PyTorch nativo cargando `model.pth` con `torch.load` y la definicion de arquitectura del repositorio de GitHub. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adityachaubey/vision_transform | no disponible (tag `vits`) | no aplica | sin métricas publicadas | apache-2.0 | Hugging Face, 0 descargas |
-| google/vit-base-patch16-224 | ≈86 M | no aplica | métricas publicadas en model card | apache-2.0 | Hugging Face, ampliamente usado |
-| google/vit-small-patch16-224 (referencia ViT-S) | ≈22 M | no aplica | métricas publicadas en paper original | apache-2.0 | Disponible vía timm/transformers |
-| facebook/dino-vits16 | ≈21 M | no aplica | métricas publicadas (self-supervised) | apache-2.0 | Hugging Face |
+| adityachaubey/vision_transform | no disponible | imagenes 32x32 | Clasificacion CIFAR-10 | apache-2.0 / MIT (discrepancia) | Hugging Face, checkpoint PyTorch |
+| ViT original (google/vit-base-patch16-224) | ~86 M | imagenes 224x224 | Clasificacion ImageNet | apache-2.0 | Hugging Face, safetensors |
+| ResNet-50 (torchvision) | ~25 M | imagenes 224x224 | Clasificacion ImageNet | BSD-3-Clause | torchvision |
+| DeiT (facebook/deit-base-distilled-patch16-224) | ~87 M | imagenes 224x224 | Clasificacion ImageNet | apache-2.0 | Hugging Face |
 
-La comparación es aproximada: los tres modelos de referencia son ViT preentrenados con métricas documentadas, mientras que `vision_transform` no publica resultados ni detalles de arquitectura verificables. No se dispone de datos suficientes para una comparación cuantitativa rigurosa.
+La comparacion con ViT original, ResNet-50 y DeiT es orientativa: aquellos estan entrenados en ImageNet a 224x224 y se distribuyen en formatos estandar, mientras que este modelo se limita a CIFAR-10 a 32x32 y requiere cargar la arquitectura manualmente. No se dispone de datos de rendimiento de este modelo para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No se publican métricas de precisión, por lo que no es posible evaluar su calidad real sobre CIFAR-100 ni sobre otros datasets.
-- El repositorio tiene 0,0 GB, lo que sugiere que los pesos podrían no estar efectivamente alojados; conviene verificar la integridad del checkpoint antes de usarlo.
-- El modelo está declarado solo para inglés (`language: en`), aunque al ser un clasificador de imágenes el idioma es poco relevante; aun así, las etiquetas de clase podrían estar en inglés.
-- No se documentan sesgos conocidos, pero al entrenarse sobre CIFAR-100 hereda los sesgos y desequilibrios de ese dataset (clases con distinta dificultad y representación).
-- Riesgo de alucinación no aplica en sentido estricto (no es un modelo generativo de texto), pero sí de clasificaciones erróneas sin calibración documentada.
-- Licencia Apache 2.0 permite uso comercial, pero al no haber métricas ni garantías de calidad, no se recomienda su uso en producción sin una evaluación previa.
-- No se documentan limitaciones de contexto ni de idioma más allá de lo indicado.
-- El modelo se etiqueta como `base_model` de sí mismo con `finetune`, lo que puede indicar un ajuste fino sobre un checkpoint previo no identificado; la procedencia exacta es opaca.
-- Ausencia total de documentación sobre preprocesado, resolución de entrada y normalización, lo que complica su uso reproducible.
+- Entrenado exclusivamente en CIFAR-10; no generaliza a categorias fuera de las diez clases sin reentrenamiento.
+- Solo procesa imagenes de 32x32; el rendimiento en imagenes de alta resolucion no esta establecido.
+- Entrenamiento corto (20 epocas), por lo que la precision probablemente sea inferior a la de modelos entrenados durante mas tiempo o con aumentacion de datos.
+- No apto para diagnostico medico, deteccion de objetos, segmentacion ni aplicaciones criticas de seguridad.
+- Riesgo de sobreajuste al dominio de CIFAR-10 y degradacion en imagenes con caracteristicas visuales distintas.
+- Discrepancia de licencia entre la metadata (apache-2.0) y el cuerpo de la model card (MIT); conviene confirmar con el autor antes de uso comercial.
+- Discrepancia en el dataset declarado: la metadata indica `uoft-cs/cifar100` mientras el texto describe CIFAR-10.
+- El repositorio no incluye los pesos en formato safetensors ni la definicion de arquitectura en el propio repo de Hugging Face; es necesario clonar el repositorio de GitHub para cargar el modelo.
+- No se publican metricas de evaluacion, por lo que no es posible verificar la calidad del modelo antes de usarlo.
+- Sin soporte documentado para herramientas de despliegue estandar (vLLM, TGI, etc.).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adityachaubey/vision_transform
-- Dataset CIFAR-100: https://huggingface.co/datasets/uoft-cs/cifar100
-- Paper original de Vision Transformer (referencia de la arquitectura `vits`): https://arxiv.org/abs/2010.11929
-- Documentación de `transformers` para image-classification: https://huggingface.co/docs/transformers/tasks/image_classification
+- Modelo en Hugging Face: https://huggingface.co/adityachaubey/vision_transform
+- Repositorio GitHub: https://github.com/adityachaubeycode/Vision-Transformer-Model
+- Dataset CIFAR-10 oficial: https://www.cs.toronto.edu/~kriz/cifar.html
+- Paper original de Vision Transformer: https://arxiv.org/abs/2010.11929

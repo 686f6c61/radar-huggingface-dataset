@@ -2,50 +2,52 @@
 
 ## Resumen
 
-LightPollutionRemoval es un conjunto de pesos LoRA y modulos de acondicionamiento espacial para eliminar la contaminacion luminica en fotografias nocturnas de paisajes urbanos. Lo desarrolla el autor 9dooooo sobre el modelo base black-forest-labs/FLUX.1-Kontext-dev, un transformer de difusion con flow matching orientado a edicion de imagen (image-to-image). El problema que aborda es la perdida de contraste y la dominante naranja/amarilla que las luces artificiales de la ciudad introducen en las capturas nocturnas, dificultando tareas posteriores de vision por computador o simplemente la calidad estetica de la imagen.
+LightPollutionRemoval es un adaptador LoRA de rango 512, junto con dos componentes convolucionales auxiliares, disenado para eliminar la contaminacion luminica en fotografias nocturnas de paisajes urbanos. Lo desarrolla el autor 9dooooo (Wang, Hao y colaboradores segun la citacion del paper) y se apoya en el modelo base FLUX.1-Kontext-dev de Black Forest Labs, del que se ha eliminado la rama de texto para operar como un backbone puramente de imagen con flow matching.
 
-El paquete publicado no es un modelo completo, sino un adaptador: un LoRA de rango 512 para el transformer de FLUX.1-Kontext, junto con dos modulos propios (un predictor convolucional de campos de contaminacion y un actualizador de 57 capas) que modelan explicitamente las fuentes de luz y el campo de contaminacion. Se distribuye bajo licencia MIT, aunque el modelo base impone su propia licencia no comercial, lo que condiciona el uso en produccion. El repositorio ocupa 2,5 GB y no registra descargas ni likes en el momento de la consulta.
+El problema que resuelve es concreto: en fotografias nocturnas urbanas, la luz artificial se dispersa en la atmosfera y genera halos locales y un resplandor difuso de cielo (sky glow) que degrada el contraste, el color y la estructura de fondo. El modelo separa estimaciones de fuentes de luz y de resplandor disperso mediante una red convolucional Field Predictor y un Pollution-Aware Updater de 57 capas, suprimiendo la contaminacion sin borrar fuentes de luz reales.
 
-La relevancia actual es doble: por un lado, ataca un dominio muy especifico (restauracion nocturna urbana) con un enfoque fisico de campos de luz en lugar de una simple traduccion imagen-imagen; por otro, ejemplifica el patron de publicar adaptadores ligeros sobre modelos de difusion grandes, lo que abarata el entrenamiento pero hereda las restricciones del modelo base.
+Es relevante para fotografia computacional, astrofotografia urbana y pipelines de restauracion de imagen. Se publica con licencia MIT para los pesos del adaptador, aunque el modelo base FLUX.1-Kontext-dev arrastra su propia licencia no comercial, lo que condiciona el uso en produccion. El repositorio ocupa 2.5 GB y acumula 130 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 512) sobre transformer de difusion FLUX.1-Kontext con flow matching; modulos auxiliares convolucionales (pollution_net) y actualizador de 57 capas (pollution_processor) |
-| Parametros totales | no disponible (pesos LoRA de 2,23 GiB; pollution_net 380 KiB; pollution_processor 93,5 MiB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de tokens de texto) |
-| Tipos de cuantizacion | cuantizacion 4-bit soportada en inferencia (flag --quantize-4bit); el LoRA se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | no disponible (modelo de imagen; no se documentan idiomas) |
-| Licencia | MIT para los pesos y el codigo de inferencia; el modelo base FLUX.1-Kontext-dev se rige por la FLUX.1-dev Non-Commercial License |
-| Formato de pesos | safetensors (pytorch_lora_weights.safetensors, pollution_net.safetensors, pollution_processor.safetensors) y config.json |
+| Arquitectura | LoRA sobre transformer FLUX.1-Kontext (flow matching, solo rama de imagen) + Field Predictor convolucional + Pollution-Aware Updater de 57 capas |
+| Parametros totales | No disponible (LoRA de rango 512; el backbone FLUX.1-Kontext no se redistribuye) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | 4-bit (flag `--quantize-4bit` en el script de inferencia); otras no documentadas |
+| Idiomas soportados | No disponible (modelo de imagen sin rama de texto) |
+| Licencia | MIT para pesos e inferencia; modelo base bajo FLUX.1-dev Non-Commercial License |
+| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors`, `pollution_net.safetensors`, `pollution_processor.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres piezas. La primera es un LoRA de rango 512 inyectado en el transformer de FLUX.1-Kontext, que adapta el modelo de difusion base (flow matching) a la tarea de restauracion nocturna. La segunda es pollution_net, un predictor convolucional que estima campos de fuente de luz y de contaminacion a partir de la imagen de entrada. La tercera es pollution_processor, un actualizador de 57 capas que, segun la model card, aplica esos campos de forma consciente de la contaminacion (pollution-aware) durante el proceso. El pipeline es image-to-image y se apoya en la condicion espacial aportada por estos dos modulos auxiliares.
+El sistema combina tres piezas. La primera es un LoRA de rango 512 (2.23 GiB) aplicado sobre el transformer de FLUX.1-Kontext, al que se ha retirado la rama de texto no utilizada, de modo que el backbone opera unicamente con condicionamiento de imagen mediante flow matching. La segunda es `pollution_net`, un predictor de campo convolucional de 380 KiB que estima por separado las fuentes de luz y el campo de contaminacion (resplandor disperso). La tercera es `pollution_processor`, un actualizador de 57 capas (93.5 MiB) que emplea esas dos estimaciones para suprimir halos locales y sky glow preservando fuentes de luz genuinas, equilibrio de color y estructuras de fondo limpias.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO (no aplica de forma directa en un modelo de difusion). La innovacion tecnica destacable es el modelado explicito de los campos de luz y contaminacion en lugar de una traduccion imagen-imagen puramente aprendida, lo que en principio permite preservar mejor las fuentes de luz reales mientras se atenua el halo difuso. Los detalles completos estan en el paper arXiv:2604.09145 y en el repositorio de codigo asociado.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un modelo de restauracion de imagen, el entrenamiento seria supervisado sobre pares de imagenes contaminadas y limpias, pero este extremo no se detalla en la informacion disponible. La innovacion tecnica destacable es el desacoplamiento explicito entre fuentes de luz y resplandor disperso, que permite controlar la supresion de halos sin eliminar puntos de luz reales.
 
 ## Capacidades
 
-- Restauracion de fotografias nocturnas de paisajes urbanos: elimina o atenua la contaminacion luminica y recupera contraste y color.
-- Edicion image-to-image condicionada por la imagen de entrada, heredada de FLUX.1-Kontext.
-- Prediccion y visualizacion de campos de fuente de luz y de contaminacion (segun el repositorio de codigo).
-- Inferencia por lotes sobre directorios de imagenes (soporte documentado en el repositorio).
-- Cuantizacion 4-bit para reducir requisitos de memoria en inferencia.
-- Fusion local opcional del LoRA (local LoRA merging) segun el repositorio.
-- No se documentan capacidades de tool calling, agentes, texto, audio ni vision general; es un modelo exclusivamente de imagen.
+- Restauracion de imagenes nocturnas: eliminacion de contaminacion luminica con preservacion de fuentes de luz reales.
+- Supresion de halos locales alrededor de farolas y luminarias.
+- Reduccion del resplandor difuso de cielo (sky glow) en paisajes urbanos nocturnos.
+- Preservacion del equilibrio de color y de las estructuras de fondo tras la restauracion.
+- Generacion image-to-image mediante flow matching sobre el backbone FLUX.1-Kontext.
+- Inferencia por lotes sobre directorios de imagenes (segun el repositorio de codigo).
+- Visualizacion de los campos estimados de fuente de luz y contaminacion.
+- Fusion local opcional del LoRA en el modelo base.
+- No soporta texto, tool calling, agentes ni capacidades multilingues: la rama de texto ha sido eliminada.
 
 ## Casos de uso
 
-- Restauracion de fotografia nocturna urbana: el modelo toma una captura con dominante naranja y devuelve una version con el cielo y las sombras mas neutros, usando el campo de contaminacion para separar fuentes reales de halos.
-- Preprocesado para vision por computador nocturna: mejorar contraste y color antes de tareas de deteccion o segmentacion en entornos urbanos, donde la contaminacion luminica degrada los descriptores.
-- Archivo y patrimonio fotografico: recuperar imagenes nocturnas de ciudades antiguas o mal expuestas para catalogos y publicaciones.
-- Postproduccion en estudios de fotografia: integrar el modelo en un pipeline de retoque por lotes para normalizar series nocturnas antes del etalonaje.
-- Investigacion en restauracion de imagen: servir de referencia reproducible (paper, codigo y pesos) para comparar enfoques de eliminacion de contaminacion luminica.
-- Generacion de pares sinteticos de entrenamiento: usar el modelo en sentido inverso o como referencia para construir datasets de imagen contaminada/limpia en dominios nocturnos.
-- Demos y prototipos: al ser un adaptador ligero sobre FLUX.1-Kontext, permite montar una demo de restauracion con cuantizacion 4-bit en hardware de gama alta consumer.
+- Restauracion de fotografia nocturna urbana: el modelo procesa una imagen contaminada y devuelve una version con el cielo mas limpio y los halos atenuados, adecuado para fotografia de calle y paisaje urbano.
+- Astrofotografia desde entornos urbanos: permite recuperar senal de cielo en capturas realizadas cerca de nucleos de luz artificial, donde el sky glow domina la exposicion.
+- Postprocesado en flujos de revelado RAW: se integra como paso image-to-image tras la conversion inicial, antes del ajuste tonal final.
+- Archivo y patrimonio fotografico: recuperacion de fotografias nocturnas historicas degradadas por iluminacion urbana intensa.
+- Pipelines de vision por computador: preprocesado de imagenes nocturnas para tareas posteriores de deteccion o segmentacion que se ven afectadas por halos y bajo contraste.
+- Investigacion en restauracion de imagen: base reproducible (paper, codigo y pesos) para comparar tecnicas de separacion de fuentes de luz y dispersion atmosferica.
+- Procesado por lotes de catalogos fotograficos: el repositorio ofrece inferencia sobre directorios completos, util para normalizar colecciones de imagenes nocturnas.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +55,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ofrece la flag --quantize-4bit, lo que sugiere que sin cuantizar el modelo base FLUX.1-Kontext exige bastante memoria y que la cuantizacion 4-bit es la via recomendada para reducirla.
-- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del modelo base (FLUX.1-Kontext) se situa en la gama de GPUs de datacenter o consumer de gama alta, pero no se confirma.
-- Cabe en GPU consumer: no confirmado; la existencia de cuantizacion 4-bit apunta a que se busca hacerlo viable en ese rango, sin datos concretos.
-- Opciones de despliegue: script infer.py del repositorio (con soporte de inferencia por lotes, visualizacion de campos y fusion local del LoRA); integracion via diffusers (library_name: diffusers).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; el LoRA pesa 2.23 GiB y los componentes auxiliares suman unos 94 MiB, pero la inferencia requiere cargar el backbone FLUX.1-Kontext completo (no redistribuido en este repositorio).
+- El flag `--quantize-4bit` reduce los requisitos de memoria del backbone, lo que hace viable la ejecucion en GPU de consumo, aunque no se especifica el umbral exacto de VRAM.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del backbone FLUX, se presume necesario al menos una GPU de gama alta, pero no se confirma.
+- Opciones de despliegue: script `infer.py` del repositorio oficial con soporte de cuantizacion 4-bit; integracion con la libreria diffusers; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de imagen).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LightPollutionRemoval (9dooooo) | LoRA + modulos sobre FLUX.1-Kontext | LoRA rango 512 (2,23 GiB) | no aplica | MIT (pesos) / no comercial (base) | Hugging Face, 0 descargas |
-| FLUX.1-Kontext-dev (base) | Transformer de difusion image-to-image | no disponible | no aplica | FLUX.1-dev Non-Commercial | Hugging Face, ampliamente usado |
-| Alternativas especificas de eliminacion de contaminacion luminica | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+No disponible. La informacion proporcionada no incluye modelos comparables de eliminacion de contaminacion luminica ni resultados que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia dual: los pesos y el codigo son MIT, pero el modelo base FLUX.1-Kontext-dev esta bajo licencia no comercial; el uso comercial del conjunto queda condicionado por esa restriccion.
-- Es un adaptador, no un modelo autonomo: requiere descargar y ejecutar FLUX.1-Kontext-dev, con su coste de memoria y computo.
-- Dominio muy restringido: entrenado para paisajes urbanos nocturnos; su comportamiento fuera de ese dominio (interiores, retratos, escenas diurnas) no esta documentado.
-- Riesgo de alucinacion visual: como modelo generativo de difusion, puede inventar detalles o alterar elementos de la escena al reconstruir zonas oscuras.
-- Sesgos: no se documentan sesgos demograficos o geograficos; al depender de un dataset de ciudades, podria generalizar peor en entornos con tipos de iluminacion distintos.
-- Sin datos de benchmarks ni evaluacion cuantitativa publicada en la informacion disponible.
-- Repositorio sin traccion (0 descargas, 0 likes) y creado recientemente; madurez y soporte no verificables.
-- Idiomas y contexto de texto no aplican; no debe usarse como modelo de lenguaje.
-- La licencia MIT de los pesos no exime de cumplir la licencia del modelo base en produccion.
+- El modelo base FLUX.1-Kontext-dev esta bajo la FLUX.1-dev Non-Commercial License, por lo que el uso comercial del conjunto queda restringido pese a que los pesos del adaptador sean MIT.
+- Es un modelo exclusivamente de imagen: no procesa texto, no soporta tool calling ni razonamiento multi-paso.
+- No se documentan sesgos especificos, pero al entrenar sobre fotografias de paisajes urbanos nocturnos puede generalizar peor en otros tipos de escena (interiores, retratos, paisajes sin luz artificial).
+- Riesgo de artefactos o eliminacion excesiva de luz en fuentes tenues o de pequeno tamano si la separacion fuente/resplandor falla.
+- No hay datos publicados de benchmarks que permitan estimar la fidelidad de la restauracion ni compararla con alternativas.
+- El repositorio tiene un volumen de descargas bajo (130) y cero likes, lo que sugiere validacion comunitaria limitada.
+- El paper referenciado (arXiv:2604.09145) debe consultarse para conocer detalles de evaluacion y limitaciones declaradas por los autores.
 
 ## Enlaces
 

@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`MatiasLin/whisper-medium-qnn-sm8850` es una conversión del modelo de reconocimiento automático del habla Whisper Medium de OpenAI, empaquetada para su ejecución sobre el backend QNN (Qualcomm Neural Network) y dirigida específicamente al SoC Snapdragon 8 Elite (identificado en el repositorio como sm8850). El autor del artefacto es el usuario de Hugging Face MatiasLin, que publica los pesos ya compilados para el runtime de Qualcomm en lugar de un checkpoint en formato PyTorch o safetensors estándar.
+Whisper medium QNN para SM8850 es un espejo (mirror) de los binarios de contexto QNN del modelo de reconocimiento automatico del habla Whisper medium de OpenAI, empaquetados por el proyecto k2-fsa/sherpa-onnx para su ejecucion en la NPU Hexagon del SoC Qualcomm SM8850 (Snapdragon 8 Elite Gen 5). No se trata de un modelo nuevo ni de un reentrenamiento: el autor, MatiasLin, publica los ficheros sin modificar extraidos del archivo oficial `sherpa-onnx-qnn-SM8850-binary-whisper-medium.tar.bz2`, correspondiente a la release `asr-models-qnn-binary-2` del repositorio GitHub de sherpa-onnx, para permitir la descarga fichero a fichero.
 
-El interés de esta ficha es acotado pero práctico: no se trata de un modelo nuevo ni de una variante entrenada desde cero, sino de un artefacto de despliegue orientado a inferencia on-device en dispositivos móviles con aceleración NPU. Whisper Medium es un transformer encoder-decoder de aproximadamente 769 millones de parámetros, entrenado por OpenAI para transcripción multilingüe y traducción de voz a texto, y esta conversión permite ejecutarlo con las herramientas de cuantización y ejecución de Qualcomm.
+El modelo base es Whisper medium de OpenAI, un transformer encoder-decoder de aproximadamente 769 millones de parametros orientado a transcripcion y traduccion de voz, con soporte multilingue. Lo relevante aqui es el formato: los binarios QNN estan compilados para un chip concreto y una version concreta del SDK de Qualcomm Neural Processing, de modo que solo cargan en el SM8850 y no son portables a otros SoC ni a GPU o CPU de proposito general.
 
-La model card publicada no incluye información técnica adicional más allá de la licencia MIT: no hay detalles sobre el esquema de cuantización aplicado, la versión exacta de QNN SDK utilizada, el tamaño final de los artefactos ni resultados de evaluación. Cualquier evaluación de idoneidad para producción debe partir, por tanto, de las características conocidas de Whisper Medium y de una validación empírica propia sobre el dispositivo objetivo.
+Su interes practico es acotado pero especifico: despliegue de ASR de calidad media-alta en dispositivos moviles con Snapdragon 8 Elite Gen 5, con aceleracion por NPU, usando el runtime sherpa-onnx. Para cualquier otro hardware o para inferencia en servidor, este repositorio no es utilizable.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Medium de OpenAI), convertido a backend QNN |
-| Parámetros totales | Aproximadamente 769 M (correspondientes a Whisper Medium; no confirmado en la model card) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card; Whisper Medium opera con ventanas de audio de 30 segundos |
-| Tipos de cuantización | No disponible (el artefacto está orientado al runtime QNN de Qualcomm; el esquema exacto no se especifica) |
-| Idiomas soportados | No disponibles en la model card; Whisper Medium original soporta transcripción multilingüe y traducción al inglés |
+| Arquitectura | Transformer encoder-decoder (Whisper medium de OpenAI), compilado a binarios de contexto QNN |
+| Parametros totales | Aproximadamente 769 millones (Whisper medium) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; los binarios QNN incorporan la cuantizacion fijada en la compilacion para la NPU Hexagon |
+| Idiomas soportados | No disponible en la informacion proporcionada (Whisper medium base es multilingue) |
 | Licencia | MIT |
-| Formato de pesos | Artefactos para QNN / Snapdragon 8 Elite (sm8850); no se especifica safetensors ni GGUF |
+| Formato de pesos | Binarios de contexto QNN (.bin) para sherpa-onnx; no se distribuyen safetensors ni GGUF |
+| Tamano del repositorio | 1,7 GB |
+| Hardware objetivo | Qualcomm SM8850 (Snapdragon 8 Elite Gen 5), NPU Hexagon |
+| Runtime | sherpa-onnx con backend QNN |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper Medium, un transformer encoder-decoder con atención estándar que procesa espectrogramas Mel de audio de 30 segundos y genera tokens de texto de forma autorregresiva. Whisper fue entrenado por OpenAI sobre una gran colección de audio supervisado débilmente etiquetado (680 000 horas según la documentación pública del modelo original), combinando tareas de transcripción, traducción al inglés y detección de idioma en un único formato de tarea codificado en tokens especiales. No se dispone de información sobre reentrenamiento o ajuste fino adicional en esta conversión.
+La arquitectura subyacente es la de Whisper medium de OpenAI: un encoder-decoder transformer con atencion completa, entrenado sobre audio de 30 segundos remuestreado a 16 kHz y representado como espectrograma log-Mel de 80 canales. Whisper se entreno con supervision debil sobre un corpus muy amplio y heterogeneo de audio y transcripciones de internet, con una etapa de ajuste fino supervisado; no se detallan en la informacion disponible el numero exacto de tokens de audio, la composicion del dataset ni si hubo etapas de RLHF o DPO, que en el Whisper original no forman parte del pipeline.
 
-La contribución específica de este repositorio no está en el entrenamiento sino en el empaquetado para hardware: los pesos se preparan para ejecutarse sobre el Qualcomm Neural Network SDK, lo que implica típicamente conversión de operadores, cuantización (probablemente en algún formato de precisión reducida, aunque no se documenta) y compilación para el DSP/NPU del Snapdragon 8 Elite. La model card no detalla la versión del SDK, el grafo exportado, ni si se conservan todas las capacidades del modelo original (por ejemplo, decodificación con timestamps o detección de idioma).
+La innovacion relevante de este repositorio no esta en el modelo sino en el proceso de despliegue: la conversion de los pesos a grafos QNN compilados para la NPU Hexagon del SM8850, realizada por k2-fsa/sherpa-onnx. Estos binarios de contexto son especificos de chip y de version de SDK QNN, por lo que no admiten reutilizacion fuera del SM8850. No se describen en la informacion proporcionada tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Transcripción de voz a texto (speech-to-text) para audio en múltiples idiomas, heredadas de Whisper Medium.
-- Traducción de voz a texto en inglés desde otros idiomas, según las capacidades del modelo base.
-- Detección de idioma y transcripción con marcas temporales, sujetas a que la conversión a QNN las preserve (no verificado).
-- Procesamiento de ventanas de audio de hasta 30 segundos por pasada, con concatenación para audio más largo.
-- Ejecución on-device acelerada por NPU en dispositivos con Snapdragon 8 Elite.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido, ya que Whisper no es un modelo conversacional de propósito general.
-- No se documentan capacidades de visión ni audio-vision.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) mediante el pipeline `automatic-speech-recognition`.
+- Transcripcion multilingue y traduccion al ingles, heredadas del modelo Whisper medium base (aunque el repositorio no enumera los idiomas concretos).
+- Procesamiento de segmentos de audio de hasta 30 segundos por pasada, con la ventana caracteristica de Whisper.
+- Ejecucion acelerada en la NPU Hexagon del SM8850 a traves de sherpa-onnx con backend QNN.
+- Incluye `test_wavs/` con audio de muestra del archivo original para validar el despliegue.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción offline en aplicaciones móviles: integración en apps Android que necesiten convertir notas de voz en texto sin enviar audio a la nube, aprovechando la NPU del Snapdragon 8 Elite para reducir latencia y consumo.
-- Subtitulado en tiempo casi real de contenido pregrabado: procesamiento por ventanas de 30 segundos con solapamiento para generar subtítulos en el propio dispositivo.
-- Dictado por voz en herramientas de productividad: entrada de texto por voz en editores o clientes de correo móviles, con la ventaja de privacidad de no transmitir el audio.
-- Asistentes de accesibilidad: transcripción de conversaciones o audio ambiental para usuarios con dificultades auditivas, ejecutada localmente.
-- Indexación y búsqueda de archivos de audio: transcripción por lotes de grabaciones almacenadas en el dispositivo para permitir búsqueda por texto.
-- Prototipado de pipelines de voz en edge computing: uso como componente ASR en demostraciones de sistemas embebidos o robótica móvil basada en plataformas Snapdragon.
-- Evaluación comparativa de rendimiento NPU frente a CPU/GPU: referencia práctica para medir el impacto de la aceleración QNN en tareas de ASR.
+- Transcripcion en tiempo real en dispositivos moviles con Snapdragon 8 Elite Gen 5: integracion en aplicaciones Android que necesiten dictado o subtitulado local, aprovechando la NPU Hexagon para reducir consumo y latencia frente a ejecucion en CPU.
+- Subtitulado offline de grabaciones de voz: procesamiento por lotes de notas de voz o reuniones en el propio dispositivo, sin enviar audio a la nube, lo que resulta adecuado por privacidad y por la ventana de 30 s de Whisper.
+- Asistentes de voz embebidos: alimentar un pipeline de comandos o transcripcion previa a un modulo de comprension, con la ventaja de que el modelo corre en local y no depende de conectividad.
+- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos en directo en aplicaciones de mensajeria o videollamada sobre hardware SM8850.
+- Investigacion en despliegue de ASR en NPU: banco de pruebas para medir latencia y throughput de Whisper medium compilado con QNN frente a variantes en CPU o GPU en el mismo SoC.
+- Validacion de pipelines sherpa-onnx: uso de los binarios y de `test_wavs/` como referencia para verificar la integracion del backend QNN en una aplicacion propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: SoC Snapdragon 8 Elite (sm8850) con backend QNN; no se garantiza compatibilidad con otros SoCs Qualcomm ni con GPUs de escritorio.
-- VRAM estimada para inferencia: no disponible; en el dispositivo, el consumo se reparte entre memoria del sistema y memoria dedicada de la NPU/DSP, y depende del esquema de cuantización no documentado.
-- GPU recomendadas: no aplica en el sentido convencional; el artefacto está pensado para la NPU integrada del Snapdragon 8 Elite.
-- Cabe en GPU de consumo: no disponible; no se documenta una variante ejecutable en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: runtime QNN de Qualcomm (QNN SDK / herramientas de ejecución en Android). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato.
-- Latencia y throughput: no disponibles.
+- Hardware imprescindible: SoC Qualcomm SM8850 (Snapdragon 8 Elite Gen 5). Los binarios de contexto QNN no cargan en ningun otro chip ni en GPU/CPU de proposito general.
+- VRAM: no aplica; el modelo se ejecuta en la NPU Hexagon y en la memoria del dispositivo movil. No se dispone de cifras de memoria requerida en la informacion proporcionada.
+- GPU recomendadas: no aplica; no hay soporte para A100, H100, RTX 4090 ni otras GPU.
+- Compatibilidad con GPU de consumo: no.
+- Despliegue: exclusivamente mediante sherpa-onnx con backend QNN sobre SM8850. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que ademas no son runtimes de ASR.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MatiasLin/whisper-medium-qnn-sm8850 | ~769 M (Whisper Medium) | Ventanas de audio de 30 s | QNN / Snapdragon 8 Elite | MIT | Hugging Face (0 descargas) |
-| openai/whisper-medium | ~769 M | Ventanas de audio de 30 s | PyTorch / safetensors | MIT | Hugging Face, ampliamente usado |
-| whisper.cpp (conversión GGUF de Whisper) | Varias tallas (tiny a large) | Ventanas de audio de 30 s | GGUF / llama.cpp | MIT | Repositorio comunitario |
-| faster-whisper (CTranslate2) | Varias tallas | Ventanas de audio de 30 s | CTranslate2 | MIT | Repositorio comunitario |
+| Whisper medium QNN SM8850 (este repo) | ~769 M | Segmentos de 30 s (Whisper) | Binarios QNN para SM8850 | MIT | Hugging Face, solo para SM8850 |
+| Whisper medium original (OpenAI) | ~769 M | Segmentos de 30 s | PyTorch / safetensors, convertible a GGUF | MIT | GitHub de OpenAI, ampliamente disponible |
+| Whisper large-v3 (OpenAI) | ~1550 M | Segmentos de 30 s | PyTorch / safetensors | MIT | Ampliamente disponible |
+| whisper.cpp (implementacion) | Depende del modelo cargado | Segmentos de 30 s | GGUF | MIT | GitHub, multiplataforma |
 
-La diferencia principal frente a las alternativas es el target de ejecución: esta conversión apunta exclusivamente a la NPU del Snapdragon 8 Elite, mientras que las demás opciones cubren CPU, GPU y otros aceleradores. No hay datos de rendimiento comparativo publicados para esta conversión concreta.
+La diferencia clave frente a las alternativas es la portabilidad: el modelo original y whisper.cpp funcionan en multiples plataformas, mientras que este repositorio solo es utilizable en el SM8850 con sherpa-onnx. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el esquema de cuantización ni la pérdida de precisión asociada; es necesario validar la calidad de transcripción (WER) en el dispositivo objetivo antes de usarla en producción.
-- Riesgo de alucinación inherente a Whisper: el modelo puede generar texto plausible en segmentos de silencio o ruido, un comportamiento conocido del modelo base que puede persistir o agravarse tras la cuantización.
-- Sesgos del modelo base: Whisper Medium hereda sesgos de sus datos de entrenamiento en cuanto a acentos, variedades dialectales y dominio (el rendimiento suele degradarse en audio con ruido, jerga técnica o habla solapada).
-- Limitación de ventana: el procesamiento está acotado a segmentos de 30 segundos; audio más largo requiere segmentación externa con solapamiento y gestión de cortes.
-- Compatibilidad restringida: el artefacto está ligado a un SoC concreto (sm8850); no es portable a otros dispositivos sin reconversión.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del QNN SDK de Qualcomm, que se distribuye bajo sus propios términos y no está cubierto por la licencia del modelo.
-- Sin mantenimiento ni documentación: repositorio con 0 descargas y sin actualizaciones desde su creación; no hay garantía de soporte ni de reproducibilidad del proceso de conversión.
-- No verificado: se desconoce si la conversión preserva funcionalidades como detección de idioma, timestamps o traducción.
+- Restriccion de hardware total: los binarios QNN estan compilados para el SM8850 y una version concreta de SDK QNN; no funcionan en otros SoC, emuladores ni servidores.
+- No es un modelo entrenado ni ajustado por el autor: es un espejo de ficheros de una release de sherpa-onnx; cualquier problema de calidad recae en Whisper medium y en la conversion original.
+- Riesgo de alucinacion: Whisper tiende a inventar texto en silencios, ruido o audio musical, comportamiento conocido del modelo base.
+- Sesgos: los sesgos de Whisper medium en acentos, dialectos y variedades linguisticas se heredan sin cambios; no se documentan evaluaciones especificas.
+- Idiomas: el repositorio no enumera los idiomas soportados; conviene verificar el comportamiento multilingue antes de usarlo en produccion.
+- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de licencia incluido en el repositorio.
+- Sin mantenimiento ni soporte: cero descargas y cero likes en el momento de la consulta; el autor no ofrece garantias de actualizacion.
+- Sin datos de rendimiento: no hay benchmarks ni mediciones de latencia publicadas, por lo que la evaluacion en produccion debe hacerse de forma empirica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MatiasLin/whisper-medium-qnn-sm8850
-- Modelo base Whisper Medium de OpenAI: https://huggingface.co/openai/whisper-medium
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Qualcomm AI Engine Direct (QNN SDK): https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk
-- whisper.cpp: https://github.com/ggerganov/whisper.cpp
-- faster-whisper: https://github.com/SYSTRAN/faster-whisper
+- Repositorio Hugging Face: https://huggingface.co/MatiasLin/whisper-medium-qnn-sm8850
+- Whisper de OpenAI (codigo y pesos): https://github.com/openai/whisper
+- sherpa-onnx (proyecto que realiza la conversion): https://github.com/k2-fsa/sherpa-onnx
+- Release de sherpa-onnx con los binarios QNN (`asr-models-qnn-binary-2`): https://github.com/k2-fsa/sherpa-onnx/releases

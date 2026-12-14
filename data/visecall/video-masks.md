@@ -2,58 +2,48 @@
 
 ## Resumen
 
-Visecall/video-masks no es un modelo de IA en el sentido convencional, sino un repositorio de recursos (assets) que replica materiales de mascaras de una instalacion de CapCut 9.3.0.3970. Publicado por el usuario Visecall, se presenta como un espejo para la distribucion de recursos de AIO. El repositorio contiene una carpeta `tracking/` con el modelo de seguimiento de objetos original y su configuracion de grafo, ademas de nueve carpetas de formas que incluyen recursos originales en Lua, shaders e imagenes.
+`Visecall/video-masks` no es un modelo de IA en el sentido habitual: es un repositorio de activos (assets) que replica recursos de máscaras de vídeo extraídos de una instalación de CapCut 9.3.0.3970. El autor, Visecall, lo publica como espejo para la distribución de recursos de su proyecto AIO (una aplicación de edición de vídeo). La carpeta `tracking/` contiene el modelo original de seguimiento de objetos y su configuración de grafo; las nueve carpetas de formas contienen recursos Lua, shaders e imágenes.
 
-La relevancia del repositorio es acotada y de tipo tecnico-forense: sirve como referencia de como CapCut empaqueta sus efectos de mascara y su modelo de tracking. La propia model card aclara que AIO renderiza las mascaras con su propio codigo (y texturas embebidas de corazon y estrella) y realiza el seguimiento de movimiento con un tracker independiente basado en correlacion de parches; AIO todavia no ejecuta el modelo de CapCut ni los paquetes Lua/shader. Por tanto, los archivos aqui alojados son espejos de assets y no evidencia de que el runtime de CapCut este activo en AIO.
+No hay información publicada sobre arquitectura, número de parámetros, contexto ni proceso de entrenamiento. El repositorio tiene un tamaño de 0.0 GB según los metadatos de Hugging Face, cero descargas y cero likes. La propia model card aclara que AIO no ejecuta el modelo de CapCut ni los paquetes Lua/shader: renderiza máscaras con su propio código y sigue el movimiento con un tracker independiente de correlación de parches.
 
-No se dispone de informacion sobre arquitectura de red, numero de parametros, contexto, entrenamiento ni licencia explicita. El repositorio figura con 0 descargas, 0 likes y un tamano de 0.0 GB, lo que sugiere que puede estar vacio o contener solo metadatos.
+Por tanto, esta ficha describe un artefacto de distribución de assets, no un modelo entrenado. Cualquier evaluación de capacidades, benchmarks o requisitos de hardware no aplica en los términos habituales y se indica como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene un modelo de seguimiento de objetos y una configuracion de grafo, sin detalle de arquitectura) |
+| Arquitectura | no disponible (el repo contiene un modelo de seguimiento de objetos sin especificar y recursos Lua/shader) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no aplica / no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio; la model card indica que CapCut/ByteDance conserva sus derechos sobre los archivos |
-| Formato de pesos | no disponible (se citan recursos en Lua, shaders e imagenes, y un modelo de tracking con su graph config; no se especifica el formato de pesos) |
-| Tipo de artefacto | espejo de assets para edicion de video (mascaras y seguimiento de objetos) |
-| Carpeta destacada | `tracking/` (modelo de seguimiento de objetos y configuracion de grafo) |
-| Carpetas adicionales | nueve carpetas de formas con recursos Lua, shader e imagenes |
-| Tamano del repositorio | 0.0 GB |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-02T21:02:55.000Z (segun metadatos del repositorio) |
-| Ultima actualizacion | 2026-10-02T21:11:38.000Z (segun metadatos del repositorio) |
+| Licencia | no disponible (la model card indica que CapCut/ByteDance retiene sus propios derechos sobre los archivos) |
+| Formato de pesos | no disponible (recursos Lua, shaders e imágenes; modelo de tracking y graph config en `tracking/`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un conjunto de recursos de runtime, no un modelo entrenado documentado. El repositorio incluye en la carpeta `tracking/` el modelo de seguimiento de objetos original de CapCut junto con su configuracion de grafo, y en las nueve carpetas de formas los recursos originales en Lua, shaders e imagenes. No se detalla la arquitectura de la red de tracking (por ejemplo, si es un modelo convolucional, un transformer o un tracker clasico), ni su numero de parametros, ni el formato de sus pesos.
+No se dispone de información sobre arquitectura, datos de entrenamiento, número de tokens ni técnicas de alineación como RLHF o DPO. La model card únicamente describe la estructura del repositorio: una carpeta `tracking/` con el modelo original de seguimiento de objetos y su configuración de grafo, y nueve carpetas de formas con recursos Lua, shaders e imágenes.
 
-No se aportan datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La model card es explicita al senalar que AIO no ejecuta el modelo de CapCut: su renderizado de mascaras usa codigo propio con texturas embebidas, y su seguimiento de movimiento emplea un tracker independiente de correlacion de parches. Cualquier afirmacion sobre el funcionamiento interno del modelo original de CapCut no puede verificarse con la informacion suministrada.
+El autor aclara que AIO no ejecuta el modelo de CapCut ni los paquetes Lua/shader, sino que renderiza máscaras con código propio (con texturas de corazón y estrella embebidas) y realiza el seguimiento de movimiento con un tracker independiente de correlación de parches. Los archivos son espejos de assets, no evidencia de que el runtime de CapCut esté activo en AIO.
 
 ## Capacidades
 
-- El repositorio no expone un modelo con capacidades de inferencia documentadas; es un conjunto de assets.
-- Proporciona un modelo de seguimiento de objetos y su configuracion de grafo para su uso en un runtime compatible (el de CapCut).
-- Incluye recursos de definicion de formas (nueve carpetas) en formato Lua, shaders e imagenes.
-- No consta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue, de generacion de texto, codigo, matematicas ni vision mas alla del propio tracking de objetos.
-- No consta ningun modo especial (thinking mode, audio, etc.).
-- Segun la model card, AIO no ejecuta estos assets: renderiza mascaras con su propio codigo y hace tracking con un tracker de correlacion de parches independiente.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
+- El contenido del repositorio son recursos de máscaras de vídeo y un modelo de seguimiento de objetos sin especificar.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües.
+- No se documentan modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Estudio de empaquetado de efectos en editores de video: inspeccionar como CapCut organiza su modelo de tracking y sus recursos Lua/shader para entender la estructura de un pipeline de mascaras.
-- Referencia para portar efectos de mascara a otro editor: usar las definiciones de forma y los shaders como material de consulta al reimplementar un efecto equivalente en un motor propio.
-- Analisis del seguimiento de objetos en herramientas comerciales: examinar el modelo de tracking y su graph config para comparar enfoques frente a un tracker de correlacion de parches.
-- Documentacion tecnica y auditoria de dependencias: catalogar los recursos que una instalacion de CapCut 9.3.0.3970 despliega en disco.
-- Material didactico sobre shaders y efectos de video: emplear las imagenes y shaders como ejemplos de estudio en formacion sobre graficos en tiempo real.
-- Investigacion sobre reutilizacion de assets y derechos: analizar las implicaciones de licencia de redistribuir recursos propietarios de ByteDance.
-- Nota: ninguno de estos casos implica ejecutar el modelo de seguimiento de CapCut, ya que la informacion disponible no documenta un runtime compatible ni un formato de pesos utilizable fuera de el.
+- Distribución de assets para AIO: el repositorio sirve como espejo de recursos de máscaras que el proyecto AIO puede descargar para su entrega de recursos.
+- Referencia de recursos de edición de vídeo: las nueve carpetas de formas (Lua, shaders, imágenes) pueden consultarse como material de referencia para implementar máscaras propias.
+- Estudio del modelo de seguimiento de objetos: la carpeta `tracking/` permite inspeccionar el modelo original de tracking y su graph config, aunque AIO no lo ejecute.
+- Comparación de enfoques de tracking: útil para contrastar el tracker de correlación de parches de AIO con el modelo original de CapCut.
+- Archivado de recursos de una versión concreta: preserva los assets de CapCut 9.3.0.3970 para consulta o auditoría.
+- Integración en pipelines de edición propios: los recursos pueden servir de base para renderizar máscaras con código propio, siempre que se respeten los derechos de CapCut/ByteDance.
 
 ## Benchmarks y rendimiento
 
@@ -61,28 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se documentan requisitos de VRAM ni de GPU, ya que no se describe un modelo de inferencia ejecutable con pesos publicados.
-- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras).
-- No se indica si cabe en GPU de consumo.
-- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.).
-- No se aportan datos de latencia ni de throughput.
-- Unico dato de almacenamiento disponible: el repositorio ocupa 0.0 GB.
+- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni pesos ejecutables).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables según la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no describe un modelo de IA comparable con alternativas de la misma categoria (pesos, contexto, licencia o rendimiento), sino un espejo de assets de edicion de video.
+No disponible. No se conocen modelos comparables en la información proporcionada, dado que el repositorio es un espejo de assets de edición de vídeo y no un modelo de IA publicable.
 
 ## Limitaciones y advertencias
 
-- Naturaleza del artefacto: no es un modelo de IA con pesos y documentacion de inferencia, sino un repositorio de recursos de un producto propietario.
-- Licencia: la model card indica que CapCut/ByteDance conserva sus derechos sobre los archivos; no se declara una licencia que autorice su uso comercial o su redistribucion.
-- Riesgo legal para uso en produccion: redistribuir o reutilizar shaders, Lua, imagenes o el modelo de tracking de un producto propietario puede infringir derechos de terceros.
-- Funcionalidad no verificada: AIO no ejecuta el modelo de CapCut ni los paquetes Lua/shader, segun la propia model card, por lo que no hay evidencia de que estos assets funcionen fuera del runtime original.
-- Ausencia de documentacion tecnica: sin arquitectura, parametros, formato de pesos ni instrucciones de uso.
-- Ausencia de evaluacion: no hay benchmarks, sesgos medidos, tasas de alucinacion ni metricas de calidad aplicables (no es un modelo generativo de texto).
-- Trazabilidad: el repositorio figura con 0.0 GB, 0 descargas y 0 likes, y las fechas de creacion y actualizacion (2026-10-02) son posteriores a la fecha habitual de consulta, lo que conviene tener en cuenta al evaluar su vigencia.
-- Sin soporte de idiomas, tool calling ni agentes: no aplica al tipo de artefacto.
+- No es un modelo entrenado: es un repositorio de assets (Lua, shaders, imágenes y un modelo de tracking sin especificar).
+- La licencia no está disponible y la model card indica que CapCut/ByteDance retiene sus propios derechos sobre los archivos; el uso comercial no está garantizado.
+- El tamaño del repo figura como 0.0 GB, lo que puede indicar que los archivos no están realmente alojados o que los metadatos son incorrectos.
+- Cero descargas y cero likes: no hay evidencia de uso ni validación por la comunidad.
+- AIO no ejecuta el modelo de CapCut ni los paquetes Lua/shader; los archivos son espejos, no un runtime funcional.
+- No hay información sobre sesgos, alucinación ni limitaciones de contexto o idioma porque no aplica a un modelo de lenguaje.
+- Riesgo legal: redistribuir assets propietarios de CapCut/ByteDance puede infringir sus términos de uso.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Visecall/video-masks
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

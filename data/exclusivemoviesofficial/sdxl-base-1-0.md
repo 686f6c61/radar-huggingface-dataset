@@ -2,96 +2,95 @@
 
 ## Resumen
 
-SDXL 1.0-base es un modelo de difusion latente para generacion de imagenes a partir de texto, desarrollado por Stability AI y publicado originalmente en 2023. Este repositorio concreto (`ExclusiveMoviesOfficial/sdxl-base-1.0`) es un espejo del modelo oficial `stabilityai/stable-diffusion-xl-base-1.0`, con los mismos pesos y licencia, pero alojado bajo una cuenta de terceros sin descargas ni validacion de la comunidad.
+SDXL Base 1.0 es el modelo de difusion texto-a-imagen de la familia Stable Diffusion XL desarrollado originalmente por Stability AI. Se trata de un modelo de difusion latente que genera imagenes de alta resolucion (hasta 1024x1024 de forma nativa) a partir de descripciones en lenguaje natural. La arquitectura combina un UNet de gran tamano con un doble text encoder (CLIP ViT-L y OpenCLIP ViT-bigG) y un VAE mejorado respecto a versiones anteriores de Stable Diffusion.
 
-El modelo emplea una arquitectura de "ensemble of experts": un UNet base que genera los latentes ruidosos y un modelo refinador opcional (publicado por separado) que completa los ultimos pasos de denoising. Utiliza dos codificadores de texto fijos preentrenados (OpenCLIP-ViT/G y CLIP-ViT/L) y un VAE para pasar del espacio latente al pixel. El UNet contiene aproximadamente 2.567 millones de parametros, y el repositorio completo ocupa unos 9 GB en pesos safetensors y ONNX.
+Este repositorio concreto (`ExclusiveMoviesOfficial/sdxl-base-1.0`) es una redistribucion del checkpoint base publicado bajo la licencia OpenRAIL++. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El repositorio ocupa 14,6 GB e incluye pesos en formato safetensors y ONNX, ademas de la configuracion para la libreria diffusers.
 
-Su relevancia actual es principalmente historica y como linea base: SDXL fue durante 2023-2024 el estandar abierto de generacion de imagenes de alta resolucion (1024x1024) y sigue siendo la base de innumerables fine-tunes y LoRAs. Este repositorio en particular no anade nada al modelo original y presenta senales de escasa fiabilidad (cero descargas, cero likes, cuenta sin historial), por lo que para uso en produccion conviene acudir al repositorio oficial de Stability AI.
+La relevancia de SDXL Base 1.0 radica en que fue uno de los primeros modelos abiertos en alcanzar calidad fotorealista consistente a 1024x1024 sin necesidad de refinamiento externo, y sigue siendo una base ampliamente utilizada para fine-tuning, LoRAs y pipelines de generacion de imagen en produccion. Este repositorio en particular no aporta modificaciones tecnicas respecto al original: es una copia redistribuida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion-based text-to-image (Latent Diffusion Model con UNet y ensemble of experts) |
-| Parametros totales | 2.567.463.684 (UNet, dato real de safetensors) |
+| Arquitectura | Difusion latente (UNet + doble text encoder CLIP + VAE) |
+| Parametros totales | no disponible (el recuento del repo no es fiable; el UNet base ronda los 2.6B y el conjunto del pipeline ~6.6B segun la documentacion original de Stability AI) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no de texto; usa codificadores CLIP con limite de 77 tokens por prompt) |
-| Tipos de cuantizacion | no especificados en la informacion disponible; el repositorio incluye safetensors y ONNX |
-| Idiomas soportados | principalmente ingles (prompts); el resto no disponible |
-| Licencia | openrail++ (CreativeML Open RAIL++-M) |
-| Formato de pesos | safetensors, ONNX, diffusers |
+| Longitud de contexto | no aplica (prompt de texto, limite practico de 77 tokens por encoder, ampliable con tecnicas de chunking) |
+| Tipos de cuantizacion | fp16, fp32; el repo incluye safetensors y ONNX (no se listan variantes GGUF ni int8 en la informacion disponible) |
+| Idiomas soportados | no disponible (los prompts en ingles funcionan mejor por el entrenamiento del text encoder) |
+| Licencia | openrail++ |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-SDXL es un modelo de difusion latente (LDM) que opera en el espacio latente de un VAE. La generacion se divide en dos etapas: el modelo base produce latentes ruidosos a la resolucion objetivo (hasta 1024x1024) y, opcionalmente, un modelo refinador especializado completa los ultimos pasos de denoising mediante una tecnica tipo SDEdit (img2img). El texto se codifica con dos torres CLIP fijas (OpenCLIP-ViT/G y CLIP-ViT/L), cuyas representaciones se concatenan. El UNet incorpora atencion cruzada con esas representaciones y un condicionamiento adicional por tamano y recorte de imagen.
+SDXL Base 1.0 emplea una arquitectura de difusion latente con un UNet aproximadamente tres veces mayor que el de Stable Diffusion 1.5/2.1. Incorpora dos text encoders en paralelo (CLIP ViT-L/14 y OpenCLIP ViT-bigG/14) cuyas representaciones se concatenan, lo que mejora la fidelidad al prompt. El VAE fue reentrenado con un factor de compresion de 8 canales en lugar de 4, reduciendo artefactos en rostros y texto pequeno. El modelo genera a 1024x1024 de forma nativa e incorpora condicionamiento por tamano y recorte (conditioning de resolucion y cropping) para estabilizar la generacion.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o ajuste por preferencias humanas. Si se indica que el modelo se evaluo mediante preferencia de usuarios frente a SDXL 0.9, Stable Diffusion 1.5 y 2.1, con mejores resultados para el modelo base y aun mejores al combinarlo con el refinador. El codigo de referencia esta en el repositorio `Stability-AI/generative-models`.
+El entrenamiento original combino un dataset interno de Stability AI con datos filtrados y tecnicas de entrenamiento multi-aspecto. No se publico el numero exacto de imagenes ni la composicion detallada del dataset. SDXL Base 1.0 no incorpora RLHF; el alineamiento se realiza mediante filtrado de datos y el refiner opcional (SDXL Refiner 1.0) que se usa en dos etapas. Este repositorio no documenta ningun proceso de fine-tuning adicional sobre el checkpoint original.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto en resoluciones de hasta 1024x1024.
-- Modificacion de imagenes existentes mediante img2img y SDEdit.
-- Pipeline en dos etapas (base + refiner) para mayor calidad final.
-- Control fino mediante parametros de muestreo (num_inference_steps, denoising_end, denoising_start, high_noise_frac).
-- Integracion con `diffusers` (StableDiffusionXLPipeline) y con Optimum para OpenVINO y ONNX Runtime.
-- Compatible con `torch.compile` para acelerar la inferencia (20-30% segun la model card).
-- Soporte de CPU offloading para GPUs con poca VRAM.
-- Capacidad multilingue limitada: los prompts funcionan mejor en ingles.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Generacion de imagenes texto-a-imagen a resoluciones nativas de 1024x1024 y relaciones de aspecto multiples (1:1, 16:9, 9:16, 3:2, etc.).
+- Fotorrealismo, ilustracion, arte conceptual, diseno grafico y estilos artisticos diversos.
+- Generacion condicionada por prompt de texto en lenguaje natural (funciona mejor en ingles).
+- Compatibilidad con pipelines de img2img, inpainting y outpainting mediante herramientas externas (no nativo en el checkpoint base).
+- Base para fine-tuning con LoRA, DreamBooth y Textual Inversion.
+- Integracion con ControlNet y otras tecnicas de control estructural a traves de ecosistemas externos.
+- Exportacion a ONNX para despliegue en entornos sin PyTorch.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo generativo de imagen, no un LLM).
 
 ## Casos de uso
 
-- Generacion de ilustraciones y concept art: el modelo produce imagenes coherentes a 1024x1024 a partir de descripciones textuales, adecuado para prototipado visual rapido en estudios de diseno.
-- Creacion de assets para videojuegos: generacion de texturas, fondos y bocetos de personajes que luego se retocan manualmente, aprovechando la resolucion nativa alta.
-- Edicion de imagenes existentes (img2img): variaciones controladas de fotografias o renders manteniendo la composicion original mediante SDEdit.
-- Marketing y contenido editorial: generacion de imagenes de apoyo para articulos, banners y redes sociales, con la salvedad de revisar la licencia RAIL++ para el uso comercial.
-- Data augmentation visual: sintesis de imagenes para entrenar o aumentar datasets de vision por computador en dominios donde faltan ejemplos.
-- Prototipado de producto: visualizacion rapida de conceptos de producto o packaging antes de invertir en renders 3D o fotografia.
-- Investigacion en difusion: linea base reproducible para comparar fine-tunes, LoRAs y tecnicas de destilacion, dado que es el modelo de referencia de la familia SDXL.
+- Generacion de ilustraciones para articulos y blogs: el modelo produce imagenes de 1024x1024 listas para publicacion con un solo paso de inferencia, sin necesidad de refinador si se acepta la calidad del base.
+- Creacion de assets para videojuegos indie: generacion de concept art, texturas y sprites base que luego se retocan manualmente, aprovechando la coherencia estructural del modelo a resoluciones altas.
+- Prototipado rapido de diseno grafico: generacion de variantes de carteles, portadas o banners a partir de descripciones textuales para iterar con el cliente antes de producir el diseno final.
+- Generacion de imagenes de producto para e-commerce: creacion de escenas y fondos para fotografias de catalogo, usando img2img o inpainting sobre las fotos originales.
+- Base para fine-tuning especializado: entrenamiento de LoRAs de estilo o de personaje sobre este checkpoint, ya que es una de las bases mas documentadas y con mayor soporte en la comunidad.
+- Investigacion en generacion de imagen: experimentacion con tecnicas de control (ControlNet, IP-Adapter) y evaluacion de metodos de muestreo sobre una base estable y reproducible.
+- Generacion de material educativo y divulgativo: ilustraciones de conceptos abstractos o cientificos donde se requiere fidelidad razonable al prompt y resolucion suficiente para impresion a tamano medio.
 
 ## Benchmarks y rendimiento
 
-La model card unicamente reporta evaluaciones de preferencia de usuarios frente a SDXL 0.9, Stable Diffusion 1.5 y 2.1, sin cifras numericas publicadas en la informacion disponible. No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias ni comparativas con otros modelos. La model card original de SDXL en Stability AI reporta mejoras cualitativas frente a SD 1.5 y SD 2.1, pero no se dispone de las cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8-10 GB en fp16 para el pipeline base completo; el pipeline base + refiner requiere del orden de 12-16 GB.
-- GPU recomendadas: A100, H100, L40S, RTX 4090, RTX 3090 para inferencia comoda en fp16.
-- Cabe en GPUs de consumo: si, en RTX 3060 12 GB, RTX 4070 y superiores; en GPUs con menos VRAM puede usarse `enable_model_cpu_offload`.
-- Opciones de despliegue: `diffusers`, Optimum (OpenVINO, ONNX Runtime), y servidores compatibles con el endpoint de Hugging Face (`endpoints_compatible`).
-- Aceleracion: `torch.compile` (20-30% segun la model card) y `xformers` en versiones antiguas de torch.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 8-10 GB para generar a 1024x1024 con el pipeline base en diffusers.
+- VRAM estimada en fp32: en torno a 16-20 GB, no recomendable salvo para conversion o depuracion.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para produccion con concurrencia; RTX 4090 (24 GB) para desarrollo y generacion individual a alta velocidad.
+- Cabe en GPU de consumo: si, en RTX 3090, 4080, 4090 y en tarjetas con 8 GB o mas usando fp16 y atencion eficiente (xformers o SDPA). En 6 GB es posible con offloading a CPU, a costa de latencia.
+- Opciones de despliegue: diffusers (referencia), ComfyUI, Automatic1111, InvokeAI, Fooocus, ONNX Runtime (por los pesos ONNX incluidos), TensorRT para optimizacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia orientativa de la comunidad, una RTX 4090 genera una imagen 1024x1024 en 20-30 pasos en torno a 2-4 segundos, pero esta cifra no procede de la documentacion del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (UNet) | Resolucion nativa | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SDXL 1.0-base (este repo) | ~2.567 M | 1024x1024 | openrail++ | Hugging Face (espejo de terceros) |
-| SDXL 1.0-base (oficial) | ~2.567 M | 1024x1024 | openrail++ | Hugging Face (Stability AI) |
-| Stable Diffusion 1.5 | ~860 M | 512x512 | CreativeML OpenRAIL-M | Hugging Face, amplio ecosistema |
-| Stable Diffusion 2.1 | ~865 M | 768x768 | CreativeML OpenRAIL++-M | Hugging Face |
+| Modelo | Parametros | Resolucion nativa | Contexto de prompt | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SDXL Base 1.0 (este repo) | ~6.6B en pipeline | 1024x1024 | 77 tokens por encoder | openrail++ | Gated en HF |
+| Stable Diffusion 1.5 | ~0.98B | 512x512 | 77 tokens | CreativeML OpenRAIL-M | Abierto |
+| Stable Diffusion 2.1 | ~1.0B | 768x768 | 77 tokens | CreativeML OpenRAIL++-M | Abierto |
+| SDXL Turbo | ~6.6B en pipeline | 512x512 | 77 tokens | openrail++ | Abierto |
+
+SDXL Base 1.0 ofrece mayor resolucion nativa y fidelidad al prompt que SD 1.5 y SD 2.1, a costa de un mayor consumo de VRAM y tiempos de inferencia mas largos. SDXL Turbo prioriza velocidad (1-4 pasos) sacrificando resolucion y algo de calidad. No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: es un espejo subido por una cuenta de terceros sin descargas ni likes; no hay garantia de que los pesos coincidan bit a bit con el original. Para produccion, usar `stabilityai/stable-diffusion-xl-base-1.0`.
-- Riesgo de sesgos: el modelo puede reproducir estereotipos de genero, raza y cultura presentes en los datos de entrenamiento, no documentados en esta model card.
-- Alucinacion visual: puede generar anatomias incorrectas, texto ilegible y detalles incoherentes, especialmente en escenas complejas o con muchos objetos.
-- Idioma: los prompts funcionan mucho mejor en ingles; el rendimiento en castellano no esta documentado.
-- Licencia RAIL++: permite uso comercial pero incluye restricciones de uso (prohibicion de usos ilegales, daninos o de vigilancia no consentida); conviene revisar el texto completo antes de desplegar.
-- Limite de tokens del prompt: los codificadores CLIP truncan a 77 tokens, lo que limita la complejidad de las instrucciones textuales.
-- Sin soporte de texto en imagen fiable: SDXL no esta disenado para renderizar texto legible.
-- Fecha de creacion del repositorio anomala (2026) y ausencia de documentacion propia: tratar con cautela.
+- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Redistribucion no oficial: el autor del repositorio (`ExclusiveMoviesOfficial`) no es Stability AI; conviene verificar la integridad de los pesos frente al checkpoint oficial antes de usarlos en produccion.
+- Sesgos conocidos: el modelo hereda sesgos de su dataset de entrenamiento en cuanto a representacion de genero, etnia, edad y profesiones, y puede amplificar estereotipos.
+- Riesgo de alucinacion visual: puede generar anatomia incorrecta (manos, dedos), texto ilegible en la imagen y detalles incoherentes, especialmente en escenas complejas.
+- Limitacion de idioma: los prompts en ingles funcionan considerablemente mejor que en castellano; el text encoder esta entrenado mayoritariamente en ingles.
+- Limitacion de contexto de prompt: el limite practico de 77 tokens por encoder obliga a usar tecnicas de chunking o prompts comprimidos para descripciones largas.
+- Restricciones de licencia: OpenRAIL++ permite uso comercial, pero incluye clausulas de uso responsable que prohiben aplicaciones daninas (deepfakes no consentidos, contenido ilegal, vigilancia masiva). Es responsabilidad del usuario revisar las restricciones.
+- Caveat para produccion: el checkpoint base no incluye el refinador; para calidad maxima se recomienda el pipeline de dos etapas o un fine-tuning especifico.
+- No apto para tareas de lenguaje: es un modelo de generacion de imagen, no procesa texto como un LLM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sdxl-base-1.0
-- Modelo oficial: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- Modelo refinador: https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0
-- Paper SDXL: https://arxiv.org/abs/2307.01952
-- Paper ensemble of experts: https://arxiv.org/abs/2211.01324
-- Paper SDEdit: https://arxiv.org/abs/2108.01073
-- Paper Latent Diffusion Models: https://arxiv.org/abs/2112.10752
-- Codigo: https://github.com/Stability-AI/generative-models
-- Demo: https://clipdrop.co/stable-diffusion
-- Documentacion diffusers SDXL: https://huggingface.co/docs/diffusers/api/pipelines/stable_diffusion/stable_diffusion_xl
-- Licencia: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sdxl-base-1.0
+- Paper SDXL (arXiv:2307.01952): https://arxiv.org/abs/2307.01952
+- Paper de difusion latente (arXiv:2112.10752): https://arxiv.org/abs/2112.10752
+- Paper de CLIP (arXiv:2211.01324): https://arxiv.org/abs/2211.01324
+- Paper de OpenCLIP (arXiv:2108.01073): https://arxiv.org/abs/2108.01073
+- Repositorio oficial de SDXL en Stability AI: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Documentacion de diffusers para SDXL: https://huggingface.co/docs/diffusers/using-diffusers/sdxl
+- Licencia OpenRAIL++: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md

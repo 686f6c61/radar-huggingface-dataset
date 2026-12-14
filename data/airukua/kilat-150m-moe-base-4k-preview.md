@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Kilat 2.0 150M MoE Base 4K Preview es un modelo de lenguaje de tipo base desarrollado por AiRukua, un proyecto independiente que publica checkpoints experimentales bajo licencia Apache 2.0. Se trata de un modelo pequeno (154,6 millones de parametros totales, unos 66,5 millones activos por token) construido sobre la arquitectura propietaria Kilat v2.0 Macro-Synergy, que combina atencion lineal con decaimiento exponencial global, atencion latente al estilo MLA (Multi-head Latent Attention) y un mezclador de expertos DeepSeekMoE con enrutamiento top-2 mas un experto compartido.
+Kilat 150M MoE Base 4K Preview es un checkpoint de mid-training de un modelo de lenguaje de tipo base desarrollado por AiRukua, construido sobre la arquitectura propietaria Kilat v2.0 Macro-Synergy. Combina tres innovaciones tecnicas: atencion con decaimiento exponencial global, atencion latente multi-cabeza (MLA) y mezcla de expertos al estilo DeepSeekMoE. Con 154,6 millones de parametros totales y unos 66,5 millones activos por token, el modelo parte del checkpoint previo de 100B tokens de FineWeb-Edu y se extiende con 10,49B tokens adicionales de ciencia, matematicas, codigo y corpus en indonesio.
 
-Este checkpoint concreto es la segunda etapa (Stage 2 Mid-Training Preview) de una familia que arranco con un modelo base entrenado con 100.000 millones de tokens de FineWeb-Edu. En esta fase se amplia la ventana de contexto de 2.048 a 4.096 tokens, se expande el vocabulario de 50.257 a 58.496 tokens con 8.239 fusiones BPE nuevas orientadas a indonesio y codigo, y se anaden aproximadamente 10.490 millones de tokens de ciencia, matematicas, Python e indonesio.
+El modelo amplia su ventana de contexto de 2.048 a 4.096 tokens y expande el vocabulario de 50.257 a 58.496 tokens mediante la inyeccion de 8.239 merges BPE especificos de indonesio y codigo, inicializados con embeddings de subpalabra por media. Es un modelo base (no instruido ni alineado), por lo que su proposito es servir como punto de partida para fine-tuning posterior o como objeto de estudio de arquitecturas hibridas sub-cuadraticas de bajo coste computacional.
 
-Su relevancia es doble: por un lado, explora arquitecturas sub-cuadraticas hibridas en un regimen de parametros muy reducido, lo que permite experimentar con atencion lineal y MoE en hardware de consumo; por otro, incorpora un enfasis explicito en indonesio, un idioma poco representado en modelos abiertos de este tamano. Es un checkpoint de investigacion, no un modelo afinado para instrucciones ni para produccion.
+Su relevancia radica en la exploracion de arquitecturas eficientes en un regimen de parametros muy reducido: la combinacion de MLA con decaimiento global y MoE con expertos compartidos busca reducir el coste del estado KV y aumentar la capacidad efectiva sin disparar los parametros activos. La licencia Apache 2.0 y su tamano lo hacen accesible para experimentacion en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kilat v2.0 Macro-Synergy: transformer hibrido con 12 capas (6 de atencion lineal con decaimiento global exponencial + 6 de atencion latente MLA), mezcla de expertos DeepSeekMoE con SwiGLU |
-| Parametros totales | 154.630.212 (aproximadamente 154,6 M) |
-| Parametros activos | Aproximadamente 66,5 M por token |
-| Longitud de contexto | 4.096 tokens (ampliado desde 2.048 en la etapa anterior) |
-| Tipos de cuantizacion | No disponible (el repo solo contiene pesos en safetensors; no se publican versiones GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | Ingles (en) e indonesio (id) |
+| Arquitectura | Kilat v2.0 Macro-Synergy (transformer hibrido: 6 capas con decaimiento exponencial global + 6 capas con MLA latente; DeepSeekMoE) |
+| Parametros totales | ~154,6M |
+| Parametros activos | ~66,5M |
+| Longitud de contexto | 4.096 tokens (rope_base = 100.000) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles, indonesio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (requiere trust_remote_code en transformers) |
 
-Otros hiperparametros relevantes: `d_model = 384`, 6 cabezas de atencion con `d_head = 64`, dimension latente MLA de 96 (ratio de compresion 4x del estado KV), dimension RoPE desacoplada de 32 con `rope_base = 100.000`, 8 expertos enrutados con top-2 mas 1 compartido, y embeddings atados (`lm_head` ligado a `wte`). El vocabulario final es de 58.496 tokens.
+Otros hiperparametros: 12 capas, d_model = 384, 6 cabezas de atencion con d_head = 64, dimension latente MLA = 96 (ratio de compresion 4x), dimension RoPE desacoplada = 32, 8 expertos enrutados con Top-2 mas 1 experto compartido (SwiGLU, enrutamiento bias_free), vocabulario de 58.496 tokens con weight tying entre lm_head y wte.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Kilat v2.0 combina dos mecanismos de atencion en capas alternas. Las capas de atencion lineal con decaimiento global aplican un factor de decaimiento exponencial sobre el estado recurrente, lo que reduce el coste de computo a escala sub-cuadratica respecto a la longitud de secuencia. Las capas MLA comprimen el estado clave-valor en una representacion latente de 96 dimensiones (frente a las 384 de `d_model`), lo que reduce el coste de memoria del KV cache durante la generacion. La capa de mezcla de expertos sigue el esquema DeepSeekMoE: 8 expertos enrutados con activacion top-2 y un experto compartido siempre activo, con enrutamiento sin bias.
+La arquitectura Kilat v2.0 Macro-Synergy intercala dos tipos de capas: seis capas con atencion de decaimiento exponencial global (un mecanismo de attention lineal con decaimiento que reduce el coste respecto a la atencion cuadratica clasica) y seis capas con atencion latente multi-cabeza (MLA), que comprime el estado KV a una dimension latente de 96, logrando un ratio de compresion de 4x. La capa MoE sigue el esquema DeepSeekMoE con 8 expertos enrutados, seleccion Top-2 y un experto compartido adicional, usando SwiGLU y enrutamiento sin sesgo.
 
-El entrenamiento se organiza en etapas. La etapa 1 entreno el modelo base con 100.000 millones de tokens de FineWeb-Edu (checkpoint `AiRukua/Kilat2.0-150M-MoE-Base`, paso 190.735). La etapa 2, que corresponde a este checkpoint, parte de esos pesos, inyecta las 8.239 fusiones BPE nuevas inicializando los embeddings mediante media de subpalabras, y entrena 20.000 pasos a 524.288 tokens por paso (aproximadamente 10.490 millones de tokens) con una mezcla de datos: 30% FineWeb-Edu (sample-10BT) como replay de ciencia y texto general, 22% FineWeb-2 en indonesio latino, 8% Wikipedia en indonesio, 22% FineMath-4plus para matematicas y 18% CodeParrot-clean para Python. El scheduler es WSDLR con `lr = 1.0e-4`, 400 pasos de warmup, 8.000 de cooldown, `weight_decay = 0.05` y entrenamiento en BF16. La telemetria final reportada es `loss = 1.9700` y `ppl = 7.17`.
+El entrenamiento consta de dos etapas. La primera entreno 100B tokens sobre FineWeb-Edu (checkpoint base de 151,5M parametros). La segunda, que produce este checkpoint, anadio 10,49B tokens en 20.000 pasos con un batch de 524.288 tokens por paso, con la siguiente mezcla: 30% FineWeb-Edu (sample-10BT) como replay de ciencia y texto general, 22% FineWeb-2 ind_Latn (indonesio web), 8% Wikipedia en indonesio, 22% FineMath (finemath-4plus) para razonamiento matematico y 18% CodeParrot Clean para Python y codigo fuente. Se uso el scheduler WSDLR con lr = 1.0e-4, 400 pasos de warmup, 8.000 pasos de cooldown, weight decay de 0.05 y BF16. El loss final reportado es 1,9700 con perplejidad 7,17.
 
-No se documenta en la informacion disponible si hubo RLHF, DPO ni ninguna fase de alineacion; se trata de un checkpoint base sin ajuste por instrucciones.
+La extension del vocabulario se realizo mediante inyeccion real de merges BPE y inicializacion de embeddings de subpalabra por media, no mediante simple padding de tokens. No se reporta RLHF ni DPO: es un modelo base sin alineacion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles e indonesio, con enfasis en texto educativo y cientifico.
-- Razonamiento matematico basico, reforzado por la mezcla de FineMath-4plus durante la etapa 2.
-- Generacion de codigo Python, gracias al 18% de CodeParrot-clean en el entrenamiento y a la expansion de vocabulario orientada a codigo.
-- Continuacion de texto y modelado de lenguaje puro: no es un modelo de chat ni de instrucciones.
-- Capacidad multilingue limitada a ingles e indonesio; no se declaran otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, vision, audio ni ninguna modalidad adicional.
-- Ventana de contexto de 4.096 tokens, adecuada para documentos cortos y fragmentos de codigo, no para contextos largos.
+- Generacion de texto autoregresiva en ingles e indonesio.
+- Razonamiento matematico basico (el corpus de entrenamiento incluye 22% de FineMath).
+- Generacion de codigo Python (18% de CodeParrot en la mezcla de mid-training).
+- Comprension de texto cientifico y educativo en ingles (replay de FineWeb-Edu).
+- Capacidad multilingue limitada a ingles e indonesio, con vocabulario BPE adaptado a ambos.
+- Soporte de contexto de 4.096 tokens para documentos y conversaciones de longitud media.
+- No dispone de tool calling ni function calling (modelo base sin instruccion).
+- No dispone de modo thinking, vision ni audio.
+- No esta disenado para razonamiento multi-paso agente; requiere fine-tuning para ello.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas sub-cuadraticas: el modelo sirve como banco de pruebas a pequena escala para medir el comportamiento de la atencion lineal con decaimiento global y MLA frente a atencion cuadratica clasica, con un coste de entrenamiento e inferencia muy bajo.
-- Generacion de texto educativo en indonesio: continuacion de articulos de ciencia o divulgacion en bahasa Indonesia, aprovechando el 30% de datos indonesios (FineWeb-2 y Wikipedia) de la etapa 2.
-- Completado de codigo Python en entornos con recursos limitados: el modelo puede autocompletar funciones y fragmentos, aunque su tamano lo hace adecuado para prototipos y no para asistencia de codigo en produccion.
-- Experimentos de destilacion o inicializacion: al ser un modelo base pequeno con vocabulario ampliado, puede servir como punto de partida para fine-tuning supervisado en tareas concretas o como alumno en destilacion desde modelos mayores.
-- Evaluacion de tecnicas de expansion de vocabulario: el checkpoint documenta la inyeccion de fusiones BPE y la inicializacion por media de subpalabras, lo que lo convierte en una referencia practica para estudiar este procedimiento.
-- Pruebas de inferencia en hardware de consumo: con 154,6 M de parametros totales y 66,5 M activos, cabe en GPUs de gama baja y en CPU, lo que permite validar pipelines de transformers con `trust_remote_code` sin infraestructura dedicada.
-- Generacion de texto sintetico para aumento de datos en indonesio o en dominios cientificos, siempre con revision humana dada la calidad limitada esperable en este tamano.
+- Experimentacion academica con arquitecturas hibridas: sirve para estudiar el comportamiento de MLA y decaimiento global en un modelo pequeno, comparando su eficiencia frente a transformers clasicos de tamano similar.
+- Fine-tuning para generacion de codigo Python en dominios acotados: al haber sido entrenado con CodeParrot y tener contexto de 4K, puede adaptarse a autocompletado o generacion de funciones en un IDE o pipeline interno.
+- Procesamiento de texto en indonesio: util para tareas de clasificacion, resumen o extraccion sobre corpus indonesios, aprovechando el vocabulario BPE especifico y el 30% de datos en ese idioma.
+- Base para modelos de razonamiento matematico de bajo coste: el 22% de FineMath permite fine-tunear sobre problemas aritmeticos o algebraicos para entornos educativos con hardware modesto.
+- Generacion de resumenes de articulos cientificos o educativos: el replay de FineWeb-Edu le da familiaridad con registro academico en ingles, adecuado para resumen extractivo o generativo previo fine-tuning.
+- Prototipado rapido en local: con 154,6M parametros totales y 66,5M activos, cabe en GPU de consumo y permite iterar sobre prompts, tokenizadores o tecnicas de decodificacion sin coste de nube.
+- Investigacion sobre eficiencia de atencion: su naturaleza sub-cuadratica permite medir latencia y memoria del estado KV frente a modelos densos de parametros comparables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona como trabajo futuro la evaluacion con `lm-evaluation-harness` contra el checkpoint de la etapa 1, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra tarea. El unico dato de rendimiento reportado es la telemetria de entrenamiento: `loss = 1.9700` y `ppl = 7.17` al paso 20.000.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona como trabajo futuro la evaluacion con lm-evaluation-harness sobre MMLU, HellaSwag, PIQA, ARC, WinoGrande, BoolQ, GSM8K y Belebele en indonesio, pero no incluye cifras. El unico dato de rendimiento reportado es el de entrenamiento: loss 1,9700 y perplejidad 7,17 al paso 20.000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 0,31 GB solo para pesos (154,6 M de parametros a 2 bytes), mas overhead de activaciones y KV cache; en la practica cabe holgadamente en cualquier GPU con 2 GB o mas.
-- En FP32: aproximadamente 0,62 GB de pesos, tambien trivial para cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso CPU para inferencia por lotes pequenos; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, y tambien en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (unica via documentada oficialmente). No se publican pesos GGUF, por lo que llama.cpp y Ollama no son utilizables sin conversion previa. vLLM y TGI no estan documentados para esta arquitectura con codigo personalizado.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano, se espera una latencia muy baja en GPU moderna, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: en BF16, unos 0,31 GB para los pesos (154,6M parametros x 2 bytes); en FP32, unos 0,62 GB. El estado KV es reducido gracias a MLA (dimension latente 96), por lo que el overhead de contexto es bajo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM efectiva; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas pero validas para lotes grandes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: transformers con trust_remote_code (requerido por el codigo custom de la arquitectura). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; la naturaleza de codigo custom sugiere que la conversion a GGUF requeriria trabajo adicional.
+- Latencia y throughput estimados: no disponibles. El bajo numero de parametros activos (~66,5M) sugiere throughput alto en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Idiomas | Notas |
-|---|---|---|---|---|---|---|
-| Kilat 2.0 150M MoE Base 4K Preview | 154,6 M | 66,5 M | 4.096 | Apache 2.0 | en, id | Hibrido lineal + MLA + DeepSeekMoE; checkpoint base |
-| SmolLM2-135M | 135 M | 135 M (denso) | 8.192 | Apache 2.0 | en (principalmente) | Transformer denso, con version instruct; sin indonesio declarado |
-| Qwen2.5-0.5B | 494 M | 494 M (denso) | 32.768 | Apache 2.0 | multilingue amplio | Mayor capacidad pero 3x mas parametros; incluye version instruct |
-| Pythia-160M | 160 M | 160 M (denso) | 2.048 | Apache 2.0 | en | Referencia academica densa; sin MoE ni atencion lineal |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Kilat 150M MoE Base 4K Preview | ~154,6M | ~66,5M | 4.096 | Apache 2.0 | Hibrido MLA + decaimiento global + MoE, bilingue en/id |
+| SmolLM2-135M | 135M | 135M (denso) | 8.192 | Apache 2.0 | Denso, solo ingles, ampliamente soportado en llama.cpp |
+| Qwen2.5-0.5B | 494M | 494M (denso) | 32.768 | Apache 2.0 | Denso, multilingue amplio, contexto mucho mayor |
 
-La comparativa se basa en caracteristicas publicas de estos modelos; no se dispone de resultados de benchmarks del modelo Kilat para comparar rendimiento real. Frente a alternativas densas del mismo orden, Kilat destaca por su arquitectura hibrida y su soporte de indonesio, pero carece de version instruct y de ecosistema de cuantizaciones.
+La comparativa es orientativa: Kilat es el unico MoE de la tabla y el unico con vocabulario adaptado al indonesio, pero su contexto es menor que el de SmolLM2 y Qwen2.5. No hay datos de benchmarks que permitan comparar calidad de forma objetiva.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base sin alineacion: no sigue instrucciones, no mantiene formato de chat y puede generar contenido incoherente o inapropiado si se usa como asistente.
-- Riesgo alto de alucinacion: con 66,5 M de parametros activos, la capacidad de almacenar conocimiento factual es muy limitada; no debe usarse como fuente de hechos.
-- Sesgos: los datos de entrenamiento (FineWeb-Edu, FineWeb-2, Wikipedia, FineMath, CodeParrot) arrastran sesgos de genero, culturales y de representacion; el enfasis en indonesio latino excluye otras variedades y alfabetos.
-- Limitacion de contexto: 4.096 tokens es una ventana corta para documentos largos o conversaciones multi-turno extensas.
-- Limitacion idiomatica: solo se declaran ingles e indonesio; el rendimiento en castellano u otros idiomas no esta evaluado y previsiblemente sera pobre.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el codigo antes de desplegarlo en entornos sensibles.
-- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni integracion documentada con vLLM, TGI o llama.cpp, lo que limita las opciones de despliegue en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin garantias de calidad, cualquier uso en produccion exigiria fine-tuning, evaluacion y filtros de seguridad propios.
-- El modelo se publica como "preview" y con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
+- Es un modelo base sin alineacion (sin RLHF ni DPO): no sigue instrucciones de forma fiable y puede generar contenido inapropiado o incoherente en dialogos.
+- Riesgo alto de alucinacion en tareas factuales, especialmente con solo 154,6M parametros totales y 66,5M activos.
+- Cobertura linguistica limitada a ingles e indonesio; el rendimiento en castellano u otros idiomas sera deficiente.
+- Ventana de contexto de 4.096 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Arquitectura con codigo custom (trust_remote_code): requiere auditar el codigo remoto antes de ejecutarlo y puede no ser compatible con herramientas de despliegue estandar.
+- No se han publicado evaluaciones de sesgo, toxicidad ni robustez; se desconoce el comportamiento en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin garantias, el usuario asume la responsabilidad del fine-tuning y la validacion.
+- El checkpoint se etiqueta como "preview" y forma parte de una hoja de ruta con etapas posteriores planificadas; puede quedar obsoleto rapidamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AiRukua/kilat-150m-moe-base-4k-preview
-- Checkpoint de la etapa 1 (100B FineWeb-Edu Base): https://huggingface.co/AiRukua/Kilat2.0-150M-MoE-Base
+- Hugging Face: https://huggingface.co/AiRukua/kilat-150m-moe-base-4k-preview
+- Checkpoint previo (Stage 1, 100B FineWeb-Edu): https://huggingface.co/AiRukua/Kilat2.0-150M-MoE-Base
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset CodeParrot-clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean
-- Dataset Wikipedia (indonesio): https://huggingface.co/datasets/wikimedia/wikipedia
-- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales del modelo.
+- Dataset CodeParrot Clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

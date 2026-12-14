@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "TheHuggerFacer/AranLogit",
+  "slug": "thehuggerfacer-aranlogit",
+  "author": "TheHuggerFacer",
+  "url": "https://huggingface.co/TheHuggerFacer/AranLogit",
+  "created_at": "2026-12-14T00:51:59.000Z",
+  "updated_at": "2026-12-14T01:35:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "multiple-choice",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "aranlogit",
+    "feature-extraction",
+    "forecasting",
+    "multiple-choice",
+    "prediction-markets",
+    "custom_code",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7983937906,
+  "parameters_human": "7.98B",
+  "storage_bytes": 16082444618,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

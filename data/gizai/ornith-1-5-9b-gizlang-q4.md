@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Ornith-1.5-9B-Gizlang-Q4 es una distribucion cuantizada del modelo multimodal Ornith-1.5-9B, desarrollado originalmente por ornith-ai y empaquetado por el usuario gizai en el formato propietario `gizlang.llm.2`. Se trata de un modelo de vision-lenguaje orientado a tareas de agente de codigo, construido sobre la familia arquitectonica qwen3_5, que incluye una torre de vision nativa y decodificacion especulativa mediante MTP (multi-token prediction). El paquete ocupa 7,43 GB y combina lineales de 4 bits con rotacion Hadamard y codebook, junto con una cabeza LM de 6 bits.
+Ornith-1.5-9B-Gizlang-Q4 es un paquete de pesos cuantizados del modelo Ornith-1.5-9B, desarrollado por el usuario gizai sobre el modelo base de ornith-ai. Se distribuye en el formato propietario gizstack, disenado especificamente para el motor de inferencia Gizlang, y no es cargable por vLLM, Transformers ni llama.cpp. El modelo base es un transformer multimodal (image-text-to-text) de aproximadamente 9B parametros, orientado a tareas de agente de codigo, con vision nativa y decodificacion especulativa MTP integrada.
 
-La relevancia de esta ficha radica en su propuesta de despliegue: segun la model card, el modelo completo mas una cache KV de 4 bits para 122.500 posiciones cabe en una unica GPU de portatil con 8 GB de VRAM (RTX 4060 Laptop), alcanzando 193 tok/s en decodificacion de un solo flujo y 409 tok/s en turnos de agente de codigo. El modelo base declara un 70,6% en SWE-bench Verified y un 47,0% en Terminal-Bench 2.1, cifras que la model card atribuye al modelo original, no a esta cuantizacion.
+La relevancia de este paquete radica en su objetivo de ejecutar un agente de codigo de 9B parametros dentro de una unica GPU de consumo de 8 GB de VRAM, con un peso de 6,51 GB en lineales de 4 bits (codebook), cabeza LM de 6 bits y torre de vision de 912 MB cargada bajo demanda. El autor reporta 193 a 409 tok/s de decodificacion en una RTX 4060 Laptop mediante decodificacion especulativa MTP nativa con una tasa de aceptacion del 56 por ciento.
 
-El punto critico es que la inferencia depende de un binario cerrado y gratuito (`@giz/llm`), mientras que el compilador, el runtime y el CLI son de codigo abierto bajo Apache-2.0. El modelo se distribuye con licencia MIT, soporta APIs compatibles con OpenAI y Anthropic (incluido Claude Code) y ofrece integracion MCP.
+El modelo hereda las capacidades del base Ornith-1.5-9B, que segun la model card obtiene 70,6 por ciento en SWE-bench Verified y 47,0 por ciento en Terminal-Bench 2.1. La licencia del paquete es MIT, aunque el motor de inferencia necesario para cargarlo es un binario cerrado y gratuito bajo la GizStack Inference Free License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia qwen3_5, con torre de vision nativa y MTP para decodificacion especulativa |
-| Parametros totales | 5.425.826.960 (segun safetensors del repo); la nomenclatura comercial indica 9B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 131.072 posiciones segun configuracion de servido; 65.536 en configuracion recomendada para 8 GB |
-| Tipos de cuantizacion | Q4 con rotacion Hadamard y codebook en lineales, cabeza LM en 6 bits, cache KV de 4 u 8 bits |
+| Arquitectura | Transformer multimodal (image-text-to-text) con vision tower y MTP para decodificacion especulativa; tag de arquitectura qwen3_5 |
+| Parametros totales | 5.425.826.960 (pesos en metadatos del Hub); modelo base nominado como 9B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 131.072 tokens (flag --context 131072); 65.536 en configuracion de 8 GB; capacidad KV reportada de 122.500 posiciones con KV de 4 bits en 8 GB |
+| Tipos de cuantizacion | 4-bit codebook en lineales, 6-bit en LM head; KV cache de 4 u 8 bits |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
-| Licencia | MIT |
-| Formato de pesos | `gizlang.llm.2` (paquete nativo, safetensors en el repo); no se ofrece GGUF |
+| Licencia | MIT (pesos); motor de inferencia bajo GizStack Inference Free License (binario cerrado); toolchain Apache-2.0 |
+| Formato de pesos | gizstack (ramas cb4/main); no compatible con safetensors estandar, GGUF, NVFP4 ni FP8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia qwen3_5 con una torre de vision integrada, lo que habilita la pipeline image-text-to-text. La innovacion principal del paquete es la cuantizacion: lineales de 4 bits con rotacion Hadamard y codebook, cabeza LM de 6 bits y decodificacion especulativa nativa mediante MTP con una tasa de aceptacion declarada del 56%. Esto permite servir el modelo con un motor que no depende de Python, PyTorch ni el toolkit CUDA, con kernels propios para `sm_89` (NVIDIA) y `gfx1151` (AMD ROCm/HIP), ademas de soporte Metal en Apple Silicon.
+El modelo base Ornith-1.5-9B es un transformer multimodal con torre de vision nativa para entrada image-text-to-text y con decodificacion especulativa MTP (multi-token prediction) integrada en los pesos. El paquete gizstack aplica cuantizacion por codebook de 4 bits con transformada de Hadamard en las capas lineales y 6 bits en la cabeza de lenguaje; la torre de vision se mantiene en un modulo separado de 912 MB que se carga bajo demanda. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base, ya que la model card del paquete cuantizado no detalla el proceso de entrenamiento del modelo original.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO. La model card unicamente documenta el proceso de cuantizacion y el rendimiento del runtime, no el entrenamiento del modelo original. Tampoco se detalla la dimension oculta, el numero de capas ni la configuracion de atencion.
+La innovacion tecnica principal del paquete es el formato gizstack y su motor asociado, que incluye compilador, runtime, IR de kernels GPU y CLI de codigo abierto (Apache-2.0), mientras que el motor de inferencia @giz/llm es un binario cerrado gratuito. El motor implementa decodificacion especulativa MTP nativa, gestion de KV cache configurable (--kv 2/4/8), multiples slots concurrentes, soporte de API compatible con OpenAI y Anthropic, y soporte MCP. Tambien incluye un flag --script-guard para evitar filtraciones entre sistemas de escritura.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles, chino, coreano y japones.
-- Generacion y edicion de codigo, con orientacion explicita a agentes de codigo (coding-agent).
-- Vision-lenguaje: procesamiento de entradas image-text-to-text mediante torre de vision nativa.
-- Tool calling y function calling a traves de APIs compatibles con OpenAI Chat Completions.
-- Compatibilidad con la API de Anthropic, lo que permite apuntar Claude Code al servidor local.
-- Soporte de MCP (Model Context Protocol) para integracion con herramientas externas.
-- Decodificacion especulativa MTP integrada, sin necesidad de modelo draft separado.
-- Multiples flujos concurrentes mediante `--slots` (hasta 16 en GPUs de 12-24 GB).
-- Capacidades multilingues declaradas como `multilingual`, sin detalle de cobertura adicional.
+- Generacion de texto y razonamiento general en ingles, chino, coreano, japones y otros idiomas (multilingual).
+- Generacion y edicion de codigo orientada a agentes (coding-agent), con soporte de flujos multi-paso.
+- Vision: entrada de imagenes mediante torre de vision nativa; la version v0.2.2 anade soporte de video.
+- Tool calling / function calling, con reporte de capacidades en /v1/models (tool_calling, vision, video, reasoning).
+- Compatibilidad con API de OpenAI y de Anthropic, lo que permite apuntar clientes como Claude Code al servidor local.
+- Soporte de MCP (Model Context Protocol) para integracion de herramientas.
+- Decodificacion especulativa MTP nativa para acelerar la generacion.
+- Modo de razonamiento (reasoning) reportado por el endpoint de capacidades.
 
 ## Casos de uso
 
-- Agente de codigo local en portatil: con 193 tok/s en un solo flujo y 409 tok/s en turnos de agente sobre una RTX 4060 Laptop de 8 GB, el modelo puede ejecutar bucles de edicion y verificacion de codigo sin conexion a la nube, manteniendo los datos en la maquina.
-- Integracion con Claude Code: configurando `ANTHROPIC_BASE_URL` hacia el servidor local, el modelo actua como backend de un agente de terminal con contexto de 65K, util para equipos que no pueden enviar codigo a APIs externas.
-- Procesamiento de documentacion tecnica con imagenes: gracias a la torre de vision y a la pipeline image-text-to-text, puede extraer y razonar sobre diagramas, capturas de pantalla y esquemas dentro de un flujo de documentacion.
-- Automatizacion de tareas de terminal: el 47,0% declarado en Terminal-Bench 2.1 lo hace adecuado para agentes que ejecutan comandos, interpretan salidas de herramientas y corrigen errores de forma iterativa.
-- Servicio multiusuario en GPU de gama media: con `--slots 16 --context 131072 --kv 8` en GPUs de 12-24 GB, puede atender varias sesiones concurrentes de asistencia tecnica con contexto largo.
-- Despliegue en hardware AMD o Apple Silicon: los kernels ROCm/HIP y Metal permiten servir el modelo en Strix Halo (48 tok/s en decodificacion greedy) o en equipos Mac, ampliando el parque de hardware compatible.
-- Prototipado de herramientas MCP: al soportar MCP y APIs compatibles con OpenAI, sirve para desarrollar y probar servidores de herramientas locales antes de migrar a un modelo mayor.
+- Agente de codigo local en portatil: con 6,51 GB de pesos y KV de 4 bits, el modelo cabe en una GPU de 8 GB y permite ejecutar agentes de codigo multi-turno con salidas de herramientas largas (1.500 palabras por turno) sin OOM, segun las mediciones del autor.
+- Integracion con Claude Code: al exponer una API compatible con Anthropic en 127.0.0.1:8000, se puede apuntar Claude Code al modelo local para tareas de edicion y refactorizacion sin enviar codigo a la nube.
+- Asistente de terminal y automatizacion de shell: el rendimiento reportado en Terminal-Bench 2.1 (47,0 por ciento) lo hace adecuado para tareas de linea de comandos guiadas por agente.
+- Procesamiento de documentacion con imagenes: la torre de vision permite tareas image-text-to-text como extraccion de informacion de capturas, diagramas o documentos escaneados.
+- Servicio multiusuario ligero: con --slots 16 y --context 131072 en GPUs de 12 a 24 GB se puede atender concurrencia moderada con KV de 8 bits.
+- Automatizacion de CI/CD con tool calling: el soporte de function calling y MCP permite integrar el modelo en pipelines que invocan herramientas externas (tests, linters, despliegues).
+- Despliegue en hardware AMD o Apple Silicon: el motor soporta ROCm/HIP y Metal, con 48 tok/s reportados en Radeon 8060S (Strix Halo).
 
 ## Benchmarks y rendimiento
 
-Los datos de calidad corresponden al modelo base, segun cita la propia model card; no se han publicado mediciones de esta cuantizacion sobre los mismos benchmarks.
+Rendimiento de inferencia medido por el autor (RTX 4060 Laptop 8 GB, temperatura 0, mismos pesos Hadamard Q4/Q6):
 
-| Benchmark | Ornith-1.5-9B (base) |
-|---|---|
+| Hardware / carga | Configuracion | Decodificacion | Prefill | KV en VRAM |
+|---|---|---:|---:|---|
+| RTX 4060 Laptop 8 GB | 1 stream, --kv 4, MTP 56% aceptacion | 193 tok/s (3,8x vs 51 tok/s sin draft) | 1.532 tok/s (1K) | 122,5K posiciones |
+| RTX 4060 Laptop 8 GB | 2 streams, --slots 4 | 359 tok/s total | 1.530 tok/s | 118,1K posiciones |
+| RTX 4060 Laptop 8 GB | agente 6 turnos, 65K ctx | 409 tok/s (1 agente), 314 tok/s (2 agentes) | TTFT 3,3-3,6 s en turnos tardios | sin OOM |
+| Radeon 8060S (Strix Halo) | ROCm/HIP, greedy | 48,0 tok/s | 886-895 tok/s (1K) | contexto UMA completo |
+
+Calidad del modelo base (citada de ornith-ai/Ornith-1.5-9B, no medida sobre el cuantizado):
+
+| Benchmark | Resultado |
+|---|---:|
 | SWE-bench Verified | 70,6% |
 | Terminal-Bench 2.1 (Claude Code) | 47,0% |
 
-Rendimiento de inferencia medido por el autor del paquete:
-
-| Hardware / carga | Configuracion | Decodificacion | Prefill | Capacidad KV |
-|---|---|---|---|---|
-| RTX 4060 Laptop 8 GB (`sm_89`) | 1 flujo, `--kv 4`, MTP 56% | 193 tok/s (3,8x frente a 51 tok/s sin draft) | 1.532 tok/s (1K) | 122.500 posiciones |
-| RTX 4060 Laptop 8 GB | 2 flujos, `--slots 4` | 359 tok/s totales | 1.530 tok/s | 118.100 posiciones |
-| RTX 4060 Laptop 8 GB | Agente de codigo de 6 turnos, 65K ctx | 409 tok/s por respuesta (1 agente); 314 tok/s (2 agentes) | TTFT de 3,3-3,6 s en turnos tardios | Sin OOM |
-| AMD Radeon 8060S (Strix Halo, `gfx1151`) | ROCm/HIP, greedy | 48,0 tok/s | 886-895 tok/s (1K) | Contexto UMA completo |
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K para este paquete.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,51 GB de pesos mas 912 MB de torre de vision bajo demanda; el paquete completo son 7,43 GB.
-- GPU recomendadas: RTX 4060 Laptop, RTX 3060 Ti y RTX 4070 Laptop para 8 GB con KV de 4 bits; GPUs de 12-24 GB para 16 slots y KV de 8 bits y contexto de 131K.
-- Cabe en GPU de consumo: si, en GPUs de 8 GB como la RTX 4060 Laptop, con 1,47 GB de VRAM libre tras cargar pesos y cache.
-- Opciones de despliegue: exclusivamente el runtime Gizlang (`giz serve`, instalable via `npm install -g @gizai/cli` o binario directo). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Plataformas: Linux x86-64, macOS (Apple Silicon e Intel) y Windows x64; kernels para NVIDIA `sm_89`, AMD `gfx1151` y Metal.
-- Latencia y throughput: 193 tok/s en un flujo y 1.532 tok/s de prefill en RTX 4060 Laptop; 48 tok/s en decodificacion en Strix Halo; TTFT de 3,3-3,6 s en turnos tardios de agente con 3,7K tokens nuevos.
-- Requisitos de software: cero dependencias de Python, PyTorch o CUDA toolkit; el binario se descarga verificado por SHA-256 en el primer uso.
+- VRAM estimada: 6,51 GB de pesos mas 912 MB de torre de vision bajo demanda; con KV de 4 bits cabe en 8 GB dejando 1,47 GB libres en el escenario medido.
+- GPU recomendadas: RTX 4060 Laptop, RTX 3060 Ti, RTX 4070 Laptop (8 GB); para mayor concurrencia y KV de 8 bits, GPUs de 12 a 24 GB o superiores.
+- Cabe en GPU de consumo: si, en GPUs de 8 GB; tambien en AMD Radeon 8060S (Strix Halo) y Apple Silicon via Metal.
+- Opciones de despliegue: exclusivamente el motor Gizlang (giz serve), instalable via npm (@gizai/cli) o binario directo. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput: 193 tok/s en un stream y 409 tok/s en agente de 6 turnos en RTX 4060 Laptop; TTFT de 3,3-3,6 s en turnos tardios con 3,7K tokens nuevos; prefill de 1.532 tok/s a 1K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-Gizlang-Q4 | 5,43B (safetensors); 9B nominales | Hasta 131K | MIT (modelo); binario de inferencia cerrado | `gizlang.llm.2` / runtime Gizlang | Vision nativa, MTP, orientado a agentes de codigo |
-| Ornith-1.5-9B (base) | 9B nominales | no disponible | MIT | safetensors | Modelo original sin cuantizar; 70,6% SWE-bench Verified |
-| Alternativas de 7-9B para codigo en local | no disponible | no disponible | no disponible | GGUF, safetensors | No se dispone de datos verificables en la informacion proporcionada |
+| Ornith-1.5-9B-Gizlang-Q4 | ~5,4B (metadatos) / 9B nominal | hasta 131K | gizstack / Gizlang (cerrado) | MIT pesos | 70,6% SWE-bench Verified (base); 8 GB VRAM |
+| ornith-ai/Ornith-1.5-9B | 9B | no disponible | safetensors / estandar | no disponible | Modelo base sin cuantizar; requiere mas VRAM |
+| gizai/Qwen4-35B-A3B-Gizlang-NV4 | 35B (MoE, A3B) | no disponible | gizstack / Gizlang | no disponible | Alternativa MoE mayor del mismo autor para GPUs con mas VRAM |
 
-No se han proporcionado datos de benchmarks ni especificaciones de modelos alternativos comparables en la informacion disponible, por lo que la comparativa cuantitativa con otros modelos de la misma categoria no puede completarse.
+La comparativa con alternativas fuera del ecosistema Gizlang no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La inferencia requiere un binario cerrado y gratuito (`@giz/llm`); aunque el modelo es MIT, la herramienta de ejecucion no es de codigo abierto, lo que limita la auditabilidad del stack completo.
-- El formato `gizlang.llm.2` no es portable: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que ata el despliegue al runtime de Gizlang.
-- Los benchmarks de calidad (SWE-bench Verified, Terminal-Bench 2.1) corresponden al modelo base sin cuantizar; el impacto de la cuantizacion Q4 en la precision no se ha medido en la informacion disponible.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni tasas de error factual para esta cuantizacion.
-- Cobertura idiomatica limitada a en, zh, ko, ja y `multilingual` sin detalle; el rendimiento en castellano no esta documentado.
-- Sesgos conocidos no documentados en la model card.
-- La tasa de aceptacion MTP del 56% y las cifras de throughput son mediciones del autor en hardware concreto; pueden variar en otras configuraciones.
-- El contexto maximo de 131K solo es viable en GPUs de 12-24 GB con KV de 8 bits; en 8 GB la configuracion practica es de 65K.
-- El modelo declara cero telemetria, pero la verificacion depende del binario cerrado; el autor sugiere auditarlo con `strace` en Linux.
+- El paquete no es cargable por vLLM, Transformers ni llama.cpp; depende de un motor de inferencia cerrado y gratuito, lo que limita la portabilidad y la auditoria del runtime.
+- El formato gizstack es propietario; migrar a otro stack exige reconvertir desde el modelo base.
+- Los benchmarks de calidad (SWE-bench, Terminal-Bench) corresponden al modelo base sin cuantizar; el impacto de la cuantizacion Q4/Q6 en la calidad no se cuantifica en la informacion disponible.
+- Riesgo de alucinacion inherente a modelos de 9B en tareas de codigo y agentes; no se documentan evaluaciones de robustez.
+- Sesgos conocidos: no documentados en la model card.
+- Idiomas soportados limitados a en, zh, ko, ja y multilingual; el castellano no figura explicitamente, por lo que el rendimiento en espanol es incierto.
+- La licencia MIT aplica a los pesos, pero el uso en produccion requiere aceptar la GizStack Inference Free License del binario de inferencia.
+- El modelo base se distribuye como base_model quantized; no se detalla el proceso de entrenamiento ni los datos, lo que dificulta evaluar procedencia y sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gizai/Ornith-1.5-9B-Gizlang-Q4
+- Hugging Face: https://huggingface.co/gizai/Ornith-1.5-9B-Gizlang-Q4
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Repositorio del toolchain (Apache-2.0): https://github.com/gizai/gizlang
-- Servicio de inferencia: https://gizstack.com/inference
-- Manifiestos de releases: https://gizstack.com/api/releases
-- Paquetes firmados: https://gizstack.com/packages
+- Documentacion de formatos gizstack: https://gizstack.com/docs/platform/llm-formats
+- Licencia GizStack Inference: https://gizstack.com/license#gizstack-inference
+- Repositorio gizlang: https://github.com/gizai/gizlang
+- Changelog: https://gizstack.com/changelog
+- GizBench: https://bench.gizstack.com
+- Alternativa MoE: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4
 - Instalador: https://gizstack.com/install
-- Plataforma del autor: https://giz.ai
+- Servicio giz.ai: https://giz.ai

@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/Qwen2.5-Coder-3B-Instruct-NVFP4",
+  "slug": "xylolabs-qwen2-5-coder-3b-instruct-nvfp4",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/Qwen2.5-Coder-3B-Instruct-NVFP4",
+  "created_at": "2026-12-13T21:28:45.000Z",
+  "updated_at": "2026-12-13T21:30:12.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "nvfp4",
+    "modelopt",
+    "quantized",
+    "qwen2.5",
+    "coder",
+    "conversational",
+    "base_model:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 2183593288,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Compute & Memory — AI Infrastructure Intelligence",
+      "url": "https://computedesk.dev/",
+      "snippet": "Qwen2.5-Coder-3B-Instruct-SafeCoder-2ep ↗. sqyhhh. 2026-11-25. 3.1B 32k ctx see model card. Self-host / no API quoteFAST · 550 tok/s. Test on my rig →. Gemma- ..."
+    }
+  ]
+}

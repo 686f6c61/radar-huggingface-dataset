@@ -5,7 +5,7 @@
   "author": "JifenA",
   "url": "https://huggingface.co/JifenA/whisper-large-v3-zh-aishell-finetune",
   "created_at": "2026-12-13T12:18:04.000Z",
-  "updated_at": "2026-12-13T12:19:32.000Z",
+  "updated_at": "2026-12-13T12:28:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

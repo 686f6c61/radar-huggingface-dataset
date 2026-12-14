@@ -2,70 +2,78 @@
 
 ## Resumen
 
-`superpqs/triad4d` es un repositorio publicado en Hugging Face por el usuario `superpqs` bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción funcional: únicamente incluye el bloque de metadatos con la licencia, sin especificar arquitectura, propósito, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni likes en el momento de la consulta, y no tiene pipeline declarado.
+Triad4D es un modelo de reconstruccion 4D (geometria y movimiento a lo largo del tiempo) publicado por el usuario superpqs bajo licencia Apache 2.0. Se distribuye como un unico checkpoint de pesos en formato safetensors (`triad4d.safetensors`) que actua como backend de inferencia para reconstruir secuencias a partir de la configuracion CORE4D LOSO_20231003_1, en el paso de entrenamiento 2000. No es un modelo de lenguaje: es un componente de vision por computador orientado a reconstruccion volumetrica temporal.
 
-Por tanto, no es posible determinar qué tipo de modelo es (lenguaje, visión, multimodal u otro), su tamaño, su ventana de contexto ni su metodología de entrenamiento a partir de la información disponible. El nombre "triad4d" sugiere, sin confirmación alguna por parte del autor, una posible relación con representaciones 3D/4D o con una arquitectura de tres componentes, pero se trata de una especulación que no debe tomarse como dato técnico.
+El repositorio tiene un tamano de 0,5 GB y no incluye model card detallada mas alla de las instrucciones de uso: descargar el checkpoint, cargarlo mediante `Triad4D.from_pretrained` desde el paquete de inferencia complementario y verificar la integridad con el fichero `SHA256SUMS`. La plantilla corporal externa (body template) que necesita el pipeline se distribuye por separado y debe aportarla el usuario, lo que implica una dependencia adicional fuera del repositorio.
 
-La única información verificable es la licencia (Apache 2.0), la región declarada (`us`) y las fechas de creación y actualización, ambas idénticas (2026-11-20), lo que indica que el repositorio no ha recibido modificaciones desde su publicación inicial. Cualquier evaluación técnica del modelo requeriría acceder a los archivos de pesos y configuración del repositorio, que no se han proporcionado.
+Es relevante ahora porque el ecosistema de reconstruccion 4D de cuerpos humanos esta dominado por pipelines de investigacion poco empaquetados; Triad4D ofrece un checkpoint unico con SDK de inferencia y evaluacion sobre CORE4D publicados en GitHub, lo que facilita la reproducibilidad. Sin embargo, la ausencia de documentacion tecnica en el repositorio limita seriamente cualquier evaluacion cuantitativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (backend de reconstruccion 4D; no se especifica transformer, difusion ni otra familia) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (no aplica a un modelo de vision/reconstruccion) |
+| Tipos de cuantizacion | no disponible (solo se distribuye safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (modelo no linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`triad4d.safetensors`), con verificacion SHA256 en `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. La model card no describe si se trata de un transformer, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo híbrido, ni tampoco el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados o si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. Por el nombre y el uso descrito (reconstruccion 4D, checkpoint unico de inferencia, evaluacion sobre CORE4D) se trata de un modelo de vision orientado a reconstruir forma y movimiento de cuerpos humanos a partir de secuencias, pero la model card no detalla si emplea transformers, difusion, campos de radiancia neuronales o un esquema hibrido.
 
-Tampoco hay referencias a innovaciones técnicas (decodificación especulativa, atención lineal, cuantización nativa, etc.) ni a papers o blogs asociados. Cualquier afirmación sobre la arquitectura sería especulativa y, por tanto, se omite.
+Respecto al entrenamiento, solo consta la referencia al split LOSO_20231003_1 del dataset CORE4D (leave-one-subject-out) y el paso 2000 como checkpoint publicado. No se indican numero de tokens o frames de entrenamiento, composicion del dataset, ni si hubo etapas de ajuste fino con RLHF, DPO o similares (no aplicables a este dominio). Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica del modelo en la información disponible.
-- No consta soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos agénticos o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta la existencia de modos especiales (thinking mode, visión, audio u otros).
+- Reconstruccion 4D de cuerpos humanos: genera geometria y movimiento temporal a partir de entradas de secuencia, segun el uso previsto del checkpoint.
+- Backend de inferencia unico: se carga con `Triad4D.from_pretrained` desde el SDK complementario.
+- Integracion con plantilla corporal externa: requiere un body template licenciado por separado que aporta el usuario.
+- Evaluacion reproducible: el repositorio de GitHub incluye ejemplos y evaluacion sobre CORE4D.
+- Verificacion de integridad: checksums SHA256 publicados para el checkpoint.
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No consta modo thinking, vision general, audio ni otras capacidades especiales mas alla de la reconstruccion 4D descrita.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la naturaleza del modelo. La ausencia de pipeline declarado, de descripción funcional y de especificaciones técnicas impide determinar si el modelo es adecuado para generación de texto, análisis de imágenes, procesamiento de señales 3D/4D o cualquier otra tarea. Se recomienda consultar los archivos del repositorio (config.json, tokenizer, pesos) antes de plantear cualquier integración en producción.
+- Captura de movimiento sin marcadores: usar el checkpoint para reconstruir la pose y el movimiento de un sujeto a lo largo de una secuencia, sustituyendo sistemas de captura con trajes de marcadores en estudios de animacion.
+- Animacion y videojuegos: generar animaciones de personajes a partir de video o secuencias de entrada, integrando la salida en pipelines de rigging una vez aplicada la plantilla corporal externa.
+- Analisis biomecanico: extraer trayectorias articulares temporales para estudiar patrones de movimiento en rehabilitacion o deporte, con la cautela de validar la precision frente a sistemas opticos.
+- Investigacion en vision 4D: reproducir la evaluacion sobre CORE4D con el split LOSO_20231003_1 para comparar metodos de reconstruccion bajo condiciones controladas.
+- Prototipado de pipelines de reconstruccion: al ser un checkpoint unico con SDK, sirve como base para integrar reconstruccion 4D en herramientas propias antes de escalar a modelos mayores.
+- Docencia y experimentacion: el tamano de 0,5 GB y la licencia Apache 2.0 permiten desplegarlo en entornos academicos sin coste de licencia, siempre que se resuelva la dependencia de la plantilla corporal externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia la existencia de una evaluacion CORE4D en el repositorio de GitHub, sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el checkpoint ocupa 0,5 GB en disco, pero el consumo en memoria depende de la arquitectura y de la resolucion de las secuencias de entrada, datos no publicados.
+- GPU recomendadas: no disponible. Por el tamano del checkpoint es plausible que quepa en GPU de consumo, pero no hay confirmacion del autor.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: paquete de inferencia propio (`Triad4D.from_pretrained`) segun el SDK de GitHub; no consta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoría, el tamaño y la tarea del modelo, no es posible establecer una comparación fundamentada con alternativas de la misma familia.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con alternativas de reconstruccion 4D.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía de contenido técnico: no hay descripción, ejemplos ni instrucciones de uso.
-- No se puede verificar la calidad, el origen ni la licencia de los datos de entrenamiento más allá de la licencia declarada del repositorio (Apache 2.0).
-- El repositorio no registra descargas ni interacciones, lo que impide inferir validación por parte de la comunidad.
-- Riesgo elevado de que el repositorio esté incompleto, sea un experimento abandonado o contenga únicamente metadatos sin pesos utilizables.
-- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de documentación impide evaluar riesgos de sesgo, alucinación o cumplimiento normativo.
-- No se debe desplegar en producción sin una auditoría previa de los archivos del repositorio y de una evaluación empírica del modelo.
+- Documentacion muy escasa: la model card no detalla arquitectura, parametros, datos de entrenamiento ni metricas, lo que impide evaluar su calidad antes de desplegarlo.
+- Dependencia externa: requiere una plantilla corporal (body template) con licencia separada que el usuario debe aportar; sin ella el pipeline no es funcional.
+- Checkpoint unico y paso concreto (step 2000): no se documenta si existen versiones mas avanzadas ni como afecta el paso elegido a la calidad.
+- Sesgos conocidos: no documentados; en reconstruccion de cuerpos son esperables sesgos hacia la demografia, vestimenta y condiciones de iluminacion del dataset CORE4D.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si en forma de geometria o movimiento plausible pero incorrecto en oclusiones y poses extremas.
+- Limitaciones de contexto o idioma: no aplica; no es un modelo linguistico.
+- Licencia Apache 2.0: permite uso comercial, pero la plantilla corporal externa puede tener terminos distintos que el usuario debe verificar.
+- Para produccion: la falta de benchmarks, de garantias de soporte y de versionado claro desaconseja su uso critico sin una validacion propia sobre datos del dominio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/superpqs/triad4d
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/superpqs/triad4d
+- SDK de inferencia, ejemplos y evaluacion CORE4D: https://github.com/qspang/triad4d

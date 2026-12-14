@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Change your Search browser settings - Google Help",
-      "url": "https://support.google.com/websearch/answer/2539428?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "Search in Dark theme on Google In a browser, like Chrome or Firefox, you can choose your preferred theme for Google Search. If …"
-    },
-    {
-      "title": "Använda Google som startsida - Google Sök Hjälp",
-      "url": "https://support.google.com/websearch/answer/463?hl=sv",
-      "snippet": "Använda Google som startsida Om du anger Google som startsida öppnas Google varje gång du startar webbläsaren. Ändra …"
-    },
-    {
-      "title": "VLOOKUP - Google Docs Editors Help",
-      "url": "https://support.google.com/docs/answer/3093318?hl=en",
-      "snippet": "Syntax =VLOOKUP (search_key, range, index, [is_sorted]) Inputs search_key: The value to search for in the first column of the …"
-    },
-    {
-      "title": "Google'ı varsayılan arama motorunuz yapma",
-      "url": "https://support.google.com/websearch/answer/464?hl=tr",
-      "snippet": "Google'ı tarayıcınızda varsayılan arama motoru olarak ayarlama Tarayıcınız aşağıda listelenmiyorsa arama ayarlarını değiştirmeyle …"
-    },
-    {
-      "title": "Définir Google comme moteur de recherche par défaut",
-      "url": "https://support.google.com/websearch/answer/464?hl=fr-BE",
-      "snippet": "Définir Google comme moteur de recherche par défaut dans votre navigateur Si votre navigateur n'est pas répertorié ci-dessous, …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "Kelsey1217",
   "url": "https://huggingface.co/Kelsey1217/Krea-2-Turbo-NPU",
   "created_at": "2026-10-09T17:03:09.000Z",
-  "updated_at": "2026-10-21T16:37:31.000Z",
+  "updated_at": "2026-12-12T16:43:37.000Z",
   "license": "krea-2-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-image",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 20304043198,
   "parameters_human": "20.30B",

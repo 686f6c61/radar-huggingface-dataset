@@ -2,77 +2,86 @@
 
 ## Resumen
 
-EMC-Qwen3.8-27B-MTP-FP8 es un modelo draft (borrador) para decodificacion especulativa, publicado por el usuario mudassiruddin21 en Hugging Face. Se presenta como un componente auxiliar del modelo base Qwen/Qwen3.8-27B, orientado a acelerar la inferencia mediante la tecnica de multi-token prediction (MTP) combinada con pesos cuantizados en FP8. El repositorio esta etiquetado para su uso con vLLM y contiene unicamente safetensors.
+EMC-Qwen3.8-27B-MTP-FP8 es un modelo borrador (draft model) para decodificacion especulativa, publicado por el usuario mudassiruddin21 en Hugging Face. Se construye sobre Qwen/Qwen3.8-27B como modelo base y se distribuye en formato FP8 con safetensors, empaquetado para su uso con vLLM. Su funcion no es la generacion directa de texto de alta calidad, sino servir como modelo auxiliar rapido que propone tokens que el modelo objetivo verifica, acelerando la inferencia sin alterar la distribucion de salida del modelo grande.
 
-El dato mas relevante y a la vez contradictorio es el recuento de parametros: la informacion de safetensors indica 424.699.392 parametros (unos 425 millones), muy lejos de los 27.000 millones que sugiere el nombre del modelo. Esto es coherente con la funcion de un modelo draft, que suele ser mucho mas pequeno que el modelo objetivo al que asiste; el sufijo "27B" del identificador probablemente hace referencia al modelo base con el que se empareja, no al tamano del propio draft.
+El nombre incluye el sufijo MTP, que en el contexto de decodificacion especulativa se asocia a multi-token prediction: el borrador propone varios tokens por paso en lugar de uno solo, lo que incrementa la tasa de aceptacion y el factor de aceleracion. El repositorio pesa 1,1 GB y los metadatos del Hub indican 424.699.392 parametros, un orden de magnitud muy inferior al del modelo base de 27B, coherente con su rol de borrador ligero.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de inferencia especializado, con cero descargas y cero likes en el momento de la consulta, acceso restringido (gated) y sin documentacion publica de benchmarks, idiomas o pipeline. No debe confundirse con un modelo de proposito general.
+Es relevante para desarrolladores que ya sirven Qwen3.8-27B con vLLM y quieren reducir la latencia por token sin cambiar de modelo principal. La licencia es Apache 2.0, aunque el acceso esta restringido y requiere aceptar condiciones en el Hub. No hay descargas ni likes registrados en el momento de la consulta, y la informacion publica sobre entrenamiento, datos y benchmarks es practicamente inexistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3_5; orientado a decodificacion especulativa MTP) |
-| Parametros totales | 424.699.392 (segun safetensors) |
+| Arquitectura | no disponible (etiqueta qwen3_5; rol de draft model para decodificacion especulativa) |
+| Parametros totales | 424.699.392 (segun metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (indicado en el nombre y en los tags) |
+| Tipos de cuantizacion | FP8 (unico formato publicado); no se documentan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio de 1,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. Las etiquetas del repositorio indican `qwen3_5`, `speculative-decoding`, `mtp` y `draft-model`, lo que sitúa el artefacto en el ecosistema de Qwen 3.5 y lo describe como un modelo borrador para decodificacion especulativa con multi-token prediction. El uso previsto es asistir a un modelo objetivo mayor (Qwen/Qwen3.8-27B) durante la generacion, proponiendo varios tokens por paso para que el modelo principal los verifique en paralelo.
+La model card publica no detalla la arquitectura interna del borrador. Por las etiquetas del repositorio (qwen3_5, speculative-decoding, mtp, draft-model) y por su uso declarado con vLLM, se trata de un modelo auxiliar de tipo transformer disenado para proponer secuencias cortas de tokens que el modelo objetivo Qwen3.8-27B valida en paralelo. El enfoque MTP (multi-token prediction) implica que el borrador genera mas de un token candidato por paso de decodificacion, lo que eleva la tasa de aceptacion frente a esquemas de borrador de un solo token.
 
-No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF/DPO ni sobre innovaciones tecnicas adicionales mas alla del propio esquema MTP y la cuantizacion FP8. Tampoco se documenta el procedimiento de destilacion o alineamiento con el modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de destilacion o alineacion (RLHF/DPO) ni sobre si el borrador se obtuvo por destilacion del modelo base o por entrenamiento independiente. Tampoco se documentan innovaciones adicionales como atencion lineal o decodificacion especulativa con arboles de candidatos. La cuantizacion a FP8 reduce el peso del borrador a 1,1 GB, lo que sugiere que fue pensado para convivir en la misma GPU que el modelo objetivo sin consumir VRAM significativa.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa (draft model) en pipelines de vLLM.
-- Multi-token prediction (MTP): propuesta de varios tokens por paso de decodificacion.
-- Integracion con el modelo base Qwen/Qwen3.8-27B como asistente de inferencia.
-- Pesos en FP8 para reducir huella de memoria y aumentar throughput.
-- No se documentan capacidades de vision, audio, tool calling, agentes ni multilingues propias; al ser un draft, su funcion es auxiliar, no generar respuestas finales de forma autonoma.
+- Generacion de tokens candidatos para decodificacion especulativa junto a Qwen3.8-27B en vLLM.
+- Prediccion multi-token (MTP): propone varios tokens por paso para aumentar la tasa de aceptacion.
+- Integracion como draft model en pipelines de inferencia acelerada; no esta pensado para uso autonomo.
+- Compatibilidad declarada con la libreria vLLM.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion publicada.
+- Capacidades multilingues: no disponibles; el modelo hereda el tokenizador y vocabulario del base, pero no se documenta el alcance por idioma.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: desplegar el draft junto al modelo Qwen3.8-27B en vLLM para reducir la latencia por token mediante verificacion especulativa, apropiado por su bajo numero de parametros (425 M) frente al modelo objetivo.
-- Reduccion de coste por peticion en servicios de chat: al aumentar el throughput de tokens generados, disminuye el coste de GPU por consulta en cargas de conversacion multi-turno.
-- Serving de alta concurrencia: el tamano reducido del draft permite mantenerlo residente en memoria junto al modelo principal sin penalizar en exceso la VRAM disponible.
-- Experimentacion en investigacion sobre decodificacion especulativa: sirve como referencia para medir tasas de aceptacion de tokens y speedups frente a decodificacion autoregresiva estandar.
-- Despliegue en vLLM: el repositorio esta etiquetado explicitamente para esta libreria, lo que facilita su integracion en stacks existentes basados en vLLM.
-- Evaluacion de cuantizacion FP8 en asistentes de inferencia: permite estudiar el impacto de FP8 en la calidad de las propuestas del draft y en la tasa de aceptacion.
+- Aceleracion de inferencia en produccion: desplegar el borrador junto a Qwen3.8-27B en vLLM para reducir la latencia por token en cargas interactivas, manteniendo la calidad del modelo grande como verificador.
+- Servicio de chat de baja latencia: usar decodificacion especulativa para mejorar el tiempo hasta el primer token percibido en conversaciones multi-turno, siempre que el contexto efectivo lo permita.
+- Generacion de codigo en asistentes IDE: el borrador acelera la emision de tokens en tareas de autocompletado, donde el modelo objetivo valida y corrige las propuestas.
+- Batch de resumenes y extraccion de informacion: aumentar el throughput en pipelines offline donde el coste por token es el cuello de botella, sin cambiar el modelo principal.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: servir como referencia MTP frente a borradores de un solo token en experimentos de investigacion sobre tasas de aceptacion.
+- Despliegue en infraestructura con VRAM limitada: al ocupar 1,1 GB en FP8, permite anadir aceleracion especulativa a un despliegue existente de Qwen3.8-27B sin rehacer el hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de tasa de aceptacion, factor de aceleracion (speedup), MMLU, HumanEval ni GSM8K para este borrador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 424.699.392 parametros en FP8, el peso de los parametros ronda los 0,42 GB, a lo que hay que sumar overhead de runtime y cache KV del modelo objetivo.
-- GPU recomendadas: no disponible. Al ser un draft, debe convivir en la misma GPU que el modelo Qwen3.8-27B, por lo que el requisito real lo marca el modelo principal.
-- Cabe en GPU de consumo: el draft por si solo si (por debajo de 1 GB de pesos), pero el conjunto con el modelo de 27B depende de la cuantizacion de este ultimo.
-- Opciones de despliegue: vLLM (libreria declarada en el repositorio). Otras opciones no disponibles.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el borrador: aproximadamente 1,1 GB en FP8, mas overhead de runtime de vLLM.
+- VRAM total necesaria: la del modelo objetivo Qwen3.8-27B (no disponible en esta ficha) mas la del borrador; ambos deben residir en el mismo dispositivo o en dispositivos accesibles por el motor de inferencia.
+- GPU recomendadas: no especificadas por el autor; el despliegue depende del modelo objetivo. Para el borrador en solitario, cualquier GPU con al menos 2 GB libres es suficiente.
+- Cabe en GPU de consumo: si, el borrador por si solo cabe en cualquier GPU consumer moderna; el conjunto con el modelo de 27B depende de la cuantizacion del objetivo.
+- Opciones de despliegue: vLLM (libreria declarada); no se documenta soporte para llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; no se publican medidas de speedup ni de tasa de aceptacion.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos draft comparables con MTP y FP8 para el ecosistema Qwen 3.5, ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EMC-Qwen3.8-27B-MTP-FP8 | 424,7 M | no disponible | Draft model MTP para Qwen3.8-27B | Apache 2.0 | Gated en Hugging Face |
+| Borradores EAGLE para Qwen | no disponible | no disponible | Decodificacion especulativa | variable | Publicos en Hugging Face |
+| Modelos draft genericos de un solo token | variable | no disponible | Decodificacion especulativa clasica | variable | Publicos |
+
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, rol y licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Sin documentacion publica: no hay model card con detalles de entrenamiento, evaluacion ni uso recomendado.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Contradiccion en el nombre: el identificador sugiere 27B, pero los pesos declarados son de 424,7 M de parametros; conviene verificar la naturaleza del artefacto antes de integrarlo.
-- Uso limitado a decodificacion especulativa: no es un modelo de proposito general y no debe emplearse como generador autonomo.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados.
-- Licencia apache-2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.8-27B puede tener condiciones propias que deben revisarse por separado.
-- Sin garantias de compatibilidad con versiones concretas de vLLM ni con el modelo base declarado.
+- No es un modelo de proposito general: usarlo de forma autonoma produce salidas de baja calidad; su funcion es proponer tokens para otro modelo.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Ausencia de model card detallada: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluacion, lo que dificulta su validacion en produccion.
+- Sin benchmarks publicados: no se puede verificar la tasa de aceptacion ni el speedup real frente a alternativas.
+- Dependencia del modelo base: solo es valido con Qwen/Qwen3.8-27B; con otro modelo objetivo las propuestas seran rechazadas y el rendimiento puede degradarse.
+- Compatibilidad limitada a vLLM segun la informacion disponible; no se documentan otros motores.
+- Riesgo de alucinacion: aunque el modelo objetivo verifica los tokens, una tasa de aceptacion baja puede generar coste extra sin ganancia de velocidad.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B, que pueden imponer requisitos adicionales.
+- Repositorio con cero descargas y cero likes: sin validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mudassiruddin21/EMC-Qwen3.8-27B-MTP-FP8
+- Modelo en Hugging Face: https://huggingface.co/mudassiruddin21/EMC-Qwen3.8-27B-MTP-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- vLLM (motor de inferencia declarado): https://github.com/vllm-project/vllm

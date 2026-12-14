@@ -2,57 +2,57 @@
 
 ## Resumen
 
-Qwen3.8-27B-oQ2h-mtp es una cuantizacion mixta de precision del modelo Qwen/Qwen3.8-27B, un modelo denso de vision-lenguaje de 27.000 millones de parametros construido sobre la arquitectura Qwen3.5. Lo publica el usuario Jundot bajo el identificador Jundot/Qwen3.8-27B-oQ2h-mtp y esta pensado exclusivamente para el ecosistema MLX de Apple Silicon, mediante la herramienta oQ (oMLX) desarrollada por el mismo autor.
+Qwen3.8-27B-oQ2h-mtp es una cuantizacion mixta de precision del modelo Qwen/Qwen3.8-27B, un modelo denso de vision-lenguaje de 27.000 millones de parametros construido sobre la arquitectura Qwen3.5. Lo desarrolla el usuario Jundot mediante la herramienta oQ (omlx), un pipeline de cuantizacion de precision mixta orientado al ecosistema MLX de Apple. El checkpoint incluye el backbone de lenguaje, el codificador visual y la cabeza de prediccion multi-token (MTP), y esta empaquetado en el formato propietario oQh, que aplica una transformada de Hadamard a los pesos antes de cuantizarlos.
 
-El modelo original resuelve tareas de comprension de imagen y video combinadas con generacion de texto y razonamiento, con una ventana de contexto nativa de 262.144 tokens. La version cuantizada reduce el checkpoint completo a 11,8 GB (11,02 GiB) con un promedio efectivo de 3,407 bits por peso, lo que permite ejecutar un modelo de 27B en equipos con memoria unificada moderada.
+El objetivo del modelo es ofrecer una version de muy baja precision (3,407 bits por peso de media en el checkpoint completo, 3,152 en el backbone de lenguaje) que mantenga una divergencia KL reducida respecto al modelo BF16 original. Segun la model card, en el nivel oQ2 la divergencia KL baja un 41-47% frente al formato oQe del mismo tamano. El checkpoint ocupa 11,02 GiB en disco y esta pensado para ejecutarse en oMLX 0.8.0 o superior.
 
-La relevancia de esta ficha radica en que emplea el formato oQh, una variante propietaria de oMLX que aplica una transformada de Hadamard a los pesos antes de cuantizarlos para reducir la divergencia KL respecto al modelo en BF16. Requiere oMLX 0.8.0 o superior y no es cargable por otros motores MLX genericos, lo que limita su portabilidad pero mejora la calidad a bajos bits.
+Es relevante porque permite desplegar un modelo de 27B con comprension de imagen y video y contexto nativo de 262.144 tokens en hardware Apple Silicon con un consumo de almacenamiento y memoria muy contenido, a costa de depender de una version concreta del motor oMLX y de un formato de cuantizacion no estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas Gated DeltaNet y Gated Attention (familia Qwen3.5), con encoder de vision y cabeza MTP |
-| Parametros totales | 27.781 millones (5.724.930.800 en el fichero safetensors principal; el total incluye backbone, vision encoder y MTP) |
+| Arquitectura | Transformer hibrido con capas Gated DeltaNet y Gated Attention (arquitectura Qwen3.5), con codificador visual y cabeza MTP |
+| Parametros totales | 27,781B (26,896B backbone de lenguaje, 0,461B codificador visual, 0,425B cabeza MTP) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | oQh mixta: 2, 3, 4 y 5 bits con escala por fila; affine 3, 4 y 5 bits con grupo 64; BF16 para un 1,857% de los pesos |
-| Idiomas soportados | No disponible (la model card no detalla la lista; el modelo base Qwen3.5 es multilingue) |
+| Tipos de cuantizacion | oQh mixta: 2, 3, 4 y 5 bits con escala por fila; affine 3, 4 y 5 bits con grupo 64; tensores en BF16 |
+| Idiomas soportados | No disponible (la model card menciona prompts en 7 idiomas para evaluacion, sin listarlos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato oQh (MLX), libreria mlx |
+| Formato de pesos | safetensors en formato oQh (MLX), requiere oMLX 0.8.0 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso con una disposicion hibrida que combina capas Gated DeltaNet (atencion lineal con estado recurrente) y capas Gated Attention clasica. Incluye un encoder de vision para entrada de imagen y video, y una cabeza de multi-token prediction (MTP) que permite decodificacion especulativa interna. El checkpoint cuantizado conserva los tres componentes: backbone de lenguaje (26.896 millones de pesos logicos, 9,869 GiB), encoder de vision (0,461 millones, 0,858 GiB) y cabeza MTP (0,425 millones, 0,293 GiB).
+El modelo base Qwen3.8-27B es un transformer denso de la familia Qwen3.5 con un diseno hibrido que combina capas Gated DeltaNet (mecanismo de atencion lineal recurrente) con capas de Gated Attention clasica. Incorpora un codificador visual para comprension de imagen y video, y una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa y generacion de varios tokens por paso. El contexto nativo es de 262.144 tokens.
 
-La cuantizacion oQh aplica una rotacion de Hadamard a los pesos antes de cuantizarlos, lo que reduce el numero de escalas necesarias y libera espacio para asignar mas bits a las tensiones mas sensibles. El resultado es un checkpoint del mismo tamano que el formato oQe pero con menor divergencia KL: en el nivel oQ2, la KL frente a BF16 baja de 0,19 a 0,10 en FLORES+ (-47%), de 0,21 a 0,11 en Aya (-46%) y de 0,13 a 0,078 en codigo Python (-41%). La distribucion de bits concentra el 70,8% de los pesos en 3 bits con escala por fila y reserva 5 bits para un 5,4% de tensiones sensibles; los embeddings de tokens, la cabeza de salida y la cabeza MTP permanecen en grupos affine. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el proceso de RLHF o DPO del modelo base en la informacion proporcionada.
+Sobre el entrenamiento del modelo base no se aporta informacion en la model card (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se detalla es el proceso de cuantizacion: oQh aplica una transformada de Hadamard a los pesos antes de cuantizarlos, lo que reduce el numero de escalas necesarias y permite reasignar el espacio ahorrado a mas bits en los tensores mas sensibles. La distribucion resultante concentra el 70,8% de los pesos en 3 bits con escala por fila, el 10,9% en 2 bits, y deja en BF16 solo el 1,86% (0,516B parametros). El embedding de tokens, la cabeza de salida y la cabeza MTP se mantienen en grupos affine. La model card indica que se trata de un checkpoint legacy (oQh v1) que se actualizara al formato oQh v2 (trellis).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto de hasta 262.144 tokens.
-- Comprension de imagen y video (pipeline image-text-to-text) mediante el encoder de vision integrado.
-- Generacion de codigo, con divergencia KL medida sobre fuentes Python.
-- Capacidades multilingues heredadas del modelo base (la model card no detalla la lista de idiomas).
-- Decodificacion especulativa mediante la cabeza de multi-token prediction (MTP) incluida en el checkpoint.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Modo thinking explicito: no confirmado en la informacion disponible.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 262.144 tokens.
+- Comprension de imagen y video (pipeline image-text-to-text).
+- Razonamiento y matematicas heredados del modelo base Qwen3.8-27B.
+- Generacion de codigo (la model card evalua la cuantizacion con fuentes Python).
+- Prediccion multi-token (MTP) para decodificacion especulativa y mayor velocidad de generacion.
+- Capacidades multilingues: la evaluacion usa prompts en 7 idiomas (FLORES+ y Aya), aunque la lista concreta no se detalla.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos con imagenes en local: el modelo puede procesar capturas, diagramas y texto escaneado junto con instrucciones largas gracias a los 262.144 tokens de contexto, sin enviar datos a la nube.
-- Asistencia sobre video: resumen y respuesta a preguntas sobre clips o grabaciones mediante el encoder de vision, adecuado para revision de material audiovisual en equipos Apple Silicon.
-- Generacion de codigo en estaciones de trabajo macOS: la cuantizacion preserva calidad en Python (KL de 0,078 frente a BF16) y el checkpoint de 11 GB cabe en memoria unificada de 16 GB o superior.
-- Prototipado de agentes multimodales: la cabeza MTP permite decodificacion especulativa que acelera la generacion en flujos iterativos, util para experimentar con pipelines de agentes antes de desplegar en servidor.
-- Investigacion en cuantizacion de bajo bit: el checkpoint sirve como referencia reproducible para comparar oQh frente a oQe y otros esquemas en tareas multilingues (FLORES+, Aya) y de codigo.
-- Procesamiento por lotes de imagenes etiquetadas: clasificacion y descripcion de catalogos de productos o archivos fotograficos en un Mac Studio, con coste cero de API.
-- Traduccion y analisis multilingue de material con soporte visual: el modelo base cubre varios idiomas y la evaluacion del autor incluye 7 lenguas en FLORES+ y Aya.
+- Analisis de documentos con imagenes en local: el modelo acepta entradas image-text y un contexto de 262.144 tokens, lo que permite procesar informes extensos con graficos y tablas en un solo paso sobre un Mac con Apple Silicon.
+- Asistente de codigo en el editor: el checkpoint de 11 GiB cabe en la memoria unificada de un MacBook Pro de gama alta y permite autocompletado y explicacion de codigo sin conexion a servicios externos.
+- Transcripcion y resumen de video: al soportar video, se puede usar para generar descripciones, resumenes o indices de contenido audiovisual en flujos de trabajo locales.
+- Procesamiento por lotes de documentacion multilingue: la evaluacion con FLORES+ y Aya sugiere un comportamiento razonable en traduccion y generacion en varios idiomas, adecuado para pipelines de localizacion.
+- Prototipado de agentes conversacionales: la ventana de contexto larga permite mantener historiales extensos de conversacion y documentos de referencia en memoria.
+- Investigacion sobre cuantizacion de baja precision: el checkpoint sirve como referencia para medir la perdida de calidad (KL) de tecnicas como la rotacion de Hadamard en modelos de 27B.
+- Inferencia en entornos con restricciones de memoria: con 11 GiB en disco y 3,4 bits por peso, permite ejecutar un modelo de 27B donde un checkpoint BF16 no cabria.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). El unico dato de rendimiento disponible es la divergencia KL frente al modelo en BF16, comparando oQe y oQh al mismo nivel de compresion:
+La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Solo incluye medidas de divergencia KL respecto al modelo BF16, que miden la perdida de calidad introducida por la cuantizacion:
 
-| Nivel | Tamano | KL FLORES+ (oQe -> oQh) | KL Aya (oQe -> oQh) | KL codigo (oQe -> oQh) |
+| Nivel | Tamano | FLORES+ KL, oQe -> oQh | Aya KL, oQe -> oQh | Codigo KL, oQe -> oQh |
 |---|---|---|---|---|
 | oQ2 | 9,9 GiB | 0,19 -> 0,10 (-47%) | 0,21 -> 0,11 (-46%) | 0,13 -> 0,078 (-41%) |
 | oQ3 | 12,2 GiB | 0,066 -> 0,040 (-39%) | 0,082 -> 0,040 (-51%) | 0,052 -> 0,037 (-28%) |
@@ -62,37 +62,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el checkpoint completo ocupa 11,02 GiB; se recomienda al menos 16 GB de memoria unificada para inferencia con contexto moderado y 24-32 GB para contextos largos o procesamiento de video.
-- GPU recomendadas: Apple Silicon con memoria unificada (series M2 Pro/Max/Ultra, M3 Max/Ultra, M4 Pro/Max). No es compatible con GPU NVIDIA o AMD porque el formato oQh es especifico de MLX.
-- Cabe en consumer GPU: si, en equipos Apple Silicon de gama alta con 16 GB o mas de memoria unificada; no en GPU de consumo con 8-12 GB de VRAM por la incompatibilidad de formato.
-- Despliegue: exclusivamente mediante oMLX 0.8.0 o superior. No es cargable por llama.cpp, vLLM, TGI, Ollama ni otros motores MLX genericos.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La cabeza MTP incluida puede reducir la latencia de decodificacion, pero no se publican cifras.
+- Almacenamiento: 11,8 GB de repositorio (11,02 GiB de pesos).
+- Memoria: al ser un checkpoint MLX, los pesos se cargan en memoria unificada; se necesita al menos el tamano del checkpoint mas el overhead del motor y la cache KV. Para contexto largo, la cache KV crece de forma significativa y puede requerir decenas de GB adicionales.
+- GPU: no aplica GPU dedicada; esta disenado para Apple Silicon (M-series) con memoria unificada. No se especifican modelos concretos de chip en la informacion proporcionada.
+- Cabe en consumer GPU: no es un formato para GPU NVIDIA/AMD; requiere el motor oMLX.
+- Despliegue: exclusivamente oMLX 0.8.0 o superior con soporte oQh. No es compatible con llama.cpp, Ollama, vLLM ni TGI, que no reconocen el formato oQh.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / motor |
+| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-oQ2h-mtp (este) | 27,78B | 262.144 | Si (imagen y video) | Apache-2.0 | oQh / oMLX 0.8.0+ |
-| Qwen/Qwen3.8-27B (base) | 27B | 262.144 | Si | Apache-2.0 | safetensors BF16 / cualquier motor compatible |
-| Qwen3.8-27B en oQe (mismo autor) | 27,78B | 262.144 | Si | Apache-2.0 | MLX estandar / cualquier motor MLX |
-| Alternativas de otros fabricantes | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen3.8-27B-oQ2h-mtp | 27,781B | 262.144 | oQh (MLX) | Apache-2.0 | oMLX >= 0.8.0 |
+| Qwen/Qwen3.8-27B (BF16) | 27,781B | 262.144 | safetensors | Apache-2.0 | MLX, vLLM, TGI, etc. |
+| oQe del mismo modelo (referencia de la model card) | 27,781B | 262.144 | MLX estandar | Apache-2.0 | Cualquier motor MLX compatible |
 
-La comparacion mas directa es con el checkpoint oQe del mismo autor y nivel oQ2: mismo tamano (9,9 GiB para el backbone), pero oQh reduce la KL entre un 41% y un 47% segun la tarea. Frente al modelo base en BF16, el checkpoint cuantizado ocupa aproximadamente una cuarta parte del espacio a costa de la divergencia medida en la tabla anterior.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia de oMLX 0.8.0 o superior: versiones anteriores no pueden cargar el checkpoint y otros motores MLX genericos tampoco, lo que ata el modelo a una unica herramienta.
-- Cuantizacion agresiva: 3,407 bits por peso de media implica perdida de calidad medible (KL de 0,10 en FLORES+ a nivel oQ2); no es adecuado para tareas que exijan fidelidad cercana al BF16.
-- Riesgo de alucinacion: inherente al modelo base y potencialmente amplificado por la cuantizacion en tareas de razonamiento largo o generacion de codigo complejo.
-- Idiomas: la model card no documenta la lista de idiomas soportados; conviene validar el rendimiento en el idioma objetivo antes de produccion.
-- Vision y video: aunque el encoder se conserva, la cuantizacion mixta puede degradar tareas de percepcion fina (OCR, detalles pequenos); no se publican metricas especificas de vision.
-- Uso comercial: la licencia Apache-2.0 permite uso comercial, pero el formato oQh y la dependencia de oMLX pueden condicionar el despliegue en infraestructura no Apple.
-- Sin benchmarks estandar: no hay datos de MMLU, HumanEval o GSM8K que permitan comparar directamente con otros modelos de 27B.
-- Adopcion baja: 200 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion comunitaria del checkpoint.
+- Formato propietario: requiere oMLX 0.8.0 o superior; versiones anteriores no pueden cargar el checkpoint. No funciona en llama.cpp, Ollama, vLLM ni TGI.
+- Checkpoint legacy: la model card advierte que es oQh v1 y que se actualizara a oQh v2 (trellis), por lo que puede quedar obsoleto.
+- Cuantizacion agresiva: 3,407 bits por peso de media implican perdida de calidad respecto al BF16; la divergencia KL medida es de 0,10-0,11 en oQ2, lo que puede traducirse en degradacion en tareas complejas.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
+- Idiomas: no se lista el conjunto exacto de idiomas soportados; solo se mencionan 7 idiomas en la evaluacion.
+- Uso comercial: la licencia Apache-2.0 lo permite, pero la dependencia del motor oMLX y del formato oQh puede condicionar el despliegue en produccion.
+- Tool calling y agentes: no se confirma su soporte en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jundot/Qwen3.8-27B-oQ2h-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio oQ / oMLX: https://github.com/jundot/omlx
+- Repositorio oQ / omlx: https://github.com/jundot/omlx
 - Pull request del formato oQh: https://github.com/jundot/omlx/pull/5317

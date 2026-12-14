@@ -2,110 +2,79 @@
 
 ## Resumen
 
-SAVA es un modelo de deteccion de actividad de voz (VAD) y deteccion de fin de turno desarrollado por Inworld. Responde dos preguntas sobre audio en directo cada 40 ms: si alguien esta hablando y si su turno ha terminado. El modelo original se distribuye en PyTorch; este repositorio de vpalmisano es una conversion no oficial a ONNX, en precision completa y en una version de 8 bits, que permite ejecutarlo con `onnxruntime` y `numpy` sin dependencias de PyTorch.
+Inworld SAVA Web es una conversión a ONNX y cuantización del modelo Inworld SAVA, desarrollado por Inworld AI y redistribuido por el usuario vpalmisano. El modelo original resuelve dos tareas relacionadas con el procesamiento de audio conversacional en tiempo real: la detección de actividad de voz (VAD) y la detección semántica de fin de turno (end-of-turn) en diálogos hablados. La versión web está pensada para ejecutarse directamente en el navegador mediante ONNX Runtime Web, lo que permite integrar estas capacidades en aplicaciones cliente sin depender de un servidor.
 
-El modelo tiene 25,5 millones de parametros y combina un tronco Mamba-2 con atencion de ventana deslizante, junto con cabeceras especificas para deteccion de voz y de fin de turno. La entrada es audio PCM crudo de 16 kHz en tramas de 640 muestras (40 ms), con un front end log-mel integrado en el propio grafo. La salida incluye logits de voz, de lookahead y de fin de turno en cuatro horizontes temporales (0, 5, 10 y 20 tramas).
+La relevancia de esta ficha radica en que el modelo base incorpora una aproximación semántica al VAD: no se limita a detectar energía o presencia de voz, sino que interpreta si el hablante ha terminado su turno conversacional, una señal crítica para sistemas de voz interactivos (asistentes, agentes telefónicos, interfaces manos libres). El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache-2.0, lo que facilita su uso comercial.
 
-La relevancia de esta conversion radica en que reduce la barrera de despliegue: los ficheros ONNX (103 MB en float32 y 27 MB en int8) se pueden ejecutar en CPU, en navegador mediante WebAssembly y en dispositivos moviles, lo que facilita integrar deteccion de turno en pipelines de voz en tiempo real sin infraestructura de GPU. La licencia es Apache-2.0 y el modelo base es `inworld/sava`.
+No se dispone de información sobre la arquitectura interna, el número de parámetros ni la longitud de contexto en la información proporcionada; los datos disponibles se limitan a la conversión ONNX, la cuantización y las etiquetas de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba-2 con atencion de ventana deslizante (tronco), cabeceras de voz y fin de turno |
-| Parametros totales | 25,5 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por tramas de 40 ms con estado recurrente de 798.707 valores float32) |
-| Tipos de cuantizacion | float32 (103 MB) e int8 dinamica (27 MB) |
-| Idiomas soportados | no disponible (modelo acustico, independiente del idioma en la practica) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | cuantizado (el autor indica "converted and quantized form"; no se especifica el esquema exacto) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 20, operadores estandar) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un tronco basado en Mamba-2 (modelo de espacio de estados) con atencion de ventana deslizante, disenado para procesamiento de audio en streaming. El front end log-mel esta integrado dentro del grafo ONNX, de modo que la entrada es directamente audio PCM float32 de 16 kHz en tramas de 640 muestras. El modelo mantiene un estado recurrente de 798.707 valores float32 que se pasa entre llamadas, lo que permite procesar un flujo de audio de forma incremental trama a trama sin necesidad de reprocesar el historico.
+No se dispone de información sobre la arquitectura del modelo base Inworld SAVA en la documentación proporcionada. La model card únicamente indica que se trata de un modelo de detección de actividad de voz con componente semántico ("semantic-vad"), orientado a la detección de fin de turno en flujos de audio en streaming y en tiempo real. El repositorio redistribuido es una conversión a ONNX y una cuantización del modelo original de Inworld AI, tal como declara el campo `base_model_relation: quantized`.
 
-La salida del grafo incluye tres logits: `speech` (si la trama actual es voz), `lookahead` (si la trama tres posiciones atras era voz, con valor -30 para las tres primeras tramas del flujo) y `turn` (cuatro logits que indican si el turno ha terminado en horizontes de 0, 5, 10 y 20 tramas). No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La version int8 aplica cuantizacion dinamica en las 27 capas lineales grandes, manteniendo el front end, la atencion y la recurrencia en float32.
+Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO. El archivo NOTICE del repositorio indica qué se modificó respecto al original, pero esa información no se incluye en la documentación disponible.
 
 ## Capacidades
 
-- Deteccion de actividad de voz (VAD) por trama de 40 ms con salida de logit y probabilidad.
-- Deteccion de fin de turno (end-of-turn) en cuatro horizontes temporales: 0, 5, 10 y 20 tramas.
-- Procesamiento en streaming con estado recurrente, apto para audio en directo.
-- Salida de lookahead para mejorar la precision de la deteccion de voz con tres tramas de retardo.
-- Ejecucion en CPU con `onnxruntime` y `numpy`, sin dependencias de PyTorch.
-- Ejecucion en navegador mediante `onnxruntime-web` (WebAssembly).
-- Ejecucion en dispositivos moviles (probado en iPhone 17 Pro con app nativa).
-- Front end log-mel integrado en el grafo, sin preprocesado externo.
-- No soporta tool calling, agentes, vision ni audio mas alla de la deteccion de voz y turno.
+- Detección de actividad de voz (VAD) sobre flujos de audio.
+- Detección semántica de fin de turno (end-of-turn) en conversaciones habladas.
+- Procesamiento en streaming y en tiempo real.
+- Ejecución en navegador mediante ONNX Runtime Web.
+- Modelo cuantizado para reducir el tamaño y el coste computacional en cliente.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión ni tool calling; el modelo es específicamente de audio.
 
 ## Casos de uso
 
-- Deteccion de turno en asistentes de voz: el modelo permite decidir cuando el usuario ha terminado de hablar en conversaciones multi-turno, con horizontes de 0 a 20 tramas (hasta 800 ms de anticipacion), lo que reduce la latencia percibida en sistemas de dialogo por voz.
-- Atencion al cliente automatizada: integrado en un pipeline de telefonia, el modelo distingue voz de silencio y detecta el fin de turno incluso en audio telefonico (8 kHz, canal simulado), con una precision del 89,36% en la version int8.
-- Transcripcion en tiempo real: actua como preprocesador para sistemas ASR, segmentando el audio en turnos de habla y eliminando silencios antes de enviar fragmentos al motor de transcripcion.
-- Despliegue en navegador: mediante `onnxruntime-web` se puede ejecutar en el cliente para aplicaciones de voz web, aunque en WebAssembly el rendimiento en movil no alcanza el tiempo real segun las pruebas del autor.
-- Aplicaciones moviles nativas: la version int8 (27 MB) se ejecuta en un iPhone 17 Pro en 1,2 ms por trama, 33 veces mas rapido que el tiempo real, lo que permite VAD local sin conexion.
-- Sistemas de agentes conversacionales: la deteccion de fin de turno con multiples horizontes permite a un agente decidir cuando responder o cuando esperar, mejorando la naturalidad de la interaccion.
-- Filtrado de audio en pipelines de reuniones o grabaciones: el modelo puede etiquetar tramas de voz para recortar silencios o generar transcripciones con marcas temporales.
+- Asistentes de voz en navegador: el modelo puede ejecutarse en el cliente mediante ONNX Runtime Web para detectar cuándo el usuario empieza y termina de hablar, evitando enviar audio innecesario al servidor y reduciendo la latencia percibida.
+- Agentes telefónicos y chatbots de voz: la detección semántica de fin de turno permite decidir con mayor precisión cuándo el interlocutor ha terminado su intervención, mejorando la naturalidad de la conversación frente a un VAD basado solo en energía.
+- Interfaces manos libres (automoción, domótica): al correr en el navegador o en un cliente ligero, el modelo puede activar la captura de audio solo cuando hay habla real, ahorrando batería y ancho de banda.
+- Reuniones y transcripción en vivo: segmentar el audio por turnos de habla antes de enviarlo a un sistema de reconocimiento automático del habla, reduciendo errores de segmentación.
+- Atención al cliente automatizada: integrado en un pipeline de voz, permite gestionar conversaciones multi-turno detectando pausas y finales de turno con criterio semántico, no solo acústico.
+- Aplicaciones de accesibilidad: activación por voz en entornos ruidosos donde un VAD simple fallaría, gracias a la componente semántica del modelo.
+- Prototipado y demos web: el repositorio incluye una demo pública que facilita la evaluación rápida del modelo sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Deteccion de fin de turno sobre `pipecat-ai/smart-turn-data-v3.2-test` (31.527 clips, umbral 0,5):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Modelo | Precision | AUC | Precision, linea telefonica | AUC, linea telefonica |
-|---|---:|---:|---:|---:|
-| PyTorch original | 93,36% | 0,9795 | 89,52% | 0,9575 |
-| `sava.onnx` | 93,36% | 0,9795 | 89,52% | 0,9575 |
-| `sava-int8.onnx` | 93,41% | 0,9793 | 89,36% | 0,9561 |
+## Requisitos de hardware
 
-Deteccion de voz sobre el conjunto de test TEN-VAD (30 grabaciones, 6.570 tramas):
-
-| Modelo | AUC | F1 | AUC, linea telefonica | F1, linea telefonica |
-|---|---:|---:|---:|---:|
-| PyTorch original | 0,9768 | 0,955 | 0,9298 | 0,882 |
-| `sava.onnx` | 0,9768 | 0,955 | 0,9298 | 0,882 |
-| `sava-int8.onnx` | 0,9771 | 0,956 | 0,9204 | 0,867 |
-
-El autor indica que `sava.onnx` reproduce los logits de referencia del repositorio original con una diferencia maxima de 3e-5 y toma la misma decision que el modelo PyTorch en todas las tramas del conjunto de voz y en los 31.527 clips de fin de turno. La version int8 cambia la decision de fin de turno en el 0,5% de los clips limpios y en el 1,1% de los clips de linea telefonica.
-
-Tiempo de procesamiento por trama de 40 ms en un hilo de CPU:
-
-| Dispositivo | Runtime | `sava.onnx` | `sava-int8.onnx` |
-|---|---|---:|---:|
-| iPhone 17 Pro, iOS 27.2 | ONNX Runtime 1.30, app nativa | 2,2 ms | 1,2 ms |
-| Apple M4 Max | ONNX Runtime 1.32, nativo | 1,5 ms | 1,2 ms |
-| Apple M4 Max | onnxruntime-web 1.31, WebAssembly, Chromium | 6,0 ms | 9,0 ms |
-| iPhone 17 Pro, iOS 27.2 | onnxruntime-web 1.31, WebAssembly, Arc (WebKit) | 89 ms | 146 ms |
-
-Para comparar, el paso de streaming del modelo PyTorch tarda 2,3 ms en un hilo del M4 Max. No se han medido resultados en Android ni en placas de una sola placa (single-board computer).
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,1 GB, lo que sugiere un modelo pequeño apto para ejecución en CPU.
+- GPU recomendadas: no se especifican; al ser una conversión ONNX para navegador, está pensado para ejecutarse en CPU o en aceleración WebGPU del cliente.
+- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del repositorio y el enfoque web, aunque no se confirma en la documentación.
+- Opciones de despliegue: ONNX Runtime Web (navegador); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo de audio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / tramas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| `vpalmisano/inworld-sava-web` (este) | 25,5 M | tramas de 40 ms con estado | Apache-2.0 | ONNX float32 e int8 | Conversion no oficial de SAVA |
-| `inworld/sava` (original) | 25,5 M | tramas de 40 ms con estado | no disponible en la informacion | PyTorch | Modelo base, requiere PyTorch |
-| TEN-VAD | no disponible | no disponible | no disponible | no disponible | Referencia de benchmark de VAD usada en la model card |
-| Silero VAD | no disponible | no disponible | no disponible | no disponible | Alternativa habitual de VAD, sin datos en la informacion proporcionada |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de VAD en la informacion proporcionada, mas alla de las referencias al modelo PyTorch original y al conjunto TEN-VAD.
+No disponible. La información proporcionada no incluye modelos comparables de VAD semántico ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: el autor indica explicitamente que no esta hecha ni respaldada por Inworld.
-- La version int8 degrada ligeramente el rendimiento en audio telefonico: -0,16 puntos de precision en fin de turno y -0,0094 de AUC en VAD de linea telefonica, con intervalos de confianza del 95% que excluyen el cero en ambos casos.
-- En WebAssembly el rendimiento es limitado: en el iPhone probado ninguno de los dos ficheros mantiene el tiempo real (89 ms y 146 ms por trama de 40 ms), y en M4 Max el int8 es mas lento que el float32 en WebAssembly.
-- No se ha medido el rendimiento en Android ni en placas de una sola placa.
-- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni idiomas soportados.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de falsos positivos o negativos en la deteccion de voz y de fin de turno, especialmente en audio telefonico.
-- El estado recurrente de 798.707 valores float32 debe gestionarse correctamente entre llamadas; un estado mal inicializado o no reiniciado entre flujos produce resultados incorrectos.
-- La licencia Apache-2.0 se aplica a esta conversion; el aviso de Inworld sobre los pesos originales se incluye en el fichero `NOTICE`.
-- No se han probado WebGPU ni WebAssembly multi-hilo.
+- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en distintos acentos, idiomas o condiciones acústicas.
+- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero sí posible error en la clasificación de turnos, especialmente en audio ruidoso o con hablantes solapados.
+- No se documentan los idiomas soportados; la cobertura multilingüe es desconocida.
+- La cuantización puede degradar la precisión respecto al modelo original de Inworld SAVA; el autor no publica métricas comparativas.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el archivo NOTICE para conocer los cambios aplicados y las atribuciones requeridas.
+- Al ser una redistribución de un tercero (vpalmisano) y no el modelo oficial, conviene validar la integridad y el comportamiento antes de usarlo en producción.
+- No se especifican requisitos de versión de ONNX Runtime ni compatibilidad con navegadores concretos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vpalmisano/inworld-sava-web
+- Repositorio en Hugging Face: https://huggingface.co/vpalmisano/inworld-sava-web
 - Modelo base: https://huggingface.co/inworld/sava
-- Conjunto de test de fin de turno: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-test
-- Revision upstream citada: `1beae7c1dd0d`
+- Repositorio GitHub: https://github.com/vpalmisano/inworld-sava-web/
+- Demo: https://vpalmisano.github.io/inworld-sava-web/

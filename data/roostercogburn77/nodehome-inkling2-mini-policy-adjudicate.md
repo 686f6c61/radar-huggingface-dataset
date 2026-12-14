@@ -2,92 +2,97 @@
 
 ## Resumen
 
-`nodehome-inkling2-mini-policy-adjudicate` es un adaptador LoRA de rango 16 (alpha 32, dropout 0.0) construido sobre el modelo base `thinkingmachines/Inkling-2-Mini` en su revision `fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`. Lo desarrolla el equipo liderado por @Rooster-Cogburn77 en el marco de la White Circle Halo Competition, Track 13 (`ft-inkling`, post-training). El adaptador se entrena con Halo 1.3.0 SFT sobre `policy-adjudicate-v1`, una tarea determinista de adjudicacion de politicas con un verificador exacto anclado por sha256.
+`nodehome-inkling2-mini-policy-adjudicate` es un adaptador LoRA de rango 16 sobre el modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por el usuario `RoosterCogburn77` para la competición White Circle Halo (Track 13, `ft-inkling`). No es un modelo completo, sino un ajuste fino supervisado (SFT) que especializa el modelo base en una única tarea: la adjudicación determinista de políticas, donde el modelo recibe una política en JSON junto con unos hechos y debe devolver un objeto con `decision`, `facts`, `missing` y `rule`, además de un bloque canónico de respuesta.
 
-El problema que aborda es concreto: dado un JSON con una politica y unos hechos, el modelo debe devolver `{"decision", "facts", "missing", "rule"}` acompanado de un bloque `<answer>`. El adaptador incorpora la traza de comprobacion de reglas en los objetivos de entrenamiento, de modo que el modelo razona antes de responder en lugar de colapsar a una respuesta de una sola linea. Los pesos del adaptador ocupan 15.471.984 bytes (7.716.864 parametros entrenables) y se distribuyen en `adapter_model.safetensors`.
+La innovación principal del adaptador es que fuerza al modelo a emitir su traza de verificación de reglas dentro del canal de razonamiento (thinking) antes de dar la respuesta canónica, en lugar de colapsar a una respuesta de una sola línea. Según la model card, esto se consigue entrenando el span de razonamiento en lugar de enmascararlo, con el token EOS configurado como `<|end_message|>`.
 
-La relevancia es acotada y honesta: el adaptador mejora al modelo base en el conjunto `eval_seen` de 63/76 a 71/76 (de 0.8289 a 0.9342, +10,53 pp, p = 0.0215), pero queda por debajo del umbral de +15 pp fijado en la pre-registracion. No es un modelo generalista ni un checkpoint completo: es un adaptador especializado, con un alcance declarado explicitamente limitado a este esquema de tarea.
+El adaptador reporta mejoras sustanciales sobre el modelo base en las divisiones de evaluación declaradas: +14,47 pp en eval_seen, +15,56 pp en eval_ood y +35,00 pp en la división contrafactual (aunque esta última se redujo a 20 ítems). El modelo fue promovido mediante una exención explícita del operador, ya que no alcanzó el umbral estricto preregistrado de 75/76 en eval_seen (obtuvo 74/76). Se trata de un artefacto de nicho, con un esquema de tarea único y sin garantías de estabilidad entre semillas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal (torre de texto de `Inkling-2-Mini`), atencion con sesgo de posicion relativa |
-| Parametros totales | 7.716.864 parametros entrenables en el adaptador (el modelo base no se declara en la informacion disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible para el base; el entrenamiento empaqueta a 4.096 tokens y la evaluacion usa un tope de 2.048 tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se entrena y evalua en bf16) |
+| Arquitectura | LoRA (rank 16, alpha 32, dropout 0.0, BF16) sobre el modelo base `thinkingmachines/Inkling-2-Mini`; los módulos adaptados son las proyecciones de atención del text tower: `q_proj`, `k_proj`, `v_proj`, `relative_position_bias`, `o_proj` |
+| Parametros totales | no disponible (el adaptador contiene 240 tensores LoRA A/B; el tamaño del fichero `adapter_model.safetensors` es de 15.471.984 bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el empaquetado de entrenamiento usó 4.096 tokens) |
+| Tipos de cuantizacion | no disponible (entrenado en BF16; no se documentan cuantizaciones del adaptador) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, 15.471.984 bytes, sha256 `e6676aa77ff20079bc157a96442c1f210da3d4a47ef6954a5f84a97b94152d45`) |
-
-Detalles adicionales del adaptador: rango 16, alpha 32, dropout 0.0, aplicado sobre `.*language_model\.layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|relative_position_bias|o_proj)\.linear` de la torre de texto. Base cargada en bf16 mediante la imagen Halo `public.ecr.aws/whitecircle/halo:hopper-1.3.0`.
+| Licencia | `thinkingmachines-inkling-2-mini` (licencia "other" heredada del modelo base, con enlace a la model card de `thinkingmachines/Inkling-2-Mini`) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 sobre las proyecciones de atencion de la torre de texto del modelo base. No se modifica la arquitectura subyacente: se inyectan matrices de bajo rango en `q_proj`, `k_proj`, `v_proj`, `relative_position_bias` y `o_proj` de cada capa. El modelo base es un transformer multimodal (la model card menciona una "torre de texto", lo que implica al menos otra modalidad), pero la informacion proporcionada no detalla el numero de capas, dimension oculta ni el total de parametros del base.
+El adaptador se aplica sobre `thinkingmachines/Inkling-2-Mini` en la revisión `fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`. Se trata de un LoRA de rango 16 y alpha 32, sin dropout, en BF16, aplicado exclusivamente sobre las proyecciones de atención del text tower (q, k, v, o y el sesgo de posición relativa). El fichero de pesos contiene 240 tensores LoRA (120 matrices A y 120 matrices B) y un total de 15.471.984 bytes, con SHA-256 `80bbaa791695b0bbda50c6debe5380ab0f25fc9b4ff7bececf58d4be0bfd8cb5`.
 
-El entrenamiento se ejecuto en un unico job de HF Jobs sobre 1x H200 (ID `6b1b26251d2c2e31c0b2e394`, COMPLETED, 1.336 s, coste 1,86 USD) con el dataset `sft_train_r2.jsonl` de 600 filas. Cada turno del asistente incluye `reasoning_content` y `reasoning_effort: low`. Configuracion `ft_inkling/configs/sft_lora_r2_thinking.yaml`: empaquetado a 4.096 tokens, batch 1 con acumulacion de gradiente 4, LR coseno 1e-4 con 5 pasos de calentamiento, 3 epocas = 69 pasos empaquetados, perdida final de entrenamiento 0.003125. Se procesaron 344.541 tokens de salida sin enmascarar, lo que equivale a 201,5 tokens objetivo por fila: el canal de razonamiento se entrena, no se enmascara. La eleccion "Winner E" (`eos_token: "<|end_message|>"`) hace que el codigo de span cierre y entrene el segmento de razonamiento; la "Candidate C" (`reasoning_effort_field: reasoning_effort`) renderiza el nivel de entrenamiento en el 0.2 de la evaluacion.
+El entrenamiento se realizó sobre el dataset `RoosterCogburn77/policy-adjudicate-v1`, con 1.800 casos distintos (600 casos deterministas y 1.200 casos nuevos de familias difíciles para membresía, ausencia, anulación y corchetes). Se usó empaquetado a 4.096 tokens, batch 1 con acumulación de gradiente 4, LR coseno de 1e-4 con 5 pasos de calentamiento, 3 épocas y un total de 204 pasos de optimizador empaquetados. El job se ejecutó en una única NVIDIA H100 de 80 GB (perfil `lean-cf20`), con un tiempo de pared de 5.463,5 s y un coste estimado de 5,71 USD (límite de 6,58 USD). Se configuró el token EOS como `<|end_message|>` y se entrenó el span de razonamiento en lugar de enmascararlo, de modo que el modelo aprende a producir la traza de verificación de reglas antes de la respuesta canónica.
 
 ## Capacidades
 
-- Adjudicacion de politicas sobre un esquema JSON concreto: recibe una politica y unos hechos y devuelve `{"decision", "facts", "missing", "rule"}` mas un bloque `<answer>`.
-- Razonamiento explicito antes de responder: el adaptador genera una traza de comprobacion de reglas (mediana de 474 caracteres de pensamiento, por encima del umbral de 100) en lugar de una respuesta directa.
-- Cumplimiento de un formato de salida estructurado y verificable de forma determinista (verificador exacto anclado por sha256).
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
-- Uso agentico o razonamiento multi-paso de horizonte largo: declarado fuera de alcance por el autor.
-- Vision u otras modalidades: la model card menciona una torre de texto en el base, pero no se documentan capacidades de vision en el adaptador.
+- Adjudicación de políticas: lee una política en JSON y unos hechos, y devuelve `{"decision", "facts", "missing", "rule"}` junto con un bloque canónico `<answer>`.
+- Razonamiento estructurado en el canal thinking: emite una traza comprimida de verificación de reglas antes de la respuesta (mediana de 476 caracteres de thinking en la evaluación, con umbral ≥ 100).
+- Manejo de casos de membresía, ausencia de datos (`missing`), anulación (`override`) y corchetes, familias incluidas explícitamente en el conjunto de entrenamiento.
+- Respuesta determinista en modo greedy con `reasoning_effort` bajo.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni multilingüismo.
+- El adaptador no está diseñado para razonamiento de horizonte largo ni uso agéntico.
 
 ## Casos de uso
 
-- Adjudicacion automatizada de reclamaciones internas: el modelo lee una politica corporativa en JSON y los hechos de un caso y emite una decision estructurada con la regla aplicada, lo que permite auditar cada resolucion contra el verificador exacto.
-- Triaje de solicitudes con reglas deterministas: en flujos donde la decision depende de condiciones explicitas (elegibilidad, plazos, umbrales), el adaptador devuelve `decision`, `facts` y `missing` de forma consistente, facilitando la derivacion a revision humana cuando faltan datos.
-- Generacion de trazas auditables: al entrenar el canal de razonamiento, el modelo produce una explicacion de la comprobacion de reglas que puede registrarse junto a la decision para cumplimiento normativo interno.
-- Validacion de motores de reglas: el adaptador puede usarse como oraculo de contraste frente a un motor de reglas clasico sobre el mismo esquema, detectando discrepancias en los casos limite.
-- Prototipado de asistentes de back-office: para equipos que ya operan sobre `Inkling-2-Mini`, el adaptador anade la tarea de adjudicacion sin cambiar de base ni de infraestructura de inferencia.
-- Evaluacion de pipelines de post-entrenamiento: sirve como referencia reproducible (semilla, configuracion, verificador y particiones publicadas) para comparar tecnicas de SFT con LoRA en tareas deterministas.
+- Validación automatizada de reclamaciones contra una política JSON: el adaptador recibe la política y los hechos de un caso y devuelve la decisión con la regla aplicada y los campos ausentes, lo que permite integrarlo en un pipeline de resolución determinista con verificación SHA-256.
+- Auditoría de decisiones: al emitir la traza de verificación de reglas en el canal thinking, el adaptador facilita la revisión posterior de por qué se tomó una decisión, algo útil en entornos donde se exige explicabilidad del proceso.
+- Detección de datos faltantes en solicitudes: el campo `missing` permite identificar automáticamente qué hechos requiere la política y no están presentes, lo que sirve para generar solicitudes de subsanación.
+- Procesamiento de anulaciones y excepciones: las familias de override y bracket del conjunto de entrenamiento permiten manejar reglas que modifican la decisión por defecto, adecuado para políticas con cláusulas de excepción.
+- Clasificación por lotes en modo greedy: con `batch_size=8` y `max_new_tokens=2048`, el adaptador puede procesar lotes de casos con bajo coste computacional (adaptador de 15 MB sobre el modelo base), adecuado para volúmenes moderados de adjudicación.
+- Evaluación comparativa de modelos en tareas de policy adjudication: sirve como referencia de ajuste fino con LoRA para investigadores que quieran reproducir el esquema de verificación determinista con traza de razonamiento.
+- Prototipado de asistentes de cumplimiento normativo interno: para políticas internas de una organización que encajen en el esquema JSON documentado, el adaptador puede servir como base para un asistente de consulta de reglamentos, siempre fuera de los ámbitos legal, médico o financiero.
 
 ## Benchmarks y rendimiento
 
-Evaluacion codiciosa (greedy), esfuerzo bajo, tope de 2.048 tokens, batch 8, verificador exacto. El brazo base son los veredictos medidos del mismo modelo base sobre los mismos items.
+Resultados medidos con decodificación greedy, `effort low`, `max_new_tokens=2048`, `batch_size=8`, verificador exacto e ítems emparejados. Los intervalos de confianza Wilson son por brazo; McNemar es exacto bilateral.
 
-| Particion | Base | Adaptador | Delta | IC 95% pareado | McNemar exacto |
-|---|---|---|---|---|---|
-| eval_seen (76) | 63/76 = 0.8289 | 71/76 = 0.9342 | +0.1053 | [+0.0263, +0.1842] | solo entrenado 9 / solo base 1, p = 0.021484 |
-| counterfactual (20) | 12/20 = 0.6000 | 17/20 = 0.8500 | +0.2500 | [+0.1000, +0.4500] | solo entrenado 5 / solo base 0, p = 0.062500 |
-| canary (60) | 60/60 = 1.0000 | 60/60 = 1.0000 | 0.0000 | — | — |
+| Division (n) | Base | Adaptador | Delta | Solo base / solo adaptador | McNemar p | Wilson base | Wilson adaptador |
+|---|---|---|---|---|---|---|---|
+| eval_seen (76) | 63/76 = 0,8289 | 74/76 = 0,9737 | +14,47 pp | 0 / 11 | 0,000977 | [0,7290, 0,8972] | [0,9090, 0,9928] |
+| eval_ood (45) | 38/45 = 0,8444 | 45/45 = 1,0000 | +15,56 pp | 0 / 7 | 0,015625 | [0,7122, 0,9225] | [0,9213, 1,0000] |
+| counterfactual (20, reducido) | 12/20 = 0,6000 | 19/20 = 0,9500 | +35,00 pp | 0 / 7 | 0,015625 | [0,3866, 0,7812] | [0,7639, 0,9911] |
+| canary (60) | 60/60 = 1,0000 | 60/60 = 1,0000 | 0,00 pp | 0 / 0 | 1,000000 | [0,9398, 1,0000] | [0,9398, 1,0000] |
 
-Puerta de razonamiento: `thinking_chars_median` de 474 (umbral >= 100). Cero respuestas truncadas en las tres particiones; el adaptador responde dentro del tope (maximo de 238, 285 y 137 tokens nuevos por particion). Lectura honesta del autor: el efecto minimo pre-registrado era +15 pp (75/76) y el efecto medido es +10,53 pp, significativo (p = 0.0215) pero por debajo de ese umbral; se reporta como medido, no como alcanzado.
+Puerta de thinking: mediana de caracteres de thinking de 476 (umbral ≥ 100). Truncamientos en el brazo entrenado: 0 de 201 respuestas en el límite. El brazo base tuvo 2 respuestas truncadas. El adaptador supera al modelo Run 2B en todas las divisiones medidas (eval_seen 74 frente a 71, eval_ood 45/45 no medido en Run 2B, counterfactual 19 frente a 17, canary igual).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador en si ocupa unos 15,5 MB en safetensors; el grueso del consumo corresponde al modelo base `Inkling-2-Mini`, cuyo tamano no se detalla en la informacion proporcionada.
-- GPU utilizadas en entrenamiento y evaluacion: 1x NVIDIA H200 (imagen Halo `hopper-1.3.0`).
-- GPU recomendadas: no disponible para el base; el adaptador es compatible con cualquier GPU que soporte el base en bf16.
-- Cabe en GPU de consumo: no disponible (depende del tamano del base, no declarado).
-- Opciones de despliegue: no disponible. El adaptador se sirve a traves de la imagen Halo 1.3.0; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Se conoce el coste del entrenamiento (1.336 s, 1,86 USD en 1x H200) pero no metricas de inferencia.
+- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base `Inkling-2-Mini` y de su cuantización, ya que el adaptador LoRA solo añade unos 15 MB.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H100 de 80 GB (perfil `h100-80gb-1x-massed`). Para inferencia, se requiere la VRAM del modelo base, no disponible en la información proporcionada.
+- Cabe en GPU de consumo: no disponible; depende del tamaño y cuantización del modelo base.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga junto con el modelo base mediante la librería `peft`; no se documentan opciones específicas como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El entrenamiento tuvo un tiempo de pared de 5.463,5 s en una H100 para 204 pasos de optimizador.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de adjudicacion de politicas sobre `Inkling-2-Mini` ni checkpoints equivalentes). La unica comparacion documentada es contra el propio modelo base, recogida en la seccion de benchmarks.
+No se dispone de información sobre modelos comparables de la misma categoría (adaptadores LoRA para adjudicación de políticas) en la información proporcionada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nodehome-inkling2-mini-policy-adjudicate | no disponible (adaptador de 15,47 MB sobre Inkling-2-Mini) | no disponible | eval_seen 74/76; eval_ood 45/45; counterfactual 19/20; canary 60/60 | thinkingmachines-inkling-2-mini | Hugging Face |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El efecto medido (+10,53 pp en `eval_seen`) queda por debajo del umbral pre-registrado de +15 pp; la mejora es significativa pero no cumple el criterio fijado de antemano.
-- En la particion `counterfactual` (20 items) la mejora es de +25 pp pero con p = 0.0625, es decir, no alcanza significacion estadistica al 5%.
-- La ganancia se mide en una unica pasada codiciosa con esfuerzo bajo sobre un H200; no se ejecutaron repeticiones con semillas muestreadas, por lo que la robustez frente a variacion de muestreo no esta caracterizada.
-- Uso declarado fuera de alcance: asesoramiento legal, medico o financiero; cualquier politica ajena al esquema de la tarea; uso agentico o de horizonte largo.
-- La eleccion de `eos_token: "<|end_message|>"` implica que las filas terminan en el cierre de segmento y el token `<|content_model_end_sampling|>` no recibe perdida; no se observo desbocamiento en esta evaluacion (0 respuestas capadas), pero una tarea de horizonte mas largo podria manifestarlo.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Verificar antes de cualquier despliegue en produccion.
-- Idiomas soportados no disponibles: no hay garantia de comportamiento fuera del idioma o idiomas de entrenamiento.
-- Riesgo de alucinacion y sesgos: no documentados por el autor; al tratarse de una tarea con verificador exacto, la salida puede ser incorrecta de forma silenciosa si el esquema de entrada difiere del de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso independiente ni validacion por terceros.
+- Uso previsto restringido: solo adjudicación de políticas con el esquema JSON documentado; queda fuera de alcance el asesoramiento legal, médico o financiero, cualquier política fuera de ese esquema y el uso agéntico o de horizonte largo.
+- Un único esquema de tarea y una única revisión del modelo base: no se garantiza la generalización a otras políticas ni a otras versiones de `Inkling-2-Mini`.
+- Sin garantía de estabilidad entre semillas: no se realizó el barrido de repeticiones muestreadas (`repeats=3`) preregistrado bajo el perfil `lean-cf20`.
+- División contrafactual reducida a 20 ítems (10 pares), lo que limita la potencia estadística de esa medición.
+- No alcanzó el umbral estricto preregistrado de 75/76 en eval_seen (obtuvo 74/76); fue promovido mediante exención explícita del operador, lo que debe divulgarse.
+- Las trazas de razonamiento son la forma comprimida de verificación de reglas del solucionador, no cubren todas las cláusulas de la política.
+- El token EOS configurado como `<|end_message|>` hace que las filas terminen en el cierre de segmento; no se observó desbocamiento en el brazo entrenado (0 de 201 en el límite), pero una tarea de mayor horizonte podría manifestarlo.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser un ajuste sobre un modelo base no disponible, los sesgos heredados no se pueden evaluar.
+- Licencia "other" (`thinkingmachines-inkling-2-mini`): las restricciones para uso comercial dependen de la licencia del modelo base, no detallada en la información disponible.
+- Artefacto de competición: la model card exige divulgar el origen en la competición White Circle Halo y no reclamar tracks de plataformas asociadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RoosterCogburn77/nodehome-inkling2-mini-policy-adjudicate
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini (revision `fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`)
-- Imagen de entrenamiento y evaluacion: `public.ecr.aws/whitecircle/halo:hopper-1.3.0`
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.
+- Hugging Face del adaptador: https://huggingface.co/RoosterCogburn77/nodehome-inkling2-mini-policy-adjudicate
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de entrenamiento: https://huggingface.co/datasets/RoosterCogburn77/policy-adjudicate-v1
+- Licencia del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Imagen de entrenamiento: `public.ecr.aws/whitecircle/halo` (referencia incompleta en la model card)

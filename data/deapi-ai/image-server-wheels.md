@@ -2,101 +2,96 @@
 
 ## Resumen
 
-El repositorio `deAPI-ai/image-server-wheels` no contiene un modelo de IA, sino un conjunto de wheels de Python precompilados para kernels de inferencia optimizados, publicados por la organización deAPI. Su propósito es facilitar la instalación de componentes de bajo nivel (atención dispersa, cuantización, kernels GGUF, FlashAttention, SageAttention) en entornos Windows y Linux con CUDA 12.8/12.9/13.0 y PyTorch 2.8/2.10, sin necesidad de compilar desde código fuente.
+`deAPI-ai/image-server-wheels` no es un modelo de IA, sino un repositorio de distribución de wheels de Python 3.11 precompilados para CUDA, orientado a montar un servidor de inferencia de imagen y vídeo. El autor, deAPI-ai, publica aquí binarios propios y réplicas de terceros que cubren kernels de atención, cuantización y operaciones fusionadas para PyTorch 2.8 sobre CUDA 12.8, 12.9 y 13.0, tanto en Windows x64 como en Linux x86_64.
 
-La relevancia actual radica en que muchos pipelines de generación de imagen y vídeo (como MiniMax-H3 o LTX video) dependen de kernels específicos que no están disponibles en los repositorios oficiales de PyPI para Windows. Este repositorio actúa como un índice de distribución de wheels ya compilados, incluyendo builds propios (como `image_server_kernels` con Sol-Attn y W4A8) y espejos de builds de terceros (FlashAttention, SageAttention). No es un modelo con arquitectura, parámetros ni contexto, sino una infraestructura de soporte para ejecutar modelos de IA de forma eficiente.
+El contenido principal es el paquete `image_server_kernels`, en versión 0.4.3, que incluye GEMM denso en FP8 y GEMM agrupado, NVFP4 W4A4, INT8 W8A8 con ConvRot, W4A8, kernels GGUF, QK-norm+RoPE fusionado y Sol-Attn, con soporte para SM89 y SM120. Junto a él se distribuyen `flash_attn`, `sageattention`, `causal_conv1d`, `block_sparse_attn`, `q8_kernels`, y dos paquetes Python puros: `ace_step` y un fork parcheado de `qwen_tts` etiquetado como `+deapi3`.
+
+La relevancia es práctica: instalar estos kernels desde fuente en Windows con CUDA reciente es costoso y frágil, y este repo ofrece una fuente única de verdad para scripts de instalación. El repositorio ocupa 2,2 GB y se actualizó por última vez el 23 de noviembre de 2026, con 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de kernels y wheels de Python) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | FP8, NVFP4 (W4A4), INT8 (W8A8), W4A8, GGUF Q4_K, Q5_K, Q6_K, Q5_0, Q5_1, Q8_0 |
-| Idiomas soportados | No aplica |
-| Licencia | other (no especificada en detalle) |
-| Formato de pesos | No aplica (wheels de Python: .whl) |
+| Arquitectura | no aplica (repositorio de wheels binarios, no un modelo neuronal) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8, NVFP4 (W4A4), INT8 (W8A8), W4A8, GGUF (soportados por los kernels) |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | wheels `.whl` (CPython 3.11, `cp311`), binarios CUDA; no hay safetensors ni GGUF de modelo |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, por lo que no hay arquitectura de red neuronal ni proceso de entrenamiento. El repositorio contiene binarios compilados de kernels de cómputo para GPU NVIDIA, desarrollados por deAPI y por terceros. Los kernels incluidos en `image_server_kernels-0.4.2` (solo Windows) añaden Sol-Attn (atención dispersa), W4A8 linear y kernels GGUF CUDA integrados en llama.cpp, sobre una base de FP8 denso, NVFP4 W4A4, INT8 W8A8 con ConvRot y QK-norm+RoPE fusionado. La versión 0.3.0 (Windows y Linux) carece de Sol-Attn, W4A8 y kernels GGUF. No hay datos de entrenamiento porque no aplica.
+No hay arquitectura de red ni proceso de entrenamiento: el repositorio contiene artefactos de compilación. Los wheels propios se construyen contra pares concretos de CUDA y PyTorch —12.8/2.8, 12.9/2.8 y 13.0/2.10— y están etiquetados con el ABI de CPython 3.11 (`cp311-cp311`), lo que los ata a esa versión de intérprete. La innovación técnica está en el conjunto de operaciones empaquetadas en `image_server_kernels` 0.4.3: GEMM denso FP8 y GEMM agrupado, NVFP4 W4A4, INT8 W8A8 con ConvRot, W4A8, kernels GGUF, QK-norm+RoPE fusionado y Sol-Attn, con cobertura de arquitecturas SM89 (Ada Lovelace) y SM120 (Blackwell). Las versiones 0.4.2 se conservan como rollback y la 0.3.0 queda como legado sin Sol-Attn, sin W4A8 y sin kernels GGUF incluidos.
+
+Parte del contenido es réplica de terceros: los wheels de `flash_attn` provienen de `mjun0812/flash-attention-prebuild-wheels`, el wheel de Windows de `sageattention` es un espejo byte a byte del release de `woct0rdho` (con hash SHA-256 indicado en la model card) y `causal_conv1d` 1.7.0 se compila desde el código fuente upstream sin modificar, orientado a modelos Gated DeltaNet. No se documenta ningún proceso de RLHF, DPO ni dataset de entrenamiento porque no aplica.
 
 ## Capacidades
 
-- Proporciona kernels de atención dispersa (Sol-Attn) que aceleran la inferencia de modelos de vídeo como MiniMax-H3, con una mejora de 2.22x frente a SageAttention2 a cos 0.9805 en secuencias de 15.479 tokens.
-- Incluye kernels de cuantización FP8, NVFP4, INT8 y W4A8 para reducir el uso de memoria y acelerar la inferencia en GPUs modernas (SM89 y SM120).
-- Ofrece kernels GGUF para deserializar y ejecutar modelos cuantizados en formato GGUF (Q4_K, Q5_K, Q6_K, Q5_0, Q5_1, Q8_0) directamente en CUDA.
-- Incluye espejos de FlashAttention 2.8.2/2.8.3 y SageAttention 2.2.0 para Windows y Linux, con soporte para CUDA 12.8, 12.9 y 13.0.
-- Aporta wheels puros de Python para `ace_step` (muestreo) y `qwen_tts` (texto a voz, fork parcheado `+deapi3`).
-- Soporta Python 3.11 y PyTorch 2.8/2.10, con builds específicos para Windows x64 y Linux x86_64.
+- Distribución de kernels CUDA precompilados para inferencia de imagen y vídeo en PyTorch 2.8.
+- GEMM denso en FP8 y GEMM agrupado para capas MoE y proyecciones por lotes.
+- Cuantización NVFP4 con esquema W4A4, INT8 W8A8 con ConvRot y W4A8.
+- Carga de pesos en formato GGUF mediante kernels empaquetados.
+- Fusión de QK-norm y RoPE en una sola operación.
+- Sol-Attn, atención optimizada incluida a partir de la versión 0.4.3.
+- Atención de bloques dispersa mediante `block_sparse_attn` 0.0.2, usada por el pipeline de vídeo.
+- `q8_kernels` 0.0.5 para el pipeline de vídeo LTX.
+- `causal_conv1d` 1.7.0 fusionado para modelos Gated DeltaNet.
+- Paquetes Python puros multiplataforma: `ace_step` 1.6.0 y `qwen_tts` 0.1.1+deapi3.
+- No ofrece generación de texto, razonamiento, código ni visión por sí mismo: habilita el hardware para que otros modelos lo hagan.
 
 ## Casos de uso
 
-- Despliegue de servidores de generación de imagen y vídeo en Windows: permite instalar kernels de atención y cuantización sin compilar, reduciendo el tiempo de configuración de horas a minutos.
-- Inferencia de modelos de vídeo como MiniMax-H3: el kernel Sol-Attn acelera la atención sobre secuencias largas (hasta 15k tokens) con una mejora de rendimiento de hasta 2.9x frente a SageAttention2.
-- Ejecución de modelos cuantizados GGUF en GPU: los kernels GGUF integrados permiten cargar y ejecutar modelos como Llama o Mistral en formato GGUF con kernels CUDA nativos, sin depender de llama.cpp compilado manualmente.
-- Entornos de producción con GPUs Ada (SM89) o Blackwell (SM120): los kernels están compilados para estas arquitecturas, cubriendo desde RTX 4090 hasta RTX 5090.
-- Integración en pipelines de vídeo con LTX: los kernels `q8_kernels` y `block_sparse_attn` están diseñados específicamente para el pipeline de LTX video.
-- Uso como repositorio espejo para equipos que necesitan wheels de FlashAttention o SageAttention en Windows, donde la compilación desde fuente es problemática.
+- Despliegue de un servidor de imagen en Windows: instalar `image_server_kernels` 0.4.3 con CUDA 12.8 y torch 2.8 evita compilar desde fuente y reduce el tiempo de puesta en marcha a un único `pip install`.
+- Servidor de imagen en Linux con CUDA 12.9: la variante `linux_x86_64` cubre el mismo conjunto de operaciones, útil en contenedores con driver reciente y GPU Ada o Blackwell.
+- Inferencia cuantizada en FP8 o NVFP4: los kernels W4A4 y W8A8 permiten servir modelos de difusión o vídeo con menor huella de VRAM en SM89 y SM120.
+- Pipeline de vídeo con atención dispersa: `block_sparse_attn` y `q8_kernels` habilitan el procesamiento de fotogramas del pipeline LTX sin recompilar dependencias.
+- Modelos Gated DeltaNet: `causal_conv1d` 1.7.0 fusionado acelera la convolución causal en arquitecturas híbridas de estado recurrente.
+- Reproducibilidad en CI: fijar versiones exactas de wheels con CUDA y torch declarados en el nombre del fichero permite construir imágenes deterministas y hacer rollback a 0.4.2 si una actualización rompe la importación.
+- TTS en Python puro: el fork `qwen_tts` 0.1.1+deapi3 se instala con `--no-deps` en cualquier plataforma, útil para integrar síntesis de voz en el mismo servidor.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento verificados provienen de las pruebas del autor en Windows 11 con RTX 5090 Laptop (SM120), CUDA 12.8 y torch 2.8.0:
-
-| Prueba | Resultado |
-|---|---|
-| `fp8_dense_gemm` (per-tensor) | cos 0.99965 |
-| `fp8_dense_gemm` (per-channel+bias) | cos 0.99972 |
-| `fp8_dense_gemm_pre_quantized` | cos 1.00000 |
-| `fp8_dense_gemm_sm120` (CUTLASS 3.x) | cos 1.00000 |
-| `rmsnorm_forward` | cos 0.999999 |
-| Kernels GGUF (Q4_K, Q5_K, Q6_K, Q5_0, Q5_1, Q8_0) | cos 0.99984–1.00000 |
-| `sol_attn` en MiniMax-H3 (S=15.479) | 2.22x vs SageAttention2, cos 0.9805 |
-| `sol_attn` a 4k tokens | 1.68x, cos 0.965 |
-| `sol_attn` a 15.5k tokens | 2.90x, cos 0.980 |
-
-No se han publicado resultados de benchmarks comparativos con otros repositorios de kernels en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con arquitectura Ada (SM89) o Blackwell (SM120) para los kernels de `image_server_kernels-0.4.2` (Windows). La versión 0.3.0 también soporta estas arquitecturas.
-- CUDA 12.8 o 12.9 (según el wheel) y PyTorch 2.8 o 2.10.
-- Python 3.11 obligatorio (los wheels están compilados para `cp311`).
-- VRAM: no especificada, depende del modelo que se ejecute con estos kernels. Los kernels de cuantización FP8/INT8 reducen el consumo de memoria respecto a precisión completa.
-- GPU recomendada: RTX 5090 (SM120) para el rendimiento máximo verificado; RTX 4090 (SM89) también compatible.
-- Opciones de despliegue: instalación directa con `pip` desde las URLs del repositorio; los kernels se integran en frameworks como PyTorch, llama.cpp o pipelines de vídeo.
-- Latencia y throughput: no disponibles de forma general; el único dato es la aceleración de Sol-Attn (2.22x a 15.5k tokens) frente a SageAttention2.
+- VRAM estimada para inferencia: no disponible; depende del modelo que se sirva con estos kernels, no del repositorio.
+- GPU compatibles: arquitecturas SM89 (Ada Lovelace, p. ej. RTX 4090, L40S) y SM120 (Blackwell) según la model card de `image_server_kernels` 0.4.3.
+- GPU no soportadas explícitamente: no se documentan SM80, SM86 ni SM90 en la información disponible.
+- Cabe en GPU de consumo: sí, al menos en SM89 y SM120; no se detalla el modelo concreto que se puede servir.
+- Software obligatorio: Python 3.11, PyTorch 2.8 (o 2.10 para el wheel de `flash_attn` con CUDA 13.0), CUDA 12.8, 12.9 o 13.0 según el fichero.
+- Opciones de despliegue: instalación directa con `pip install` desde la URL base de Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No aplica directamente, ya que no es un modelo sino un repositorio de kernels. Como alternativa comparable en el ecosistema de wheels precompilados:
-
-| Repositorio | Contenido | Plataformas | Licencia |
-|---|---|---|---|
-| `deAPI-ai/image-server-wheels` | Kernels propios (Sol-Attn, W4A8, GGUF) + espejos de FlashAttention y SageAttention | Windows, Linux | other |
-| `mjun0812/flash-attention-prebuild-wheels` | Solo FlashAttention precompilado | Windows, Linux | BSD-3 (FlashAttention) |
-| `wildminder/AI-windows-whl` | Índice de wheels CUDA para Windows | Windows | Variable |
-
-La ventaja de este repositorio es que agrupa kernels propios y de terceros en un solo lugar, con builds verificados para arquitecturas recientes.
+| Repositorio | Contenido | Plataformas | CUDA / torch | Licencia |
+|---|---|---|---|---|
+| deAPI-ai/image-server-wheels | Kernels de imagen/vídeo, atención y cuantización | Windows x64, Linux x86_64 | 12.8, 12.9, 13.0 / 2.8, 2.10 | other |
+| mjun0812/flash-attention-prebuild-wheels | Solo `flash_attn` | Windows, Linux | Múltiples pares | no disponible |
+| woct0rdho/SageAttention (releases) | Solo `sageattention` | Windows | 12.8 / 2.8 | Apache-2.0 |
+| wildminder/AI-windows-whl | Índice de wheels CUDA para Windows | Windows | Varios | no disponible |
 
 ## Limitaciones y advertencias
 
-- La versión 0.4.2 de `image_server_kernels` solo está disponible para Windows; la versión Linux se queda en 0.3.0, sin Sol-Attn, W4A8 ni kernels GGUF.
-- La licencia se indica como `other` sin especificar términos concretos; no se garantiza el uso comercial sin revisar los archivos de licencia del repositorio.
-- Los wheels de SageAttention y FlashAttention son espejos de terceros; la procedencia del wheel de SageAttention para Linux no está confirmada (el autor indica "provenance unconfirmed").
-- Los kernels no probados en el hardware del autor (Sol-Attn en Ada, W4A8, NVFP4, FP8 grouped GEMM, W8A16) pueden presentar problemas en otras configuraciones.
-- El repositorio no incluye modelos de IA, solo infraestructura; no se puede usar directamente para inferencia sin un framework o modelo que consuma estos kernels.
-- No hay soporte para arquitecturas AMD o Apple Silicon; solo NVIDIA CUDA.
+- No es un modelo: no genera texto, imagen ni audio por sí mismo; es infraestructura de compilación.
+- Ata los wheels a CPython 3.11 (`cp311`); con otra versión de intérprete la instalación falla.
+- Cada wheel exige el par exacto de CUDA y PyTorch indicado en el nombre; instalar contra otro build de torch es la causa más probable de un fallo de importación.
+- La licencia es `other`, sin texto de licencia incluido en la información disponible; verificar condiciones antes de uso comercial o redistribución.
+- Los wheels de `flash_attn` y `sageattention` son espejos de terceros: la responsabilidad de mantenimiento y seguridad recae en los autores upstream.
+- La versión 0.3.0 carece de Sol-Attn, W4A8 y kernels GGUF; no usarla si se necesitan esas operaciones.
+- El repositorio no documenta sesgos, alucinaciones ni cobertura idiomática porque no aplica a un artefacto binario.
+- El tamaño de 2,2 GB y la ausencia de descargas registradas implican poca validación comunitaria; conviene fijar hashes y probar en un entorno aislado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/deAPI-ai/image-server-wheels
-- Página de archivos: https://huggingface.co/deAPI-ai/image-server-wheels/tree/main
-- Organización deAPI en Hugging Face: https://huggingface.co/deAPI-ai
-- Web de deAPI: https://deapi.ai/
-- Documentación de modelos de deAPI: https://docs.deapi.ai/models
-- SageAttention (upstream): https://github.com/thu-ml/SageAttention
-- FlashAttention prebuilds (upstream): https://github.com/mjun0812/flash-attention-prebuild-wheels
-- Índice de wheels Windows: https://github.com/wildminder/AI-windows-whl
+- Wheels de flash-attention: https://github.com/mjun0812/flash-attention-prebuild-wheels
+- Release concreto de flash-attn Linux CUDA 12.9: https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/tag/v0.7.11
+- Release concreto de flash-attn Linux CUDA 12.8: https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/tag/v0.7.16
+- Release concreto de flash-attn Windows CUDA 12.8: https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/tag/v0.4.10
+- SageAttention upstream: https://github.com/thu-ml/SageAttention
+- Release de SageAttention para Windows: https://github.com/woct0rdho/SageAttention/releases/tag/v2.2.0-windows
+- Índice de wheels CUDA para Windows: https://github.com/wildminder/AI-windows-whl

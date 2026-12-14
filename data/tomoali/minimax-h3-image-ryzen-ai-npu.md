@@ -2,105 +2,106 @@
 
 ## Resumen
 
-MiniMax-H3-Image-ryzen-ai-npu es una conversión no oficial del modelo de difusión texto-a-imagen MiniMax-H3-Image de MiniMax, empaquetada para ejecutarse sobre la NPU XDNA 2 de los procesadores AMD Ryzen AI. El autor, Tomoali, ha convertido el transformer de difusión, las proyecciones del decodificador VAE y el refinador de tokens a formato ONNX con cuantización int4 asimétrica, empleando Ryzen AI Software 1.8.0. El objetivo es permitir la generación de imágenes a 1024×1024 en hardware de consumo con NPU integrada, sin recurrir a GPU dedicada.
+MiniMax-H3-Image-ryzen-ai-npu es un port no oficial del modelo de difusion MiniMax-H3-Image de MiniMaxAI, reempaquetado por Tomoali para ejecutarse sobre la NPU XDNA 2 de los procesadores AMD Ryzen AI. El modelo original es un generador texto-a-imagen y imagen-a-imagen basado en un transformer de difusion (DiT) de 50 capas con VAE de 24 capas de decodificador. Este port convierte las proyecciones lineales a int4 asimetrico y compila los grafos de atencion para las NPU Ryzen AI, reduciendo el peso del modelo a 21,81 GB de archivos ONNX.
 
-El modelo base MiniMax-H3-Image es un modelo de difusión de seis pasos para texto-a-imagen a 1024×1024. Esta conversión conserva la arquitectura original pero redistribuye la carga de cómputo: las proyecciones del DiT y del decodificador se ejecutan en la NPU, mientras que el codificador de texto y parte de la atención del decodificador se ejecutan en CPU. El repositorio ocupa 20,7 GB y contiene únicamente los pesos convertidos; el codificador de texto, el tokenizador y los ficheros VAE originales deben descargarse aparte desde los repositorios de MiniMax (56,04 GB adicionales).
+El objetivo es permitir la generacion de imagenes de hasta 4.194.304 pixeles (2048x2048, 2688x1536, 1536x2688) en hardware de consumo con NPU integrada, sin necesidad de GPU dedicada. La salida por defecto es 1024x1024. El modelo usa el text encoder y el VAE originales de MiniMax, descargados aparte (56,04 GB adicionales), mientras que el DiT y el decodificador VAE se ejecutan parcialmente en la NPU y parcialmente en CPU.
 
-La relevancia de esta ficha radica en que ejemplifica el despliegue de modelos generativos de gran tamano en NPUs de consumo, un nicho emergente frente al dominio de las GPU. No obstante, se trata de un artefacto experimental sin descargas ni validación comunitaria, con latencias de varios minutos por imagen y una licencia restrictiva que excluye explícitamente a la Unión Europea.
+Es relevante porque demuestra la viabilidad de ejecutar modelos de difusion de gran tamano en NPUs de portatiles Ryzen AI, un segmento tradicionalmente limitado a inferencia de modelos pequenos. El repo tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia es la MiniMax-H3-Image Community License Agreement, no una licencia open source estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (DiT) con VAE y refinador de tokens; conversión ONNX para NPU XDNA 2 |
+| Arquitectura | Diffusion Transformer (DiT) de 50 capas con VAE de 24 capas de decodificador; proyecciones int4 asimetricas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 asimétrico en proyecciones DiT y VAE (entradas/salidas bf16); refinador en dtypes originales |
-| Idiomas soportados | no disponibles |
-| Licencia | MiniMax-H3-Image Community License Agreement (territorio excluye UE, Reino Unido, Corea del Sur y EE. UU.) |
-| Formato de pesos | ONNX (onnxruntime); grafos compilados para NPU |
-| Resolucion de salida | 1024×1024 |
-| Pasos de muestreo | 6 |
-| Tamano del repositorio | 20,7 GB (21,81 GB segun manifest) |
-| Dependencias externas | Codificador de texto, tokenizador y VAE originales (56,04 GB) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | int4 asimetrico en proyecciones DiT y VAE; bf16 en entradas/salidas; tensores de escala en host |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-image-community-license-agreement (other) |
+| Formato de pesos | ONNX (onnxruntime); grafos compilados para NPU XDNA 2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de difusión (DiT) de 50 capas para la generación de imágenes, acompanado de un VAE de 24 capas para el decodificado y un refinador de tokens para el acondicionamiento. La conversión de Tomoali reorganiza estos componentes: cada capa del DiT contiene cuatro proyecciones lineales en int4 asimétrico con entradas y salidas en bf16, divididas por anchura y rellenadas con ceros hasta formas compatibles con los kernels de la NPU. La atención del DiT se ejecuta como un grafo DynamicDispatch de 24 cabezas en un marco fijo de 1.280 filas, requiriendo tres llamadas para cubrir las 56 cabezas totales; una pasada de atención sobre máscaras de validez gestiona el relleno.
+El modelo base MiniMax-H3-Image es un transformer de difusion con 50 capas en el DiT y un VAE con 24 capas de decodificador. En este port, las cuatro proyecciones lineales de cada capa DiT y VAE usan pesos int4 asimetricos con entradas y salidas en bf16. Las proyecciones del DiT se dividen por anchura y se rellenan con ceros hasta formas compatibles con los kernels de la NPU. La atencion del DiT usa un marco de 1.280 filas hasta 1.024 tokens de imagen; para lienzos mayores se usa un marco de 4.352 filas compartido entre las 50 capas, con normalizacion Q/K en CPU y tres llamadas DynamicDispatch para las 56 cabezas.
 
-El repositorio no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO), por lo que estos datos no están disponibles. La innovación técnica de esta conversión es la distribución del cómputo entre NPU y CPU: las proyecciones del DiT y del decodificador VAE se ejecutan en la NPU, mientras que la CPU transmite las capas 0–49 del codificador de texto, ejecuta el refinador de tokens y calcula la atención del decodificador sobre 25 mosaicos solapados. El decodificador VAE utiliza una atención DynamicDispatch compilada y tensores compartidos en `vae-common/`.
+El text encoder (capas 0-49) y el token refiner se ejecutan en CPU por streaming. El decodificador VAE trabaja en teselas solapadas de 256x256 (25 teselas a 1024x1024, 121 a 2048x2048) y calcula su atencion en CPU. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la model card proporcionada. La innovacion tecnica destacable es la compilacion de grafos de atencion especificos para NPU y el uso de cache de embeddings de texto (`-TextCache`) para reutilizar prompts entre semillas y tamanos.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 1024×1024 en seis pasos de muestreo.
-- Renderizado de texto dentro de la imagen: en las pruebas del autor, cinco de seis prompts mostraron el texto solicitado correctamente.
-- Ejecución íntegra en NPU más CPU sin uso de GPU (utilización del motor GPU del 0 % durante la generación).
-- Reproducibilidad parcial: misma semilla y prompt producen el mismo latente en la mayoría de ejecuciones, aunque no siempre (20 de 27 coincidencias bit a bit).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de entrada.
-- No se documentan capacidades multilingües más allá del renderizado de texto en imagen (incluye ejemplos con caracteres japoneses).
+- Generacion texto-a-imagen con salida por defecto de 1024x1024.
+- Generacion de imagenes de hasta 4.194.304 pixeles (2048x2048, 2688x1536, 1536x2688) mediante rejilla latente mayor.
+- Imagen-a-imagen experimental con `-InitImage` y `-Strength` para variaciones de imagen completa, usando el codificador VAE original en CPU y seleccionando uno de seis niveles de ruido.
+- Modo `-Fast` que reduce copias y omite teselas de proyeccion vacias.
+- Cache de embeddings de texto (`-TextCache`) para reutilizar prompts entre semillas y tamanos.
+- Integracion con ComfyUI mediante nodos personalizados.
+- Sin soporte de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Sin capacidades de vision de entrada mas alla de la imagen inicial en imagen-a-imagen; no hay condicionamiento por mascara ni imagen de referencia separada.
 
 ## Casos de uso
 
-- Generación de ilustraciones en equipos sin GPU dedicada: el modelo permite crear imágenes a 1024×1024 en portátiles con Ryzen AI y NPU XDNA 2, aprovechando la NPU para las proyecciones del DiT y liberando la GPU para otras tareas.
-- Prototipado de assets para interfaces: con seis pasos de muestreo y resolución fija, resulta adecuado para generar mockups y elementos gráficos en flujos de diseno que no requieran latencia baja.
-- Generación de tarjetas y material promocional con texto integrado: la capacidad de renderizar texto en imagen (validada en cinco de seis prompts) permite crear carteles, etiquetas y tarjetas con texto legible sin post-procesado.
-- Experimentación con cuantización int4 en NPU: sirve como referencia técnica para investigadores que estudien el rendimiento de proyecciones int4 asimétricas y grafos DynamicDispatch en XDNA 2.
-- Despliegue en entornos con restricciones de consumo energético: al no usar GPU y mantener un solo procesador lógico ocupado de media (ratio CPU/tiempo real de 0,92), encaja en escenarios donde la eficiencia energética prima sobre la latencia.
-- Docencia y demostraciones de difusión en hardware de consumo: permite ilustrar el funcionamiento de un DiT de seis pasos en un portátil, con tiempos de 368 s por imagen que hacen viable la demostración en vivo.
+- Generacion de ilustraciones para prototipos de producto: el modelo permite crear imagenes de 1024x1024 en un portatil Ryzen AI sin GPU dedicada, util para equipos de diseno que trabajan en local.
+- Variaciones de imagen para iteracion creativa: con `-InitImage` y `-Strength` se pueden generar versiones de una imagen base (por ejemplo, un boceto a acuarela) seleccionando el nivel de ruido mas adecuado.
+- Generacion de fondos y banners de alta resolucion: el soporte de 2048x2048 y formatos panoramicos (2688x1536) permite crear assets para web y presentaciones sin reescalado posterior.
+- Flujos de trabajo en ComfyUI: los nodos personalizados permiten integrar el modelo en pipelines de generacion por lotes con otros modelos y utilidades de postproceso.
+- Creacion de tarjetas y material grafico con texto renderizado: los ejemplos de la model card incluyen tarjetas con mensajes manuscritos, utiles para maquetas de marketing.
+- Experimentacion con inferencia en NPU: investigadores pueden usar este port para estudiar el rendimiento de modelos de difusion en XDNA 2 y comparar con ejecuciones en GPU.
+- Generacion de imagenes en entornos con restricciones de hardware: al no requerir GPU dedicada, encaja en portatiles de trabajo con Ryzen AI 7 PRO 350 y 32 GB de RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, FID, CLIP score, etc.) en la información disponible. El autor proporciona métricas de rendimiento de inferencia medidas en un Ryzen AI 7 PRO 350:
+Los datos de rendimiento proporcionados corresponden a tiempos de ejecucion en un Ryzen AI 7 PRO 350 con 32 GB, driver 32.0.20102.4480, Ryzen AI Software 1.8.0 y modo de energia NPU por defecto. Cada medicion cubre una ejecucion de `cafe-board` con semilla 1234 y seis pasos, desde el procesamiento de texto hasta la salida PNG.
 
-| Metrica | Valor |
-|---|---|
-| Tiempo total por imagen (1024×1024, 6 pasos) | 368 s (mediana de 6 ejecuciones; media 369 s; rango 352–389 s) |
-| Inferencia DiT por paso | 28,6 s/paso |
-| Creacion de sesion DiT por imagen | 105 s |
-| Memoria privada pico (etapa codificador de texto) | 3,86 GB |
-| Memoria compartida NPU | 1,92 GB (4,33 GB en el mismo instante) |
-| Reduccion de memoria fisica libre | 4,05 GB |
-| Utilizacion de GPU | 0 % |
-| Ratio CPU/tiempo real | 0,92 (aprox. un procesador logico ocupado de media) |
-| Reproducibilidad (misma semilla) | 20 de 27 latentes finales identicos bit a bit |
+| Tamano | Cache de texto | Estandar | Fast | Tiempo ahorrado |
+|---|---|---:|---:|---:|
+| 1024x1024 | Off en ambos | 369,4 s | 334,1 s | 9,5% |
+| 768x768 | Hit en ambos | 319,4 s | 257,0 s | 19,5% |
+| 2048x2048 | Hit | No medido | 629,0 s | — |
+
+No se han publicado resultados de benchmarks de calidad (FID, CLIP score, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU: AMD XDNA 2 integrada en procesadores Ryzen AI, con driver actualizado (probado con driver 32.0.203.329).
-- Sistema operativo: Windows 11 (requisito del stack Ryzen AI Software 1.8.0).
-- Software: Ryzen AI Software 1.8.0 y los scripts del repositorio de GitHub.
-- Memoria: el autor midió un pico de 4,33 GB de memoria compartida NPU más 3,86 GB de memoria privada; la generación se detiene si la memoria física libre baja de 5 GB (configurable). Se recomienda al menos 16 GB de RAM; la prueba se realizó con 32 GB.
-- Almacenamiento: 21,81 GB para los pesos convertidos más 56,04 GB para el codificador de texto, tokenizador y VAE originales.
-- GPU: no se utiliza; no es necesaria ninguna GPU dedicada.
-- Opciones de despliegue: exclusivamente onnxruntime con Ryzen AI Software 1.8.0 mediante los scripts PowerShell del repositorio (`setup.ps1`, `doctor.ps1`, `gen.ps1`). No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 368 s por imagen de media; 28,6 s por paso de DiT; 105 s de creación de sesión por imagen.
+- Windows 11 sobre procesador AMD Ryzen AI con NPU XDNA 2 y su driver correspondiente.
+- Ryzen AI Software 1.8.0.
+- PowerShell 7, Git y una instalacion de conda.
+- Espacio en disco: 21,81 GB para los archivos del port mas 56,04 GB para el text encoder, tokenizer y VAE originales de MiniMax (total aproximado de 77,85 GB).
+- Memoria: el ejemplo de rendimiento usa 32 GB de RAM; no se especifica el minimo.
+- No cabe en GPU consumer convencionales porque el diseno esta orientado a NPU; no se documenta soporte para CUDA, ROCm ni llama.cpp.
+- Opciones de despliegue: scripts PowerShell (`setup.ps1`, `doctor.ps1`, `gen.ps1`) y nodos personalizados para ComfyUI.
+- Latencia: 369,4 s para 1024x1024 en modo estandar y 334,1 s en modo Fast con seis pasos; 629,0 s para 2048x2048 en modo Fast con cache de texto.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Pasos | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MiniMax-H3-Image-ryzen-ai-npu | no disponible | 1024×1024 | 6 | NPU XDNA 2 + CPU (Windows 11) | MiniMax Community (excluye UE, RU, KR, EE. UU.) | 0 descargas, experimental |
-| MiniMax-H3-Image (base) | no disponible | 1024×1024 | 6 | GPU (formato original) | MiniMax Community | Oficial de MiniMax |
-| Alternativas de difusion en NPU de consumo | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Resolucion maxima | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-Image-ryzen-ai-npu (este port) | no disponible | no aplica | 4.194.304 px | MiniMax-H3-Image Community License | Hugging Face, 0 descargas |
+| MiniMax-H3-Image (original) | no disponible | no aplica | no disponible en la informacion | MiniMax-H3-Image Community License | Hugging Face (MiniMaxAI) |
+| Otros ports NPU de difusion | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo con otros modelos de difusión. La comparación se limita a aspectos de despliegue y licencia.
+No se dispone de datos de benchmarks de calidad ni de especificaciones completas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el territorio aplicable excluye la Unión Europea, el Reino Unido, Corea del Sur y Estados Unidos de América; el uso comercial en esos territorios no está permitido según los términos citados.
-- Modelo no oficial: la conversión no está avalada por MiniMax ni por AMD; el autor la etiqueta explícitamente como no oficial.
-- Reproducibilidad incompleta: en 7 de 27 ejecuciones con la misma semilla y prompt, el latente final difirió; el autor desconoce la causa.
-- Errores en el renderizado de texto: en el prompt `price-tag` se generó りんど en lugar de りんご, un fallo que también reproduce la implementación fp32 de referencia.
-- Latencia elevada: 368 s por imagen y 105 s de creación de sesión por imagen hacen inviable el uso interactivo.
-- Dependencia de plataforma: requiere Windows 11, una NPU XDNA 2 y Ryzen AI Software 1.8.0; no funciona en Linux, macOS ni GPU convencionales.
-- Artefacto sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de terceros sobre su funcionamiento.
-- Riesgo de alucinación visual: no se documentan métricas de fidelidad al prompt más allá de la prueba cualitativa de texto en imagen.
-- Sin datos de sesgos: no se dispone de información sobre sesgos demográficos o culturales del modelo base.
+- Es un port no oficial; el autor lo indica explicitamente y remite a un aviso NOTICE.
+- Requiere hardware muy especifico: Windows 11, NPU XDNA 2 y Ryzen AI Software 1.8.0; no funciona en GPU NVIDIA, AMD ROCm ni en CPU sola.
+- La licencia MiniMax-H3-Image Community License Agreement no es open source estandar; hay que revisar sus terminos para uso comercial.
+- El modelo base puede presentar sesgos en la generacion de imagenes (representacion de personas, culturas y estereotipos); no se documentan mitigaciones en la model card.
+- Riesgo de alucinacion visual: el modelo puede generar texto ilegible o elementos incoherentes en las imagenes, especialmente en resoluciones altas.
+- La funcionalidad imagen-a-imagen es experimental, sin condicionamiento por mascara ni imagen de referencia separada, y usa el codificador VAE original en CPU.
+- El rendimiento es lento en comparacion con GPU dedicadas: varios minutos por imagen de 1024x1024.
+- La primera ejecucion por encima de 1.048.576 pixeles compila un grafo de atencion compartido que anade unos 54 MB y tiempo adicional.
+- No se dispone de informacion sobre idiomas soportados ni sobre el dataset de entrenamiento del modelo base.
+- El repo tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tomoali/MiniMax-H3-Image-ryzen-ai-npu
-- Repositorio GitHub con código y configuración: https://github.com/tomhda/minimax-h3-image-ryzen-ai-npu
-- Modelo base MiniMax-H3-Image: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Documentación de Ryzen AI Software 1.8.0: https://ryzenai.docs.amd.com/en/1.8/inst.html
+- Modelo en Hugging Face: https://huggingface.co/Tomoali/MiniMax-H3-Image-ryzen-ai-npu
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
+- Repositorio del generador: https://github.com/tomhda/minimax-h3-image-ryzen-ai-npu
+- Nodos ComfyUI: https://github.com/tomhda/ComfyUI-tomhda-RyzenAI-NPU
+- Instalacion: https://github.com/tomhda/minimax-h3-image-ryzen-ai-npu#install
+- Workflows ComfyUI: https://github.com/tomhda/ComfyUI-tomhda-RyzenAI-NPU#minimax-h3-image
+- Benchmarks y grafos NPU: https://github.com/tomhda/minimax-h3-image-ryzen-ai-npu#fast-mode-and-2k-generation
+- Documentacion Ryzen AI Software 1.8.0: https://ryzenai.docs.amd.com/en/1.8/inst.html

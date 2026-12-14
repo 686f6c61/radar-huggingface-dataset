@@ -2,99 +2,90 @@
 
 ## Resumen
 
-IteraCompute/cohere-transcribe-2.0-NVFP4 es una compilación cuantizada en NVFP4 (W4A16) del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, desarrollado por Cohere y redistribuido por IteraCompute. El modelo original resuelve la transcripción de audio a texto en 14 idiomas combinando un codificador FastConformer de 48 capas con un decodificador Transformer GQA de 8 capas y cabezas CTC duales para alineación y marcas de tiempo a nivel de palabra. Esta versión reduce el peso de los pesos de 4,00 GiB a 1,50 GiB (un 62,4 % menos) manteniendo en BF16 nativo las partes críticas para la precisión temporal.
+IteraCompute/cohere-transcribe-2.0-NVFP4 es una compilación cuantizada en formato NVFP4 (W4A16) del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0, desarrollado por Cohere. El modelo original es un sistema ASR multilingüe de 14 idiomas que combina un codificador FastConformer de 48 capas con un decodificador Transformer GQA de 8 capas y cabezas CTC duales para alineación y marcas de tiempo a nivel de palabra. Esta versión, publicada por IteraCompute, reduce el peso de los pesos de 4,00 GiB (BF16) a 1,50 GiB, lo que supone una reducción del 62,4 %, manteniendo en BF16 nativo las cabezas CTC, el front-end de submuestreo de audio, el puente codificador-decodificador y los embeddings de tokens.
 
-La relevancia de esta build es que hace viable la transcripción de alta concurrencia y la alineación forzada en GPUs de consumo con 4-8 GB de VRAM, algo imposible con el checkpoint BF16 original. Está pensada específicamente para hardware NVIDIA Blackwell (RTX 5090 y superiores) y se distribuye en formato `compressed-tensors` para su uso con vLLM. El modelo base tiene 2.147.302.279 parámetros y licencia Apache 2.0.
+La relevancia de esta ficha radica en que permite desplegar un modelo ASR de calidad en GPUs Blackwell de gama consumer (RTX 5090 y similares con 4-8 GB de VRAM), habilitando transcripción en streaming de alta concurrencia y alineación forzada en hardware modesto. La cuantización emplea NVFP4 E2M1 con group_size=16 y escalas por bloque FP8-E4M3, con una fidelidad medida de 20,446 dB de SQNR medio (mínimo 20,40 dB) sobre las 568 matrices lineales del codificador y el decodificador.
 
-Es una ficha de interés para desarrolladores que despliegan ASR en producción con restricciones de memoria y necesitan marcas de tiempo precisas, no solo transcripción.
+El modelo está pensado para desarrolladores que necesitan integrar transcripción multilingüe en pipelines de producción con requisitos de memoria ajustados, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. La librería de referencia es vLLM, y el artefacto incluye validación estructural, sumas SHA256 y un cuaderno Colab de un clic para verificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder, 48 capas) + Transformer GQA (decoder, 8 capas) con cabezas CTC duales de alineación |
-| Parametros totales | 2.147.302.279 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 E2M1 (W4A16), group_size=16, escalas por bloque FP8-E4M3; tensores protegidos en BF16 nativo |
+| Arquitectura | FastConformer (codificador, 48 capas) + Transformer GQA (decodificador, 8 capas) + cabezas CTC duales de alineación y marcas de tiempo |
+| Parametros totales | no disponible (el autor indica que el recuento no está verificado; no debe inferirse del tamaño de pesos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 E2M1 (W4A16) con group_size=16 y escalas por bloque FP8-E4M3; tensores protegidos en BF16 nativo |
 | Idiomas soportados | en, zh, ja, ko, vi, ar, de, el, es, fr, it, nl, pl, pt (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 1 shard, 2.963 tensores |
+| Formato de pesos | safetensors (compressed-tensors), librería vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida encoder-decoder: un codificador FastConformer de 48 capas procesa el audio con un front-end de subsampling acústico, y un decodificador Transformer de 8 capas con atención GQA genera el texto. Incluye dos cabezas CTC auxiliares (`aux_ctc.heads.*` y `aux_ctc.boundary_head.*`, 40,5 MiB) que producen marcas de tiempo a nivel de palabra de 80 ms y límites de alineación forzada. Los embeddings de tokens están atados (16K entradas, 32,0 MiB).
+El modelo base sigue una arquitectura híbrida CTC-attention: un codificador FastConformer de 48 capas procesa el audio submuestreado y alimenta un decodificador Transformer de 8 capas con atención GQA. Sobre esta pila se añaden cabezas CTC duales (aux_ctc.heads y aux_ctc.boundary_head) que producen marcas de tiempo a nivel de palabra con resolución de 80 ms y límites de alineación forzada. El front-end de submuestreo de audio (encoder.pre_encode) y el puente codificador-decodificador (encoder_bridge) completan la arquitectura.
 
-Esta build concreta no reentrena el modelo: cuantiza 568 matrices lineales del encoder y el decodificador a NVFP4, pero preserva byte a byte en BF16 nativo las cabezas CTC, el front-end de audio, el puente encoder-decoder, los embeddings, las convoluciones depthwise, las BatchNorm y las RMSNorm (0,53 GiB en total). La cuantización usa escalas compartidas alineadas con vLLM en grupos cofusionados `(gate_proj, up_proj)` y `(q_proj, k_proj, v_proj)`. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO.
+La versión NVFP4 cuantiza las 568 matrices lineales del codificador y del decodificador (feed_forward1, feed_forward2, self_attn, MLP y atención del decodificador) a NVFP4, con escalas compartidas alineadas con vLLM en grupos co-fusionados (gate_proj/up_proj y q_proj/k_proj/v_proj). Se preservan byte a byte en BF16 las cabezas CTC (40,5 MiB), el front-end de audio (10,3 MiB), el puente (2,5 MiB), los embeddings de tokens atados de 16K (32,0 MiB), las convoluciones depthwise del Conformer, las BatchNorm y las RMSNorm (0,53 GiB en tensores protegidos). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 14 idiomas: inglés, chino, japonés, coreano, vietnamita, árabe, alemán, griego, español, francés, italiano, neerlandés, polaco y portugués.
-- Marcas de tiempo a nivel de palabra con resolución de 80 ms mediante cabezas CTC duales.
-- Alineación forzada (forced alignment) para obtener límites de segmentos precisos.
-- Transcripción de audio en streaming y por lotes de alta concurrencia.
+- Reconocimiento automático del habla multilingüe en 14 idiomas (europeos, APAC y árabe).
+- Marcas de tiempo a nivel de palabra con resolución de 80 ms gracias a las cabezas CTC duales.
+- Alineación forzada (forced alignment) para sincronizar transcripciones con audio.
+- Transcripción en streaming de alta concurrencia, favorecida por la reducción de VRAM.
+- Procesamiento de audio con front-end de submuestreo propio del modelo.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica (modelo ASR).
-- Capacidades multimodales: únicamente audio a texto; no hay visión ni audio generativo.
+- Soporte de agentes y razonamiento multi-paso: no disponible (modelo ASR, no generativo de texto general).
+- Capacidad de visión o audio más allá del ASR: no disponible.
 - Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el modelo genera marcas de tiempo por palabra que permiten segmentar intervenciones y atribuir frases a hablantes en pipelines posteriores, con un peso de solo 1,50 GiB que deja VRAM libre para el resto del stack.
-- Subtitulado automático de vídeo: las marcas de 80 ms y la alineación forzada facilitan la sincronización de subtítulos en 14 idiomas, incluidos español, francés, alemán e italiano.
-- Atención al cliente por voz: transcripción en tiempo real de llamadas multilingües en GPUs de 4-8 GB, con despliegue en vLLM para servir múltiples flujos concurrentes.
-- Indexación y búsqueda de archivos de audio: transcripción masiva de podcasts o archivos históricos con marcas de tiempo para búsqueda por fragmentos.
-- Subtitulado y transcripción en el borde (edge): al caber en 4 GB de VRAM en Blackwell, permite desplegar ASR en estaciones de trabajo o servidores pequeños sin GPUs de datacenter.
-- Generación de datasets de voz para entrenamiento: transcripción de corpus de audio con alineación forzada para producir pares audio-texto etiquetados con tiempos.
-- Accesibilidad: transcripción en vivo de clases o eventos en varios idiomas con latencia reducida gracias a la menor huella de memoria.
+- Transcripción de reuniones y actas: el modelo puede procesar audio multilingüe y devolver texto con marcas de tiempo por palabra, lo que permite generar actas sincronizadas y buscar fragmentos concretos en la grabación.
+- Subtitulado automático de vídeo: las marcas de tiempo de 80 ms y la alineación forzada facilitan la generación de subtítulos con sincronización precisa en 14 idiomas, adecuado para plataformas de contenido.
+- Atención al cliente con transcripción en vivo: al caber en GPUs de 4-8 GB, permite desplegar transcripción en streaming de alta concurrencia en servidores modestos, integrable en sistemas de análisis de llamadas.
+- Pipelines de compliance y auditoría: la transcripción multilingüe con timestamps permite indexar y auditar conversaciones grabadas, con la ventaja de la licencia Apache 2.0 para uso comercial.
+- Investigación en lingüística y corpus: la alineación forzada y el soporte de 14 idiomas permiten construir corpus anotados a nivel de palabra para estudios fonéticos y de traducción.
+- Despliegue en edge o estaciones de trabajo: gracias a los 1,50 GiB de pesos, puede ejecutarse en GPUs Blackwell consumer (RTX 5090 y similares) para transcripción local sin depender de la nube.
+- Integración en herramientas de accesibilidad: transcripción en tiempo real de audio para personas con discapacidad auditiva, con la ventaja de bajo consumo de VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible. Los únicos datos medidos que aporta la model card son de fidelidad de cuantización:
-
-| Metrica | Valor |
-|---|---|
-| SQNR medio (matrices lineales) | 20,446 dB |
-| SQNR mínimo | 20,40 dB |
-| Reduccion de pesos vs BF16 | 62,4 % |
-| Tamano safetensors | 1,50 GiB (1,61 GB) vs 4,00 GiB (4,29 GB) BF16 |
-| Tensores cuantizados NVFP4 | 0,98 GiB |
-| Tensores protegidos BF16 | 0,53 GiB |
-| Numero de tensores totales | 2.963 |
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de fidelidad de cuantización: SQNR medio de 20,446 dB (mínimo 20,40 dB) sobre las 568 matrices lineales, y una reducción de peso del 62,4 % (de 4,00 GiB a 1,50 GiB). No se proporcionan cifras de WER, MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB de pesos más overhead de activaciones y KV cache; la model card indica que encaja en GPUs de 4 GB, 6 GB y 8 GB o más.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090 y superiores) por el soporte nativo de NVFP4; requiere kernels compatibles con `compressed-tensors` NVFP4.
-- Cabe en GPU de consumo: sí, en Blackwell de 4-8 GB; para arquitecturas anteriores (RTX 30/40, Hopper) la model card remite a la build hermana MXFP4, que soporta Marlin y ROCm.
-- Opciones de despliegue: vLLM (librería declarada); no se mencionan llama.cpp, Ollama ni TGI para esta build.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,50 GiB solo de pesos; el consumo total depende del lote y de la longitud de audio, pero el autor indica que cabe en GPUs de 4 GB, 6 GB y 8 GB o más.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5090 y serie RTX 50) por el soporte nativo de NVFP4; el modelo original BF16 requiere 8 GB o más.
+- Cabe en GPU consumer: sí, en GPUs Blackwell de 4-8 GB o superiores; en arquitecturas anteriores el soporte de NVFP4 puede no estar disponible.
+- Opciones de despliegue: vLLM (librería de referencia), con formato compressed-tensors; otras opciones no disponibles en la información.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| IteraCompute/cohere-transcribe-2.0-NVFP4 | 2,147 mil M | No disponible | NVFP4 W4A16 (1,50 GiB) | Apache 2.0 | NVIDIA Blackwell 4-8 GB+ |
-| CohereLabs/cohere-transcribe-2.0 (BF16) | 2,147 mil M | No disponible | BF16 (4,00 GiB) | Apache 2.0 | GPU 8 GB+ |
-| IteraCompute/cohere-transcribe-2.0-MXFP4 | 2,147 mil M | No disponible | MXFP4 (~1,5 GiB) | Apache 2.0 | Blackwell, RTX 30-40, Hopper Marlin, ROCm |
+| IteraCompute/cohere-transcribe-2.0-NVFP4 | no disponible (1,50 GiB en pesos) | no disponible | 14 | Apache 2.0 | safetensors NVFP4 |
+| CohereLabs/cohere-transcribe-2.0 (BF16) | no disponible (4,00 GiB en pesos) | no disponible | 14 | Apache 2.0 | safetensors BF16 |
+| IteraCompute/cohere-transcribe-2.0-MXFP4 | no disponible | no disponible | 14 | Apache 2.0 | safetensors MXFP4 |
 
-No se dispone de datos de rendimiento (WER) para comparar la calidad de transcripción entre estas variantes ni frente a otros modelos ASR de la misma categoría.
+No se dispone de datos de rendimiento (WER u otras métricas) para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 introduce pérdida de precisión en las matrices lineales (SQNR medio de 20,446 dB); no se han publicado mediciones de WER que cuantifiquen el impacto real en transcripción.
-- Requiere hardware NVIDIA Blackwell y kernels compatibles con NVFP4; en GPUs anteriores hay que usar la build MXFP4.
-- Dependencia de vLLM: no se documentan rutas de despliegue alternativas para esta build.
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo ASR multilingüe es esperable un rendimiento desigual entre idiomas, pero no hay datos que lo confirmen.
-- Riesgo de alucinación: no documentado para este modelo; en ASR, los errores se manifiestan como sustituciones u omisiones de palabras, no como texto inventado, aunque no hay mediciones disponibles.
-- Cobertura de 14 idiomas; no se especifica el rendimiento por idioma ni el soporte de acentos o dialectos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base y de los kernels NVFP4 utilizados.
-- Para producción, validar la calidad de transcripción con un conjunto propio antes de desplegar, dado que no hay benchmarks publicados.
+- El recuento de parámetros no está verificado por el autor; no debe inferirse el tamaño del modelo a partir del tamaño de los pesos.
+- La cuantización NVFP4 introduce una pérdida de fidelidad medida de 20,446 dB de SQNR; aunque el autor preserva las cabezas CTC y el front-end en BF16, puede haber degradación en la transcripción respecto al modelo BF16.
+- Requiere hardware Blackwell para aprovechar NVFP4; en GPUs sin soporte nativo el rendimiento o la compatibilidad pueden verse comprometidos.
+- No se dispone de información sobre sesgos del modelo base, riesgo de alucinación en transcripción ni limitaciones de contexto o idioma más allá de la lista de 14 idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base CohereLabs/cohere-transcribe-2.0.
+- El modelo es exclusivamente ASR; no soporta tool calling, agentes ni generación de texto general.
+- Solo 44 descargas y 0 likes en el momento de la ficha; el ecosistema de validación comunitaria es reducido.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/IteraCompute/cohere-transcribe-2.0-NVFP4
+- Hugging Face: https://huggingface.co/IteraCompute/cohere-transcribe-2.0-NVFP4
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Build hermana MXFP4: https://huggingface.co/IteraCompute/cohere-transcribe-2.0-MXFP4
-- Toolkit de cuantización (GitHub): https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Web de IteraCompute: https://iteracompute.com/
+- Variante MXFP4: https://huggingface.co/IteraCompute/cohere-transcribe-2.0-MXFP4
+- Toolkit y cuaderno Colab: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Sitio de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

@@ -50,31 +50,5 @@
   "renamed_to": "amd/stable-diffusion-1.5_m1.0_npu",
   "renamed_at": "2026-11-28T07:12:10.857Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "amd/stable-diffusion-1.5-amdnpu · Hugging Face",
-      "url": "https://huggingface.co/amd/stable-diffusion-1.5-amdnpu",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "README.md · amd/stable-diffusion-1.5-amdnpu-onnx at main",
-      "url": "https://huggingface.co/amd/stable-diffusion-1.5-amdnpu-onnx/blob/main/README.md",
-      "snippet": "🚀 Stable Diffusion 1.5 on AMD AI PC NPU \"Stable Diffusion is a latent text-to-image diffusion model capable of generating photo-realistic images given any text input."
-    },
-    {
-      "title": "stable-diffusion-1.5-amdnpu · Models",
-      "url": "https://www.modelscope.cn/models/amd/stable-diffusion-1.5-amdnpu/summary",
-      "snippet": "🚀 Stable Diffusion 1.5 on AMD AI PC NPU \"Stable Diffusion is a latent text-to-image diffusion model capable of generating photo-realistic images given any text input. For more information about how Stable Diffusion functions, please have a look at 🤗&#x27;s Stable Diffusion blog \". More details about this model can be found on the original Hugging Face model card: stable-diffusion-v1-5/stable ..."
-    },
-    {
-      "title": "Stable Diffusion Now Optimized for AMD Radeon™ GPUs and Ryzen™ AI APUs",
-      "url": "https://stability.ai/news-updates/stable-diffusion-now-optimized-for-amd-radeon-gpus",
-      "snippet": "We&#x27;ve collaborated with AMD to deliver select ONNX-optimized versions of the Stable Diffusion model family, engineered to run faster and more efficiently on AMD Radeon™ GPUs and Ryzen™ AI APUs."
-    },
-    {
-      "title": "Running Stable Diffusion on AMD GPUs: Uncensored Local Setup in 2026",
-      "url": "https://offlinecreator.com/blog/stable-diffusion-amd-gpu-local-2026",
-      "snippet": "Can you run Stable Diffusion on AMD Radeon GPUs locally? Yes - here&#x27;s exactly how. ROCm on Linux, DirectML on Windows, performance expectations, and which AMD cards actually work for uncensored AI image generation."
-    }
-  ]
+  "sources": []
 }

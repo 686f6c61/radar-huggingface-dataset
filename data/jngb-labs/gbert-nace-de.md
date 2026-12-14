@@ -2,98 +2,104 @@
 
 ## Resumen
 
-gbert-nace-de es un modelo de clasificación de texto en alemán desarrollado por jngb-labs que asigna códigos de actividad económica NACE Rev. 2.1 (equivalentes a los WZ 2025 alemanes hasta cuatro dígitos) a partir del texto libre del objeto social (*Unternehmensgegenstand*) que las empresas alemanas publican en el registro mercantil. Se construye sobre deepset/gbert-base, un BERT de 110 millones de parámetros, mediante ajuste fino sucesivo con datos austriacos etiquetados oficialmente y etiquetas generadas por modelos de la familia Claude para el dominio alemán.
+gbert-nace-de es un modelo de clasificación de texto en alemán desarrollado por jngb-labs que asigna códigos de actividad económica NACE Rev. 2.1 (equivalentes a los WZ 2025 alemanes hasta cuatro dígitos) a partir del objeto social de empresas alemanas tal como aparece en el registro mercantil. Se trata de un fine-tuning de deepset/gbert-base, un BERT base con 110 millones de parámetros, sobre el que se ha construido un clasificador de 651 clases finales (608 en uso efectivo según el autor) que cubre la jerarquía completa: sección, división, grupo y clase.
 
-El problema que resuelve es concreto: en Alemania el código industrial oficial es confidencial por ley, de modo que quien quiera segmentar, contar o comparar empresas por sector solo dispone de ese párrafo redactado por un notario. Este modelo ofrece una alternativa abierta, con licencia MIT, pesos publicados y una tasa de error medida, para tareas de dimensionamiento de mercado, generación de listas de leads, modelos de riesgo o investigación económica.
+El problema que resuelve es concreto: Alemania asigna oficialmente un código de industria a cada empresa pero lo mantiene confidencial por ley, de modo que el registro público solo ofrece un párrafo de texto libre redactado por notario. Cualquier análisis sectorial, dimensionamiento de mercado, modelo de riesgo o investigación económica requería hasta ahora comprar los códigos a un proveedor de datos o estimarlos manualmente.
 
-Es relevante por su perfil de despliegue: 110 millones de parámetros permiten procesar el registro completo (1,65 millones de sociedades limitadas) en 33 horas sobre dos núcleos de CPU sin GPU. La contrapartida es que la referencia de evaluación son etiquetas generadas por un modelo de lenguaje, no códigos oficiales, y que solo lee los primeros 48 tokens del texto.
+El modelo es relevante por su enfoque de destilación entre jurisdicciones: al no existir etiquetas alemanas, se entrenó primero con datos austríacos (que sí publican código oficial) y se adaptó después a la prosa notarial alemana mediante etiquetas generadas por un LLM. Es de licencia MIT, cabe en CPU y procesa aproximadamente 13 empresas por segundo en dos núcleos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT), fine-tuning de deepset/gbert-base |
-| Parametros totales | 110.395.232 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 48 tokens de entrada (entrenado y evaluado con `max_length=48`) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | de (aleman) |
+| Arquitectura | Transformer encoder (BERT base) |
+| Parámetros totales | 110.395.232 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (entrada truncada a 48 tokens en uso recomendado) |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32; compatible con cuantización estándar de transformers) |
+| Idiomas soportados | Alemán (de) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tarea | text-classification (608 clases de cuatro digitos NACE/WZ) |
-| Etiquetas | 608 clases de 651 posibles; nombres en ingles en `nace_labels_en.json` |
-| Tamano del repositorio | 0,4 GB |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder BERT estandar de 110 millones de parametros, inicializado desde deepset/gbert-base y convertido en clasificador de 608 clases. El entrenamiento se realizo en tres fases: primero un ajuste fino sobre 220.230 entradas del registro mercantil austriaco con su codigo ONACE oficial (74,9% de acierto en secciones sobre empresas austriacas no vistas); despues, ante el salto de longitud entre el texto austriaco (34 caracteres de media) y el aleman (185 caracteres, redactado por notario), se genero una referencia alemana con Claude Opus 5 sobre 1.204 empresas, con tres pasadas y voto mayoritario, reservando 444 como conjunto de test; finalmente se reentreno con 604 de esas etiquetas de referencia (78,8% de acierto) y con 9.157 adicionales de Claude Sonnet 5, seleccionadas entre las empresas donde el modelo mostraba menor confianza (83,1%).
+La base es gbert-base de deepset, un BERT base estándar de 12 capas y 110 millones de parámetros preentrenado en corpus alemán. Sobre él se añade una cabeza de clasificación para 608 clases NACE de cuatro dígitos (651 en la evaluación, según la tabla de benchmarks). El modelo opera sobre los primeros 48 tokens de entrada (unos 210 caracteres de alemán), lo que cubre la longitud típica de un objeto social austríaco pero trunca buena parte de los alemanes, que promedian 185 caracteres.
 
-El conjunto final de entrenamiento suma 241.467 ejemplos, de los cuales el 8,8% son alemanes. Hiperparametros declarados: learning rate 1e-5, batch size 128, dos epocas, entrenado en un portatil. El coste total del proyecto, etiquetas incluidas, se situa ligeramente por encima de 100 euros. No se documenta uso de RLHF ni DPO; la innovacion metodologica principal es la destilacion de etiquetas desde un modelo de lenguaje ante la ausencia de etiquetas alemanas oficiales.
+El entrenamiento se realizó en tres fases. Primero, fine-tuning sobre 220.230 entradas del registro austríaco con su código ÖNACE oficial, alcanzando un 74,9% de acierto en sección sobre empresas austríacas retenidas. Segundo, adaptación al dominio alemán: 1.204 empresas alemanas fueron codificadas por Claude Opus 5 tres veces cada una (voto mayoritario), reservando 444 como conjunto de test. Tercero, entrenamiento adicional sobre esas etiquetas sintéticas para corregir la brecha de dominio (la precisión caía al 69,1% en empresas alemanas con el modelo solo austríaco). No se aplicó RLHF ni DPO; es un fine-tuning supervisado convencional. La innovación metodológica es la transferencia entre jurisdicciones con etiquetas generadas por LLM como puente.
 
 ## Capacidades
 
-- Clasificacion de texto en aleman: asigna una de 608 clases NACE Rev. 2.1 de cuatro digitos a partir del objeto social de una empresa.
-- Derivacion jerarquica de niveles superiores: la clase de cuatro digitos determina grupo (3 digitos), division (2 digitos) y seccion (letra).
-- Procesamiento por lotes a escala de registro completo: aproximadamente 13 empresas por segundo sobre dos nucleos de CPU.
-- Inferencia en CPU sin GPU, lo que facilita el despliegue masivo y de bajo coste.
-- Integracion con la libreria transformers mediante `pipeline("text-classification")` y compatibilidad con text-embeddings-inference y endpoints.
-- Uso como base para ajuste fino con etiquetas propias del usuario.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es un clasificador discriminativo, no un modelo generativo.
-- Multilingue: no; unicamente aleman.
+- Clasificación de texto multinivel: devuelve la clase NACE de cuatro dígitos, de la que se derivan grupo (3 dígitos), división (2 dígitos) y sección (letra).
+- Procesamiento de prosa notarial alemana: entrenado específicamente sobre el estilo del *Unternehmensgegenstand* del registro mercantil.
+- Clasificación de 608 clases de actividad económica (NACE Rev. 2.1 / WZ 2025).
+- Salida con puntuación de confianza calibrada de forma utilizable: el score ordena bien los aciertos (por encima de 0,9 la precisión de clase llega al 96,9%).
+- Ejecución en CPU: no requiere GPU para inferencia.
+- Integración con el pipeline de transformers y con text-embeddings-inference / endpoints compatibles.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un clasificador puro.
+- Multilingüismo: únicamente alemán.
 
 ## Casos de uso
 
-- Codificacion de un registro mercantil completo: procesar por lotes los objetos sociales de cientos de miles de sociedades limitadas alemanas para obtener su codigo de actividad, aprovechando el rendimiento de 13 empresas por segundo en CPU y evitando costes de GPU.
-- Dimensionamiento de mercado por sector: contar y comparar empresas de un sector concreto (por ejemplo, fabricantes de maquinaria en Baviera) a partir del registro publico, usando la seccion o division para agregaciones amplias y la clase de cuatro digitos para analisis fino.
-- Generacion de listas de leads y segmentacion comercial: codificar exportaciones de CRM o listados de empresas nuevas para filtrar prospectos por industria antes de campanas o asignacion de comerciales.
-- Validacion de codigos de proveedores de datos: usar el modelo como segunda opinion con tasa de error conocida para auditar codigos comprados a terceros y detectar discrepancias sistematicas.
-- Modelos de credito y riesgo: incorporar el sector inferido como variable en scoring de pymes cuando el codigo oficial no esta disponible, asumiendo el margen de error documentado.
-- Investigacion economica y estadistica: construir series sectoriales reproducibles y abiertas sobre el registro aleman, con metodologia y error medido publicados, algo que las fuentes oficiales confidenciales no permiten replicar.
-- Punto de partida para ajuste fino: usar los pesos como baseline sobre el que entrenar con etiquetas propias verificadas por humanos, especialmente en las clases donde la confianza del modelo es baja.
+- Codificación masiva del registro mercantil: procesar los 1,65 millones de sociedades limitadas alemanas en unas 33 horas con un servidor de dos núcleos sin GPU, para construir bases de datos sectoriales completas.
+- Dimensionamiento de mercado y estudios económicos: contar y comparar empresas por industria (por ejemplo, cuántos fabricantes de maquinaria hay en Baviera) sin depender de proveedores de datos de pago.
+- Enriquecimiento de CRM y listas de leads: clasificar exportaciones de CRM o listas de prospectos escritas en prosa registral para segmentar por sector.
+- Validación de códigos de terceros: usar el modelo como segunda opinión con tasa de error conocida frente a los códigos comprados a un proveedor de datos.
+- Modelos de crédito y riesgo: incorporar la industria estimada como variable en scoring crediticio cuando el código oficial no está disponible.
+- Detección de nuevas constituciones: clasificar automáticamente empresas recién registradas a medida que se publican en el registro.
+- Punto de partida para fine-tuning: servir de baseline sobre el que entrenar con etiquetas propias o mejorar con datos etiquetados por humanos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 444 sociedades limitadas alemanas no vistas en entrenamiento (margen aproximado de ±3,5 puntos):
+Resultados declarados por el autor (no verificados de forma independiente). La referencia son etiquetas generadas por Claude Fable 5.2 sobre 3.998 empresas alemanas retenidas, sin intervención humana. El propio examinador muestra una consistencia intra-modelo del 95,1% en sección y 88,5% en clase, lo que marca el techo alcanzable frente a esta referencia.
 
-| Nivel | Categorias | Precision |
-|---|---|---|
-| Seccion (letra) | 22 | 83,1% |
-| Division (2 digitos) | 87 | 73,6% |
-| Grupo (3 digitos) | 287 | 68,0% |
-| Clase (4 digitos) | 651 | 64,0% |
+| Nivel | Categorías | Acierto | Margen |
+|---|---:|---:|---:|
+| Sección (letra) | 22 | 82,4% | ±1,2 |
+| División (2 dígitos) | 87 | 75,3% | ±1,3 |
+| Grupo (3 dígitos) | 287 | 66,8% | ±1,5 |
+| Clase (4 dígitos) | 651 | 62,6% | ±1,5 |
 
-Referencia comparativa declarada: las reglas de palabras clave escritas a mano que el modelo sustituye acertaban el 28,0% de las secciones. En la fase intermedia, el modelo entrenado solo con datos austriacos alcanzaba el 74,9% de secciones en empresas austriacas y caia al 69,1% en empresas alemanas. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Calibración del score (mismas 3.998 empresas):
+
+| Score | Porcentaje de empresas | Clase correcta | Sección correcta |
+|---|---:|---:|---:|
+| < 0,3 | 25% | 26,8% | 67,3% |
+| 0,3–0,5 | 22% | 49,3% | 76,0% |
+| 0,5–0,7 | 27% | 77,6% | 88,6% |
+| 0,7–0,9 | 19% | 90,8% | 94,9% |
+| ≥ 0,9 | 7% | 96,9% | 98,1% |
+
+Test adicional: 444 empresas retenidas codificadas tres veces por Claude Opus 5 con voto mayoritario dieron 83,1% en sección y 64,0% en clase. Como referencia, las reglas de palabras clave manuales que el modelo sustituye acertaban el 28,0% de las secciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (110 millones de parametros, aproximadamente 0,44 GB de pesos); en fp16 alrededor de 0,22 GB.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (RTX 3060, RTX 4090) acelera el procesamiento por lotes, pero el modelo esta disenado para CPU.
-- Cabe holgadamente en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: transformers con `pipeline`, text-embeddings-inference, endpoints compatibles; no se documenta soporte especifico de vLLM, llama.cpp u Ollama para este modelo.
-- Latencia y throughput: aproximadamente 13 empresas por segundo sobre dos nucleos de CPU; el registro completo de 1,65 millones de sociedades tardo 33 horas en una maquina de dos nucleos sin tarjeta grafica.
+- VRAM para inferencia: aproximadamente 0,5 GB en fp32 (110 M de parámetros); menos de 0,3 GB en fp16.
+- GPU recomendadas: no requiere GPU; funciona en cualquier CPU. Cualquier GPU consumer (RTX 3060 en adelante) acelera el throughput, pero no es necesaria.
+- Cabe en cualquier GPU consumer e incluso en Raspberry Pi y entornos sin acelerador.
+- Despliegue: pipeline de transformers, text-embeddings-inference, endpoints compatibles de Hugging Face; también exportable a ONNX para servir en CPU.
+- Throughput medido: unas 13 empresas por segundo en dos núcleos de CPU; 1,65 millones de empresas en 33 horas en un servidor cloud de dos núcleos sin GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gbert-nace-de | 110 M | 48 tokens | Clasificacion NACE/WZ en aleman | MIT | Hugging Face |
-| deepset/gbert-base | 110 M | 512 tokens | Modelo base aleman (MLM) | MIT | Hugging Face |
-| Modelos NACE genericos | no disponible | no disponible | Clasificacion de actividad economica | no disponible | no disponible |
+| gbert-nace-de | 110 M | 512 (uso a 48) | Clasificación NACE alemana | MIT | Hugging Face |
+| deepset/gbert-base | 110 M | 512 | Modelo base alemán (sin clasificación sectorial) | MIT | Hugging Face |
+| Modelos NACE genéricos | no disponible | no disponible | Clasificación sectorial multilingüe | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de modelos comparables especificos para clasificacion NACE en aleman con pesos abiertos y metricas publicadas. La comparacion natural es con su modelo base, gbert-base, que no realiza esta tarea por si mismo y requeriria ajuste fino con etiquetas propias.
+No se conocen en la información disponible alternativas públicas equivalentes especializadas en clasificación NACE de prosa registral alemana; los proveedores comerciales de códigos de industria no publican pesos ni tasas de error comparables.
 
 ## Limitaciones y advertencias
 
-- La referencia de evaluacion es un modelo de lenguaje (mayoria de Claude Opus 5), no los codigos oficiales del instituto estadistico aleman, que son confidenciales; el 83,1% mide concordancia con esa referencia, no verdad oficial.
-- Profesor y examinador estan relacionados: la mayoria de las etiquetas alemanas de entrenamiento provienen de un modelo de la misma familia que la referencia, lo que puede inflar la puntuacion en una magnitud desconocida.
-- Solo lee los primeros 48 tokens; si la actividad real aparece en la tercera frase, el modelo no la ve. No se ha probado con entradas mas largas.
-- Cobertura incompleta: 608 de 651 clases; las 43 restantes no aparecen en los datos austriacos y no pueden predecirse. Sobre el registro aleman completo el modelo utilizo 285 clases.
-- Asigna un unico codigo por empresa, incluso cuando una firma desarrolla, fabrica y comercia simultaneamente.
-- La puntuacion no es una probabilidad calibrada: es el valor softmax de la clase ganadora y se refiere a la clase de cuatro digitos, por lo que una puntuacion baja puede coexistir con una seccion correcta.
-- El objeto social no equivale a la actividad real: una empresa que declara explotar una marca y en la practica envasa bebidas queda fuera del alcance de cualquier modelo de texto.
-- Riesgo de sesgo derivado de los datos austriacos y de las etiquetas generadas por modelos de lenguaje, con posible infrarrepresentacion de sectores poco frecuentes en Austria.
-- Uso comercial permitido por licencia MIT, pero sin garantias; para decisiones regulatorias o fiscales no sustituye al codigo oficial.
-- Idioma limitado al aleman; no aplica a textos en otros idiomas ni a objetos sociales en ingles.
+- Las etiquetas de referencia y de entrenamiento alemán fueron generadas por LLM sin verificación humana; la precisión reportada es "IA evaluada por IA" y no refleja el acuerdo con el código oficial, que es confidencial.
+- Aproximadamente una de cada seis empresas cae en la sección equivocada; a nivel de clase de cuatro dígitos el error supera el 37%.
+- Sesgo hacia la clase 64.21 (sociedades holding): el modelo la asigna al 13,8% de las empresas frente al 9,8% de la referencia, principalmente a costa de la 70.10 (sedes centrales).
+- Mal rendimiento en comercio mayorista (división 46): solo el 31% de acierto de clase.
+- Diversidad limitada de clases: usa 201 clases distintas donde la referencia usa 370.
+- Truncamiento a 48 tokens: los objetos sociales alemanes que superan los ~210 caracteres pierden información; el modelo no ve el texto completo.
+- Solo alemán; no procesa otros idiomas ni texto fuera del dominio registral.
+- No es el código oficial y no debe presentarse como tal en contextos regulatorios o fiscales.
+- Licencia MIT: permite uso comercial sin restricciones, pero sin garantías; el autor no asume responsabilidad por decisiones tomadas a partir de las predicciones.
 
 ## Enlaces
 

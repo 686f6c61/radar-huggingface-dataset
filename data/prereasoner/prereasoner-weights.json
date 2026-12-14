@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Open models by OpenAI | OpenAI",
-      "url": "https://openai.com/open-models/",
-      "snippet": "Advanced open-weight reasoning models to customize for any use case and run anywhere."
-    },
-    {
-      "title": "Prereasoner — Interpretable AI for spreadsheets",
-      "url": "https://prereasoner.com/",
-      "snippet": "Interpretable AI for spreadsheets. Unlike black-box AI, ours shows how the result is derived: every answer is a precise, step-by-step calculation run on your actual data — real, traceable, never invented."
-    },
-    {
-      "title": "Model Parameters in AI: What 70B Really Means (2026)",
-      "url": "https://stackviv.ai/blog/parameters-weights-ai-models",
-      "snippet": "Learn what model parameters are in AI, how weights shape neural networks, and why 70B matters. A clear guide to understanding AI model size and capability."
-    },
-    {
-      "title": "[2506.07998] Generative Modeling of Weights: Generalization or ...",
-      "url": "https://arxiv.org/abs/2506.07998",
-      "snippet": "Generative models have recently been explored for synthesizing neural network weights. These approaches take neural network checkpoints as training data and aim to generate high-performing weights during inference. In this work, we examine four representative, well-known methods on their ability to generate novel model weights, i.e., weights that are different from the checkpoints seen during ..."
-    },
-    {
-      "title": "AI Essentials: What are model weights? - ENGINE",
-      "url": "https://www.engine.is/news/category/ai-essentials-what-are-model-weights",
-      "snippet": "Model weights play a crucial role in determining the outputs of AI systems and access to model weights can enable an individual to make beneficial changes to the model (addressing a biased result or creating a new product) or to make malevolent changes (allowing the model to create CSAM or other illegal content)."
-    }
-  ]
+  "sources": []
 }

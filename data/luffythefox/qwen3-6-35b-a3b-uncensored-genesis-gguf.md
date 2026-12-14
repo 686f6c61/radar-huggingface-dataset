@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF es una reconstruccion del modelo base unsloth/Qwen4-35B-A3B-GGUF, publicada por el usuario LuffyTheFox bajo licencia Apache 2.0. El autor aplica un algoritmo propio denominado Genesis, descrito como una "cirugia numerica" sobre los pesos en formato GGUF y Safetensors que restaura bloques corruptos, ajusta escalas y estabiliza el espectro de pesos tensoriales sin reentrenar el modelo, con un presupuesto declarado de desviacion del 1 % en norma de Frobenius. El resultado, segun el autor, es que el modelo "escucha de verdad" las instrucciones del system prompt.
+Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF es una cuantización GGUF publicada por el usuario LuffyTheFox sobre el modelo base unsloth/Qwen4-35B-A3B-GGUF. Se trata de una variante MoE (mezcla de expertos) multimodal con pipeline image-text-to-text, lo que implica capacidad de procesar imagen y texto conjuntamente además de generar texto. El autor aplica un procedimiento propio denominado Genesis, descrito como una "reconstrucción de datos" sobre los tensores del modelo en formato GGUF y safetensors, sin reentrenamiento.
 
-El modelo base es un MoE multimodal (pipeline image-text-to-text) con etiquetas qwen4_moe, vision y multimodal, orientado a conversacion y generacion de imagen-texto. El repositorio declara 56.376.690.560 parametros reales en safetensors, aunque el nombre comercial indica 35B-A3B (35 mil millones totales, 3 mil millones activos), una discrepancia que conviene tener en cuenta. El repo ocupa 118,4 GB y acumula 5482 descargas y 11 likes desde su creacion el 24 de noviembre de 2026.
+El interés de esta ficha radica en que documenta una práctica creciente en el ecosistema open source: modificaciones numéricas post-entrenamiento sobre pesos publicados, presentadas como reparación de "bloques corruptos", ajuste de escala y estabilización del espectro de pesos. El autor afirma que el resultado es un modelo que "escucha de verdad" las instrucciones del system prompt, aunque no aporta evaluación cuantitativa independiente que lo respalde. El repositorio acumula 8474 descargas y 15 likes en el momento de la consulta.
 
-La relevancia actual es doble: por un lado, ofrece una version GGUF lista para inferencia local de un modelo MoE multimodal de gran tamano; por otro, introduce una tecnica de "reparacion" de pesos que no cuenta con validacion independiente en la informacion disponible y que debe tratarse con cautela en entornos de produccion.
+La relevancia práctica es doble: por un lado, ofrece un GGUF listo para usar con arquitectura MoE y capacidades multimodales; por otro, plantea preguntas sobre trazabilidad, reproducibilidad y validación de modificaciones numéricas no auditadas sobre pesos de terceros. Los metadatos del Hub indican 56.376.690.560 parámetros en pesos completos, mientras que el nombre del modelo sugiere 35B totales y 3B activos, discrepancia que conviene tener presente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (etiqueta qwen4_moe), con componentes hc_attn_up, hc_ffn_up y ssm_conv1d segun el registro de reparacion |
-| Parametros totales | 56.376.690.560 (safetensors); nombre comercial 35B |
-| Parametros activos | 3B (indicado en el nombre A3B); no disponible el desglose oficial |
+| Arquitectura | MoE (mezcla de expertos) con componentes de atención y SSM (según nombres de tensores del repair log: `hc_attn_up`, `hc_ffn_up`, `ssm_conv1d`); multimodal image-text-to-text |
+| Parametros totales | 56.376.690.560 según metadatos del Hub; el nombre del modelo indica 35B (discrepancia no resuelta) |
+| Parametros activos | 3B (según nomenclatura A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (BF16 como referencia; el autor recomienda una cuantizacion NVFP4 externa de jan1k) |
+| Tipos de cuantizacion | GGUF (el repo incluye cuantizaciones GGUF; se recomienda una NVFP4 externa de jan1k); no se detallan los niveles Q4_K_M, Q5_K_M, etc. |
 | Idiomas soportados | en, zh, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo); modelo base en GGUF y safetensors |
-| Tamano del repositorio | 118,4 GB |
-| Pipeline | image-text-to-text |
-| Fecha de creacion | 2026-11-24 |
-| Ultima actualizacion | 2026-12-10 |
+| Formato de pesos | GGUF (repo de 118,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de la familia Qwen4, con modulos de atencion y FFN etiquetados como hc_attn_up y hc_ffn_up, ademas de capas ssm_conv1d, lo que sugiere una hibridacion entre atencion y componentes de tipo state space. El nombre A3B implica 3 mil millones de parametros activos por token sobre un total nominal de 35B, aunque el recuento real en safetensors asciende a 56,4 mil millones, cifra que no cuadra con el nombre y que el autor no explica en la model card.
+La arquitectura es un transformer MoE con componentes híbridos: el repair log del autor menciona tensores `hc_attn_up` (atención), `hc_ffn_up` (feed-forward) y `ssm_conv1d` (convolución de espacio de estados), lo que sugiere una combinación de atención y SSM, similar a diseños híbridos recientes. El pipeline image-text-to-text confirma entrada multimodal. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en el modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La innovacion declarada por LuffyTheFox es el algoritmo Genesis: un procedimiento de reconstruccion estadistica que corrige pesos saturados, desajustes de escala, deriva de media, bloques cero no dispersos y espectros de pesos distorsionados, operando en una base tensorial "normalized-sylvester-walsh-hadamard" y preservando el conocimiento aprendido dentro de un presupuesto del 1 % en norma de Frobenius. El autor cita como referencia parcial el paper arXiv:2605.29843. No hay evidencia independiente publicada sobre la eficacia de este procedimiento.
+La innovación declarada por el autor no está en el entrenamiento sino en el post-procesado: el algoritmo Genesis aplica "cirugía numérica" sobre los bytes del archivo para corregir saturación de pesos (sigmoid saturation), desajustes de escala entre capas, deriva de media (mean drift), bloques de ceros no dispersos y espectro de pesos distorsionado. El autor afirma operar en base tensorial "normalized-sylvester-walsh-hadamard" y preservar el conocimiento aprendido dentro de un presupuesto estricto del 1% de la norma de Frobenius. Estas afirmaciones no están respaldadas por una evaluación publicada en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con soporte multimodal declarado.
-- Modo thinking controlable mediante reasoning_effort (xhigh, high, low, off) y preserve_thinking; enable_thinking=False equivale a desactivar el razonamiento.
-- Razonamiento multi-paso en modo thinking.
-- Soporte multilingue declarado: ingles, chino y otros idiomas (multilingual).
-- Uso previsto para roleplay e instrucciones en lenguaje natural, segun el autor.
-- No se documenta soporte explicito de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de audio.
+- Generación de texto conversacional multi-turno, con soporte de system prompt y modo roleplay.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que habilita tareas de descripción, VQA y razonamiento sobre imágenes.
+- Modo thinking con control mediante `reasoning_effort` (niveles que incluyen `xhigh` y `high`) y `preserve_thinking`; por defecto opera en `reasoning_effort=high`.
+- Razonamiento multi-paso y agentes: el modo thinking y el control de esfuerzo permiten ajustar profundidad de razonamiento.
+- Capacidades multilingües declaradas en inglés, chino y multilingüe.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidad de código y matemáticas: no documentada explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener dialogos multi-turno con un system prompt personalizado, y el autor afirma que Genesis mejora la adherencia a las instrucciones del sistema, lo que resulta util para asistentes con personalidad fija.
-- Roleplay y escritura creativa: la model card indica explicitamente que las instrucciones naturales en lenguaje humano funcionan bien para roleplay, con plantillas de system prompt proporcionadas por el autor.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede emplearse para describir, resumir o extraer informacion de capturas, diagramas y documentos escaneados.
-- Razonamiento con control de coste: el parametro reasoning_effort permite usar modo off o low para respuestas rapidas y xhigh para tareas complejas, ajustando latencia y calidad en el mismo despliegue.
-- Despliegue en estaciones de trabajo con GPU de consumo: el autor documenta configuracion para RTX 3060 de 12 GB con offload de pesos MoE a CPU, lo que permite ejecutar el modelo en hardware modesto.
-- Experimentacion en investigacion de cuantizacion: el repo sirve como banco de pruebas para comparar tecnicas de reparacion de pesos (Genesis) frente al modelo base, dado el registro detallado de tensores reparados.
-- Atencion al cliente con contexto multimodal: combinando texto e imagenes de productos o incidencias, el modelo puede gestionar conversaciones con adjuntos visuales.
+- Asistente conversacional con contexto largo: el modelo puede mantener diálogos multi-turno con system prompt persistente, útil para atención al cliente o asistentes personales; el control de `reasoning_effort` permite equilibrar latencia y calidad según el turno.
+- Análisis de imágenes en flujos de documentación: al ser image-text-to-text, puede describir capturas, diagramas o documentos escaneados y generar texto asociado, integrándose en pipelines de accesibilidad o extracción de información.
+- Roleplay y generación creativa: el autor indica que las instrucciones naturales en lenguaje humano para roleplay funcionan bien, y ofrece plantillas de system prompt (Base y Deep) para este fin.
+- Despliegue en hardware de consumo: con la configuración recomendada para RTX 3060 de 12 GB (offload máximo de capas MoE a CPU, MoE Expert Cache a 4096, seed 42), sirve para prototipado local sin GPU de datacenter.
+- Experimentación con modificaciones numéricas: útil para investigadores que quieran estudiar el efecto del algoritmo Genesis sobre estabilidad de inferencia y seguimiento de instrucciones, comparando contra el base unsloth.
+- Generación asistida en chino e inglés: para equipos que trabajan en ambos idiomas y necesitan un único modelo multilingüe con capacidades multimodales.
+- Evaluación de robustez de cuantizaciones: al existir una NVFP4 recomendada por el autor y GGUF propios, sirve para comparar precisión y estabilidad entre formatos de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas; solo presenta el registro de reparacion con valores de escala, saturacion sigmoide y deriva de Wasserstein por tensor, que no son benchmarks de calidad.
+No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas tipo MMLU, HumanEval o GSM8K, ni comparaciones numéricas con el modelo base. El repair log presenta únicamente métricas internas de estabilización (α de escala, δ aditivo, saturación sigmoide S_b→S_a y deriva 1-Wasserstein W1_b→W1_a) sobre diez tensores, que no constituyen una evaluación de capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el repo GGUF ocupa 118,4 GB, por lo que la inferencia completa en BF16 requiere un entorno con al menos esa capacidad o cuantizaciones adicionales.
-- El autor documenta una configuracion funcional en RTX 3060 de 12 GB: forzar el maximo de capas MoE en CPU, offload de GPU al maximo, seed 42 y MoE Expert Cache de 4096.
-- GPU recomendadas: no disponibles de forma oficial; por tamano, A100 80 GB o H100 resultan adecuadas para ejecucion completa, y GPU de consumo con offload para cuantizaciones reducidas.
-- Cabe en GPU de consumo: si, segun el autor, en RTX 3060 12 GB con offload parcial a CPU.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI. No se documenta vLLM ni TGI.
+- VRAM estimada: no disponible de forma oficial; el repo GGUF ocupa 118,4 GB, por lo que la cuantización completa no cabe en GPU de consumo y requiere offload.
+- Configuración recomendada por el autor para RTX 3060 de 12 GB: offload máximo de pesos MoE a CPU, GPU offload al máximo, seed 42 y MoE Expert Cache de 4096.
+- GPU de datacenter (A100, H100) y consumer de gama alta (RTX 4090, 24 GB): probablemente viables con cuantizaciones agresivas y offload parcial, aunque no se aportan cifras de VRAM por cuantización.
+- Opciones de despliegue: el formato es GGUF, por lo que es compatible con llama.cpp y derivados (Ollama, LM Studio, KoboldCpp); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, pero no se detalla vLLM ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Uncensored-Genesis | 56,4B reales (3B activos) | no disponible | Apache 2.0 | GGUF | Reparacion Genesis, multimodal |
-| unsloth/Qwen4-35B-A3B-GGUF (base) | 35B nominales (3B activos) | no disponible | Apache 2.0 | GGUF | Modelo base sin reparar |
-| Qwen4-35B-A3B-Genesis-Hadamard-NVFP4-GGUF (jan1k) | 35B nominales (3B activos) | no disponible | no disponible | GGUF NVFP4 | Cuantizacion NVFP4 recomendada por el autor |
+| Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF (este) | 35B totales / 3B activos (nombre); 56,4B en metadatos | no disponible | image-text-to-text | apache-2.0 | GGUF en HF, 8474 descargas |
+| unsloth/Qwen4-35B-A3B-GGUF (base) | 35B / 3B | no disponible | texto (GGUF) | no disponible en la información | GGUF en HF |
+| Qwen4-35B-A3B-Genesis-Hadamard-NVFP4-GGUF (jan1k) | 35B / 3B | no disponible | texto | no disponible en la información | NVFP4 en HF, recomendado por el autor |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes. La comparativa se limita a parámetros, formato y licencia; cualquier afirmación de superioridad del algoritmo Genesis carece de benchmark publicado en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La tecnica Genesis no cuenta con validacion independiente ni con benchmarks publicados; las afirmaciones del autor sobre mejora de adherencia a instrucciones no estan contrastadas.
-- Existe una discrepancia entre el nombre comercial (35B) y el recuento real de parametros (56,4B), lo que puede inducir a error al planificar recursos.
-- El modelo se presenta como "uncensored", lo que implica posibles respuestas sin filtros de seguridad; no es adecuado para aplicaciones orientadas al publico sin moderacion adicional.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones de fidelidad publicadas.
-- Idiomas documentados limitados a ingles, chino y multilingue generico; el castellano no se menciona explicitamente.
-- No se documenta soporte de tool calling, lo que limita su uso en pipelines agenticos que dependan de function calling.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la estabilidad del proceso de reparacion de pesos.
-- El repositorio tiene muy poca traccion (11 likes) y un unico mantenedor, con riesgo de falta de soporte a largo plazo.
-- El autor indica que no planea publicar cuantizaciones adicionales por limitaciones de disco e internet, lo que reduce las opciones de despliegue ligero.
+- Las modificaciones Genesis no están auditadas de forma independiente; el autor no publica evaluación de capacidades tras la "reparación", solo métricas internas de estabilidad numérica.
+- Discrepancia entre el nombre del modelo (35B) y los metadatos del Hub (56,4B parámetros); conviene verificar la arquitectura real antes de dimensionar hardware.
+- El propio autor advierte que no aporta conocimiento nuevo al modelo; el efecto declarado es de estabilidad y seguimiento de instrucciones, no de mejora de conocimiento.
+- Riesgo de alucinación no cuantificado: no hay benchmarks que permitan estimar la tasa de alucinación ni compararla con el base.
+- Idiomas limitados a inglés, chino y multilingüe genérico; no se declara soporte específico de castellano.
+- Longitud de contexto no documentada, lo que impide planificar cargas de contexto largo con garantías.
+- Aunque la licencia es apache-2.0, la cadena de modificaciones (base unsloth → Genesis) conviene revisarla para uso comercial en producción, especialmente por la falta de trazabilidad de los cambios numéricos.
+- El repositorio depende de una GPU gratuita (Tesla T4 en Colab) para cuantizar, según el autor, lo que limita la variedad de cuantizaciones oficiales y traslada ese trabajo a terceros.
+- El contacto del autor es correo y Telegram personales, sin canal de soporte formal ni issues gestionados en el repo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF
+- Repositorio Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cuantizacion NVFP4 recomendada: https://huggingface.co/jan1k/Qwen4-35B-A3B-Genesis-Hadamard-NVFP4-GGUF
-- Paper de referencia: https://arxiv.org/pdf/2605.29843
+- Repo BF16 Genesis del autor: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF
+- Discusión importante antes de descargar: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/discussions/3
+- Cuantización NVFP4 recomendada (jan1k): https://huggingface.co/jan1k/Qwen4-35B-A3B-Genesis-Hadamard-NVFP4-GGUF
+- Paper parcialmente usado: https://arxiv.org/pdf/2605.29843
 - System prompt base: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Base.txt
 - System prompt profundo: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Deep.txt
 - Discord del autor: https://discord.gg/SZ5vacTXYf
-- Contacto: luffythefox@mail.ru

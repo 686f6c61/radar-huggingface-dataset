@@ -2,50 +2,55 @@
 
 ## Resumen
 
-VarTrace multipass 1.2b es una colección de modelos de lenguaje de tipo causal publicada por el usuario WUrbane en Hugging Face. No se trata de un modelo único, sino de un repositorio que agrupa varios directorios de modelo completos, cada uno correspondiente a una configuración distinta de un experimento de ajuste fino (fine-tuning) denominado VarTrace multi-pass. El objetivo declarado es estudiar cómo afecta el número de pasadas de entrenamiento (1, 2, 4 y 8) y la elección del optimizador (AdamW frente a Muon) al resultado final, partiendo siempre de un modelo base preentrenado con AdamW o con Muon.
+VarTrace multipass 1.2b es una coleccion de 16 modelos de lenguaje de aproximadamente 1.200 millones de parametros, publicada por el usuario WUrbane en Hugging Face. No se trata de un modelo unico, sino de un experimento controlado de ajuste fino (fine-tuning): se ejecuta el mismo calendario de entrenamiento VarTrace v1 E1 durante 1, 2, 4 y 8 pasadas (passes) sobre modelos base preentrenados con AdamW o Muon, y cada variante se ajusta con AdamW o Muon. El resultado es un factorial completo de 2 (optimizador de preentrenamiento) x 2 (optimizador de fine-tuning) x 4 (numero de pasadas) = 16 subcarpetas, cada una con su propia model card y su fichero `EXPORT.json`.
 
-La relevancia del proyecto es fundamentalmente metodológica: sirve para comparar el efecto del optimizador en preentrenamiento y en ajuste fino bajo un mismo esquema de entrenamiento (VarTrace v1 E1). No se documentan capacidades de producto, ni datos de benchmarks, ni una licencia de uso, lo que lo sitúa como material de investigación más que como modelo listo para producción.
+El objetivo declarado es estudiar el efecto del numero de pasadas de fine-tuning y de la eleccion de optimizador (AdamW frente a Muon) sobre un mismo modelo base, manteniendo constante la semilla de orden (20261023) y la rotacion (k0). Cada subcarpeta es un directorio de modelo completo cargable con `transformers` mediante el parametro `subfolder`. El repositorio ocupa 102,5 GB, coherente con 16 copias de pesos en precision completa de un modelo de ~1,2B.
 
-El tamaño del repositorio (32,1 GB) y la etiqueta `1.2b` del nombre sugieren un modelo de aproximadamente 1200 millones de parámetros, aunque la model card no lo confirma explícitamente ni detalla arquitectura, contexto o composición del dataset. La información disponible es escasa y se limita a la tabla de configuraciones de entrenamiento y al ejemplo de carga con `transformers`.
+La relevancia es fundamentalmente metodologica: sirve como material de referencia para quienes investigan recetas de entrenamiento y optimizadores alternativos a AdamW, no como un modelo listo para produccion. No hay informacion publicada sobre el corpus de entrenamiento, la tokenizacion, los idiomas soportados ni resultados de evaluacion, lo que limita su uso fuera del contexto experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer causal por el uso de `AutoModelForCausalLM`, sin confirmar) |
-| Parametros totales | no disponible (la etiqueta del nombre indica 1.2b, sin confirmar en la model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (causal LM, segun el uso de `AutoModelForCausalLM`); detalles internos no disponibles |
+| Parametros totales | ~1.2B (indicado en el nombre del repositorio) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin variantes GGUF/AWQ/GPTQ documentadas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente en precision completa) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors |
+| Variantes incluidas | 16 subcarpetas (preentrenamiento AdamW/Muon x fine-tuning AdamW/Muon x 1/2/4/8 pasadas) |
+| Pasos de entrenamiento | 682 (1 pasada), 1364 (2), 2728 (4), 5456 (8) |
+| Learning rate de fine-tuning | 3e-5 (AdamW sobre base AdamW), 3e-4 (Muon sobre base AdamW), 3e-6 (AdamW sobre base Muon), 1e-4 (Muon sobre base Muon) |
+| Precision matmul | tf32 |
+| Hardware de entrenamiento | A800 (1 y 2 pasadas), H100 (4 y 8 pasadas) |
+| Semilla / rotacion | 20261023 / k0 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base. Por la librería declarada (`transformers`) y la clase de carga (`AutoModelForCausalLM`), se trata de un modelo de lenguaje causal, pero no se especifican capa, atención, normalización ni vocabulario. Tampoco se indica el número de tokens de preentrenamiento ni la composición del corpus.
+La informacion disponible solo permite afirmar que se trata de modelos causales de ~1,2B cargables con `AutoModelForCausalLM`, es decir, una arquitectura transformer decoder-only. No se detalla el numero de capas, dimension oculta, cabezas de atencion, tipo de positional encoding ni el tokenizador. El repositorio se organiza como un experimento factorial: los modelos base proceden de `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`, y sobre ellos se aplica el calendario VarTrace v1 E1 con distinto numero de pasadas.
 
-Lo que sí se documenta es el procedimiento de ajuste fino. Se parte de modelos base preentrenados con AdamW (`OptimizerStudy/adamw_*`) o con Muon (`OptimizerStudy/muon_*`) y se aplica el mismo esquema VarTrace v1 E1 durante 1, 2, 4 u 8 pasadas. Cada configuración usa un bloque con semilla de orden 20261023 y rotación k0, precisión de matmul tf32 y un learning rate principal distinto según el optimizador: 3e-05 para AdamW y 0.0003 para Muon en el ajuste fino (y 3e-06 cuando el preentrenamiento fue con Muon y el ajuste con AdamW). El número de pasos escala con las pasadas: 682 pasos para 1 pasada y 2728 para 4. Las ejecuciones de 1 pasada se hicieron en GPUs A800 y las de 4 pasadas en H100. No se menciona RLHF, DPO ni ninguna técnica de alineación.
+El diseno experimental mantiene constantes la semilla de orden (20261023) y la rotacion (k0), y varia dos factores: el optimizador usado en el preentrenamiento (AdamW o Muon) y el usado en el fine-tuning (AdamW o Muon). Los learning rates se ajustan por combinacion, con valores que van de 3e-6 a 3e-4. El numero de pasos escala linealmente con las pasadas (682 por pasada). Se emplea precision tf32 en las matmuls y el entrenamiento se reparte entre A800 (1-2 pasadas) y H100 (4-8 pasadas). No se especifican el volumen de tokens, la composicion del dataset ni si hubo RLHF, DPO o cualquier etapa de alineamiento.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante `AutoModelForCausalLM` y su tokenizador asociado.
-- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión o audio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües ni idiomas cubiertos.
-- No se documenta modo de razonamiento explícito (thinking mode) ni otras capacidades especiales.
-- El propósito declarado es experimental: comparar optimizadores y número de pasadas, no ofrecer un asistente afinado para tareas concretas.
+- Generacion de texto autoregresiva, por ser un modelo causal estandar.
+- Fine-tuning supervisado sobre un modelo base; no hay evidencia de etapas de alineamiento (RLHF/DPO) en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Carga programatica mediante `transformers` con `subfolder` para seleccionar cada variante del experimento.
 
 ## Casos de uso
 
-- Investigación sobre optimizadores: comparar AdamW y Muon en preentrenamiento y ajuste fino usando los distintos subdirectorios como puntos de control reproducibles.
-- Estudio de escalado de pasadas: analizar cómo varía el modelo entre 1, 2, 4 y 8 pasadas con el mismo esquema VarTrace v1 E1.
-- Reproducción de experimentos: cargar cada subcarpeta con `subfolder=` en `from_pretrained` para replicar exactamente una configuración (semilla 20261023, rotación k0).
-- Análisis de estabilidad de entrenamiento: comparar learning rates (3e-05 frente a 0.0003) y su efecto en el modelo resultante.
-- Base para ajuste fino posterior: usar cualquiera de los checkpoints como punto de partida en experimentos propios, siempre que la licencia (no disponible) lo permita.
-- Docencia y divulgación: ilustrar el impacto de decisiones de entrenamiento en modelos de ~1.2b con un conjunto de variantes controladas.
-- Evaluación comparativa interna: servir de línea base en estudios propios de calidad, siempre que se realicen las evaluaciones que el autor no publica.
+- Investigacion sobre optimizadores: comparar AdamW y Muon en preentrenamiento y fine-tuning usando las 16 variantes como puntos de un factorial controlado, manteniendo fija la semilla y la rotacion.
+- Estudio del sobreajuste por pasadas: analizar como evoluciona el modelo al pasar de 1 a 8 pasadas sobre el mismo calendario, con 682, 1364, 2728 y 5456 pasos respectivamente.
+- Reproducibilidad de recetas: cada subcarpeta incluye un `EXPORT.json` con los hiperparametros, lo que permite reconstruir exactamente la configuracion de entrenamiento.
+- Baseline para experimentos de ajuste fino: usar una de las variantes de 1 pasada como punto de partida de referencia antes de aplicar una receta propia.
+- Docencia y formacion: ilustrar en un curso o taller el efecto del numero de epocas y del optimizador sobre un modelo de ~1,2B con hardware accesible (A800/H100).
+- Pruebas de infraestructura de carga: validar pipelines de `transformers` que seleccionan subcarpetas de un repositorio multi-modelo mediante `subfolder`.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +58,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~1.2b en fp16, se necesitarían aproximadamente 2,4 GB solo para pesos, más memoria para activaciones y caché KV; en cuantización de 8 bits, alrededor de 1,2 GB, y en 4 bits, unos 0,6 GB. Estas cifras son estimaciones basadas en el tamaño nominal, no datos del autor.
-- GPU recomendadas: el autor documenta entrenamiento en A800 (1 pasada) y H100 (4 pasadas); para inferencia no se indica hardware concreto.
-- GPU de consumo: no confirmado, pero por tamaño nominal cabría en GPUs consumer con suficiente VRAM (por ejemplo, RTX 3090/4090 en fp16 o cuantizado), siempre que la arquitectura real coincida con el tamaño sugerido.
-- Opciones de despliegue: `transformers` es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~1,2B en fp16, se situaria en torno a 2,5-3 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, aproximadamente 1,5 GB.
+- GPU recomendadas: para entrenamiento, el autor uso A800 (1-2 pasadas) y H100 (4-8 pasadas). Para inferencia, cualquier GPU con suficiente VRAM.
+- GPU de consumo: previsiblemente cabe en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares en fp16 o cuantizado, aunque no hay confirmacion oficial.
+- Opciones de despliegue: `transformers` (soporte confirmado); vLLM, llama.cpp, Ollama y TGI no estan confirmados y requeririan conversion a GGUF u otros formatos, no disponibles en el repositorio.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 102,5 GB; conviene descargar solo la subcarpeta necesaria.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye benchmarks ni modelos de referencia comparables, y el carácter experimental del repositorio (variantes de un mismo esquema de entrenamiento) dificulta una comparación directa con modelos de producción de tamaño similar.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con alternativas de ~1,2B como podrian ser TinyLlama, Qwen2.5-1.5B o SmolLM2-1.7B.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia; no se puede asumir uso comercial permitido.
-- No se documentan idiomas, sesgos, datos de entrenamiento ni evaluación de calidad, por lo que el riesgo de alucinación y de comportamiento indeseado es desconocido.
-- No hay información sobre longitud de contexto, lo que impide planificar tareas de contexto largo.
-- El repositorio contiene varios subdirectorios; cargar el modelo sin indicar `subfolder` puede fallar o dar resultados inesperados.
-- El tamaño del repo (32,1 GB) sugiere que incluye varias copias de los pesos; conviene descargar solo el subdirectorio necesario.
-- Las fechas de creación y actualización (noviembre de 2026) y el esquema de nombres sugieren un experimento de investigación reciente, sin validación externa conocida.
-- No hay garantía de que el modelo sea adecuado para producción: es material experimental de comparación de optimizadores.
+- No hay informacion sobre la licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse con el autor antes de cualquier uso en produccion.
+- No se especifican los datos de entrenamiento, los idiomas ni el tokenizador, por lo que se desconocen sesgos y cobertura linguistica.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad, razonamiento, codigo o matematicas.
+- El modelo parece ser un artefacto de investigacion sobre optimizadores, no un modelo afinado para tareas concretas; es probable que su rendimiento en tareas practicas sea limitado.
+- Riesgo de alucinacion no evaluado.
+- El repositorio es multi-modelo (16 subcarpetas) y pesa 102,5 GB; cargar la subcarpeta correcta es imprescindible para evitar descargas innecesarias.
+- Las fechas del repositorio (creado en 2026) y el caracter experimental sugieren que no debe tratarse como un modelo estable ni mantenido.
+- Sin garantias de soporte, actualizaciones ni correccion de errores por parte del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WUrbane/vartrace-multipass-1.2b
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.
+- Repositorio en Hugging Face: https://huggingface.co/WUrbane/vartrace-multipass-1.2b
+- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs directas)
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

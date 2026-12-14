@@ -2,109 +2,96 @@
 
 ## Resumen
 
-ALFWorld-Qwen3-8B-Adaptive-Random-Each es un ajuste fino del modelo denso Qwen/Qwen3-8B publicado por el usuario wckwan en Hugging Face. No es un modelo de propósito general: se trata de una política entrenada mediante aprendizaje por refuerzo para actuar como agente de búsqueda multi-turno al estilo Search-R1, es decir, un modelo que alterna razonamiento, llamadas a herramientas de recuperación y consumo de las respuestas devueltas por esas herramientas hasta cerrar una tarea.
+ALFWorld-Qwen3-8B-Adaptive-Random-Each es un ajuste fino por aprendizaje por refuerzo del modelo base Qwen3-8B, publicado por el usuario wckwan en Hugging Face. No se trata de un modelo de propósito general, sino de una política entrenada específicamente como agente de búsqueda multi-turno al estilo Search-R1, orientada a tareas de resolución de entornos tipo ALFWorld mediante llamadas repetidas a herramientas de búsqueda. El modelo parte de la arquitectura transformer densa de Qwen3-8B, con 8.000 millones de parámetros y licencia Apache 2.0.
 
-El entrenamiento emplea una variante denominada Process-GRPO, en la que un modelo de recompensa de proceso (un verificador Olmo-3-7B-Think) puntúa cada turno de la trayectoria, con normalización de ventajas por par (grupo, posición de turno) y prompts de verificación que incluyen las respuestas de las herramientas recuperadas y la respuesta de referencia. El resultado declarado en el paso 300 es un score de recompensa de proceso medio de aproximadamente 0,93, unas 2,6 búsquedas por trayectoria y una precisión de 0,49 sobre el batch de entrenamiento.
+La innovación principal es el método de entrenamiento denominado Process-GRPO: un esquema de Group Relative Policy Optimization en el que un modelo verificador de recompensa de proceso (Olmo-3-7B-Think) puntúa cada turno de la trayectoria, aplicando normalización de ventajas por grupo y posición de turno. Esto permite optimizar políticas de múltiples pasos donde la recompensa final es escasa o difícil de asignar, un problema habitual en agentes que interactúan con herramientas.
 
-Su relevancia es fundamentalmente metodológica: sirve como referencia reproducible para investigar normalización de ventajas por turno en RL con recompensa de proceso y para estudiar el equilibrio entre exploración (número de búsquedas) y precisión final. No hay descargas ni valoraciones registradas, y no se publican resultados sobre benchmarks estándar, por lo que debe tratarse como un artefacto de investigación y no como un modelo listo para producción.
+El modelo es relevante para investigadores que trabajan en agentes con uso de herramientas, razonamiento multi-paso y RL aplicado a modelos de lenguaje. Su disponibilidad es muy limitada: cero descargas y cero likes en el momento de la consulta, sin resultados de benchmarks publicados y sin idiomas declarados. Debe tratarse como un artefacto de investigación, no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso, heredada de Qwen/Qwen3-8B; ajuste posterior mediante RL (Process-GRPO) |
-| Parametros totales | ~8,2 mil millones (heredado del modelo base; no se explicita en la model card) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 32.768 tokens nativos en Qwen3-8B, extensibles a 131.072 con YaRN; no se documenta si el ajuste modifica esta ventana |
-| Tipos de cuantizacion | no disponibles para este ajuste; el modelo base publica variantes GPTQ-Int4, AWQ, FP8 y GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compatible con transformers) |
-| Modelo base | Qwen/Qwen3-8B |
-| Tarea declarada | text-generation, uso como agente de busqueda con tool use |
-| Checkpoints incluidos | Politica final en la raiz (paso 300) mas 14 checkpoints intermedios: step_20, step_40, step_60, step_80, step_100, step_120, step_140, step_160, step_180, step_200, step_220, step_240, step_260, step_280 |
-| Tamano del repositorio | 245,7 GB (coherente con 15 copias completas en precision de 16 bits) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-21 |
-| Ultima actualizacion | 2026-09-25 |
+| Arquitectura | Transformer denso (derivado de Qwen3-8B) |
+| Parametros totales | 8.000 millones (aproximado, heredado del modelo base) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; al ser safetensors, admite cuantizacion posterior con herramientas estándar (GPTQ, AWQ, GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-8B: un transformer causal decoder-only denso, con atención por grupos de consultas (GQA) y sin componentes MoE ni SSM. El ajuste no introduce cambios estructurales; lo que cambia es la distribución de comportamiento, desplazada hacia políticas de agente con múltiples turnos de interacción con herramientas.
+El modelo hereda la arquitectura transformer densa de Qwen3-8B, sin modificaciones estructurales declaradas. El cambio sustancial está en el procedimiento de entrenamiento: se aplica Process-GRPO sobre el modelo base, con un verificador externo (Olmo-3-7B-Think) que evalúa cada turno de la trayectoria del agente. La normalización de ventajas se realiza por grupo y por posición de turno, y los prompts del verificador incluyen las respuestas de las herramientas recuperadas junto con la respuesta dorada. El entrenamiento se prolongó hasta el paso 400, que constituye la política final publicada en la raíz del repositorio.
 
-El entrenamiento sigue el paradigma Search-R1 (agente de búsqueda multi-turno) con una modificación central denominada Process-GRPO. En lugar de asignar una única recompensa al final de la trayectoria, un modelo de recompensa de proceso (verificador Olmo-3-7B-Think) puntúa cada turno. Las ventajas se normalizan por par (grupo, posición de turno), de modo que cada paso de la trayectoria se compara contra otras muestras en la misma posición y no solo contra el resultado final. Los prompts del verificador incorporan tanto las respuestas recuperadas por la herramienta como la respuesta de referencia, lo que permite evaluar la utilidad real de cada búsqueda. El número de tokens de entrenamiento, la composición exacta del dataset, el uso de DPO o RLHF adicional y los hiperparámetros de GRPO no se detallan en la información disponible.
+Los datos de entrenamiento no se detallan en la model card: no se especifica el número de tokens, la composición del dataset ni si hubo fases adicionales de SFT o DPO. Las métricas de entrenamiento reportadas en el paso 400 son una puntuación media de recompensa de proceso de aproximadamente 0,93, un promedio de 2,6 búsquedas por trayectoria (lo que indica una política multi-búsqueda no colapsada y diversa) y una precisión de lote de entrenamiento de aproximadamente 0,49. No se documentan innovaciones de decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generación de texto autorregresiva multilingüe heredada del modelo base, aunque el ajuste se orienta a interacción en inglés propia del entorno ALFWorld.
-- Razonamiento multi-turno con planificación intermedia entre llamadas a herramientas.
-- Llamada a herramientas de búsqueda o recuperación (tool use / function calling al estilo Search-R1): el modelo emite la consulta, espera la respuesta de la herramienta y continúa la trayectoria.
-- Política de múltiples búsquedas por trayectoria (media de 2,6 en el paso 300), lo que indica que no ha colapsado a una única consulta trivial.
-- Resolución de tareas de tipo ALFWorld, es decir, entornos textuales interactivos donde hay que manipular objetos y alcanzar un estado objetivo mediante acciones discretas.
-- Capacidad de ser evaluado por un modelo de recompensa de proceso, ya que el entrenamiento optimiza directamente el score de turno.
-- Modo de razonamiento explícito: el modelo base Qwen3-8B soporta modos thinking y non-thinking, aunque la model card no confirma si el ajuste conserva esa distinción de forma funcional.
-- No se documentan capacidades de visión, audio, matemáticas avanzadas ni ejecución de código específicas para este ajuste.
+- Generación de texto condicionada a la interacción con herramientas de búsqueda, en formato de agente multi-turno.
+- Razonamiento multi-paso con llamadas repetidas a herramientas (promedio de 2,6 búsquedas por trayectoria en entrenamiento).
+- Política entrenada para entornos tipo ALFWorld, con objetivos de navegación y manipulación de objetos descritos en lenguaje natural.
+- Uso de herramientas al estilo Search-R1, con respuestas de herramientas incorporadas al contexto de la trayectoria.
+- Aprendizaje por refuerzo con recompensa de proceso, lo que favorece la coherencia intermedia de la trayectoria y no solo el resultado final.
+- Capacidades multilingües: no disponibles (no declaradas).
+- No se declaran capacidades de visión, audio, modo thinking explícito ni function calling genérico fuera del esquema de búsqueda entrenado.
 
 ## Casos de uso
 
-- Investigación en RL con recompensa de proceso: permite reproducir y comparar la normalización de ventajas por (grupo, turno) frente a GRPO estándar usando los 15 checkpoints publicados y observando la evolución del score por paso.
-- Estudio de colapso de exploración en agentes de búsqueda: la métrica de 2,6 búsquedas por trayectoria sirve para medir si una política mantiene diversidad de consultas o se degrada a una única búsqueda.
-- Agente de recuperación documental multi-salto: el modelo puede encadenar consultas sucesivas contra un índice externo y refinar la pregunta en función de los resultados previos, integrándose mediante una API de tool calling.
-- Automatización de tareas guiadas por estado textual: entornos tipo ALFWorld, simuladores de procesos o juegos de texto donde las acciones se representan como comandos en lenguaje natural.
-- Generación de trayectorias sintéticas para destilar agentes más pequeños: usando la política del paso 300 para producir secuencias de acciones y consultas etiquetadas con el score del verificador.
-- Evaluación de verificadores de proceso: al estar entrenado con un verificador Olmo-3-7B-Think, permite auditar la correlación entre la puntuación por turno y el éxito final de la tarea.
-- Banco de pruebas para despliegue de agentes con vLLM o SGLang en pipelines de razonamiento multi-paso con parada temprana por número de búsquedas.
+- Investigación en agentes con uso de herramientas: el modelo sirve como política de referencia para reproducir o comparar experimentos de Process-GRPO frente a GRPO estándar en tareas de búsqueda multi-turno.
+- Evaluación de recompensas de proceso: al estar entrenado con un verificador por turno, permite estudiar cómo la señal intermedia afecta a la diversidad de búsquedas (2,6 de media) y a la precisión final (0,49 en lote de entrenamiento).
+- Entornos de planificación tipo ALFWorld: útil para experimentar con agentes que deben encadenar acciones de búsqueda y manipulación en un mundo simulado descrito textualmente.
+- Estudio de colapso de políticas: la métrica de búsquedas por trayectoria permite analizar si una política RL colapsa hacia una única acción o mantiene diversidad, un problema central en agentes.
+- Base para ajuste posterior específico: al estar bajo Apache 2.0 y en safetensors, puede servir como punto de partida para fine-tuning supervisado en dominios concretos de agentes.
+- Reproducción académica: los checkpoints intermedios bajo subcarpetas step_ permiten analizar la evolución de la política durante el entrenamiento y validar la estabilidad del método.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas internas de entrenamiento en el paso 300:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de entrenamiento en el paso 400:
 
-| Metrica de entrenamiento (paso 300) | Valor |
+| Metrica (entrenamiento, paso 400) | Valor |
 |---|---|
-| Score medio de recompensa de proceso | ~0,93 |
+| Puntuacion media de recompensa de proceso | ~0,93 |
 | Busquedas por trayectoria | ~2,6 |
-| Precision en el batch de entrenamiento | ~0,49 |
-
-No hay datos de MMLU, HumanEval, GSM8K, tasa de exito en ALFWorld ni comparaciones con otras políticas. Tampoco se publican curvas de evaluación por checkpoint, por lo que no puede determinarse a partir de la información disponible si el paso 300 es el óptimo.
+| Precision de lote de entrenamiento | ~0,49 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16/fp16: unos 16,4 GB solo de pesos para 8,2 mil millones de parámetros, más caché KV; en la práctica, 20-24 GB con contexto moderado.
-- Cuantización de 8 bits: aproximadamente 9 GB de pesos, viable en GPU de 16 GB con contexto corto.
-- Cuantización de 4 bits: aproximadamente 5-6 GB de pesos, viable en GPU de 12 GB y en equipos con memoria unificada.
-- GPU de centro de datos: A100 40 GB, A100 80 GB, H100 80 GB y L40S son adecuadas para bf16 con lotes grandes o contextos extensos.
-- GPU de consumo: cabe en bf16 en RTX 4090, RTX 3090 y RTX 4080 (24 GB y 16 GB respectivamente, esta última con cuantización); en 4 bits cabe en RTX 4070, RTX 3060 de 12 GB y similares.
-- Opciones de despliegue: transformers (uso documentado en la model card), vLLM, SGLang y TGI para servicio; llama.cpp u Ollama requieren convertir previamente los safetensors a GGUF, ya que el repositorio no incluye pesos cuantizados.
-- Almacenamiento: el repositorio completo ocupa 245,7 GB; descargar un único checkpoint intermedio con `subfolder="step_XX"` reduce el peso a unos 16 GB.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 20-24 GB como mínimo.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB para pesos, con margen adicional para contexto.
+- VRAM estimada en cuantización de 4 bits (GGUF Q4): en torno a 5-6 GB para pesos, viable en GPU de consumo con 8 GB o más.
+- GPU recomendadas para FP16: A100 40/80 GB, H100, L40S; para cuantización 4-8 bits: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 3090 (24 GB).
+- Cabe en GPU de consumo: sí, especialmente en cuantizaciones de 4 y 8 bits; en FP16 requiere al menos 24 GB.
+- Opciones de despliegue: transformers (soporte nativo declarado), vLLM y TGI para serving en FP16/BF16, llama.cpp y Ollama para cuantizaciones GGUF.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ALFWorld-Qwen3-8B-Adaptive-Random-Each | ~8,2 mil millones (denso) | 32.768 tokens nativos en el base, 131.072 con YaRN | Process-GRPO con verificador Olmo-3-7B-Think, 300 pasos | apache-2.0 | 0 descargas, 0 likes, repositorio de 245,7 GB |
-| Qwen/Qwen3-8B (modelo base) | ~8,2 mil millones (denso) | 32.768 tokens nativos, 131.072 con YaRN | Preentrenamiento y postentrenamiento generalista | apache-2.0 | Ampliamente utilizado, con variantes GPTQ, AWQ, FP8 y GGUF |
-| Otras politicas de agente tipo Search-R1 | no disponible | no disponible | GRPO con recompensa final | no disponible | no disponible en la informacion proporcionada |
-| Verificador Olmo-3-7B-Think | no disponible | no disponible | Modelo de recompensa de proceso | no disponible | citado como componente, no como alternativa |
+| ALFWorld-Qwen3-8B-Adaptive-Random-Each | ~8B | No disponible | RL con recompensa de proceso para agentes de búsqueda | Apache 2.0 | 0 descargas, 0 likes |
+| Qwen/Qwen3-8B (base) | ~8B | No disponible en esta ficha | Modelo generalista | Apache 2.0 | Ampliamente disponible |
+| Políticas Search-R1 sobre modelos de 7-8B | ~7-8B | Variable según base | RL para búsqueda multi-turno | Variable | Repositorios de investigación |
 
-La comparación únicamente puede establecerse con solidez frente al modelo base: este ajuste sacrifica comportamiento generalista a cambio de especialización en trayectorias de búsqueda multi-turno, sin que se hayan publicado métricas que cuantifiquen esa ganancia.
+La comparación con alternativas concretas de la misma categoría (políticas Search-R1 publicadas) no está disponible en la información proporcionada. El modelo base Qwen3-8B es la referencia natural, pero no se han publicado métricas comparativas directas.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: es una política de agente entrenada sobre un régimen concreto de tool use; su comportamiento en conversación general puede degradarse respecto al modelo base.
-- Sin validación externa: 0 descargas y 0 likes, sin resultados de benchmarks publicados. No hay evidencia independiente de su calidad.
-- Riesgo de alucinación en las consultas y en la interpretación de las respuestas de la herramienta; la recompensa de proceso reduce pero no elimina este comportamiento.
-- La métrica de 0,49 de precisión en el batch de entrenamiento indica que aproximadamente la mitad de las trayectorias del lote no alcanzan la respuesta correcta, lo que limita su uso directo en producción sin verificación adicional.
-- Idiomas soportados no documentados; el entorno ALFWorld y las trayectorias de búsqueda asociadas son en inglés, por lo que el rendimiento en castellano no está evaluado.
-- Sin datos sobre sesgos: no se publica información sobre composición del dataset, filtrado ni evaluación de sesgos.
-- Licencia apache-2.0, heredada del modelo base, permite uso comercial, pero no se ofrece ninguna garantía ni soporte por parte del autor.
-- El repositorio ocupa 245,7 GB por contener 15 checkpoints completos; gestionar el almacenamiento y las descargas requiere planificación previa.
-- Las fechas de creación y actualización registradas (septiembre de 2026) son posteriores a la fecha habitual de publicación, lo que conviene verificar antes de citar el artefacto.
-- No se documentan hiperparámetros de entrenamiento, número de tokens vistos ni receta completa de datos, lo que dificulta la reproducibilidad estricta.
+- Modelo de investigación con cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
+- Sin benchmarks públicos: el rendimiento real en tareas distintas del entrenamiento es desconocido.
+- Entrenado específicamente para entornos tipo ALFWorld y búsqueda multi-turno; su comportamiento fuera de ese dominio no está caracterizado.
+- Precisión de lote de entrenamiento de ~0,49: indica que aproximadamente la mitad de las trayectorias del lote no alcanzan la respuesta correcta, lo que sugiere una fiabilidad limitada incluso en su dominio objetivo.
+- No se declaran idiomas soportados; el comportamiento multilingüe es incierto.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad; al derivar de Qwen3-8B, hereda los sesgos no mitigados del modelo base.
+- Riesgo de alucinación en las respuestas de búsqueda y en la planificación de acciones, sin evaluación publicada.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de garantías de calidad desaconseja su uso en producción sin evaluación propia.
+- El método depende de un verificador externo (Olmo-3-7B-Think) durante el entrenamiento; reproducir el pipeline requiere acceso a ese modelo y a los prompts exactos, que no se detallan completamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wckwan/ALFWorld-Qwen3-8B-Adaptive-Random-Each
-- Modelo base Qwen/Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Referencias del dominio no incluidas en la información proporcionada: repositorio de ALFWorld (https://github.com/alfworld/alfworld) y repositorio de Search-R1 (https://github.com/PeterGriffinJin/Search-R1)
-- No se han proporcionado enlaces a papers, blogs, demos ni repositorios adicionales del autor.
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio Search-R1 (referencia del enfoque): no disponible en la información proporcionada
+- Paper de Process-GRPO: no disponible en la información proporcionada
+- Verificador Olmo-3-7B-Think: no disponible en la información proporcionada

@@ -2,85 +2,81 @@
 
 ## Resumen
 
-`thumbnailer-upscaler` es un repositorio de exportaciones ONNX del modelo de superresolución de imágenes Real-ESRGAN, concretamente la variante compacta `realesr-general-x4v3`, publicada por Yento.io para alimentar el upscaler de imágenes que se ejecuta en el navegador en thumbnailer.dev. No se trata de un modelo nuevo ni de un reentrenamiento: el autor declara explícitamente que redistribuye los pesos oficiales de Xinntao Wang et al. sin modificar los pesos, limitándose a convertirlos a formato ONNX en precisión fp16 y fp32.
+thumbnailer-upscaler es un conjunto de exportaciones ONNX del modelo de superresolución de imagen Real-ESRGAN, concretamente de la variante `realesr-general-x4v3` publicada en la release v0.2.5.0 del repositorio oficial xinntao/Real-ESRGAN. Lo distribuye Yento-io, empresa detrás de thumbnailer.dev, para alimentar el upscaler de imágenes que se ejecuta íntegramente en el navegador del visitante mediante WebGPU, con WebAssembly como alternativa de respaldo en CPU. No hay reentrenamiento ni modificación de los pesos originales: es una conversión de formato con verificación de paridad numérica.
 
-La relevancia del repositorio es acotada y de naturaleza práctica: ofrece a desarrolladores web un artefacto ONNX listo para ejecutarse en el dispositivo del usuario mediante WebGPU (con fallback a WebAssembly), de forma que las imágenes no salen del navegador. El caso de uso objetivo es el escalado de miniaturas e imágenes de baja resolución en aplicaciones front-end.
+El modelo resuelve el problema de aumentar la resolución de imágenes en un factor de 4x con un modelo compacto de 1.213.296 parámetros, lo que permite ejecutarlo en el dispositivo del usuario sin enviar datos a un servidor. Esto es relevante para aplicaciones de privacidad por diseño y para reducir costes de infraestructura, ya que la inferencia no consume GPU en la nube.
 
-En el momento de la consulta el repositorio no contiene todavía ficheros de pesos: la model card indica que la carpeta se está configurando y que los pesos se añadirán tras completar la exportación y la verificación de licencia. Por tanto, debe considerarse un anuncio de publicación más que un artefacto descargable.
+La relevancia actual radica en la combinación de tres factores: el tamaño reducido del artefacto (2,4 MB en fp16 y 4,9 MB en fp32), la disponibilidad de dos precisiones para distintos backends (fp16 para WebGPU con `shader-f16`, fp32 para WebAssembly) y la licencia BSD 3-Clause, que permite uso comercial con atribución. Es un ejemplo práctico de despliegue de superresolución en el borde.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no detalla la arquitectura interna; el modelo de origen es Real-ESRGAN `realesr-general-x4v3`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión image-to-image, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (WebGPU) y fp32 (WebAssembly); no se mencionan otras |
-| Idiomas soportados | no disponible (no aplica; no procesa texto) |
+| Arquitectura | Real-ESRGAN, variante `realesr-general-x4v3` (red generativa de superresolución, exportada a ONNX) |
+| Parámetros totales | 1.213.296 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantización | fp16 y fp32 (dos artefactos ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | BSD 3-Clause |
-| Formato de pesos | ONNX (`.onnx`); ficheros previstos: `realesr-general-x4v3.fp16.onnx` y `realesr-general-x4v3.fp32.onnx` |
+| Formato de pesos | ONNX (`realesr-general-x4v3.fp16.onnx`, `realesr-general-x4v3.fp32.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura del modelo. Según la información disponible, los pesos proceden de Real-ESRGAN, en concreto de la variante compacta `realesr-general-x4v3`, publicada por Xintao Wang et al. en el artículo *Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data* (ICCVW 2021). Se trata de un modelo de superresolución ciega orientado a imágenes del mundo real, entrenado con datos sintéticos, que escala la entrada por un factor de 4.
+El modelo subyacente es Real-ESRGAN, presentado en el paper *Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data* (Wang, Xie, Dong, Shan; ICCVW 2021). La variante `realesr-general-x4v3` es una red de superresolución de un solo paso que opera sobre imágenes RGB en formato NCHW con valores en [0, 1] y produce una salida a 4x de altura y anchura. La entrada tiene altura y anchura dinámicas, lo que permite procesar imágenes de tamaños arbitrarios sin reexportar el grafo.
 
-No se ha realizado reentrenamiento ni modificación de los pesos: el autor declara que la exportación se verifica numéricamente contra el modelo original de PyTorch. No se especifican en la información proporcionada el número de tokens de entrenamiento (no aplica), la composición del dataset, ni si hubo etapas de ajuste fino adicionales. La innovación técnica del repositorio es la conversión a ONNX en dos precisiones para permitir inferencia en navegador: fp16 para WebGPU y fp32 para el fallback en WebAssembly.
+El entrenamiento original se realizó con datos sintéticos puros para simular degradaciones del mundo real (ruido, desenfoque, compresión JPEG, etc.), de ahí el calificativo "general". Los pesos exportados no han sido reentrenados ni ajustados: la model card indica explícitamente que la conversión mantiene los pesos intactos y verifica la paridad con el modelo PyTorch original. En fp32, la diferencia máxima absoluta respecto al original es de 1,9e-05; en fp16, la desviación máxima es de 1,5 sobre 255 en un único píxel. El informe de exportación está en `export_report.json`.
 
 ## Capacidades
 
-- Superresolución de imágenes: escalado por factor 4 de imágenes de entrada, orientado a imágenes del mundo real (no solo a degradaciones sintéticas simples).
-- Ejecución en el dispositivo del cliente: el modelo está pensado para correr en el navegador mediante WebGPU, con WebAssembly como alternativa cuando WebGPU no está disponible.
-- Privacidad por diseño: al ejecutarse localmente, las imágenes no se envían a ningún servidor.
-- Procesamiento image-to-image: pipeline declarado como `image-to-image`.
-- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües; no es un modelo de lenguaje.
-- No se documentan capacidades adicionales como visión de alto nivel, audio o modos de razonamiento.
+- Superresolución de imágenes con factor de escala fijo de 4x en altura y anchura.
+- Entrada RGB en coma flotante normalizada a [0, 1], formato NCHW, con dimensiones dinámicas.
+- Salida RGB en coma flotante en el mismo rango y formato, a 4x de resolución.
+- Ejecución en navegador mediante WebGPU (aprovechando `shader-f16` con los pesos fp16) y mediante WebAssembly en CPU (con los pesos fp32).
+- Procesamiento local en el dispositivo, sin subida de imágenes a servidores.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión, de imagen a imagen.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Escalado de miniaturas en aplicaciones web: integración directa en el front-end mediante ONNX Runtime Web para ampliar imágenes de baja resolución sin coste de servidor ni subida de ficheros.
-- Procesamiento de imágenes con requisitos de privacidad: al ejecutarse en WebGPU o WebAssembly en el dispositivo, es adecuado para flujos donde la imagen no puede abandonar el navegador (documentos, fotos personales).
-- Previsualización de imágenes en editores online: mejora de la calidad visual de previsualizaciones de baja resolución antes de una edición o exportación posterior.
-- Reducción de costes de infraestructura: al no requerir GPU en servidor, el coste marginal por imagen procesada es cero una vez desplegado el artefacto.
-- Aplicaciones offline o PWA: el modelo ONNX puede cachearse y ejecutarse sin conexión, útil en aplicaciones progresivas de edición de imagen.
-- Prototipado rápido de pipelines de upscaling: sirve como referencia para comparar la variante compacta x4 frente a otras alternativas antes de invertir en infraestructura dedicada.
+- Mejora de miniaturas en aplicaciones web: el modelo puede ampliar imágenes pequeñas generadas por usuarios directamente en el navegador, manteniendo la privacidad y evitando costes de servidor, gracias a sus 2,4 MB en fp16.
+- Edición fotográfica en el cliente: integrado en un editor basado en navegador, permite previsualizar el resultado de un reescalado 4x antes de guardar, sin subir el original a la nube.
+- Preparación de imágenes para impresión o pantallas de alta densidad: ampliar capturas o assets de baja resolución a 4x para su uso en maquetas o prototipos.
+- Procesamiento por lotes en el dispositivo: al ejecutarse con WebAssembly en CPU, puede aplicarse a colecciones de imágenes en un equipo sin GPU dedicada, con la precisión fp32 como respaldo.
+- Aplicaciones de privacidad estricta: sectores como salud o legal, donde no se permite enviar imágenes a terceros, pueden beneficiarse de un upscaler que nunca sale del dispositivo.
+- Restauración ligera de imágenes degradadas: la naturaleza "general" del modelo, entrenado con degradaciones sintéticas, lo hace adecuado para mejorar fotos con ruido o compresión moderada en un contexto de consumo.
+- Demos y herramientas educativas: su tamaño reducido y su licencia permisiva permiten incluirlo en tutoriales o prototipos de superresolución en el navegador sin fricción legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas (PSNR, SSIM, LPIPS ni comparativas con otros modelos) y el repositorio aún no contiene los ficheros de pesos.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de paridad numérica respecto al modelo PyTorch original: diferencia máxima absoluta de 1,9e-05 en fp32 y de 1,5 sobre 255 en un píxel en fp16, medidas con onnxruntime en CPU sobre entradas aleatorias y reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; no se especifican parámetros ni tamaño de los ficheros.
-- GPU recomendadas: no disponible. El modelo está diseñado para ejecutarse en el navegador mediante WebGPU, por lo que el hardware objetivo es la GPU del cliente, no una GPU de servidor.
-- Compatibilidad con GPU de consumo: sí, por diseño (WebGPU en el navegador), aunque sin datos concretos de consumo de memoria.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU y WebAssembly); también podría ejecutarse con otros runtimes compatibles con ONNX, aunque no se documentan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo (1,2 M de parámetros) y los artefactos de 2,4 MB (fp16) y 4,9 MB (fp32), la huella de memoria es muy reducida, aunque depende de la resolución de entrada y de los buffers intermedios.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecutarse en el navegador con WebGPU, por lo que cualquier GPU compatible con WebGPU y `shader-f16` es candidata.
+- Compatibilidad con GPU de consumo: sí, por el tamaño reducido del modelo; no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime (CPU/WebAssembly), WebGPU en navegador, y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Factor de escala | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `thumbnailer-upscaler` (Yento.io) | Export ONNX de Real-ESRGAN `realesr-general-x4v3` | 4x | ONNX fp16/fp32 | BSD 3-Clause | Repositorio sin pesos en el momento de la consulta |
-| Real-ESRGAN oficial (`xinntao/Real-ESRGAN`) | Modelo original en PyTorch | 4x (y otras variantes) | PyTorch | BSD 3-Clause | Disponible en GitHub |
-| Otras variantes de Real-ESRGAN | Modelos de superresolución | Variable | PyTorch / ONNX (según exportación) | BSD 3-Clause | Disponibles en distintos repositorios |
-
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de superresolución ni datos de rendimiento que permitan una comparación rigurosa. Como referencia cualitativa, el modelo deriva de Real-ESRGAN, del que existen otras variantes y exportaciones, pero no se aportan datos comparativos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene todavía ficheros de pesos; no es utilizable en producción en el momento de la consulta.
-- Al ser una exportación de un modelo de terceros, las limitaciones de Real-ESRGAN se heredan: posibles artefactos en imágenes con degradaciones no representadas en los datos sintéticos de entrenamiento.
-- No hay información sobre sesgos; al no procesar texto ni datos personales de forma semántica, el riesgo de sesgo social es bajo, pero puede amplificar artefactos presentes en la imagen de entrada.
-- Riesgo de alucinación visual: como todo modelo generativo de superresolución, puede inventar detalles plausibles que no existen en la imagen original, lo que es problemático en contextos forenses o médicos.
-- Licencia BSD 3-Clause: permite uso comercial y redistribución con atribución y sin endoso; es necesario conservar el aviso de copyright y la cláusula de no endoso.
-- La ejecución en WebGPU depende del soporte del navegador y del dispositivo del usuario; el fallback a WebAssembly puede ser notablemente más lento.
-- No se documentan los idiomas ni el rendimiento en distintos tipos de imagen (fotografía, ilustración, capturas de pantalla).
+- Factor de escala fijo de 4x: no permite elegir otros factores sin reescalar la salida posteriormente.
+- Modelo de visión: no procesa texto, no tiene capacidades de lenguaje, tool calling ni agentes.
+- La paridad en fp16 presenta una desviación máxima de 1,5 sobre 255 en un píxel, lo que puede introducir diferencias menores frente al original en casos límite.
+- Al ser una exportación sin reentrenamiento, hereda las limitaciones del Real-ESRGAN original, incluidas posibles alucinaciones de textura en imágenes muy degradadas.
+- No se detallan sesgos conocidos ni limitaciones idiomáticas porque el modelo no opera sobre texto.
+- Licencia BSD 3-Clause: permite uso comercial con atribución y conservación del aviso de copyright; es necesario cumplir las condiciones de redistribución.
+- La model card no documenta el rendimiento en resoluciones muy altas ni el consumo de memoria en dispositivos móviles; conviene validarlo en el hardware objetivo antes de producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yento-io/thumbnailer-upscaler
-- Aplicación que lo utiliza: https://thumbnailer.dev
-- Producto de Yento.io: https://yento.io
+- Modelo en Hugging Face: https://huggingface.co/Yento-io/thumbnailer-upscaler
+- Producto que lo usa: https://thumbnailer.dev
+- Empresa: https://yento.io
 - Repositorio oficial de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Artículo: *Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data* (Wang, Xie, Dong, Shan; ICCVW 2021)
+- Paper de Real-ESRGAN: *Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data* (Wang, Xie, Dong, Shan; ICCVW 2021)

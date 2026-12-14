@@ -41,31 +41,5 @@
   "renamed_to": "mulligan/sim-square-narrow-r01-sobol-with-cf-idql",
   "renamed_at": "2026-11-14T07:45:16.398Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "reducteurs mises pmu - mamie-turfiste.net",
-      "url": "https://mamie-turfiste.net/reducteurs-pmu.htm",
-      "snippet": "Pour gagner plus facilement avec vos pronostics au pmu, quinté et tiercé, Mamie-Turfiste vous offre ses meilleures méthodes de …"
-    },
-    {
-      "title": "quinte pmu - mamie-turfiste.net",
-      "url": "https://mamie-turfiste.net/reducteurs-mises-quinte.htm",
-      "snippet": "Pour gagner plus facilement avec vos pronostics au pmu, quinté et tiercé, Mamie-Turfiste vous offre ses meilleures méthodes de …"
-    },
-    {
-      "title": "Mamie Turfiste réducteurs de mises Quinté",
-      "url": "https://www.mamie-turfiste.net/red_mises_qi.php?idh=5&idm=30",
-      "snippet": "Veuillez saisir votre pronostic dans le tableau ci-dessus et cliquer sur le bouton Calculer pour obtenir la méthode..."
-    },
-    {
-      "title": "réducteurs de mises quarte - mamie-turfiste.net",
-      "url": "https://mamie-turfiste.net/reducteurs-mises-quarte.htm",
-      "snippet": "Pour gagner plus facilement avec vos pronostics au pmu, quinté et tiercé, Mamie-Turfiste vous offre ses meilleures méthodes de …"
-    },
-    {
-      "title": "reducteurs mises pmu - mamie-turfiste.net",
-      "url": "https://www.mamie-turfiste.net/reducteurs-pmu.php?meth_dis=0",
-      "snippet": "Pour gagner plus facilement avec vos pronostics au pmu, quinté et tiercé, Mamie-Turfiste vous offre ses meilleures méthodes de …"
-    }
-  ]
+  "sources": []
 }

@@ -2,87 +2,90 @@
 
 ## Resumen
 
-El modelo **Learned Image Compression with Transformers** es un checkpoint oficial del trabajo homónimo de Tianma Shen y Ying Liu, publicado en la conferencia SPIE Defense + Commercial Sensing en mayo de 2023. El repositorio pertenece al Santa Clara University Video and Image Processing Lab (SCU-VIP-Lab), dirigido por Ying Liu, cuyo grupo investiga en compresión de imágenes y vídeo basada en deep learning, codificación visual para máquinas y modelos generativos.
+Learned-image-compression-with-transformers es un conjunto de checkpoints oficiales asociados al articulo "Learned Image Compression with Transformers", firmado por Tianma Shen y Ying Liu y publicado por el grupo SCU-VIP-Lab (laboratorio de procesamiento de imagen y vision de Southern Cross University). No se trata de un modelo de lenguaje generativo, sino de un codec neuronal de imagen: una red transformer entrenada para comprimir y reconstruir imagenes aprendiendo la transformacion en lugar de aplicar un algoritmo fijo como JPEG, WebP o AVIF.
 
-El problema que resuelve es la compresión de imágenes con pérdida mediante redes neuronales, una alternativa a los códecs clásicos como JPEG o HEVC. La relevancia actual radica en que los métodos de compresión aprendida superan en tasa-distorsión a los estándares tradicionales, y la incorporación de arquitecturas Transformer permite capturar dependencias de largo alcance que las redes convolucionales puras no modelan bien.
+El repositorio, alojado en Hugging Face bajo licencia MIT, contiene unicamente pesos en formato PyTorch (el tamano del repo es de 20,2 GB, coherente con varios checkpoints de un codec neuronal de alta capacidad). La model card es minima: no documenta arquitectura concreta, numero de parametros, ventana de contexto ni proceso de entrenamiento, y no se han publicado resultados de benchmarks en la informacion disponible.
 
-El repositorio contiene pesos en formato PyTorch con un tamaño de 20.2 GB, aunque la información pública no detalla la arquitectura exacta, el número de parámetros ni la longitud de contexto. La licencia es MIT, lo que permite uso comercial sin restricciones significativas.
+Su relevancia actual es la de un artefacto de investigacion reproducible: permite a otros grupos evaluar y comparar el codec propuesto frente a codecs neuronales previos (hiperpriors, modelos basados en CNN, variantes con attention) y frente a estandares clasicos. No debe confundirse con un modelo de proposito general ni con un servicio listo para produccion: no tiene pipeline declarado, no declara idiomas y no incluye demos ni documentacion de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
+| Arquitectura | Transformer para compresion de imagen aprendida (detalles no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre imagenes) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no aplica: modelo de vision) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (checkpoints) |
+| Formato de pesos | PyTorch (checkpoints nativos; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publica no detalla la arquitectura interna del modelo. Por el titulo del trabajo, se trata de un sistema de compresion aprendida de imagenes basado en Transformer. Segun el articulo relacionado "Learned Image Compression with Mixed Transformer-CNN" (arXiv:2303.14978), los metodos LIC existentes se dividen en basados en CNN y basados en Transformer, cada uno con ventajas distintas. El trabajo de Shen y Liu explora como combinar ambas aproximaciones para mejorar el rendimiento tasa-distorsion.
+La informacion disponible solo indica que se trata de un metodo de compresion de imagen aprendida basado en transformers, con checkpoints oficiales del articulo homonimo. No se especifican el numero de capas, la dimension de los embeddings, el esquema de atencion (global, ventanas locales o lineal), la estructura del modelo de entropia (hiperprior, contexto autorregresivo o ambos) ni la funcion de perdida exacta (tipicamente tasa-distorsion con terminos perceptuales o adversarios en este tipo de trabajos).
 
-El checkpoint se publica como parte de la investigacion del SCU-VIP-Lab, que trabaja en compresion de imagenes y video, codificacion visual para maquinas y modelos generativos. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens/imagenes utilizados, ni si se aplicaron tecnicas de aprendizaje reforzado o ajuste fino adicional.
+Tampoco se documentan el volumen de entrenamiento, la composicion del dataset (por ejemplo, Kodak, CLIC, ImageNet o DIV2K), el uso de RLHF/DPO (no aplica a compresion) ni innovaciones concretas como decodificacion especulativa. Cualquier afirmacion sobre estos puntos seria especulativa y no se incluye. Los tags del repositorio incluyen "compression" y "detection", lo que sugiere que los checkpoints podrian cubrir tanto la tarea de compresion como alguna tarea auxiliar de deteccion, pero la model card no lo detalla.
 
 ## Capacidades
 
-- Compresion de imagenes con perdida mediante redes neuronales.
-- Codificacion visual orientada a maquinas (visual coding for machines), segun las lineas de investigacion del laboratorio.
-- Reduccion de tasa de bits manteniendo calidad visual, en comparacion con codecs clasicos.
-- Potencial integracion con tareas de deteccion, dado el tag "detection" en el repositorio.
-- Capacidades multilingue: no aplica, es un modelo de vision.
+- Compresion de imagenes: codificacion y decodificacion de imagenes mediante un codec neuronal entrenado, con el objetivo de superar la relacion tasa-distorsion de codecs clasicos.
+- Reconstruccion de imagen: generacion de la imagen decodificada a partir de la representacion latente comprimida.
+- Posible soporte de tareas auxiliares de deteccion, segun el tag "detection" del repositorio (sin documentar).
+- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa lenguaje).
+- No se documentan modos especiales (thinking, vision de alto nivel, audio).
 
 ## Casos de uso
 
-- **Compresion de imagenes para almacenamiento en la nube**: el modelo puede reducir el espacio necesario para grandes volumenes de imagenes manteniendo calidad, adecuado para servicios de backup y archivo.
-- **Transmision de imagenes en redes de baja capacidad**: al superar en tasa-distorsion a codecs clasicos, permite enviar imagenes con menos bits sin perdida perceptible de calidad.
-- **Preprocesamiento para vision por computador**: al estar orientado a maquinas, puede comprimir imagenes preservando las caracteristicas relevantes para tareas de deteccion y clasificacion.
-- **Sistemas de videovigilancia**: la compresion eficiente es critica en despliegues con multiples camaras y ancho de banda limitado.
-- **Aplicaciones medicas de imagen**: la compresion con perdida controlada puede reducir el coste de almacenamiento de radiografias y tomografias, aunque requiere validacion especifica.
-- **Edge computing y dispositivos embebidos**: los modelos de compresion aprendida pueden ejecutarse en dispositivos con recursos limitados, aunque el tamano del checkpoint (20.2 GB) sugiere que se necesita hardware con VRAM considerable.
+- Evaluacion academica de codecs neuronales: cargar los checkpoints en PyTorch y medir tasa-distorsion (PSNR, MS-SSIM, LPIPS) sobre conjuntos estandar como Kodak o CLIC para contrastar con la linea base del articulo.
+- Reproduccion de resultados de investigacion: verificar las cifras del paper "Learned Image Compression with Transformers" usando exactamente los pesos publicados por los autores.
+- Baseline para nuevos metodos de compresion: servir como punto de comparacion en experimentos que propongan mejoras en modelos de entropia o en el backbone transformer.
+- Estudio de eficiencia de codificacion: analizar el coste computacional por imagen y el compromiso entre calidad reconstruida y bits por pixel en distintos regimenes de tasa.
+- Prototipado de pipelines de compresion en entornos de investigacion: integrar el codec en scripts de evaluacion propios para medir latencia y memoria en GPU.
+- Analisis de robustez: evaluar como se degrada la reconstruccion ante distintos tipos de contenido (texto, rostros, texturas) para identificar sesgos del codec aprendido.
+- Formacion y docencia: usar el repositorio como ejemplo practico de compresion aprendida en cursos de vision por computador, dado que los pesos son publicos y la licencia es permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo original se presento en SPIE Defense + Commercial Sensing en 2023, pero no se incluyen metricas como PSNR, MS-SSIM o comparativas con JPEG/HEVC en la model card ni en los resultados de busqueda.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, pero el tamano del repositorio (20.2 GB) sugiere que el checkpoint completo requiere al menos 20 GB de memoria para cargar los pesos en precision FP32.
-- GPU recomendadas: no disponible. Para modelos de compresion de este tamano, una GPU con 24 GB o mas (RTX 3090/4090, A100) seria necesaria para inferencia.
-- En consumer GPU: probablemente no cabe en GPUs de 8-12 GB sin cuantizacion, pero no se dispone de versiones cuantizadas.
-- Opciones de despliegue: al ser un modelo PyTorch, se puede servir con TorchServe o mediante un script de inferencia propio. No se menciona soporte para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 20,2 GB, lo que sugiere varios checkpoints o pesos de alta capacidad; la VRAM necesaria depende del checkpoint concreto y de la resolucion de imagen.
+- GPU recomendadas: no disponibles en la informacion. Por el tamano del repositorio y la naturaleza transformer del modelo, es razonable esperar que requiera GPU con memoria dedicada (no se confirma).
+- Compatibilidad con GPU de consumo: no confirmada; no se especifica si cabe en RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: al ser pesos PyTorch sin pipeline declarado, el despliegue requiere cargar los checkpoints con codigo propio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos alternativos de compresion aprendida. Los metodos LIC mas conocidos incluyen:
+No se dispone de informacion suficiente para establecer una comparativa con numeros verificables. A continuacion se indican alternativas de la misma categoria (compresion de imagen aprendida) sin datos de rendimiento comparativo, ya que no se han publicado resultados en la informacion disponible.
 
-| Modelo | Arquitectura | Tamano | Contexto | Licencia |
-|---|---|---|---|---|
-| Este modelo | Transformer | no disponible | no disponible | MIT |
-| LIC_TCM (jmliu206) | Mixto Transformer-CNN | no disponible | no disponible | no disponible |
-| Codecs clasicos (JPEG/HEVC) | No neuronal | N/A | N/A | Estandar |
-
-No se han encontrado datos publicos de rendimiento relativo entre estos modelos.
+| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Learned-image-compression-with-transformers (este) | Codec neuronal transformer | no disponible | no aplica | MIT | Hugging Face |
+| Codecs neuronales con hiperprior (familia tipo Ballé) | Codec neuronal CNN | no disponible | no aplica | variable | Multiples repos publicos |
+| JPEG / WebP / AVIF | Codecs clasicos | no aplica | no aplica | estandares abiertos | Amplia |
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre el rendimiento real en tareas de compresion; los datos de PSNR o MS-SSIM no estan publicados.
-- El checkpoint tiene un tamano de 20.2 GB, lo que limita su uso en entornos con restricciones de memoria.
-- No se especifican los datasets de entrenamiento ni las condiciones de evaluacion, lo que dificulta la reproducibilidad.
-- Al ser un modelo de compresion con perdida, existe riesgo de artefactos visuales en imagenes con texturas complejas o bordes muy definidos.
-- No se documentan sesgos ni limitaciones de dominio; el modelo puede no generalizar bien a dominios muy distintos de los datos de entrenamiento.
-- La licencia MIT permite uso comercial, pero no hay garantias de soporte ni mantenimiento por parte del laboratorio.
-- No se proporcionan scripts de inferencia ni ejemplos de uso, lo que aumenta la curva de adopcion.
+- Documentacion minima: la model card no describe arquitectura, parametros, entrenamiento ni instrucciones de uso, lo que dificulta la reproducibilidad sin consultar el paper.
+- Sin benchmarks publicados en la informacion disponible: no es posible verificar las afirmaciones de rendimiento del articulo desde el repositorio.
+- Sin pipeline declarado: no hay integracion directa con `transformers` ni con APIs estandar; requiere codigo propio para cargar y ejecutar los pesos.
+- Tamano del repositorio elevado (20,2 GB): implica coste de almacenamiento y descarga considerable, y posiblemente multiples checkpoints de los que no se detalla cual corresponde a que configuracion.
+- Ambito limitado a vision: no sirve para tareas de lenguaje, agentes ni tool calling; un uso indebido generaria resultados sin sentido.
+- Riesgo de sobreajuste a los datasets de entrenamiento del paper: no se documenta la generalizacion a dominios distintos (imagenes medicas, satelitales, capturas de pantalla).
+- Sesgos del codec: los codecs aprendidos pueden tratar de forma desigual ciertos contenidos (texto fino, rostros, patrones de alta frecuencia); no se documenta ningun analisis al respecto.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero al no haber garantias ni soporte, el uso en produccion queda bajo responsabilidad del integrador.
+- Ausencia de datos de idioma: irrelevante para el modelo, pero conviene no interpretar el campo vacio como una limitacion funcional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SCU-VIP-Lab/Learned-image-compression-with-transformers
-- Perfil del laboratorio: https://huggingface.co/SCU-VIP-Lab
-- Pagina de Ying Liu en SCU: https://www.cse.scu.edu/~yliu1/
-- Publicaciones de Ying Liu: https://www.cse.scu.edu/~yliu1/publications.html
-- Repositorio relacionado LIC_TCM: https://github.com/jmliu206/LIC_TCM
-- Articulo relacionado (arXiv): https://arxiv.org/abs/2303.14978
+- Southern Cross University: https://www.scu.edu.au/
+- Paper "Learned Image Compression with Transformers" (Tianma Shen, Ying Liu): no disponible en la informacion proporcionada.
+- Repositorio de codigo oficial: no disponible en la informacion proporcionada.
+- Demo: no disponible en la informacion proporcionada.

@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Telegram Messenger",
-      "url": "https://telegram.org/",
-      "snippet": "Rich Text Editor, Communities, Ephemeral Messages in Groups, 350 Million GIFs Introducing a rich text editor to format and …"
-    },
-    {
-      "title": "Telegram Desktop",
-      "url": "https://desktop.telegram.org/",
-      "snippet": "Experience Telegram on your computer in a swift and seamless way."
-    },
-    {
-      "title": "Telegram Desktop",
-      "url": "https://desktop.telegram.org/?setln=fr",
-      "snippet": "Expérimentez Telegram sur votre ordinateur de manière rapide et fluide."
-    },
-    {
-      "title": "Telegram Messenger",
-      "url": "https://telegram.org/web?setln=es",
-      "snippet": "una nueva era de mensajería Telegram para Android Telegram para iPhone / iPad Telegram para PC / Linux Telegram para macOS"
-    },
-    {
-      "title": "Telegram - Authorization",
-      "url": "https://my.telegram.org/",
-      "snippet": "Access Telegram services, manage your account, and explore features on the official platform."
-    }
-  ]
+  "sources": []
 }

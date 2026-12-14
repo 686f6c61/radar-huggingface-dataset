@@ -2,48 +2,50 @@
 
 ## Resumen
 
-LFM3-1.7B-RP-i1-GGUF es una colección de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo base Anon170/LFM3-1.7B-RP. Se trata, por tanto, de una distribución derivada: el trabajo de mradermacher consiste en convertir y cuantizar los pesos originales en múltiples variantes de precisión (desde IQ1_S hasta Q6_K) para facilitar su despliegue en llama.cpp y entornos de inferencia local. El modelo subyacente pertenece a la familia LFM3 con aproximadamente 1.700 millones de parámetros, según se desprende del nombre, y está orientado a role-play (RP).
+LFM3-1.7B-RP-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas con calibracion imatrix, del modelo Anon170/LFM3-1.7B-RP, un ajuste fino tipo LoRA orientado a roleplay y conversacion con personajes sobre la base LiquidAI LFM3 de 1.700 millones de parametros. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de modelos open source, y esta pensado para ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. La relevancia practica esta en que permite desplegar un modelo de rol en equipos modestos con un abanico muy amplio de niveles de compresion, desde variantes de 0,6 GB hasta 1,5 GB.
 
-La relevancia de esta ficha es acotada: el repositorio no incluye model card descriptiva del modelo base, ni datos de entrenamiento, ni benchmarks, ni licencia declarada. La información disponible se limita a los metadatos de Hugging Face y a los comentarios internos del proceso de cuantización. Cualquier evaluación rigurosa del modelo requiere consultar el repositorio original Anon170/LFM3-1.7B-RP, que no forma parte de la información proporcionada.
+El modelo base pertenece a la familia LFM3 de Liquid AI, una arquitectura disenada para inferencia eficiente en el borde, aunque la model card disponible no detalla la arquitectura interna ni la longitud de contexto. El ajuste RP anade un LoRA especifico de personaje y chat, y el resultado se distribuye bajo licencia LFM 1.0, que no es una licencia open source plena y condiciona el uso comercial.
 
-El dato de "parámetros totales: 899.013" que aparece en los metadatos de Hugging Face es inconsistente con el nombre del modelo (1.7B) y probablemente corresponde a un tensor concreto o a un error de indexación; debe interpretarse con cautela y no como el recuento real de parámetros.
+Esta ficha se centra en el paquete de cuantizaciones publicado por mradermacher, ya que la informacion disponible sobre el modelo base es limitada. Se debe tratar como un modelo de rol de gama baja, adecuado para prototipos y despliegues locales, no como un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, sin confirmar) |
-| Parametros totales | ~1.700 millones segun el nombre del modelo; el metadato de Hugging Face indica 899.013 (inconsistente) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; la model card no detalla la arquitectura interna) |
+| Parametros totales | 1.700 millones (denominacion del modelo base; recuento sin verificar) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1, con imatrix) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-IQ3_XXS, i1-Q2_K, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (todas con imatrix) |
+| Idiomas soportados | ingles (segun la model card del modelo base) |
+| Licencia | LFM 1.0 (lfm1.0), no es una licencia open source plena |
+| Formato de pesos | GGUF (con fichero imatrix adicional para generar cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Anon170/LFM3-1.7B-RP. El nombre sugiere la familia LFM3, pero no se confirma en la información proporcionada si se trata de un transformer denso, un modelo híbrido o una variante con atención lineal. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o fine-tuning específico para role-play.
+El modelo base es un ajuste fino de LFM3-1.7B de Liquid AI con un adaptador LoRA orientado a roleplay y conversacion con personajes, segun los metadatos del repositorio (tags lora, roleplay, character, chat). La model card no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se especifica la arquitectura interna de LFM3, mas alla de que requiere codigo personalizado (custom_code) en transformers.
 
-Lo único verificable es el proceso de cuantización: los comentarios de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, es decir, conversión desde pesos en formato Hugging Face y cuantización con la versión 2 del pipeline de mradermacher. Se han generado cuantizaciones ponderadas con imatrix (weighted/imatrix quants), lo que habitualmente mejora la calidad de las variantes de baja precisión (IQ1, IQ2, IQ3) respecto a cuantizaciones sin matriz de importancia. La etiqueta interna `nicoboss` aparece en los metadatos, sin más contexto.
+El trabajo de este repositorio es exclusivamente de cuantizacion: mradermacher ha generado 24 variantes GGUF con calibracion imatrix (version i1), que emplea una matriz de importancia para preservar mejor la calidad en niveles de compresion bajos. El paquete incluye tambien el fichero imatrix original (0,1 GB) para quien quiera producir sus propias cuantizaciones, y existe una version con cuantizaciones estaticas en el repositorio hermano LFM3-1.7B-RP-GGUF. No se documenta ninguna innovacion arquitectonica adicional en esta publicacion.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a role-play, según el sufijo "RP" del nombre del modelo base.
-- No se documentan capacidades de razonamiento, código, matemáticas o visión.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles, con enfasis en roleplay y personajes (el ajuste se ha entrenado especificamente para ello).
+- Mantenimiento de personajes y estilo narrativo en conversaciones multi-turno, segun la orientacion declarada del ajuste.
+- Chat general en ingles, heredado de la base LFM3.
+- No consta soporte de tool calling ni function calling en la informacion disponible.
+- No consta soporte de agentes ni de razonamiento multi-paso explicito.
+- Capacidades multilingues limitadas al ingles segun la model card; no se declaran otros idiomas.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Role-play local en consumer GPU: las cuantizaciones Q4_K_M o Q5_K_M de un modelo de ~1.7B caben en GPUs de 4-8 GB de VRAM, lo que permite ejecutar conversaciones de rol en equipos de gama media mediante llama.cpp.
-- Prototipado de chatbots conversacionales: usar IQ4_XS o Q4_K_S para iterar rápidamente sobre prompts y personalidad del personaje sin requerir hardware dedicado.
-- Despliegue en CPU: las variantes Q2_K, Q3_K_S e IQ2 permiten inferencia en CPU con RAM modesta, útil para pruebas o entornos sin GPU.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes, lo que facilita medir la degradación de calidad entre precisiones para este modelo concreto.
-- Ficción interactiva y narrativa generativa: el ajuste a role-play del modelo base lo hace adecuado para generar diálogos de personajes y tramas ramificadas en aplicaciones de escritura asistida.
-- Experimentación académica sobre cuantización: sirve como caso de estudio de cómo las cuantizaciones i1 con imatrix afectan a modelos pequeños orientados a conversación.
+- Prototipado de chatbots de rol en local: el modelo, con cuantizaciones de 1,2 GB en Q4_K_M, se puede cargar en un portatil con GPU integrada o CPU para validar guiones de personaje antes de invertir en modelos mayores.
+- Personajes no jugadores (NPC) en videojuegos indie: la variante i1-IQ3_S (1,0 GB) permite empaquetar el modelo junto al juego y generar dialogos dinamicos sin depender de una API externa.
+- Juguetes conectados y dispositivos embebidos: las variantes IQ2 (0,7-0,8 GB) caben en dispositivos con poca memoria y ofrecen respuestas de personaje con latencia baja, aunque con perdida de calidad.
+- Generacion de dialogos para escritura creativa: el ajuste RP mantiene voces de personaje consistentes, util para borradores de guiones o ficcion interactiva en ingles.
+- Demos educativas de cuantizacion: el repositorio incluye 24 niveles de compresion y el fichero imatrix, lo que lo convierte en un caso practico para ensenar el impacto de la cuantizacion en la calidad.
+- Evaluacion comparativa de tecnicas de cuantizacion: al existir version estatica (LFM3-1.7B-RP-GGUF) y version imatrix (este repositorio), se pueden comparar ambas en la misma tarea de rol.
+- Asistente de rol en entornos sin conexion: al ser GGUF y ejecutarse con llama.cpp, funciona en equipos aislados sin acceso a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB para Q2_K/IQ2, 2,5-3 GB para Q4_K_M, 3,5-4 GB para Q6_K (estimación basada en el tamaño nominal de ~1.7B parámetros; no verificada con el modelo real).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para cuantizaciones medias (GTX 1650, RTX 3050, RTX 4060); A100/H100 no aportan ventaja significativa a este tamaño.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 4-8 GB de VRAM para cuantizaciones Q4/Q5.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa para este caso.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,7-1,0 GB con cuantizaciones IQ2/IQ3, 1,2-1,3 GB con Q4, y 1,4-1,5 GB con Q5_K_M/Q6_K, segun los tamanos de fichero publicados (el consumo real anade overhead del runtime y de la cache KV).
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, asi como GPUs integradas recientes, son suficientes. En el extremo profesional, A100 y H100 no aportan ventaja para este tamano.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos anos, e incluso en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF; el formato no es directamente compatible con vLLM ni TGI sin conversion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-RP-i1-GGUF (este) | ~1.7B | no disponible | no disponible | GGUF | Cuantizaciones i1 con imatrix de un modelo RP |
-| Modelo base Anon170/LFM3-1.7B-RP | ~1.7B | no disponible | no disponible | safetensors (presumible) | Origen de las cuantizaciones |
-| Otras familias de ~1.7B RP | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificables |
+| LFM3-1.7B-RP-i1-GGUF (este) | 1.700 M (sin verificar) | no disponible | LFM 1.0 | GGUF imatrix | Cuantizaciones de un ajuste LoRA de rol sobre LFM3 |
+| LFM3-1.7B-RP-GGUF (mradermacher) | 1.700 M (sin verificar) | no disponible | LFM 1.0 | GGUF estatico | Mismo modelo base, cuantizaciones sin imatrix |
+| Anon170/LFM3-1.7B-RP | 1.700 M (sin verificar) | no disponible | LFM 1.0 | safetensors/transformers | Modelo base del ajuste, sin cuantizar |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, por lo que se desconoce el comportamiento del modelo en dominios sensibles.
-- Riesgo de alucinación no evaluado; al ser un modelo pequeño (~1.7B) y orientado a role-play, es esperable una fiabilidad factual limitada.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse el repositorio original antes de cualquier despliegue en producción.
-- El metadato de parámetros totales (899.013) es inconsistente con el nombre del modelo y no debe usarse como referencia.
-- No hay información sobre longitud de contexto ni idiomas soportados; asumir un contexto corto (2K-8K) hasta confirmarlo con el modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Al ser una cuantización, las variantes IQ1/IQ2 pueden degradar notablemente la coherencia en comparación con los pesos originales.
+- La licencia LFM 1.0 no es una licencia open source plena; conviene revisar sus terminos antes de cualquier uso comercial o redistribucion.
+- El modelo esta entrenado y declarado unicamente para ingles; su rendimiento en castellano u otros idiomas no esta garantizado.
+- Al ser un ajuste de rol sobre un modelo de 1.700 millones de parametros, es propenso a alucinaciones, perdida de coherencia en conversaciones largas y errores factuales.
+- No se documentan sesgos especificos, pero un ajuste de roleplay puede reproducir estereotipos presentes en los datos de entrenamiento.
+- La longitud de contexto no esta publicada, lo que impide planificar conversaciones largas con garantias.
+- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "lower quality".
+- El modelo requiere codigo personalizado (custom_code) en transformers; el uso con otras librerias puede requerir conversion.
+- El recuento de parametros figura como no verificado en la informacion de Hugging Face; no se debe inferir el tamano exacto a partir de los pesos.
+- No consta soporte de tool calling ni de agentes, por lo que no es adecuado para automatizaciones que dependan de llamadas a funciones.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/LFM3-1.7B-RP-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/LFM3-1.7B-RP-i1-GGUF
 - Modelo base: https://huggingface.co/Anon170/LFM3-1.7B-RP
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/LFM3-1.7B-RP-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#LFM3-1.7B-RP-i1-GGUF
+- README de referencia sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

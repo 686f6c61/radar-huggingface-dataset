@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "31 Skelett-Schreibweise bei Alkanen - Uni Bayreuth",
-      "url": "https://daten.didaktikchemie.uni-bayreuth.de/umethoden/methodenbausteine/31_Formelschreibweise_Skelett/mb31_skelett.pdf",
-      "snippet": "Anhand dieser Struktur sollen Lernende die Skelett-Schreibweise von Verbindungen mit quartären Kohlensoff-Atomen kennenlernen. …"
-    },
-    {
-      "title": "Skelettformel – Wikipedia",
-      "url": "https://de.wikipedia.org/wiki/Skelettformel",
-      "snippet": "Die Skelettformel (auch Gerüstformel, englisch skeletal formula) einer organischen Verbindung ist eine Strukturformel, die eine …"
-    },
-    {
-      "title": "Strukturformel • Valenzstrichformel, Beispiele · [mit Video]",
-      "url": "https://studyflix.de/chemie/strukturformel-1958",
-      "snippet": "Die Skelettformel oder auch Gerüstformel ist eine noch weiter vereinfachte Darstellung der Molekülstruktur. Sie wird bei organischen …"
-    },
-    {
-      "title": "Skelettformel – chemie-schule.de",
-      "url": "https://chemie-schule.de/KnowHow/Skelettformel",
-      "snippet": "Der Begriff Skelett bezieht sich auf das Kohlenstoffskelett einer organischen Verbindung, welches durch die Hauptketten, …"
-    },
-    {
-      "title": "Strukturformel – Wikipedia",
-      "url": "https://de.wikipedia.org/wiki/Strukturformel",
-      "snippet": "Als Strukturformeln zunehmender Komplexität können Elektronenformeln, Valenzstrichformeln, Keilstrichformeln und Skelettformeln …"
-    }
-  ]
+  "sources": []
 }

@@ -2,115 +2,130 @@
 
 ## Resumen
 
-Refraction 26B-A4B 16G es un ajuste fino (fine-tune) del modelo abierto Gemma 4 26B-A4B de Google, desarrollado por Valerois y distribuido en formato GGUF cuantizado. Su proposito es actuar como asistente local para tareas creativas y de programacion: construccion de escenas en Blender, generacion de escenas Three.js, diseno de paginas web, automatizacion con FFmpeg y scripting para aplicaciones Adobe. El modelo conserva la arquitectura Mixture-of-Experts del original (25.233 millones de parametros totales, unos 3.800 millones activos por token, 128 expertos) y una ventana de contexto de 128K tokens.
+Refraction 26B-A4B 16G es un ajuste fino (fine-tune) del modelo abierto de Google Gemma 4 26B-A4B, desarrollado por el usuario Valerois y distribuido en formato GGUF bajo licencia Apache 2.0. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 25.233 millones de parámetros totales, 3.800 millones activos por token y 128 expertos, y Refraction lo reorienta hacia tareas creativas y de automatizacion con herramientas reales: construccion de escenas en Blender, generacion de escenas Three.js, diseno web, edicion de video con FFmpeg, animacion HTML y scripting para aplicaciones Adobe.
 
-La propuesta diferencial es el empaquetado: mediante una cuantizacion mixta con matriz de importancia (imatrix) construida sobre datos propios del dominio, el modelo completo junto con un contexto de 128K cabe en una unica GPU de 16 GB, con un archivo de aproximadamente 12,3 GB. El autor publica mediciones propias que situan al modelo ligeramente por encima de la version QAT Q4_0 oficial de Google en MMLU-Pro (80,7 % frente a 78,4 %) y GPQA Diamond (70,2 % frente a 68,2 %), aunque el propio autor advierte que la ventaja no es estadisticamente concluyente.
+La propuesta central del autor es la eficiencia de despliegue: la publicacion incluye cuantizaciones que permiten ejecutar el modelo completo, junto con una ventana de contexto de 128K tokens, en una unica GPU de 16 GB de VRAM. El archivo principal de la release (IQ3_XXS) ocupa 12,3 GB, frente a los aproximadamente 52 GB del modelo en BF16 y los 14,4 GB de la cuantizacion QAT Q4_0 oficial de Google. El modelo esta pensado para inferencia local con llama.cpp, con atencion flash activada y cache KV en q5.
 
-Es relevante ahora porque demuestra que un MoE de 26B puede desplegarse en hardware de consumo con contexto largo, manteniendo capacidad de agente con herramientas reales. No obstante, es una primera version: el modo thinking no se ha evaluado, no incluye vision y algunas areas (FFmpeg, Blender, Adobe) son puntos debiles reconocidos por el autor.
+El modelo se publico el 10 de diciembre de 2026 y acumula 1.828 descargas y 3 likes en Hugging Face. Declara soporte para ingles y turco, e incluye un modo de razonamiento (thinking mode) heredado del modelo base. Es relevante ahora porque demuestra que un MoE de 25B con 3,8B activos puede caber en GPU de consumo con contexto largo, a costa de perdidas medibles en generacion de codigo y recuperacion en contextos extensos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), basado en Gemma 4 26B-A4B |
+| Arquitectura | Transformer MoE (mezcla de expertos), 128 expertos, basado en Gemma 4 26B-A4B |
 | Parametros totales | 25.233.142.046 (25,2B) |
-| Parametros activos | 3,8B por token, 128 expertos |
-| Longitud de contexto | 128K tokens (131.072) |
-| Tipos de cuantizacion | Cuantizacion mixta: IQ3_XXS en gate/up de expertos, Q4_0 en down de expertos, Q6_K en atencion, Q8_0 en MLP compartida; KV cache q8_0 |
+| Parametros activos | 3,8B por token |
+| Longitud de contexto | 128K tokens (segun model card; con atencion flash y cache KV q5 en 16 GB) |
+| Tipos de cuantizacion | GGUF; release principal IQ3_XXS (12,3 GB); repo de 41,0 GB con varias cuantizaciones; imatrix |
 | Idiomas soportados | Ingles (en), turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo unico de ~12,3 GB; repo de 27,5 GB) |
+| Formato de pesos | GGUF (libreria gguf) |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Modo de razonamiento | Si (thinking mode, con etiquetas think) |
+| Compatibilidad de endpoints | endpoints_compatible (segun tags del Hub) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer MoE con 25,2B parametros totales y 3,8B activos por token distribuidos entre 128 expertos. El ajuste se realizo mediante LoRA de rango 16 y alpha 32 aplicado a la atencion, la MLP compartida y los expertos enrutados. El entrenamiento se dividio en dos rondas: la primera con contexto de 6K, 994 pasos y learning rate 1e-4 (perdida de evaluacion de 0,985 a 0,575); la segunda con contexto largo de 24K, 388 pasos y learning rate 5e-5 continuando desde la primera (perdida de 1,230 a 1,076).
+El modelo hereda la arquitectura del Gemma 4 26B-A4B: un transformer de mezcla de expertos con 128 expertos, 25,2B parametros totales y 3,8B activos por token, lo que le permite mantener velocidades de decodificacion propias de un modelo de ~4B pese a su tamano total. El autor no detalla en la model card el volumen de tokens de entrenamiento, la composicion del dataset de ajuste fino ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible.
 
-El dataset total suma 47,6 millones de tokens. La primera ronda uso 18.348 ejemplos (32,6M tokens), de los cuales el 62 % son respuestas propias del modelo base verificadas (autodestilacion). La segunda ronda uso 3.457 ejemplos (15,0M tokens) con un 43 % de autodestilacion. El resto del material son trazas de agente y codigo, escenas Three.js, diseno de UI, FFmpeg, tool calling y chat con system prompt. Todo el computo se ejecuto en una unica NVIDIA RTX PRO 6000 Blackwell en AWS. La cuantizacion emplea una matriz de importancia construida con datos propios del dominio, lo que explica la mezcla de tipos por capa.
+El ajuste fino se orienta a comportamiento agentico y creativo: el modelo "sabe quien es" (se identifica como Refraction, hecho por Valerois, entrenado a partir de Gemma 4) y esta entrenado para operar con herramientas reales en dominios como Blender, Three.js, FFmpeg y scripting de Adobe. La publicacion se distribuye como cuantizacion GGUF con imatrix; el autor indica que las mediciones de la model card se realizaron sobre el archivo IQ3_XXS de 12,3 GB con llama.cpp, atencion flash y cache KV q5, y no sobre BF16. No se documentan innovaciones arquitectonicas propias mas alla de la cuantizacion y el ajuste.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con resultados medidos en MMLU-Pro y GPQA Diamond.
-- Generacion de codigo, especialmente orientada a escenas Three.js, diseno web y scripting.
-- Construccion de escenas de Blender y automatizacion de aplicaciones Adobe (reconocidas como areas debiles por el autor).
-- Automatizacion con FFmpeg y animacion de video HTML (tambien area debil).
-- Tool calling y function calling: entrenado para operar como agente con herramientas reales.
-- Razonamiento multi-paso orientado a agentes.
-- Capacidades multilingues limitadas a ingles y turco.
-- Identidad propia: responde como Refraction, hecho por Valerois, entrenado a partir de Gemma 4 (verificado en turco).
-- Modo no-thinking evaluado; el modo thinking existe en el modelo base pero no se ha evaluado tras el ajuste.
-- Sin soporte de vision: las partes visuales de Gemma 4 no se incluyeron en este GGUF.
+- Generacion de texto conversacional multi-turno, con modo de razonamiento (thinking mode) activable mediante etiquetas think.
+- Razonamiento general y conocimiento enciclopedico: MMLU-Pro del 80,7 % en modo no-thinking y 83,6 % en thinking mode (mediciones del autor).
+- Razonamiento cientifico de nivel avanzado: GPQA Diamond del 70,2 % en no-thinking y 78,8 % en thinking mode.
+- Matematicas competitivas: AIME 2026 sin herramientas, 85,0 % en thinking mode (medicion del autor con 30 problemas x 2 muestras).
+- Generacion de codigo: soporta LiveCodeBench con un rendimiento degradado en la cuantizacion de 16 GB (51,9 % frente al 77,1 % del BF16 de Google).
+- Capacidades creativas y de diseno: construccion de escenas Blender, escenas Three.js, diseno de paginas web, edicion de video con FFmpeg, animacion de video HTML y scripting para aplicaciones Adobe.
+- Comportamiento agentico con herramientas reales (tool calling / function calling), aunque las pruebas Tau2 estan pendientes de publicacion segun el autor.
+- Capacidades multilingues limitadas a ingles y turco, con MMMLU del 84,0 % en thinking mode (700 preguntas, 14 idiomas).
+- Identidad de modelo propia: responde como Refraction, hecho por Valerois, en lugar de atribuirse a Google.
 
 ## Casos de uso
 
-- Asistente de prototipado web: generar paginas y componentes con HTML, CSS y JavaScript, aprovechando su entrenamiento especifico en diseno de UI y su ventana de 128K para mantener el contexto de un proyecto completo en una sola sesion.
-- Generacion de escenas Three.js: producir codigo de escenas 3D interactivas para demos y prototipos, una de las areas con datos de entrenamiento dedicados.
-- Agente local con herramientas: integrarlo en flujos de tool calling donde el modelo decide que funcion invocar y encadena pasos, gracias a su entrenamiento con trazas de agente y su velocidad de aproximadamente 255 tok/s en generacion.
-- Automatizacion de video con FFmpeg: redactar comandos de conversion, recorte y composicion, con la advertencia de que esta area es un punto debil y requiere revision humana.
-- Scripting para Blender y Adobe: generar scripts de automatizacion para estas aplicaciones, util en estudios pequenos que quieran asistencia local sin enviar datos a la nube; conviene validar la salida en un entorno aislado.
-- Despliegue en estacion de trabajo con GPU de 16 GB: ejecutar el modelo completo con contexto largo en una unica GPU consumer o profesional de gama media, mediante LM Studio, llama.cpp u Ollama, para tareas de asistencia creativa sin coste de API.
-- Asistencia conversacional en turco e ingles: atender consultas multi-turno en estos dos idiomas con contexto extendido, adecuado para equipos que trabajan en ambos idiomas.
+- Asistente creativo local para Blender: el modelo puede generar scripts de Python para Blender (creacion de objetos, materiales, iluminacion y animaciones) ejecutandose en una GPU de 16 GB, lo que permite iterar sobre escenas sin depender de servicios en la nube. Es adecuado por su ajuste especifico en este dominio, aunque el autor advierte que Blender es un punto debil.
+- Generacion de escenas Three.js y prototipos web: dado un brief de diseno, el modelo produce codigo Three.js y HTML/CSS para prototipos interactivos, aprovechando su entrenamiento en diseno web y su contexto de 128K para mantener coherencia en proyectos de varios archivos.
+- Edicion y automatizacion de video con FFmpeg: el modelo puede redactar comandos FFmpeg para recorte, transcodificacion, superposicion y animacion HTML a video, integrable en scripts locales de postproduccion. El autor lo senala como punto debil, por lo que conviene validar las salidas.
+- Automatizacion de aplicaciones Adobe: generacion de scripts (ExtendScript, UXP) para tareas repetitivas en Photoshop, Illustrator o After Effects, con el modelo ejecutandose en local para evitar enviar material de cliente a terceros.
+- Agente local con tool calling en pipelines de automatizacion: al soportar function calling y razonamiento multi-paso, puede orquestar herramientas locales (sistema de archivos, FFmpeg, Blender en modo headless) en flujos de trabajo de estudio pequeno, con la ventaja de privacidad del despliegue on-premise.
+- Asistente de documentacion tecnica en ingles y turco: con 128K de contexto, puede resumir y responder preguntas sobre manuales y repositorios extensos, aunque el rendimiento de recuperacion en contextos de 64K-128K es bajo (MRCR del 20,0 %), por lo que es mas fiable con documentos de longitud moderada.
+- Despliegue en estaciones de trabajo con una sola GPU de 16 GB: equipos con RTX 4080, RTX 4090 o RTX A4000 pueden ejecutar el modelo completo con contexto largo mediante llama.cpp, lo que lo hace util para prototipado rapido en local sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Mediciones propias del autor, con el mismo harness (llama.cpp), mismo servidor, temperatura 0,6, limite de 4.000 tokens y modo no-thinking en ambos modelos. El comparativo es el GGUF QAT Q4_0 oficial de Google.
+Modo no-thinking, mismas condiciones (llama.cpp, temperatura 0,6, limite de 4.000 tokens), archivo IQ3_XXS de 12,3 GB frente a la cuantizacion QAT Q4_0 oficial de Google (14,4 GB):
 
-| Benchmark | Gemma 4 26B-A4B Q4_0 | Refraction 26B-A4B 16G |
+| Benchmark | Gemma 4 26B-A4B Q4_0 (Google) | Refraction 16G |
 |---|---:|---:|
-| Tamano de archivo | 14,4 GB | 12,3 GB (11,4 GiB) |
 | MMLU-Pro (700 preguntas) | 78,4 % | 80,7 % |
 | GPQA Diamond (198 preguntas) | 68,2 % | 70,2 % |
-| Generacion (RTX PRO 6000, tg128) | no medido | 255 tok/s |
+| Generacion de tokens (RTX PRO 6000, tg128) | no medido | 255 tok/s |
 
-El autor senala que en las preguntas emparejadas de MMLU-Pro Refraction acerto en solitario 43 frente a 27 de Google (p ≈ 0,06), y en GPQA 16 frente a 12; lo describe como una ventaja consistente pero no estadisticamente asentada. Ademas, 11 de 700 respuestas de MMLU-Pro y 11 de 198 de GPQA no tuvieron respuesta parseable.
+Modo thinking, archivo IQ3_XXS de 12,3 GB (harness del autor) frente a las cifras oficiales de Google para el modelo BF16 sin cuantizar (harness de Google; no es una comparacion directa):
 
-Cifras oficiales de Google para los modelos originales sin cuantizar (no comparables directamente con las anteriores):
+| Benchmark | Gemma 4 26B-A4B BF16 (Google) | Refraction 16G (thinking) | Muestra |
+|---|---:|---:|---|
+| MMLU-Pro | 82,6 % | 83,6 % | 420 preguntas |
+| GPQA Diamond | 82,3 % | 78,8 % | 198 preguntas |
+| AIME 2026 (sin herramientas) | 88,3 % | 85,0 % | 30 problemas x 2 |
+| LiveCodeBench v6 | 77,1 % | 51,9 % | 131 problemas |
+| BigBench Extra Hard | 64,8 % | 61,7 % | 230 tareas |
+| MMMLU (multilingue) | 86,3 % | 84,0 % | 700 preguntas, 14 idiomas |
+| MRCR v2 (8 needles, 64K-128K) | 44,1 % | 20,0 % | 40 |
+| Tamano de archivo | ~52 GB | 12,3 GB | - |
 
-| Benchmark | Gemma 4 31B (dense) | Gemma 4 26B-A4B (base) |
+Cifras oficiales de Google para los modelos originales sin cuantizar (contexto comparativo de la clase de modelo):
+
+| Benchmark | Gemma 4 31B (dense) | Gemma 4 26B-A4B (base de Refraction) |
 |---|---:|---:|
-| MMLU Pro | 85,2 % | 82,6 % |
+| MMLU-Pro | 85,2 % | 82,6 % |
 | GPQA Diamond | 84,3 % | 82,3 % |
 | AIME 2026 (sin herramientas) | 89,2 % | 88,3 % |
 | LiveCodeBench v6 | 80,0 % | 77,1 % |
 | Codeforces ELO | 2150 | 1718 |
-| Tau2 (uso de herramientas, media de 3) | 76,9 % | 68,2 % |
+| Tau2 (uso agentico de herramientas) | 76,9 % | 68,2 % |
 | BigBench Extra Hard | 74,4 % | 64,8 % |
-| MMMLU (multilingue) | 88,4 % | 86,3 % |
-| MRCR v2, 8 needle, 128K | 66,4 % | 44,1 % |
+| MMMLU | 88,4 % | 86,3 % |
+| MRCR v2 (8 needles, 128K) | 66,4 % | 44,1 % |
+| Parametros activos por token | 31B | 3,8B |
+
+El autor advierte que la ventaja de Refraction sobre la cuantizacion Q4_0 de Google no es estadisticamente concluyente (p ≈ 0,06 en MMLU-Pro) y que las pruebas de tool use (Tau2) y Codeforces estan pendientes de publicacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF ocupa aproximadamente 12,3 GB; con KV cache q8_0 y contexto de 128K el conjunto cabe en 16 GB de VRAM, segun el autor.
-- GPU recomendadas: RTX PRO 6000 Blackwell (medida por el autor, 255 tok/s en tg128); cualquier GPU con 16 GB o mas, como RTX 4080, RTX 4090, RTX 5080 o A100/H100 para mayor throughput.
-- GPU consumer: si, cabe en tarjetas de 16 GB. En tarjetas de 12 GB habria que reducir contexto o usar cuantizaciones mas agresivas, no documentadas por el autor.
-- Opciones de despliegue: LM Studio (buscar `Refraction`), llama.cpp (`llama-server` con `--jinja -c 131072 -ngl 99 -ctk q8_0 -ctv q8_0 -fa on`) y Ollama (`ollama run hf.co/Valerois/Refraction-26B-A4B-16G-GGUF`).
-- Latencia y throughput: 255 tok/s de generacion en RTX PRO 6000 Blackwell segun `llama-bench` tg128. No se publican datos de latencia de prefill ni de otras GPU.
+- VRAM estimada: 12,3 GB para el archivo IQ3_XXS con contexto completo de 128K usando atencion flash y cache KV q5; el autor indica que el modelo completo mas el contexto de 128K cabe en 16 GB de VRAM.
+- GPU recomendadas: RTX PRO 6000 (medicion del autor, 255 tok/s en tg128); para 16 GB encajan RTX 4080, RTX 4090, RTX A4000 y similares. Para mayor comodidad o contexto completo con otras cuantizaciones, A100 o H100.
+- GPU de consumo: si, cabe en GPUs de consumo de 16 GB o mas con la cuantizacion IQ3_XXS. Con 24 GB (RTX 3090, RTX 4090) hay margen para cache KV de mayor precision.
+- Opciones de despliegue: llama.cpp (herramienta usada por el autor, con llama-bench); al ser GGUF es compatible con Ollama y otros runners GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia, aunque el autor no detalla configuraciones para vLLM o TGI.
+- Latencia y throughput: 255 tok/s de generacion en una RTX PRO 6000 con llama-bench tg128. No se publican cifras de latencia para GPUs de consumo.
+- El repo pesa 41,0 GB e incluye varias cuantizaciones ademas de la principal de 12,3 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | GPQA Diamond | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
-| Refraction 26B-A4B 16G | 25,2B totales / 3,8B activos | 128K | 80,7 % (medicion propia) | 70,2 % (medicion propia) | Apache 2.0 | GGUF |
-| Gemma 4 26B-A4B Q4_0 (Google) | 25,2B totales / 3,8B activos | 128K | 78,4 % (medicion del autor) | 68,2 % (medicion del autor) | Gemma (terminos de Google) | GGUF |
-| Gemma 4 26B-A4B BF16 (Google) | 25,2B totales / 3,8B activos | 128K | 82,6 % (oficial) | 82,3 % (oficial) | Gemma (terminos de Google) | safetensors |
-| Gemma 4 31B dense (Google) | 31B activos | 128K | 85,2 % (oficial) | 84,3 % (oficial) | Gemma (terminos de Google) | safetensors |
+| Modelo | Parametros | Activos | Contexto | MMLU-Pro | GPQA | Licencia | Disponibilidad |
+|---|---|---:|---|---:|---:|---|---|
+| Refraction 26B-A4B 16G | 25,2B | 3,8B | 128K | 80,7 % (no-thinking) / 83,6 % (thinking) | 70,2 % / 78,8 % | Apache 2.0 | GGUF en Hugging Face |
+| Gemma 4 26B-A4B-it (QAT Q4_0) | 25,2B | 3,8B | 128K | 78,4 % | 68,2 % | Gemma (terminos de Google) | GGUF oficial |
+| Gemma 4 31B (dense) | 31B | 31B | 128K | 85,2 % | 84,3 % | Gemma (terminos de Google) | Pesos oficiales |
 
-Las cifras de Refraction y del Q4_0 de Google provienen del mismo harness y son comparables entre si; las oficiales de Google usan otro harness y no deben compararse numero a numero. El modelo dense de 31B es superior en papel pero requiere mucha mas memoria y es varias veces mas lento.
+Frente a la cuantizacion Q4_0 oficial, Refraction ocupa un 20 % menos (12,3 GB frente a 14,4 GB) y obtiene 2 puntos mas en MMLU-Pro y GPQA en las mediciones del autor, aunque con significacion estadistica no concluyente. Frente al Gemma 4 31B dense, este ultimo es superior en todos los benchmarks oficiales (MMLU-Pro 85,2 %, GPQA 84,3 %, Tau2 76,9 %) pero requiere mucha mas memoria y es varias veces mas lento al activar 31B parametros por token frente a 3,8B. No se dispone de datos de otros fine-tunes comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modo thinking no se ha evaluado: no se sabe cuanto de la calidad de razonamiento de Gemma 4 sobrevive al ajuste y la cuantizacion.
-- Puntos debiles reconocidos: video con FFmpeg, scripting de Blender y de aplicaciones Adobe, por escasez de datos en el mix de entrenamiento.
-- Solo texto: no incluye las partes de vision de Gemma 4; las imagenes no estan soportadas en este GGUF.
-- La afirmacion de 16 GB con 128K depende de una KV cache q8_0; la calidad de recuperacion en contexto largo no se ha medido (el base obtiene 44,1 % en MRCR v2 a 128K).
-- Riesgo de alucinacion: es un modelo de 26B cuantizado y puede equivocarse con confianza; el autor recomienda ejecutar acciones de agente en un sandbox.
-- La divergencia KL se midio sobre texto plano de Wikipedia contra la exportacion BF16 propia; sirve para ordenar cuantizaciones, no como medida de calidad.
-- Idiomas limitados a ingles y turco; el rendimiento en castellano no esta documentado.
-- La ventaja en benchmarks sobre el Q4_0 oficial no es estadisticamente concluyente segun el propio autor.
-- Licencia Apache 2.0 para este ajuste, pero conviene verificar los terminos del modelo base Gemma 4 de Google para uso comercial.
-- Primera version: faltan por publicar comparativas contra el BF16 sin cuantizar, modo thinking, AIME, LiveCodeBench, recuperacion en contexto largo, uso de herramientas y el Valerois Creative Bench.
+- El codigo es la principal perdida de la cuantizacion de 16 GB: LiveCodeBench v6 cae al 51,9 % frente al 77,1 % del BF16 de Google. De las 131 respuestas, 22 agotaron el presupuesto de 32K tokens y 23 no contenian bloque de codigo; los fallos se concentran en problemas dificiles (facil 96,8 %, medio 59,0 %, dificil 24,6 %). El autor no ha separado cuanto se debe al limite de tokens, a la cuantizacion o al ajuste fino.
+- La recuperacion en contexto largo es debil: MRCR v2 con 8 needles en 64K-128K baja al 20,0 % frente al 44,1 % del BF16. Conviene usar el modelo con documentos largos con precaucion.
+- Puntos debiles declarados por el autor: video con FFmpeg, scripting de Blender y scripting de Adobe. Las salidas en estos dominios requieren validacion humana.
+- Riesgo de alucinacion: no se documentan tasas especificas, pero un MMLU-Pro del 80,7 % implica un porcentaje no trivial de respuestas incorrectas en conocimiento factual; en produccion conviene verificar afirmaciones.
+- Sesgos: la model card no documenta evaluaciones de sesgo ni de seguridad. El modelo solo declara ingles y turco, por lo que el rendimiento en castellano no esta evaluado y puede degradarse.
+- Licencia Apache 2.0 en la publicacion, pero el modelo base es Gemma 4, sujeto a los terminos de uso de Google; conviene revisar la compatibilidad de ambos marcos antes de un uso comercial.
+- El autor advierte que la ventaja sobre la cuantizacion oficial no es estadisticamente concluyente y que faltan pruebas de tool use (Tau2) y Codeforces, por lo que el comportamiento agentico en produccion no esta validado.
+- El modelo se identifica como Refraction y no como Gemma; en aplicaciones donde la atribucion correcta del modelo base sea relevante, esto debe tenerse en cuenta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Valerois/Refraction-26B-A4B-16G-GGUF
+- Hugging Face: https://huggingface.co/Valerois/Refraction-26B-A4B-16G-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset Valerois Creative Bench: https://huggingface.co/datasets/Valerois/vcbench
+- Repositorio fuente con resultados de benchmarks (bench_thinking/), mencionado por el autor: no disponible como enlace publico en la informacion proporcionada
+- Resultados de tool use (Tau2) y Codeforces: pendientes de publicacion segun el autor
+- Resultados de benchmarks creativos: pendientes de publicacion en el changelog de la model card

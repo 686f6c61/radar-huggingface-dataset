@@ -2,118 +2,118 @@
 
 ## Resumen
 
-qwen3.8-flash-next-p150x8 es un bundle de despliegue, no un modelo entrenado desde cero, publicado por el usuario changh95. Sirve el checkpoint Qwen/Qwen3.8-Flash-Next sobre un chasis Tenstorrent P150x8, formado por ocho chips Blackhole organizados como una malla 1x8, mediante un servidor de chat propio compatible con la API de OpenAI (no vLLM). El modelo base es un transformer híbrido de 48 capas que combina gated delta-net (GDN) con atención dispersa dotada de un indexer, y una capa MoE de 512 expertos de los que se activan 10 por token, con 51,2 mil millones de parámetros totales y 262.000 tokens de contexto nativo.
+qwen3.8-flash-next-p150x8 es un contenedor de despliegue preparado por el usuario changh95 para servir el modelo Qwen/Qwen3.8-Flash-Next sobre hardware de Tenstorrent, concretamente un nodo P150x8 compuesto por ocho aceleradores Blackhole P150. No se trata de un modelo nuevo entrenado por el autor del repositorio, sino de un artefacto de inferencia que empaqueta pesos, código del modelo y una configuración de servidor compatible con la API de OpenAI. El modelo subyacente es un MoE de 51.200 millones de parámetros totales con arquitectura híbrida de delta-net con compuertas y atención dispersa.
 
-El port aplica paralelismo tensorial de 8 vías (TP8) para la ruta densa y paralelismo de expertos de 8 vías (EP8, 64 expertos enrutados por chip en BF4), y expone 32.768 tokens de contexto (32.704 utilizables) con batching continuo sobre un paso de 32 filas: 28 ranuras de decodificación más 4 carriles de prefill. Un usuario greedy aislado pasa a una ruta rápida de batch 1 que rinde unos 20 t/s en lugar de los 13 t/s del paso compartido, bit a bit idéntico.
+La relevancia del repositorio es doble. Por un lado, demuestra que un MoE de más de 50.000 millones de parámetros puede servirse en aceleradores no convencionales (ASIC de Tenstorrent) manteniendo decodificación repetible bit a bit y soporte de tool calling. Por otro lado, documenta con detalle el rendimiento real del contenedor: latencias de primer token, tokens por segundo agregados y por usuario, y límites de concurrencia, lo que permite evaluar su idoneidad para producción sin extrapolaciones.
 
-Su interés actual es doble: documenta un caso medido de servicio concurrente multiusuario (hasta 28 usuarios) sobre aceleradores Tenstorrent en lugar de GPU, y añade una puerta de aceptación en el arranque que compara la salida de un registro JSON contra la referencia greedy en CPU (96/96 tokens), lo que permite hablar de reproducibilidad bit a bit en producción.
+El contexto declarado es de 32.000 tokens y el despliegue usa paralelismo tensorial de grado 8 para la ruta densa y paralelismo de expertos de grado 8 para los 512 expertos enrutados, con cuantización BF4. El repositorio ocupa 8,4 GB, aunque las instrucciones de arranque indican que los pesos completos suman unos 360 GB y que la primera ejecución genera una caché de expertos de 107 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 48 capas hibridas de gated delta-net (GDN) y atencion dispersa con indexer; MoE de 512 expertos (10 activos por token) en 49 capas MoE |
-| Parametros totales | 51,2 mil millones (modelo base Qwen/Qwen3.8-Flash-Next) |
-| Parametros activos | no disponible (MoE con 10 de 512 expertos activados por token) |
-| Longitud de contexto | 32.768 tokens servidos por el bundle P150x8 (32.704 utilizables); 262.000 tokens nativos en el checkpoint original |
-| Tipos de cuantizacion | BF4 para la cache de expertos enrutados (107 GB generados en el primer arranque); no se documentan otros formatos |
+| Arquitectura | MoE híbrida: gated delta-net + atención dispersa (modelo base Qwen3.8-Flash-Next) |
+| Parametros totales | 51,2 mil millones |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.000 tokens (32K) |
+| Tipos de cuantizacion | BF4 para los 512 expertos enrutados; precisión de la ruta densa no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible en la model card (el repositorio de 1,4 GB contiene el manifiesto y la imagen; los pesos se descargan aparte desde Qwen/Qwen3.8-Flash-Next, 360 GB, revision f5d08274bafd880402bd16f5e3e6c514136ec06c) |
-
-Otros datos del bundle: empaquetado con tt-model-manager 0.1.0 (esquema de manifiesto 5.1, tipo `tt-dit-server`), etiquetas `blackhole`, `p150x8`, `tt-model-cache`, `tt-model-catalog`, `tt-model-container`, `region:us`.
+| Formato de pesos | pesos del contenedor tt-model (360 GB); caché de expertos de 107 GB en ~/.cache/tt-model/; código del modelo incluido en code/ |
+| Hardware objetivo | Tenstorrent P150x8 (8× Blackhole P150) |
+| Paralelismo | TP8 en ruta densa, EP8 en expertos |
+| Concurrencia maxima | 28 usuarios + 4 carriles de prefill (32 slots de decodificación) |
+| API | Servidor compatible con OpenAI en el puerto 20000 |
+| Version de tt-model-manager | 0.1.0 (schema 5.1, kind tt-dit-server) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es híbrida: 48 capas que alternan gated delta-net y atención dispersa con un indexer que selecciona las posiciones a atender, más 49 capas MoE con enrutamiento a 512 expertos y 10 expertos activos por token. El port mantiene tanto la ruta densa (TP8) como la de expertos (EP8), y compila kernels propios sobre un checkout de tt-metal con cambios específicos (`indexer_score` y correcciones de runtime del MoE y del all-gather, descritos en la sección 1 del README del fork).
+El modelo base es Qwen/Qwen3.8-Flash-Next, un transformer de mezcla de expertos con 51,2 mil millones de parámetros totales que combina dos mecanismos: capas gated delta-net, una variante de atención lineal con estado recurrente, y atención dispersa. Esta combinación busca reducir el coste de atención en contextos largos manteniendo la calidad de recuperación de información. El contenedor distribuye la ruta densa con paralelismo tensorial de grado 8 y reparte los 512 expertos enrutados con paralelismo de expertos de grado 8, cuantizados en BF4.
 
-No se proporcionan datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO: esa información corresponde al checkpoint original de Qwen y no aparece en la información disponible. En el lado de la innovación de inferencia, el port implementa decodificación especulativa MTP-in-slots (borrador especulativo dentro del paso por lotes), pero está desactivada en este bundle porque, según el autor, la ruta híbrida en anillo ganó en todas las celdas medidas. Tampoco se usa decodificación especulativa de otro tipo.
-
-El diseño de servicio es el otro elemento arquitectónico relevante: un único paso de decodificación atiende todas las ranuras activas, los prompts nuevos se prefilan a razón de 128 filas por paso y los prompts de más de 512 tokens pasan por la ruta de losa de 1.024 filas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO, ya que la model card del contenedor no los detalla y solo referencia el checkpoint de pesos f5d08274bafd880402bd16f5e3e6c514136ec06c del repositorio original. La innovación técnica documentada pertenece a la capa de servicio: prefill de MoE en bloques de 512 tokens con metadatos de enrutamiento compactos por token, un kernel fusionado para el paso recurrente de GDN, una región de traza de 960 MiB que aloja la escalera completa de slabs 256/512/1024 y una espera de pass-fill de dos pasos. Estos cambios redujeron el prefill de slab de 0,59 a 0,42 ms/token y el paso de decodificación de 72,3 a 69,7 ms. También se garantiza repetibilidad bit a bit en modo greedy: cada arranque reproduce un registro greedy de CPU y debe coincidir en 96 de 96 casos.
 
 ## Capacidades
 
-- Generación de texto con plantilla de chat de Qwen, con modo thinking activado por defecto y posibilidad de desactivarlo mediante `enable_thinking: false` o `chat_template_kwargs`.
-- Razonamiento multi-paso: el contenido de razonamiento se expone en el campo `reasoning_content` de la respuesta.
-- Tool calling y function calling en formato OpenAI (`tools` / `tool_choice`, con motivo de finalización `tool_calls`).
-- Decodificación greedy y con muestreo: temperatura, top-p, top-k, min-p, penalizaciones, `seed` y `logprobs`.
-- Streaming mediante SSE (`"stream": true`), con comentario `: keepalive` cada 600 s durante prefills largos.
-- Control de generación con `stop`, `ignore_eos` y `max_tokens` hasta el contexto restante.
-- Procesamiento de contexto largo: hasta 32.704 tokens utilizables por petición.
-- Atención concurrente de hasta 28 usuarios decodificando en el mismo paso, con 4 carriles adicionales de prefill.
-- Reproducibilidad bit a bit: cada flujo de ranura es la continuación exacta de su propia ejecución en flujo único.
-- Endpoints de operación: `GET /v1/models`, `GET /health` (contabilidad del planificador: ranuras, carriles, ruta rápida y DRAM libre) y `GET /` (perfil resuelto del bundle y comando exacto del servidor).
-- No se documentan capacidades de visión, audio ni multimodalidad.
+- Generación de texto con modo de razonamiento activado por defecto; se puede desactivar con enable_thinking: false para obtener una respuesta directa.
+- Razonamiento multi-paso mediante el campo reasoning_content expuesto en la API.
+- Tool calling y function calling compatibles con el esquema de OpenAI.
+- Streaming de respuestas y logprobs.
+- Control de muestreo completo: temperature, top-p, top-k, min-p, penalizaciones y seed.
+- Decodificación greedy determinista y repetible bit a bit entre arranques.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el servidor mantiene conversaciones multi-turno de hasta 32.704 tokens y admite 28 usuarios decodificando simultáneamente en un solo chasis, con una cola de 4 peticiones adicionales antes de devolver HTTP 503; es adecuado para volúmenes medios con prompts cortos, donde el agregado llega a unos 300 t/s.
-- Agentes con tool calling: el soporte de `tools` y `tool_choice` en formato OpenAI permite integrar el modelo en bucles de agente sin adaptadores, y el modo thinking resulta útil para planificación de varios pasos.
-- Razonamiento asistido con trazas verificables: al separar el razonamiento en `reasoning_content`, se puede auditar la cadena de pensamiento en aplicaciones de análisis técnico o legal antes de mostrar la respuesta final.
-- Análisis de documentos largos y RAG con contexto extenso: con un prefill de unos 0,85 ms por token a un solo usuario (TTFT medido de 3,5 s para 4.096 tokens, 6,3 s para 8.192 y 12,0 s para 16.384), es viable resumir informes extensos o ingerir múltiples fragmentos recuperados en una sola petición.
-- Generación de código en herramientas internas: el streaming SSE, los parámetros `stop` y `logprobs` permiten construir autocompletado y revisión de código con puntuación de confianza, y el tool calling facilita invocar linters o ejecutores de tests.
-- Evaluación y regresión de modelos: la puerta de aceptación del arranque compara el registro `json` contra la referencia greedy en CPU con 96/96 tokens, lo que convierte este bundle en una plataforma razonable para comparativas reproducibles (semillas fijas, sin decodificación especulativa) entre versiones del port.
-- Investigación en arquitecturas híbridas: al ser un despliegue funcional de un modelo con gated delta-net más atención dispersa con indexer, sirve para estudiar el comportamiento real de este tipo de capas en cargas concurrentes.
-- Sustitución de servidores GPU en entornos con hardware Tenstorrent: al hablar la API de chat de OpenAI, un cliente existente puede apuntar al puerto 20000 cambiando únicamente la URL y el identificador de modelo, sin reescribir la aplicación.
+- Asistente conversacional multi-turno: con 32K de contexto y 28 usuarios concurrentes, el servidor puede mantener sesiones largas con historial extenso, aunque conviene limitar la longitud del prompt porque el prefill domina la latencia.
+- Automatización de agentes con herramientas: el soporte de tool calls y de reasoning_content permite construir bucles de razonamiento y ejecución de acciones, con la ventaja de que el modo greedy es reproducible para depuración.
+- Generación de código en pipelines internos: la API compatible con OpenAI facilita integrarlo en herramientas existentes; el determinismo en greedy ayuda a reproducir fallos en CI.
+- Extracción y resumen de documentos largos: con 32K de contexto puede procesar contratos o informes de decenas de páginas en una sola pasada, siempre que el tráfico sea moderado.
+- Evaluación comparativa de hardware: el contenedor sirve como banco de pruebas reproducible para medir TTFT y throughput en aceleradores Tenstorrent frente a GPU.
+- Prototipado de aplicaciones con razonamiento explícito: el campo reasoning_content permite separar la traza de pensamiento de la respuesta final en interfaces de usuario.
+- Servicio de baja concurrencia con alta calidad: en el régimen de 1 a 4 usuarios mantiene entre 15 y 51 tokens/s agregados, adecuado para equipos pequeños o entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card extraída menciona tablas de rendimiento (decodificación y prefill) que aparecen truncadas en el contenido proporcionado, y no incluye cifras de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación estándar.
+Los datos siguientes provienen del contenedor servido el 2026-09-20 con vllm bench serve, prompts aleatorios de exactamente ISL tokens, temperatura 0 y streaming.
 
-Los únicos datos de rendimiento disponibles son medidas de servicio, recogidas en la sección de requisitos de hardware.
+| Usuarios | ISL | OSL | TTFT (ms) | TPOT (ms) | t/s agregado | t/s por usuario |
+|---|---|---|---|---|---|---|
+| 1 | 128 | 128 | 363 | 46,6 | 20,4 | 20,4 |
+| 28 | 128 | 128 | 1.441 | 124,6 | 205,3 | 7,4 |
+| 1 | 128 | 1.024 | 373 | 45,5 | 21,8 | 21,8 |
+| 28 | 128 | 1.024 | 1.808 | 84,9 | 322,1 | 11,5 |
+| 1 | 1.024 | 128 | 764 | 48,3 | 18,6 | 18,6 |
+| 28 | 1.024 | 128 | 3.998 | 231,3 | 105,2 | 3,8 |
+| 1 | 2.048 | 128 | 1.346 | 49,7 | 16,7 | 16,7 |
+| 28 | 2.048 | 128 | 6.627 | 329,6 | 72,5 | 2,6 |
+| 1 | 4.096 | 128 | 2.351 | 49,2 | 14,9 | 14,9 |
+| 28 | 4.096 | 128 | 15.448 | 507,4 | 44,0 | 1,6 |
+| 1 | 8.192 | 128 | 4.509 | 49,4 | 11,9 | 11,9 |
+| 28 | 8.192 | 128 | 75.039 | 523,2 | 23,3 | 0,9 |
+| 1 | 16.384 | 128 | 8.887 | 49,2 | 8,5 | 8,5 |
+| 28 | 16.384 | 128 | 185.046 | 582,2 | 11,9 | 0,5 |
+
+El prefill es el cuello de botella en tráfico con prompts largos: entre 0,5 y 0,7 ms por token de prompt con un solo usuario, y los prompts largos se serializan con 28 usuarios. El límite práctico de concurrencia es 28, ya que 4 de los 32 slots se reservan como carriles de prefill.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en esta configuración. El despliegue no utiliza GPU, sino un chasis Tenstorrent P150x8 (8 chips Blackhole en malla 1x8 sobre la rejilla ethernet 2x4 de la máquina).
-- GPU recomendadas: no disponible para el modelo base; el bundle documentado no soporta GPU.
-- Compatibilidad con GPU de consumo: no, en ningún caso. El port requiere específicamente la malla `P150x8`.
-- Espacio en disco: 360 GB de pesos (descargados aparte) más aproximadamente 132 GB de cachés (107 GB de caché de expertos en BF4 y 23 GB de cachés de componentes para 32K de contexto). El primer arranque tarda unos 34 minutos (2.017 s hasta READY, de los cuales unos 23 minutos corresponden a la conversión de expertos); los arranques en caliente tardan unos 4 minutos (244 s medidos).
-- Memoria del host: la tabla n-gram del PLE (104 GB del checkpoint) se lee a través de la caché de páginas en la decodificación, por lo que un host cuya RAM pueda alojarla decodifica a velocidad plena.
-- Throughput y latencia medidos:
-  - Decodificación en ruta rápida (un único usuario greedy): ~20 t/s.
-  - Decodificación en el paso compartido de 32 filas: ~13 t/s por usuario.
-  - Agregado a 28 usuarios con prompts cortos: ~300 t/s.
-  - Prefill: ~0,85 ms por token de prompt en la losa de 1.024 filas a un usuario, más un coste fijo de ~1 s por petición (paso por carril y transferencia a ranura).
-  - TTFT medido: 3,5 s para 4.096 tokens, 6,3 s para 8.192 tokens, 12,0 s para 16.384 tokens.
-- Opciones de despliegue: CLI `tt-model` (0.1.0) con `tt-model pull --with-weights` y `tt-model serve`, que levanta una imagen Docker con el servidor ASGI bajo uvicorn en el puerto 20000 (o el siguiente libre). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; de hecho el autor indica explícitamente que no es vLLM. La vigilancia de readiness de `tt-model serve` es de 4 horas por defecto, suficiente para cubrir el primer arranque.
-- Concurrencia: 28 ranuras de decodificación más 4 carriles de prefill; la petición 29 espera en cola (hasta 4) y la siguiente recibe HTTP 503.
+- Hardware obligatorio: nodo Tenstorrent P150x8 con 8 aceleradores Blackhole P150. No se contempla ejecución en GPU.
+- Almacenamiento: 360 GB para los pesos completos más 107 GB de caché de expertos en ~/.cache/tt-model/.
+- Memoria: la caché de expertos y la región de traza de 960 MiB forman parte del consumo del contenedor; no se especifica la memoria HBM total utilizada.
+- Tiempo de arranque: aproximadamente 35 minutos en frío (conversión de expertos) y 4-6 minutos en caliente.
+- Despliegue: tt-model pull y tt-model serve; servidor compatible con OpenAI en http://localhost:20000/v1/chat/completions.
+- Latencia observada: TTFT de 363 ms con 128 tokens de prompt y un usuario; TPOT de 45-50 ms por token en régimen de un usuario.
+- Throughput máximo observado: 322,1 tokens/s agregados con 28 usuarios, ISL 128 y OSL 1.024.
+- No cabe en GPU de consumo: el modelo base de 51,2B en BF4 requiere varios aceleradores dedicados.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar este bundle con el checkpoint original que sirve. No se documentan otras alternativas comparables (ni otros ports del mismo modelo, ni cuantizaciones para GPU, ni modelos MoE de tamaño equivalente) en el material proporcionado.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| qwen3.8-flash-next-p150x8 | 51,2B totales (MoE) | 32K | no disponible | Contenedor para Tenstorrent P150x8 | Benchmarks de throughput publicados; sin datos de MMLU ni HumanEval |
+| Qwen/Qwen3.8-Flash-Next | 51,2B totales (MoE) | no disponible | no disponible | Pesos en Hugging Face | Modelo base del contenedor; sin benchmarks de calidad en esta información |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables para comparar calidad |
 
-| Aspecto | qwen3.8-flash-next-p150x8 (este port) | Qwen/Qwen3.8-Flash-Next (checkpoint original) |
-|---|---|---|
-| Naturaleza | Bundle de despliegue sobre hardware Tenstorrent | Modelo base publicado por Qwen |
-| Parametros totales | 51,2 mil millones (heredados) | 51,2 mil millones |
-| Contexto | 32.768 tokens (32.704 utilizables) | 262.000 tokens nativos |
-| Hardware | P150x8: 8 chips Blackhole, TP8 + EP8, BF4 para expertos | no disponible en la informacion proporcionada |
-| Servidor | Propio, compatible con la API de chat de OpenAI; no vLLM | no disponible en la informacion proporcionada |
-| Decodificacion especulativa | Implementada (MTP-in-slots) pero desactivada | no disponible en la informacion proporcionada |
-| Licencia | no disponible | no disponible |
-| Rendimiento medido | ~20 t/s (fast path), ~13 t/s/usuario en paso compartido, ~300 t/s agregados a 28 usuarios | no disponible |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible, por lo que la comparativa se limita a parámetros, contexto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia para este bundle ni se indican idiomas soportados. Antes de cualquier uso comercial es imprescindible verificar la licencia del checkpoint Qwen/Qwen3.8-Flash-Next y del código del fork, ya que no se puede asumir permisividad.
-- El contexto servido es de 32.704 tokens utilizables, muy inferior a los 262.000 tokens nativos del checkpoint. Las aplicaciones que dependan de contexto ultra largo deben rediseñarse.
-- El arranque en frío es costoso: unos 34 minutos en el equipo del autor, con conversión de expertos a BF4 y compilación de kernels. Además, ese arranque genera 107 GB de caché de expertos y 23 GB de cachés de componentes.
-- La huella de almacenamiento es alta: 360 GB de pesos más unos 132 GB de cachés, y el rendimiento de decodificación depende de que la RAM del host pueda alojar la tabla PLE de 104 GB a través de la caché de páginas.
-- La concurrencia está acotada: 28 usuarios decodificando, 4 en cola y HTTP 503 a partir de ahí.
-- La ruta rápida de ~20 t/s solo aplica a un usuario greedy aislado; en cuanto el paso se comparte, el rendimiento por usuario baja a ~13 t/s.
-- En este bundle no hay decodificación especulativa activa, por lo que no se aprovecha la mejora potencial de MTP-in-slots.
-- Riesgo de alucinación: no se documenta ningún estudio al respecto en la información disponible, pero es un riesgo inherente a los modelos generativos y debe mitigarse a nivel de aplicación.
-- Sesgos conocidos: no disponible.
-- Al no ser vLLM ni un servidor convencional, las herramientas y los patrones de operación habituales (por ejemplo, los perfiles de despliegue estándar para GPU) no son aplicables; hay que seguir la documentación del propio port (`code/models/demos/blackhole/qwen38_flash_next/docs/SERVER.md`).
-- Dependencia de hardware muy específica: el bundle solo funciona en una malla `P150x8`. No hay portabilidad a GPU documentada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada (2026-09-16) es posterior a las referencias habituales; conviene validar la vigencia y el soporte del proyecto antes de comprometer un despliegue en producción.
+- La licencia no está declarada en el repositorio, lo que impide confirmar si el uso comercial está permitido; debe verificarse en el repositorio del modelo base antes de producción.
+- El modelo solo se ha validado sobre hardware Tenstorrent P150x8; no hay evidencia de funcionamiento en GPU ni en CPU.
+- El contexto de 32K es inferior al de modelos contemporáneos con ventanas de 128K o superiores, lo que limita casos de uso con documentos muy largos.
+- El prefill se degrada severamente con prompts largos y alta concurrencia: con 28 usuarios e ISL de 16.384 el TTFT alcanza 185 segundos.
+- La concurrencia máxima es de 28 usuarios, un límite bajo para servicios públicos de gran escala.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad ni de sesgo.
+- No se dispone de información sobre idiomas soportados, sesgos conocidos ni composición del dataset de entrenamiento.
+- El modo de razonamiento está activado por defecto, lo que incrementa el consumo de tokens si no se desactiva explícitamente.
+- El repositorio tiene cero descargas y cero likes, y la rama del fork de tt-metal referenciada aún no está publicada en GitHub, lo que reduce la trazabilidad y el soporte de la comunidad.
+- El tiempo de arranque en frío de 35 minutos complica el escalado elástico y los despliegues efímeros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/changh95/qwen3.8-flash-next-p150x8
-- Checkpoint base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
-- Fork del port: https://github.com/sjettTT/tt-qwen-3.8-flash-next (rama `qwen38-p150x8-batching`, commit `4894edf46db336763d74c561affa49fae636495e`)
-- Revision de pesos referenciada: `f5d08274bafd880402bd16f5e3e6c514136ec06c`
-- Documentacion de reglas de peticion: `code/models/demos/blackhole/qwen38_flash_next/docs/SERVER.md` (ruta dentro del arbol del port)
-- La busqueda web realizada no devolvio enlaces adicionales relevantes: los resultados fueron paginas de inicio de buscadores sin relacion con el modelo.
+- Repositorio del contenedor: https://huggingface.co/changh95/qwen3.8-flash-next-p150x8
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Fork de tt-metal: https://github.com/sjettTT/tt-qwen-3.8-flash-next (rama qwen38-p150x8-batching, commit b8733f1f34fd1272610bbd55f6c750ec9bae7f38)
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Documentación interna del contenedor: code/models/demos/blackhole/qwen38_flash_next/docs/

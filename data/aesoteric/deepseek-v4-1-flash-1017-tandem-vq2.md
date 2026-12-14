@@ -2,97 +2,94 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Tandem-VQ2 es una cuantizacion de 2 bits en formato VQ2 (vector-quantized) del modelo DeepSeek-V4.1-Flash, publicada por el usuario aesoteric. El modelo base es un MoE (mixture of experts) de DeepSeek con 127.460.775.394 parametros totales, segun los tensores safetensors del repositorio. La publicacion aplica una capa de "abliteration" (eliminacion de rechazos) sobre los pesos densos, comercializada como version "uncensored", y empaqueta los expertos MoE en un layout vectorizado de 2 bits pensado para servir el modelo en una sola GPU con expertos transmitidos desde RAM.
+DeepSeek-V4.1-Flash-1017-Tandem-VQ2 es una cuantizacion de 2 bits en formato VQ2 (vector-quantized) del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario aesoteric. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por DeepSeek, y esta version concreta reempaqueta los planos de expertos en un layout vectorial de 2 bits para permitir su servicio local en GPUs NVIDIA de gama profesional, con streaming de expertos desde RAM y decodificacion especulativa DFly2.
 
-El objetivo declarado es ejecutar un modelo de clase frontier de forma local en GPUs NVIDIA asequibles (Ampere sm_86, Hopper sm_90, Blackwell sm_100 y sm_120) mediante el runtime `aesoteric-labs/tandem`, con cache KV paginada de hasta 1M de tokens de contexto. El repositorio ocupa 313,6 GB (el autor indica ~292 GB de descarga) y requiere 192 GiB o mas de RAM de sistema para fijar los planos de expertos VQ2 en memoria del host.
+La publicacion incluye ademas pesos densos "uncensored" mediante la tecnica de ablacion `pqhaz` / `OBLITERATUS`, orientada a eliminar rechazos en las respuestas. El runtime asociado, `aesoteric-labs/tandem`, expone una API compatible con OpenAI y soporta cache KV paginada unificada de hasta 1M de tokens de contexto. El repositorio ocupa 313,6 GB en disco y esta pensado para equipos con al menos 192 GiB de RAM y GPUs Ampere, Hopper o Blackwell.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion agresiva (2 bits vectorizados) aplicada a un MoE de gran tamano; por otro, es un ejemplo de publicacion derivada con modificaciones de alineamiento y un runtime propietario, lo que plantea cautelas claras para uso en produccion. No hay descargas ni likes registrados en el momento de la consulta, y la model card no aporta datos de benchmarks, idiomas ni composicion del entrenamiento.
+La relevancia de esta ficha radica en que documenta un caso de cuantizacion extrema (2 bits) sobre un modelo frontera de tipo MoE, con un enfoque de despliegue hibrido GPU+RAM. No obstante, la informacion publicada es escasa en cuanto a especificaciones del modelo base, datos de entrenamiento y resultados de benchmarks, por lo que muchos campos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer, segun tags `moe` y `deepseek_v41`; detalles de capas no disponibles |
-| Parametros totales | 127.460.775.394 (127,46 B) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con layout VQ2 de 2 bits en los planos de expertos |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado y no debe inferirse del tamano de pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1.048.576 tokens (1M) segun la model card, con cache KV paginada en el runtime Tandem; ejemplo de configuracion con MAX_LEN=262144 |
-| Tipos de cuantizacion | VQ2 (vector-quantized de 2 bits) en planos de expertos; pesos densos en 8-bit/fp8 segun tags; el autor menciona FP4_TOP como parametro del runtime |
+| Longitud de contexto | hasta 1.048.576 tokens (1M) segun el runtime Tandem con cache KV paginada unificada |
+| Tipos de cuantizacion | VQ2 (vector quantization de 2 bits) para expertos; pesos densos en 8 bits / fp8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tags), con layout VQ2 propietario para expertos |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
-| Tamano del repositorio | 313,6 GB (el autor indica ~292 GB de descarga) |
-| Modificaciones | Abliteration `pqhaz` / `OBLITERATUS` sobre los pesos densos (version "uncensored") |
-| Runtime recomendado | `aesoteric-labs/tandem` (Docker) |
+| Formato de pesos | safetensors (repositorio con pesos en safetensors; runtime propio Tandem) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que se trata de un modelo MoE de la familia DeepSeek-V4.1, con 127,46 mil millones de parametros totales almacenados en safetensors. No se dispone del numero de parametros activos por token, del numero de expertos, de la profundidad ni de los detalles de atencion (si usa atencion lineal, MLA u otra variante). El modelo base es DeepSeek-V4.1-Flash, pero la model card no reproduce la arquitectura original ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+El modelo base, DeepSeek-V4.1-Flash-1017, es un transformer de mezcla de expertos (MoE) de DeepSeek. Esta publicacion no entrena el modelo desde cero: aplica una cuantizacion vectorial de 2 bits (VQ2) sobre los planos de expertos y conserva los pesos densos en 8 bits / fp8. Ademas, los shards densos han sido sometidos a una ablacion "uncensored" mediante las tecnicas `pqhaz` / `OBLITERATUS`, que elimina comportamientos de rechazo en las respuestas.
 
-La innovacion tecnica de esta publicacion es el formato VQ2: los planos de expertos se cuantizan a 2 bits mediante cuantizacion vectorial, lo que permite mantener los expertos en RAM del host (132,45 GiB de planos VQ2) y transmitirlos a la GPU bajo demanda, mientras las capas densas se sirven en 8 bits/fp8. El runtime Tandem gestiona el streaming de expertos, una cache KV paginada unificada y, opcionalmente, tablas "Engram" transmitidas desde disco (`ENGRAM=files`) o cargadas en RAM (`ENGRAM=ram`). Sobre los pesos densos se aplico abliteration, una tecnica de edicion de pesos que elimina direcciones de rechazo, lo que produce el comportamiento "uncensored" anunciado. No hay informacion sobre el proceso de cuantizacion (calibracion, tamano de codebook, error de reconstruccion).
+El runtime `aesoteric-labs/tandem` implementa streaming de expertos desde RAM o disco (parametros `ENGRAM=ram` o `ENGRAM=files`), decodificacion especulativa DFly2 (`SPEC_METHOD=dfly2`) y cache KV paginada unificada que permite contextos de hasta 1M de tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF/DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, segun el pipeline `text-generation`.
-- Razonamiento y codigo: heredados del modelo base DeepSeek-V4.1-Flash, aunque la model card no detalla tareas concretas.
-- Contexto largo: el runtime permite configurar MAX_LEN hasta 1.048.576 tokens con cache KV paginada.
-- Tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (idiomas no disponibles).
-- Modo "uncensored": los pesos densos han sido ablacionados para reducir rechazos, lo que cambia el perfil de comportamiento respecto al modelo base.
-- Inferencia local en una sola GPU con expertos en RAM, orientada a estaciones de trabajo.
+- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI.
+- Razonamiento de varios pasos y soporte de contexto largo (hasta 1M tokens con el runtime Tandem).
+- Servicio local con streaming de expertos, adecuado para despliegues en una o varias GPUs.
+- Decodificacion especulativa DFly2 para acelerar la generacion.
+- Pesos densos "uncensored" que eliminan rechazos en las respuestas.
+- Compatibilidad con GPUs NVIDIA Ampere (`sm_86`), Hopper (`sm_90`) y Blackwell (`sm_100` / `sm_120`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio local de contexto largo: con MAX_LEN configurable hasta 1M tokens, el modelo puede procesar documentos extensos (expedientes, codigo fuente de repositorios completos) en una unica pasada, siempre que se ajusten BASE_GB y KV_GB a la memoria disponible.
-- Investigacion sobre cuantizacion extrema: el pack VQ2 permite estudiar la degradacion de calidad de un MoE de 127 B a 2 bits por experto frente al modelo base en fp8 o bf16, comparando salidas en tareas controladas.
-- Evaluacion de abliteration: util para medir el efecto de la eliminacion de direcciones de rechazo sobre seguridad, sesgos y utilidad, en un entorno aislado y con supervision.
-- Prototipado en estacion de trabajo: con una RTX PRO 6000 de 96 GiB y 214 GiB de RAM, segun el ejemplo del autor, se puede levantar un endpoint compatible con la API de Tandem para pruebas internas sin depender de la nube.
-- Generacion de codigo en pipelines internos: si el modelo base conserva las capacidades de codigo de DeepSeek-V4.1, puede integrarse en flujos de revision o generacion de parches, aunque la falta de datos de benchmarks impide garantizar calidad.
-- Experimentos de serving con streaming de expertos: el runtime Tandem y el layout VQ2 sirven como banco de pruebas para arquitecturas de inferencia que combinan VRAM y RAM del host, midiendo latencia y throughput con NUM_SEQS y STEP_T configurables.
-- Analisis de documentos confidenciales on-premise: al ejecutarse localmente, evita enviar datos a APIs externas, condicion adecuada para entornos con requisitos de residencia de datos.
+- Servicio local de un modelo frontera en una unica GPU profesional: con una RTX PRO 6000 (96 GiB) y 192+ GiB de RAM, el runtime Tandem permite servir el modelo con contexto de 262.144 tokens y 16 secuencias concurrentes, util para equipos que necesitan privacidad de datos sin depender de APIs externas.
+- Analisis de documentos extensos: la cache KV paginada unificada de hasta 1M tokens permite procesar libros, expedientes o bases de codigo completas en una sola peticion, algo inviable en modelos con ventanas de 8K-32K.
+- Investigacion sobre cuantizacion extrema: el layout VQ2 de 2 bits sobre expertos MoE sirve como caso de estudio para medir la degradacion de calidad frente a cuantizaciones de 4 u 8 bits en tareas de razonamiento.
+- Despliegue en estaciones de trabajo con multiples GPUs: la configuracion documentada para 3x RTX A6000 (`sm_86`) permite servir el modelo en hardware de gama profesional no necesariamente de ultima generacion, reduciendo el coste de infraestructura.
+- Generacion de contenido sin restricciones editoriales: los pesos ablacionados estan orientados a aplicaciones donde se requiere ausencia de rechazos, como escritura creativa o simulacion de personajes, siempre con las salvaguardas legales y eticas correspondientes.
+- Evaluacion comparativa de runtimes de inferencia: DFly2 y el streaming de expertos permiten medir throughput y latencia frente a vLLM, llama.cpp u otras soluciones en el mismo hardware.
+- API compatible con OpenAI para integracion en pipelines existentes: el endpoint `/v1/chat/completions` permite sustituir un proveedor externo por el servicio local sin reescribir el codigo cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni comparaciones numericas con el modelo base, y tampoco se aportan medidas de latencia o throughput del runtime Tandem.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: ~292 GB de SSD NVMe rapido (repositorio de 313,6 GB).
-- RAM de sistema: 192 GiB o mas recomendados para fijar los 132,45 GiB de planos de expertos VQ2; hosts con menos RAM pueden usar `RAM_GB=<n>`.
-- GPU: NVIDIA Ampere (sm_86), Hopper (sm_90) o Blackwell (sm_100 / sm_120). Ejemplos del autor: 1x RTX PRO 6000 de 96 GiB con `BASE_GB=56 KV_GB=8 MAX_LEN=262144 NUM_SEQS=16`; 1x H200 con `BASE_GB=90 KV_GB=12 MAX_LEN=1048576`; 3x RTX A6000 (sm_86).
-- VRAM estimada: depende de `BASE_GB` y `KV_GB`; con la configuracion de ejemplo para RTX PRO 6000 se reservan 56 GiB de base y 8 GiB de cache KV, es decir, 64 GiB de VRAM.
-- GPU de consumo: no cabe en GPUs consumer convencionales (RTX 4090 de 24 GiB) segun los ejemplos; el autor menciona "smaller workstation GPU examples" sin detallarlos.
-- Despliegue: exclusivamente mediante el runtime `aesoteric-labs/tandem` en Docker; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, pese al tag `vllm`.
-- Latencia y throughput: no disponibles.
+- Almacenamiento: aproximadamente 292 GiB (~314 GB) en SSD NVMe rapido. Las tablas Engram pueden transmitirse desde disco (`ENGRAM=files`) o cargarse en RAM (`ENGRAM=ram`).
+- RAM del sistema: 192+ GiB recomendados para fijar los aproximadamente 132 GiB de planos de expertos VQ2 en memoria host; en equipos con menos RAM puede ajustarse `RAM_GB=<n>`.
+- GPU: NVIDIA Ampere (`sm_86`), Hopper (`sm_90`) o Blackwell (`sm_100` / `sm_120`).
+- Configuracion de ejemplo: 1x RTX PRO 6000 (96 GiB, `sm_120`) + 192+ GiB de RAM, con `FP4_TOP=0 BASE_GB=56 KV_GB=8 MAX_LEN=262144 NUM_SEQS=16 STEP_T=32`.
+- Configuracion de contexto completo: 1x H200 para contexto de 1M segun el README de Tandem.
+- Configuracion multi-GPU: 3x RTX A6000 (`sm_86`).
+- Opciones de despliegue: runtime `aesoteric-labs/tandem` (imagen Docker propia, API compatible con OpenAI). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato VQ2.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-Tandem-VQ2 | 127,46 B (MoE) | hasta 1M (runtime) | VQ2 expertos + 8-bit densos | MIT | Hugging Face, runtime Tandem |
-| DeepSeek-V4.1-Flash (base) | no disponible en esta ficha | no disponible | original (no disponible) | MIT | Hugging Face (deepseek-ai) |
-| DeepSeek-V3 / R1 (referencia de familia) | ~671 B (MoE) | 128K aprox. | bf16, fp8, GGUF | MIT / licencia de modelo | Hugging Face |
+| DeepSeek-V4.1-Flash-1017-Tandem-VQ2 (esta ficha) | no disponible | hasta 1M (runtime Tandem) | VQ2 (2 bits) en expertos, 8 bits/fp8 en densos | MIT | Hugging Face, runtime Tandem |
+| DeepSeek-V4.1-Flash (modelo base) | no disponible | no disponible | pesos originales | MIT | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con el modelo base es la mas directa: este pack reduce el peso en disco y VRAM a costa de cuantizar los expertos a 2 bits y de modificar los pesos densos con abliteration, lo que lo aleja del modelo original en comportamiento. No se dispone de datos de rendimiento para cuantificar la perdida de calidad. Frente a otros MoE grandes de la familia DeepSeek, el atractivo es el despliegue en una sola GPU con RAM de host, pero la falta de soporte en runtimes estandar y la ausencia de benchmarks limitan la comparacion objetiva.
+No se dispone de informacion suficiente en la documentacion proporcionada para establecer una comparativa con modelos de terceros de la misma categoria. Se recomienda consultar la model card del modelo base para obtener sus especificaciones originales.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion VQ2 a 2 bits en los expertos puede degradar la calidad de forma significativa; no hay evaluaciones publicadas que cuantifiquen esa perdida.
-- La abliteration sobre los pesos densos elimina mecanismos de rechazo: el modelo puede generar contenido danino, ilegal o inseguro sin filtros, lo que lo desaconseja para aplicaciones orientadas al publico sin capas de moderacion externas.
-- No se documentan sesgos conocidos, pero al derivar de un modelo base sin informacion de alineamiento posterior, se heredan los sesgos del entrenamiento original.
-- Riesgo de alucinacion no evaluado; sin benchmarks no se puede estimar la fiabilidad factual.
-- Idiomas soportados no disponibles; el comportamiento multilingue es incierto.
-- El contexto de 1M depende del runtime y de la VRAM/RAM disponibles; configuraciones menores reducen MAX_LEN.
-- Dependencia de un runtime propietario (`aesoteric-labs/tandem`) y de un formato VQ2 no estandar; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, pese al tag `vllm`.
-- La licencia MIT se hereda del modelo base, pero conviene verificar los terminos del modelo DeepSeek original y del runtime antes de un uso comercial.
-- El repositorio no tiene descargas ni likes y fue creado en diciembre de 2026; la madurez y el mantenimiento del proyecto no estan contrastados.
-- El ejemplo de la model card promociona un servicio de API de pago (aesoteric.ai); la ficha no avala ni verifica ese servicio.
+- La cuantizacion a 2 bits (VQ2) puede degradar la calidad de las respuestas frente a los pesos originales; no se han publicado evaluaciones que cuantifiquen esta perdida.
+- Los pesos densos han sido ablacionados para eliminar rechazos ("uncensored"), lo que implica que el modelo puede generar contenido inapropiado, ofensivo o inseguro sin filtros propios; es responsabilidad del desplegador aplicar salvaguardas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado por la cuantizacion.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio (313,6 GB), que incluye pesos cuantizados y tablas Engram.
+- No se dispone de informacion sobre sesgos conocidos ni sobre el rendimiento por idioma.
+- La licencia MIT permite uso comercial, pero el modelo base y las tecnicas de ablacion pueden estar sujetos a condiciones adicionales que conviene revisar en `LICENSE` y `DEEPSEEK_README.md`.
+- El despliegue requiere hardware especifico (GPUs NVIDIA Ampere o superiores y 192+ GiB de RAM) y el runtime propietario Tandem; no es compatible con stacks de inferencia habituales como vLLM o llama.cpp.
+- El modelo se publico en diciembre de 2026 y cuenta con 63 descargas y 1 like, por lo que su validacion por la comunidad es practicamente inexistente.
+- La model card incluye enlaces promocionales a un servicio de API de pago; conviene tratarlos como material comercial y no como documentacion tecnica neutral.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1017-Tandem-VQ2
+- Hugging Face: https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1017-Tandem-VQ2
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
 - Runtime Tandem (aesoteric-labs): https://github.com/aesoteric-labs/tandem
-- Runtime Tandem (ewhacc): https://github.com/ewhacc/tandem
-- Servicio promocionado por el autor: https://aesoteric.ai
+- Formato Tandem (ewhacc): https://github.com/ewhacc/tandem
+- Servicio API Aesoteric: https://aesoteric.ai

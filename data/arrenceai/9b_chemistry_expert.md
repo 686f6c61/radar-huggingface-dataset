@@ -2,106 +2,113 @@
 
 ## Resumen
 
-ArRENCE 9B Chemistry Expert es un ajuste fino (fine-tune) del modelo Qwen3.5-9B, desarrollado por ArRENCE AI, orientado específicamente al dominio de la química. Cubre química analítica (espectroscopía, cromatografía, instrumentación), mecanismos y síntesis orgánica, química inorgánica y de coordinación, química física, ciencia de materiales, procedimientos de laboratorio y seguridad química. Se distribuye exclusivamente en formato GGUF para su uso local con llama.cpp, LM Studio u Ollama.
+ArRENCE 9B Chemistry Expert es un ajuste fino (fine-tune) del modelo Qwen3.5-9B, desarrollado por ArRENCE AI, orientado especificamente a quimica en sus distintas ramas: analitica (espectroscopia, cromatografia, instrumentacion), organica (mecanismos y sintesis), inorganica y de coordinacion, fisicoquimica, ciencia de materiales, procedimientos de laboratorio y quimica aplicada. Es el segundo lanzamiento publico de especialista de ArRENCE AI, tras su modelo Linux Expert, y emplea el mismo pipeline repetible aplicado a un dominio tecnico distinto.
 
-El modelo parte de Qwen3.5-9B, un transformer denso de 8.953.803.264 parámetros (unos 9B), y hereda su ventana de contexto larga, velocidad y huella de memoria. La propuesta de valor del autor se centra en la eficiencia: según su model card, obtiene mejores resultados en ChemBench que el modelo base consumiendo aproximadamente 3,5 veces menos tokens por respuesta, con cero truncamientos en el conjunto evaluado.
+El modelo parte de una base de 8.953.803.264 parametros y conserva las caracteristicas de velocidad, huella de memoria y contexto largo de Qwen3.5-9B. Se distribuye en formato GGUF (cuantizaciones Q4_K_M y Q5_K_M) pensado para ejecucion local en LM Studio, llama.cpp, Ollama y otras aplicaciones de escritorio, de modo que las consultas no salen del equipo del usuario.
 
-Es relevante ahora porque demuestra un patrón de especialización vertical sobre modelos abiertos de menos de 10B parámetros: en lugar de competir en capacidad general, se optimiza un dominio técnico concreto manteniendo la inferencia en hardware de consumo (una única RTX 3060 según las pruebas del autor). La licencia Apache-2.0 facilita su adopción comercial.
+Su relevancia actual reside en que el autor reporta mejoras medibles frente al modelo base: entre un 32% y un 35% menos de errores factuales segun dos jueces automaticos independientes, una mejora de +4,4 puntos porcentuales en exact match sobre siete ramas cientificas de ChemBench (p = 0,0016) y una reduccion del 76,8% en tokens generados, con lo que responde mas correctamente en menos tiempo y con menos truncamientos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (arquitectura Qwen3.5, identificador `qwen35`) |
-| Parámetros totales | 8.953.803.264 (aproximadamente 9B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda la de Qwen3.5-9B; el autor no la especifica) |
-| Tipos de cuantización | GGUF Q4_K_M y Q5_K_M |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama) |
+| Arquitectura | Transformer (heredada de Qwen3.5-9B); detalles internos no disponibles |
+| Parametros totales | 8.953.803.264 (aprox. 9B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3.5-9B) |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q5_K_M |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria gguf; compatible con llama.cpp, LM Studio, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del transformer denso Qwen3.5-9B, por lo que conserva la arquitectura, el tokenizador y las capacidades del modelo base. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO; únicamente indica que se empleó un "pipeline repetible" ya usado en el anterior especialista público de la casa (ArRENCE 9B Linux Expert). Tampoco se especifican hiperparámetros de ajuste.
+El modelo es un fine-tune del transformer Qwen3.5-9B, del que hereda la arquitectura, el tokenizador y las capacidades de contexto largo. No se detalla en la informacion disponible la composicion exacta del dataset de ajuste fino, el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; la model card solo indica que se construyo con el mismo pipeline repetible usado para el especialista Linux previo y que las evaluaciones se hicieron sobre 300 preguntas de quimica abiertas reservadas (sin solapamiento con los datos de entrenamiento).
 
-La innovación declarada es de comportamiento más que de arquitectura: la plantilla integrada desactiva el modo de razonamiento (thinking), de modo que el modelo responde directamente sin cadenas de razonamiento extensas. El autor reporta que esto reduce la longitud media de respuesta de 598 a 168 tokens en ChemBench y elimina los truncamientos contra el límite de 1.024 tokens (0 de 115 frente a 31 de 115 del base). Además, el autor afirma haber auditado el conjunto de entrenamiento contra las 1.785 preguntas centrales de ChemBench sin encontrar coincidencias exactas ni solapamientos altos de 8-gramas, como medida anti-contaminación.
+La innovacion destacable no esta en la arquitectura sino en el comportamiento inducido por el ajuste: el modelo responde de forma mucho mas concisa (573 palabras por respuesta frente a 867 del base, un 33,9% menos) manteniendo o superando la densidad de afirmaciones verificables, y practicamente elimina el desbordamiento del limite de tokens (0,17% de truncamientos frente al 17,8% del base) y los bucles de repeticion. Tambien conserva el soporte de tool calling, con un 94,0% en los casos simples de BFCL v3 frente al 93,5% del base.
 
 ## Capacidades
 
-- Generación de texto especializada en química: analítica, orgánica, inorgánica, física, ciencia de materiales, procedimientos de laboratorio y seguridad química.
-- Respuestas directas sin modo de razonamiento visible (thinking desactivado en la plantilla integrada).
-- Uso de herramientas (tool calling / function calling): conservado respecto al base, con 94,0% en casos "simple" de BFCL v3.
-- Capacidad de declinar el uso de herramientas cuando no procede (BFCL "irrelevance": 81,7%).
-- Razonamiento multilingüe: limitado, ya que el modelo declara únicamente inglés.
-- No se documentan capacidades de visión, audio ni otras modalidades.
-- No se documenta explícitamente soporte de agentes multi-paso, aunque la conservación del tool calling lo hace viable.
+- Generacion de texto especializada en quimica: mecanismos organicos, sintesis, espectroscopia, cromatografia, quimica inorganica y de coordinacion, fisicoquimica y ciencia de materiales.
+- Razonamiento factual sobre preguntas tipo ChemBench (respuesta exacta y con credito parcial) en ocho ramas principales, incluidas toxicidad y seguridad.
+- Respuestas concisas y directas, con menor tendencia a la divagacion y a los bucles de repeticion.
+- Soporte de tool calling / function calling: 94,0% en casos simples de BFCL v3 y 81,7% en casos de irrelevancia (declinar cuando ninguna herramienta encaja).
+- Capacidad conversacional multi-turno (etiqueta conversational en el Hub).
+- Ejecucion 100% local: las consultas no abandonan la maquina del usuario.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
+- Capacidades de vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada (las evaluaciones se hicieron con thinking desactivado).
 
 ## Casos de uso
 
-- Asistencia a químicos de laboratorio: consultas sobre procedimientos experimentales, preparación de disoluciones y buenas prácticas, con respuestas concisas que evitan el exceso de razonamiento y reducen el tiempo de lectura.
-- Interpretación de técnicas analíticas: apoyo en la explicación de fundamentos de espectroscopía y cromatografía, útil como primera línea de consulta antes de recurrir a literatura primaria.
-- Formación y docencia: generación de explicaciones sobre mecanismos orgánicos y química de coordinación en inglés, adecuada para materiales de estudio en entornos educativos.
-- Consulta de seguridad química: resolución de dudas sobre incompatibilidades, riesgos y manipulación de reactivos, como apoyo documental (nunca como sustituto de las fichas de seguridad oficiales).
-- Despliegue local con privacidad: al ejecutarse íntegramente en el equipo del usuario, es apto para entornos donde las consultas no pueden salir de la máquina (propiedad intelectual, datos de I+D).
-- Integración en asistentes con herramientas: gracias al tool calling conservado, puede conectarse a calculadoras, bases de datos de compuestos o APIs internas en pipelines de laboratorio.
-- Filtrado y clasificación de consultas técnicas: uso en inglés para enrutar preguntas químicas hacia el recurso adecuado dentro de un sistema mayor.
+- Asistencia en laboratorio de quimica analitica: interpretacion de resultados de espectroscopia y cromatografia, seleccion de tecnicas e instrumentacion y resolucion de dudas sobre procedimientos, con respuestas breves y verificables que reducen el tiempo de lectura.
+- Apoyo a la sintesis organica: propuesta y explicacion de mecanismos de reaccion y rutas sinteticas, aprovechando la mejora de +8,2 puntos porcentuales en la rama de quimica organica de ChemBench.
+- Consulta de seguridad y toxicidad quimica: el modelo cubre la rama de Toxicidad y Seguridad de ChemBench, aunque con un rendimiento 2,7 puntos inferior al base, por lo que conviene usarlo como apoyo y no como unica fuente.
+- Formacion y docencia: generacion de explicaciones concisas de conceptos de fisicoquimica, inorganica y materiales para estudiantes, con la ventaja de respuestas densas y sin divagacion.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con GGUF sobre llama.cpp, LM Studio u Ollama, es adecuado para laboratorios o empresas que no pueden enviar datos quimicos confidenciales a la nube.
+- Integracion como agente con herramientas: gracias al soporte de function calling (94,0% en BFCL simple), puede conectarse a calculadoras, bases de datos de compuestos o sistemas LIMS para flujos multi-paso.
+- Procesamiento por lotes de preguntas quimicas: con 113 tokens medios por respuesta y tiempos de 30 minutos para 1.785 preguntas en una RTX 3060, es viable para clasificar o responder grandes volumenes de consultas en una GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card. ChemBench (`human_wo_tool`, 115 preguntas, sin herramientas, thinking desactivado):
-
 | Benchmark | ArRENCE 9B Chemistry Expert | Qwen3.5-9B (base) | Diferencia |
 |---|---|---|---|
-| ChemBench exact match | 69,6% (80/115) | 64,3% (74/115) | +5,2 pp |
-| ChemBench partial credit | 75,9% | 69,8% | +6,1 pp |
-| Tokens medios por respuesta | 168 | 598 | -71,8% |
-| Truncamientos (límite 1.024 tokens) | 0/115 | 31/115 | — |
-| BFCL v3 "simple" | 94,0% (376/400) | 93,5% (374/400) | +0,5 pp |
-| BFCL v3 "irrelevance" | 81,7% (196/240) | 84,6% (203/240) | -2,9 pp |
+| Errores factuales por 100 afirmaciones (juez GLM-5.3-Flash) | 4,43 | 6,51 | -32,0% (p = 6,7e-11) |
+| Errores factuales por 100 afirmaciones (juez DeepSeek-V4.1-Flash) | 4,60 | 7,03 | -34,5% (p = 3,3e-12) |
+| Respuestas totalmente libres de errores (juez 1 / juez 2) | 51,9% / 35,4% | 35,5% / 15,4% | +16,4 pp / +20,0 pp |
+| Palabras por respuesta | 573 | 867 | -33,9% |
+| ChemBench, 7 ramas cientificas (1.110 preguntas), exact match | 71,4% | 66,9% | +4,4 pp (p = 0,0016) |
+| ChemBench, 7 ramas cientificas, credito parcial | 76,1% | 70,8% | +5,3 pp (p = 0,000036) |
+| ChemBench, Quimica Organica (429 preguntas) | 72,0% | 63,9% | +8,2 pp (p = 0,0006) |
+| ChemBench, 8 ramas combinadas (1.785 preguntas), credito parcial | 70,2% | 67,5% | +2,65 pp (p = 0,0061) |
+| ChemBench, 8 ramas combinadas, exact match | 57,4% | 55,7% | +1,74 pp (p = 0,100) |
+| ChemBench, subconjunto human_wo_tool (115 preguntas), exact | 69,6% | 64,3% | +5,3 pp |
+| Tokens medios por respuesta en ChemBench | 113 | 488 | -76,8% |
+| Truncamientos por limite de tokens | 0,17% (3/1.785) | 17,8% (317/1.785) | p < 1e-94 |
+| Respuestas sin formato valido | 0,50% (9/1.785) | 8,6% (153/1.785) | no disponible |
+| BFCL v3, casos simples | 94,0% (376/400) | 93,5% (374/400) | +0,5 pp |
+| BFCL v3, irrelevancia | 81,7% (196/240) | 84,6% (203/240) | -2,9 pp |
 
-Desglose por subcampo de ChemBench (exact match, diferencias frente al base): Materials Science +29,4 pp, General Chemistry +15,4 pp, Toxicity & Safety +10,0 pp, Physical Chemistry -12,5 pp (sobre 16 preguntas). El autor indica que el tiempo total de evaluación fue de 7,4 minutos en una RTX 3060 frente a 25,2 minutos del modelo base.
+Las ramas donde el modelo base supera al ajustado son Toxicidad y Seguridad (-2,7 pp) y Technical (-10,0 pp). Tiempo total de evaluacion en una RTX 3060: 30 minutos para el ajustado frente a 104 minutos para el base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 8 GB de memoria de GPU (o memoria unificada) para la cuantización Q5_K_M (6,47 GB); entre 6 y 8 GB para Q4_K_M (5,63 GB).
-- GPU recomendadas: el autor valida con una RTX 3060; cualquier GPU consumer con 8 GB o más de VRAM es suficiente para Q5_K_M.
-- Cabe en GPU de consumo: sí, en gamas medias (RTX 3060, 4060 y superiores con 8 GB o más).
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama y otras aplicaciones compatibles con GGUF. Requiere un runtime reciente de llama.cpp por la arquitectura `qwen35`; si falla con "unknown architecture", hay que actualizar el runtime.
-- Latencia y throughput: el autor reporta 7,4 minutos para 115 respuestas (unas 3,8 segundos por respuesta) en una RTX 3060 con Q5_K_M.
+- VRAM estimada: con Q4_K_M, aproximadamente 5,5-6 GB; con Q5_K_M, aproximadamente 6,5-7 GB (estimacion a partir de los 9B parametros; el autor no publica cifras exactas).
+- GPU recomendadas: RTX 3060 (usada por el autor en las evaluaciones), RTX 4060 Ti, RTX 4070, RTX 4090; en el ambito profesional, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM usando Q4_K_M; con 12 GB o mas se puede usar Q5_K_M con contexto amplio.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama y cualquier runtime compatible con GGUF; los tags indican compatibilidad con endpoints.
+- Latencia y throughput: en la evaluacion del autor, 1.785 preguntas en 30 minutos en una RTX 3060 (unas 59 preguntas por minuto) con 113 tokens medios por respuesta; no se publican cifras de latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ChemBench (exact) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArRENCE 9B Chemistry Expert | ~9B | no disponible | 69,6% | Apache-2.0 | GGUF |
-| Qwen3.5-9B (base) | ~9B | no disponible | 64,3% | Apache-2.0 | safetensors, GGUF |
-| ArRENCE 9B Linux Expert | ~9B | no disponible | no aplica (dominio Linux) | Apache-2.0 | GGUF |
+| ArRENCE 9B Chemistry Expert | 8,95B | no disponible | Quimica (fine-tune) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-9B | 9B aprox. | no disponible | Proposito general | no disponible | Hugging Face (modelo base) |
+| ArRENCE 9B Linux Expert | 9B aprox. | no disponible | Linux (fine-tune) | Apache 2.0 | GGUF en Hugging Face |
 
-La comparación directa más fiable es con su modelo base, ya que el autor no ofrece referencias frente a otros especialistas químicos de tamaño similar. No se dispone de datos de benchmarks de otros modelos especializados en química para establecer una comparativa adicional.
+Frente a Qwen3.5-9B, el ajuste reduce errores factuales entre un 32% y un 35% y mejora el exact match en ChemBench en +4,4 puntos, a costa de un rendimiento inferior en las ramas Toxicity & Safety y Technical. Frente al ArRENCE 9B Linux Expert, comparte base, pipeline y licencia, pero cubre un dominio distinto. No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea inferior.
-- Alucinación: como todo modelo de lenguaje, puede generar datos, referencias o procedimientos incorrectos; en química y seguridad esto es crítico y exige verificación humana.
-- Regresión en química física: el autor reporta -12,5 pp frente al base en ese subcampo (sobre 16 preguntas), por lo que no es uniformemente superior.
-- Pérdida en BFCL "irrelevance" (-2,9 pp): puede invocar herramientas cuando no corresponde en algunos casos.
-- Modo thinking desactivado por defecto: puede reducir el rendimiento en tareas que se benefician de razonamiento explícito.
-- Contexto: no se especifica la longitud de contexto efectiva del fine-tune; conviene validarla antes de usos con documentos largos.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre exactitud ni idoneidad para aplicaciones reguladas.
-- Validación limitada: cero descargas y cero "likes" en el momento de la consulta; los benchmarks proceden únicamente del autor y no han sido replicados de forma independiente.
-- Requiere runtime reciente de llama.cpp por la arquitectura `qwen35`; versiones antiguas fallarán al cargar el modelo.
+- Idioma: el modelo solo declara soporte de ingles; su uso en castellano u otros idiomas no esta validado.
+- Sesgos: no se documentan sesgos especificos, pero al ser un fine-tune de un modelo general puede heredar los del base.
+- Alucinacion: aunque reduce errores factuales un 32-35% frente al base, sigue produciendo afirmaciones erroneas; no debe usarse como unica fuente en decisiones de seguridad quimica o toxicologia, rama en la que rinde por debajo del base.
+- Cobertura desigual: la rama Technical queda 10,0 puntos por debajo del base y Toxicidad y Seguridad 2,7 puntos por debajo.
+- Tool calling: en casos de irrelevancia (declinar cuando no procede usar herramienta) rinde un 2,9% peor que el base, lo que puede provocar llamadas innecesarias en agentes.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y de los datos de entrenamiento, no detalladas.
+- Formato: solo se distribuyen pesos GGUF; no hay safetensors publicados, lo que limita el reentrenamiento o la inspeccion de pesos.
+- Datos de evaluacion: los benchmarks son autoevaluados por el autor con jueces automaticos, no verificados por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ArRENCEAI/9b_Chemistry_Expert
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Especialista previo (Linux): https://huggingface.co/ArRENCEAI/9b_Linux_Expert
-- Web del autor: https://arrenceai.com
-- X: https://x.com/ArRENCEAI
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- ArRENCE 9B Linux Expert: https://huggingface.co/ArRENCEAI/9b_Linux_Expert
+- Sitio web de ArRENCE AI: https://arrenceai.com
+- X (Twitter): https://x.com/ArRENCEAI
 - Facebook: https://www.facebook.com/arrenceai
 - YouTube: https://www.youtube.com/@ArRENCEAI
 - Dataset ChemBench: https://huggingface.co/datasets/jablonkagroup/ChemBench
-- Berkeley Function Calling Leaderboard: https://gorilla.cs.berkeley.edu/leaderboard.html
+- Berkeley Function Calling Leaderboard (BFCL v3): https://gorilla.cs.berkeley.edu/leaderboard.html
 - LM Studio: https://lmstudio.ai
 - llama.cpp: https://github.com/ggml-org/llama.cpp

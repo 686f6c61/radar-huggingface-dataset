@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SZLHOLDINGS/szl-organ-integrity",
+  "slug": "szlholdings-szl-organ-integrity",
+  "author": "SZLHOLDINGS",
+  "url": "https://huggingface.co/SZLHOLDINGS/szl-organ-integrity",
+  "created_at": "2026-12-14T00:18:25.000Z",
+  "updated_at": "2026-12-14T00:18:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The Ultimate House Cleaning Checklist (Room-by-Room)",
+      "url": "https://arionclean.com/checklists-routines-hub/the-ultimate-house-cleaning-checklist-room-by-room-printable/",
+      "snippet": "Oct 14, 2025 · Discover the ultimate house cleaning checklist, organized room by room, to simplify your routine and keep your home …"
+    },
+    {
+      "title": "House Cleaning Checklist the Complete Guide | Molly Maid",
+      "url": "https://www.mollymaid.com/cleaning-tips/schedules-charts-and-checklists/house-cleaning-checklist/",
+      "snippet": "Get your house spic and span with our complete house cleaning checklist. Keep track of tasks and get organized with our free …"
+    },
+    {
+      "title": "The Ultimate House Cleaning Checklist | TIDY Blog",
+      "url": "https://www.tidy.com/blog/house-cleaning-checklist",
+      "snippet": "Mar 27, 2024 · Get a comprehensive room-by-room house cleaning checklist to keep your home spotless and organized all year round."
+    }
+  ]
+}

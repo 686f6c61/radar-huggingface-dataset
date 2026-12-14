@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Raiyan465-F1/Raiyan465-F1",
-      "url": "https://github.com/Raiyan465-F1/Raiyan465-F1",
-      "snippet": "I build web and mobile products using AI-native workflows, with a focus on scalability, maintainability, and thoughtful engineering."
-    },
-    {
-      "title": "Raiden Ai, modeled and animated by me - YouTube",
-      "url": "https://www.youtube.com/watch?v=kpNXpq-bu1M",
-      "snippet": "#blender #blender3d #blenderanimation #genshin #genshinimpact #3dmodeling #hoshinoko"
-    },
-    {
-      "title": "AI VTuber Studio by Leaflit — Face-Tracked VTuber Model from One Image ...",
-      "url": "https://rfab.ai/vtuber-creator",
-      "snippet": "Make a Streaming-Ready VTuber From a Single Picture Without Rigging This studio builds a complete VTuber model from a single character image and needs no Live2D or mesh rigging. Generate the character with AI or upload a sprite of your own."
-    },
-    {
-      "title": "AI Image & Video Models, LoRAs & Checkpoints | Civitai",
-      "url": "https://civitai.com/models",
-      "snippet": "Download AI image and video models from the largest community library: checkpoints and LoRAs for Illustrious, Pony, SDXL, Flux, Wan and more."
-    },
-    {
-      "title": "Harnessing artificial intelligence for sustainable rice leaf disease ...",
-      "url": "https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2025.1594329/full",
-      "snippet": "Discussion and conclusion: The proposed AI-driven system provides reliable and scalable rice leaf disease detection, supporting timely intervention to reduce yield loss. By strengthening rice production and promoting sustainable practices, the model contributes to SDG 2 by advancing global food security."
-    }
-  ]
+  "sources": []
 }

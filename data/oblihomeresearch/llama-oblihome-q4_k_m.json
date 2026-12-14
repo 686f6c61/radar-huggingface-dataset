@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ObliHomeResearch/Llama-ObliHome-Q4_K_M",
+  "slug": "oblihomeresearch-llama-oblihome-q4_k_m",
+  "author": "ObliHomeResearch",
+  "url": "https://huggingface.co/ObliHomeResearch/Llama-ObliHome-Q4_K_M",
+  "created_at": "2026-12-13T15:03:22.000Z",
+  "updated_at": "2026-12-14T04:19:53.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "smart-home",
+    "privacy",
+    "text-generation",
+    "en",
+    "dataset:ObliHomeResearch/ObliHome-Datasets",
+    "base_model:meta-llama/Llama-3.1-8B-Instruct",
+    "base_model:quantized:meta-llama/Llama-3.1-8B-Instruct",
+    "license:llama3.1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 4920738912,
+  "storage_human": "4.9 GB",
+  "context_length": 131072,
+  "base_model": "meta-llama/Llama-3.1-8B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

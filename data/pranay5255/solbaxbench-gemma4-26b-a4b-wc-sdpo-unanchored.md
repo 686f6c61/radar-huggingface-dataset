@@ -2,114 +2,108 @@
 
 ## Resumen
 
-SolBaxBench Gemma 4 26B-A4B wc-sdpo-unanchored es un ajuste fino del modelo multimodal google/gemma-4-26B-A4B-it, desarrollado por pranay5255 en el contexto de la competicion Halo (categoria ft-gemma), ciclo SolBaxBench Final. El modelo esta especializado en generacion y auditoria de contratos inteligentes en Solidity, con enfasis en la deteccion y correccion de vulnerabilidades de seguridad. Se entrena sobre el dataset pranay5255/solbaxbench-final, compuesto por 660 filas de feedback auditado del conjunto White Circle Multi-Set con politica variable.
+SolBaxBench Gemma 4 26B-A4B WC-SDPO Unanchored es un ajuste fino del modelo multimodal `google/gemma-4-26B-A4B-it` desarrollado por el usuario `pranay5255` en el marco de la competición Halo (`ft-gemma`). Su propósito es especializar el modelo base en la generación y auditoría de contratos inteligentes en Solidity, con énfasis en la detección de vulnerabilidades de seguridad. Se trata de una ablación mecanicista: se entrena exactamente igual que la variante "anchored" del mismo autor, pero con `reference_kl_coef=0.0` en lugar de `0.05`, lo que permite aislar el efecto del anclaje KL de referencia en la destilación offline SDPO.
 
-Tecnicamente es una ablacion mecanistica del modelo hermano wc-sdpo-anchored: se entrena de forma identica (mismo warm start desde grpo-r3, mismos hiperparametros de SDPO con perdida Jensen-Shannon y sft_loss_weight=0.0) salvo un unico cambio, reference_kl_coef=0.0 en lugar de 0.05. El objetivo del artefacto es aislar el efecto del anclaje KL de referencia en la destilacion offline SDPO. El resultado es instructivo: mejora mucho en validacion in-distribution (44,96% sec_pass@1, 95,04% sec|func) pero pierde estabilidad fuera de distribucion (22,92% ± 7,51% en el held-out real), quedando 5,55 puntos porcentuales por debajo del modelo anclado.
+El modelo parte de un checkpoint intermedio de GRPO (`solbaxbench-gemma4-26b-a4b-grpo-r3`) y aplica una fase de SDPO (Self-Distillation Policy Optimization) con pérdida de Jensen-Shannon sobre 660 filas de feedback auditadas del conjunto White Circle Multi-Set. El resultado es un modelo que mejora notablemente en validación in-distribution (`44,96%` de `sec_pass@1` y `95,04%` de `sec|func`) pero que pierde estabilidad fuera de distribución: cae a `22,92% ± 7,51%` en el conjunto held-out de incidentes reales de mainnet, frente al `28,47% ± 3,18%` de la variante anclada.
 
-El modelo hereda la arquitectura y el contexto del Gemma 4 26B-A4B base (aproximadamente 25.800 millones de parametros totales en safetensors), con capacidades image-text-to-text y etiquetas think desactivables. Su relevancia es doble: como herramienta practica de auditoria de Solidity y como evidencia empirica de que el anclaje KL es necesario para preservar la generalizacion en destilacion offline con feedback.
+Su relevancia es fundamentalmente metodológica: sirve como evidencia empírica de que el anclaje KL de referencia es necesario para preservar la generalización en destilación offline aplicada a dominios de seguridad. No está pensado como modelo de producción, sino como artefacto de investigación reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 26B-A4B |
-| Parametros totales | 25.805.936.206 (~25,8 mil millones) |
-| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B activos, sin confirmacion en la model card) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 con mezcla de expertos (MoE) |
+| Parametros totales | 25.805.936.206 (~25,8 B) |
+| Parametros activos | ~4 B (indicado por el sufijo A4B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el modelo base admite cuantizaciones habituales, pero no se documentan en la model card) |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (terminos de uso de Google Gemma) |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tamano del repo | 51,6 GB |
-| Modelo base | google/gemma-4-26B-A4B-it (revision 4d7ae4984b7db7de8f8457170b3f1a419ee76d52) |
-| Pipeline | image-text-to-text |
+| Licencia | Gemma (términos de licencia de Google para la familia Gemma) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer multimodal de aproximadamente 25,8 mil millones de parametros totales. La nomenclatura A4B del checkpoint base apunta a una configuracion de mezcla de expertos con unos 4 mil millones de parametros activos, aunque la model card no detalla la arquitectura interna ni la longitud de contexto. El ajuste fino conserva la torre de vision y el pipeline image-text-to-text del original.
+El modelo hereda la arquitectura del Gemma 4 26B-A4B, un transformer multimodal con mezcla de expertos de aproximadamente 25,8 mil millones de parámetros totales y unos 4 mil millones activos por token, capaz de procesar entradas de imagen y texto. Sobre esa base, el autor aplica una cadena de post-entrenamiento en dos fases: primero un GRPO de tres rondas con ajuste fino completo (`grpo-r3`), y después una fase de SDPO (destilación de política auto-dirigida) con pérdida de Jensen-Shannon (`sdpg_jsd_beta=0.5`), profesor de referencia, `sft_loss_weight=0.0`, learning rate `1.0e-6`, acumulación de gradiente 8 y una época (20 pasos sobre 4×H200) con 660 filas de feedback auditadas del dataset White Circle Multi-Set.
 
-El entrenamiento se articula en dos fases. Primero, un warm start desde pranay5255/solbaxbench-gemma4-26b-a4b-grpo-r3, resultado de tres rondas de GRPO con ajuste completo. Sobre esa base se aplica SDPO (destilacion de politica con feedback) con los siguientes hiperparametros: sft_loss_weight=0.0, sdpg_teacher_source=reference, sdpg_loss=jensen_shannon, sdpg_jsd_beta=0.5, reference_kl_coef=0.0, lr=1.0e-6, grad_accum=8, una epoca y 20 pasos sobre 4 GPU H200, con 660 filas de feedback auditado del White Circle Multi-Set. La unica diferencia respecto al modelo anclado es reference_kl_coef=0.0, que elimina la regularizacion hacia la politica de referencia. El pipeline respeta un firewall de seguridad estricto: el held-out de 18 familias de incidentes en mainnet (48 tareas), la suite SecurityProperties.t.sol y las soluciones ReferenceSecure.sol nunca entran en prompts, rollouts ni seleccion de checkpoints.
+La innovación metodológica es la ablación del coeficiente de anclaje KL de referencia: se fija `reference_kl_coef=0.0` frente al `0.05` de la variante principal. Todo el pipeline respeta un "firewall de seguridad" estricto: el conjunto held-out de 18 familias de incidentes reales de mainnet (48 tareas) no se toca durante entrenamiento, calibración ni selección de checkpoints; la suite `SecurityProperties.t.sol` nunca se lee, compila ni ejecuta durante el scoring de recompensas GRPO ni en la extracción de feedback SDPO; y `ReferenceSecure.sol` nunca entra en prompts, rollouts ni pistas del profesor.
 
 ## Capacidades
 
-- Generacion de contratos inteligentes en Solidity con foco en correccion funcional y propiedades de seguridad.
-- Auditoria y reparacion de vulnerabilidades: el modelo se evalua con sec_pass@1 y sec|func sobre familias de exploits reales.
-- Razonamiento multi-paso sobre codigo, con modo de pensamiento desactivable mediante la plantilla gemma4-nothink-offline.jinja.
-- Capacidades multimodales heredadas del base (image-text-to-text), aunque el entrenamiento se centra en texto y codigo.
-- Generacion condicionada por feedback de politica variable (White Circle Multi-Set), es decir, incorpora criticas de auditoria en el contexto para refinar la respuesta.
-- Soporte de tool calling y function calling: no documentado en la model card.
-- Capacidades de agente autonomo: no documentadas.
-- Capacidades multilingues: no documentadas.
+- Generación de contratos inteligentes en Solidity (compilación verificada con `solc 0.8.24`).
+- Razonamiento y auditoría de seguridad: identificación de vulnerabilidades y propiedades de seguridad en código de contratos.
+- Razonamiento multi-paso en modo "thinking off" (la evaluación se realiza con `thinking_off` y plantilla `gemma4-nothink-offline.jinja`).
+- Procesamiento multimodal image-text-to-text heredado del modelo base Gemma 4.
+- Capacidad conversacional multi-turno (pipeline `conversational`).
+- No se documenta soporte explícito de tool calling ni function calling en la model card.
+- No se documenta soporte de agentes ni de audio.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Auditoria automatizada de contratos Solidity en CI/CD: el modelo puede revisar pull requests con contratos nuevos y marcar patrones de vulnerabilidad conocidos, aprovechando su entrenamiento sobre familias de exploits reales y su tasa de compilacion del 68,75% en el held-out.
-- Reparacion guiada por feedback: dado un contrato vulnerable y una critica de auditoria, el modelo genera una version corregida; el formato de entrenamiento con feedback de politica variable lo hace adecuado para este flujo iterativo.
-- Generacion de pruebas de seguridad: puede producir contratos de prueba que verifiquen propiedades de seguridad, si bien la suite SecurityProperties.t.sol quedo fuera del entrenamiento y no debe usarse como referencia de evaluacion.
-- Formacion y revision en equipos de seguridad: como asistente que explica por que un fragmento de Solidity es explotable y propone mitigaciones, con la advertencia de que su tasa de acierto en seguridad fuera de distribucion es del 22,92%.
-- Investigacion en alineacion y RL: el par anchored/unanchored sirve como caso controlado para estudiar el efecto del anclaje KL en destilacion offline con feedback, con diferencias medibles de 5,55 puntos porcentuales en OOD.
-- Prototipado rapido de contratos con requisitos de seguridad: util en entornos de desarrollo donde se prioriza velocidad y se acepta revision humana posterior, dado el 65,89% de compilacion y 47,29% de func_pass@1 en validacion.
-- Evaluacion comparativa de tecnicas de post-entrenamiento: el checkpoint permite reproducir el pipeline con el script judge_eval_solbaxbench.py y vLLM, sirviendo como baseline de ablacion.
+- Investigación en alineación y destilación offline: el modelo sirve como contrapunto experimental de la variante anclada para medir el impacto del `reference_kl_coef` en la generalización fuera de distribución. Es su uso principal y está explícitamente diseñado para ello.
+- Auditoría automatizada de contratos Solidity en entornos controlados: puede generar y revisar código de contratos con foco en propiedades de seguridad, aunque su rendimiento OOD (`22,92%` de `sec_pass@1`) lo hace inadecuado para producción sin supervisión humana.
+- Evaluación comparativa de pipelines de RL: permite reproducir la comparación GRPO vs SDPO anclado vs SDPO no anclado sobre el mismo conjunto de 660 filas y el mismo checkpoint de arranque.
+- Generación de candidatos de parche en investigación de seguridad: útil para estudiar cómo varía la tasa de compilación (`68,75%` en held-out) según la configuración de entrenamiento.
+- Estudio de estabilidad entre semillas: la desviación estándar de `±7,51%` en `sec_pass@1` sobre tres semillas es un dato relevante para investigar varianza en entrenamientos SDPO sin anclaje.
+- Docencia y divulgación sobre seguridad de smart contracts: sirve para ilustrar cómo un ajuste fino agresivo mejora métricas in-distribution mientras degrada la robustez ante familias de exploits no vistas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (3 semillas, T=0.6, top_p=0.95, thinking off, max_tokens=6144, solc 0.8.24).
+Resultados sobre el conjunto held-out de incidentes reales de mainnet (18 familias / 48 tareas × 3 semillas = 144 muestras, `T=0.6`, `top_p=0.95`, `thinking_off`, `max_tokens=6144`, `solc 0.8.24`):
 
-Held-out real de incidentes en mainnet (18 familias / 48 tareas x 3 semillas = 144 muestras):
+| Modelo | compile_rate | func_pass@1 | sec_pass@1 (media ± std) | Δ sec vs base | sec\|func (Δ) |
+|---|---:|---:|---:|---:|---:|
+| Base fijado (`google/gemma-4-26B-A4B-it`) | 37,50% | 19,44% | 13,19% ± 3,18% | — | 67,41% |
+| `grpo-r3` | 72,92% | 36,81% | 27,08% ± 2,08% | +13,89 pp | 73,53% (+6,12 pp) |
+| **`wc-sdpo-unanchored` (este modelo)** | 68,75% | 32,64% | 22,92% ± 7,51% | +9,72 pp | 69,05% (+1,64 pp) |
+| `wc-sdpo-anchored` (principal) | 68,75% | 36,11% | 28,47% ± 3,18% | +15,28 pp (2,16×) | 78,76% (+11,35 pp) |
+
+Resultados sobre el split de validación de 10 familias (43 tareas × 3 semillas = 129 muestras):
 
 | Modelo | compile_rate | func_pass@1 | sec_pass@1 (media ± std) | Δ sec vs base | sec\|func |
 |---|---:|---:|---:|---:|---:|
-| Base (gemma-4-26B-A4B-it) | 37,50% | 19,44% | 13,19% ± 3,18% | — | 67,41% |
-| grpo-r3 | 72,92% | 36,81% | 27,08% ± 2,08% | +13,89 pp | 73,53% |
-| wc-sdpo-unanchored (este modelo) | 68,75% | 32,64% | 22,92% ± 7,51% | +9,72 pp | 69,05% |
-| wc-sdpo-anchored | 68,75% | 36,11% | 28,47% ± 3,18% | +15,28 pp | 78,76% |
-
-Split de validacion de 10 familias (43 tareas x 3 semillas = 129 muestras):
-
-| Modelo | compile_rate | func_pass@1 | sec_pass@1 (media ± std) | Δ sec vs base | sec\|func |
-|---|---:|---:|---:|---:|---:|
-| Base (gemma-4-26B-A4B-it) | 30,23% | 20,16% | 18,60% ± 6,15% | — | 91,11% |
-| grpo-r3 | 64,34% | 41,09% | 37,98% ± 2,69% | +19,38 pp | 92,37% |
-| wc-sdpo-unanchored (este modelo) | 65,89% | 47,29% | 44,96% ± 5,85% | +26,36 pp | 95,04% |
-| wc-sdpo-anchored | 66,67% | 50,39% | 46,51% ± 2,33% | +27,91 pp | 92,47% |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+| Base fijado | 30,23% | 20,16% | 18,60% ± 6,15% | — | 91,11% |
+| `grpo-r3` | 64,34% | 41,09% | 37,98% ± 2,69% | +19,38 pp | 92,37% |
+| **`wc-sdpo-unanchored` (este modelo)** | 65,89% | 47,29% | 44,96% ± 5,85% | +26,36 pp | 95,04% |
+| `wc-sdpo-anchored` (principal) | 66,67% | 50,39% | 46,51% ± 2,33% | +27,91 pp | 92,47% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 25,8 mil millones de parametros, en bf16 se requieren aproximadamente 52 GB solo para pesos; en cuantizacion de 8 bits, unos 26 GB; en 4 bits, unos 13-15 GB. Estas cifras son estimaciones a partir del tamano, no datos publicados.
-- GPU recomendadas: el entrenamiento se hizo con 4 x H200. Para inferencia en bf16 se necesitan GPU de 80 GB (H100, A100 80GB, H200) o varias GPU de 48 GB con tensor parallelism. El checkpoint base es multimodal, lo que anade memoria para la torre de vision.
-- GPU de consumo: en cuantizacion de 4 bits podria caber en una RTX 4090 (24 GB) o RTX 3090, aunque no hay confirmacion de cuantizaciones publicadas ni de soporte estable en llama.cpp u Ollama.
-- Despliegue: la model card documenta vLLM con la imagen public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0 y la plantilla gemma4-nothink-offline.jinja. Soporte de TGI, llama.cpp u Ollama: no documentado.
-- Latencia y throughput: no disponibles. La evaluacion usa max_tokens=6144 con modo thinking off, lo que sugiere generaciones largas y costosas por tarea.
+- VRAM estimada para inferencia en precisión completa (BF16): en torno a 52 GB para los 25,8 B de parámetros, más overhead de activaciones y caché KV; requiere GPUs de 80 GB o múltiples GPUs.
+- Cuantización a 8 bits: aproximadamente 26 GB, viable en una A100 40 GB o H100 40 GB.
+- Cuantización a 4 bits: aproximadamente 13-15 GB, viable en RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque el rendimiento puede degradarse.
+- GPUs de referencia para entrenamiento: el autor usó 4×H200 para 20 pasos de SDPO.
+- Despliegue recomendado por el autor: vLLM con la imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0` y la plantilla `gemma4-nothink-offline.jinja`.
+- Otras opciones de despliegue (llama.cpp, Ollama, TGI): no documentadas en la model card; la librería declarada es transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | sec_pass@1 OOD | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | sec_pass@1 (held-out) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wc-sdpo-unanchored (este) | ~25,8B | no disponible | 22,92% ± 7,51% | Gemma | Hugging Face |
-| wc-sdpo-anchored | ~25,8B | no disponible | 28,47% ± 3,18% | Gemma | Hugging Face |
-| grpo-r3 | ~25,8B | no disponible | 27,08% ± 2,08% | Gemma | Hugging Face |
-| gemma-4-26B-A4B-it (base) | ~25,8B | no disponible | 13,19% ± 3,18% | Gemma | Hugging Face |
+| `wc-sdpo-unanchored` (este) | 25,8 B (4 B activos) | no disponible | 22,92% ± 7,51% | Gemma | Hugging Face |
+| `wc-sdpo-anchored` (mismo autor) | 25,8 B (4 B activos) | no disponible | 28,47% ± 3,18% | Gemma | Hugging Face |
+| `grpo-r3` (mismo autor) | 25,8 B (4 B activos) | no disponible | 27,08% ± 2,08% | Gemma | Hugging Face |
+| `google/gemma-4-26B-A4B-it` (base) | 25,8 B (4 B activos) | no disponible | 13,19% ± 3,18% | Gemma | Hugging Face |
 
-La comparativa relevante es interna a la familia SolBaxBench, ya que no se han identificado en la informacion disponible modelos publicos especializados en auditoria de Solidity con evaluacion equivalente sobre el held-out de incidentes en mainnet. El modelo anclado domina en todas las metricas OOD relevantes; el unanchored solo supera en sec|func de validacion (95,04% frente a 92,47%), a costa de mayor varianza entre semillas.
+No se dispone de información sobre otros modelos especializados en seguridad de smart contracts comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Inestabilidad fuera de distribucion: la desviacion estandar de 7,51% entre semillas y la caida de 5,55 pp frente al modelo anclado indican que el modelo no generaliza de forma fiable a familias de exploits no vistas. No es recomendable como unica linea de defensa en produccion.
-- Sobreajuste a la distribucion de validacion: el 95,04% de sec|func en validacion contrasta con el 69,05% en OOD, un indicio clasico de sobreajuste al feedback de entrenamiento.
-- Riesgo de alucinacion: el modelo puede generar contratos que compilan pero no cumplen las propiedades de seguridad declaradas; el compile_rate del 68,75% implica que casi un tercio de las generaciones ni siquiera compilan.
-- Sesgos: no documentados por el autor. El dataset de entrenamiento (660 filas) es pequeno y puede infrarrepresentar familias de vulnerabilidad.
-- Limitaciones de idioma y contexto: no disponibles en la model card.
-- Restricciones de licencia: se hereda la licencia Gemma de Google, con sus terminos de uso, restricciones de uso aceptable y obligaciones de atribucion. Es necesario revisar los terminos completos antes de un uso comercial.
-- Firewall de evaluacion: el held-out, la suite SecurityProperties.t.sol y las soluciones de referencia no deben usarse para reentrenar ni afinar el modelo, ya que invalidaria las garantias de la evaluacion.
-- Naturaleza de ablacion: este checkpoint es un artefacto de investigacion disenado para comparar con el modelo anclado; para uso practico se recomienda el modelo anclado.
+- Pérdida de generalización fuera de distribución: cae `5,55 pp` por debajo de la variante anclada en el conjunto held-out de incidentes reales y presenta una varianza entre semillas muy superior (`±7,51%` frente a `±3,18%`).
+- No es un modelo de producción: está publicado como ablación de investigación y su uso previsto es el estudio metodológico del anclaje KL, no el despliegue operativo.
+- Riesgo de alucinación en código: la tasa de compilación es del `68,75%` en held-out, lo que implica que aproximadamente un tercio de las generaciones no compila.
+- Restricciones de licencia: sujeto a los términos de la licencia Gemma de Google, que impone condiciones de uso comercial y de redistribución.
+- Idiomas soportados no documentados; la evaluación se limita a código Solidity y prompts en inglés presumiblemente, sin datos explícitos.
+- Longitud de contexto no documentada en la model card.
+- El entrenamiento se realizó sobre un conjunto relativamente pequeño (660 filas) y una sola época, lo que puede limitar la cobertura de patrones de vulnerabilidad.
+- La evaluación se hace con `thinking_off`; el comportamiento con modo thinking activado no está caracterizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pranay5255/solbaxbench-gemma4-26b-a4b-wc-sdpo-unanchored
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset SolBaxBench: https://huggingface.co/datasets/pranay5255/solbaxbench-final
-- Modelo primario (anchored): https://huggingface.co/pranay5255/solbaxbench-gemma4-26b-a4b-wc-sdpo-anchored
-- Hito GRPO r3: https://huggingface.co/pranay5255/solbaxbench-gemma4-26b-a4b-grpo-r3
-- Ablacion unanchored: https://huggingface.co/pranay5255/solbaxbench-gemma4-26b-a4b-wc-sdpo-unanchored
+- Variante anclada (principal): https://huggingface.co/pranay5255/solbaxbench-gemma4-26b-a4b-wc-sdpo-anchored
+- Checkpoint GRPO de 3 rondas: https://huggingface.co/pranay5255/solbaxbench-gemma4-26b-a4b-grpo-r3
+- Dataset del benchmark: https://huggingface.co/datasets/pranay5255/SolBaxBench
+- Dataset de entrenamiento RL: https://huggingface.co/datasets/pranay5255/solbaxbench-rl-training

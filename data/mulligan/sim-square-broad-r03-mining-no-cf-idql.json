@@ -45,31 +45,5 @@
   "renamed_to": "mulligan/sim-square-broad-r03-mulligan-no-cf-idql",
   "renamed_at": "2026-11-14T07:45:15.171Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mulligan/sim-square-broad-r01-mining-no-cf-idql · Hugging Face",
-      "url": "https://huggingface.co/mulligan/sim-square-broad-r01-mining-no-cf-idql",
-      "snippet": "sim-square-broad-r01-mining-no-cf-idql Part of Mulligan. Browse evaluations at Policy Arena; the datasets are in the mulligan organization."
-    },
-    {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-broad",
-      "snippet": "Explore datasets powering machine learning. 37 Full-text search Edit filters Sort: Trending Active filters: sim-square-broad Clear all"
-    },
-    {
-      "title": "GitHub - SiMa-ai/models",
-      "url": "https://github.com/SiMa-ai/models",
-      "snippet": "Here we describe instructions for getting the models from these repositories. To review model details, refer to the original papers, datasets, etc. mentioned in the corresponding source links provided. Bring your data and get started on running models of interest on SiMa.ai&#x27;s MLSoC."
-    },
-    {
-      "title": "MLSoC Family - SiMa AI",
-      "url": "https://sima.ai/mlsoc-family/",
-      "snippet": "The Silicon Behind Physical AI Purpose-built MLSoC delivers best performance per power efficiency for robotics, drones, automotive, and beyond."
-    },
-    {
-      "title": "Amazon Bedrock Model Choice - AWS",
-      "url": "https://aws.amazon.com/bedrock/model-choice/",
-      "snippet": "Match your AI workloads to the perfect model every time With access to hundreds of top foundation models (FMs) to power your applications and the ability to swap them in and out without rewriting code, Amazon Bedrock gives you the flexibility to build and innovate as your needs evolve."
-    }
-  ]
+  "sources": []
 }

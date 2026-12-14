@@ -2,48 +2,50 @@
 
 ## Resumen
 
-SGR-Sol-Mini3B es un modelo publicado en Hugging Face por el usuario NOTHINGLAZER bajo licencia Apache 2.0. El nombre sugiere un modelo de aproximadamente 3.000 millones de parametros ("Mini3B"), pero la model card asociada no contiene mas que la declaracion de licencia, sin descripcion, arquitectura, datos de entrenamiento ni resultados de evaluacion. El repositorio registra cero descargas y cero "likes" en el momento de la consulta, lo que indica que se trata de una publicacion reciente y practicamente sin adopcion.
+SGR-Sol mini3B es un ajuste fino (fine-tuning) experimental de tipo conversacional construido sobre SmolLM3-3B, el modelo de 3.000 millones de parametros de HuggingFaceTB. Lo desarrolla el usuario NOTHINGLAZER y se publica bajo licencia Apache 2.0. El modelo se distribuye unicamente en formato GGUF con cuantizacion Q4_K_M, lo que lo orienta a inferencia local en hardware modesto mediante llama.cpp u Ollama.
 
-La fecha de creacion y de ultima actualizacion del repositorio es la misma (11 de diciembre de 2026), lo que apunta a un unico commit inicial sin revisiones posteriores. No hay informacion sobre la familia de modelos a la que pertenece, el tokenizador, la longitud de contexto ni los idiomas soportados.
+El ajuste se realizo con LoRA sobre un conjunto de solo 50 ejemplos, por lo que el autor lo describe explicitamente como un prototipo temprano cuyas capacidades estan limitadas por el tamano reducido del dataset de entrenamiento. No se documentan idiomas soportados, pipeline de la tarea ni resultados de evaluacion.
 
-Dado que la unica informacion verificable es el identificador, el autor, la licencia y el tamano implicito en el nombre, esta ficha recoge de forma explicita los datos no disponibles en lugar de inferirlos. Cualquier evaluacion practica del modelo requeriria descargar los pesos y ejecutar pruebas propias.
+Su relevancia actual es limitada: se trata de una publicacion de bajo perfil (127 descargas, 0 likes) que sirve como ejemplo de fine-tuning ligero sobre una base abierta pequena, pero no constituye una opcion recomendable para produccion sin una evaluacion adicional por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 3.000 millones (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unica publicada) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si emplea un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados o un diseno hibrido. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre tecnicas de optimizacion como decodificacion especulativa o atencion lineal.
+La arquitectura subyacente es la de SmolLM3-3B, un transformer decoder-only de aproximadamente 3.000 millones de parametros. Sobre esa base se aplico un ajuste fino mediante LoRA con un conjunto de 50 ejemplos de entrenamiento, segun indica la model card. No se especifican hiperparametros de LoRA (rango, alpha, modulos objetivo), numero de tokens de entrenamiento, composicion del dataset ni si hubo etapas de RLHF o DPO posteriores.
 
-La unica inferencia razonable, a partir del sufijo "Mini3B" del identificador, es que el modelo ronda los 3.000 millones de parametros, un tamano habitual en la categoria de modelos pequenos orientados a inferencia en hardware de consumo. Esta estimacion no esta confirmada por ninguna fuente del repositorio.
+No se documenta ninguna innovacion tecnica adicional en el ajuste. El unico artefacto publicado es el modelo cuantizado a Q4_K_M en formato GGUF, de 1,78 GB, sin que se ofrezcan pesos en safetensors ni adaptadores LoRA por separado en la informacion disponible.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio) ni sobre el uso de etiquetas think.
+- Generacion de texto conversacional multi-turno, segun la descripcion del autor.
+- Resolucion de problemas y respuesta a preguntas de conocimiento general (declarado como proposito, sin evaluacion publicada).
+- Generacion de codigo (declarado en la model card, sin benchmarks que lo respalden).
+- Conversacion de caracter "amigable", orientada a asistencia general.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion comparativa de modelos pequenos: descargar los pesos y medir perplejidad y rendimiento en tareas estandar para situar el modelo frente a alternativas de tamano similar.
-- Prototipado en local: si el modelo confirma el tamano de 3B, podria probarse en una GPU de consumo para experimentos de generacion de texto, previa verificacion de la arquitectura real.
-- Fine-tuning experimental: la licencia Apache 2.0 permite adaptar los pesos a dominios concretos, siempre que la arquitectura cargada sea compatible con las herramientas habituales.
-- Investigacion sobre modelos de autor unico: util como caso de estudio de publicaciones sin documentacion y su impacto en la reproducibilidad.
-- Pruebas de integracion en pipelines de inferencia: validar la carga en vLLM, llama.cpp u Ollama para comprobar compatibilidad de formatos.
-- Analisis de seguridad y sesgos: ejecutar baterias de prompts para detectar comportamientos problematicos antes de cualquier uso en produccion.
+- Prototipado rapido de asistentes conversacionales en local: al ser un GGUF Q4_K_M de 1,78 GB, se puede cargar en llama.cpp u Ollama en un portatil para probar flujos de chat sin infraestructura cloud.
+- Experimentacion academica con fine-tuning LoRA: sirve como referencia de como un ajuste con muy pocos ejemplos (50) afecta al comportamiento de una base de 3B, util para estudiar sobreajuste y degradacion.
+- Pruebas de integracion de pipelines GGUF: valido para verificar toolchains de cuantizacion, carga y servido (por ejemplo, endpoints compatibles con OpenAI) antes de pasar a modelos mayores.
+- Generacion de texto de baja exigencia en entornos con recursos limitados: resumenes cortos o respuestas de chat donde no se requiere precision factual alta.
+- Base para nuevos fine-tunings comunitarios: al estar bajo Apache 2.0 y en formato GGUF, se puede reutilizar como punto de partida en proyectos personales o docentes.
+- Demostraciones y material didactico: ilustra el ciclo completo de publicacion de un modelo ajustado en Hugging Face, incluida la cuantizacion y el empaquetado.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; si se confirma el tamano de 3B, una cuantizacion a 8 bits requeriria del orden de 3-4 GB y a 4 bits alrededor de 2 GB, pero son estimaciones no verificadas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria de la arquitectura real y del formato de pesos publicado.
-- Opciones de despliegue: no disponible; habria que verificar si los pesos son compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2-2,5 GB con la cuantizacion Q4_K_M publicada (1,78 GB de pesos mas overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). Tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (el tag `endpoints_compatible` sugiere soporte para endpoints).
+- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la implementacion. En una RTX 4090 se espera un throughput alto por el reducido tamano, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen la arquitectura, el contexto y el rendimiento del modelo. Como referencia de categoria, si se confirma el tamano de 3B, los competidores habituales serian modelos abiertos de 3B a 4B con contextos de 8K a 128K y licencias permisivas, pero no se dispone de datos para contrastar parametros, contexto ni resultados de evaluacion de SGR-Sol-Mini3B frente a ellos.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| SGR-Sol mini3B | 3,07B | no disponible | GGUF Q4_K_M | Apache 2.0 | Fine-tuning LoRA con 50 ejemplos |
+| SmolLM3-3B (base) | ~3B | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 | Modelo base oficial de HuggingFaceTB, con entrenamiento documentado |
+| Qwen2.5-3B | ~3B | 32K (segun version) | safetensors, GGUF | Apache 2.0 (mayoria de variantes) | Base ampliamente evaluada y con soporte multilingue |
+| Llama 3.2 3B | ~3B | 128K | safetensors, GGUF | Llama 3.2 Community License | Requiere aceptar licencia; buen rendimiento general |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicados |
-|---|---|---|---|---|
-| SGR-Sol-Mini3B | aproximadamente 3B (no confirmado) | no disponible | Apache 2.0 | minimos (solo licencia) |
-| Alternativas de 3B-4B | 3B-4B | 8K-128K | variable | model card completa |
-| Alternativas de 7B-8B | 7B-8B | 8K-128K | variable | model card completa |
+La comparativa se limita a datos publicos de los modelos alternativos; para SGR-Sol mini3B no hay benchmarks que permitan una comparacion cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, ficha tecnica ni paper que permita evaluar el modelo antes de usarlo.
-- Riesgo de alucinacion y sesgos: imposible de evaluar sin datos de entrenamiento ni evaluaciones publicadas.
-- Idiomas y contexto desconocidos: no se puede garantizar el comportamiento en castellano ni en conversaciones de contexto largo.
-- Reproducibilidad: sin informacion sobre el dataset ni el proceso de entrenamiento, los resultados no son reproducibles.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad legal del despliegue recae en el usuario.
-- Adopcion nula: cero descargas y cero interacciones sugieren que el modelo no ha sido validado por la comunidad.
-- Verificacion obligatoria: antes de cualquier uso en produccion, conviene inspeccionar los archivos del repositorio, confirmar el formato de pesos y ejecutar pruebas de calidad y seguridad.
+- Entrenado con solo 50 ejemplos: riesgo alto de sobreajuste y de degradacion de las capacidades originales de SmolLM3-3B.
+- El propio autor lo califica como "prototipo temprano" con habilidades limitadas; no es apto para produccion sin evaluacion previa.
+- Riesgo elevado de alucinacion: no hay datos de evaluacion de veracidad ni de calibracion.
+- Idiomas no declarados: no se puede asumir un rendimiento multilingue solido.
+- Longitud de contexto no documentada: no se debe asumir la ventana nativa de SmolLM3-3B sin verificacion.
+- Solo se publica una cuantizacion Q4_K_M: la perdida de precision frente a pesos completos no esta medida.
+- Sesgos: no documentados; al derivar de una base pequena y un dataset minimo, los sesgos heredados no estan caracterizados.
+- Licencia Apache 2.0: permite uso comercial, pero la ausencia de evaluacion hace recomendable una validacion propia antes de desplegarlo.
+- Sin pipeline declarado ni tarjeta de datos: la trazabilidad del entrenamiento es minima.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NOTHINGLAZER/SGR-Sol-Mini3B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/NOTHINGLAZER/SGR-Sol-Mini3B
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Repositorio llama.cpp (inferencia GGUF): https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

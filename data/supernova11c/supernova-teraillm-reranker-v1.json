@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Supernova11c/Supernova-teraillm · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/Supernova11c/Supernova-teraillm",
-      "snippet": "Datasets: Supernova11c / Supernova-teraillm like 0 Modalities: Text Formats: json Languages: Nepali English Size: 1K - 10K Libraries: Datasets Dask Polars + 1 License: apache-2.0 Dataset card Data Studio FilesFiles and versions xet Community 1 Dataset Viewer Auto-converted to Parquet API Embed Duplicate Data Studio Subset (1) default·2.75k rows default (2.75k rows) Split (1) train·2.75k rows ..."
-    },
-    {
-      "title": "Supernova11c/Supernova-teraillm-Embedding-V2 · Hugging Face",
-      "url": "https://huggingface.co/Supernova11c/Supernova-teraillm-Embedding-V2",
-      "snippet": "Architecture Supernova V2 Second-generation lightweight Supernova embedding architecture for semantic retrieval."
-    },
-    {
-      "title": "GitHub - agentset-ai/awesome-rerankers: A curated list of reranking ...",
-      "url": "https://github.com/agentset-ai/awesome-rerankers",
-      "snippet": "A curated list of reranking models, libraries, and resources for RAG applications. Rerankers take a query and retrieved documents and reorder them by relevance. They use cross-encoders to jointly encode query-document pairs, which is slower than vector search but more accurate. Typical pipeline: retrieve 50-100 candidates with vector search, rerank to top 3-5."
-    },
-    {
-      "title": "Top 5 Reranking Models to Improve RAG Results",
-      "url": "https://machinelearningmastery.com/top-5-reranking-models-to-improve-rag-results/",
-      "snippet": "In this article, you will learn how reranking improves the relevance of results in retrieval-augmented generation (RAG) systems by going beyond what retrievers alone can achieve. Topics we will cover include: How rerankers refine retriever outputs to deliver better answers Five top reranker models to test in 2026 Final thoughts on choosing the right reranker for your system Let&#x27;s get started."
-    },
-    {
-      "title": "GitHub - AnswerDotAI/rerankers: A lightweight, low-dependency, unified ...",
-      "url": "https://github.com/AnswerDotAI/rerankers",
-      "snippet": "v0.9.0: Added support for MXBai V2 reranker, which is a new version of the MXBai reranker based on Qwen and the current open-source state-of-the-art. v0.7.0: Removing pydantic and tqdm dependencies, so rerankers is now dependency-free by default, avoiding any issues with Pydantic v1/v2!"
-    }
-  ]
+  "sources": []
 }

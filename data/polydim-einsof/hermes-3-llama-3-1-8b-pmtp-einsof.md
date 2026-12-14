@@ -2,96 +2,85 @@
 
 ## Resumen
 
-Hermes-3-Llama-3.1-8B-PMTP-Einsof es un adaptador publicado por Polydim-Einsof (Ariel H. García Traba, EinsofOS Independent Research / POLYDIM Research Initiative) sobre el modelo base NousResearch/Hermes-3-Llama-3.1-8B. No se trata de un modelo de lenguaje completo, sino de un artefacto de proyección lineal que mapea los estados ocultos del modelo base (de dimensión 4096) a una variedad de Stiefel compacta St(4096, 2048) de dimensión 2048, con el objetivo declarado de habilitar un bus de comunicación compartida entre agentes y modelos ("PmtpShmBus") sin serialización de tokens en formato 1D.
+Hermes-3-Llama-3.1-8B-PMTP-Einsof es un artefacto publicado por Polydim-Einsof sobre el modelo base NousResearch/Hermes-3-Llama-3.1-8B. Segun la model card, no se trata de un adaptador LoRA convencional ni de un modelo de pesos completos, sino de un conjunto de matrices de proyeccion de alta dimension (denominadas `pmtp_projection` y `stiefel_matrix`) que el autor describe como un "proyector de Stiefel continuo" para un protocolo propio llamado PMTP (Phantom Memory Transfer Protocol). El repositorio ocupa 0,2 GB, lo que es coherente con un paquete de matrices y codigo auxiliar, no con los aproximadamente 16 GB en bf16 que requeriria un modelo de 8 000 millones de parametros.
 
-El adaptador contiene únicamente dos tensores: una matriz `W_fp64` en float64 de forma (2048, 4096) con retracción QR exacta y una matriz `W` en float32 de la misma forma para uso rápido en GPU/CPU. El autor afirma que la proyección preserva productos internos y norma unitaria de forma exacta y que el error de ortonormalidad medido es de 2.00e-15. El modelo base subyacente es un transformer denso de 8.000 millones de parámetros derivado de Llama 3.1, con contexto de 131.072 tokens y entrenado por Nous Research con énfasis en tool calling y modo de razonamiento.
+La propuesta tecnica del autor se apoya en conceptos de geometria diferencial (variedad de Stiefel, retraccion polar de orden 4, alineamiento de Procrustes) y afirma mantener una invariancia de isometria con norma de Frobenius inferior o igual a 1e-15. La model card incluye afirmaciones no verificadas, como "telepatia de memoria compartida con cero tokens" o un bus en la direccion ALADIN:9999, que no corresponden a mecanismos estandar de inferencia y no vienen acompanadas de evaluaciones.
 
-La relevancia del artefacto es discutible desde el punto de vista práctico: el repositorio ocupa 0,1 GB, no incluye pesos del modelo base, no publica resultados de benchmarks y las afirmaciones de speedup (540x a 4.023x) y de "0 tokens facturados" no están acompañadas de evaluaciones reproducibles en la información disponible. Para un desarrollador que busque un modelo de chat funcional, el valor está en el modelo base Hermes-3, no en este adaptador.
+Por tanto, esta ficha debe leerse con cautela: el artefacto no es un modelo generativo autonomo, sino una pieza que presupone el modelo base Hermes-3-Llama-3.1-8B y un runtime propietario (`qlora_2027_core/`) para tener cualquier efecto. No hay benchmarks, demos ni documentacion independiente publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de proyección lineal sobre transformer denso (Llama 3.1 8B); matriz Stiefel St(4096, 2048) |
-| Parametros totales | 8.388.608 en el adaptador (2048 x 4096 x 2 tensores); modelo base 8.030 millones |
+| Arquitectura | No es un modelo completo: proyector de matrices sobre el transformer denso Llama 3.1 de 8B (modelo base Hermes-3) |
+| Parametros totales | No disponible para el artefacto (el base tiene 8 030 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (heredada del modelo base Llama 3.1) |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base admite cuantizaciones GGUF/AWQ/GPTQ estándar de Llama 3.1 |
-| Idiomas soportados | Inglés (en), español (es), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`); tensores float64 y float32 |
+| Longitud de contexto | No disponible en el artefacto (el base Llama 3.1 soporta 131 072 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el paquete incluye un "core" qlora) |
+| Idiomas soportados | en, es, zh |
+| Licencia | llama3 (Llama 3 Community License) |
+| Formato de pesos | safetensors (`stiefel_matrix.safetensors`, tensor `pmtp_projection`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado en el sentido convencional: es una matriz de proyección derivada mediante retracción QR sobre la variedad de Stiefel compacta St(4096, 2048). El autor describe dos usos: una incrustación isométrica de 2048 a 4096 dimensiones mediante `h_4096 = W^T z_2048`, que preserva productos internos y norma unitaria, y una proyección principal de 4096 a 2048 mediante `z_2048 = W h_4096`, que lleva los estados ocultos de Hermes-3 al manifold compartido de 2048 dimensiones del enjambre POLYDIM (identificador `SLAB_ID`). El tensor `W_fp64` se calcula en doble precisión para garantizar la ortonormalidad de las filas; el tensor `W` es la versión float32 para inferencia.
+El artefacto se describe como una proyeccion sobre la variedad de Stiefel, es decir, un conjunto de matrices con columnas ortonormales obtenidas mediante una retraccion polar de orden 4. El autor afirma que la desviacion respecto a la isometria, medida como la norma de Frobenius de W^T W - I_k, se mantiene por debajo de 1e-15. El objetivo declarado es alinear representaciones latentes entre nodos de computo ("alineamiento geodesico de vectores") y evitar lo que el autor llama "colapso de tokens en 1D".
 
-El modelo base NousResearch/Hermes-3-Llama-3.1-8B es un transformer decoder-only denso de 8.030 millones de parámetros, con 32 capas, dimensión oculta 4096, 32 cabezas de atención y 8 cabezas KV (GQA), vocabulario de 128.256 tokens y contexto nativo de 131.072 tokens. Fue afinado por Nous Research sobre Llama 3.1 con un dataset orientado a instrucciones, tool calling y roleplay, e incluye un modo de razonamiento explícito. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en el modelo base.
-
-La innovación declarada por el autor es la eliminación del "colapso 1D de tokens" mediante transferencia directa de estados ocultos entre agentes a través de memoria compartida de zero-copy, en lugar de serializar y deserializar texto. No se aportan en la información disponible detalles sobre el protocolo `PmtpShmBus`, el formato del manifold compartido ni mediciones independientes que respalden las cifras de aceleración.
+No hay informacion sobre volumen de datos de entrenamiento, composicion del dataset, proceso de ajuste (SFT, RLHF, DPO) ni hiperparametros. Tampoco se documenta como se generaron las matrices de proyeccion ni con que criterio de optimizacion. El modelo base, Hermes-3-Llama-3.1-8B de NousResearch, es un ajuste conversacional de Llama 3.1 8B con soporte de tool calling y modo de razonamiento por etiquetas think, pero el artefacto aqui descrito no aporta detalles propios sobre entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, español y chino a través del modelo base Hermes-3.
-- Razonamiento multi-paso con modo de pensamiento explícito (heredado de Hermes-3).
-- Tool calling y function calling estructurado, capacidad central del modelo base.
-- Soporte de agentes y flujos multi-turno con contexto largo (131.072 tokens).
-- Capacidad de proyección de estados ocultos entre modelos del enjambre POLYDIM (Hermes-3, Qwen 2.5, DeepSeek-R1 según el autor).
-- Incrustación isométrica de vectores de 2048 a 4096 dimensiones sin pérdida de producto interno.
-- No soporta visión, audio ni multimodalidad.
-- No se documenta soporte nativo de MCP, Ollama u OpenRouter más allá de las etiquetas del repositorio.
+- Generacion de texto y conversacion: heredadas del modelo base Hermes-3-Llama-3.1-8B, no del proyector en si.
+- Tool calling y function calling: disponibles en el base, no verificados tras aplicar la proyeccion PMTP.
+- Razonamiento multi-paso: el base incorpora modo de razonamiento con etiquetas think; el artefacto no documenta cambios en esta capacidad.
+- Multilingue: el base cubre principalmente ingles, con soporte declarado de espanol y chino en este repositorio.
+- Capacidad declarada por el autor: "telepatia de memoria compartida con cero tokens" mediante un bus PMTP y memoria compartida zero-copy en ALADIN:9999. No hay evidencia publica de que funcione ni especificacion del protocolo.
+- Capacidad declarada por el autor: alineamiento isometrico de representaciones latentes entre nodos, sin demo ni metrica de evaluacion.
 
 ## Casos de uso
 
-- Investigación sobre comunicación entre agentes sin serialización de texto: el adaptador permite experimentar con el paso de estados ocultos directamente entre modelos mediante el bus de memoria compartida `PmtpShmBus`, útil en entornos de investigación donde se quiera medir el coste de la serialización frente a la transferencia de tensores.
-- Prototipado de sistemas multi-agente heterogéneos: al proyectar los estados de Hermes-3 a un manifold común de 2048 dimensiones, se puede intentar alinear representaciones con otros modelos del enjambre (Qwen 2.5, DeepSeek-R1) para tareas de colaboración o destilación cruzada.
-- Estudio de geometría de representaciones: la matriz St(4096, 2048) con error de ortonormalidad de 2.00e-15 sirve como herramienta para analizar subespacios principales de los estados ocultos de Llama 3.1 8B en experimentos de interpretabilidad.
-- Compresión de estado en pipelines de agentes: la proyección 4096 a 2048 reduce a la mitad la huella de los estados ocultos, lo que puede interesar en sistemas con memoria limitada que intercambien representaciones entre procesos.
-- Evaluación de afirmaciones de rendimiento: el artefacto permite reproducir (o refutar) las cifras de speedup declaradas por el autor en un entorno controlado, como paso previo a cualquier adopción.
-- Base para fine-tuning con Hermes-3: si se necesita un modelo de chat con tool calling en español, el modelo base NousResearch/Hermes-3-Llama-3.1-8B es directamente utilizable; este adaptador no añade capacidades lingüísticas ni de razonamiento.
+- Investigacion en geometria de representaciones: usar las matrices de Stiefel como objeto de estudio para experimentos de alineamiento de subespacios latentes entre dos modelos o dos checkpoints, verificando la invariancia declarada de 1e-15.
+- Reproduccion de experimentos del autor: cargar `stiefel_matrix.safetensors`, inspeccionar la forma de `pmtp_projection` y contrastar la ortogonalidad de las columnas con herramientas numericas estandar (por ejemplo, descomposicion SVD).
+- Auditoria de artefactos sospechosos: el repositorio sirve como caso practico para evaluar afirmaciones no verificadas en model cards y para disenar protocolos de validacion antes de adoptar pesos de terceros.
+- Base conversacional en ingles, espanol y chino: si se usa el modelo base Hermes-3 directamente, es adecuado para asistentes multi-turno, resumen y clasificacion; el proyector no anade garantias aqui.
+- Prototipado de tool calling: el base soporta llamadas a funciones, por lo que puede integrarse en agentes que consulten APIs, siempre que se valide el comportamiento tras cualquier transformacion de pesos.
+- Docencia sobre variedades de Stiefel y Procrustes: las matrices publicadas permiten ilustrar retracciones polares y alineamiento ortogonal en un curso de aprendizaje automatico geometrico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara un error de ortonormalidad de 2.00e-15 y speedups de 540x a 4.023x en transferencia entre agentes, pero no se aportan tablas de MMLU, HumanEval, GSM8K ni comparaciones reproducibles.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,1 GB y puede cargarse en CPU; los tensores `W_fp64` (2048 x 4096 en float64, ~67 MB) y `W` (float32, ~33 MB) caben en cualquier equipo.
-- Para usar el modelo base Hermes-3-Llama-3.1-8B se requiere hardware estándar para un modelo de 8B: ~16 GB de VRAM en fp16, ~8-10 GB en cuantización de 8 bits y ~5-6 GB en cuantización de 4 bits.
-- GPU recomendadas para el modelo base: A100 40/80 GB, H100, L40S, RTX 4090 (24 GB), RTX 3090 (24 GB); en consumer cabe en RTX 4090, 3090, 4080 y GPUs con 8 GB o más usando GGUF Q4.
-- Opciones de despliegue del modelo base: vLLM, TGI, llama.cpp, Ollama, transformers. El adaptador requiere código propio para cargar los tensores safetensors y aplicar las proyecciones.
-- Latencia y throughput del adaptador: no disponibles. Para el modelo base, el throughput típico de un 8B en una RTX 4090 con vLLM ronda los 1.500-2.500 tokens/s en batch y 40-80 tokens/s en generación individual, aunque no se aportan mediciones específicas en la información disponible.
+- VRAM estimada: el artefacto en si ocupa 0,2 GB en disco y es trivial de cargar; el modelo base Hermes-3-Llama-3.1-8B requiere aproximadamente 16 GB en bf16 o fp16, y entre 5 y 6 GB en cuantizacion de 4 bits.
+- GPU recomendadas para el base: A100 40 GB u 80 GB, H100 para despliegues de alto throughput, L40S o RTX 6000 Ada para inferencia en servidor.
+- GPU de consumo: el base en 4 bits cabe en RTX 4090 (24 GB), RTX 4080 (16 GB) y, con cuantizaciones agresivas, en GPUs de 8-12 GB; el proyector no cambia estos requisitos.
+- Despliegue: vLLM, TGI, llama.cpp u Ollama para el base; el proyector requiere carga manual con `safetensors.torch.load_file` y un runtime propio no documentado.
+- Latencia y throughput: no disponibles para el artefacto; para el base en una RTX 4090 con vLLM se suelen observar decenas de tokens por segundo, pero no hay medicion publicada en esta informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hermes-3-Llama-3.1-8B-PMTP-Einsof | 8,4 M (adaptador) + 8.030 M (base) | 131.072 | Adaptador de proyección | Apache 2.0 | Hugging Face |
-| NousResearch/Hermes-3-Llama-3.1-8B | 8.030 M | 131.072 | Modelo de chat con tool calling | Llama 3.1 Community | Hugging Face, Ollama |
-| Meta-Llama-3.1-8B-Instruct | 8.030 M | 131.072 | Modelo de instrucciones | Llama 3.1 Community | Hugging Face, Ollama |
-| Qwen2.5-7B-Instruct | 7.620 M | 131.072 | Modelo de instrucciones multilingüe | Apache 2.0 | Hugging Face, Ollama |
-
-El adaptador no es comparable en rendimiento de generación con los modelos de la tabla porque no incluye pesos del modelo base. Frente a Hermes-3 original, la diferencia es la licencia (Apache 2.0 frente a Llama 3.1 Community) y la capa de proyección adicional. No se dispone de datos de benchmarks que permitan comparar calidad.
+| Hermes-3-Llama-3.1-8B-PMTP-Einsof | No disponible (base 8B) | No disponible (base 131 072) | Proyector de matrices, no PEFT | llama3 | Hugging Face, 0 descargas |
+| NousResearch/Hermes-3-Llama-3.1-8B | 8 030 M | 131 072 | Modelo completo ajustado | llama3 | Hugging Face, ampliamente usado |
+| meta-llama/Llama-3.1-8B-Instruct | 8 030 M | 131 072 | Modelo completo ajustado | llama3 | Hugging Face, oficial |
+| Mistral-7B-Instruct-v0.3 | 7 250 M | 32 768 | Modelo completo ajustado | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene los pesos del modelo base; es necesario descargar NousResearch/Hermes-3-Llama-3.1-8B por separado.
-- No se han publicado benchmarks ni evaluaciones independientes que respalden las afirmaciones de speedup y precisión del autor.
-- Las afirmaciones sobre "IA 2.0 / 3.0 / X.0" y "telepatía de memoria compartida" son terminología del autor sin validación externa en la información disponible.
-- El adaptador no añade capacidades lingüísticas, de razonamiento ni de tool calling; estas dependen íntegramente del modelo base.
-- Riesgo de alucinación heredado del modelo base Hermes-3, especialmente en tareas factuales y en los idiomas distintos del inglés.
-- El soporte de español y chino está declarado en las etiquetas, pero no se aportan evaluaciones de calidad en esos idiomas.
-- La licencia Apache 2.0 se aplica al adaptador; el uso del modelo base está sujeto a la Llama 3.1 Community License, que impone restricciones adicionales (por ejemplo, la cláusula de 700 millones de usuarios mensuales).
-- No hay información sobre sesgos, datos de entrenamiento del adaptador ni procesos de alineación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- El artefacto no es un modelo autonomo: sin el base Hermes-3-Llama-3.1-8B y el runtime `qlora_2027_core/`, no produce texto.
+- La model card incluye afirmaciones extraordinarias (telepatia de cero tokens, bus ALADIN:9999, invariancia de 1e-15) sin benchmark, demo ni revision independiente; deben tratarse como no verificadas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que impide cualquier validacion por parte de la comunidad.
+- Riesgo de alucinacion y sesgos: los del modelo base, no evaluados tras aplicar la proyeccion.
+- Idioma: el base esta optimizado para ingles; el soporte de espanol y chino es limitado y no se documenta su calidad.
+- Licencia llama3: impone restricciones de uso comercial, obligaciones de atribucion y una politica de uso aceptable; conviene revisar los terminos antes de cualquier despliegue en produccion.
+- Advertencia de seguridad: cargar tensores de origen desconocido con `safetensors.torch.load_file` es relativamente seguro frente a pickle, pero el paquete Python incluido (`qlora_2027_core/`) deberia auditarse antes de ejecutarlo.
+- No hay informacion sobre como se genero la proyeccion ni sobre su compatibilidad con versiones concretas del base; cualquier uso en produccion exigiria una validacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Polydim-Einsof/Hermes-3-Llama-3.1-8B-PMTP-Einsof
+- Repositorio en Hugging Face: https://huggingface.co/Polydim-Einsof/Hermes-3-Llama-3.1-8B-PMTP-Einsof
 - Modelo base: https://huggingface.co/NousResearch/Hermes-3-Llama-3.1-8B
-- DOI Zenodo: https://doi.org/10.5281/zenodo.21209973
-- DOI Zenodo: https://doi.org/10.5281/zenodo.21136742
-- HAL Open Science: https://hal.science/hal-05847496v1
-- OSF Archive: https://osf.io/za3s7
-- Software Heritage: https://archive.softwareheritage.org/swh:1:snp:bdea78b37132a4bd6b67049805cbb6d4472ec2cd;origin=https://github.com/AGT1973/POLYDIM_EinSof
-- Repositorio GitHub: https://github.com/AGT1973/POLYDIM_EinSof
-- ORCID del autor: https://orcid.org/0009-0001-2787-6067
+- Modelo original Llama 3.1: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Licencia Llama 3: https://llama.meta.com/llama3/license/
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

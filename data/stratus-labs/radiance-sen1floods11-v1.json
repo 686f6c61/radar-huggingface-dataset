@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "navify® Portal",
-      "url": "https://navifyportal.roche.com/",
-      "snippet": "navify Portal is your single point of access to Roche navify digital solutions — dashboards, e-services, analytics and lab insights, all …"
-    },
-    {
-      "title": "navify® Portal - Roche",
-      "url": "https://navifyportal.roche.com/login",
-      "snippet": "navify Portal is your single point of access to Roche navify digital solutions — dashboards, e-services, analytics and lab insights, all …"
-    },
-    {
-      "title": "Terms and conditions_navify Portal & Marketplace Spain",
-      "url": "https://shell.navifyportal.roche.com/terms/portal/es/es-es/terms-and-conditions.pdf",
-      "snippet": "Proveedor de navify Portal & Marketplace, descripción y propósito. navify Portal es el portal digital que proporciona a los clientes …"
-    },
-    {
-      "title": "Portale navify© (navify) e Marketplace navify© (\"Marketplace\")",
-      "url": "https://shell.navifyportal.roche.com/terms/portal/it/it-it/terms-and-conditions.pdf",
-      "snippet": "Fornitore di navify portal e Marketplace descrizione e scopo. navify è il portale digitale che fornisce ai clienti l'accesso e l' utilizzo di …"
-    },
-    {
-      "title": "ROCHE - eLabDoc",
-      "url": "https://navifyportal.roche.com/go/",
-      "snippet": "Jan 8, 2025 · Roche eLabDoc: the web service that provides Roche customers with 24-hour access to official and up-to-date …"
-    }
-  ]
+  "sources": []
 }

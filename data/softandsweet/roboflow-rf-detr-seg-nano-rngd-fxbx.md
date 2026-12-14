@@ -2,113 +2,96 @@
 
 ## Resumen
 
-El modelo `softandsweet/roboflow-rf-detr-seg-nano-rngd-fxbx` es una adaptación del detector-segmentador RF-DETR Seg Nano de Roboflow, empaquetado en formato FXBX para su ejecución sobre el compilador Furiosa Torch y el runtime TCC 2026.4.0 en hardware NPU de FuriosaAI (servidores identificados como "25" y "5" en la model card). No es un modelo lingüístico ni multimodal generativo: es un modelo de segmentación de instancias de imágenes, con entradas fijas de 312×312 píxeles en RGB y batch 1, que produce 100 propuestas de objetos con puntuaciones de clase, cajas delimitadoras y logits de máscara.
+Este repositorio contiene un paquete de despliegue para el modelo RF-DETR Seg Nano de Roboflow, adaptado por el usuario softandsweet para ejecutarse sobre aceleradores NPU de Furiosa mediante el formato `.fxbx` (Furiosa RNGD). No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de inferencia optimizado que permite ejecutar la tarea de segmentación de instancias del modelo original en hardware específico de Furiosa. El modelo base es un detector-segmentador de la familia RF-DETR, en su variante "nano", pensado para segmentación de instancias en imágenes.
 
-El autor, `softandsweet`, no entrena un modelo nuevo: parte del checkpoint `Roboflow/rf-detr-seg-nano` (commit `472badbc863609789ce1f69311244c670bdfd2b9`) y lo compila a un grafo ejecutable por el SDK FXBX, verificando la equivalencia numérica con la ejecución de referencia en CPU con tolerancias `atol=0.02` y `rtol=0.02`. La model card está redactada en coreano y describe tanto el procedimiento de instalación como las mediciones de latencia antes y después de aplicar un plan de ejecución fusionado.
+El paquete no incluye los pesos del modelo: en tiempo de carga, el runtime descarga el checkpoint original desde Hugging Face (verificando su SHA-256) y transforma los 524 tensores a BF16 para cargarlos en la NPU, sin generar un fichero convertido intermedio en disco. El modelo procesa una imagen RGB de 312×312 en batch 1 y devuelve hasta 100 candidatos de objeto con puntuaciones de clase (91 clases), cajas en formato cx, cy, w, h y logits de máscara de 78×78.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue específico para una plataforma NPU, con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados de calidad de segmentación (mAP, mask AP) y sin información sobre el dataset de entrenamiento original. Es útil para quien necesite ejecutar RF-DETR Seg Nano en hardware FuriosaAI, no como referencia general del modelo base.
+La relevancia de este artefacto es fundamentalmente de infraestructura: demuestra un flujo de despliegue de un modelo de visión sobre NPU con precisión mixta (BF16 con tres zonas sensibles en FP32) y con validación numérica frente a una referencia FP32 en CPU, con métricas de coincidencia de detección documentadas. Para desarrolladores que evalúan hardware de inferencia alternativo, es un caso concreto de portabilidad de un modelo de segmentación a un backend no CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base RF-DETR Seg Nano; familia DETR con cabecera de segmentación de instancias) |
+| Arquitectura | RF-DETR (detector-segmentador basado en transformer con deformable attention), variante nano |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija 312×312 RGB, batch 1) |
-| Tipos de cuantizacion | FP32 (según model card); no se documentan otras precisiones |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija 312×312 RGB) |
+| Tipos de cuantizacion | BF16 en NPU, con deformable attention, generación de queries del encoder y cálculo de puntos de referencia del decoder en FP32 |
 | Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | FXBX (artefacto compilado para Furiosa Torch/TCC); pesos originales del modelo base no especificados en la información disponible |
-| Tamaño del repositorio | 0,4 GB |
-| Entrada | imagen RGB 312×312, batch 1 |
-| Salidas | clases `[1,100,91]`, cajas `[1,100,4]`, logits de máscara `[1,100,78,78]` |
-| Runtime requerido | Furiosa Torch / TCC 2026.4.0, PyTorch 2.10.0+cpu, paquete `fxbx[weights]==0.9.1` |
+| Formato de pesos | `.fxbx` (plan de ejecución Furiosa) + `checkpoint/derived-tensors.safetensors`; pesos originales descargados en safetensors desde el repo base |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base RF-DETR Seg Nano más allá de su naturaleza de segmentador de instancias con salida tipo DETR: 100 consultas de objeto, cada una con distribución sobre 91 clases, caja de 4 coordenadas y máscara de 78×78 logits. No se documentan el número de capas, la dimensión del backbone, el mecanismo de atención ni la estrategia de matching de consultas. Tampoco se especifican los datos de entrenamiento originales, el número de tokens o imágenes, la composición del dataset ni si hubo etapas de ajuste fino supervisado adicionales.
+El modelo base es RF-DETR Seg Nano de Roboflow, un detector-segmentador de instancias construido sobre una arquitectura transformer con atención deformable. La entrada es un tensor `pixels` de forma `[1, 3, 312, 312]` en float32, y las salidas son puntuaciones de clase `[1, 100, 91]`, cajas `[1, 100, 4]` y logits de máscara `[1, 100, 78, 78]`. El número de consultas (queries) es 100 y el vocabulario de clases es de 91 categorías, coherente con el conjunto de clases de COCO.
 
-Lo que sí está documentado es el proceso de compilación y empaquetado realizado por el autor sobre el checkpoint de Roboflow. El artefacto principal es `rf-detr-seg.fxbx`, un grafo compilado que se ejecuta mediante el SDK FXBX. Adicionalmente se incluye `rf-detr-seg.fxbx.merged.zip`, un plan de ejecución con 458 grupos de pasos consecutivos precompilados como un único Runnable del SDK, lo que reduce el número de invocaciones de 22.968 a 596 (458 grupos más 138 pasos sueltos). La fusión se valida con comprobaciones de hash del plan, versión de Furiosa Torch, versión de TCC (se toleran diferencias de parche), hashes de miembros y consistencia de formas y flujo de datos; si alguna comprobación falla, el runtime vuelve a la ejecución paso a paso. Los grupos se compilaron con TCC 2026.4.0 salvo 46 de ellos, compilados con TCC 2026.4.1, listados en `manifest.json` bajo `compiled_with_tcc`. El autor verificó en NPU que ningún grupo sobrescribe tensores de entrada (0 casos); los que lo hacían se extrajeron como pasos sueltos y se recompilaron.
+Sobre el entrenamiento del modelo base no se aporta información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF o DPO): no disponible. La contribución del autor del paquete es de despliegue: FuryNo5 mapeó cada peso del plan de ejecución al nombre de tensor del checkpoint original, registrando rangos de filas para los 24 pesos que usan solo parte de un tensor (por ejemplo, q/k/v empaquetados). El runtime requiere fxbx 0.9.4 o superior, Furiosa Torch/TCC 2026.4.0 y PyTorch 2.10.0+cpu. La precisión mixta es una decisión técnica documentada: convertir todo a BF16 hace que la detección devuelva cero objetos, por lo que tres zonas se mantienen en FP32.
 
 ## Capacidades
 
-- Segmentación de instancias sobre imágenes RGB de 312×312 píxeles, con hasta 100 objetos candidatos por imagen.
-- Clasificación en 91 categorías por propuesta, con cajas delimitadoras y máscaras densas de 78×78.
-- Ejecución en hardware NPU de FuriosaAI mediante el runtime FXBX, con soporte de plan de ejecución fusionado para reducir la sobrecarga de lanzamiento desde el host.
-- Verificación numérica frente a la ejecución de referencia en CPU: error máximo de 0,00015 en puntuaciones de clase, 0,00005 en cajas y 0,0020 en logits de máscara sobre la entrada del repositorio.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
-- No soporta visión generativa ni descripción de imágenes: solo produce detecciones y máscaras.
-- No se documentan capacidades multilingües ni modos de pensamiento.
+- Segmentación de instancias: genera máscaras por objeto (logits de 78×78) además de cajas y clases.
+- Detección de objetos: hasta 100 candidatos por imagen con puntuaciones para 91 clases.
+- Procesamiento de imagen RGB a resolución fija 312×312 en batch 1.
+- Ejecución sobre NPU Furiosa RNGD con precisión mixta BF16/FP32.
+- Validación numérica integrada: el script `run.py` compara las salidas con una referencia FP32 en CPU por detección (no por celda de query).
+- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje: es un modelo puramente visual.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Despliegue de segmentación de instancias en infraestructura FuriosaAI: el artefacto FXBX permite ejecutar RF-DETR Seg Nano en NPU sin recompilar desde PyTorch, usando `python run.py` tras descargar el repositorio y extraer `weights.tar`. Adecuado cuando el hardware objetivo es un servidor con TCC 2026.4.0.
-- Inspección visual en línea de producción: con entradas fijas de 312×312 y batch 1, el modelo encaja en pipelines de cámara industrial que clasifican y segmentan objetos por fotograma; la latencia medida con plan fusionado es de 73 ms en el servidor 25 y 201 ms en el servidor 5 bajo carga de CPU.
-- Prototipado de segmentación en entornos con CPU limitada: la reducción de invocaciones de 22.968 a 596 disminuye la dependencia del host, lo que resulta útil cuando la CPU del nodo está saturada y el cuello de botella está en el lanzamiento de kernels.
-- Segmentación de objetos en imágenes aéreas o de satélite de baja resolución: la ventana de 312×312 y las 91 clases del modelo base son compatibles con conjuntos tipo COCO; útil para conteo y localización de instancias en ortofotos recortadas.
-- Automatización de anotación asistida: generar máscaras y cajas preliminares para revisión humana en flujos de etiquetado, siempre que se acepte la limitación de 100 objetos por imagen y la resolución fija de entrada.
-- Validación de portabilidad de modelos de visión a NPU: el repositorio sirve como referencia de cómo verificar equivalencia numérica (atol/rtol 0,02) entre la ejecución compilada y la de CPU, útil para equipos que portan otros detectores a Furiosa Torch.
+- Segmentación de instancias en pipelines de visión industrial: el modelo devuelve máscaras y cajas por objeto, adecuado para conteo y localización de piezas en imágenes de 312×312 en entornos con NPU Furiosa.
+- Despliegue en hardware no CUDA: sirve como referencia para equipos que necesitan ejecutar un detector-segmentador en aceleradores Furiosa RNGD sin reescribir el modelo, usando el plan de ejecución `.fxbx`.
+- Validación de portabilidad de modelos: el flujo de comparación por detección (IoU de caja ≥ 0.75, IoU de máscara ≥ 0.9, diferencia de puntuación ≤ 0.05) es reutilizable como plantilla de control de calidad al portar otros modelos de visión.
+- Prototipado de anotación automática: las máscaras generadas pueden usarse para preetiquetar imágenes antes de revisión humana, dado el pipeline `image-segmentation` y la licencia Apache-2.0.
+- Investigación en eficiencia de inferencia: el paquete documenta tiempos por petición (aproximadamente 21 ms frente a 72,98 ms de una versión anterior) y permite medir el impacto de la compilación de bloques en NPU.
+- Docencia y reproducción de experimentos: al no incluir pesos y descargarlos con verificación SHA-256, facilita reproducir exactamente el checkpoint base `Roboflow/rf-detr-seg-nano@472badbc`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de segmentación (mAP, mask AP, AP50) en la información disponible. Los únicos datos numéricos publicados son de latencia y de error numérico frente a la referencia en CPU.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, COCO mAP, etc.) en la información disponible. La documentación sí aporta métricas de validación numérica frente a la referencia FP32 en CPU, medidas el 2026-11-20 en un servidor RNGD con fxbx 0.9.4:
 
-| Medición | Antes de fusionar | Después de fusionar | Factor |
-|---|---|---|---|
-| Servidor 25, con otras compilaciones en CPU | 517 ms | 73 ms | 7,0× |
-| Servidor 5, CPU saturada | 3.293 ms | 201 ms | 16,4× |
+| Prueba | Detecciones emparejadas | IoU de caja mínimo | IoU de máscara (global / por máscara) | Diferencia de puntuación máxima |
+|---|---|---|---|---|
+| Entrada del repositorio | 7 de 7 | 0,935 | 0,997 / 0,974 | 0,009 |
+| Entrada con volteo horizontal | 7 de 7 | 0,831 | 0,999 / 0,987 | 0,010 |
 
-| Verificación numérica (CPU, atol 0,02 / rtol 0,02) | Error máximo |
-|---|---|
-| Puntuaciones de clase | 0,00015 |
-| Cajas | 0,00005 |
-| Logits de máscara | 0,0020 |
-
-| Verificación con imagen volteada horizontalmente | Valor |
-|---|---|
-| Diferencia máxima en logits de máscara (fusionado) | 0,039 |
-| Diferencia máxima en logits de máscara (sin fusionar) | 0,0084 |
-| Clases idénticas entre las 100 propuestas | 100 de 100 |
-| Píxeles de máscara con cambio dentro/fuera (sobre 608.400) | 0 |
+Además, se reporta que no hubo ningún caso de fallback a CPU del SDK y que el tiempo por petición pasó de 72,98 ms (versión anterior con FP32 completo y pesos empaquetados) a aproximadamente 21 ms con el bundle fusionado, en una sesión con otra compilación ejecutándose en el mismo servidor.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de FuriosaAI. La model card menciona ejecución verificada en los servidores identificados como "25" y "5", sin especificar el modelo de tarjeta.
-- Software: Furiosa Torch / TCC 2026.4.0 (46 grupos del plan fusionado requieren TCC 2026.4.1), PyTorch 2.10.0+cpu, paquete `fxbx[weights]==0.9.1`.
-- VRAM estimada: no disponible. El repositorio ocupa 0,4 GB, pero no se desglosa el tamaño de los pesos ni la memoria de trabajo del grafo compilado.
-- GPU consumer: no aplica; el artefacto está compilado para NPU y no se documenta ejecución en CUDA, ROCm ni Metal.
-- Opciones de despliegue: SDK FXBX con `python run.py`; el plan fusionado `rf-detr-seg.fxbx.merged.zip` solo se aprovecha con una versión de fxbX que lo soporte (referencia `smallstep-zzz/fxbX#10`, aún no publicada). Con la versión distribuida actual de fxbx, el archivo se ignora y se ejecuta el camino paso a paso.
-- Latencia: 73 ms (servidor 25) y 201 ms (servidor 5) con fusión; 517 ms y 3.293 ms sin fusión, en las condiciones descritas por el autor.
-- Throughput: no disponible; solo se publican mediciones de una imagen por ejecución (batch 1).
+- Hardware objetivo: NPU Furiosa RNGD (validado en un servidor RNGD de quinta generación). No se documenta ejecución en GPU.
+- Software: fxbx 0.9.4 o superior (`pip install --upgrade "fxbx[weights]"`), Furiosa Torch/TCC 2026.4.0, PyTorch 2.10.0+cpu, en el Python del SDK de Furiosa.
+- VRAM: no disponible; el modelo se ejecuta en NPU, no en GPU.
+- GPU de consumo: no aplica según la documentación; no se indica compatibilidad con RTX 4090, A100 ni H100.
+- Despliegue: comando `fxbx run Roboflow/rf-detr-seg-nano --sample -o result.safetensors`, o descarga manual del repositorio, extracción de `rf-detr-seg.fxbx.merged.zip` y ejecución de `run.py`.
+- Latencia: aproximadamente 21 ms por petición en el servidor de validación (condiciones de carga compartida). El bundle fusionado incluye 54 grupos compilados que cubren 13.025 de las 13.028 etapas de ejecución; los 3 restantes se ejecutan sueltos.
+- Almacenamiento: el repositorio ocupa 0,6 GB; los pesos originales se descargan aparte en la caché de Hugging Face.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A continuación se comparan únicamente los aspectos documentados.
+No se dispone de datos de rendimiento del modelo base ni de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A continuación se comparan únicamente características estructurales conocidas:
 
-| Modelo | Tipo | Entrada | Licencia | Formato | Notas |
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| softandsweet/roboflow-rf-detr-seg-nano-rngd-fxbx | Segmentación de instancias | 312×312 RGB, batch 1 | Apache-2.0 | FXBX (NPU FuriosaAI) | Artefacto de despliegue compilado; sin benchmarks de calidad publicados |
-| Roboflow/rf-detr-seg-nano | Segmentación de instancias | no disponible | no disponible en la información | no disponible | Modelo base del que deriva el anterior; checkpoint de referencia |
-| Alternativas de la misma categoría (p. ej. otros detectores-segmentadores DETR) | Segmentación de instancias | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| softandsweet/roboflow-rf-detr-seg-nano-rngd-fxbx | Paquete de despliegue NPU de RF-DETR Seg Nano | Imagen 312×312 | 100 detecciones + máscaras 78×78 | Apache-2.0 | Hugging Face (0 descargas) |
+| Roboflow/rf-detr-seg-nano | Modelo base de segmentación de instancias | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Otras variantes RF-DETR de Roboflow | Detección/segmentación | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de calidad de segmentación (mAP, mask AP) ni del modelo base ni de esta adaptación; no es posible evaluar su precisión frente a alternativas.
-- El artefacto está acoplado a una plataforma concreta: requiere Furiosa Torch/TCC 2026.4.0 y el SDK FXBX 0.9.1. No es portable a GPU convencional ni a otros runtimes sin recompilación.
-- El plan de ejecución fusionado solo funciona con una versión de fxbX que aún no está distribuida; con la versión pública actual se pierde la mejora de latencia de 7× a 16,4×.
-- La fusión introduce divergencia numérica mayor en entradas distintas de la de validación: con una imagen volteada horizontalmente, la diferencia máxima en logits de máscara sube a 0,039 frente a 0,0084 sin fusionar. Aunque no cambió ninguna clase ni ningún píxel dentro/fuera en esa prueba, es un indicio de sensibilidad que conviene verificar con el dominio real de despliegue.
-- Entrada rígida: 312×312 píxeles, batch 1 y RGB. No admite resolución variable ni lotes mayores sin recompilación.
-- Límite de 100 objetos por imagen; objetos adicionales no se detectan.
-- Solo 91 clases, heredadas del modelo base; no se documenta qué categorías son ni si cubren dominios especializados.
-- La model card está en coreano y no documenta sesgos, composición del dataset de entrenamiento ni evaluación por subgrupos; no es posible evaluar sesgos de clase, género o geográficos.
-- Riesgo de alucinación en el sentido de falsos positivos: no hay datos publicados sobre precisión/recall ni sobre calibración de las puntuaciones de clase.
-- Licencia Apache-2.0, que permite uso comercial, pero la licencia del modelo base debe verificarse de forma independiente; la información disponible no la detalla.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
-- El autor indica que el modelo se validó en los servidores "25" y "5"; no se documenta comportamiento en otras configuraciones de hardware.
+- El repositorio no contiene los pesos: requiere conexión a Hugging Face en tiempo de carga para descargar el checkpoint original y verificar su SHA-256.
+- Solo procesa batch 1 y resolución fija 312×312; no admite imágenes de otras dimensiones sin adaptación del plan de ejecución.
+- Dependencia estricta de versiones: fxbx 0.9.4+, Furiosa Torch/TCC 2026.4.0 y PyTorch 2.10.0+cpu. Si el hash del plan, las versiones o las formas de datos no coinciden, el runtime cae a ejecución etapa por etapa (más lenta).
+- La precisión BF16 reordena las 100 celdas de query, por lo que la comparación debe hacerse por detección emparejada y no celda a celda; esto complica la validación automática.
+- Riesgo de alucinación y sesgos: no documentados para el modelo base en la información disponible; al ser un detector, los errores se manifiestan como falsos positivos o máscaras imprecisas, no como texto inventado.
+- Sin soporte de lenguaje, tool calling ni agentes: no es adecuado para tareas conversacionales o multimodales de texto.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los componentes de software de Furiosa (fxbx, Furiosa Torch/TCC) que no se detallan aquí.
+- El rendimiento medido (aproximadamente 21 ms) se obtuvo con otra compilación en el mismo servidor; no debe tomarse como cifra de referencia en producción.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de mantenimiento continuado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/softandsweet/roboflow-rf-detr-seg-nano-rngd-fxbx
-- Modelo base: https://huggingface.co/Roboflow/rf-detr-seg-nano/tree/472badbc863609789ce1f69311244c670bdfd2b9
-- Issue de fxbX sobre soporte del plan fusionado: smallstep-zzz/fxbX#10 (referenciado en la model card, sin URL completa en la información disponible)
+- Repositorio del paquete: https://huggingface.co/softandsweet/roboflow-rf-detr-seg-nano-rngd-fxbx
+- Modelo base: https://huggingface.co/Roboflow/rf-detr-seg-nano
+- Checkpoint base concreto (commit 472badbc): https://huggingface.co/Robioflow/rf-detr-seg-nano/tree/472badbc863609789ce1f69311244c670bdfd2b9
+- Documentación de Furiosa (fxbx, Furiosa Torch/TCC): no disponible en la información proporcionada

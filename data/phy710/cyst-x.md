@@ -2,74 +2,78 @@
 
 ## Resumen
 
-Cyst-X es un framework de inteligencia artificial diseñado para la estratificación del riesgo de malignidad en neoplasias quísticas pancreáticas (IPMN), un precursor del cáncer de páncreas. Desarrollado por el NUBagciLab, integra segmentación automática del páncreas, extracción de características radiomics y clasificación profunda en un pipeline de extremo a extremo, con soporte para aprendizaje federado que permite entrenar modelos de forma colaborativa entre instituciones sin compartir datos de pacientes. El repositorio de Hugging Face aloja los pesos del modelo, con un tamaño de 168,4 GB y licencia MIT.
+Cyst-X es un modelo publicado en Hugging Face por el usuario phy710 bajo licencia MIT y con acceso restringido (gated), asociado al preprint arXiv 2507.22017. El repositorio ocupa 387,1 GB, lo que sitúa el modelo en la categoría de pesos de gran escala, aunque la model card no expone parámetros, arquitectura ni longitud de contexto en la información disponible. El pipeline no está declarado en el Hub, de modo que la tarea concreta (generación de texto, visión, multimodal u otra) no puede confirmarse a partir de los metadatos.
 
-La relevancia actual de Cyst-X radica en que es el primer conjunto de datos multicéntrico y a gran escala de resonancia magnética (RM) para quistes pancreáticos, cubriendo una carencia frente a los datasets basados en tomografía computarizada (TC). Su enfoque centrado en el páncreas, en lugar de la segmentación individual de quistes, permite una evaluación estandarizada y robusta en poblaciones diversas. El modelo ha demostrado un rendimiento superior a las guías clínicas convencionales en la detección de IPMN de alto riesgo, tanto en entornos centralizados como federados.
+La relevancia del modelo radica en su vinculación a una publicación científica y en su licencia permisiva (MIT), poco habitual en modelos de este tamaño, que suelen optar por licencias de comunidad con restricciones de uso comercial. Sin embargo, la ausencia de documentación técnica pública, la falta de descargas y el acceso gated limitan seriamente su evaluación práctica: cualquier despliegue en producción exigiría primero aceptar las condiciones del repositorio y revisar la model card completa.
+
+Esta ficha se ha redactado exclusivamente con los metadatos del Hub y el identificador del paper; los apartados técnicos que dependen de la model card se marcan como no disponibles en lugar de inferirse. Se recomienda tratar cualquier cifra no citada aquí como pendiente de verificación directa en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de segmentacion de pancreas, extraccion de radiomics y clasificacion profunda (detalles de red no disponibles) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision medica, no de lenguaje) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 168,4 GB, probablemente safetensors o binarios) |
+| Formato de pesos | no disponible (repo de 387,1 GB, formato no declarado) |
 
 ## Arquitectura y entrenamiento
 
-Cyst-X se compone de un pipeline modular que combina tres etapas principales: segmentacion automatica del pancreas mediante redes neuronales convolucionales, extraccion de caracteristicas radiomics (textura, forma, intensidad) y un clasificador profundo que integra estas caracteristicas para predecir el riesgo de malignidad. El entrenamiento se realiza sobre un dataset multicentrico de RM abdominal, con anotaciones de IPMN confirmadas histologicamente. El framework soporta aprendizaje federado, lo que permite entrenar el modelo de forma distribuida entre multiples centros hospitalarios sin centralizar los datos de pacientes, preservando la privacidad. No se han publicado detalles sobre el numero exacto de parametros, la arquitectura especifica de las redes neuronales o el volumen de datos de entrenamiento en la informacion disponible.
+No se ha publicado información sobre la arquitectura en los metadatos disponibles. El repositorio no declara pipeline ni familia de modelo, y la model card no está incluida en la información proporcionada, por lo que no es posible confirmar si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o un modelo multimodal. El tamaño del repositorio (387,1 GB) es coherente con pesos en precisión alta de un modelo grande, pero ese dato por sí solo no permite estimar el número de parámetros sin conocer el formato y la precisión de almacenamiento.
+
+Tampoco hay datos sobre volumen de tokens de entrenamiento, composición del dataset, fases de alineación (RLHF, DPO) ni innovaciones técnicas como decodificación especulativa o atención lineal. El único vínculo documental es el preprint arXiv 2507.22017, referenciado en los tags del repositorio, que constituye la fuente que debería consultarse para obtener estos detalles.
 
 ## Capacidades
 
-- Segmentacion automatica del pancreas en imagenes de resonancia magnetica.
-- Extraccion de caracteristicas radiomics cuantitativas (forma, textura, intensidad).
-- Clasificacion de riesgo de malignidad en neoplasias quisticas pancreaticas (IPMN).
-- Soporte para entrenamiento en entornos centralizados y federados.
-- Integracion de multiples modalidades de RM (secuencias T1, T2, etc.) para una evaluacion estandarizada.
-- Capacidad de generar mapas de atencion o regiones de interes para interpretabilidad (no confirmado en la informacion disponible).
+- Generación de texto: no confirmada en la información disponible.
+- Razonamiento y matemáticas: no confirmado.
+- Generación de código: no confirmada.
+- Visión: no confirmada.
+- Tool calling / function calling: no confirmado.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no confirmadas; el campo de idiomas no está declarado.
+- Modo de razonamiento explícito (etiquetas think): no confirmado.
 
 ## Casos de uso
 
-- Cribado de pacientes con quistes pancreaticos incidentales: el modelo puede clasificar automaticamente el riesgo de malignidad a partir de RM abdominales rutinarias, ayudando a priorizar casos que requieren seguimiento o intervencion.
-- Apoyo al diagnostico en unidades de hepatologia y cirugia pancreatica: los radiologos pueden utilizar las predicciones de Cyst-X como segunda opinion para decidir entre vigilancia activa o reseccion quirurgica.
-- Entrenamiento federado entre hospitales: instituciones con datos de pacientes sensibles pueden colaborar para mejorar el modelo sin compartir informacion clinica, cumpliendo con normativas de privacidad como el RGPD.
-- Investigacion clinica en biomarcadores de imagen: el pipeline de radiomics permite extraer caracteristicas cuantitativas reproducibles que pueden correlacionarse con resultados histopatologicos en estudios retrospectivos.
-- Evaluacion de guias clinicas: el modelo puede compararse con criterios establecidos (como las guias de Fukuoka) para identificar discrepancias y potenciales mejoras en la practica clinica.
-- Desarrollo de herramientas de triaje en sistemas de salud: integrado en flujos de trabajo de radiologia, puede reducir la carga de trabajo al filtrar casos de bajo riesgo y alertar sobre los de alto riesgo.
+- Evaluación de investigación reproducible: dado que el modelo está asociado al preprint arXiv 2507.22017, el caso de uso inmediato es la reproducción de los experimentos de dicho trabajo, aceptando el acceso gated y comparando los resultados publicados con la inferencia local.
+- Revisión de artefactos científicos: el repositorio de 387,1 GB permite inspeccionar los pesos y la configuración para verificar afirmaciones del paper, siempre que la model card documente el formato y los scripts de carga.
+- Fine-tuning supervisado sobre dominio propio: la licencia MIT facilita adaptar los pesos a tareas internas sin las restricciones de uso comercial típicas de otras licencias, aunque antes debe confirmarse la arquitectura y el formato.
+- Integración en pipelines de investigación académica: al no haber pipeline declarado, su uso quedaría limitado a entornos de laboratorio con control total sobre el código de inferencia.
+- Distribución en productos comerciales derivados: la licencia MIT lo permite en principio, pero la ausencia de documentación sobre sesgos y limitaciones hace obligatoria una evaluación propia antes de exponerlo a usuarios finales.
+- Benchmarking comparativo interno: puede emplearse como línea base en estudios de escalado, siempre que se documenten con precisión las condiciones de inferencia, hoy desconocidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (como AUC, sensibilidad, especificidad) en la informacion disponible. El articulo de arXiv menciona que el sistema supera a las guias clinicas en la deteccion de IPMN de alto riesgo, pero no se proporcionan cifras concretas en el material consultado. Se recomienda consultar el paper original para obtener metricas detalladas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio de pesos tiene un tamano de 168,4 GB, lo que sugiere un modelo de gran escala que requiere hardware de alto rendimiento.
-- No se dispone de informacion sobre VRAM estimada para inferencia ni sobre GPUs especificas recomendadas.
-- Dado el volumen de pesos, es probable que se necesiten GPUs de datacenter (A100, H100) o multiples GPUs para cargar el modelo completo en memoria.
-- Para despliegue en entornos clinicos, se podria considerar la cuantizacion o la extraccion de submodelos, aunque no se han publicado opciones oficiales.
-- No se han documentado opciones de despliegue con frameworks como vLLM u Ollama, ya que no es un modelo de lenguaje.
+- VRAM estimada para inferencia: no disponible; depende del número de parámetros y de la precisión, datos no declarados.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no determinable con los datos actuales; un repositorio de 387,1 GB sugiere que la inferencia en GPU de consumo requeriría cuantización agresiva y, previsiblemente, descarga en streaming o técnicas de offloading.
+- Opciones de despliegue: no disponibles; no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en el ambito de la estratificacion de riesgo de IPMN mediante RM. Existen sistemas basados en TC, pero Cyst-X se posiciona como el primer benchmark multicentrico de RM. No se puede establecer una comparativa cuantitativa con alternativas sin datos publicados.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, tamaño o tarea, ya que la arquitectura y el pipeline de Cyst-X no están declarados.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado especificamente para IPMN y puede no generalizar a otros tipos de neoplasias quisticas pancreaticas.
-- Al ser un modelo de vision medica, su uso en produccion requiere validacion clinica exhaustiva y aprobacion regulatoria (FDA, EMA) antes de su aplicacion en pacientes.
-- Los datos de entrenamiento provienen de multiples centros, pero pueden existir sesgos demograficos o de protocolo de adquisicion de RM que afecten a poblaciones no representadas.
-- El riesgo de alucinacion no aplica en el sentido de los modelos de lenguaje, pero si existe la posibilidad de errores de segmentacion o clasificacion que deben ser revisados por un especialista.
-- La licencia MIT permite uso comercial, pero el modelo no incluye garantias de exactitud ni responsabilidad por uso clinico.
-- El repositorio de Hugging Face no proporciona documentacion sobre el formato de pesos ni instrucciones de carga, lo que puede dificultar su integracion en pipelines existentes.
+- Documentación insuficiente: no hay model card accesible en la información proporcionada, lo que impide verificar arquitectura, contexto, idiomas y formato de pesos.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar los 387,1 GB.
+- Ausencia de adopción: cero descargas y un único "like" en el momento de la consulta, sin evidencia de uso comunitario ni validación externa.
+- Riesgo de alucinación y sesgos: no evaluable sin datos de entrenamiento ni evaluaciones publicadas.
+- Licencia MIT: permisiva para uso comercial, pero no exime de cumplir las condiciones adicionales del acceso gated ni de las obligaciones de atribución.
+- Fecha de creación reciente (2026-08-26) y actualización posterior (2026-11-01): el modelo puede estar en evolución y los pesos cambiar sin aviso.
+- Idiomas no declarados: no debe asumirse soporte multilingüe en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/phy710/Cyst-X
-- GitHub (repositorio oficial): https://github.com/NUBagciLab/Cyst-X/
-- Articulo arXiv (v1): https://arxiv.org/html/2507.22017v1
-- Articulo arXiv (v2, PDF): https://arxiv.org/pdf/2507.22017v2
-- Resumen en Emergent Mind: https://www.emergentmind.com/topics/cyst-x
+- Repositorio en Hugging Face: https://huggingface.co/phy710/Cyst-X
+- Preprint asociado (referenciado en los tags): https://arxiv.org/abs/2507.22017

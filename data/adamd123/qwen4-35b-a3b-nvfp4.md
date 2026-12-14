@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es un checkpoint cuantizado en precisión mixta del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario Adamd123 y generado con NVIDIA Model Optimizer. Se trata de una conversión post-entrenamiento que reduce el peso del modelo original combinando capas en NVFP4 (4 bits en formato de coma flotante de NVIDIA) y MXFP8/FP8, manteniendo la arquitectura Mixture-of-Experts (MoE) del modelo base con 39.858.509.680 parámetros totales almacenados en safetensors.
+Qwen4-35B-A3B-NVFP4 es un checkpoint cuantizado en precisión mixta del modelo Qwen/Qwen4-35B-A3B, generado con NVIDIA Model Optimizer. El repositorio analizado (Adamd123/Qwen4-35B-A3B-NVFP4) es un espejo sin modificaciones del original publicado por local-inference-lab, con idéntico nombre, tamaño y SHA-256 en cada archivo. El modelo base pertenece a la familia Qwen4 de Alibaba, con nomenclatura A3B que indica una arquitectura de mezcla de expertos con aproximadamente 3 mil millones de parámetros activos por token sobre un total de 35 mil millones.
 
-El modelo base Qwen4-35B-A3B es un modelo multimodal de tipo image-text-to-text con arquitectura MoE, del que este checkpoint hereda la licencia Apache-2.0. La relevancia de esta versión radica en que reduce el tamaño del checkpoint a 42,5 GiB (23,4 GiB de pesos en GPU más 19,1 GiB de tabla n-gram PLE en FP8), lo que facilita el despliegue en hardware con memoria limitada frente al modelo en precisión completa.
+El checkpoint está pensado para servir el modelo base con vLLM en configuraciones de una sola GPU o tensor-parallel reducido, reduciendo el peso de los pesos principales a NVFP4 y manteniendo una tabla n-gram PLE en FP8. El repositorio ocupa 45,7 GB y el checkpoint declara 42,5 GiB en total: 23,4 GiB de pesos en GPU más 19,1 GiB de tabla n-gram PLE en FP8.
 
-La ficha se elabora a partir de la información disponible en la model card y en los metadatos de Hugging Face; los datos no publicados se indican explícitamente como no disponibles.
+La relevancia de esta ficha radica en que documenta una receta concreta de cuantización post-entrenamiento (Model Optimizer con NVFP4 y MXFP8) sobre un modelo multimodal image-text-to-text, con instrucciones de despliegue verificables en vLLM y soporte de decodificación especulativa mediante MTP.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal image-text-to-text; etiqueta de arquitectura qwen4_moe |
-| Parámetros totales | 39.858.509.680 |
-| Parámetros activos | no disponible (el nombre del modelo sugiere ~3B activos, no confirmado en la información) |
-| Longitud de contexto | no disponible (la configuración de despliegue usa `--max-model-len auto`) |
-| Tipos de cuantización | NVFP4, MXFP8, FP8 (precisión mixta post-entrenamiento con NVIDIA Model Optimizer); tabla PLE n-gram en FP8 |
+| Arquitectura | Mezcla de expertos (MoE) de tipo qwen4_moe, transformer multimodal image-text-to-text |
+| Parametros totales | 35B (segun nomenclatura del modelo base; recuento no verificado) |
+| Parametros activos | 3B (segun nomenclatura A3B; recuento no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4, MXFP8, FP8 (mixed-precision via NVIDIA Model Optimizer); pesos principales en NVFP4 y tabla PLE n-gram en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería Model Optimizer) |
+| Formato de pesos | safetensors (repo de 45,7 GB; checkpoint declarado de 42,5 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts orientado a tareas image-text-to-text. La cuantización se realizó post-entrenamiento mediante NVIDIA Model Optimizer, aplicando precisión mixta: capas en NVFP4 (formato de 4 bits con escala de bloque de NVIDIA) combinadas con capas en MXFP8 y FP8. El checkpoint incluye además una tabla n-gram PLE (probablemente asociada a decodificación especulativa o a un mecanismo de predicción de tokens) almacenada en FP8, que ocupa 19,1 GiB del total de 42,5 GiB.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidades multimodales (pipeline image-text-to-text) y una tabla n-gram PLE (probablemente un mecanismo de predicción de siguiente token asistida por n-gramas) que en este checkpoint se conserva en FP8 y ocupa 19,1 GiB. El checkpoint cuantizado aplica una receta de precisión mixta de NVIDIA Model Optimizer: pesos principales en NVFP4 (formato de 4 bits con escala por bloque) y componentes auxiliares en MXFP8/FP8. El resultado es un artefacto de 23,4 GiB de pesos en GPU más la tabla PLE separada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. La configuración de servicio recomendada en la model card activa decodificación especulativa con el método MTP (multi-token prediction) y 3 tokens especulativos, caché KV en FP8 y parser de razonamiento qwen4, lo que indica que el modelo base incorpora modo de razonamiento y capacidades de tool calling.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base. La model card del checkpoint cuantizado no documenta el proceso de calibración de Model Optimizer (tamaño del conjunto de calibración, algoritmo de escalado). El despliegue recomendado en vLLM activa decodificación especulativa con MTP (multi-token prediction) y 3 tokens especulativos, además de caché KV en FP8 y prefix caching.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
-- Procesamiento de imágenes junto con texto de entrada.
-- Modo de razonamiento explícito, con parser dedicado (`--reasoning-parser qwen4`).
-- Tool calling y function calling, con parser específico (`--tool-call-parser qwen4`) y auto-selección de herramientas.
-- Decodificación especulativa mediante multi-token prediction (MTP).
-- Soporte de prefix caching para conversaciones multi-turno.
+- Generación de texto y razonamiento multimodal: el pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto.
+- Procesamiento de imágenes junto con prompts de texto para tareas de descripción, extracción de información y respuesta visual a preguntas.
+- Tool calling / function calling: el comando de vLLM documentado incluye `--enable-auto-tool-choice` y `--tool-call-parser qwen4`.
+- Razonamiento multi-paso con parser de razonamiento dedicado (`--reasoning-parser qwen4`), lo que implica etiquetas think en la salida del modelo base.
+- Decodificación especulativa MTP soportada en el servidor vLLM configurado.
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia multimodal en atención al cliente: el modelo puede procesar capturas de pantalla, documentos escaneados o imágenes de producto junto con texto, lo que permite resolver consultas que requieren interpretar contenido visual además del mensaje del usuario.
-- Análisis de documentos con imágenes: extracción y razonamiento sobre diagramas, tablas o gráficos en informes técnicos, aprovechando el pipeline image-text-to-text y el modo de razonamiento.
-- Agentes automatizados con tool calling: integración en flujos de trabajo donde el modelo decide qué función invocar (APIs, bases de datos, calculadoras) gracias al soporte de function calling y al parser qwen4.
-- Despliegue en infraestructura con memoria limitada: la cuantización NVFP4/FP8 reduce el checkpoint a 23,4 GiB de pesos en GPU, lo que permite servir el modelo en GPUs de 24-48 GB donde la versión completa no cabría.
-- Generación de código asistida con contexto visual: el modelo puede interpretar capturas de errores o fragmentos de interfaz y generar código o explicaciones, combinando razonamiento y multimodalidad.
-- Servicio de inferencia de alto rendimiento con vLLM: la configuración recomendada (caché KV en FP8, decodificación especulativa MTP, prefix caching) está pensada para despliegues con requisitos de latencia y throughput ajustados.
-- Investigación en cuantización: el checkpoint sirve como referencia para evaluar el impacto de NVFP4 y MXFP8 en la calidad de un modelo MoE multimodal frente al modelo base.
+- Servicio de inferencia multimodal en una sola GPU: el checkpoint de 23,4 GiB de pesos en GPU permite desplegar un modelo image-text-to-text con vLLM y `--tensor-parallel-size 1`, adecuado para entornos con una GPU de gran capacidad.
+- Asistentes con soporte de herramientas: la configuración documentada activa tool calling y parser de razonamiento qwen4, lo que permite construir agentes que alternan llamadas a funciones con cadenas de razonamiento.
+- Procesamiento de documentos con imágenes: al aceptar entradas image-text-to-text, puede emplearse para extraer información estructurada de capturas, formularios o diagramas junto a instrucciones textuales.
+- Reducción de coste de serving mediante cuantización: el uso de NVFP4 en los pesos principales y FP8 en la caché KV reduce el footprint frente al modelo en BF16, lo que abarata el despliegue en clústeres con GPUs de memoria limitada.
+- Aceleración con decodificación especulativa: la configuración MTP con 3 tokens especulativos está pensada para aumentar el throughput en cargas de generación larga, útil en pipelines de resumen o generación de código.
+- Evaluación comparativa de recetas de cuantización: al ser un espejo verificable del checkpoint de local-inference-lab, sirve como referencia reproducible para medir el impacto de NVFP4/MXFP8 frente al modelo base en tareas multimodales.
+- Despliegue con prefix caching en cargas con prompts repetidos: la opción `--enable-prefix-caching` resulta adecuada para aplicaciones con instrucciones de sistema largas y reutilizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en GPU: 23,4 GiB según la model card; el checkpoint completo ocupa 42,5 GiB (incluye 19,1 GiB de tabla PLE en FP8).
-- VRAM estimada para inferencia: al menos 24 GB para los pesos, más memoria para caché KV en FP8 y contexto; un despliegue realista requiere GPUs de 40-80 GB.
-- GPU recomendadas: A100 (40/80 GB), H100 (80 GB), L40S (48 GB); el despliegue de referencia usa `--tensor-parallel-size 1`.
-- GPU de consumo: no se confirma que quepa en RTX 4090 (24 GB) con contexto útil, dado que los pesos solos ocupan 23,4 GiB; sería necesario evaluar variantes de cuantización adicionales.
-- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4` con `--quantization modelopt_mixed` y `--trust-remote-code`); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la configuración recomendada activa decodificación especulativa MTP con 3 tokens para mejorar el throughput.
+- VRAM estimada para inferencia: el checkpoint declara 23,4 GiB de pesos en GPU más 19,1 GiB de tabla PLE en FP8; el total del repo es de 45,7 GB y el checkpoint declarado de 42,5 GiB. El cálculo exacto de VRAM debe añadir la caché KV en FP8 y el overhead del runtime de vLLM.
+- GPU recomendadas: no se especifican en la model card. Por el tamaño de pesos en GPU (23,4 GiB) más caché KV y overhead, se requiere una GPU con al menos 32-48 GB de memoria; una H100 de 80 GB o una A100 de 80 GB son opciones razonables, aunque el dato no está confirmado por el autor.
+- GPU de consumo: no se confirma compatibilidad con RTX 4090 (24 GB), ya que los pesos en GPU solos superan esa cifra sin contar caché KV ni la tabla PLE.
+- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4`, cuantización `modelopt_mixed`, `--trust-remote-code`, `--kv-cache-dtype fp8`, `--attention-config.indexer_kv_dtype fp8` y decodificación especulativa MTP. No se documentan opciones para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 (este) | 39,86B totales | no disponible | NVFP4/MXFP8/FP8 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 39,86B totales | no disponible | precisión original | Apache-2.0 | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-NVFP4 (este) | 35B totales / 3B activos (no verificado) | no disponible | NVFP4 + FP8 (Model Optimizer) | Apache-2.0 | Hugging Face (espejo de local-inference-lab) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (no verificado) | no disponible | BF16 (presumible, no confirmado) | Apache-2.0 | Hugging Face |
+| local-inference-lab/Qwen4-35B-A3B-NVFP4 (original) | 35B totales / 3B activos (no verificado) | no disponible | NVFP4 + FP8 | Apache-2.0 | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4/MXFP8 puede degradar la calidad frente al modelo base; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- Riesgo de alucinación inherente a los modelos generativos; el modo de razonamiento no lo elimina.
-- No se especifican los idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado en castellano.
-- No se dispone de la longitud de contexto del modelo base, lo que dificulta planificar despliegues con ventanas largas.
-- El checkpoint requiere `--trust-remote-code` y una imagen de vLLM específica (`vllm/vllm-openai:qwen4`), lo que limita la portabilidad a otros motores de inferencia.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de validación por parte de la comunidad.
-- El despliegue con `--privileged` en Docker, como indica la model card, amplía los privilegios del contenedor y debe revisarse en entornos de producción.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar los términos del repositorio original.
+- Este repositorio es un espejo no modificado del checkpoint de local-inference-lab; cualquier corrección o actualización debe consultarse en el repositorio original.
+- La cuantización NVFP4/MXFP8 puede degradar la calidad frente al modelo base en tareas sensibles a precisión numérica; no se documentan evaluaciones de degradación en la model card.
+- El recuento de parámetros (35B totales, 3B activos) procede de la nomenclatura del modelo y no está verificado; no debe usarse para inferir VRAM ni tamaño de pesos.
+- La longitud de contexto no está especificada; la configuración de vLLM usa `--max-model-len auto`, lo que delega el valor al modelo base.
+- Los idiomas soportados no están documentados.
+- Riesgo de alucinación inherente a modelos generativos; no se aportan tasas de error ni evaluaciones de fidelidad.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base Qwen4-35B-A3B y los términos de NVIDIA Model Optimizer.
+- El despliegue requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar los archivos antes de producción.
+- La configuración documentada depende de una imagen concreta de vLLM (`vllm/vllm-openai:qwen4`) y de flags específicos como `--disable-flashinfer-autotune`; cambios de versión pueden romper la receta.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/Adamd123/Qwen4-35B-A3B-NVFP4
+- Repositorio espejo: https://huggingface.co/Adamd123/Qwen4-35B-A3B-NVFP4
+- Repositorio original: https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- README del tokenizer del checkpoint: https://huggingface.co/Adamd123/Qwen4-35B-A3B-NVFP4/blob/main/README-tokenizer.md

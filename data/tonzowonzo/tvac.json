@@ -1,0 +1,115 @@
+{
+  "schema": 2,
+  "id": "tonzowonzo/TVAC",
+  "slug": "tonzowonzo-tvac",
+  "author": "tonzowonzo",
+  "url": "https://huggingface.co/tonzowonzo/TVAC",
+  "created_at": "2026-12-13T20:19:30.000Z",
+  "updated_at": "2026-12-13T20:21:19.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "video-classification",
+  "library": "tvac",
+  "languages": [],
+  "tags": [
+    "tvac",
+    "onnx",
+    "safetensors",
+    "thermal-imaging",
+    "wildlife-classification",
+    "conservation",
+    "predator-free-2050",
+    "v-jepa",
+    "convnext",
+    "raspberry-pi",
+    "cacophony-project",
+    "video-classification",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 717808180,
+  "storage_human": "718 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "18-class Macro F1 (per-track, τ=1.0)",
+      "value": 78
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "18-class Macro F1 (+ clip_pool)",
+      "value": 80
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "Overall Accuracy (+ clip_pool)",
+      "value": 93.3
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "PF2050 Predators Macro F1 (+ clip_pool)",
+      "value": 90.8
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "18-class Macro F1 (per-track, τ=1.0)",
+      "value": 76.2
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "18-class Macro F1 (+ clip_pool)",
+      "value": 77.9
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "Overall Accuracy (+ clip_pool)",
+      "value": 92.6
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "18-class Macro F1 (per-track, τ=1.0)",
+      "value": 74.3
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "18-class Macro F1 (+ clip_pool)",
+      "value": 76.7
+    },
+    {
+      "task": "18-class NZ Thermal Wildlife Track Classification",
+      "dataset": "Cacophony 2026 Official Test (38,308 tracks, 140 unseen cameras)",
+      "metric": "Overall Accuracy (+ clip_pool)",
+      "value": 91.7
+    }
+  ],
+  "sources": []
+}

@@ -2,112 +2,112 @@
 
 ## Resumen
 
-indic-zeroshot-base es un clasificador de texto zero-shot para lenguas de la India, hinglish e ingles, desarrollado por el usuario altslate. Se construye sobre jhu-clsp/mmBERT-base y se publica como un modelo NLI (inferencia de lenguaje natural) compatible con el pipeline `zero-shot-classification` de Hugging Face: se le pasa un texto y una lista de etiquetas candidatas en ingles, y devuelve una puntuacion de pertenencia para cada una sin necesidad de reentrenar. Cuenta con 307.531.778 parametros y un repositorio de 0,6 GB.
+indic-zeroshot-base es un clasificador de texto zero-shot para lenguas de la India, hinglish e ingles, desarrollado por altslate. Se trata de un modelo NLI (inferencia de lenguaje natural) de 308 millones de parametros construido sobre jhu-clsp/mmBERT-base, que se integra sin modificaciones en el pipeline `zero-shot-classification` de Hugging Face. El modelo permite clasificar texto en etiquetas arbitrarias escritas en ingles sin necesidad de fine-tuning: se le pasa un texto (en hindi, tamil, telugu, bengali, etc.) y una lista de etiquetas candidatas, y devuelve una puntuacion de entailment para cada una.
 
-El modelo aborda un problema concreto: la mayoria de los clasificadores zero-shot multilingues disponibles rinden de forma irregular en lenguas indias y practicamente no cubren el hinglish escrito en alfabeto latino, habitual en la atencion al cliente telefonica en la India. Segun la model card, supera en su rango de tamano a alternativas como mDeBERTa-v3-base-xnli y xlm-roberta-large-xnli en la media de sus pruebas (0,732 frente a 0,610 y 0,607), y es especialmente fuerte en emocion del interlocutor (0,879) y en hinglish (0,900).
+El modelo resuelve un problema concreto: la clasificacion de mensajes de atencion al cliente y lineas de llamada en lenguas indias, donde los modelos multilingues genericos rinden de forma irregular. Esta entrenado con destilacion a partir de indic-zeroshot-large (568M, licencia MIT) y se distribuye bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones.
 
-Su relevancia actual radica en la combinacion de licencia Apache-2.0 para uso comercial, un tamano contenido (308M) que permite despliegue en hardware modesto y una cobertura de 13 idiomas (12 lenguas indias mas ingles). No obstante, la model card reconoce que alternativas mas grandes como bge-m3-zeroshot-v2.0 (568M) obtienen mejores resultados globales, sobre todo en intencion y en temas de SIB-200.
+Es relevante ahora porque la propia model card advierte de que Horizon-Labs/multilingual-zeroshot-base, del mismo tamano y modelo base, obtiene mejores resultados globales (0.775 frente a 0.752). Este modelo solo es superior en lineas de llamada en gujarati, kannada, malayo y telugu, y en deteccion de emocion del interlocutor (0.886). La version 2 (11 de diciembre) mejoro la puntuacion principal de 0.732 a 0.752 mediante destilacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), base jhu-clsp/mmBERT-base |
-| Parametros totales | 307.531.778 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder (ModernBERT, base mmBERT-base) |
+| Parametros totales | 307.531.778 (308M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | hi, bn, ta, te, kn, ml, mr, gu, pa, or, as, ur, en (mas hinglish en alfabeto latino) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | fp32, fp16 (ONNX); int8 no publicado |
+| Idiomas soportados | hi, bn, ta, te, kn, ml, mr, gu, pa, or, as, ur, en (12 lenguas indias + ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (fp32 y fp16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT, inicializado desde jhu-clsp/mmBERT-base y afinado como modelo NLI para clasificacion zero-shot. La cabeza de clasificacion sigue el esquema de dos etiquetas habitual en los modelos zeroshot-v2.0 de MoritzLaurer: indice 0 corresponde a `entailment` e indice 1 a `not_entailment`. El pipeline de Hugging Face transforma cada par (texto, etiqueta candidata) en una hipotesis mediante una plantilla en ingles y puntua la probabilidad de implicacion.
+El modelo es un encoder transformer de tipo ModernBERT, construido sobre jhu-clsp/mmBERT-base, con 308M de parametros. Se formula como un modelo NLI: recibe un par (premisa, hipotesis) donde la hipotesis se genera a partir de la etiqueta candidata mediante una plantilla en ingles (por ejemplo, "The caller is calling about {}."), y produce dos logits: indice 0 = entailment, indice 1 = not_entailment. El pipeline `zero-shot-classification` de Hugging Face lo consume directamente sin adaptaciones.
 
-El entrenamiento combina texto abierto de la web (con licencia ODC-By) y mensajes sinteticos etiquetados por un modelo con licencia MIT. Segun la model card, no se utilizaron datos de test ni para el entrenamiento ni para la seleccion del checkpoint; esta se hizo sobre splits de desarrollo separados. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizo sobre texto abierto de la web (licencia ODC-By) y mensajes sinteticos, etiquetados por modelos con licencia MIT. La version 2 (11 de diciembre) se entreno con destilacion desde indic-zeroshot-large (568M, MIT), lo que elevo la puntuacion principal de test de 0.732 a 0.752 y la de intencion de 0.776 a 0.809. La model card afirma que no se uso dato de test ni para entrenar ni para seleccionar el checkpoint. La version 1 permanece accesible en la revision `6db9927`.
+
+Una innovacion destacable es la correccion de un fallo de configuracion: antes del 11 de diciembre, el config carecia de `global_rope_theta` y `local_rope_theta`, por lo que transformers 4.x usaba un ajuste rotatorio incorrecto que alteraba aproximadamente el 17% de las predicciones. Tambien se corrigieron los ficheros de tokenizer para que carguen en 4.x, y se reexportaron los ONNX que estaban afectados por el mismo problema (cambiaban cerca del 9% de las etiquetas).
 
 ## Capacidades
 
-- Clasificacion zero-shot de texto con etiquetas candidatas arbitrarias definidas en el momento de la inferencia.
-- Clasificacion de temas sobre textos en 12 lenguas indias y en ingles (evaluado con SIB-200).
-- Deteccion de emocion del interlocutor en conversaciones de atencion al cliente (enfado, calma, confusion, alegria).
-- Clasificacion de intencion y de tipo de llamada en contextos de soporte telefonico.
-- Procesamiento de hinglish escrito en alfabeto latino, con rendimiento destacado (0,900 en las pruebas de llamadas).
-- Analisis de sentimiento multilingue.
-- Funciona con el pipeline `zero-shot-classification` de transformers sin modificaciones, con plantillas de hipotesis personalizables.
-- No dispone de tool calling, capacidades de agente, vision ni audio: es exclusivamente un clasificador de texto.
+- Clasificacion de texto zero-shot con etiquetas arbitrarias en ingles, sin fine-tuning.
+- Deteccion de intencion en mensajes de atencion al cliente (reembolso, nueva conexion, restablecimiento de contrasena, etc.).
+- Analisis de sentimiento y emocion del interlocutor (enfado, felicidad, confusion, calma).
+- Clasificacion tematica (deportes, politica, salud, viajes) en lenguas indias.
+- Procesamiento de hinglish (mezcla hindi-ingles) en lineas de llamada.
+- Soporte de 12 lenguas indias mas ingles: hindi, bengali, tamil, telugu, kannada, malayo, marati, gujarati, punyabi, oriya, asames y urdu.
+- Integracion directa con el pipeline `zero-shot-classification` de transformers 4.57 y 5.x con las mismas salidas.
+- Exportacion ONNX para onnxruntime y transformers.js (ejecucion en navegador).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Triaje de llamadas de atencion al cliente: el modelo clasifica cada transcripcion o linea de llamada en categorias como "refund delay", "new connection" o "password reset" sin reentrenar, lo que permite enrutar tickets a la cola adecuada en 9 lenguas indias y en hinglish.
-- Deteccion de emocion en tiempo real: con la plantilla "The caller sounds {}.", permite marcar conversaciones con clientes enfadados (0,879 de precision media en lenguas indias) para escalarlas a un agente humano.
-- Moderacion y clasificacion de contenido en foros y redes: etiquetado de publicaciones en hindi, tamil, bengali o urdu por tema (deportes, politica, salud, viajes) usando SIB-200 como referencia de rendimiento.
-- Analisis de encuestas y feedback abierto: agrupacion de respuestas de clientes en categorias de sentimiento y tema sin disponer de un conjunto etiquetado previo para cada lengua.
-- Clasificacion de intencion en chatbots: el modelo puntua la intencion del usuario antes de derivar a un flujo conversacional, con especial utilidad en despliegues donde no hay datos etiquetados por idioma.
-- Enrutamiento de correos y mensajes de soporte: clasificacion de mensajes entrantes en categorias operativas definidas por el negocio, aprovechando que las etiquetas se escriben en ingles aunque el texto este en una lengua india.
-- Investigacion en linguistica computacional: evaluacion rapida de tecnicas de clasificacion zero-shot en lenguas de bajos recursos, dado que el modelo es pequeno (308M) y de licencia permisiva.
+- Enrutamiento de tickets de atencion al cliente: clasificar mensajes entrantes en categorias como "refund delay", "new connection" o "password reset" usando etiquetas en ingles sobre texto en hindi o tamil. La ventana de contexto no esta documentada, pero el modelo esta disenado para lineas de llamada y mensajes cortos.
+- Deteccion de emocion en centros de llamadas: puntuar cada transcripcion con etiquetas como "angry", "happy", "confused" o "calm" para priorizar casos con clientes enfadados. La model card reporta 0.886 en emocion del interlocutor, superior a bge-m3-zeroshot-v2.0 (0.729).
+- Clasificacion tematica de noticias y contenido en lenguas indias: etiquetar articulos en tamil, telugu o bengali con temas como "sports", "politics", "health" o "travel" sin entrenar un clasificador por idioma.
+- Moderacion de contenido en comunidades multilingues: identificar mensajes que encajan en categorias de riesgo definidas en ingles, aplicando el mismo modelo a 12 lenguas indias.
+- Analisis de encuestas y feedback abierto: agrupar respuestas de usuarios en hindi, marati o gujarati en categorias predefinidas para informes de producto.
+- Procesamiento en el navegador o en el borde: gracias a los ONNX fp16 (616 MB) y a transformers.js, se puede ejecutar clasificacion local sin enviar texto sensible a un servidor, util para datos de clientes en India.
+- Clasificacion de intencion en asistentes de voz para lenguas indias: usar la plantilla "The caller is calling about {}." para distinguir consultas de facturacion, soporte tecnico o cancelacion.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card: precision de etiqueta unica sobre los splits de test. MAIN es la media de SIB-200 Indic y llamadas Indic.
+Resultados de la model card sobre tests held-out, promediados sobre temas SIB-200 (12 lenguas indias) y lineas de llamada de clientes (9 lenguas indias):
 
-| Modelo | Tamano | SIB-200 Indic (12) | SIB-200 en | Llamadas Indic (9) | Llamadas Hinglish | Llamadas en | Sentimiento (12) | MAIN |
-|---|---|---|---|---|---|---|---|---|
-| indic-zeroshot-base | 308M | 0,623 | 0,824 | 0,840 | 0,900 | 0,892 | 0,841 | 0,732 |
-| mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 | 279M | 0,590 | 0,686 | 0,630 | 0,627 | 0,723 | 0,881 | 0,610 |
-| xlm-roberta-large-xnli | 560M | 0,513 | 0,593 | 0,702 | 0,701 | 0,723 | 0,849 | 0,607 |
-| bge-m3-zeroshot-v2.0 | 568M | 0,770 | 0,819 | 0,844 | 0,793 | 0,938 | 0,943 | 0,807 |
+| Modelo | Parametros | Puntuacion principal | Intencion | Sentimiento | Temas indicos | Hinglish | Ingles |
+|---|---|---|---|---|---|---|---|
+| indic-zeroshot-base (v2) | 308M | 0.752 | 0.809 | 0.836 | 0.650 | 0.904 | 0.954 |
+| Horizon-Labs/multilingual-zeroshot-base | 308M | 0.775 | 0.852 | 0.901 | 0.680 | 0.959 | 1.000 |
+| mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 | 279M | 0.610 | no disponible | 0.881 | no disponible | no disponible | no disponible |
+| xlm-roberta-large-xnli | 560M | 0.607 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bge-m3-zeroshot-v2.0 | 568M | no disponible | 0.926 | no disponible | 0.770 | no disponible | no disponible |
+| indic-zeroshot-large | 568M | 0.863 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Llamadas por tarea (media sobre los 9 conjuntos de lenguas indias):
-
-| Modelo | Intencion | Emocion | Tipo de llamada |
-|---|---|---|---|
-| indic-zeroshot-base | 0,776 | 0,879 | 0,868 |
-| mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 | 0,725 | 0,667 | 0,513 |
-| xlm-roberta-large-xnli | 0,901 | 0,620 | 0,587 |
-| bge-m3-zeroshot-v2.0 | 0,926 | 0,729 | 0,870 |
-
-Llamadas por idioma (indic-zeroshot-base / mDeBERTa / bge-m3-zeroshot): hindi 0,901 / 0,663 / 0,867; hinglish 0,900 / 0,627 / 0,793; bengali 0,808 / 0,681 / 0,851; marati 0,837 / 0,543 / 0,837; tamil 0,779 / 0,584 / 0,792; telugu 0,847 / 0,612 / 0,871; kannada 0,734 / 0,562 / 0,859; malayalam 0,851 / 0,642 / 0,821; gujarati 0,903 / 0,758 / 0,903; ingles 0,892 / 0,723 / 0,939.
-
-SIB-200 por idioma (indic-zeroshot-base / mDeBERTa / bge-m3-zeroshot): hindi 0,755 / 0,686 / 0,794; urdu 0,711 / 0,574 / 0,774; marati 0,681 / 0,564 / 0,794; tamil 0,667 / 0,652 / 0,789; assames 0,652 / 0,515 / 0,662; bengali 0,632 / 0,632 / 0,765; telugu 0,627 / 0,657 / 0,809; punyabi 0,608 / 0,574 / 0,735; malayalam 0,559 / 0,647 / 0,760; kannada 0,549 / 0,632 / 0,809; gujarati 0,539 / 0,613 / 0,784; odia 0,495 / 0,333 / 0,765; ingles 0,824 / 0,686 / 0,819.
+En emocion del interlocutor, indic-zeroshot-base obtiene 0.886 (Horizon base 0.887, bge-m3-zeroshot-v2.0 0.729). En lineas de llamada en gujarati, kannada, malayo y telugu obtiene 0.824 de media frente a 0.802 de Horizon base. En temas indicos, bge-m3-zeroshot-v2.0 es superior (0.770).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6-1,2 GB en precision fp32 (308M parametros), y menos de 0,5 GB en fp16 o int8.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. El modelo cabe tambien en CPU para cargas moderadas.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: pipeline `zero-shot-classification` de transformers (requiere transformers >= 4.48 y torch), servidores de inferencia compatibles con transformers como TGI; no se documenta soporte especifico para llama.cpp, Ollama o vLLM en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB de pesos mas activaciones; en fp16, aproximadamente 616 MB.
+- Cabe en cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
+- GPU recomendadas para produccion: T4, L4, A10G, A100 o H100 para alto throughput; una RTX 4090 es sobredimensionada para este modelo.
+- Despliegue: transformers (pipeline `zero-shot-classification`), onnxruntime (fp32 o fp16), transformers.js en navegador, y servidores de inferencia compatibles con modelos de clasificacion (TGI, vLLM para clasificacion si el backend lo soporta). No se documentan latencias ni throughput concretos.
+- La version int8 no se publico porque cambiaba el 14% de las etiquetas y perdia 3 puntos de precision; el autor recomienda fp16, que coincide con PyTorch en el 99,6% de 565 textos de desarrollo (precision 0.802 frente a 0.801 en fp32).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MAIN (zero-shot) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Puntuacion principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| indic-zeroshot-base | 308M | no disponible | 0,732 | Apache-2.0 | Hugging Face |
-| mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 | 279M | no disponible | 0,610 | MIT | Hugging Face |
-| xlm-roberta-large-xnli | 560M | no disponible | 0,607 | MIT | Hugging Face |
-| bge-m3-zeroshot-v2.0 | 568M | no disponible | 0,807 | MIT | Hugging Face |
+| indic-zeroshot-base | 308M | no disponible | 0.752 | Apache-2.0 | Hugging Face, ONNX |
+| Horizon-Labs/multilingual-zeroshot-base | 308M | no disponible | 0.775 | Apache-2.0 | Hugging Face |
+| Horizon-Labs/multilingual-zeroshot-large | 568M | no disponible | 0.894 | no disponible | Hugging Face |
+| indic-zeroshot-large | 568M | no disponible | 0.863 | MIT | Hugging Face |
+| bge-m3-zeroshot-v2.0 | 568M | no disponible | no disponible (mejor en temas indicos e intencion) | no disponible | Hugging Face |
+| mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 | 279M | no disponible | 0.610 | no disponible | Hugging Face |
 
-indic-zeroshot-base es el mas preciso de su rango en emocion y hinglish, y el mejor en SIB-200 en ingles (0,824). bge-m3-zeroshot-v2.0, casi el doble de grande, lidera en la media global, en temas Indic y en intencion. mDeBERTa y xlm-roberta-large quedan por detras en la mayoria de las pruebas de llamadas, aunque xlm-roberta-large destaca en intencion (0,901).
+La model card recomienda Horizon-Labs/multilingual-zeroshot-base para la mayoria de usos por su mayor puntuacion global, y reserva este modelo para lineas de llamada en gujarati, kannada, malayo y telugu.
 
 ## Limitaciones y advertencias
 
-- En temas de SIB-200 en lenguas indias (0,623) queda por detras de bge-m3-zeroshot-v2.0 (0,770); en gujarati, kannada, malayalam y telugu es superado por mDeBERTa.
-- En clasificacion de intencion (0,776) es inferior a xlm-roberta-large-xnli (0,901) y a bge-m3-zeroshot-v2.0 (0,926).
-- En sentimiento, mDeBERTa obtiene mejor resultado (0,881 frente a 0,841).
-- Las etiquetas y las plantillas deben escribirse en ingles, incluso para texto en lenguas indias; usar etiquetas en el idioma del texto puede degradar el rendimiento.
-- El rendimiento en odia es bajo (0,495 en SIB-200), por lo que no es recomendable como clasificador principal en esa lengua.
-- El modelo es un clasificador NLI: no genera texto, no razona de forma multi-paso y no soporta tool calling ni agentes.
-- Riesgo de alucinacion: al ser un clasificador, el riesgo se traduce en asignaciones erroneas de etiqueta cuando el texto es ambiguo o el dominio se aleja de los datos de entrenamiento (web abierta y mensajes sinteticos).
-- Los datos de llamadas de prueba son sinteticos, generados por un modelo y filtrados por una pasada ciega; el rendimiento en llamadas reales puede diferir.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes (ODC-By) si se redistribuye el modelo.
-- No se documentan sesgos especificos ni la longitud maxima de contexto; conviene validar ambos aspectos antes de desplegar en produccion.
+- Rendimiento global inferior a Horizon-Labs/multilingual-zeroshot-base (0.752 frente a 0.775) y a indic-zeroshot-large (0.863); el propio autor recomienda el primero para la mayoria de casos.
+- Las etiquetas y plantillas deben escribirse en ingles, incluso para texto en lenguas indias; usar etiquetas en hindi o tamil no esta soportado ni probado.
+- La eleccion de plantilla afecta al resultado: el pipeline usa por defecto "This example is {}.", pero el modelo se entrena y evalua con plantillas especificas como "The caller is calling about {}." o "The caller sounds {}.".
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- La longitud de contexto no esta documentada; esta pensado para mensajes cortos y lineas de llamada, no para documentos largos.
+- Riesgo de alucinacion de etiquetas: al ser un clasificador NLI, puede asignar puntuaciones altas a etiquetas semanticamente proximas aunque incorrectas; se recomienda calibrar umbrales con datos propios.
+- La version int8 no esta disponible y degrada la precision (14% de etiquetas cambiadas, 3 puntos menos), lo que limita el despliegue en entornos con restricciones severas de memoria.
+- Si se descargo el modelo antes del 11 de diciembre de 2026, hay que volver a descargarlo: el config y los ONNX tenian un ajuste rotatorio incorrecto que alteraba el 17% de las predicciones en transformers 4.x.
+- Sesgos conocidos: no documentados en la model card; al entrenarse con texto web abierto y mensajes sinteticos, puede heredar sesgos de esos datos.
+- Licencia Apache-2.0 permite uso comercial sin restricciones, pero el modelo base mmBERT-base y los datos ODC-By deben verificarse si se redistribuye.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-zeroshot-base
-- Modelo base mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
-- mDeBERTa-v3-base-xnli-multilingual-nli-2mil7: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
-- xlm-roberta-large-xnli: https://huggingface.co/joeddav/xlm-roberta-large-xnli
+- Demo en el navegador: https://huggingface.co/spaces/altslate/indic-zeroshot
+- Version large: https://huggingface.co/altslate/indic-zeroshot-large
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Alternativa recomendada por el autor: https://huggingface.co/Horizon-Labs/multilingual-zeroshot-base
+- Alternativa large: https://huggingface.co/Horizon-Labs/multilingual-zeroshot-large
+- Modelo NLI de referencia: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+- Modelo NLI multilingue: https://huggingface.co/joeddav/xlm-roberta-large-xnli
 - bge-m3-zeroshot-v2.0: https://huggingface.co/MoritzLaurer/bge-m3-zeroshot-v2.0

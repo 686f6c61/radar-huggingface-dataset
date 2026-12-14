@@ -2,91 +2,78 @@
 
 ## Resumen
 
-Este repositorio contiene exportaciones a ONNX de Pocket TTS, el modelo de sintesis de voz desarrollado por Kyutai Labs. El autor del repositorio, Lauro00000, no ha reentrenado ni modificado los pesos: se limita a publicar los ficheros en el formato y la disposicion de bundle que consume la aplicacion de escritorio LoudFlow. El cambio aplicado es exclusivamente la conversion a ONNX y una cuantizacion int8 dinamica por canal.
+Loudflow-pocket-tts-onnx es una exportación a ONNX con cuantización int8 de kyutai/pocket-tts, un modelo de síntesis de voz (text-to-speech) desarrollado originalmente por Kyutai Labs. El artefacto lo publica el usuario Lauro00000 y no introduce ningún reentrenamiento: se limita a convertir los pesos originales a formato ONNX y aplicar cuantización dinámica int8 por canal, lo que facilita su despliegue en entornos de inferencia que no soportan de forma nativa safetensors o PyTorch.
 
-El bundle publicado corresponde al idioma aleman y se ha generado a partir del checkpoint `languages/german/model.safetensors` del modelo `kyutai/pocket-tts` en la revision `3e82814a68665eec246ff649b14c71331f955c06`, que segun la model card es un reentrenamiento de Kyutai del 1 de octubre de 2026. La exportacion se realizo con la herramienta `lookbe/pocket-tts-onnx-export` en la revision `2b25e5a`, usando el flag `--legacy_kv_cache` y cuantizacion int8 dinamica por canal, con verificaciones de paridad frente a PyTorch superadas segun el autor.
+El paquete contiene doce bundles organizados por idioma: seis de la variante estándar (`german_2026-10`, `english_2026-09`, `french_2026-10`, `italian_2026-10`, `spanish_2026-10`, `portuguese_2026-10`) y seis de la variante de 24 capas (`english_ql_2026-11`, `german_ql_2026-11`, `french_ql_2026-11`, `spanish_ql_2026-11`, `italian_ql_2026-11`, `portuguese_ql_2026-11`). Cada bundle incluye además un grafo `flow_lm_main_lean_int8.onnx` reconstruido manualmente con los mismos pesos cuantizados.
 
-La relevancia de este repositorio es practica: ofrece Pocket TTS en un formato ONNX cuantizado a int8 (repo de 0,3 GB) listo para integrarse en aplicaciones de escritorio o despliegues ligeros, sin necesidad de cargar pesos en safetensors y sin dependencia del runtime original. Se trata de un artefacto de distribucion, no de un modelo nuevo, y hereda todas las caracteristicas del modelo base de Kyutai.
+La relevancia de este artefacto es práctica: permite ejecutar un TTS multilingüe de Kyutai en runtimes ONNX (ONNX Runtime, servidores compatibles, despliegues en CPU) con un peso total de repositorio de 5,2 GB. No obstante, el propio autor lo describe como un artefacto de compilación interno, sin soporte ni garantía de estabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base `kyutai/pocket-tts` (Kyutai Labs); la exportacion incluye un flow language model (`flow_lm_main`, `flow_lm_flow`), el codec Mimi (`mimi_encoder`, `mimi_decoder`) y un text conditioner. Detalle interno de capas no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinamica por canal (dynamic per-channel int8) |
-| Idiomas soportados | aleman (`de`) |
-| Licencia | CC BY 4.0 (heredada de `kyutai/pocket-tts`) |
-| Formato de pesos | ONNX (int8); incluye `tokenizer.model` (SentencePiece), `bundle.json` y `bos_before_voice.npy` |
+| Arquitectura | No disponible (modelo base de síntesis de voz de Kyutai; estructura interna no detallada en la información proporcionada) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 dinámica por canal (dynamic per-channel quantization) |
+| Idiomas soportados | Alemán, inglés, francés, italiano, español y portugués (un bundle por idioma); el campo de idioma del repositorio declara únicamente `de` |
+| Licencia | CC BY 4.0 (heredada de kyutai/pocket-tts, © Kyutai Labs) |
+| Formato de pesos | ONNX (`.onnx`), incluido `flow_lm_main_lean_int8.onnx` en cada bundle |
 
 ## Arquitectura y entrenamiento
 
-No se ha reentrenado ningun peso en este repositorio. La arquitectura es la del modelo base `kyutai/pocket-tts` de Kyutai Labs, del que no se aportan detalles estructurales en la informacion disponible (numero de capas, dimension del modelo, atencion, etc.). Los nombres de los ficheros del bundle revelan los componentes exportados: dos modulos de flow language model (`flow_lm_main_int8.onnx` y `flow_lm_flow_int8.onnx`), el codec neuronal Mimi de Kyutai en sus variantes de codificacion y decodificacion (`mimi_encoder.onnx`, `mimi_decoder_int8.onnx`) y un `text_conditioner.onnx` que procesa la entrada de texto.
+No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. El artefacto es una conversión del modelo kyutai/pocket-tts en la revisión `3e82814a68665eec246ff649b14c71331f955c06`, tomando los pesos de `languages/<language>/model.safetensors`. La conversión se realizó con la herramienta `lookbe/pocket-tts-onnx-export` en la revisión `2b25e5a`, usando la opción `--legacy_kv_cache`, seguida de cuantización int8 dinámica por canal.
 
-El unico proceso tecnico aplicado es la exportacion a ONNX y la cuantizacion. Segun la model card, la exportacion se realizo con la herramienta `lookbe/pocket-tts-onnx-export` con el flag `--legacy_kv_cache` (contrato de estado de cache completo) e int8 dinamica por canal, y las comprobaciones de paridad del propio exportador frente a PyTorch pasaron correctamente. El bundle es funcionalmente el mismo conjunto de ficheros que `KevinAHM/pocket-tts-onnx` (bundles de abril de 2026), con la diferencia de que los tensores de estado se separan en caches K/V independientes en float16, segun indica `bundle.json`. No se especifican en la informacion disponible datos de dataset, numero de tokens de entrenamiento, ni si hubo RLHF o DPO.
+Los bundles de 24 capas añadidos el 2026-11-12 corresponden a los modelos de 24 capas de Kyutai (`languages/english_2026-09_24l`, `german_24l`, `french_24l`, `spanish_24l`, `italian_24l`, `portuguese_24l`) en las revisiones fijadas en las configuraciones de pocket-tts 4.0.1, convertidos con el mismo exportador y las mismas opciones. El autor indica que las comprobaciones de paridad del exportador pasaron. En ningún caso hubo reentrenamiento: los únicos cambios son la conversión de formato y la cuantización. Cada bundle incorpora además un grafo `flow_lm_main_lean_int8.onnx` reconstruido a mano a partir del mismo `flow_lm_main`, con pesos cuantizados idénticos.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en aleman, a partir de texto de entrada.
-- Codificacion y decodificacion de audio mediante el codec Mimi de Kyutai.
-- Condicionamiento de texto previo a la generacion mediante el modulo `text_conditioner`.
-- Ejecucion en runtime ONNX, lo que permite despliegue sin el stack nativo de Kyutai.
-- Cuantizacion int8 por canal, orientada a reducir huella de memoria y acelerar inferencia en CPU/GPU compatibles.
-- Soporte de voz: el bundle incluye `bos_before_voice.npy`, lo que sugiere condicionamiento de voz/prompt de audio, aunque los detalles no se detallan en la model card.
-- Capacidades de tool calling, agentes, vision, audio de entrada o razonamiento: no disponibles (el modelo es exclusivamente TTS).
-- Soporte multilingue: limitado al aleman en esta exportacion.
+- Síntesis de voz (text-to-speech) a partir de texto, en seis idiomas: alemán, inglés, francés, italiano, español y portugués.
+- Dos variantes por idioma: la estándar y la de 24 capas, esta última presumiblemente con mayor capacidad aunque no se documentan diferencias de calidad.
+- Ejecución mediante ONNX Runtime, lo que permite inferencia en CPU y en entornos sin PyTorch.
+- Cuantización int8 que reduce el peso y acelera la inferencia en hardware sin aceleración específica.
+- No se documentan capacidades de clonación de voz, control de estilo, tool calling, razonamiento multi-paso ni otras funciones adicionales en la información disponible.
 
 ## Casos de uso
 
-- Sintesis de voz en aleman integrada en aplicaciones de escritorio: el bundle esta disenado especificamente para el layout que carga LoudFlow, por lo que es adecuado para incrustar TTS local sin depender de servicios en la nube.
-- Lectura de textos largos en aleman (accesibilidad, audiolibros, lectores de pantalla): al ser un modelo de voz ligero (repo de 0,3 GB en int8), puede ejecutarse en el propio dispositivo del usuario.
-- Generacion de locuciones para contenido educativo o documentales en aleman: el modelo sintetiza voz a partir de texto plano, lo que permite automatizar la produccion de narraciones.
-- Asistentes de voz locales en aleman: se puede combinar con un pipeline ASR + LLM + este TTS para construir un asistente que funcione sin conexion.
-- Prototipado rapido en entornos ONNX (onnxruntime): al distribuirse como ONNX, se integra en aplicaciones C++, C#, Python o moviles mediante el runtime de ONNX Runtime.
-- Investigacion y evaluacion de TTS cuantizado: sirve como referencia para medir el impacto de la cuantizacion int8 por canal frente a los pesos originales en safetensors.
-- Despliegue en hardware modesto o edge: el tamano reducido del bundle facilita su uso en equipos con pocos recursos, siempre que el runtime ONNX y el codec Mimi esten soportados.
-- Verificacion de paridad de exportaciones: util para desarrolladores que quieran comparar el comportamiento de la exportacion ONNX con el modelo PyTorch original.
+- Lectura de artículos y documentos en aplicaciones de accesibilidad: el modelo convierte texto a voz en seis idiomas, y la variante ONNX int8 permite ejecutarlo en dispositivos sin GPU dedicada, lo que resulta adecuado para lectores de pantalla y herramientas de apoyo.
+- Generación de audiolibros y pódcast automatizados: la disponibilidad de un bundle por idioma permite producir narraciones en alemán, inglés, francés, italiano, español o portugués seleccionando el grafo correspondiente, sin necesidad de infraestructura de GPU.
+- Integración en asistentes de voz y sistemas de respuesta por voz (IVR): al ejecutarse sobre ONNX Runtime, puede incorporarse a servicios backend que ya usan este runtime para otros modelos, reduciendo la complejidad del stack.
+- Localización de contenido multimedia: la cobertura de seis idiomas europeos permite doblar o generar pistas de voz para vídeos y cursos sin depender de un servicio de TTS en la nube.
+- Prototipado rápido de interfaces conversacionales: el formato ONNX y la cuantización int8 permiten desplegar el modelo en contenedores ligeros o en equipos de desarrollo sin GPU, lo que agiliza la experimentación.
+- Generación de avisos y mensajes pregrabados en sistemas embebidos o de kiosco: la inferencia en CPU con pesos int8 hace viable sintetizar mensajes cortos en tiempo casi real en hardware modesto.
+- Evaluación comparativa de exportaciones ONNX frente al modelo original: útil para equipos que quieran medir la pérdida de calidad introducida por la cuantización int8 antes de adoptar el formato en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente menciona que las comprobaciones de paridad del exportador pasaron, sin aportar métricas objetivas de calidad de audio, latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 0,3 GB, por lo que el peso de los ficheros ONNX es reducido; la memoria adicional dependera del estado de cache (caches K/V en float16 segun la model card) y del codec Mimi.
-- GPU recomendadas: no disponible. Por el tamano del bundle, es previsible que quepa en GPU de consumo, aunque no se ofrece una lista oficial.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el tamano sugiere que podria ejecutarse en GPUs de gama media, pero no hay datos oficiales.
-- Opciones de despliegue: ONNX Runtime (formato nativo del bundle) y la propia aplicacion LoudFlow. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS ONNX).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. Al tratarse de un modelo ONNX int8, puede ejecutarse en CPU; el peso total del repositorio es de 5,2 GB repartido entre doce bundles, por lo que cada bundle individual ocupa una fracción de esa cifra.
+- GPU recomendadas: no disponibles. No se documentan requisitos de GPU específicos; la naturaleza ONNX del artefacto sugiere que el objetivo es la inferencia en CPU o en GPUs genéricas mediante ONNX Runtime.
+- Compatibilidad con GPU de consumo: no confirmada. Dado el tamaño del repositorio y la cuantización int8, es plausible que cada bundle quepa en GPUs de consumo, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: ONNX Runtime (principal), así como servidores de inferencia compatibles con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `Lauro00000/loudflow-pocket-tts-onnx` (este) | no disponible | no disponible | aleman | CC BY 4.0 | ONNX int8 | Exportacion para LoudFlow, bundle aleman de octubre de 2026 |
-| `KevinAHM/pocket-tts-onnx` | no disponible | no disponible | no disponible | CC BY 4.0 (heredada) | ONNX | Mismo conjunto de ficheros (bundles de abril de 2026); caches de estado distintas (float16 separadas) |
-| `kyutai/pocket-tts` (modelo base) | no disponible | no disponible | multilingue (incluye aleman) | CC BY 4.0 | safetensors | Pesos originales de Kyutai Labs, sin cuantizar |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No disponible. La información proporcionada no incluye datos sobre modelos comparables de TTS multilingüe ni métricas que permitan una comparación objetiva.
 
 ## Limitaciones y advertencias
 
-- No se aportan datos de sesgos del modelo base, por lo que no se puede evaluar el comportamiento en cuanto a sesgos de voz, genero, acento o dialecto aleman.
-- Riesgo de alucinacion: no evaluado; en TTS se manifiesta como pronunciaciones incorrectas o artefactos, pero no hay datos disponibles.
-- La exportacion cubre unicamente el aleman; no se puede usar para otros idiomas sin generar bundles adicionales.
-- La cuantizacion int8 puede degradar la calidad de audio respecto a los pesos originales en safetensors; la model card afirma que las comprobaciones de paridad del exportador pasaron, pero no presenta metricas objetivas de calidad.
-- La licencia es CC BY 4.0: permite uso comercial, pero exige atribucion a Kyutai Labs (y, en la practica, tambien al autor de la conversion). Conviene revisar los terminos exactos antes de un despliegue comercial.
-- El bundle solo funciona con el contrato de estado `--legacy_kv_cache`; si el runtime que lo consume espera otro formato de cache, sera necesario reexportar.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Los parametros, contexto y arquitectura interna del modelo base no se detallan, lo que dificulta estimar requisitos de hardware o limites de longitud de texto.
-- Las fechas que figuran en la model card (octubre de 2026) y las referencias a bundles de abril de 2026 no se han verificado de forma independiente.
+- El autor califica el artefacto como una compilación interna sin soporte ni promesa de estabilidad: los archivos pueden moverse o desaparecer.
+- No se han publicado métricas de calidad de audio ni comparaciones con el modelo original, por lo que se desconoce el impacto real de la cuantización int8.
+- El campo de idioma del repositorio declara únicamente `de` (alemán), aunque la model card describe bundles para seis idiomas; esta discrepancia puede afectar a la indexación y a la selección automática del modelo.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo TTS, el riesgo principal es la pronunciación incorrecta o la generación de prosodia inadecuada, no la fabricación de contenido factual.
+- Licencia CC BY 4.0: permite uso comercial siempre que se atribuya a Kyutai Labs; es obligatorio creditar al autor original de los pesos.
+- La variante de 24 capas se añadió posteriormente y no se detallan sus diferencias de rendimiento frente a la estándar.
+- Al ser una conversión de terceros, no existe garantía de que los pesos cuantizados reproduzcan fielmente el comportamiento del modelo original en todos los casos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lauro00000/loudflow-pocket-tts-onnx
+- Repositorio en Hugging Face: https://huggingface.co/Lauro00000/loudflow-pocket-tts-onnx
 - Modelo base: https://huggingface.co/kyutai/pocket-tts
-- Herramienta de exportacion: https://github.com/lookbe/pocket-tts-onnx-export
-- Bundle alternativo con el mismo conjunto de ficheros: https://huggingface.co/KevinAHM/pocket-tts-onnx
+- Exportador utilizado: https://github.com/lookbe/pocket-tts-onnx-export
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

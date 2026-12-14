@@ -2,121 +2,104 @@
 
 ## Resumen
 
-El modelo `alinawazmahar/sindhi-tokenizer` no es un modelo de lenguaje, sino un **tokenizador de subpalabras** para sindhi (سنڌي), la lengua indoaria hablada principalmente en Pakistán y la India y escrita en escritura perso-árabe. Lo desarrolla Ali Nawaz (autor principal) junto con Muqadas Fareed y Soonh Sadaf, con supervisión de Attaullah Sahito en la Shaikh Ayaz University de Shikarpur (Pakistán). Se publica bajo licencia CC BY-SA 4.0 para el artefacto del tokenizador y MIT para el código del repositorio.
+El sindhi-tokenizer es un tokenizador de subpalabras de código abierto para el idioma sindhi (escritura persoárabe), desarrollado por Ali Nawaz, Muqadas Fareed, Soonh Sadaf y Attaullah Sahito (Universidad Shaikh Ayaz, Shikarpur, Pakistán). Se trata de un modelo SentencePiece con algoritmo Unigram y byte-fallback, entrenado sobre aproximadamente 1,46 millones de frases procedentes de cuatro fuentes, entre ellas Wikipedia y el corpus sindhi-llm-corpus. No es un modelo de lenguaje: no contiene pesos neuronales, sino el vocabulario y el modelo de segmentación necesarios para convertir texto sindhi en tokens e identificadores, y viceversa.
 
-Técnicamente es un modelo **SentencePiece Unigram** con `byte_fallback=True` y `character_coverage=1.0`, entrenado sobre aproximadamente 1,46 millones de frases procedentes de cuatro fuentes (entre ellas `wikimedia/wikipedia` y `shaikhsalman/sindhi-llm-corpus`). Se distribuye en cuatro tamanos de vocabulario: 32.000, 64.000, 100.000 y 150.000 piezas, siendo **64.000 el valor recomendado por el autor**.
+El modelo se publica en cuatro tamanos de vocabulario (32.000, 64.000, 100.000 y 150.000), siendo 64.000 el recomendado por defecto. Su relevancia radica en que los tokenizadores multilingües genéricos segmentan el sindhi de forma muy ineficiente: según la evaluación del proyecto, el 64k logra una fertilidad media de 1,147 tokens por palabra y un 88,6% de palabras retenidas como token único, frente a 1,512/65,4% de XLM-RoBERTa y 2,896/18,2% de Llama 3.2. Esto reduce la longitud efectiva de las secuencias y el coste computacional al integrarlo en un LLM orientado al sindhi.
 
-Su relevancia es concreta: los tokenizadores multilingües genericos fragmentan el sindhi de forma muy agresiva (Llama 3.2 consume 2,896 tokens por palabra; XLM-RoBERTa, 1,512), lo que encarece el preentrenamiento y reduce el texto util que cabe en la ventana de contexto. Este tokenizador baja a **1,147 tokens por palabra** y mantiene el **88,6% de las palabras como un único token**, sin emitir nunca `<unk>` y con perdida de caracteres nula en la ida y vuelta encode/decode.
+El proyecto incluye una evaluación comparativa de 18 tokenizadores candidatos (14 líneas base y las 4 variantes propias) sobre cuatro registros textuales, con cinco métricas y sin muestreo. La licencia del modelo es CC BY-SA 4.0, mientras que el código del repositorio GitHub se distribuye bajo MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | SentencePiece Unigram (modelo de segmentacion estadistico, sin redes neuronales) |
-| Parametros totales | no aplica: el artefacto es un vocabulario + modelo de probabilidad de piezas, no contiene pesos neuronales |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica: procesa la cadena de entrada completa; no hay ventana definida por el tokenizador |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | sindhi (`sd`), escritura arabe/perso-arabe; no validado para sindhi en devanagari |
-| Licencia | CC BY-SA 4.0 (tokenizador); MIT (codigo del repositorio GitHub) |
-| Formato de pesos | SentencePiece protobuf (`.model`) + vocabulario en texto (`.vocab`); no hay safetensors ni GGUF |
-| Algoritmo de tokenizacion | Unigram (Viterbi sobre probabilidades de pieza) |
-| Byte fallback | Si (`byte_fallback=True`): los caracteres desconocidos se emiten como tokens `<0xNN>`, no como `<unk>` |
-| Cobertura de caracteres | `character_coverage=1.0` (las nueve letras especificas del sindhi nunca se descartan) |
-| Tamanos de vocabulario | 32.000 · 64.000 (por defecto) · 100.000 · 150.000 |
+| Arquitectura | SentencePiece Unigram (modelo de segmentación de subpalabras, sin pesos neuronales) |
+| Parámetros totales | no disponible (no es un modelo neuronal; el tamaño depende del vocabulario) |
+| Parámetros activos | no aplica |
+| Longitud de contexto | no aplica (tokenizador) |
+| Tipos de cuantización | no aplica |
+| Idiomas soportados | sindhi (`sd`), escritura árabe/persoárabe |
+| Licencia | CC BY-SA 4.0 (modelo); MIT (código del repositorio GitHub) |
+| Formato de pesos | `.model` y `.vocab` de SentencePiece (cargables con `SentencePieceProcessor`) |
+| Tamanos de vocabulario | 32.000, 64.000 (por defecto), 100.000, 150.000 |
+| Byte fallback | Sí (`byte_fallback=True`), caracteres desconocidos se convierten en tokens `<0xNN>` |
+| Cobertura de caracteres | `character_coverage=1.0` |
 | Corpus de entrenamiento | ~1,46 millones de frases de cuatro fuentes |
-| IDs especiales | `<unk>`=0, `<s>`=1, `</s>`=2; no hay token de padding (id -1) |
-| Libreria de carga | `sentencepiece` (`SentencePieceProcessor`) |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face); el tamano de cada fichero `.model` no se publica |
-| Descargas / likes | 0 / 0 |
-| Fecha de publicacion | 2026-10-20 (segun metadatos de Hugging Face) |
+| Librería | `sentencepiece` |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea el algoritmo **Unigram** de SentencePiece: un modelo de lenguaje sobre piezas que estima la probabilidad de cada subpalabra y segmenta la entrada maximizando la verosimilitud (decodificacion de Viterbi sobre la lattice de candidatos). Frente a BPE, Unigram parte de un vocabulario grande y lo poda por perdida de verosimilitud, lo que en lenguas con morfologia aglutinante y escritura perso-arabe tiende a producir segmentaciones mas estables. Se activa `byte_fallback=True`, de modo que cualquier caracter fuera del vocabulario se representa mediante tokens de byte `<0xNN>` en lugar de colapsar a `<unk>`, y se fija `character_coverage=1.0` para garantizar que las nueve letras propias del sindhi esten siempre representadas.
+El tokenizador emplea el algoritmo Unigram de SentencePiece, que modela la probabilidad de cada segmentación y selecciona la más probable según un vocabulario aprendido. Se entrenó con `character_coverage=1.0`, lo que garantiza que las nueve letras específicas del sindhi nunca se descarten del vocabulario, y con `byte_fallback=True`, de modo que cualquier carácter fuera del vocabulario se representa mediante tokens de byte `<0xNN>` en lugar de generar `<unk>`. El corpus de entrenamiento consta de aproximadamente 1,46 millones de frases procedentes de cuatro fuentes, entre ellas el dataset `wikimedia/wikipedia` y `shaikhsalman/sindhi-llm-corpus`.
 
-El corpus de entrenamiento ronda los **1,46 millones de frases** agregadas de cuatro fuentes; la model card cita explicitamente `wikimedia/wikipedia` y `shaikhsalman/sindhi-llm-corpus`, pero no detalla la composicion exacta ni el numero total de tokens del dataset. No se documenta ningun proceso de RLHF, DPO ni ajuste por preferencias, algo esperable en un tokenizador. La evaluacion acompanante es inusualmente sistematica para este tipo de artefacto: **18 tokenizadores candidatos** (14 lineas base externas mas las 4 variantes de este modelo) sobre **cuatro registros** de texto sindhi, con **cinco metricas** y sin muestreo (evaluacion exhaustiva sobre el corpus de prueba).
+El proyecto no emplea RLHF ni DPO, al no tratarse de un modelo generativo. La innovación destacable es el diseno específico para una lengua de bajos recursos con escritura persoárabe: la combinación de cobertura total de caracteres, byte-fallback y un vocabulario ajustado al sindhi permite reducir la fertilidad y maximizar la retención de palabras como token único, lo que se traduce en secuencias más cortas para modelos downstream. La evaluación se realizó sobre 18 candidatos y cuatro registros textuales con cinco métricas, sin muestreo.
 
 ## Capacidades
 
-- Segmentacion de texto sindhi en subpalabras y conversion bidireccional entre texto, piezas y IDs (`encode`/`decode`).
-- Cobertura total de caracteres: ninguna de las letras especificas del sindhi se pierde, gracias a `character_coverage=1.0`.
-- Tolerancia a caracteres desconocidos mediante byte fallback: los simbolos raros se tokenizan como bytes en vez de producir `<unk>`.
-- Fidelidad de reconstruccion: 0,0000% de perdida de caracteres en round-trip tras normalizacion Unicode, en los cuatro tamanos y los cuatro registros evaluados.
-- Cuatro presupuestos de vocabulario intercambiables (32k, 64k, 100k, 150k) para ajustar el compromiso entre tamano de la tabla de embeddings y fertilidad.
-- Integracion directa con el ecosistema SentencePiece (`SentencePieceProcessor`) y, por tanto, con frameworks de entrenamiento que consumen modelos `.model`.
-- **No** incorpora generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidad de agente: no es un modelo de lenguaje.
-- **No** se ha validado en un modelo downstream (la model card lo declara explicitamente).
+- Segmentación de texto sindhi en subpalabras y conversión a identificadores (`encode` con `out_type=str` o `out_type=int`).
+- Decodificación de identificadores a texto (`decode`).
+- Manejo de caracteres desconocidos mediante byte-fallback, sin emitir tokens `<unk>`.
+- Cobertura completa de las nueve letras específicas del sindhi.
+- Cuatro tamanos de vocabulario intercambiables según el compromiso entre tamano de la tabla de embeddings y calidad de segmentación.
+- Integración directa con la librería `sentencepiece` y con `huggingface_hub` para la descarga de ficheros.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento (no es un modelo generativo).
+- Capacidad multilingüe limitada al sindhi; no validado para otras lenguas ni para sindhi en escritura devanagari.
 
 ## Casos de uso
 
-- **Preentrenamiento de un LLM en sindhi desde cero**: usando `sindhi_custom_64000.model` como vocabulario base, cada palabra cuesta 1,147 tokens en lugar de los 2,896 de Llama 3.2; sobre un corpus de miles de millones de palabras eso se traduce en una reduccion de aproximadamente el 60% de tokens vistos y, por tanto, de FLOPs de entrenamiento y de presupuesto.
-- **Ampliacion del vocabulario de un modelo multilingue existente**: sustituir o complementar el tokenizador original con el de 32k o 64k y reinicializar las filas correspondientes de la matriz de embeddings; la fertilidad de 1,147 frente a 1,512 de XLM-RoBERTa justifica el reentrenamiento parcial de la capa de embeddings.
-- **Maximizar el texto util dentro de una ventana de contexto fija**: en inferencia, la diferencia de fertilidad implica que en una ventana de 8.000 tokens caben aproximadamente 2,5 veces mas palabras sindhi con este tokenizador que con el de Llama 3.2, lo que reduce el numero de llamadas y el coste por documento.
-- **Curacion y deduplicacion de corpus**: la fidelidad de round-trip del 0,0000% permite normalizar y recontruir documentos sin perdida, algo critico cuando se comparan hashes o se verifica integridad de un dataset; dos tokenizadores sindhi alternativos eliminan caracteres de forma silenciosa segun el autor.
-- **Pipelines de NLP supervisado (clasificacion, NER, analisis de sentimiento)**: tokenizar el corpus de entrenamiento y de produccion con la misma segmentacion estable y sin `<unk>` evita el clasico desajuste entre vocabularios y perdida de entidades por fragmentacion excesiva.
-- **Indexacion y busqueda (IR/BM25) sobre texto sindhi**: la segmentacion consistente y el bajo numero de tokens por palabra reducen el ruido en el indice invertido y estabilizan las estadisticas de frecuencia de terminos entre documentos.
-- **Investigacion linguistica y analitica morfologica**: el vocabulario Unigram expone prefijos, sufijos y raices del sindhi como piezas reutilizables, lo que facilita estudios de morfologia derivativa y de productividad de afijos a partir del fichero `.vocab`.
-- **Prototipado y demostraciones**: el tokenizador se carga en CPU en milisegundos, lo que permite incluirlo en un demo interactivo o en un notebook sin dependencias de GPU (el repositorio incluye `demo/app.py`).
+- Preprocesamiento para entrenamiento de LLM en sindhi: el tokenizador 64k reduce la longitud de las secuencias gracias a su fertilidad de 1,147 tokens por palabra, lo que disminuye el coste de entrenamiento y permite aprovechar mejor la ventana de contexto del modelo.
+- Ampliación del vocabulario de un modelo multilingüe existente: sustituir o complementar el tokenizador original por el sindhi 64k para mejorar la eficiencia en este idioma sin reentrenar desde cero.
+- Construcción de pipelines de NLP sindhi: análisis morfológico, etiquetado POS o clasificación de texto que requieran una segmentación coherente con la morfología de la lengua.
+- Indexación y búsqueda de documentos en sindhi: la tokenización consistente facilita la construcción de índices invertidos y la recuperación de información sobre corpus sindhi.
+- Sistemas de traducción automática: usar el tokenizador como componente de preprocesamiento y postprocesamiento en pares de idiomas con sindhi, reduciendo la fragmentación de palabras.
+- Investigación en lenguas de bajos recursos: servir de línea base reproducible para comparar estrategias de tokenización en sindhi, con métricas documentadas (fertilidad, retención de token único, tasa UNK, byte-fallback y pérdida de longitud en round-trip).
+- Preparación de corpus para modelos de lenguaje sindhi: normalización y segmentación previas a la tokenización final de un LLM, con garantía de que no se pierden caracteres específicos del alfabeto.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta resultados en benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K, etc.) porque el artefacto no es un LM. Lo que si publica es la evaluacion del tokenizador: 18 candidatos, 4 registros, 5 metricas, sin muestreo. Los datos disponibles son:
+| Métrica (media de 4 registros) | Sindhi 64k | XLM-RoBERTa | Llama 3.2 |
+|---|---|---|---|
+| Fertilidad (tokens por palabra) | 1,147 | 1,512 | 2,896 |
+| Palabras retenidas como token único | 88,6% | 65,4% | 18,2% |
+| Tasa UNK | 0,000% | no disponible | no disponible |
+| Tasa de byte-fallback (64k) | 0,138% de tokens | no disponible | no disponible |
+| Pérdida de longitud normalizada en round-trip | 0,0000% | no disponible | no disponible |
 
-| Tokenizador | Fertilidad (tokens/palabra, media de 4 registros) | Palabras en un solo token | Tasa `<unk>` | Perdida en round-trip | Tasa de byte fallback |
-|---|---|---|---|---|---|
-| Sindhi custom 150k | la mejor del estudio (cifra no publicada) | no disponible | 0,000% | 0,0000% | no disponible |
-| Sindhi custom 100k | ligeramente mejor que 64k (cifra no publicada) | no disponible | 0,000% | 0,0000% | no disponible |
-| Sindhi custom 64k (por defecto) | **1,147** | **88,6%** | **0,000%** | **0,0000%** | 0,138% de los tokens |
-| Sindhi custom 32k | no disponible (1,233 en FLORES+) | no disponible | 0,000% | 0,0000% | no disponible |
-| XLM-RoBERTa | 1,512 | 65,4% | no disponible | no disponible | no disponible |
-| Llama 3.2 | 2,896 | 18,2% | no disponible | no disponible | no disponible |
-| TinyLlama_Sindhi | 1,193 (solo FLORES+) | no disponible | no disponible | no disponible | no disponible |
-
-Notas: la cifra de 1,193 de TinyLlama_Sindhi corresponde exclusivamente al conjunto FLORES+ y no es directamente comparable con las medias de cuatro registros. En FLORES+, el tokenizador de 32k de este proyecto obtiene 1,233 y queda por detras de TinyLlama_Sindhi, excepcion que el autor senala de forma explicita. No se han publicado resultados de benchmarks downstream (perplejidad de un LM entrenado con este vocabulario, tareas de generacion o clasificacion) en la informacion disponible.
+Datos adicionales de la model card: en el registro FLORES+, el tokenizador 32k obtiene una fertilidad de 1,233 frente a 1,193 de TinyLlama_Sindhi, siendo la única excepción en la que el 32k no supera a las demás variantes. Los tamanos 64k, 100k y 150k presentan la menor fertilidad y la mayor retención de token único en todos los registros evaluados.
 
 ## Requisitos de hardware
 
-- **VRAM**: no aplica. El tokenizador se ejecuta en CPU y no requiere GPU.
-- **Memoria RAM**: del orden de unos pocos megabytes, correspondientes al protobuf del modelo Unigram y a la tabla de piezas. El tamano exacto de cada fichero `.model` no se publica en la model card (aparece como "(measured at upload) MB").
-- **GPU recomendadas**: ninguna. Cualquier CPU x86-64 o ARM moderna es suficiente; puede ejecutarse en un contenedor de 128 MB o en una Raspberry Pi.
-- **Latencia y throughput**: no se publican medidas. Al ser una implementacion SentencePiece en C++ con envoltorio Python, la latencia por frase corta esta tipicamente en el orden de microsegundos a pocos milisegundos, pero no hay cifras oficiales en la informacion disponible.
-- **Opciones de despliegue**: `sentencepiece` (`SentencePieceProcessor`) en Python; el mismo `.model` es consumible desde las implementaciones de SentencePiece en C++, Rust y Java, y convertible al formato de la libreria `tokenizers` de Hugging Face. No aplican vLLM, llama.cpp, Ollama ni TGI, que sirven modelos con pesos neuronales.
-- **Almacenamiento**: el repositorio completo ocupa 0,0 GB segun Hugging Face; cada fichero individual es de tamaño muy reducido.
+- VRAM para inferencia: despreciable; el tokenizador es un fichero de vocabulario y no requiere GPU.
+- GPU recomendadas: no aplica; la segmentación se ejecuta en CPU.
+- Cabe en cualquier equipo consumer: sí, sin requisitos gráficos.
+- Opciones de despliegue: `sentencepiece` (Python), `huggingface_hub` para la descarga de ficheros, y cualquier pipeline de NLP que acepte tokenizadores SentencePiece.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo Unigram en CPU, la latencia por frase es de orden de microsegundos a milisegundos según la longitud.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Tipo | Vocabulario | Fertilidad (sindhi) | Palabras en un token | `<unk>` | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Sindhi custom 64k (este) | SentencePiece Unigram + byte fallback | 64.000 | 1,147 | 88,6% | 0,000% | CC BY-SA 4.0 | Hugging Face + GitHub + demo |
-| Sindhi custom 32k (este) | SentencePiece Unigram + byte fallback | 32.000 | no disponible (1,233 en FLORES+) | no disponible | 0,000% | CC BY-SA 4.0 | Hugging Face |
-| Sindhi custom 150k (este) | SentencePiece Unigram + byte fallback | 150.000 | la mejor del estudio | no disponible | 0,000% | CC BY-SA 4.0 | Hugging Face |
-| XLM-RoBERTa (tokenizador) | SentencePiece BPE, multilingue | 250.000 | 1,512 | 65,4% | no disponible | MIT | Ampliamente disponible |
-| Llama 3.2 (tokenizador) | BPE (tiktoken-style), multilingue | 128.256 | 2,896 | 18,2% | no disponible | Llama 3.2 Community License | Ampliamente disponible |
-| TinyLlama_Sindhi (tokenizador) | no disponible en la informacion | no disponible | 1,193 (FLORES+) | no disponible | no disponible | no disponible | no disponible |
-
-La comparacion es en terminos de coste de tokenizacion, no de calidad de modelado: ninguno de los tres tokenizadores multilingues de referencia esta optimizado para la escritura perso-arabe del sindhi, y la diferencia de fertilidad (1,147 frente a 2,896) se traduce directamente en coste de entrenamiento y de inferencia.
+| Tokenizador | Tipo | Vocabulario | Fertilidad (media) | Retención token único | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sindhi Tokenizer 64k | SentencePiece Unigram, byte-fallback | 64.000 | 1,147 | 88,6% | CC BY-SA 4.0 | Hugging Face |
+| XLM-RoBERTa | SentencePiece BPE multilingüe | 250.000 | 1,512 | 65,4% | MIT | Hugging Face |
+| Llama 3.2 | BPE multilingüe | 128.256 | 2,896 | 18,2% | Llama 3.2 Community License | Hugging Face |
+| TinyLlama_Sindhi | BPE ajustado a sindhi | no disponible | 1,193 (FLORES+) | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de lenguaje**: no genera texto ni resuelve tareas; es un componente de preprocesado. Cualquier expectativa de rendimiento tipo MMLU o HumanEval queda fuera de su alcance por definicion.
-- **Sin validacion downstream**: la model card declara explicitamente que el tokenizador no se ha probado dentro de un modelo entrenado, por lo que el beneficio real en perplejidad o en tareas finales no esta medido.
-- **Sin validar para voz**: no se ha evaluado en reconocimiento automatico del habla ni en sintesis de voz, donde los requisitos de tokenizacion difieren.
-- **Solo escritura perso-arabe**: no cubre sindhi escrito en devanagari, variedad usada por parte de la comunidad en la India. Aplicarlo a ese texto degradaria la segmentacion y dispararia el byte fallback.
-- **Sesgo de dominio del corpus**: al entrenarse sobre Wikipedia y un corpus LLM concreto, la cobertura lexica puede ser menor en registros coloquiales, dialectales o tecnicos especializados; el autor no publica analisis de sesgo ni desglose por dominio.
-- **Riesgo de infrarrepresentacion de variantes dialectales**: no se documenta la distribucion geografica o dialectal del corpus de 1,46 millones de frases.
-- **Sin token de padding**: el id de padding es -1, es decir, no existe; es necesario anadir uno manualmente antes de usarlo en entrenamiento por lotes, lo que es una fuente habitual de errores en pipelines.
-- **Licencia copyleft**: CC BY-SA 4.0 sobre el artefacto implica obligacion de atribucion y de compartir bajo la misma licencia las obras derivadas; conviene revisar la implicacion para productos comerciales que redistribuyan el vocabulario. El codigo del repositorio es MIT, con condiciones distintas.
-- **Adopcion practica nula por ahora**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion por terceros.
-- **Documentacion incompleta en algunos puntos**: los tamanos de fichero aparecen como "(measured at upload)" sin cifra, y los ejemplos de salida del codigo de la model card estan sin rellenar, por lo que no se puede verificar la tokenizacion de ejemplo sin ejecutar el modelo.
+- No es un modelo de lenguaje: no genera texto ni contiene pesos neuronales; solo segmenta y reconstruye texto.
+- No validado para reconocimiento de voz ni síntesis de voz.
+- No validado para sindhi en escritura devanagari.
+- No probado aún dentro de un modelo downstream, por lo que el impacto real en tareas finales está por confirmar.
+- La comprobación de round-trip reporta 0,0000% de pérdida de longitud normalizada, pero es una comprobación basada en longitud: puede no detectar sustituciones de igual longitud o reordenamientos de caracteres, por lo que no garantiza identidad carácter a carácter.
+- La licencia CC BY-SA 4.0 impone compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial del vocabulario o de modelos que lo incorporen.
+- Riesgo de sesgos del corpus de entrenamiento (Wikipedia y corpus sindhi), que puede infrarepresentar determinados registros o variantes dialectales.
+- La tasa de byte-fallback del 0,138% implica que una pequena fracción de tokens se representa como bytes, lo que puede afectar ligeramente a la eficiencia en textos con caracteres poco frecuentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alinawazmahar/sindhi-tokenizer
 - Repositorio GitHub: https://github.com/alinawazcode/sindhi-tokenizer
-- Documentacion: https://alinawazcode.github.io/sindhi-tokenizer/
-- Paper: https://github.com/alinawazcode/sindhi-tokenizer/blob/main/docs/paper.md
-- Explicacion tecnica: https://github.com/alinawazcode/sindhi-tokenizer/blob/main/docs/explainer.md
+- Documentación: https://alinawazcode.github.io/sindhi-tokenizer/
+- Borrador del manuscrito (no publicado): https://github.com/alinawazcode/sindhi-tokenizer/blob/main/docs/paper.md
+- Explicación técnica: https://github.com/alinawazcode/sindhi-tokenizer/blob/main/docs/explainer.md
 - Demo interactiva: https://github.com/alinawazcode/sindhi-tokenizer/blob/main/demo/app.py
-- Dataset de entrenamiento citado: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset de entrenamiento citado: https://huggingface.co/datasets/shaikhsalman/sindhi-llm-corpus
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset sindhi-llm-corpus: https://huggingface.co/datasets/shaikhsalman/sindhi-llm-corpus

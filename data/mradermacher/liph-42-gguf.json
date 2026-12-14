@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Liph.42-GGUF",
+  "slug": "mradermacher-liph-42-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Liph.42-GGUF",
+  "created_at": "2024-12-21T06:07:54.000Z",
+  "updated_at": "2026-12-13T23:29:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "phi",
+    "phi2",
+    "text-generation-inference",
+    "en",
+    "base_model:liminerity/Liph.42",
+    "base_model:quantized:liminerity/Liph.42",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 136,
+  "trending_score": 0,
+  "parameters": 2779683840,
+  "parameters_human": "2.78B",
+  "storage_bytes": 24997207424,
+  "storage_human": "25.0 GB",
+  "context_length": 2048,
+  "base_model": "liminerity/Liph.42",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

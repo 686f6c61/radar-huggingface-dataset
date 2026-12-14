@@ -2,94 +2,83 @@
 
 ## Resumen
 
-El repositorio `dona-ima/paligemma2-snli-ve-lora` contiene un artefacto publicado en Hugging Face con la librería `transformers` y pesos en formato `safetensors`. El tamaño del repositorio es de 0,1 GB, lo que es coherente con un adaptador LoRA más que con un modelo completo, aunque la model card no lo confirma de forma explícita. La ficha publicada por el autor es la plantilla automática de Hugging Face y no contiene ninguna descripción, dato de entrenamiento, licencia ni resultado de evaluación.
+`dona-ima/paligemma2-snli-ve-lora` es un adaptador LoRA publicado en Hugging Face por el usuario dona-ima. El identificador del repositorio sugiere que se trata de un ajuste fino del modelo multimodal PaliGemma 2 de Google sobre una tarea de inferencia de lenguaje natural (SNLI) en una variante lingüística identificada como "ve". Sin embargo, esta interpretación se deduce únicamente del nombre del repositorio: la model card no confirma ni el modelo base, ni la tarea, ni el idioma, ni el procedimiento de entrenamiento.
 
-El identificador del modelo sugiere una especialización sobre la familia PaliGemma 2 (modelo vision-language de Google) entrenada con el conjunto de datos SNLI-VE, orientado a entailment visual: determinar si una hipótesis textual se deduce de una premisa compuesta por imagen y texto. Esta interpretación procede únicamente del nombre del repositorio y no está respaldada por la model card ni por documentación adicional, por lo que debe tratarse como no confirmada.
+La model card es la plantilla automática de transformers, con todos los campos marcados como "[More Information Needed]". No se declara licencia, idioma, pipeline ni procedencia de los datos. El repositorio ocupa 0,1 GB y contiene pesos en formato safetensors, lo que es coherente con un adaptador LoRA (pesos de bajo rango) más que con un modelo completo.
 
-El modelo registra 0 descargas y 1 like en el momento de la consulta, y fue creado y actualizado el 16 de septiembre de 2026. No se dispone de información sobre parámetros, contexto, idiomas, licencia ni métricas, por lo que esta ficha recoge mayoritariamente la ausencia de datos y las advertencias asociadas a su uso.
+Por su estado actual (cero descargas, un like, metadatos incompletos), el modelo debe considerarse un artefacto experimental sin documentación verificable. Es relevante únicamente como referencia para quien quiera inspeccionar el adaptador, no como componente listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un adaptador sobre PaliGemma 2, sin confirmar) |
-| Parametros totales | no disponible (repositorio de 0,1 GB, compatible con un adaptador LoRA) |
-| Parametros activos | no aplica segun la informacion disponible |
+| Arquitectura | no disponible (el nombre sugiere adaptador LoRA sobre PaliGemma 2; sin confirmar) |
+| Parametros totales | no disponible (repo de 0,1 GB, compatible con un adaptador LoRA) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el sufijo "ve" del nombre no está documentado) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria declarada | transformers |
-| Tamano del repositorio | 0,1 GB |
-| Etiquetas | transformers, safetensors, arxiv:1910.09700, endpoints_compatible, region:us |
-| Fecha de creacion | 2026-09-16 |
-| Fecha de ultima actualizacion | 2026-09-16 |
-| Descargas | 0 |
-| Likes | 1 |
+| Libreria | transformers |
+| Etiqueta de region | region:us |
+| Descargas / likes | 0 / 1 |
+| Fecha de creacion / actualizacion | 2026-09-16 / 2026-10-11 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura, el procedimiento de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni la existencia de fases de RLHF, DPO o ajuste supervisado. La model card es la plantilla automatica de Hugging Face y todos los campos relevantes aparecen marcados como `[More Information Needed]`.
+No hay información publicada sobre la arquitectura en la model card. El nombre del repositorio apunta a un adaptador LoRA aplicado sobre PaliGemma 2, un modelo visión-lenguaje de Google, y el sufijo "snli-ve" sugiere un ajuste para inferencia de lenguaje natural (SNLI) en una variante de idioma no especificada. Ninguno de estos extremos está confirmado por el autor.
 
-El unico indicio tecnico disponible es el identificador del repositorio, que apunta a PaliGemma 2 como modelo base y a SNLI-VE como tarea de ajuste. PaliGemma 2 es una familia de modelos vision-language de tipo transformer con codificador de vision SigLIP y decodificador Gemma 2, publicada en variantes de 3B, 10B y 28B parametros. SNLI-VE es un conjunto de datos de entailment visual derivado de Flickr30k. Ninguno de estos extremos esta verificado en la informacion proporcionada, y se desconoce si el adaptador es LoRA, QLoRA u otra variante de ajuste eficiente.
+Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset, el uso de RLHF/DPO ni hiperparámetros como rango del adaptador, alpha, tasa de aprendizaje o régimen de precisión. La sección de entrenamiento de la model card está íntegramente sin cumplimentar.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Si se confirmase la naturaleza sugerida por el identificador, el modelo estaria orientado a clasificacion de entailment visual (relacion de implicacion, neutralidad o contradiccion entre una premisa imagen-texto y una hipotesis textual).
+- No hay capacidades documentadas por el autor.
+- Por el nombre del repositorio, cabría esperar capacidades de clasificación o inferencia textual sobre pares de frases (formato SNLI), pero no está verificado.
+- Si el modelo base es efectivamente PaliGemma 2, podría heredar capacidades visión-lenguaje, pero no hay confirmación ni ejemplos de uso.
 - Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades de vision o audio: no disponible, aunque el nombre sugiere entrada visual si se confirma la base PaliGemma 2.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se derivan unicamente del identificador del repositorio. No estan respaldados por la model card ni por evaluaciones publicadas.
+- Evaluación de adaptadores LoRA: inspeccionar la estructura de los pesos safetensors para estudiar cómo se organiza un adaptador de bajo rango sobre un modelo multimodal.
+- Reproducción experimental: si se confirma el modelo base y la tarea, podría servir como punto de partida para replicar un ajuste SNLI.
+- Investigación sobre variantes lingüísticas: el sufijo "ve" podría indicar un experimento con una variedad del español o del portugués, útil como caso de estudio si se documenta.
+- Docencia sobre model cards: ejemplo práctico de repositorio con metadatos incompletos y de los riesgos que ello conlleva.
+- Comparación de pipelines de transformers: probar la carga del adaptador con la librería transformers para verificar compatibilidad.
+- Base para un ajuste posterior: solo si el autor publica instrucciones y licencia que lo permitan.
 
-- Verificacion automatica de descripciones de producto: dado un par imagen-texto, comprobar si la descripcion textual se deduce de la imagen, util en catalogos de comercio electronico donde se generan descripciones automaticamente.
-- Moderacion de contenido grafico con afirmaciones asociadas: validar si el texto que acompana a una imagen es consistente con su contenido, como filtro auxiliar en plataformas de contenido generado por usuarios.
-- Evaluacion de subtitulos y pies de foto: determinar si un pie de foto generado por otro modelo se deduce de la imagen, integrable en pipelines de control de calidad de descripciones.
-- Auditoria de conjuntos de datos vision-language: uso del clasificador para detectar pares imagen-texto mal alineados dentro de un corpus de entrenamiento o evaluacion.
-- Accesibilidad y descripcion de imagenes: comprobacion de la fidelidad de descripciones alternativas generadas para lectores de pantalla antes de su publicacion.
-- Investigacion academica en entailment visual: reproduccion o comparacion de experimentos sobre SNLI-VE con modelos vision-language de gran tamano ajustados mediante tecnicas de parametros eficientes.
-- Asistencia a anotacion humana: preetiquetado de triples (premisa, hipotesis, etiqueta) en proyectos de anotacion de entailment visual, reduciendo el coste de la revision manual.
+En ningún caso se recomienda su uso en producción, atención al cliente, generación de código ni tareas críticas sin documentación adicional.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye la seccion de evaluacion cumplimentada y no se ha localizado ningun informe, blog o paper asociado al repositorio. No se dispone tampoco de metricas sobre SNLI-VE (accuracy, F1) ni sobre benchmarks generales como MMLU, GSM8K o HumanEval.
+## Requisitos de hardware
+
+- VRAM estimada para inferencia: no disponible. Un adaptador LoRA de 0,1 GB requiere, en la práctica, cargar el modelo base completo; sin conocerlo no puede estimarse la VRAM.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; dependería del modelo base.
+- Opciones de despliegue: transformers es la librería declarada. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se dispone de parametros, contexto, licencia ni resultados de evaluacion del modelo descrito. La tabla siguiente recoge la situacion frente a referencias plausibles, marcando los campos no confirmados.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos confirmados |
-|---|---|---|---|---|---|
-| dona-ima/paligemma2-snli-ve-lora | no disponible | no disponible | no disponible | Hugging Face, safetensors, 0 descargas | Repositorio de 0,1 GB |
-| PaliGemma 2 (familia base, referencia) | 3B, 10B y 28B segun variante | no disponible en esta busqueda | no disponible en esta busqueda | Hugging Face | No se confirma que sea la base de este adaptador |
-| Modelos especializados en entailment visual | no disponible | no disponible | no disponible | no disponible | No se dispone de referencias verificadas |
-
-Cualquier comparacion cuantitativa con alternativas requeriria disponer de la arquitectura exacta, el modelo base y las metricas de evaluacion, ninguno de los cuales esta publicado.
+No disponible. No se conocen adaptadores comparables con documentación suficiente, y el modelo base no está confirmado.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automatica de Hugging Face y no aporta informacion sobre uso previsto, datos de entrenamiento o evaluacion.
-- Se desconoce la licencia, lo que impide determinar si el uso comercial esta permitido. No debe asumirse que los terminos de PaliGemma 2 o Gemma se heredan sin verificacion expresa.
-- Se desconoce el origen de los datos de ajuste; si se confirma SNLI-VE, el modelo heredara los sesgos de ese conjunto, que contiene imagenes de Flickr30k con sesgos demograficos y culturales documentados en la literatura.
-- Riesgo de alucinacion no evaluado: no hay estudios sobre la fiabilidad del modelo en la tarea declarada ni sobre su calibracion.
-- No se especifican idiomas soportados; no puede asumirse un rendimiento multilingue.
-- No se especifica la longitud de contexto, lo que impide planificar despliegues con entradas largas.
-- El numero de descargas es cero y no hay historial de uso, issues ni discusiones asociadas, por lo que el modelo no ha sido validado por la comunidad.
-- La fecha de creacion registrada (2026-09-16) es posterior a la fecha de consulta habitual de referencias, dato que conviene verificar directamente en el repositorio antes de citarlo.
-- Si el artefacto es un adaptador LoRA, requiere descargar y cargar el modelo base correspondiente, con el coste de almacenamiento y computo asociado, no reflejado en los 0,1 GB del repositorio.
-- La etiqueta `arxiv:1910.09700` corresponde al articulo sobre estimacion de emisiones de carbono y no a un paper del modelo; fue introducida por la plantilla automatica.
+- Model card generada automáticamente y sin cumplimentar: no hay información sobre sesgos, datos, entrenamiento ni evaluación.
+- Licencia no declarada: no puede asumirse uso comercial. El modelo base PaliGemma, si se confirma, tiene su propia licencia (Gemma Terms of Use) que condiciona el uso del adaptador.
+- Riesgo de alucinación: no evaluado.
+- Cero descargas y un único like: sin validación por parte de la comunidad.
+- El significado de "snli-ve" y "ve" es una inferencia a partir del nombre, no un dato verificado.
+- No hay información sobre idiomas, contexto máximo ni formato de prompt.
+- No apto para producción sin documentación adicional del autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/dona-ima/paligemma2-snli-ve-lora
-- Paper referenciado en la plantilla de la model card (Lacoste et al., 2019, sobre estimacion de emisiones): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact#compute
-- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la busqueda web realizada. Los resultados obtenidos corresponden a terminos homonimos sin relacion con el repositorio.
+- Paper citado en las etiquetas (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact#compute

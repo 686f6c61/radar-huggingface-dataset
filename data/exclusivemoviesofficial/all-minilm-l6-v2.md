@@ -2,102 +2,100 @@
 
 ## Resumen
 
-all-MiniLM-L6-v2 es un modelo de embeddings de frases desarrollado originalmente por el equipo de sentence-transformers de Hugging Face. Convierte oraciones y parrafos cortos en vectores densos de 384 dimensiones que capturan su significado semantico, lo que lo hace util para busqueda semantica, clustering y similitud entre textos. Su arquitectura es un transformer BERT MiniLM de 6 capas y 22,7 millones de parametros, derivado del modelo base nreimers/MiniLM-L6-H384-uncased.
+all-MiniLM-L6-v2 es un modelo de embeddings de frases (sentence embeddings) basado en la arquitectura BERT MiniLM, derivado de nreimers/MiniLM-L6-H384-uncased. Lo desarrolla originalmente Sentence Transformers (UKP Lab, TU Darmstadt) y en este caso se distribuye a traves de la cuenta ExclusiveMoviesOfficial, que replica la version canonica del modelo. Su funcion es convertir texto en vectores densos de 384 dimensiones utiles para similitud semantica, busqueda semantica y clustering, no para generacion de texto. Con 22.713.728 parametros y una ventana de 256 tokens, es un modelo compacto pensado para inferencia de baja latencia y alto throughput en entornos con recursos limitados.
 
-El repositorio analizado (ExclusiveMoviesOfficial/all-MiniLM-L6-v2) es una republicacion byte a byte de los pesos originales de sentence-transformers/all-MiniLM-L6-v2 en la revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41, publicada por EXCLUSIVE MOVIES LTD. Segun la propia model card, los 28 archivos comparados por sha256 son identicos al origen y no se ha entrenado, ajustado ni evaluado nada nuevo; la unica diferencia es la tarjeta del repositorio.
+Su relevancia actual radica en que es uno de los modelos de embeddings mas utilizados como baseline en sistemas de recuperacion (RAG), deduplicacion semantica y ranking, por su equilibrio entre calidad y coste computacional. La licencia Apache 2.0 permite uso comercial sin restricciones de atribucion de peso. No obstante, esta publicacion concreta esta marcada como acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-Su relevancia practica sigue siendo alta: es uno de los modelos de embeddings mas ligeros y rapidos del ecosistema, con licencia Apache 2.0, y sirve como componente de recuperacion en pipelines RAG, motores de busqueda semantica y sistemas de deduplicacion a gran escala donde el coste por embedding es critico.
+Conviene senalar que esta ficha describe la version estandar de all-MiniLM-L6-v2; la copia de ExclusiveMoviesOfficial no anade cambios tecnicos conocidos sobre el modelo original de sentence-transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT MiniLM (6 capas, 384 dimensiones ocultas) |
+| Arquitectura | Transformer BERT MiniLM (encoder, 6 capas, hidden 384) |
 | Parametros totales | 22.713.728 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens de entrada (truncado por defecto); maximo posicional del modelo base 512 |
-| Tipos de cuantizacion | no especificados en la model card; compatible con cuantizacion via ONNX, OpenVINO y Rust |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, PyTorch, TensorFlow, Rust, ONNX, OpenVINO |
-| Dimension del embedding | 384 |
-| Pooling | mean pooling sobre token embeddings con atencion a la mascara |
-| Normalizacion | L2 sobre el vector resultante |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens (max_seq_length) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (formatos declarados: pytorch, tf, rust, onnx, safetensors, openvino) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, pytorch, tf, onnx, openvino, rust |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de tipo BERT con 6 capas y 384 dimensiones ocultas, destilado y preentrenado como MiniLM-L6-H384-uncased por Nils Reimers. Sobre esa base se aplico un ajuste fino con objetivo contrastivo: dado un par de frases, el modelo debe predecir cual de un conjunto de frases muestreadas aleatoriamente era la verdadera pareja en el dataset. La similitud se calcula como coseno entre embeddings y la perdida es entropia cruzada sobre los pares positivos frente a los negativos del batch.
+El modelo es un encoder transformer de tipo BERT MiniLM con 6 capas, dimension oculta de 384 y atencion multi-cabeza estandar. Se obtiene por destilacion de conocimiento desde un modelo BERT mas grande (MiniLM-L6-H384-uncased) y se entrena con el objetivo de sentence-transformers para producir embeddings normalizados de frases. La salida es un vector de 384 dimensiones por texto, adecuado para similitud coseno.
 
-El ajuste fino se realizo sobre un dataset de aproximadamente 1.000 millones de pares de frases, agregando fuentes como S2ORC, StackExchange, MS MARCO, GooAQ, Yahoo Answers, CodeSearchNet, SearchQA, ELI5, SNLI, MultiNLI, WikiHow, Natural Questions, TriviaQA, Flickr30k captions, SimpleWiki, QQP, SPECTER, PAQ y WikiAnswers. El entrenamiento se llevo a cabo en 7 TPUs v3-8 durante la Community Week de Hugging Face dedicada a JAX/Flax. No se documenta en la model card el uso de RLHF ni DPO, algo esperable en un modelo de embeddings y no generativo.
+El entrenamiento original de all-MiniLM-L6-v2 combina un corpus masivo de pares de frases y datos de NLI (natural language inference) y recuperacion, segun los datasets referenciados en la model card: s2orc, stackexchange_xml, ms_marco, gooaq, yahoo_answers_topics, code_search_net, search_qa, eli5, snli, multi_nli, wikihow, natural_questions, trivia_qa, sentence-compression, flickr30k-captions, altlex, simple-wiki, QQP, SPECTER, PAQ_pairs y WikiAnswers. El numero exacto de tokens de entrenamiento no se detalla en la informacion disponible. No se documenta RLHF ni DPO, al tratarse de un modelo de embeddings y no de generacion.
 
-La innovacion principal es la eficiencia: la destilacion de MiniLM reduce el coste de inferencia manteniendo una calidad competitiva en tareas de similitud semantica, lo que permite desplegarlo en CPU y en GPUs de consumo con latencias de milisegundos.
+La innovacion tecnica principal es la destilacion MiniLM, que reduce el coste de inferencia manteniendo una calidad competitiva en tareas de similitud semantica, y el uso de sentence-transformers para producir embeddings directamente comparables sin pooling manual.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y parrafos cortos en un espacio vectorial de 384 dimensiones.
-- Similitud semantica entre textos mediante distancia coseno.
-- Busqueda semantica y recuperacion de informacion (retrieval) en bases vectoriales.
-- Clustering y agrupamiento de documentos por similitud.
-- Deduplicacion y near-duplicate detection de textos.
-- Clasificacion de textos mediante embeddings + clasificador ligero.
-- Extraccion de caracteristicas (feature extraction) a nivel de frase.
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales: no dispone de modo thinking, vision ni audio.
+- Generacion de embeddings de frases de 384 dimensiones para similitud semantica y busqueda.
+- Extraccion de caracteristicas (feature-extraction) a nivel de token y de secuencia.
+- Similitud semantica entre pares de textos (sentence-similarity).
+- Recuperacion densa (dense retrieval) para sistemas RAG y motores de busqueda semantica.
+- Clustering y deduplicacion de documentos por similitud coseno.
+- Clasificacion de texto por similitud a prototipos o ejemplos etiquetados.
+- Soporte multilingue: no, unicamente ingles.
+- Tool calling / function calling: no disponible (no es un modelo generativo).
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Busqueda semantica en bases de datos vectoriales: el modelo genera embeddings de 384 dimensiones que se indexan en motores como FAISS, Qdrant o pgvector; su bajo coste permite indexar millones de documentos en CPU y consultar con latencia de pocos milisegundos.
-- Pipelines RAG (retrieval-augmented generation): se usa como retriever para seleccionar los fragmentos de contexto mas relevantes antes de pasarlos a un LLM generativo, reduciendo el numero de tokens enviados al modelo grande.
-- Deduplicacion de catalogos y datasets: al comparar embeddings normalizados con coseno se detectan near-duplicates en corpus de noticias, fichas de producto o registros de CRM sin comparar cada par de cadenas.
-- Clasificacion y enrutado de tickets de soporte: se calcula el embedding del ticket y se compara contra centroides de categorias previamente etiquetadas, lo que permite enrutar sin entrenar un modelo supervisado pesado.
-- Moderacion y filtrado de contenido: se agrupan mensajes por similitud para identificar campanas de spam o contenido repetido, aprovechando la velocidad de inferencia en CPU.
-- Sistemas de recomendacion basados en contenido: se representan descripciones de articulos o perfiles de usuario como vectores y se calcula similitud para sugerir items afines.
-- Analisis de similitud en investigacion: comparacion de abstracts, preguntas de encuestas o respuestas abiertas en estudios academicos, con la ventaja de que el modelo cabe en cualquier portatil.
+- Busqueda semantica en documentacion tecnica: indexar fragmentos de hasta 256 tokens y recuperar los mas similares a una consulta mediante similitud coseno; su tamano reducido permite indexar millones de fragmentos en CPU.
+- RAG (retrieval-augmented generation): generar embeddings de chunks de conocimiento y de la pregunta del usuario para alimentar un LLM generativo con el contexto mas relevante.
+- Deduplicacion de registros y catalogos: calcular embeddings de titulos o descripciones y agrupar por umbral de similitud para eliminar duplicados en bases de datos.
+- Clasificacion zero-shot y few-shot: comparar el embedding de un texto con los de etiquetas o ejemplos representativos y asignar la clase mas cercana.
+- Moderacion y filtrado de contenido: detectar textos semanticamente proximos a patrones conocidos de spam o abuso mediante similitud vectorial.
+- Recomendacion de articulos o preguntas relacionadas: en foros y bases de conocimiento, ordenar candidatos por similitud al texto consultado.
+- Agrupamiento de tickets de soporte: clusterizar incidencias por embeddings para enrutarlas automaticamente a equipos especializados.
+- Evaluacion de similitud en pipelines de QA: comparar respuestas candidatas con la referencia para metricas de calidad semanticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card original no incluye tablas de evaluacion (MTEB, STS, etc.) en el texto proporcionado, y el repositorio analizado es una copia sin evaluacion adicional por parte del publicador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en FP32 (22,7 M de parametros, ~91 MB de pesos), lo que permite ejecutarlo en cualquier GPU e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; funciona bien en T4, L4, RTX 3060, RTX 4090, A10, A100 y H100, aunque el cuello de botella suele ser el ancho de banda de memoria mas que la capacidad.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas e incluso en Raspberry Pi y moviles via ONNX.
-- Opciones de despliegue: sentence-transformers, Hugging Face Transformers, Text Embeddings Inference (TEI), vLLM (soporte de embeddings), llama.cpp (via conversion GGUF), Ollama (con adaptadores), ONNX Runtime, OpenVINO, FastEmbed y bindings de Rust.
-- Latencia y throughput estimados: no disponibles de forma oficial en la informacion proporcionada; por el tamano del modelo, en CPU moderna se esperan decenas o cientos de frases por segundo y en GPU miles por segundo, pero son estimaciones orientativas no verificadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 M de parametros, ~91 MB de pesos); en fp16 ~45 MB; en int8 ~23 MB.
+- GPU recomendadas: cualquier GPU moderna; funciona bien en A100, H100 y RTX 4090 para alto throughput, pero no las necesita.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 2060, etc.); tambien en CPU.
+- Opciones de despliegue: sentence-transformers, Hugging Face Text Embeddings Inference (TEI), ONNX Runtime, OpenVINO, transformers.js (rust/onnx), llama.cpp no aplica.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por su tamano, se espera latencia de milisegundos por frase en CPU y throughput de miles de frases por segundo en GPU, aunque no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension embedding | Contexto | Idiomas | Licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| all-MiniLM-L6-v2 (este repo) | 22,7 M | 384 | 256 tokens | en | Apache 2.0 |
-| all-Mpnet-base-v2 | ~109 M | 768 | 384 tokens | en | Apache 2.0 |
-| multi-qa-MiniLM-L6-cos-v1 | 22,7 M | 384 | 512 tokens | en | Apache 2.0 |
-| paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | 384 | 128 tokens | multilingue | Apache 2.0 |
+| all-MiniLM-L6-v2 (esta ficha) | 22,7 M | 256 | en | apache-2.0 | gated en este repo |
+| all-MiniLM-L12-v2 | ~33 M | 256 | en | apache-2.0 | publico |
+| all-mpnet-base-v2 | ~109 M | 384 | en | apache-2.0 | publico |
+| paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | 128 | multilingue | apache-2.0 | publico |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para cuantificar diferencias de calidad entre estos modelos; la eleccion suele depender del equilibrio entre latencia, dimension del vector y cobertura idiomatica.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para cuantificar diferencias de calidad entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles: el rendimiento en castellano u otros idiomas degrada notablemente y no esta recomendado para produccion multilingue.
-- Trunca la entrada a 256 tokens: textos mas largos pierden informacion, lo que afecta a la calidad del embedding en documentos extensos.
-- No es un modelo generativo: no produce texto, no razona, no hace tool calling ni soporta agentes.
-- Riesgo de sesgos: al entrenarse sobre datasets web (StackExchange, Yahoo Answers, Reddit-like, etc.) puede heredar sesgos sociales, de genero y culturales presentes en esos corpus.
-- Riesgo de alucinacion: no aplica en sentido estricto al no generar texto, pero la similitud semantica puede producir falsos positivos en retrieval cuando los textos comparten vocabulario pero no significado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; el repositorio analizado mantiene esa licencia y declara que los pesos son identicos al origen.
-- Caveat de procedencia: este repositorio concreto es una republicacion sin cambios por parte de EXCLUSIVE MOVIES LTD.; para produccion se recomienda usar el repositorio oficial de sentence-transformers, que recibe mantenimiento y actualizaciones.
-- El repositorio tiene 2 descargas y 0 likes en el momento del analisis, lo que sugiere escasa adopcion y ausencia de validacion comunitaria independiente.
+- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado.
+- Ventana de contexto de 256 tokens: los textos mas largos se truncan, lo que puede perder informacion relevante.
+- No es un modelo generativo: no produce texto, solo embeddings; no admite tool calling ni razonamiento multi-paso.
+- Riesgo de sesgos heredados de los corpus de entrenamiento (NLI, StackExchange, Wikipedia, etc.), que pueden reflejar estereotipos presentes en esos datos.
+- Riesgo de falsos positivos en similitud semantica cuando los textos comparten vocabulario pero difieren en intencion; conviene calibrar umbrales.
+- La publicacion concreta de ExclusiveMoviesOfficial esta marcada como gated: requiere aceptar condiciones en Hugging Face, lo que anade friccion para uso automatizado en produccion.
+- Aunque la licencia es Apache 2.0, conviene verificar que la copia distribuida mantiene los terminos del modelo original.
+- No se documentan en la informacion disponible los detalles de cuantizacion ni metricas de evaluacion de esta copia concreta.
 
 ## Enlaces
 
-- Repositorio analizado: https://huggingface.co/ExclusiveMoviesOfficial/all-MiniLM-L6-v2
-- Modelo original: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/all-MiniLM-L6-v2
 - Modelo base: https://huggingface.co/nreimers/MiniLM-L6-H384-uncased
-- Documentacion de sentence-transformers: https://www.SBERT.net
-- Paper MiniLM (arXiv:2002.10957, referenciado en la model card como 1904.06472 en el tag): https://arxiv.org/abs/1904.06472
-- Paper de sentence-transformers (arXiv:2102.07033): https://arxiv.org/abs/2102.07033
-- Paper de SimCSE / contrastive learning (arXiv:2104.08727): https://arxiv.org/abs/2104.08727
-- Hilo de la Community Week JAX/Flax: https://discuss.huggingface.co/t/open-to-the-community-community-week-using-jax-flax-for-nlp-cv/7104
-- Proyecto 1B training pairs: https://discuss.huggingface.co/t/train-the-best-sentence-embedding-model-ever-with-1b-training-pairs/7354
+- Paper MiniLM (arXiv:2002.10957): https://arxiv.org/abs/2002.10957
+- Paper sentence-transformers (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
+- Paper SPECTER (arXiv:2004.07159): https://arxiv.org/abs/2004.07159
+- Paper Sentence-BERT (arXiv:1904.06472): https://arxiv.org/abs/1904.06472
+- Paper SimCSE (arXiv:2104.08727): https://arxiv.org/abs/2104.08727
+- Paper Natural Questions (arXiv:1704.05179): https://arxiv.org/abs/1704.05179
+- Paper S2ORC (arXiv:1810.09305): https://arxiv.org/abs/1810.09305
+- Repositorio sentence-transformers: https://github.com/UKPLab/sentence-transformers

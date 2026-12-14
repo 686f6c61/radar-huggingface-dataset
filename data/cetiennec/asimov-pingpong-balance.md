@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Asimov 1: ping-pong ball balancing on a paddle es un checkpoint de aprendizaje por refuerzo (RL) que implementa una política de control para el robot humanoide Asimov 1 de Menlo Research (25 grados de libertad, sin pinza). El modelo resuelve una tarea concreta de manipulación dinámica: mantener una pelota de ping-pong en equilibrio sobre una pala de tenis de mesa sujeta en la muñeca derecha, percibida mediante la cámara de la cabeza del propio robot. Está entrenado con PPO en el simulador MuJoCo y desplegado en un robot real llamado "Albert", tanto con soporte de grúa como de pie.
+Asimov-pingpong-balance es una política de aprendizaje por refuerzo (PPO) entrenada para que el robot humanoide Asimov 1 mantenga una pelota de ping-pong de 40 mm sobre una pala de tenis de mesa que sostiene con la mano derecha, usando únicamente la cámara de su cabeza como sensor. Lo desarrolla el usuario cetiennec y se publica bajo licencia MIT en Hugging Face, con un repositorio de 0,1 GB que incluye pesos en PyTorch, código de despliegue, utilidades de calibración y activos de hardware imprimibles en 3D.
 
-La relevancia del trabajo radica en su enfoque de sim-to-real: el autor identifica los parámetros del brazo real (ganancias, amortiguamiento, fricción, retardo de 34 ms), modela el ruido de la cámara de Albert (jitter de 1,5 mm, hasta un 10 % de detecciones desviadas 1-3 cm, frames perdidos) y entrena con inclinaciones corporales realistas (7 grados con grúa, 12 grados de pie). El resultado es una política que logra 57 segundos de equilibrio en 60 segundos de prueba estando el robot de pie sin soporte, con una captura más larga de 46 segundos.
+El modelo resuelve un problema clásico de control dinámico de contacto: equilibrar un objeto esférico sobre una superficie plana con un brazo robótico de múltiples grados de libertad, en condiciones de ruido visual, latencia de red y perturbaciones externas. La propuesta es un pipeline completo de sim-to-real: la política se entrena en MuJoCo con un modelo de simulación ajustado a las características medidas del robot real (cinemática del brazo, ruido y latencia de la cámara), y se despliega sobre el hardware con un bucle de control a 50 Hz que corre en un Mac conectado por Wi-Fi.
 
-El repositorio es pequeño (0,1 GB) y contiene únicamente pesos y artefactos de entrenamiento; no incluye el modelo MJCF ni las mallas de Menlo, ni las grabaciones crudas del robot. La política es una MLP de 2 capas de 256 unidades con inferencia en numpy a unos 7 microsegundos por llamada, lo que la hace extremadamente ligera para despliegue en el propio robot.
+La relevancia actual está en que demuestra un flujo de trabajo reproducible de extremo a extremo para robótica humanoide: calibración guiada, ejecución segura con watchdog y handover al controlador de equilibrio del fabricante, y alternativas de controlador (PPO y MPC) para el mismo problema. No es un modelo de lenguaje: es un artefacto de política de control con pesos neuronales, por lo que las métricas de rendimiento son de equilibrio físico, no de benchmarks de NLP.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP de 2 capas de 256 unidades (política PPO) |
-| Parametros totales | no disponible (pesos en `best.pt`/`last.pt`; arquitectura 2x256) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; observación de 40 floats por paso) |
-| Tipos de cuantizacion | no disponible (inferencia en numpy, sin cuantización documentada) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Política neuronal entrenada con PPO (arquitectura exacta no disponible) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantización | no disponible (pesos PyTorch nativos) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`best.pt`, `last.pt`) con `args.json`, `log.csv`, `train.log` |
+| Formato de pesos | PyTorch (checkpoints `.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La política es una red MLP de 2 capas de 256 unidades entrenada con PPO en MuJoCo. La observación tiene 40 dimensiones: posición y velocidad de la pelota sobre la pala (estimadas por un predictor de Kalman), gravedad en el marco de la pala, giroscopio, acelerómetro, ángulos y velocidades del brazo, reloj de marcha (ceros cuando está de pie) y las últimas 3 acciones. La acción son 5 incrementos de articulaciones del brazo derecho (escalados por 0,03 rad) a 50 Hz.
+La política `albert_v3_final` se entrena con PPO en un simulador MuJoCo configurado para replicar el robot Albert: cinemática del brazo medida, ruido y latencia de la cámara de cabeza, y condiciones variables de apoyo (colgado de un pórtico o de pie). El entrenamiento incluye perturbaciones explícitas (empujones, golpecitos y sacudidas) para robustecer la política frente a contactos imprevistos. Existe una variante `albert_v4` afinada con la cinemática del brazo medida el 2026-11-22, y un controlador MPC sin entrenamiento que se ofrece como alternativa cuando la pala oscila.
 
-El entrenamiento incorpora un currículo, aleatorización de dominio y un modelo de cámara realista. La innovación principal es el ajuste del simulador al robot real: identificación del brazo con `tools/sysid_arm.py` (ganancias, amortiguamiento, fricción, retardo de 34 ms), ruido de cámara calibrado con datos de Albert y modelado de inclinaciones corporales entre 7 y 12 grados. El predictor de Kalman reproduce cada frame en su instante de captura (~105 ms de antigüedad), predice la posición actual de la pelota a partir de la inclinación de la pala, descarta outliers y aprende el error plano de la pala. Para el equilibrio de pie sin grúa, las piernas se mantienen rígidas en una postura centrada (cadera -0,50, rodilla 0,55, tobillo -0,21 rad) hallada en simulación libre.
+El pipeline de inferencia combina un detector de pelota sobre la imagen de la cámara de cabeza, un predictor de trayectoria de la pelota y la política que genera consignas articulares a 50 Hz. Todo el cómputo se ejecuta en un Mac (Apple silicon o Intel) o en Linux, con el robot enviando estados articulares por UDP y recibiendo consignas por Wi-Fi. La seguridad está integrada: ante Ctrl+C, error, caída de SSH o inclinación fuera del límite del watchdog, el brazo vuelve a una pose de reposo y el robot se entrega al controlador de equilibrio de Menlo.
 
 ## Capacidades
 
-- Equilibrado dinámico de una pelota de ping-pong sobre una pala sujeta en la muñeca derecha, con percepción por cámara de cabeza.
-- Control de brazo de 5 grados de libertad a 50 Hz mediante incrementos articulares.
-- Predicción de estado de la pelota con filtro de Kalman a partir de detecciones visuales ruidosas y retardadas.
-- Robustez ante perturbaciones: inclinaciones corporales de hasta 12 grados, retardo de brazo de 40-100 ms y ruido de cámara realista.
-- Operación de pie sin soporte de grúa con postura centrada precalculada.
-- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No soporta visión general, audio ni modo de razonamiento; la "visión" se limita a la detección de la pelota blanca sobre la pala roja.
+- Equilibrado dinámico de una pelota de ping-pong de 40 mm sobre una pala de tenis de mesa con la mano derecha.
+- Percepción basada únicamente en la cámara de cabeza, con detector y predictor de pelota integrados.
+- Control a 50 Hz de consignas articulares del brazo sobre el robot Asimov 1.
+- Robustez ante perturbaciones: entrenado con empujones, golpecitos y sacudidas en simulación.
+- Operación en dos modos: colgado de un pórtico (primeras pruebas) o de pie con las piernas en una postura estable bajo control articular.
+- Recuperación automática tras caída de la pelota: la política espera y reanuda el equilibrado cuando se vuelve a colocar la bola.
+- Handover seguro al controlador de equilibrio del fabricante al finalizar o ante fallo.
+- Controlador alternativo MPC sin entrenamiento para comparar comportamiento.
+- Ejecución en simulación completa (cámara renderizada, detector, predictor, política, brazo) sin necesidad de robot.
 
 ## Casos de uso
 
-- Investigación en sim-to-real para robótica humanoide: el checkpoint `albert_v2A` sirve como referencia de política que transfiere de MuJoCo a un robot real con 57 s de equilibrio de pie, útil para estudiar identificación de sistemas y calibración de sensores.
-- Desarrollo de control dinámico de manipuladores: la política de 5 acciones a 50 Hz puede integrarse en pipelines de control de brazo para tareas de equilibrio y seguimiento de objetos, con inferencia en numpy de ~7 us por llamada.
-- Validación de modelos de cámara y predictores de estado: el código de `asimov_pp/` incluye el modelo de cámara y el predictor de Kalman, reutilizables para evaluar robustez perceptiva en otros robots.
-- Benchmark de políticas RL en humanoides: los checkpoints `cam_*`, `balance`, `perturb` y `move` permiten comparar etapas de entrenamiento (92-100 % en simulación) y estudiar el efecto de la aleatorización de dominio.
-- Prototipado de seguridad en robots reales: el watchdog de inclinación cada 20 ms y la secuencia de recuperación (`stand()` -> `balance()`, nunca DAMP) son un ejemplo concreto para diseñar paradas seguras en producción.
-- Docencia y reproducción de experimentos: el repositorio incluye `train_*.sh`, `args.json` y `log.csv` para reproducir el entrenamiento PPO y el currículo en MuJoCo.
-- Evaluación con robot simulado: `tools/eval_albert` y el robot mock permiten ejecutar las rutas de código del robot real sin hardware, útil para CI de políticas de control.
+- Investigación en sim-to-real para robótica de contacto: el repositorio ofrece un caso completo y reproducible de transferencia de una política PPO desde MuJoCo a un humanoide real, con calibración documentada y registro de datos de ejecución reales.
+- Benchmark de control dinámico: comparar PPO (`albert_v3_final`, `albert_v4`) frente a MPC sobre el mismo hardware y las mismas condiciones, usando los logs a 50 Hz que genera cada ejecución.
+- Desarrollo de pipelines de percepción: el detector y el predictor de pelota sobre la cámara de cabeza sirven como base para experimentar con visión en robots humanoides con latencia y ruido reales.
+- Pruebas de seguridad y watchdog en robots: el código implementa parada segura, retorno a pose de reposo y handover al controlador del fabricante, útil como referencia para despliegues con humanos cerca.
+- Docencia y demostraciones: el modo simulación (`--sim --hand`) permite ejecutar el pipeline completo en un portátil sin robot, con vídeo de salida, lo que facilita clases y demos.
+- Replicación de hardware: el repositorio incluye el soporte de pala imprimible en 3D (STL), la plantilla de calibración en A4 y el tablero de ajedrez para calibración de cámara, lo que permite reproducir el montaje físico en un Asimov 1.
+- Generación de datos para aprendizaje: cada ejecución produce logs CSV a 50 Hz, detecciones de cámara, grabación del robot y cámara cruda, reutilizables para entrenar o evaluar nuevas políticas.
 
 ## Benchmarks y rendimiento
 
-| Escenario | Fecha | Configuración | Equilibrio en 60 s | Captura más larga |
-|---|---|---|---|---|
-| Albert con grúa, primera política Kalman | 2026-11-19 | `albert_perturb` (retardo de brazo en entrenamiento) | 11,5 s en 22 s | no disponible |
-| Albert con grúa, `albert_perturb` | 2026-11-19 | retardo de brazo en entrenamiento | 37 s | 33 s |
-| Albert con grúa, `albert_v2A` | 2026-11-20 | sim ajustada al robot | 43,5 s | 43 s (terminada por movimiento de grúa) |
-| Albert de pie, cuerda floja, `albert_v2A` | 2026-11-20 | sim ajustada al robot | 57 s | 46 s |
-| Simulación libre, `albert_v3_final` | no disponible | ajuste fino con inclinaciones | 70 % vs 65 % (v2A) | pelota a 2,1 vs 2,7 cm del centro |
-| Simulación genérica Asimov 1 (`cam_*`, `balance`/`perturb`/`move`) | no disponible | etapas 1-3 | 92-100 % | no disponible |
+Resultados publicados por el autor en el robot real, ejecuciones de 60 s con la pelota recolocada a mano tras cada caída:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+| Fecha | Controlador | Equilibrado en 60 s | Captura más larga |
+|---|---|---|---|
+| 2026-11-20 | `albert_v2A`, de pie | 57 s | 46 s |
+| 2026-11-22 | `albert_v3_final` | 57,2 s | 56,3 s |
+| 2026-11-22 | `albert_v4` | 45,5 s | 31,3 s |
+| 2026-11-23 | MPC, en pórtico | 56,9 s | 55,6 s |
+| 2026-11-23 | MPC | 59,8 s | 59,8 s |
+
+El autor advierte que los resultados dependen fuertemente de la calibración del día: la misma política mantuvo la pelota entre 6 y 57 s en una misma tarde. En simulación, con `--hand` y 60 s de ejecución, se esperan unos 50 s de equilibrado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; la política es una MLP de 2x256 con inferencia en numpy (~7 us por llamada), por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna o GPU integrada es suficiente. Para entrenamiento PPO en MuJoCo se recomienda una GPU con al menos 8 GB (RTX 3060 o superior), aunque no se documenta en la información disponible.
-- Cabe en GPU consumer: sí, en cualquier modelo (RTX 4090, RTX 3060, etc.) e incluso en CPU.
-- Opciones de despliegue: inferencia directa con `asimov_pp.ppo.load_policy` en numpy; en el robot real mediante `albert/run_policy.py` y menlo-sdk; simulación con MuJoCo y `albert.run_policy --sim`.
-- Latencia y throughput: ~7 us por llamada de política; control a 50 Hz (20 ms por paso); watchdog de seguridad cada 20 ms; predictor de Kalman con latencia de frame de ~105 ms.
+- Robot Asimov 1 con menlo-sdk configurado (`menlo setup`), pórtico o cuerda para las primeras ejecuciones.
+- Pala de tenis de mesa con goma roja, pelota blanca de 40 mm, soporte impreso en 3D (PETG, PLA+ o PA12, 6 paredes o 100 % de relleno) y tornillería M4 x 10 más bridas de 4,8 mm.
+- Ordenador de control: Mac con Apple silicon o Intel, o Linux, en la misma red Wi-Fi del robot, con `uv` instalado.
+- VRAM estimada para inferencia: no disponible; el repositorio no documenta requisitos de GPU y el cómputo descrito se ejecuta en CPU del Mac.
+- GPU recomendadas: no disponible.
+- Despliegue: scripts Python del propio repositorio (`albert.run_policy`), con opción de ejecución en el ordenador del robot (`albert/ONBOARD.md`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: bucle de control a 50 Hz; los estados articulares llegan por UDP y las consignas se envían por Wi-Fi, con la advertencia de que ejecutar en el ordenador del robot da una temporización más estable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Asimov 1 ping-pong balance (este) | Política RL (MLP 2x256) | no disponible | no aplica (obs. 40) | 57 s de equilibrio de pie en robot real | MIT | Hugging Face |
-| zecice/so101-pingpong-balance | Política RL para brazo SO-101 | no disponible | no aplica | no disponible en la información | no disponible | GitHub (inspiración declarada) |
-| Políticas genéricas Asimov 1 (`cam_*`, `balance`) | Política RL (MLP) | no disponible | no aplica | 92-100 % en simulación | MIT | Incluidas en el mismo repo |
-| Menlo Asimov 1 walking policy | Política RL de locomoción | no disponible | no aplica | no disponible | no disponible | menlo-sdk (no incluida) |
+| Modelo | Tipo | Hardware objetivo | Sensores | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| asimov-pingpong-balance (`albert_v3_final`) | Política PPO + MPC alternativo | Asimov 1 | Cámara de cabeza | MIT | Hugging Face, con código y activos de hardware |
+| Controlador de equilibrio de Menlo | Control propietario del fabricante | Asimov 1 | no disponible | no disponible | Incluido con el robot |
+| Políticas de equilibrado de objetos en humanoides de otros grupos | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre modelos comparables de terceros con la misma tarea y hardware en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay marcha con la pala en el robot: el control articular de menlo-sdk desactiva la política de caminar de Menlo, por lo que el checkpoint `albert_move` es débil y solo funciona en simulación.
-- La pose de la cámara, los offsets del brazo y el cero del cuello se desplazan cuando el robot cae; se requiere un marcador fiducial en la pala para recalibrar.
-- El repositorio no incluye el MJCF ni las mallas de Asimov 1 de Menlo, ni la malla de la copa de muñeca, ni grabaciones crudas ni imágenes de cámara; la reproducibilidad completa depende de material externo.
-- El rendimiento en el robot real está medido en sesiones concretas (2026-11-19 y 2026-11-20) y puede no generalizar a otras condiciones de iluminación, superficies o desgaste del hardware.
-- La tarea es muy específica (pelota blanca sobre pala roja); el detector no está diseñado para objetos genéricos y la "visión" es limitada.
-- No es un modelo de lenguaje: no tiene capacidades de texto, código, matemáticas ni multilingües; los sesgos y la alucinación no aplican en el sentido habitual, pero sí el riesgo de fallo perceptivo ante detecciones erróneas.
-- Licencia MIT: permite uso comercial, pero el material de Menlo (MJCF, mallas, menlo-sdk) puede tener sus propias restricciones no cubiertas por esta licencia.
-- El equilibrio de pie depende de una postura centrada hallada en simulación; la postura de pie nativa de Albert coloca el centro de masa en los dedos y vuelca.
-- La recuperación ante errores requiere grúa con cuerda tensa y luego floja; no se documenta una recuperación autónoma tras caída.
+- Altísima sensibilidad a la calibración: el propio autor reporta variaciones de 6 a 57 s de equilibrado con la misma política en una misma tarde.
+- Dependencia del hardware concreto: el modelo está ajustado al Asimov 1 y a su cámara de cabeza; no es transferible a otros robots sin reentrenamiento.
+- Requiere pórtico o cuerda para las primeras ejecuciones y E-Stop al alcance; no está pensado para operación desatendida.
+- La variante `albert_v4` rinde peor que `albert_v3_final` en las pruebas publicadas (45,5 s frente a 57,2 s), pese a estar afinada con mediciones más recientes.
+- El controlador MPC supera ligeramente a la política PPO en las pruebas publicadas (59,8 s frente a 57,2 s), lo que sugiere que la política neuronal no es la opción óptima en todos los casos.
+- No hay información sobre sesgos, alucinación o comportamiento multilingüe porque no es un modelo de lenguaje; esas categorías no aplican.
+- Licencia MIT: permite uso comercial y modificación, pero el repositorio no ofrece garantías ni soporte; los riesgos de seguridad física en el robot recaen en el operador.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es mínima.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cetiennec/asimov-pingpong-balance
-- Repositorio de Asimov 1 (Menlo Research): https://github.com/menloresearch/asimov-1
-- Inspiración SO-101 ping-pong balance: https://github.com/zecice/so101-pingpong-balance
-- Vídeo de simulación: https://huggingface.co/cetiennec/asimov-pingpong-balance/resolve/main/videos/5_albert_freestand_sim.mp4
-- Guía de operación con grúa: `albert/MORNING.md` (en el repositorio)
-- Guía de ejecución en la Raspberry Pi de Albert: `albert/ONBOARD.md` (en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/cetiennec/asimov-pingpong-balance
+- Dataset de ejecuciones reales: https://huggingface.co/datasets/cetiennec/asimov-pingpong-albert
+- Demo en el navegador (Space): https://huggingface.co/spaces/cetiennec/asimov-pingpong-balance
+- Repositorio del robot Asimov 1: https://github.com/menloresearch/asimov-1
+- Documentación de calibración: `docs/calibration.md` (dentro del repositorio del modelo)
+- Documentación del controlador MPC: `docs/mpc.md` (dentro del repositorio del modelo)
+- Guía de ejecución en el robot: `albert/ONBOARD.md` (dentro del repositorio del modelo)
+- Instalador uv: https://docs.astral.sh/uv/

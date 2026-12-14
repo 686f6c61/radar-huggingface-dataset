@@ -2,109 +2,110 @@
 
 ## Resumen
 
-GLM-5.3-Flash IQR-V4 es una conversión de cuantización del modelo zai-org/GLM-5.3-Flash (desarrollado por Z.AI), publicada por el usuario animusnull. No se trata de un entrenamiento nuevo ni de un fine-tune con datos adicionales, sino de un contenedor de pesos optimizado para el motor de inferencia radiance sobre GPUs AMD RDNA4 con ROCm. El objetivo es hacer servible un modelo de arquitectura MoE de gran tamaño en cuatro tarjetas de 32 GB mediante el reparto (tiering) de los expertos enrutados entre VRAM y memoria de host.
+GLM-5.3-Flash IQR-V4 es una conversión del modelo zai-org/GLM-5.3-Flash, publicado por Z.AI, a un único contenedor `.rad` para el motor de inferencia radiance sobre GPUs AMD RDNA4 con ROCm. Lo desarrolla el usuario animusnull y no es un modelo nuevo, sino una reempaquetación cuantizada del release original en FP8 por bloques. El objetivo es servir un modelo de arquitectura MoE de gran tamaño en cuatro tarjetas de consumo profesional (32 GB cada una) mediante el reparto de los expertos enrutados entre VRAM y memoria de host.
 
-La conversión parte de la release en block-FP8 de Z.AI y aplica una receta propia (glm53-iqr-v4.recipe): los expertos enrutados se comprimen a 4 bits mediante códigos trellis calculados (IQR-V4) tras una rotación Walsh-Hadamard de 128 puntos, mientras que el tronco denso y las proyecciones MLA q_a, kv_a, q_b y de salida se almacenan como int8 rotado (IQ8R). El resultado es un único fichero `.rad` de 158,9 GiB que mantiene una ventana de contexto de 262.144 tokens.
+La pieza central es la receta IQR-V4: los expertos enrutados se almacenan como códigos de celosía calculados de 4 bits tras una rotación de Walsh-Hadamard de 128 puntos, con una escala f32 por fila. El tronco denso, las proyecciones MLA y las capas compartidas se guardan como int8 rotado (IQ8R) con una escala por cada 256 columnas. El contenedor incluye además la capa borrador MTP (capa 45) para decodificación especulativa serial nativa.
 
-Su relevancia es fundamentalmente de infraestructura: demuestra que un MoE multimodal de esta escala puede servirse con latencia razonable en hardware AMD consumer/prosumer, a costa de sacrificar la capa MTP (sin decodificación especulativa) y de requerir un fork no fusionado del motor radiance. La licencia es MIT, heredada del modelo base.
+El contexto servido es de 262.144 tokens y el tamaño del fichero es de 162,6 GiB (174.594.022.936 bytes). Es relevante para quien quiera evaluar modelos MoE grandes en hardware AMD sin depender de CUDA, aunque su utilidad práctica está atada al ecosistema radiance y a un hardware muy concreto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atención MLA y capa MTP (excluida en esta conversión) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | MoE (modelo base GLM-5.3-Flash) con atención MLA, proyecciones KDA, indexador DSA y conexiones mHC; capa MTP adicional |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens (servido a 262.144) |
-| Tipos de cuantización | Expertos enrutados a 4 bits (IQR-V4, códigos trellis + rotación Walsh-Hadamard 128 puntos, una escala f32 por fila); tronco y proyecciones MLA q_a/kv_a/q_b/output a int8 rotado (IQ8R, una escala por 256 columnas); resto de pesos en el formato de la release (FP8 block) |
+| Tipos de cuantizacion | 4 bits (códigos de celosía IQR-V4) en expertos enrutados; int8 rotado (IQ8R) en tronco y proyecciones MLA; pesos restantes en el formato del release (FP8 por bloques); caché KV en i8 o fp8; capa MTP con expertos IQR-V4 y lineales IQ8R |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Contenedor `.rad` propietario del motor radiance (no safetensors, no GGUF) |
+| Formato de pesos | `.rad` (contenedor del motor radiance); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash es un transformer de mezcla de expertos (MoE) con capacidades multimodales de entrada imagen-texto. La model card de esta conversión menciona explícitamente varios componentes arquitectónicos: proyecciones MLA (Multi-head Latent Attention) q_a, kv_a, q_b y de salida; proyecciones y estado KDA; un indexador DSA; routers y normas; conexiones mHC; torre de visión; embedding y lm_head; y una capa MTP (Multi-Token Prediction) que aquí se descarta (`--max-spec 0`). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
+El modelo base es un transformer MoE con atención MLA (multi-head latent attention), proyecciones KDA, un indexador DSA y conexiones mHC, según los nombres de módulos citados en la model card. Esta conversión no entrena nada: toma el release FP8 por bloques de Z.AI y aplica una receta de cuantización sin datos de calibración (redondeo al más cercano). Los expertos enrutados pasan a códigos de celosía de 4 bits tras una rotación Walsh-Hadamard de 128 puntos; el tronco denso, las capas feed-forward compartidas y las proyecciones MLA q_a, kv_a, q_b y salida pasan a IQ8R. El resto de pesos (proyecciones y estado KDA, kv_b de MLA, indexador DSA, routers, normas, conexiones mHC, embedding, lm_head y torre de visión) se conservan tal cual venían en el release.
 
-Esta publicación no entrena ni ajusta el modelo: aplica una receta de cuantización post-entrenamiento sobre la release block-FP8 de Z.AI. La innovación técnica reside en el esquema de compresión: los expertos enrutados se codifican con códigos trellis calculados de 4 bits tras una rotación Walsh-Hadamard de 128 puntos (redondeo al más cercano, sin datos de calibración), mientras que el tronco se cuantiza a int8 con rotación y una escala por cada 256 columnas. Además, el motor radiance implementa un tiering de expertos que mantiene los más solicitados en VRAM y transmite el resto desde un pool de memoria de host fijada (pinned), con caché latente int8 o fp8 y caché de prefijo de 32 GiB.
+La innovación destacable es la inclusión de la capa borrador MTP (capa 45) para decodificación especulativa serial nativa, con 599 pesos `mtp.*`. El motor redacta en serie, un pase por token borrador, de modo que cada token adicional de profundidad cuesta un pase completo aunque no se acepte. El autor recomienda profundidad 2; a profundidad 3 midió decodificación más lenta que con MTP desactivado (45–58 tokens/s frente a 56–61 en un solo flujo). No se documenta el número de tokens de entrenamiento ni la composición del dataset del modelo base en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con contexto de 262.144 tokens.
-- Entrada de imágenes: pipeline image-text-to-text con torre de visión incluida en el contenedor (aunque no se han publicado benchmarks de imagen para esta release).
-- Tool calling y function calling a través de la API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`).
-- Salida estructurada (structured output).
-- Procesamiento de documentos largos: validado con needle-in-a-haystack 10/10 hasta 116k tokens y coherencia 20/20.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Sin decodificación especulativa: la capa MTP se omite, por lo que no hay aceleración por speculator.
-- Sin modo thinking explícito documentado en esta conversión.
+- Generación de texto y razonamiento conversacional multi-turno, con ventana de 262.144 tokens.
+- Entrada de imagen: el pipeline es image-text-to-text y la torre de visión está incluida en el contenedor, aunque no se han publicado benchmarks de imagen para este release.
+- Tool calling y salida estructurada vía API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`).
+- Decodificación especulativa nativa mediante MTP, activable con `num-speculative-tokens`.
+- Caché de prefijo (32 GiB configurados en el ejemplo del autor).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento extendido, visión o audio más allá de lo indicado: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 262.144 tokens de contexto y needle-in-a-haystack validado hasta 116k, es adecuado para resumir o extraer información de contratos, informes técnicos o expedientes completos sin fragmentación.
-- Asistencia sobre código en repositorios grandes: el modelo fue evaluado en divergencia KL sobre posiciones de código y documentación, y el contexto largo permite cargar múltiples ficheros de un proyecto para tareas de revisión o refactorización.
-- Agentes con tool calling: la API compatible con OpenAI y el soporte de salida estructurada permiten integrarlo en orquestadores de agentes que encadenen llamadas a funciones externas.
-- Procesamiento multimodal de imágenes con texto: clasificación, descripción o extracción de información de capturas, diagramas o documentos escaneados, aunque sin métricas publicadas de calidad en visión para esta conversión.
-- Despliegue en infraestructura AMD: equipos con 4x Radeon AI PRO R9700 (gfx1201) que necesiten servir un MoE grande sin depender de CUDA, usando el tiering de expertos a memoria de host.
-- Servicio de chat con caché de prefijo: la caché de prefijo de 32 GiB y la caché KV int8 reducen el coste de TTFT en conversaciones con system prompts largos y repetidos.
-- Investigación en cuantización: la receta y el contenedor sirven como referencia reproducible para estudiar el impacto de IQR-V4 e IQ8R frente a MXFP4 en divergencia KL y perplejidad.
+- Servicio de chat de largo contexto en hardware AMD: con 262.144 tokens de ventana y caché de prefijo, el modelo puede mantener conversaciones o procesar documentos extensos en cuatro Radeon AI PRO R9700, evitando GPUs NVIDIA.
+- Análisis de repositorios y documentación técnica: el autor midió divergencia KL sobre posiciones de código, documentación y chat, lo que lo hace apto para tareas de comprensión de código en pipelines internos.
+- Procesamiento de documentos largos (hasta 33.000 tokens en las pruebas de calidad): resumen y extracción de información con coherencia verificada y needle-in-a-haystack de 9/10 hasta 116k tokens.
+- Backend de agentes con tool calling: la API compatible con OpenAI y la salida estructurada permiten integrarlo en orquestadores de agentes existentes sin adaptadores propietarios.
+- Inferencia multimodal ligera: al incluir la torre de visión, puede recibir pares imagen-texto, aunque el autor no ha validado el rendimiento en imagen.
+- Despliegue de bajo paralelismo: con `max-num-seqs: 4` y decodificación de 58,4 tokens/s en un flujo, encaja en entornos de pocos usuarios concurrentes donde prima el contexto largo sobre el throughput.
+- Evaluación e investigación en cuantización: sirve como referencia para estudiar el impacto de IQR-V4 e IQ8R frente al release FP8, con métricas de KL y acuerdo top-1 publicadas.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a la referencia (radiance 1.17, build MXFP4 del mismo modelo, no la release FP8 original), medida con divergencia KL sobre vocabulario completo en teacher forcing sobre 97.000 posiciones de código, documentación y chat, más un documento de 33.000 tokens:
+Calidad frente a una referencia con expertos MXFP4 y tronco FP8 (no el release original):
 
-| Métrica | Caché latente int8 | Caché latente fp8 |
-|---|---|---|
-| KL media | 0,149 | 0,151 |
-| Acuerdo top-1 | 87,14% | 87,10% |
-| Perplejidad vs referencia | x0,985 | x0,989 |
-| Documento largo (16k a 33k) | 0,084 | 0,083 |
-
-Rendimiento de servicio en 4x Radeon AI PRO R9700 (gfx1201, PCIe Gen4 x16), Threadripper PRO 3955WX, 512 GB RAM:
-
-| Build | Decode (tokens/s) | 1/2/3/4 streams | Prefill 2k/32k/128k | TTFT p50 |
+| Configuración | KL media | Acuerdo top-1 | Perplejidad vs referencia | Documento largo 16k–33k |
 |---|---|---|---|---|
-| Este contenedor | no disponible (marcado como FINAL en la model card) | no disponible | no disponible | no disponible |
-| radiance 1.17, MXFP4, misma máquina | 58,9 | 56,2 / 87,3 / 104,9 / 115,2 | 2262 / 2514 / 2456 | 276 ms |
+| Contenedor, caché latente int8 | 0,149 | 87,14% | x0,985 | 0,084 |
+| Contenedor, caché latente fp8 | 0,151 | 87,10% | x0,989 | 0,083 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras de rendimiento de este contenedor no están publicadas; solo se aportan las del build MXFP4 de referencia.
+Coherencia 20/20; needle in a haystack 9/10 hasta 116k tokens.
+
+Rendimiento en 4x Radeon AI PRO R9700 (gfx1201, PCIe Gen4 x16), Threadripper PRO 3955WX, 512 GB RAM, Radiance 2.2, MTP desactivado:
+
+| Métrica | Valor |
+|---|---|
+| Decodificación (1 flujo) | 58,4 tokens/s |
+| Decodificación 1 / 2 / 3 / 4 flujos | 55,3 / 85,6 / 93,7 / 100,3 tokens/s |
+| Prefill 2k / 32k / 128k | 1780 / 2168 / 2102 tokens/s |
+| TTFT p50 | 272 ms |
+
+Con MTP a profundidad 3: 45–58 tokens/s en un flujo frente a 56–61 con MTP desactivado. No hay mediciones publicadas a profundidad 2.
 
 ## Requisitos de hardware
 
-- VRAM: los expertos enrutados no caben en cuatro tarjetas de 32 GB; el motor mantiene los más calientes en VRAM y transmite el resto desde host. Se requieren aproximadamente 64 GiB de RAM libre para el pool de host fijado.
-- GPU validadas: 4x Radeon AI PRO R9700 (32 GB, gfx1201, RDNA4) con PCIe Gen4 x16 y ROCm.
-- No cabe en GPUs consumer de gama alta convencionales; el despliegue está pensado para multi-GPU AMD con tiering a host. No hay datos de funcionamiento en NVIDIA/CUDA.
-- CPU y plataforma de referencia: Threadripper PRO 3955WX con 512 GB de RAM.
-- Motor de despliegue: radiance 2.x con la serie de soporte GLM-5.3-Flash (`glm5next`, `plugin/glm`). Es obligatoria la imagen `docker.io/animusnull/radiance:glm5.3-cc1cf8c`; los builds 1.17 no pueden leer el contenedor y los 2.x sin `plugin/glm` no sirven la caché latente int8.
-- Configuración de referencia: `tp: 4`, `placement: expert_tiered`, `host-pool-mib: 65536`, `max-num-seqs: 4`, `max-model-len: 262144`, `max-num-batched-tokens: 2048`, `vision-tower-placement: ram`, `kv-cache-dtype: i8`, `num-speculative-tokens: 0`, `prefill-interleave: 4`, `prefix-cache-mib: 32768`, `gpu-headroom-mib: 96`, `load-timeout: 1800s`.
-- Orden de kernels obligatorio: `glm,libr4d,libavx,libref` (plugin/glm primero para que su atención con caché latente int8 tome la operación antes que las filas bf16 de libr4d).
-- Latencia y throughput de este contenedor: no disponibles. Como referencia, el build MXFP4 en la misma máquina alcanza 58,9 tokens/s en decode y 276 ms de TTFT p50.
+- VRAM: cuatro GPUs de 32 GB; los expertos enrutados no caben íntegramente y se reparten con `placement: expert_tiered`.
+- RAM de host: unos 64 GiB libres para el pool fijado (pinned) de expertos; el sistema de referencia usa 512 GB.
+- GPU probadas: 4x Radeon AI PRO R9700 (gfx1201, RDNA4). El motor requiere ROCm y builds con `plugin/glm` para la caché latente int8.
+- No cabe en GPU de consumo individual; requiere un nodo multi-GPU AMD.
+- Despliegue: motor radiance 2.4.0 o superior (`docker.io/stilldeadcode/radiance:2.4.1`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado el formato `.rad`.
+- Latencia y throughput: ver tabla de benchmarks; TTFT p50 de 272 ms y decodificación de 58,4 tokens/s en un flujo con MTP desactivado.
+- Configuración del ejemplo: `tp: 4`, `host-pool-mib: 65536`, `max-num-seqs: 4`, `max-model-len: 262144`, `max-num-batched-tokens: 2048`, `kv-cache-dtype: i8`, `prefix-cache-mib: 32768`, `vision-tower-placement: ram`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash IQR-V4 (este) | no disponible | 262.144 | IQR-V4 4-bit + IQ8R int8 | MIT | Contenedor `.rad`, motor radiance fork, AMD RDNA4 |
-| GLM-5.3-Flash (base, zai-org) | no disponible | no disponible | block-FP8 | MIT | Hugging Face, pesos originales |
-| radiance 1.17 MXFP4 build (referencia) | no disponible | 262.144 | MXFP4 expertos + tronco FP8 | MIT (modelo base) | Motor radiance 1.17 |
+| animusnull/glm-5.3-flash-iqr-v4 | no disponible | 262.144 | IQR-V4 4 bits + IQ8R int8 | MIT | 4x AMD RDNA4 32 GB + 64 GiB RAM host |
+| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | FP8 por bloques | MIT | no disponible |
+| Revisión a2d63477 de este repo (sin MTP) | no disponible | 262.144 | IQR-V4 4 bits + IQ8R int8 | MIT | 4x AMD RDNA4 32 GB; 3,7 GiB menos |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de parámetros de alternativas de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un fine-tune: es una cuantización post-entrenamiento; la calidad está acotada por la release FP8 de Z.AI y por la pérdida de compresión (KL media 0,149 frente a la referencia MXFP4).
-- Requiere un fork no fusionado del motor radiance; la imagen concreta (`glm5.3-cc1cf8c`) es imprescindible y los builds estándar no pueden servirlo. Riesgo de mantenimiento y de reproducibilidad a largo plazo.
-- Dependencia de hardware muy específica: ROCm, RDNA4 (gfx1201) y cuatro GPUs; no hay soporte documentado para CUDA ni para GPUs consumer convencionales.
-- El tiering de expertos a memoria de host introduce dependencia del ancho de banda PCIe y de la RAM del sistema (unos 64 GiB libres), con impacto en latencia bajo carga.
-- Sin decodificación especulativa (`--max-spec 0`): se renuncia al speedup de la capa MTP.
-- La torre de visión se ejecuta en RAM y no se han publicado benchmarks de calidad ni de latencia para entrada de imagen en esta release.
-- Idiomas soportados no documentados; no se puede garantizar cobertura multilingüe más allá de lo que ofrezca el modelo base.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de sesgo ni de seguridad para esta conversión.
-- Licencia MIT heredada del modelo base, lo que en principio permite uso comercial, pero conviene verificar los términos de la release original de Z.AI y del motor radiance (alojado en Codeberg) antes de un despliegue en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- Dependencia total del motor radiance y del hardware AMD RDNA4 con ROCm; no es portable a vLLM, llama.cpp ni Ollama.
+- El formato `.rad` no es un formato estándar de pesos; requiere conversión previa si se quiere usar en otro stack.
+- Los expertos enrutados no caben en VRAM y se transmiten desde RAM de host, lo que limita el throughput y exige 64 GiB de RAM fijada.
+- La cuantización se hizo sin datos de calibración (redondeo al más cercano), lo que puede degradar tareas sensibles; la KL media de 0,149 y el acuerdo top-1 del 87,14% implican divergencia respecto a la referencia.
+- La referencia de calidad es una build con expertos MXFP4 y tronco FP8, no el release original de Z.AI; las cifras no son directamente comparables con el modelo base.
+- MTP a profundidad 3 rinde peor que sin MTP; el autor recomienda 2, pero no hay mediciones publicadas a esa profundidad.
+- La torre de visión está incluida pero no se ha evaluado el rendimiento en imagen; el pipeline image-text-to-text no está validado en este release.
+- No hay información sobre idiomas soportados, sesgos ni tasas de alucinación.
+- Licencia MIT, lo que permite uso comercial, pero el modelo base y su licencia deben verificarse por separado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/animusnull/glm-5.3-flash-iqr-v4
+- Hugging Face: https://huggingface.co/animusnull/glm-5.3-flash-iqr-v4
+- Revisión sin capa MTP: https://huggingface.co/animusnull/glm-5.3-flash-iqr-v4/tree/a2d63477dd
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Motor radiance: https://codeberg.org/StillDeadcode/radiance
-- Imagen de contenedor: docker.io/animusnull/radiance:glm5.3-cc1cf8c
+- Imagen Docker del motor: docker.io/stilldeadcode/radiance:2.4.1

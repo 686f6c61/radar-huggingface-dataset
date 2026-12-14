@@ -2,121 +2,127 @@
 
 ## Resumen
 
-AzurLane-GPT-SoVITS-v2ProPlus es un conjunto de pesos afinados (fine-tuning) del sistema de síntesis de voz GPT-SoVITS, publicado por el usuario Moear en Hugging Face. No se trata de un modelo de lenguaje generativo general, sino de un modelo de text-to-speech (TTS) especializado en clonar las voces de los personajes del videojuego Azur Lane. El modelo base es lj1995/GPT-SoVITS, sobre el que se ha realizado un fine-tuning con un dataset propio de voces del juego (Moear/AzurLane-Voice-20261118).
+AzurLane-GPT-SoVITS-v2ProPlus es un ajuste fino del modelo de sintesis de voz GPT-SoVITS v2ProPlus, desarrollado por el usuario Moear, que permite generar voces clonadas de 902 personajes del videojuego Azur Lane (mas el asistente TB). El modelo parte del checkpoint oficial de lj1995/GPT-SoVITS y se ha entrenado sobre un corpus de 50.759 grabaciones (aproximadamente 138,3 horas) extraidas del titulo, mayoritariamente en japones y con una parte en chino.
 
-El repositorio ofrece dos familias de pesos: una versión "全角色" (todos los personajes) con 933 timbres vocales (912 en japonés y 21 en chino mandarín), y una versión "宿舍八人" (dormitorio de ocho) centrada en ocho personajes concretos. Cada familia incluye dos componentes: un checkpoint GPT (el modelo autorregresivo que genera los tokens acústicos) y un modelo SoVITS (el decodificador de voz). Los pesos por defecto ocupan aproximadamente 328 MB, aunque el repositorio completo alcanza los 5,1 GB por las múltiples rondas de entrenamiento disponibles.
+La propuesta es practica: en lugar de entrenar un modelo por personaje, se proporciona un par de pesos (un checkpoint GPT para el modelado linguistico y un checkpoint SoVITS para la sintesis acustica) que, combinados con un preset de voz de referencia de 3 a 10 segundos, reproduce la voz de cualquiera de los personajes del juego. El repositorio incluye 933 presets de voz, de los cuales 912 son japoneses y 21 chinos, ademas de scripts de despliegue para el frontend Neiroha-GPT-SoVITS en Windows.
 
-La relevancia de este modelo radica en su carácter práctico: permite generar voces de personajes de Azur Lane en japonés y chino con un flujo de trabajo reproducible mediante el cliente Neiroha y el paquete portable de GPT-SoVITS para Windows. Es un caso de fine-tuning de TTS de nicho, orientado a doblaje amateur, modding y aplicaciones de voz para comunidades de fans, no a un uso comercial general.
+El interes actual reside en su enfoque de "un modelo, muchos hablantes" dentro del ecosistema GPT-SoVITS: el autor publica una comparativa sistematica de 25 combinaciones de checkpoints GPT (rondas 7 a 15) y SoVITS (rondas 4 y 8), con metricas objetivas de similitud de voz (ERes2NetV2) y demos de audio, lo que facilita elegir la configuracion adecuada segun el idioma y el personaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS v2ProPlus (componente GPT autorregresivo + decodificador SoVITS) |
+| Arquitectura | GPT-SoVITS v2ProPlus (AR transformer GPT + VITS/SoVITS para sintesis acustica) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en ckpt y pth, sin cuantizaciones publicadas) |
-| Idiomas soportados | japones (ja) y chino mandarin (zh) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japones (ja), chino (zh) |
 | Licencia | no disponible |
 | Formato de pesos | .ckpt (GPT) y .pth (SoVITS) |
+| Tamano del repositorio | 5,1 GB |
+| Modelo base | lj1995/GPT-SoVITS (v2ProPlus) |
+| Dataset de entrenamiento | Moear/AzurLane-Voice-20261118 |
+| Numero de hablantes | 902 personajes + TB (933 presets de voz) |
+| Tamano por par de pesos | ~328 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en GPT-SoVITS v2ProPlus, una arquitectura de síntesis de voz que combina un componente GPT autorregresivo, encargado de predecir tokens acústicos a partir de texto y de una referencia de voz, con un decodificador SoVITS que convierte esos tokens en forma de onda. El fine-tuning se ha realizado sobre el modelo base lj1995/GPT-SoVITS utilizando el dataset Moear/AzurLane-Voice-20261118, compuesto por muestras de voz de los personajes de Azur Lane.
+El modelo hereda la arquitectura de GPT-SoVITS v2ProPlus, que combina un modelo autorregresivo tipo GPT encargado de predecir los tokens semanticos a partir del texto y del audio de referencia, con un decodificador acustico basado en VITS (SoVITS) que convierte esos tokens en forma de onda. El ajuste fino se realiza por separado sobre ambos componentes: el checkpoint GPT se entrena para modelar la distribucion de tokens de voz de los personajes, mientras que SoVITS aprende la identidad vocal y la prosodia.
 
-El autor publica múltiples rondas de entrenamiento (epochs) para ambos componentes, lo que permite seleccionar combinaciones de checkpoint GPT y SoVITS según el compromiso entre similitud de timbre y estabilidad. La model card documenta una evaluación con métricas de similitud de voz (coseno medio de embedding de hablante) y de coincidencia de primer candidato, con pruebas cruzadas en japonés y chino. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, algo esperable en un modelo de TTS.
+El entrenamiento parte de una instantanea fija del dataset AzurLane-Voice-20261118, filtrada hasta 50.759 segmentos (138,3 horas). La composicion es mayoritariamente doblaje japones del juego, complementada con doblaje chino alineado, una segunda pista japonesa, voces de dormitorio atribuibles a personajes y el asistente TB. Las voces de skins se asignan al personaje correspondiente, y las variantes META y de doblaje se registran por separado. El repositorio incluye un indice SQLite con las claves originales de audio, las transcripciones japonesas y las entradas chinas, ademas de metadatos de procedencia del entrenamiento y una tabla SHA-256 para verificar la integridad de los pesos.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) con clonación de timbre a partir de una referencia de audio de 3 a 10 segundos.
-- Soporte de 933 timbres vocales en la versión completa (912 en japonés, 21 en chino) y de 8 personajes en la versión dormitorio.
-- Generación de voz en japonés y chino mandarín, con capacidad de síntesis cruzada entre ambos idiomas (referencia en un idioma y texto objetivo en otro).
-- Cambio de personaje sin recargar pesos: basta con sustituir el audio de referencia, el texto de referencia y el idioma de referencia.
-- Integración con el cliente Neiroha y con la interfaz web de GPT-SoVITS que soporte v2ProPlus.
-- API local mediante servidor (por defecto en http://127.0.0.1:9880) con gestión de presets de modelo y selección de hablante.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente; es exclusivamente un modelo de voz.
+- Sintesis de voz (text-to-speech) zero-shot y few-shot con clonacion de timbre a partir de una referencia de 3 a 10 segundos.
+- Soporte de 933 presets de voz: 912 en japones y 21 en chino, correspondientes a 902 personajes del juego y TB.
+- Cambio de personaje sin recargar pesos: basta con cambiar el preset de voz de referencia, ya que los checkpoints GPT y SoVITS son compartidos.
+- Capacidad multilingue limitada a japones y chino, con soporte de lectura cruzada (texto en un idioma con referencia del otro).
+- Generacion de habla expresiva con control de prosodia y pausas dependiente de la referencia y del checkpoint elegido.
+- Integracion con el frontend Neiroha-GPT-SoVITS mediante API local (Base URL http://127.0.0.1:9880) en modo de hablante.
+- Compatibilidad con la WebUI oficial de GPT-SoVITS seleccionando el backend v2ProPlus.
+- No soporta tool calling, agentes, vision ni razonamiento multi-paso: es exclusivamente un modelo de voz.
 
 ## Casos de uso
 
-- Doblaje amateur de vídeos de Azur Lane: el modelo permite generar líneas de diálogo con la voz de un personaje concreto usando una referencia de audio corta, adecuado para creadores de contenido que quieran doblar escenas sin disponer de las actrices originales.
-- Modding y fan games: integración en proyectos derivados del juego para dotar de voz a personajes en escenas nuevas, gracias a la disponibilidad de 933 timbres y a la API local del servidor GPT-SoVITS.
-- Asistentes de voz temáticos: creación de un asistente conversacional con la voz de un personaje (por ejemplo, TB o Nagato) para comunidades de fans, usando el pipeline TTS como etapa final de un sistema de diálogo.
-- Audiolibros y narración con voces de personajes: generación de narraciones en japonés o chino con timbres reconocibles del juego, aprovechando la capacidad de síntesis cruzada de idiomas.
-- Pruebas de investigación en clonación de voz: el repositorio incluye comparativas por ronda de entrenamiento con métricas de similitud, útil como referencia para estudiar el efecto del número de epochs en la calidad del timbre.
-- Localización de contenido: conversión de guiones escritos en chino a voz japonesa (o viceversa) manteniendo el timbre del personaje, útil para adaptar material entre las comunidades japonesa y china del juego.
-- Generación de muestras de voz para prototipos de videojuegos: uso del modelo como fuente de voces placeholder en fases de preproducción antes de contar con actores reales.
+- Doblaje de contenido derivado de Azur Lane: el modelo permite generar lineas nuevas con la voz de cualquiera de los 902 personajes usando un preset de referencia, lo que resulta adecuado para videos, mods o fan films que necesiten voces consistentes con el juego.
+- Prototipado de asistentes conversacionales con voz de personaje: integrado en Neiroha mediante la API local en el puerto 9880, se puede construir un asistente que responda con la voz de un personaje concreto manteniendo el timbre entre turnos.
+- Localizacion de dialogos japones-chino: al disponer de checkpoints GPT especificos para cada idioma (ronda 12 para japones, ronda 14 para chino) y presets por version de doblaje, se pueden generar las dos versiones de un mismo texto con la misma identidad vocal.
+- Generacion de audiolibros o narraciones con reparto de voces: los 933 presets permiten asignar voces distintas a cada personaje de una historia sin entrenar modelos adicionales.
+- Investigacion en clonacion de voz multihablante: el repositorio publica una comparativa de 25 combinaciones de checkpoints con metricas ERes2NetV2 y resultados por frase, lo que sirve como banco de pruebas reproducible para estudiar el efecto de las rondas de entrenamiento en la similitud vocal.
+- Creacion de mods o contenido para el juego: las voces sintetizadas pueden emplearse en mods de audio o sustituciones de lineas, siempre que se respeten las condiciones legales del titulo original.
+- Evaluacion de frontends TTS: el despliegue documentado con Neiroha-GPT-SoVITS V1.1.0 en Windows permite probar el modelo como backend de un cliente de sintesis sin escribir codigo.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar de TTS (MOS, WER), pero sí una evaluación de similitud de voz por combinación de checkpoints. Se muestran los resultados de la versión completa (8 timbres, 8 frases en japonés y 8 en chino) y de la versión dormitorio (24 frases en japonés y 8 en chino). El formato es "coseno medio / coincidencia de primer candidato".
+El autor publica una evaluacion de similitud de voz con ERes2NetV2 sobre 8 voces, 8 frases japonesas y 8 chinas por configuracion. Cada celda muestra la media de similitud de coseno y el numero de frases en las que la voz sintetizada se identifico como el personaje correcto entre 8 candidatos.
 
-| Combinacion (version completa) | Japones | Chino |
+| Configuracion | Japones (similitud · aciertos) | Chino (similitud · aciertos) |
 |---|---|---|
-| v2ProPlus zero-shot (oficial) | 0,7708 / 6/8 | 0,7655 / 7/8 |
-| GPT 5 + SoVITS 2 | 0,8265 / 7/8 | 0,7882 / 7/8 |
-| GPT 10 + SoVITS 4 | 0,8374 / 6/8 | 0,8015 / 7/8 |
-| GPT 12 + SoVITS 8 | 0,8442 / 7/8 | 0,8164 / 7/8 |
-| GPT 14 + SoVITS 8 | 0,8355 / 7/8 | 0,8230 / 7/8 |
-| GPT 15 + SoVITS 8 (por defecto) | 0,8369 / 6/8 | 0,8018 / 7/8 |
+| v2ProPlus oficial zero-shot | 0,7708 · 6/8 | 0,7655 · 7/8 |
+| GPT 7 + SoVITS 8 | 0,8335 · 8/8 | 0,8086 · 7/8 |
+| GPT 10 + SoVITS 4 | 0,8374 · 6/8 | 0,8015 · 7/8 |
+| GPT 12 + SoVITS 8 | 0,8442 · 7/8 | 0,8164 · 7/8 |
+| GPT 14 + SoVITS 8 | 0,8355 · 7/8 | 0,8230 · 7/8 |
+| GPT 15 + SoVITS 8 | 0,8369 · 6/8 | 0,8018 · 7/8 |
 
-| Combinacion (version dormitorio) | Japones | Chino |
-|---|---|---|
-| v2ProPlus zero-shot (oficial) | 0,8372 / 20/24 | 0,8025 / 7/8 |
-| GPT 10 + SoVITS 4 | 0,8732 / 24/24 | 0,8222 / 8/8 |
-| GPT 15 + SoVITS 6 | 0,8714 / 24/24 | 0,8356 / 8/8 |
-| GPT 15 + SoVITS 8 (por defecto) | 0,8653 / 23/24 | 0,8375 / 8/8 |
-| GPT 5 + SoVITS 8 | 0,8679 / 22/24 | 0,8419 / 8/8 |
-
-En la versión completa, la mejor media en japonés corresponde a GPT 12 + SoVITS 8 (0,8442) y la mejor en chino a GPT 14 + SoVITS 8 (0,8230). En la versión dormitorio, GPT 10 + SoVITS 4 logra la mejor media en japonés (0,8732) y GPT 5 + SoVITS 8 la mejor en chino (0,8419). El autor indica que las diferencias pequeñas deben validarse por escucha, prestando atención a dicción, entonación y pausas en frases largas. El entorno de prueba fue una RTX 6000D, con una tasa de tiempo real mediana de aproximadamente 0,25 para frases cortas con la combinación por defecto.
+En cuanto a latencia, el autor reporta que en una RTX 6000D la configuracion GPT 15 + SoVITS 8 alcanza una tasa de tiempo real (RTF) mediana de aproximadamente 0,25 en frases cortas, es decir, unos 4 segundos de audio por segundo de computo. No se han publicado resultados de benchmarks estandar de TTS (MOS, WER) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los pesos por defecto suman unos 328 MB, por lo que la inferencia es ligera comparada con LLM de gran tamaño.
-- GPU recomendadas: el autor reporta pruebas en RTX 6000D; por el tamaño de los pesos, es razonable esperar que funcione en GPUs consumer, aunque no se confirma en la información disponible.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño reducido de los checkpoints, pero no se especifican modelos concretos ni requisitos mínimos.
-- Opciones de despliegue: paquete portable GPT-SoVITS para Windows (con backend CUDA local y página de administración en navegador), cliente Neiroha, y la interfaz web de GPT-SoVITS que soporte v2ProPlus. El servidor expone una API local en el puerto 9880 por defecto.
-- Latencia y throughput: tasa de tiempo real mediana de aproximadamente 0,25 (tiempo de síntesis dividido por duración del audio) en RTX 6000D para frases cortas con GPT 15 + SoVITS 8.
+- VRAM estimada: no disponible de forma explicita; el par de pesos ocupa aproximadamente 328 MB, por lo que la huella en memoria es moderada y compatible con GPUs de consumo.
+- GPU de referencia reportada: RTX 6000D, con RTF mediano de ~0,25 en frases cortas.
+- Cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores; no se especifican minimos exactos.
+- Despliegue en Windows mediante el paquete Neiroha-GPT-SoVITS V1.1.0 (cuatro volumenes .7z, script start_portable.bat) y servidor local en http://127.0.0.1:9880.
+- Despliegue alternativo con la WebUI oficial de GPT-SoVITS seleccionando el backend v2ProPlus.
+- No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Throughput y latencia detallados por GPU: no disponibles mas alla del dato de RTF en RTX 6000D.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Timbres | Licencia | Disponibilidad |
+| Modelo | Tipo | Hablantes | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| AzurLane-GPT-SoVITS-v2ProPlus | TTS fine-tuned (GPT-SoVITS) | ja, zh | 933 (version completa) / 8 (dormitorio) | no disponible | Hugging Face, 5,1 GB |
-| GPT-SoVITS v2ProPlus (lj1995) | TTS base | multiidioma | clonación zero-shot | no disponible en esta ficha | modelo base del fine-tuning |
-| Alternativas TTS comerciales o abiertas (XTTS, Bark, etc.) | TTS | varios | clonación / voces predefinidas | variable | no comparado en la información disponible |
+| AzurLane-GPT-SoVITS-v2ProPlus | TTS por clonacion | 902 personajes (933 presets) | ja, zh | no disponible | Voces de un videojuego concreto, pesos compartidos entre personajes |
+| GPT-SoVITS v2ProPlus oficial (lj1995) | TTS por clonacion | Zero-shot generico | multi | no disponible | Modelo base generico sin hablantes preentrenados |
+| Modelos TTS comerciales (p. ej. ElevenLabs) | TTS por clonacion | Voces personalizadas | multi | propietaria | Servicio en la nube, sin control local |
 
-La información proporcionada no incluye comparaciones directas con otros sistemas TTS, por lo que no es posible ofrecer cifras de rendimiento frente a alternativas. La comparación más relevante es con el propio modelo base v2ProPlus en modo zero-shot, frente al cual el fine-tuning mejora la similitud de voz en las métricas reportadas (por ejemplo, de 0,7708 a 0,8369 en japonés en la versión completa con la combinación por defecto).
+La comparacion con alternativas de la misma categoria (otros fine-tunes de GPT-SoVITS por personaje) no esta disponible en la informacion proporcionada. Frente al modelo base, la ventaja es la cobertura de 902 identidades vocales con un unico par de pesos; la desventaja es que solo cubre japones y chino y esta atado a un unico universo de personajes.
 
 ## Limitaciones y advertencias
 
-- La licencia no está disponible, lo que impide confirmar si se permite el uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
-- El modelo está entrenado exclusivamente con voces de personajes de Azur Lane; su uso fuera de ese dominio no está validado.
-- Solo soporta japonés y chino mandarín; no hay soporte declarado para castellano ni otros idiomas.
-- Riesgo de alucinación acústica y artefactos en frases largas o con puntuación compleja; el autor recomienda validar por escucha, especialmente dicción y pausas.
-- La similitud de voz depende fuertemente de la calidad de la referencia (3 a 10 segundos de voz limpia) y de la coincidencia entre el texto de referencia y el audio.
-- Posibles sesgos derivados del dataset de voces del juego: distribución desigual entre personajes (912 en japonés frente a 21 en chino) y dependencia de las grabaciones originales.
-- El flujo de despliegue documentado está orientado a Windows con el paquete portable; no se detallan procedimientos para Linux o contenedores.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria amplia.
-- Uso de voces de personajes con derechos de autor: la generación de voz de personajes de un videojuego puede infringir derechos de propiedad intelectual o de imagen, según la jurisdicción.
+- Licencia no declarada: no se especifican condiciones de uso comercial, por lo que no debe asumirse permiso para produccion sin consultar al autor y al titular de los derechos del juego.
+- Derechos sobre las voces: las muestras originales pertenecen a Azur Lane y a sus actores de doblaje; la sintesis de estas voces puede infringir derechos de imagen o de interprete segun la jurisdiccion.
+- Solo japones y chino: no hay soporte documentado para castellano ni otros idiomas, mas alla de la lectura cruzada entre los dos idiomas soportados.
+- Riesgo de artefactos y alucinacion acustica: como todo TTS por clonacion, puede producir prosodia incorrecta, ruidos o pronunciacion defectuosa en textos fuera de dominio o frases largas.
+- Dependencia de la referencia: la calidad depende de la calidad del audio de referencia (3 a 10 segundos limpios) y de que la transcripcion de la referencia sea correcta.
+- Seleccion de checkpoint no trivial: el mejor resultado varia por idioma y personaje (GPT 12 para japones, GPT 14 para chino en la evaluacion del autor), por lo que conviene validar con audiciones propias.
+- Evaluacion limitada: las metricas publicadas cubren 8 voces y 8 frases por idioma; no hay MOS ni pruebas con oyentes humanos.
+- Entorno de despliegue principal en Windows: el flujo documentado con Neiroha esta pensado para Windows, lo que puede requerir adaptaciones en Linux o macOS.
+- Sin garantias de mantenimiento: el repositorio tiene 0 descargas y fue creado y actualizado en noviembre de 2026, por lo que su soporte a largo plazo es incierto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus
 - Modelo base GPT-SoVITS: https://huggingface.co/lj1995/GPT-SoVITS
-- Dataset de voces: https://huggingface.co/datasets/Moear/AzurLane-Voice-20261118
-- Pesos version completa (GPT 15): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/all-characters/s1/azur-lane-all-v2proplus-20261119-e15.ckpt
-- Pesos version completa (SoVITS 8): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/all-characters/s2/azur-lane-all-v2proplus-20261119_e8_s12712.pth
-- Pesos version dormitorio (GPT 15): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/dorm8/s1/azur-lane-dorm-8-v2proplus-e15.ckpt
-- Pesos version dormitorio (SoVITS 8): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/dorm8/s2/azur-lane-dorm-8-v2proplus_e8_s1120.pth
-- Preset version completa: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/neiroha-all-characters.zip
-- Preset version dormitorio: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/neiroha-dorm8.zip
-- Tabla de voces version completa: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/metadata/voices-all-characters.csv
-- Tabla de voces version dormitorio: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/metadata/voices-dorm8.csv
-- Comparativa de checkpoints: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/blob/main/metadata/checkpoint-comparison.md
-- Resultados por frase (version completa): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/metadata/all-characters-comparison.json
-- Resultados por frase (version dormitorio): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/metadata/dorm8-comparison.json
-- Sumas SHA-256: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/SHA256SUMS
+- Version concreta del modelo base: https://huggingface.co/lj1995/GPT-SoVITS/tree/8f8857563c040d542de108a2c18b0425abd6c9c5
+- Dataset de entrenamiento: https://huggingface.co/datasets/Moear/AzurLane-Voice-20261118
+- Instantanea del dataset: https://huggingface.co/datasets/Moear/AzurLane-Voice-20261118/tree/39d126bfbaf30311b0518ca8549cc820fc98d92c
+- Pesos GPT ronda 12 (japones): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/all-characters/s1/azur-lane-all-v2proplus-20261119-e12.ckpt
+- Pesos GPT ronda 14 (chino): https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/all-characters/s1/azur-lane-all-v2proplus-20261119-e14.ckpt
+- Pesos SoVITS ronda 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/all-characters/s2/azur-lane-all-v2proplus-20261119_e8_s12712.pth
+- Arbol de checkpoints: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/tree/main/all-characters
+- Tabla de verificacion SHA-256: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/SHA256SUMS
+- Frontend Neiroha-GPT-SoVITS V1.1.0: https://github.com/Neiroha/Neiroha-GPT-SoVITS/releases/tag/V1.1.0
 - Cliente Neiroha: https://github.com/Neiroha/Neiroha/releases
-- Paquete portable GPT-SoVITS de Neiroha: https://github.com/Neiroha/Neiroha-GPT-SoVITS/releases/tag/V1.0.0
-- Documentacion de configuracion Neiroha GPT-SoVITS: https://neiroha.github.io/workflow/providers/gpt-sovits
+- Configuracion del proveedor GPT-SoVITS en Neiroha: https://neiroha.github.io/workflow/providers/gpt-sovits
+- ZIP de referencias de todos los personajes: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/40750a1e7c185d7b1f1a0ffb1d74bd7491a15de7/neiroha-all-characters.zip
+- Tabla de personajes CSV: metadata/neiroha-speakers.csv (en el repositorio)
+- Tabla de voces JSON: metadata/voices.json (en el repositorio)
+- Comparativa completa de 25 combinaciones: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/metadata/all-characters-comparison.json
+- Procedencia del entrenamiento: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/metadata/training-provenance.json
+- Demo Nagato japones GPT 12 + SoVITS 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/demos/all-nagato-ja-gpt12-sovits08.wav
+- Demo Nagato chino GPT 14 + SoVITS 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/demos/all-nagato-zh-gpt14-sovits08.wav
+- Demo Nagato japones GPT 15 + SoVITS 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/demos/all-nagato-ja-gpt15-sovits08.wav
+- Demo Nagato chino GPT 15 + SoVITS 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/demos/all-nagato-zh-gpt15-sovits08.wav
+- Demo TB chino GPT 15 + SoVITS 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/demos/all-tb-zh-gpt15-sovits08.wav
+- Demo Anshan chino GPT 15 + SoVITS 8: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/main/demos/all-anshan-zh-gpt15-sovits08.wav

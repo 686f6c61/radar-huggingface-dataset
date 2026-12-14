@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Android Apps on Google Play",
-      "url": "https://play.google.com/",
-      "snippet": "Log in to receive an exclusive 5-star Madoka Kaname (Walpurgisnacht Rising)! The draw rate for other 5-star Kioku is up to 50% in …"
-    },
-    {
-      "title": "Android Apps on Google Play",
-      "url": "https://play.google.com/store/apps?hl=en",
-      "snippet": "Explore Hispanic Heritage Month through videos that spotlight culture, community, and everyday pride on TikTok Lite. Watch food …"
-    },
-    {
-      "title": "Google Play",
-      "url": "https://accounts.google.com/InteractiveLogin?service=sj",
-      "snippet": "Google Play gives you one place to find, enjoy, & share Apps, Music, Movies & Books - instantly anywhere across the web & android …"
-    },
-    {
-      "title": "Google Play Store Download Android APK Free - 53.0.27 | TechSpot",
-      "url": "https://www.techspot.com/downloads/6105-google-play-store.html",
-      "snippet": "1 day ago · Google Play Store is the official marketplace for Android apps and games. It lets you discover and install software, …"
-    },
-    {
-      "title": "How Google Play works",
-      "url": "https://google.play/howplayworks/",
-      "snippet": "Google Play is a global digital content store that makes it easy for more than 2.5 billion monthly users across 190+ markets worldwide …"
-    }
-  ]
+  "sources": []
 }

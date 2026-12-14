@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Este repositorio contiene un agente de aprendizaje por refuerzo entrenado con el algoritmo APPO (Asynchronous Proximal Policy Optimization) sobre el entorno `doom_health_gathering_supreme` de ViZDoom. Lo publica el usuario ameraizam31 en Hugging Face como parte de un curso de reinforcement learning, utilizando Sample-Factory 2.0 como framework de entrenamiento. No se trata de un modelo de lenguaje, sino de una política neuronal que juega a un escenario concreto de Doom.
+Este repositorio contiene un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo APPO (Asynchronous Proximal Policy Optimization) sobre el entorno `doom_health_gathering_supreme` de ViZDoom. Lo publica el usuario ameraizam31 en Hugging Face como parte de un curso de aprendizaje por refuerzo, utilizando la libreria Sample-Factory 2.0. No es un modelo de lenguaje: es una politica neuronal entrenada para jugar a un escenario concreto de Doom en el que el agente debe recoger objetos de salud mientras esquiva o combate enemigos.
 
-El escenario `health_gathering_supreme` es una tarea clásica de benchmark en ViZDoom: el agente debe navegar por un mapa recogiendo botiquines para mantener la salud mientras evita morir. La dificultad "supreme" implica un ritmo de degradación de salud elevado, lo que exige una política de navegación y recogida eficiente.
+El interes de este artefacto es pedagogico y de reproducibilidad: sirve como ejemplo de extremo a extremo de como entrenar, empaquetar y distribuir un agente de RL mediante Sample-Factory y el Hub de Hugging Face. El repositorio incluye los pesos del agente y los registros de TensorBoard, lo que permite inspeccionar la curva de aprendizaje y reanudar el entrenamiento.
 
-El interés de este artefacto es fundamentalmente didáctico y reproducible: sirve como ejemplo de extremo a extremo del flujo de trabajo de Sample-Factory con integración en Hugging Face Hub (descarga, ejecución con `enjoy`, reanudación del entrenamiento). No hay información sobre arquitectura de red, número de parámetros ni datos de entrenamiento más allá de lo indicado en la model card.
+El rendimiento declarado es una recompensa media de 12,67 con una desviacion tipica de 4,66 en el entorno `doom_health_gathering_supreme`. El tamano del repositorio es de 0,3 GB y la licencia no esta especificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política neuronal entrenada con APPO sobre Sample-Factory 2.0; no se detalla la topología de red) |
+| Arquitectura | Red neuronal convolucional y recurrente (politica APPO de Sample-Factory) para observaciones visuales |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (agente de RL, no modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el agente procesa observaciones por fotograma) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,1 GB gestionado por Sample-Factory; presumiblemente checkpoints del framework, sin detalle publicado) |
+| Formato de pesos | pesos de Sample-Factory (checkpoint del framework); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con APPO, la implementación de PPO asíncrono de Sample-Factory, sobre el entorno ViZDoom `doom_health_gathering_supreme`. APPO combina actores paralelos que recolectan experiencia con un learner central, lo que permite escalar el entrenamiento en CPU/GPU de forma eficiente. La model card no especifica la arquitectura exacta de la red (capas convolucionales, tamaño del estado recurrente, etc.), por lo que ese dato no está disponible.
+El agente se entrena con APPO, una variante asincrona de PPO implementada en Sample-Factory que combina actores y aprendices en paralelo para mejorar el uso de CPU y GPU. La politica consume observaciones visuales del entorno ViZDoom (imagenes en primera persona) y produce acciones discretas. Sample-Factory emplea por defecto una red convolucional para extraer caracteristicas de la imagen seguida de una capa recurrente (LSTM) que integra informacion temporal, aunque la configuracion exacta de esta ejecucion no se detalla en la model card.
 
-No se documentan el número de pasos de entrenamiento, la composición del dataset (en RL no aplica en el sentido habitual), ni si hubo ajuste fino posterior. El resultado declarado por el autor es una recompensa media de 10,72 con desviación de 6,29 en el entorno de evaluación, marcado como no verificado (`verified: false`) en el model-index.
+El entorno `doom_health_gathering_supreme` es el escenario mas dificil de la familia Health Gathering de ViZDoom: el agente debe recoger pociones de salud mientras los enemigos le disparan, con una recompensa que penaliza perder salud y muerte. El entrenamiento se realizo con Sample-Factory 2.0 y los registros de TensorBoard estan incluidos en el repositorio. No se especifican el numero de pasos de entorno, el tamano del batch ni hiperparametros concretos, mas alla de que el script de reanudacion sugiere entrenamientos del orden de miles de millones de pasos de entorno.
 
 ## Capacidades
 
-- Control de agente en el entorno ViZDoom `doom_health_gathering_supreme`: navegación y recogida de botiquines para mantener la salud.
-- Aprendizaje por refuerzo con APPO: política entrenada para maximizar recompensa acumulada en el escenario.
-- Reanudación del entrenamiento: la model card documenta cómo continuar el entrenamiento con `--restart_behavior=resume`.
-- Ejecución de política entrenada mediante el script `enjoy` de Sample-Factory.
-- Integración con Hugging Face Hub: descarga y subida de checkpoints mediante `sample_factory.huggingface`.
-- No soporta tool calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento: es un agente de RL específico de tarea.
+- Control de agente en un entorno visual 3D de ViZDoom: percepcion de imagenes en primera persona y seleccion de acciones discretas.
+- Navegacion y recogida de objetos (pociones de salud) en un escenario con enemigos.
+- Aprendizaje por refuerzo con recompensa dispersa y penalizacion por dano.
+- Reanudacion de entrenamiento desde el checkpoint guardado mediante el flag `--restart_behavior=resume`.
+- Inspeccion del entrenamiento mediante los registros de TensorBoard incluidos.
+- No soporta tool calling, function calling, agentes multi-paso fuera del entorno, ni capacidades multilingues.
 
 ## Casos de uso
 
-- Reproducción de experimentos de un curso de RL: sirve como checkpoint de referencia para comparar curvas de aprendizaje en `health_gathering_supreme` con la misma configuración de Sample-Factory.
-- Docencia y demostración de APPO: permite ejecutar una política ya entrenada y observar el comportamiento del agente sin necesidad de entrenar desde cero.
-- Punto de partida para fine-tuning: se puede reanudar el entrenamiento con `--restart_behavior=resume` para explorar variaciones de hiperparámetros o recompensas.
-- Validación de pipelines de Sample-Factory: útil para comprobar que la instalación, la descarga desde el Hub y el script `enjoy` funcionan correctamente de extremo a extremo.
-- Benchmark de referencia interna: la recompensa media declarada (10,72 ± 6,29) puede usarse como línea base para comparar nuevas políticas en el mismo entorno.
-- Integración en tutoriales de RL con ViZDoom: ejemplo práctico de cómo empaquetar y distribuir un agente entrenado vía Hugging Face Hub.
+- Docencia en cursos de aprendizaje por refuerzo: sirve como ejemplo reproducible de un agente APPO entrenado en ViZDoom, con pesos y logs listos para inspeccionar.
+- Reproduccion de experimentos: cargar el checkpoint con `sample_factory.huggingface.load_from_hub` y ejecutar el script `enjoy` para verificar el rendimiento declarado.
+- Punto de partida para fine-tuning: reanudar el entrenamiento con `--restart_behavior=resume` y ajustar hiperparametros para estudiar el efecto en la recompensa media.
+- Comparacion de algoritmos de RL: usar este agente como linea base APPO frente a otros algoritmos (PPO, IMPALA) en el mismo entorno.
+- Analisis de curvas de aprendizaje: los registros de TensorBoard permiten estudiar la estabilidad del entrenamiento y la varianza de la recompensa.
+- Demostracion de distribucion de agentes de RL en el Hub: ilustra el flujo completo de entrenamiento, empaquetado y publicacion con Sample-Factory.
+- Evaluacion de robustez visual: probar el agente en variantes del escenario o con perturbaciones de imagen para estudiar generalizacion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor en la model card (no verificados):
 
 | Algoritmo | Entorno | Metrica | Valor |
 |---|---|---|---|
-| APPO | doom_health_gathering_supreme | mean_reward | 10,72 ± 6,29 |
+| APPO | doom_health_gathering_supreme | mean_reward | 12,67 +/- 4,66 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repo es de 0,1 GB, lo que sugiere un modelo pequeño que probablemente quepa en GPU consumer, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; por el tamaño del checkpoint es plausible, pero no hay dato publicado.
-- Opciones de despliegue: Sample-Factory (scripts `enjoy` y `train`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un agente de RL).
+- VRAM estimada: no disponible; al ser una politica convolucional pequena, la inferencia cabe holgadamente en cualquier GPU consumer, pero no se especifica el tamano exacto de la red.
+- GPU recomendadas: no disponible; Sample-Factory puede entrenar en CPU y GPU, y para este entorno una GPU consumer (por ejemplo, RTX 3060 o superior) es suficiente para entrenamiento e inferencia.
+- Cabe en GPU consumer: si, previsiblemente, dado el tamano del repositorio (0,3 GB) y la naturaleza del modelo.
+- Opciones de despliegue: Sample-Factory (scripts `enjoy` y `train`); no es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Entorno | Algoritmo | Recompensa media | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ameraizam31/rl_course_vizdoom_health_gathering_supreme | doom_health_gathering_supreme | APPO | 10,72 ± 6,29 | no disponible | Hugging Face |
-| Otros checkpoints de Sample-Factory en ViZDoom | no disponible | APPO | no disponible | no disponible | no disponible |
+| ameraizam31/rl_course_vizdoom_health_gathering_supreme | doom_health_gathering_supreme | APPO | 12,67 +/- 4,66 | no disponible | Hugging Face |
+| Agentes ViZDoom de referencia de Sample-Factory | doom_health_gathering_supreme | APPO | no disponible en esta ficha | MIT (Sample-Factory) | Repositorio de Sample-Factory |
+| Agentes ViZDoom del tutorial de RL de Sample-Factory | doom_basic / doom_deathmatch | APPO | no disponible en esta ficha | MIT (Sample-Factory) | Documentacion de Sample-Factory |
 
-No se dispone de información sobre modelos comparables con datos verificables en la documentación proporcionada.
+No se dispone de datos comparativos adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Específico de tarea: la política solo está entrenada para `doom_health_gathering_supreme`; no generaliza a otros entornos ni escenarios.
-- Resultado no verificado: la métrica del model-index está marcada como `verified: false`, por lo que la recompensa declarada no ha sido validada de forma independiente.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución; conviene contactar con el autor antes de reutilizarlo en producción.
-- Sin información sobre arquitectura ni hiperparámetros: dificulta la reproducibilidad exacta y la evaluación de sesgos o robustez.
-- Alta varianza: la desviación estándar (6,29) es elevada respecto a la media (10,72), lo que indica un comportamiento inestable entre episodios.
-- Sin datos de sesgos, alucinación ni limitaciones idiomáticas: no aplican en el sentido de modelos de lenguaje, pero tampoco se documenta el comportamiento del agente en condiciones fuera de distribución.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
+- Especifico de un unico entorno: el agente solo funciona en `doom_health_gathering_supreme` y no generaliza a otros escenarios sin reentrenamiento.
+- Recompensa con alta varianza: la desviacion tipica (4,66) es elevada respecto a la media (12,67), lo que indica un comportamiento inestable entre episodios.
+- Resultados no verificados: la metrica `mean_reward` figura como `verified: false` en el model-index.
+- Licencia no especificada: no hay licencia declarada, por lo que el uso comercial queda sin autorizacion explicita; conviene contactar con el autor antes de reutilizarlo.
+- Sin documentacion de hiperparametros ni de la arquitectura exacta de la red, lo que dificulta la reproducibilidad fina.
+- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones en lenguaje natural ni tool calling.
+- Posible sobreajuste al escenario de entrenamiento; no se han publicado evaluaciones en variantes del entorno.
+- Artefacto de curso: su calidad y mantenimiento no estan garantizados mas alla del contexto pedagogico para el que se creo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ameraizam31/rl_course_vizdoom_health_gathering_supreme
-- Sample-Factory (repositorio): https://github.com/alex-petrenko/sample-factory
-- Documentación de Sample-Factory: https://www.samplefactory.dev/
-- Guía de integración con Hugging Face: https://www.samplefactory.dev/10-huggingface/huggingface/
+- Hugging Face: https://huggingface.co/ameraizam31/rl_course_vizdoom_health_gathering_supreme
+- Repositorio de Sample-Factory: https://github.com/alex-petrenko/sample-factory
+- Documentacion de Sample-Factory: https://www.samplefactory.dev/
+- Guia de integracion con Hugging Face: https://www.samplefactory.dev/10-huggingface/huggingface/

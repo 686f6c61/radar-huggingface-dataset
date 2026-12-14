@@ -2,75 +2,84 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/snapkitty-deeds` no contiene un modelo de inteligencia artificial convencional (no es un LLM, un modelo de visión ni un sistema de generación de texto). Según la model card, se trata de un proyecto de gobernanza de IA denominado "Trust Deeds", desarrollado por el colectivo SnapKitty, que propone un sistema de verificación criptográfica de acciones ejecutadas por agentes autónomos. El sistema utiliza un motor de constitución basado en Prolog, un reductor APL para evaluar restricciones geométricas, y un ledger WORM (write-once-read-many) encadenado con hashes SHA-256 y firmas Ed25519.
+Snapkitty Deeds es un repositorio publicado en Hugging Face por el colectivo SnapKitty que no contiene pesos de un modelo de lenguaje, sino un sistema de gobernanza y auditoría para agentes de IA. El artefacto principal es el "Trust Deed": un registro firmado con Ed25519 y encadenado por hash SHA-256 que documenta cada acción ejecutada por un agente, el veredicto de un motor de constituciones y la reducción lógica de seis vectores de restricciones geométricas mediante el operador de reducción de APL. El objetivo declarado es proporcionar "prueba criptográfica de que tu IA se comportó correctamente", es decir, trazabilidad verificable y a prueba de manipulación de las decisiones de un agente.
 
-No se proporcionan especificaciones técnicas de ningún modelo de aprendizaje automático: no hay arquitectura, número de parámetros, datos de entrenamiento, ni benchmarks. La fecha de creación en Hugging Face (2026-09-03) es posterior a la fecha actual, lo que sugiere que el repositorio podría ser un artefacto experimental o una prueba de concepto. Los resultados de búsqueda web asociados son irrelevantes (foros sobre limpieza de disco en Windows 10), por lo que no se ha encontrado documentación externa adicional.
+El sistema combina tres piezas: una API de agente (REST/WebSocket), un motor de constituciones que evalúa reglas sobre una base de conocimiento Prolog y un reductor APL, y un forjador de deeds que firma y sella cada veredicto en un ledger WORM (write once, read many) con encadenamiento de hashes. El repositorio se etiqueta con `community`, `apl` y `python`, y se distribuye bajo licencia CC0-1.0, lo que lo sitúa en el ámbito del software de infraestructura para agentes más que en el de los modelos generativos.
+
+La relevancia actual del proyecto es acotada: no se han publicado parámetros, contexto, dataset ni benchmarks, y el repositorio no registra descargas ni interacciones. Debe evaluarse como una propuesta de infraestructura de auditoría criptográfica, no como un modelo de IA, y cualquier adopción en producción requiere revisar el código fuente en GitHub, que es el artefacto real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un sistema de gobernanza con motor Prolog y reductor APL) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos; el repositorio contiene código y documentación) |
+| Arquitectura | No es un modelo de IA; sistema de gobernanza y auditoría de agentes (API REST/WS, motor Prolog, reductor APL, ledger WORM) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | CC0-1.0 |
+| Formato de pesos | no disponible (no hay pesos; el repositorio aloja código y documentación) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura de red neuronal, datos de entrenamiento o proceso de optimización. El proyecto describe un sistema de software compuesto por:
+No hay entrenamiento ni arquitectura de red neuronal. La arquitectura descrita en la model card es un pipeline de gobernanza: el agente propone una acción a través de una API REST o WebSocket; el motor de constituciones evalúa la acción contra una base de conocimiento Prolog y aplica un reductor APL sobre seis vectores de restricciones (hexagonal, rómbico, triangular, circular, rectangular y estrellado); cada vector registra el resultado de tres capas de verificación (confianza, dominio y resonancia) como bits. La reducción universal `∧/` exige que todos los bits combinados sean 1 para aprobar la acción; cualquier 0 implica denegación.
 
-- Un motor de constitución basado en Prolog que evalúa si una acción propuesta por un agente cumple las reglas de gobernanza.
-- Un reductor APL que combina seis vectores de restricciones geométricas (hexagonal, rombo, triangular, circular, rectangular y estrellado) mediante operaciones lógicas elementales (AND) y reducción universal (`∧/`).
-- Un "Deed Forge" que firma cada veredicto con Ed25519 y lo encadena en un ledger WORM mediante SHA-256.
-
-No hay indicios de entrenamiento con datos, fine-tuning o RLHF. El término "modelo" en este contexto se refiere a un marco de verificación, no a un sistema de aprendizaje automático.
+El forjador de deeds toma el veredicto, calcula el hash de la acción, lo firma con Ed25519 usando la clave del agente y lo añade a un ledger append-only donde cada entrada incorpora el hash de la anterior (SHA-256), de modo que cualquier alteración retroactiva rompe la cadena. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO, porque no existen: el sistema no aprende ni infiere lenguaje.
 
 ## Capacidades
 
-- Verificación criptográfica de acciones de agentes: genera un "Trust Deed" que demuestra que una acción cumplió todas las restricciones de gobernanza.
-- Evaluación de restricciones mediante lógica proposicional y reducción APL: combina capas de confianza, dominio y resonancia en seis primitivas geométricas.
-- Encadenamiento de pruebas en un ledger WORM: cada deed se sella con un hash que depende del anterior, garantizando integridad y trazabilidad.
-- Firma digital Ed25519 para autenticación de agentes.
-- No se documentan capacidades de generación de texto, razonamiento lingüístico, código, visión, tool calling, ni soporte multilingüe.
+- Registro firmado de acciones de agentes con firmas Ed25519 y verificación de integridad mediante SHA-256.
+- Evaluación de políticas declarativas sobre una base de conocimiento Prolog antes de permitir una acción.
+- Reducción lógica booleana de restricciones mediante el operador APL `∧/`, con resultado binario permitido/denegado.
+- Verificación de seis primitivas geométricas como capas de control independientes.
+- Ledger WORM con encadenamiento de hashes para detección de manipulación.
+- API REST y WebSocket para integración con agentes externos.
+- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades multilingües; esas funciones corresponden al agente que se audita, no a este repositorio.
 
 ## Casos de uso
 
-- Gobernanza automatizada de agentes: un sistema multiagente puede registrar cada acción sensible (votaciones, transferencias, cambios de configuración) como un deed verificable, permitiendo auditorías externas.
-- Cumplimiento normativo en IA: organizaciones que necesiten demostrar que sus agentes actuaron dentro de límites predefinidos pueden usar el ledger como evidencia auditable.
-- Trazabilidad de decisiones en sistemas autónomos: el hash encadenado permite reconstruir el historial completo de decisiones y detectar manipulaciones.
-- Auditoría de sistemas de votación: el ejemplo de la model card muestra un voto de gobernanza con nivel de riesgo y veredicto, aplicable a DAOs o comités automatizados.
-- Registro inmutable de eventos en infraestructura crítica: el ledger WORM puede servir como capa de integridad para logs de seguridad.
-- Investigación en verificación formal de agentes: el uso de APL y Prolog ofrece un enfoque alternativo a los métodos estadísticos para garantizar comportamiento.
-
-Nota: estos casos se deducen de la documentación del proyecto, no de una implementación validada. No hay evidencia de despliegues reales.
+- Auditoría de agentes autónomos en producción: cada acción sensible (por ejemplo, un voto de gobernanza o una transferencia) se registra como deed firmado, lo que permite reconstruir la secuencia exacta de decisiones y detectar alteraciones posteriores comparando la cadena de hashes.
+- Cumplimiento normativo en entornos regulados: el ledger WORM sirve como evidencia de que una política concreta se evaluó antes de ejecutar una acción, con marca temporal y firma del agente emisor.
+- Control de acceso basado en políticas: el motor Prolog permite codificar reglas de negocio (dominios permitidos, umbrales de confianza) y denegar acciones que no las satisfagan antes de que lleguen al sistema final.
+- Verificación de integridad de registros históricos: cualquier auditor puede recalcular `SHA256(prev_head + deed)` y comprobar que la cadena no se ha reescrito, útil en investigaciones post-incidente.
+- Orquestación multiagente con responsabilidad trazable: en un sistema con varios agentes, cada deed identifica al agente firmante, lo que facilita atribuir decisiones y resolver disputas entre componentes.
+- Prototipado de gobernanza de IA: equipos que investigan mecanismos de rendición de cuentas pueden usar el repositorio como base para experimentar con reducción de restricciones y sellado criptográfico antes de construir su propia infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no presenta métricas de precisión, latencia, throughput ni comparaciones con otros sistemas de gobernanza.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se especifican requisitos de hardware. Al no ser un modelo de aprendizaje automático, no aplican VRAM, GPUs ni cuantización. El sistema descrito (Prolog + APL + criptografía) podría ejecutarse en hardware modesto, pero no se proporcionan datos concretos.
+- No aplica VRAM de inferencia: el sistema no ejecuta un modelo de lenguaje.
+- Requisitos determinados por el runtime de Python, el motor Prolog y el almacenamiento del ledger WORM; no se especifican en la información disponible.
+- No cabe plantear GPU recomendadas (A100, H100, RTX 4090) porque no hay cargas de inferencia neuronal.
+- Opciones de despliegue: no documentadas; el código fuente está en GitHub y la demo en GitHub Pages.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la información proporcionada, ya que no se trata de un modelo de IA estándar. Existen sistemas de verificación formal y ledgers blockchain, pero no hay datos suficientes para una comparación rigurosa.
+| Sistema | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Snapkitty Deeds | Gobernanza y auditoría de agentes | no aplica | no aplica | CC0-1.0 | Hugging Face y GitHub |
+| Guardrails AI | Validación y control de salidas de LLM | no aplica | no aplica | Apache 2.0 | Código abierto |
+| NeMo Guardrails (NVIDIA) | Políticas conversacionales para LLM | no aplica | no aplica | Apache 2.0 | Código abierto |
+
+La comparación es aproximada: los tres abordan el control de comportamiento de sistemas de IA, pero Snapkitty Deeds se centra en el sellado criptográfico y la trazabilidad WORM, mientras que las alternativas se centran en la validación en tiempo de ejecución de salidas generativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, razonar sobre lenguaje natural ni realizar tareas de ML. Intentar usarlo como tal producirá errores.
-- La documentación es críptica y no incluye especificaciones técnicas verificables: no hay código fuente publicado, ni tests, ni auditorías externas.
-- La fecha de creación (2026) es futura, lo que sugiere que el repositorio puede ser un artefacto especulativo o una prueba de concepto no funcional.
-- No se indica licencia, por lo que el uso comercial es incierto y no recomendable sin aclaración del autor.
-- Los resultados de búsqueda web no aportan información relevante; no hay comunidad, forks ni discusiones que validen el proyecto.
-- Riesgo de alucinación: no aplica, pero el riesgo de malinterpretar el propósito del repositorio es alto si se asume que es un modelo de IA.
+- No es un modelo de lenguaje: no genera texto, no razona y no puede sustituir a un LLM en ninguna tarea cognitiva.
+- El repositorio no registra descargas ni likes, y la documentación disponible es principalmente la model card; no hay evidencia pública de uso en producción.
+- La solidez del sistema depende de la implementación real del motor Prolog, del reductor APL y de la gestión de claves Ed25519; la model card no detalla el código ni los tests.
+- La licencia CC0-1.0 renuncia a garantías; el uso comercial es posible, pero sin soporte ni responsabilidad del autor.
+- El ledger WORM y las firmas protegen la integridad de los registros, no la corrección de las políticas: una política mal definida producirá deeds válidos criptográficamente pero con veredictos incorrectos.
+- No se documentan sesgos, idiomas ni límites de contexto porque no aplican; cualquier evaluación de sesgo debe hacerse sobre el agente auditado, no sobre este sistema.
+- Riesgo de sobredimensionar la garantía: un deed válido prueba que se ejecutó una reducción y se firmó, no que la acción fuera ética o legal.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/snapkitty-deeds
-- Sitio en vivo mencionado en la model card: https://snapkittywest.github.io/snapkitty-deeds/ (no verificado)
-- No se han encontrado papers, blogs ni repositorios adicionales en la búsqueda web.
+- Hugging Face: https://huggingface.co/Snapkitty/snapkitty-deeds
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/snapkitty-deeds
+- Demo: https://snapkittywest.github.io/snapkitty-deeds/

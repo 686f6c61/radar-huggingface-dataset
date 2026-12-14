@@ -2,66 +2,71 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B-it FITQ 4.0 bpw es una cuantizacion del modelo multimodal `google/gemma-4-26B-A4B-it`, publicada por el usuario akamotaco bajo licencia Apache 2.0. Se trata de un checkpoint derivado que reduce el peso en disco del modelo original en BF16 a un unico contenedor de 14,383 GB (12,833 GiB de pesos de texto en GPU), aproximadamente la mitad del footprint de una cuantizacion Q8_0, manteniendo una precision cercana al original segun la evaluacion incluida en la model card.
+Gemma 4 26B-A4B-it FITQ 4.0 bpw es un checkpoint cuantizado del modelo multimodal `google/gemma-4-26B-A4B-it` de Google, producido por el usuario akamotaco mediante el conversor oficial de FITQ (Fewest-Instruction Trellis Quantization), un formato desarrollado por Morrowmake. El modelo base es un transformer MoE multimodal de 30 capas con 128 expertos enrutados (8 activos por token) y una ventana de contexto nativa de 256K tokens, capaz de procesar entradas de imagen y texto y generar respuestas conversacionales.
 
-El modelo base es un transformer MoE multimodal de 30 capas con 128 expertos enrutados y 8 activos por token, con una ventana de contexto nativa de 256K tokens. Acepta entradas de imagen y texto (pipeline `image-text-to-text`) y esta orientado a conversacion. La cuantizacion emplea el formato propietario FITQ 1.0 (Fewest-Instruction Trellis Quantization) con asignacion de precision mixta guiada por sensibilidad y calibracion multidominio.
+La aportacion de este repositorio es la compresion: el contenedor `model.fitq` ocupa 14,383 GB en disco (12,833 GiB de pesos de texto en GPU), aproximadamente la mitad que un Q8_0 equivalente (~25 GiB), manteniendo una fidelidad alta frente al modelo BF16 original segun la evaluacion del autor. Esto lo hace atractivo para desplegar un MoE multimodal de 26B en sistemas con memoria unificada o una sola GPU de gran capacidad, sin recurrir a paralelismo tensorial.
 
-La relevancia de esta ficha radica en que demuestra que es posible ejecutar un MoE multimodal de ~26B parametros con contexto de 262K en hardware de consumo de gama alta (AMD Strix Halo con 96 GB de memoria unificada), con velocidades de decodificacion de 43-46 tok/s en modo autorregresivo y hasta 111 tok/s con decodificacion especulativa MTP. Es, por tanto, una opcion practica para despliegues en un solo nodo sin GPU de datacenter.
+Es relevante ahora porque demuestra que la cuantizacion de nueva generacion (trellis con asignacion de precision por sensibilidad) permite servir modelos MoE multimodales grandes en hardware de consumo profesional (RTX PRO 6000, AMD Strix Halo) con perdida de calidad medida y acotada, algo impracticable con cuantizaciones uniformes de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE multimodal (30 capas, 128 expertos enrutados, 8 activos por token) |
-| Parametros totales | 26B (segun nombre del modelo base; no se detalla desglose en la model card) |
-| Parametros activos | 4B (A4B, segun nombre del modelo base) |
-| Longitud de contexto | 256K nativa (medido a 262K en el benchmark de runtime) |
-| Tipos de cuantizacion | FITQ 1.0 a 4.0 bpw; mezcla de trellis `t3`-`t6`, `plain8`, `int8row` (vision tower y embeddings) y `exact` |
+| Parametros totales | 26B (heredado del modelo base) |
+| Parametros activos | 4B (heredado del modelo base, segun nomenclatura A4B) |
+| Longitud de contexto | 256K tokens nativos |
+| Tipos de cuantizacion | FITQ 4.0 bpw (trellis mixto t3-t6, plain8, int8row, exact, signs); vision tower en int8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor unico `model.fitq` (formato FITQ 1.0); requiere libreria `fitq` |
+| Formato de pesos | FITQ 1.0 (contenedor unico `model.fitq`); no es safetensors ni GGUF |
+| Tamano del repo | 14,4 GB |
+| Tamano en disco | 14,383 GB (13,39 GiB); pesos de texto en GPU 12,833 GiB |
+| Compatibilidad TP | TP=1 (sin `--tp-safe`); pensado para una GPU o memoria unificada |
+| Tensores verificados | 12.625 (verificacion `fitq verify` superada) |
+| SHA-256 del contenedor | `702cf9be...d61a8e8` |
+| SHA-256 de pesos | `ff7598b5...dfaea04e` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 30 capas y 128 expertos enrutados, de los cuales 8 se activan por token, lo que da lugar a una relacion de parametros totales (~26B) frente a activos (~4B). Incorpora una torre de vision para el procesamiento de imagenes, coherente con su pipeline `image-text-to-text`, y una ventana de contexto nativa de 256K tokens. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO en el modelo original.
+El modelo base es un transformer de mezcla de expertos (MoE) multimodal de 30 capas, con 128 expertos enrutados y 8 activos por token, lo que da lugar a la denominacion A4B (4B parametros activos sobre 26B totales). Incorpora una torre de vision para entrada image-text-to-text y una ventana de contexto nativa de 256K tokens. No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo original de Google.
 
-La cuantizacion se realizo con el conversor oficial `fitq` sobre el checkpoint BF16, con los parametros `--bpw 4.0 --quality max --vision int8`, en una NVIDIA RTX PRO 6000 Blackwell de 96 GB. El proceso emplea calibracion de cobertura en seis dominios (chat, code, math, multilingual, structured, tools) con 832 filas de 2.048 tokens, redondeo Hessiano bilateral en proyecciones densas, redondeo unilateral en expertos enrutados y LDLQ sobre el Hessian de la cabeza de salida. La asignacion de precision es mixta: atencion y proyecciones MLP densas usan `plain8` (114 tensores) mas trellis de alta anchura (`t4`-`t6`); los expertos enrutados usan anchuras trellis mixtas guiadas por Hessian (`t3`-`t6`); embeddings y torre de vision usan `int8row` (192 tensores). El contenedor incluye 12.625 tensores verificados con `fitq verify` y SHA-256 publicado. No se construyo con `--tp-safe`, por lo que la compatibilidad nativa es TP=1 (un solo GPU o memoria unificada).
+La innovacion de este checkpoint es el proceso de cuantizacion FITQ. Se aplico calibracion de cobertura en seis dominios (chat, code, math, multilingual, structured, tools) con 832 filas de 2.048 tokens, redondeo Hessiano de dos lados en proyecciones densas, redondeo de un lado en expertos enrutados y LDLQ sobre el Hessiano de la cabeza de salida. La asignacion de precision es por sensibilidad: atencion y MLP denso usan `plain8` (114 tensores) mas trellis de alta anchura (t4-t6); los expertos enrutados usan anchuras trellis mixtas guiadas por Hessiano (t3-t6); embeddings y torre de vision usan `int8row` (192 tensores). El desglose de almacenamiento incluye 7.772 tensores empaquetados, 556 exactos y 3.991 de signos. El checkpoint se genero en una NVIDIA RTX PRO 6000 Blackwell de 96 GB.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 256K tokens.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de vision cuantizada a int8.
-- Razonamiento y matematicas: el dominio `math` obtiene el mejor Top-1 (94,34%) en la evaluacion A8.
-- Generacion de codigo: dominio `code` con Top-1 del 83,69% en A8.
-- Soporte de tool calling y function calling: dominio `tools` con Top-1 del 90,52% en A8.
-- Salidas estructuradas (JSON, formatos): dominio `structured` con Top-1 del 81,43% en A8.
-- Capacidades multilingues: dominio `multilingual` evaluado con Top-1 del 65,39% en A8, aunque no se detalla la lista de idiomas.
-- Decodificacion especulativa MTP opcional mediante drafter Q8_0, con precision del 55-68%.
+- Generacion de texto conversacional multi-turno con contexto de hasta 256K tokens.
+- Razonamiento y matematicas: el dominio `math` muestra la mayor fidelidad frente al original (Top-1 del 94,34% en la evaluacion del autor).
+- Generacion de codigo: dominio `code` con Top-1 del 83,69% y KL bajo (0,4823).
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text) gracias a la torre de vision en int8.
+- Soporte de tool calling / function calling: el dominio `tools` alcanza Top-1 del 90,52% con solo 1,26% de flips de alta confianza.
+- Salida estructurada: dominio `structured` con Top-1 del 81,43% y mejora de perplejidad frente al original.
+- Capacidades multilingues: el modelo base las soporta, aunque el dominio `multilingual` es el de menor fidelidad cuantizada (Top-1 del 65,39%).
+- Modo de decodificacion especulativa opcional mediante un drafter MTP Q8_0 (segun el benchmark de runtime del autor).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite mantener historiales largos y documentos de referencia en la misma ventana sin truncamiento.
-- Generacion de codigo en produccion: soporta tool calling y obtiene Top-1 del 83,69% en el dominio code, por lo que puede integrarse en pipelines de CI/CD para revision, autocompletado y generacion de tests.
-- Asistente multimodal de documentacion: al aceptar imagen y texto, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales para extraer informacion o responder preguntas.
-- Razonamiento matematico y analisis cuantitativo: el dominio math alcanza Top-1 del 94,34%, adecuado para resolucion de problemas, verificacion de calculos y tutorizacion.
-- Agentes con uso de herramientas: el alto rendimiento en tools (Top-1 90,52%) y structured (81,43%) lo hace apto para orquestacion de APIs, extraccion de parametros y flujos multi-paso.
-- Despliegue en estacion de trabajo unica: con 23,53 GiB de VRAM dedicada a 262K de contexto en un AMD Ryzen AI Max+ 395, permite ejecutar un MoE multimodal de 26B en hardware de consumo de gama alta sin GPU de datacenter.
-- Procesamiento por lotes de documentos largos: la ventana de 256K y el prefill de 3.113-3.239 tok/s permiten ingerir documentos extensos y generar resumenes o extracciones en una sola pasada.
-- Traduccion y localizacion asistida: el dominio multilingual, aunque con menor fidelidad que math o tools, permite tareas de traduccion con contexto amplio.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial largo gracias a sus 256K tokens de contexto, manteniendo coherencia en dialogos extensos sin truncar informacion previa.
+- Generacion de codigo en produccion: con soporte de tool calling y buena fidelidad en el dominio `code`, puede integrarse en pipelines de CI/CD para revision, autocompletado o generacion de parches, ejecutandose en una sola GPU de 96 GB.
+- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer y razonar sobre contenido de capturas, diagramas o formularios escaneados junto con texto, util en digitalizacion de procesos.
+- Asistentes de razonamiento matematico: la alta fidelidad en el dominio `math` (Top-1 del 94,34%) lo hace adecuado para tutoria, verificacion de calculos y resolucion de problemas paso a paso.
+- Automatizacion de agentes con herramientas: el rendimiento en el dominio `tools` (Top-1 del 90,52%) lo respalda para orquestar llamadas a APIs y flujos multi-paso en entornos controlados.
+- Despliegue en hardware de memoria unificada: con TP=1 y 12,833 GiB de pesos de texto, encaja en sistemas como AMD Strix Halo (96 GB) o una RTX PRO 6000, permitiendo servir el modelo en estaciones de trabajo sin clúster.
+- Extraccion de datos estructurados: el dominio `structured` muestra incluso mejora de perplejidad frente al original, util para convertir texto libre en JSON o tablas de forma fiable.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de calidad `fitq eval` contra el BF16 original en un conjunto held-out de 6 dominios (48 documentos, 1.702 de longitud de secuencia, 33.087 tokens puntuados; subconjunto A16: 24 documentos, 15.707 tokens).
+Evaluacion de calidad del autor (`fitq eval`) frente al modelo BF16 original, sobre conjunto held-out de seis dominios (48 documentos, 1.702 de longitud de secuencia, 33.087 tokens puntuados; subconjunto A16 con 24 documentos y 15.707 tokens). El autor documenta un suelo de ruido de enrutamiento MoE de 0,4596 nats/tok (Top-1 del 85,07%) al comparar el profesor BF16 consigo mismo entre tamanos de lote.
 
-| Modo | KL forward (media) | Ratio vs suelo BF16 | Top-1 | Top-5 | HC flips (p>=0.90) | Delta PPL vs original |
+| Modo | KL directa (media) | Ratio vs suelo BF16 | Top-1 | Top-5 | Flips alta confianza (p>=0,90) | Delta PPL vs original |
 |---|---:|---:|---:|---:|---:|---:|
-| Suelo BF16 teacher (bs=1 vs 16) | 0,4596 | 1,00x | 85,07% | no disponible | no disponible | -2,32% |
-| FITQ 4.0 bpw A8 (FP32, 48 docs) | 0,6643 | 1,44x | 78,43% | 92,76% | 3,67% | +0,51% |
-| FITQ 4.0 bpw A16 (FP32, 24 docs) | 0,6205 | 1,35x | 79,56% | 93,84% | 3,74% | +1,58% |
+| Suelo profesor BF16 (bs=1 vs 16) | 0,4596 | 1,00x | 85,07% | no disponible | no disponible | -2,32% |
+| FITQ 4.0 bpw, A8 (acum. FP32, 48 docs) | 0,6643 | 1,44x | 78,43% | 92,76% | 3,67% | +0,51% |
+| FITQ 4.0 bpw, A16 (acum. FP32, 24 docs) | 0,6205 | 1,35x | 79,56% | 93,84% | 3,74% | +1,58% |
 
-Desglose por dominio (A8, FP32, 48 docs):
+Desglose por dominio (A8, FP32, 48 documentos):
 
-| Dominio | Docs | Tokens | KL media | KL macro | Top-1 | HC flips | Delta PPL |
+| Dominio | Docs | Tokens puntuados | KL media | KL macro | Top-1 | Flips alta conf. | Delta PPL |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | chat | 8 | 8.931 | 1,1059 | 1,0986 | 68,34% | 7,06% | +1,89% |
 | code | 8 | 5.513 | 0,4823 | 0,4638 | 83,69% | 3,80% | +6,71% |
@@ -70,49 +75,44 @@ Desglose por dominio (A8, FP32, 48 docs):
 | structured | 8 | 3.910 | 0,4161 | 0,2117 | 81,43% | 1,79% | -11,89% |
 | tools | 8 | 2.225 | 0,3171 | 0,1510 | 90,52% | 1,26% | -0,27% |
 
-Benchmark de runtime en AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395, 96 GB VRAM carve-out), Windows 11, contexto 262K, proyector de vision BF16:
-
-| Configuracion | Tiempo de carga | VRAM dedicada (262K) | Prefill (2,5K / 10,5K) | Decode (corto / 2,5K / 10,5K) |
-|---|---:|---:|---:|---:|
-| FITQ 4.0 bpw (AR) | 10,9 s | 23,53 GiB | 3.239 / 3.113 tok/s | 46,1 / 44,5 / 43,7 tok/s |
-| FITQ 4.0 bpw (+ MTP) | 11,2 s | 24,01 GiB | 3.148 / 3.072 tok/s | 111,0 / 86,1 / 76,4 tok/s (55-68% acc) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores son metricas de fidelidad de cuantizacion, no de capacidad absoluta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,53 GiB dedicados a contexto 262K en el benchmark publicado (AMD Strix Halo). Los pesos de texto ocupan 12,833 GiB; el resto corresponde a cache KV y buffers de contexto largo.
-- GPU recomendadas: la cuantizacion se genero en una NVIDIA RTX PRO 6000 Blackwell (96 GB). Para inferencia, el benchmark oficial usa AMD Ryzen AI Max+ 395 con 96 GB de memoria unificada.
-- Compatibilidad consumer GPU: no confirmada en GPUs de consumo con VRAM discreta; con 23,53 GiB a 262K de contexto, una RTX 4090 (24 GB) queda al limite y no hay datos publicados. Reduciendo la ventana de contexto, el footprint baja proporcionalmente, pero no se aportan medidas.
-- Opciones de despliegue: el formato `model.fitq` requiere la libreria `fitq` y el runtime `gufo` con la extension `gemma4-fitq-ext`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: prefill de 3.239 tok/s (2,5K contexto) y 3.113 tok/s (10,5K); decode de 46,1 tok/s en contexto corto y 43,7 tok/s a 10,5K en modo autorregresivo. Con MTP: 111,0 tok/s en corto y 76,4 tok/s a 10,5K, con precision del 55-68%. Tiempo de carga de 10,9-11,2 s.
-- Nota de paralelismo: `Native TP compat: TP=1`; el contenedor esta pensado para un solo GPU o sistemas de memoria unificada, no para tensor parallelism multi-GPU.
+- Pesos de texto en GPU: 12,833 GiB; contenedor completo en disco: 14,383 GB (13,39 GiB).
+- Inferencia en una sola GPU o sistema de memoria unificada (TP=1 obligatorio; el checkpoint no se construyo con `--tp-safe`).
+- GPU de referencia del autor: NVIDIA RTX PRO 6000 Blackwell (96 GB VRAM) para la cuantizacion; AMD Ryzen AI Max+ 395 (`gfx1151`, 96 GB de carve-out de VRAM) para el benchmark de runtime a 262K de contexto.
+- No cabe en GPUs de consumo de 24 GB como la RTX 4090 dada la huella de pesos y la ventana de contexto; requiere 96 GB o memoria unificada equivalente.
+- Despliegue mediante la libreria `fitq`, el runtime `gufo` del autor y la extension `gemma4-fitq-ext`; no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI al no usar safetensors ni GGUF.
+- Proyector de vision en BF16 y drafter MTP Q8_0 opcional (cache-ram de 2 GiB, temperature = 0) en la configuracion medida.
+- Tiempos de carga y throughput: la informacion proporcionada incluye una tabla de runtime truncada (tiempos de carga, VRAM dedicada a 262K de contexto y prefill/decode a 2,5K y 10,5K de contexto) sin valores completos, por lo que no se detallan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 26B-A4B-it FITQ 4.0 bpw (este) | 26B totales / 4B activos | 256K | FITQ 4.0 bpw, 14,383 GB | Apache 2.0 | Hugging Face, runtime `fitq`/`gufo` |
-| google/gemma-4-26B-A4B-it (BF16 original) | 26B totales / 4B activos | 256K | BF16 | Apache 2.0 | Hugging Face, ecosistema estandar |
-| Cuantizacion Q8_0 del mismo base (referencia de la model card) | 26B totales / 4B activos | 256K | Q8_0, ~25 GiB | Apache 2.0 | no disponible como artefacto concreto en esta informacion |
+| Gemma 4 26B-A4B-it FITQ 4.0 bpw (este) | 26B totales / 4B activos | 256K | FITQ 1.0 | Apache 2.0 | Hugging Face, 30 descargas |
+| google/gemma-4-26B-A4B-it (BF16 original) | 26B totales / 4B activos | 256K | safetensors BF16 | Apache 2.0 | Hugging Face (oficial) |
+| Cuantizacion Q8_0 equivalente (referencia del autor) | 26B totales / 4B activos | 256K | GGUF (mencionado como referencia de tamano) | Apache 2.0 | no disponible en esta ficha |
 
-La model card solo aporta comparacion directa contra el original BF16 y contra una cuantizacion Q8_0 de referencia (~25 GiB). No se proporcionan datos de otros modelos de la misma categoria (por ejemplo, otros MoE multimodales de ~26B) para una comparativa de rendimiento entre familias; por tanto, esa comparacion cruzada se considera no disponible.
+El autor situa el tamano del contenedor en aproximadamente la mitad de un Q8_0 (~25 GiB) conservando precision. No se dispone de comparativas con otros modelos MoE multimodales de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al ser un derivado del modelo base, hereda los sesgos de `google/gemma-4-26B-A4B-it`, que no se detallan.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. La evaluacion mide divergencia KL y coincidencia Top-1 respecto al original, no veracidad factual.
-- Perdida de fidelidad por dominio: el dominio `chat` presenta Top-1 del 68,34% y HC flips del 7,06%, y `multilingual` Top-1 del 65,39% con HC flips del 8,29%; son los dominios mas afectados por la cuantizacion.
-- Delta de perplejidad: `code` muestra +6,71% de PPL frente al original, lo que puede afectar a tareas de generacion de codigo sensible a la perplexidad.
-- Limitaciones de contexto: aunque el contexto nativo es de 256K, el benchmark se realizo a 262K con 23,53 GiB de VRAM; ventanas menores reduciran el consumo, pero no se aportan medidas intermedias.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un derivado conviene verificar los terminos del modelo base `google/gemma-4-26B-A4B-it` antes de un despliegue productivo.
-- Compatibilidad de despliegue: el formato FITQ 1.0 es propietario y requiere la libreria `fitq` y el runtime `gufo`; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
-- Paralelismo: `TP=1` nativo; no apto para tensor parallelism multi-GPU sin reconversion.
-- Idiomas: la lista de idiomas soportados no esta disponible, lo que impide garantizar cobertura linguistica en produccion.
-- Madurez del artefacto: 0 descargas y 0 likes en el momento de la consulta, y creado en diciembre de 2026; no hay evidencia de uso en produccion por terceros.
+- Perdida de fidelidad medible frente al BF16: KL de 0,6643 (A8) y 0,6205 (A16), con Top-1 del 78,43% y 79,56% respectivamente; el suelo de ruido del propio profesor es 85,07%, por lo que parte de la diferencia es inherente al enrutamiento MoE.
+- Mayor degradacion en los dominios `chat` (Top-1 68,34%, 7,06% de flips de alta confianza) y `multilingual` (Top-1 65,39%, 8,29% de flips), los menos fiables tras la cuantizacion.
+- Aumento de perplejidad en `code` (+6,71%), relevante si se usa para generacion de codigo en produccion.
+- TP=1: no admite paralelismo tensorial sin reconstruir el checkpoint con `--tp-safe`; limita el despliegue a una GPU o memoria unificada.
+- Formato propietario FITQ: requiere la libreria `fitq` y el runtime `gufo`; no hay soporte en ecosistemas estandar (vLLM, llama.cpp, Ollama, TGI).
+- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
+- Idiomas soportados no declarados en el repositorio; el rendimiento multilingue cuantizado es el mas afectado.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Google y la atribucion a Morrowmake/FITQ.
+- Repositorio con muy baja adopcion (30 descargas, 0 likes) y creado en diciembre de 2026; sin validacion independiente de las metricas del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/akamotaco/gemma-4-26B-A4B-it-FITQ-4.0bpw
+- Repositorio Hugging Face: https://huggingface.co/akamotaco/gemma-4-26B-A4B-it-FITQ-4.0bpw
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.
+- FITQ (Morrowmake): https://github.com/Morrowmake/fitq
+- Runtime gufo del autor: https://github.com/akamotaco/gufo_win
+- Extension gemma4-fitq-ext: https://github.com/akamotaco/gufo_win/tree/gemma4-fitq-ext

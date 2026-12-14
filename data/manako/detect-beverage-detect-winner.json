@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Archive - erpecnews live",
-      "url": "https://www.erpecnewslive.com/archive",
-      "snippet": "Manako Labs, a Physical AI company in which TaoWeave invested in June 2026 ... Detect Technologies, a leading Industrial AI and SaaS enterprise ..."
-    },
-    {
-      "title": "Maori-English tutor and vade mecum",
-      "url": "https://archive.org/download/maorienglishtuto00stowiala/maorienglishtuto00stowiala.pdf",
-      "snippet": "ERRATA. Page 8. Fourth line from bottom, for Kai pai ai a la read. Kia pai ai ... detect, capture. Kora, spread out. Hori, slit, slip aside. WhaTcalioro ..."
-    }
-  ]
+  "sources": []
 }

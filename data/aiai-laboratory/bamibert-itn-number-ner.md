@@ -2,94 +2,90 @@
 
 ## Resumen
 
-BamiBERT Vietnamese Number-Span NER es un modelo de clasificación de tokens (token classification) especializado en la detección de tramos de números hablados en vietnamita, con tres etiquetas: `O`, `B-NUM` e `I-NUM`. Lo desarrolla aiai-laboratory y parte del modelo base Qualcomm-AI-Research/BamiBERT, un encoder tipo RoBERTa adaptado al vietnamita. El modelo resuelve un subproblema concreto dentro de los pipelines de normalización inversa de texto (inverse text normalization, ITN): identificar qué fragmentos de una transcripción oral corresponden a cantidades numéricas antes de convertirlas a dígitos.
+BamiBERT Vietnamese Number-Span NER es un modelo de reconocimiento de entidades nombradas (NER) especializado en detectar y delimitar fragmentos de números hablados en vietnamita, con el objetivo de facilitar tareas de normalización inversa de texto (ITN, inverse text normalization). Está desarrollado por aiai-laboratory y se construye mediante fine-tuning del modelo base Qualcomm-AI-Research/BamiBERT, un transformer tipo RoBERTa adaptado al vietnamita.
 
-Es relevante porque la ITN es una pieza crítica en sistemas de reconocimiento de voz, asistentes conversacionales y transcripción automática en vietnamita, donde expresiones como "tám trăm bốn mươi mốt" deben convertirse en "841" sin confundir palabras homógrafas o expresiones idiomáticas. El modelo incorpora ejemplos negativos explícitos (títulos de parentesco, días de la semana, modismos) para reducir falsos positivos en esos casos límite.
+El problema que resuelve es concreto: en pipelines de voz a texto, los números dictados oralmente ("tám trăm bốn mươi mốt") deben convertirse a su forma numérica ("841") antes de pasarlos a sistemas posteriores. Este modelo actúa como primer eslabón, identificando exactamente qué tokens forman parte de un span numérico y cuáles no, distinguiendo de forma explícita unidades, títulos de parentesco, días de la semana e idiomas que contienen palabras numéricas pero no son números.
 
-Con 102.362.883 parámetros y un tamaño de repositorio de 0,5 GB, es un modelo compacto orientado a producción de baja latencia, con una versión ONNX cuantizada dinámicamente a INT8 de 98,4 MB que corre a 9,56 ms por frase en una CPU de cuatro núcleos. La licencia es Apache 2.0.
+Con 102 millones de parámetros, licencia Apache 2.0 y un checkpoint ONNX INT8 de 98,4 MB, es un componente ligero y desplegable en CPU. Su relevancia actual radica en que cubre una tarea de nicho (ITN en vietnamita) con métricas de validación muy altas (F1 de 0,9820) y con un conjunto de casos límite verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo RoBERTa (BamiBERT) para token classification |
+| Arquitectura | Transformer encoder tipo RoBERTa (BamiBERT, fine-tuned para token-classification) |
 | Parametros totales | 102.362.883 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 dinámica (ONNX); pesos originales en safetensors sin cuantizar |
-| Idiomas soportados | vietnamita (vi) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 dinamica (ONNX); pesos originales en safetensors |
+| Idiomas soportados | Vietnamita (vi) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PyTorch), ONNX (INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia RoBERTa, inicializado desde Qualcomm-AI-Research/BamiBERT y adaptado a la tarea de token classification mediante una cabeza de clasificación con tres etiquetas (`O`, `B-NUM`, `I-NUM`). La formulación sigue el esquema BIO clásico para detección de spans, lo que permite delimitar el inicio y la continuación de cada tramo numérico.
+El modelo parte de Qualcomm-AI-Research/BamiBERT, un encoder transformer de tipo RoBERTa con vocabulario y preentrenamiento orientados al vietnamita. Sobre esa base se aplica una cabeza de clasificación de tokens con tres etiquetas: `O` (token no numérico), `B-NUM` (inicio de span numérico) e `I-NUM` (continuación de span numérico). El resultado es un modelo de etiquetado secuencial (BIO) con 102 millones de parámetros.
 
-El ajuste fino se realizó sobre el dataset nguyenvulebinh/spoken_norm_pattern, complementado con muestras negativas en vietnamita que incluyen títulos de parentesco (`cô hai`, `chú ba`), días de la semana (`thứ hai`) y modismos comunes (`một chút`). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. La model card reporta métricas de validación con seqeval: precisión 0,9817, recall 0,9809 y F1 0,9813, además de 11/13 coincidencias exactas en una suite de casos límite de ITN.
+El fine-tuning se realizó sobre el dataset nguyenvulebinh/spoken_norm_pattern, complementado con muestras negativas en vietnamita que incluyen títulos de parentesco (cô hai, chú ba), días de la semana (thứ hai) y expresiones idiomáticas comunes (một chút). Esta inclusión de negativos es la innovación técnica principal: evita que el modelo marque como número cualquier token que contenga una palabra numeral. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Detección de spans numéricos en texto vietnamita con etiquetas BIO (`B-NUM`, `I-NUM`).
-- Clasificación de tokens no numéricos como `O`, incluyendo unidades (`việt nam đồng trên giây`, `mét khối`), sustantivos temporales (`ngày`, `tháng`, `giờ`) y modismos o títulos.
-- Discriminación de falsos positivos en expresiones como títulos de parentesco y días de la semana.
-- Integración en pipelines de normalización inversa de texto (ITN) previa a la conversión de números hablados a dígitos.
-- Tokenización a nivel de palabra mediante `is_split_into_words=True`.
-- Exportación a ONNX con cuantización INT8 dinámica para inferencia en CPU.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Reconocimiento de spans numéricos en texto vietnamita con esquema BIO de tres etiquetas.
+- Distinción entre números hablados y palabras que contienen numerales pero no son números (títulos de parentesco, días de la semana, modismos).
+- Exclusión explícita de unidades de medida y sustantivos temporales del span numérico (việt nam đồng trên giây, mét khối, ngày, tháng, giờ).
+- Procesamiento a nivel de palabra con alineación de word_ids, apto para entrada pre-tokenizada.
+- Inferencia en CPU mediante el modelo ONNX INT8 incluido.
+- No soporta tool calling, agentes, visión, audio ni modos de razonamiento extendido.
 - Capacidad multilingüe limitada al vietnamita.
 
 ## Casos de uso
 
-- Normalización inversa en transcripción automática: el modelo identifica los tramos numéricos en la salida de un ASR en vietnamita para que un módulo posterior los convierta a dígitos, evitando errores en cifras de facturas, direcciones o cantidades.
-- Asistentes de voz para banca y finanzas: detección fiable de cantidades monetarias habladas (`việt nam đồng`) sin confundir unidades ni sufijos temporales como "trên giây".
-- Procesamiento de comandos de voz en domótica o industria: extracción de magnitudes y unidades (`mét khối`) en instrucciones orales antes de su conversión a valores numéricos.
-- Preprocesado de corpus orales para investigación lingüística: etiquetado de spans numéricos en transcripciones para análisis de frecuencia y variación dialectal.
-- Sistemas de atención al cliente por voz: identificación de números de pedido, importes o cantidades dictados por el usuario en conversaciones multi-turno.
-- Despliegue en dispositivos de borde: la versión ONNX INT8 de 98,4 MB y 9,56 ms por frase en CPU de cuatro núcleos permite ejecución local sin GPU en entornos con requisitos estrictos de latencia y privacidad.
-- Filtrado y control de calidad de datasets: detección automática de spans numéricos para validar la coherencia de transcripciones antes de entrenar otros modelos.
+- Normalización inversa en pipelines ASR: tras la transcripción de voz a texto en vietnamita, el modelo identifica los spans numéricos para que un módulo posterior los convierta a dígitos antes de enviarlos a un sistema de facturación o de reservas.
+- Extracción de importes en asistentes financieros: al detectar "tám trăm bốn mươi mốt việt nam đồng", el span se aísla y se transforma en "841 VND", evitando que la unidad se incluya erróneamente en la cifra.
+- Procesamiento de comandos de voz para dispositivos: en un asistente doméstico en vietnamita, el modelo delimita cantidades dictadas ("hai mươi phút") para programar temporizadores o ajustar parámetros.
+- Preprocesado de formularios dictados: en aplicaciones de dictado médico o administrativo, separa cantidades de unidades y fechas para su validación estructurada.
+- Filtrado de falsos positivos en motores de búsqueda: descarta que expresiones como "thứ hai" (lunes) o "một chút" (un poco) se traten como números en la indexación o en consultas.
+- Etiquetado de datos para entrenamiento de modelos ITN más grandes: el modelo sirve como anotador automático de spans numéricos en corpus vietnamitas, reduciendo el coste de anotación manual.
+- Despliegue en entornos con recursos limitados: el checkpoint ONNX INT8 de 98,4 MB y 8,63 ms por frase en CPU de 4 núcleos permite integrarlo en servicios edge o contenedores sin GPU.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Precision (valid, seqeval) | 0,9817 |
-| Recall (valid, seqeval) | 0,9809 |
-| F1 (valid, seqeval) | 0,9813 |
-| Suite de casos limite (ITN) | 11/13 coincidencias exactas |
-| Latencia ONNX INT8 | 9,56 ms/frase en CPU de 4 nucleos |
+| Precision (valid, seqeval) | 0,9826 |
+| Recall (valid, seqeval) | 0,9814 |
+| F1 (valid, seqeval) | 0,9820 |
+| Suite de casos límite | 13/13 coincidencias ITN exactas |
+| Latencia ONNX INT8 | 8,63 ms/frase en CPU de 4 núcleos |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que la tarea es de clasificación de tokens y no de generación.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que se trata de un modelo de etiquetado de tokens y no de generación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,4 GB para los pesos (102 M de parámetros) más overhead de activaciones; en la práctica cabe en cualquier GPU consumer.
-- VRAM estimada en INT8: en torno a 0,1 GB para los pesos, con huella total inferior a 0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
-- Cabe en GPU consumer y en CPU: la versión ONNX INT8 está pensada para CPU de cuatro núcleos con 9,56 ms por frase.
-- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime, y potencialmente servidores de inferencia compatibles con token classification como TGI o vLLM (no verificado en la información disponible); llama.cpp y Ollama no aplican por no ser un modelo generativo.
-- Throughput estimado: no disponible más allá de la latencia por frase reportada para ONNX INT8.
+- VRAM estimada para inferencia: no aplica en la práctica; el modelo cabe en CPU. En GPU, los pesos en safetensors ocupan aproximadamente 410 MB en FP32, por lo que cualquier GPU con 1 GB o más es suficiente.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) puede ejecutarlo con holgura.
+- Cabe en cualquier GPU consumer y también en CPU; el artefacto ONNX INT8 de 98,4 MB está pensado para despliegue en CPU de 4 núcleos.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime con el modelo INT8 incluido, y exportación a otros runtimes compatibles con ONNX.
+- Latencia estimada: 8,63 ms por frase en CPU de 4 núcleos con el modelo INT8; en GPU la latencia sería inferior pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aiai-laboratory/bamibert-itn-number-ner | 102,4 M | no disponible | NER de spans numéricos en vietnamita | Apache 2.0 | Hugging Face |
-| Qualcomm-AI-Research/BamiBERT | no disponible | no disponible | Encoder base vietnamita | no disponible | Hugging Face |
-| nguyenvulebinh/spoken_norm_pattern (dataset) | no aplica | no aplica | Corpus de normalización oral | no disponible | Hugging Face |
+| aiai-laboratory/bamibert-itn-number-ner | 102 M | NER de spans numéricos (vi) | No disponible | Apache 2.0 | Hugging Face |
+| Qualcomm-AI-Research/BamiBERT | No disponible | Encoder base vietnamita | No disponible | No disponible | Hugging Face |
+| Modelos NER multilingües tipo XLM-R base | ~278 M | NER general | 512 tokens | MIT / varias | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de NER numérico en vietnamita en la documentación proporcionada.
+La comparación con alternativas genéricas de NER no es directa: este modelo está especializado en una tarea muy concreta (spans numéricos en vietnamita) y no compite con modelos de NER de entidades generales. No se dispone de datos de rendimiento de modelos comparables en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para vietnamita; su uso en otros idiomas no está soportado.
-- La tarea se limita a detectar spans numéricos; no realiza la conversión a dígitos, que debe implementarse en un módulo posterior.
-- Riesgo de falsos positivos en expresiones ambiguas no cubiertas por las muestras negativas de entrenamiento.
-- Riesgo de falsos negativos en variantes dialectales o formas numéricas poco representadas en el dataset.
-- No se han publicado análisis de sesgos; se desconoce el comportamiento ante sesgos demográficos o regionales del vietnamita.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base BamiBERT, cuya licencia no se detalla en la información disponible.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación externa por parte de la comunidad.
-- La fecha de creación del repositorio (2026-12-11) es posterior a la fecha actual en muchos entornos; conviene verificar la vigencia del artefacto antes de integrarlo en producción.
-- No se dispone de información sobre el volumen ni la composición exacta del dataset de entrenamiento, lo que dificulta evaluar su cobertura.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al entrenarse sobre un dataset concreto de patrones de habla vietnamita puede tener un rendimiento inferior en variantes dialectales o registros no representados.
+- Riesgo de alucinación: bajo en sentido estricto (es un clasificador, no un generador), pero puede producir falsos positivos o falsos negativos en spans ambiguos no cubiertos por las muestras negativas.
+- Limitación de idioma: solo soporta vietnamita; no debe usarse con otros idiomas.
+- Limitación de contexto: no se especifica la longitud máxima de secuencia; conviene verificar el config.json antes de procesar entradas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base BamiBERT y del dataset de entrenamiento.
+- En producción: el modelo solo delimita spans; requiere un módulo ITN posterior que convierta el texto a dígitos. La calidad final depende de ese segundo componente.
+- El checkpoint ONNX INT8 puede presentar una ligera pérdida de precisión frente al modelo en safetensors; no se han publicado métricas comparativas entre ambas versiones.
 
 ## Enlaces
 

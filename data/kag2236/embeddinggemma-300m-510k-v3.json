@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "kag2236/embeddinggemma-300m-510k-v3",
+  "slug": "kag2236-embeddinggemma-300m-510k-v3",
+  "author": "kag2236",
+  "url": "https://huggingface.co/kag2236/embeddinggemma-300m-510k-v3",
+  "created_at": "2026-12-13T20:45:24.000Z",
+  "updated_at": "2026-12-13T20:46:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "gemma3_text",
+    "sentence-similarity",
+    "feature-extraction",
+    "dense",
+    "generated_from_trainer",
+    "dataset_size:47836",
+    "loss:CachedMultipleNegativesRankingLoss",
+    "loss:MultipleNegativesRankingLoss",
+    "arxiv:1908.10084",
+    "arxiv:2101.06983",
+    "arxiv:1807.03748",
+    "base_model:google/embeddinggemma-300m",
+    "base_model:finetune:google/embeddinggemma-300m",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 302863104,
+  "parameters_human": "302.9M",
+  "storage_bytes": 1263745877,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-300m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.7666666666666667
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.9666666666666667
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Precision@10",
+      "value": 0.16733333333333333
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Recall@10",
+      "value": 0.8991285678894375
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.8160102644484526
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Mrr@10",
+      "value": 0.836425925925926
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "dev monitor",
+      "metric": "Cosine Map@100",
+      "value": 0.7692772980507241
+    }
+  ],
+  "sources": []
+}

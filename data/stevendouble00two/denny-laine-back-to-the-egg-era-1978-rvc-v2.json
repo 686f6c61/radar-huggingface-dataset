@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "stevendouble00two/Denny-Laine-Back-To-The-Egg-Era-1978-RVC-V2",
+  "slug": "stevendouble00two-denny-laine-back-to-the-egg-era-1978-rvc-v2",
+  "author": "stevendouble00two",
+  "url": "https://huggingface.co/stevendouble00two/Denny-Laine-Back-To-The-Egg-Era-1978-RVC-V2",
+  "created_at": "2026-12-13T21:03:04.000Z",
+  "updated_at": "2026-12-13T21:03:50.000Z",
+  "license": "openrail",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:openrail",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 14782124,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Jenny Ortiz - Events Management | LinkedIn",
+      "url": "https://www.linkedin.com/in/jenny-ortiz-322a058",
+      "snippet": "I am a highly motivated event professional with 15+ years of industry experience and a strong project management background. …Read more"
+    }
+  ]
+}

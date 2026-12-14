@@ -1,0 +1,154 @@
+{
+  "schema": 2,
+  "id": "strangelab/BS-RoFormer-Dereverb-Room-GGUF-Q8-mixed",
+  "slug": "strangelab-bs-roformer-dereverb-room-gguf-q8-mixed",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/BS-RoFormer-Dereverb-Room-GGUF-Q8-mixed",
+  "created_at": "2026-12-13T21:21:37.000Z",
+  "updated_at": "2026-12-13T21:22:47.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "stems.cpp",
+    "dereverberation",
+    "speech-enhancement",
+    "audio-source-separation",
+    "bs-roformer",
+    "apple-silicon",
+    "audio-to-audio",
+    "base_model:thepatch/bs-roformer-dereverb-room-GGUF",
+    "base_model:quantized:thepatch/bs-roformer-dereverb-room-GGUF",
+    "license:gpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29437446,
+  "parameters_human": "29.4M",
+  "storage_bytes": 37824000,
+  "storage_human": "38 MB",
+  "context_length": null,
+  "base_model": "thepatch/bs-roformer-dereverb-room-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "All excerpts (count)",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "New excerpts after selecting precision (count)",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Published F32 download (bytes)",
+      "value": 117804928
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "F16 matrix conversion download (bytes)",
+      "value": 59145600
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Mixed Q8 and F16 download (bytes)",
+      "value": 37824000
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Weight size reduction versus F32 (%)",
+      "value": 67.9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Weight size reduction versus F16 (%)",
+      "value": 36
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Minimum output SNR versus F32 across all excerpts (dB)",
+      "value": 40.908
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Minimum output SNR versus F32 on final two excerpts (dB)",
+      "value": 44.254
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Largest absolute change in speech SI-SDR versus F32 on final two excerpts (dB)",
+      "value": 0.2164
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "F32 total elapsed time on M4 Metal (seconds)",
+      "value": 158.77
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "F16 total elapsed time on M4 Metal (seconds)",
+      "value": 154.92
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "mixed total elapsed time on M4 Metal (seconds)",
+      "value": 155.58
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "F32 median speech SI-SDR versus lapel mic on four recordings (dB)",
+      "value": 3.176
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "F16 median speech SI-SDR versus lapel mic on four recordings (dB)",
+      "value": 3.176
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "mixed median speech SI-SDR versus lapel mic on four recordings (dB)",
+      "value": 3.176
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab, four microphone recordings and five PodcastMix excerpts, stems.cpp Metal on Apple M4. Seven development and two held out.",
+      "metric": "Median untreated SI-SDR versus lapel mic on four recordings (dB)",
+      "value": -6.418
+    }
+  ],
+  "sources": []
+}

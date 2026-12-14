@@ -2,95 +2,92 @@
 
 ## Resumen
 
-BirdNET+ V3.0 es un clasificador acústico de vocalizaciones de aves desarrollado por el K. Lisa Yang Center for Conservation Bioacoustics (Universidad de Cornell), la Universidad de Química de Chemnitz y el Museum für Naturkunde de Berlín. La versión publicada en este repositorio, obra derivada de tphakala bajo licencia Apache-2.0, reexporta el modelo original a un grafo ONNX nativo de GPU y añade un catálogo de recortes regionales optimizados. El modelo resuelve el problema de la identificación automática de especies a partir de audio de campo, una tarea central en monitorización de biodiversidad y bioacústica computacional.
+BirdNET+ V3.0 es un clasificador acústico de vocalizaciones de aves y otros sonidos naturales, desarrollado por el K. Lisa Yang Center for Conservation Bioacoustics (Universidad de Cornell), la Universidad de Tecnología de Chemnitz y el Museum für Naturkunde Berlin. Esta versión concreta, publicada por el usuario tphakala, es una reexportación a ONNX nativo de GPU del modelo BirdNET+ V3.0.1, acompañada de un catálogo de recortes regionales que reducen el tamaño del modelo manteniendo resultados numéricamente idénticos a los del modelo global para las especies que conservan.
 
-La arquitectura se basa en un backbone EfficientNetV2-S con un clasificador de tres cabezas y 11.725 clases, lo que lo convierte en un modelo de clasificación de grano fino sobre audio ambiental. La entrada es audio crudo de 5 segundos a 32 kHz (160.000 muestras), y produce tanto predicciones por especie como embeddings de 1.280 dimensiones, lo que facilita su integración en pipelines de análisis posteriores.
+El modelo resuelve el problema de clasificación automática de audio bioacústico a gran escala: identifica especies a partir de grabaciones de 5 segundos muestreadas a 32 kHz. La arquitectura es una EfficientNetV2-S con cabecera de tres clasificadores y 11.725 clases, e incluye una salida de embeddings de 1280 dimensiones que permite reutilizar el modelo como extractor de características.
 
-Su relevancia actual radica en dos factores: por un lado, la conversión a operadores compatibles con CUDA/TensorRT y OpenVINO elimina la dependencia de la CPU que lastraba la exportación original de ONNX Runtime; por otro, los recortes regionales reducen el tamaño del modelo hasta en un 65% manteniendo resultados numéricamente idénticos en las especies de cada región, lo que permite desplegarlo en dispositivos de bajos recursos como una Raspberry Pi 5.
+La relevancia de esta versión radica en su implementación "GPU-native": el front-end log-mel está implementado como aritmética tensorial pura (DFT en dos etapas como MatMuls sobre matrices constantes, matriz mel como MatMul/Einsum), sin operadores STFT ni DFT que ONNX Runtime no soporta en CUDA. Esto permite ejecutar el mismo archivo en CPU y GPU, algo poco habitual en pipelines bioacústicos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | EfficientNetV2-S con clasificador de tres cabezas |
+| Arquitectura | EfficientNetV2-S con cabecera de tres clasificadores (three-head) |
 | Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de audio fija de 5 s a 32 kHz (160.000 muestras) |
-| Tipos de cuantización | FP32 únicamente en esta release; int8-arm no se distribuye para v3.0 |
-| Idiomas soportados | no aplica (clasificación de audio, no texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (FP32) |
+| Longitud de contexto | no aplica; entrada de audio fija de 160.000 muestras (5 s a 32 kHz) |
+| Tipos de cuantización | solo FP32 (int8-arm no se distribuye para v3.0) |
+| Idiomas soportados | no aplica (modelo de audio, no de texto) |
+| Licencia | Apache-2.0 (con guía de uso aceptable del release upstream) |
+| Formato de pesos | ONNX (FP32, batch 1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone EfficientNetV2-S seguido de un clasificador de tres cabezas que cubre 11.725 clases. La entrada es audio crudo en formato `[batch, 160000]`, correspondiente a 5 segundos muestreados a 32 kHz, un formato deliberadamente alineado con Perch v2 para que un mismo host pueda alimentar ambos clasificadores con el mismo búfer. La salida consta de `predictions [batch, 11725]`, con dimensión estática y sigmoide ya aplicada, y `embeddings [batch, 1280]`.
+El modelo emplea un backbone EfficientNetV2-S con una cabecera de clasificación de tres cabezas que produce 11.725 clases. La entrada es audio crudo con forma `[batch, 160000]`, correspondiente a 5 segundos a 32 kHz, formato elegido para coincidir con Perch v2 y permitir que un host alimente ambos clasificadores con el mismo buffer. Las salidas son `predictions [batch, 11725]` (dimensión estática, sigmoide ya aplicada) y `embeddings [batch, 1280]`.
 
-La innovación técnica principal de esta release es la conversión a lo que el autor denomina "GPU-native": la exportación original del equipo BirdNET calcula el front-end log-mel mediante un operador ONNX `STFT` dentro del grafo, para el que ONNX Runtime no tiene kernel CUDA ni TensorRT y que OpenVINO no puede traducir. En esta versión, el `STFT` se sustituye por un `Conv1d` matemáticamente equivalente (framing más DFT enventanada), de modo que el grafo no contiene operadores ausentes en esos runtimes. Cada fichero fue validado en ONNX Runtime CPU (x86-64 y Raspberry Pi 5) y en OpenVINO a f32 (CPU e iGPU de Intel), comparando las puntuaciones con las de ONNX Runtime x86-64 del mismo fichero.
-
-Los recortes regionales se construyen restringiendo el clasificador al conjunto de especies de una región, definido a partir del filtro de rango del BirdNET Geomodel v3.0.2 (especies por probabilidad de ocurrencia, con un tope por tesela y un núcleo cosmopolita), usando las mismas teselas que el catálogo regional de Perch v2. El tope es de 800 especies para la mayoría de teselas templadas y mayor para las ricas en especies. Cada tesela incluye además Homo sapiens y las clases de sonidos no animales de la release. Las diferencias de nombre entre geomodel y clasificador se resuelven mediante una tabla de renombrado revisada. Los datos de entrenamiento (número de tokens de audio, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+El trabajo de conversión a ONNX nativo de GPU consiste en reimplementar el front-end log-mel como operaciones tensoriales: enmarcado por reshaping, eliminación de la media por trama antes de la ventana de Hann, DFT en dos etapas como MatMuls sobre matrices constantes y aplicación de la matriz mel como MatMul o Einsum. El grafo no contiene operadores STFT ni DFT. El modelo se basa en Kahl et al. (2021) y Lasseck (2018). No se dispone de información sobre el número de tokens de audio, la composición exacta del dataset de entrenamiento ni si se aplicaron técnicas de ajuste fino con preferencias.
 
 ## Capacidades
 
-- Clasificación de audio en 11.725 clases, orientada a especies de aves y otras clases acústicas.
-- Generación de embeddings de 1.280 dimensiones para cada ventana de 5 segundos, útiles para búsqueda, agrupamiento y análisis de similitud.
-- Inferencia sobre audio crudo sin preprocesado externo: el front-end log-mel está integrado en el grafo.
-- Ejecución nativa en GPU (CUDA/TensorRT) y en OpenVINO, además de ONNX Runtime CPU.
-- Recortes regionales con resultados numéricamente idénticos al modelo completo en las especies conservadas (diferencia absoluta máxima < 1e-6).
-- Compatibilidad de búfer con Perch v2, lo que permite encadenar ambos clasificadores sobre el mismo audio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un clasificador de audio, no un modelo generativo.
-- Capacidades multilingües: no aplica.
+- Clasificación de audio bioacústico en 11.725 clases, incluyendo aves silvestres, animales domésticos (perro, gato, caballo, ganado, oveja, cabra, gallina, paloma, conejo, burro, peces, aves de jaula) y clases de sonido.
+- Extracción de embeddings de 1280 dimensiones para tareas downstream (búsqueda por similitud, clustering, fine-tuning).
+- Procesamiento de audio crudo a 32 kHz en ventanas de 5 segundos.
+- Ejecución unificada en CPU y GPU con un único archivo ONNX.
+- Compatibilidad con ONNX Runtime (CPU x86-64 y Raspberry Pi 5) y OpenVINO (CPU y GPUs integradas Intel) en f32.
+- Modelos regionales: recortes geográficos más pequeños que mantienen resultados idénticos al modelo global para las especies conservadas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto, al ser un modelo exclusivamente de clasificación de audio.
 
 ## Casos de uso
 
-- Monitorización de biodiversidad en campo: despliegue del recorte regional correspondiente (por ejemplo, `iberia` con 649 clases y 122,5 MB, o `central-europe` con 667 clases y 122,9 MB) en grabadoras autónomas o Raspberry Pi 5, alimentando el modelo con ventanas de 5 segundos a 32 kHz para obtener detecciones por especie a lo largo de estaciones de grabación continuas.
-- Vigilancia acústica pasiva en parques naturales: el modelo completo de 361 MB puede ejecutarse en un servidor con GPU mediante ONNX Runtime con CUDA o TensorRT, procesando en lote (`batch`) múltiples ventanas de audio para cubrir muchos puntos de escucha simultáneamente.
-- Investigación en bioacústica computacional: los embeddings de 1.280 dimensiones permiten construir índices de similitud acústica, agrupar vocalizaciones y comparar comunidades de aves entre localizaciones sin depender de la clasificación cerrada.
-- Aplicaciones de ciencia ciudadana: integración en herramientas tipo BirdNET-Go o apps móviles que reciben audio de usuario y devuelven la especie probable, usando el recorte regional para reducir el tamaño de descarga y el consumo de memoria en dispositivos de gama baja.
-- Evaluación de impacto ambiental: procesamiento de grabaciones previas y posteriores a una obra o cambio de uso del suelo, comparando las detecciones por especie con el modelo completo para mantener cobertura global.
-- Detección de especies cosmopolitas y de presencia humana: dado que cada tesela regional incluye Homo sapiens y las clases de sonidos no animales, el modelo puede emplearse para filtrar grabaciones con presencia humana o distinguir eventos antropogénicos de vocalizaciones.
-- Despliegue en entornos sin GPU: el modelo FP32 corre en ONNX Runtime CPU tanto en x86-64 como en Raspberry Pi 5, lo que permite montar estaciones de bajo coste sin acelerador dedicado.
-- Investigación sobre especies raras o migratorias: el modelo completo de 11.725 clases cubre especies fuera del rango del filtro geomodel, útil en puntos de muestreo con especies divagantes.
+- Monitorización de biodiversidad en campo: despliegue en Raspberry Pi 5 o dispositivos de bajo consumo con el modelo regional FP32 correspondiente, grabando audio continuo y clasificando especies para estudios de conservación a largo plazo.
+- Estaciones de escucha con GPU: uso del modelo global FP32 en GPUs integradas Intel con OpenVINO (63 ms por inferencia en Iris Plus Graphics 640 frente a 97 ms con ONNX Runtime CPU), adecuado para procesar flujos de audio en tiempo real en campo.
+- Detección de fauna en parques eólicos o infraestructuras: clasificación de vocalizaciones y sonidos de animales domésticos para alertar sobre presencia de especies protegidas o conflictos con ganado.
+- Análisis retrospectivo de archivos de audio históricos: procesamiento por lotes de grabaciones largas con el modelo global para inventariar especies y generar índices acústicos.
+- Investigación en bioacústica computacional: uso de los embeddings de 1280 dimensiones como entrada para modelos de segmentación, clustering de vocalizaciones o detección de especies raras mediante similitud.
+- Aplicaciones de ciencia ciudadana: integración en apps o servicios que clasifiquen grabaciones enviadas por usuarios, usando el modelo regional para reducir requisitos de memoria en servidores modestos.
+- Detección de animales domésticos y ganado en entornos rurales: los modelos regionales incluyen perro, gato, caballo, ganado, oveja, cabra, gallina y paloma, lo que permite monitorizar granjas o detectar intrusiones de fauna doméstica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente documenta comparaciones de validación entre runtimes: las puntuaciones de OpenVINO a f32 coinciden con las de ONNX Runtime x86-64, y la ventaja de OpenVINO sobre ONNX Runtime CPU fue como máximo del 7% donde se midió. Las entradas de CUDA y TensorRT no se ejecutaron para esta release.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente proporciona mediciones de latencia y verificación de equivalencia numérica entre plataformas:
 
-## Requisitos de hardware
+| Plataforma | Modelo | Latencia | Notas |
+|---|---|---|---|
+| ONNX Runtime CPU (x86-64) | global | no disponible | referencia de verificación |
+| ONNX Runtime CPU (Raspberry Pi 5) | global | 260 ms | recomendado en CPU |
+| OpenVINO CPU (Raspberry Pi 5) | global | 290 ms | ~1,8x memoria |
+| OpenVINO CPU (Raspberry Pi 5) | regional nórdico | 202 ms | frente a 218 ms con ONNX Runtime |
+| OpenVINO GPU (Intel Iris Plus 640) | global | 63 ms | recomendado en GPU Intel |
+| ONNX Runtime CPU | global | 97 ms | comparación en GPU Intel |
 
-- VRAM estimada para inferencia: el modelo completo FP32 ocupa 361 MB en disco; los recortes regionales oscilan entre 113,7 MB (`azores`, 242 clases) y 139,0 MB (`western-palearctic`, 1.418 clases).
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; el grafo es compatible con CUDA y TensorRT, aunque esas rutas no se validaron en esta release.
-- Cabe en GPU de consumo: sí, por tamaño (361 MB en FP32), aunque no hay validación publicada en tarjetas concretas.
-- Opciones de despliegue: ONNX Runtime (CPU x86-64 y Raspberry Pi 5, validado) y OpenVINO a f32 (CPU e iGPU de Intel, validado). OpenVINO debe ejecutarse en f32: su valor por defecto de f16 produce puntuaciones incorrectas en Cortex-A76 y en GPUs Intel.
-- Latencia y throughput estimados: no disponibles. La model card solo indica que la ventaja de OpenVINO sobre ONNX Runtime CPU fue como máximo del 7% donde se midió.
-- Nota: un único modelo sirve para CPU y GPU; no hay builds separados.
+Se observó un error transitorio de hasta 5e-2 en entradas aisladas en algunas ejecuciones sobre Intel Iris Plus Graphics 640. Las entradas CUDA y TensorRT no se ejecutaron para este release.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Entrada | Licencia | Formato | Tamaño |
-|---|---|---|---|---|---|---|
-| BirdNET+ V3.0 (esta ficha) | EfficientNetV2-S, 3 cabezas | 11.725 | 5 s a 32 kHz | Apache-2.0 | ONNX FP32 | 361 MB (completo) |
-| BirdNET+ V3.0 regional | EfficientNetV2-S, 3 cabezas | 242–1.418 | 5 s a 32 kHz | Apache-2.0 | ONNX FP32 | 113,7–139,0 MB |
-| Perch v2 | no disponible | no disponible | 5 s a 32 kHz | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Clases | Entrada | Licencia | Formato |
+|---|---|---|---|---|---|
+| BirdNET+ V3.0 (este) | EfficientNetV2-S, three-head | 11.725 | 5 s @ 32 kHz | Apache-2.0 | ONNX FP32 |
+| BirdNET original (Kahl et al. 2021) | CNN | ~6.000 | 3 s @ 48 kHz | CC BY-NC-SA (uso no comercial) | TFLite, etc. |
+| Perch v2 | no disponible | no disponible | 5 s @ 32 kHz | no disponible | no disponible |
 
-La información proporcionada solo menciona Perch v2 como referencia de compatibilidad de formato de entrada y de teselas regionales; no se detallan parámetros, contexto, rendimiento ni licencia de ese modelo, por lo que la comparación cuantitativa no está disponible.
+La información disponible no permite comparar métricas de precisión con estos modelos; solo se confirma que la entrada de 5 s a 32 kHz coincide con Perch v2 para facilitar el uso conjunto.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificación de audio: no genera texto, no soporta tool calling ni razonamiento multi-step; no debe presentarse como un LLM.
-- Solo se distribuye en FP32. No hay versión int8-arm para v3.0 porque el backbone está dominado por convoluciones y la cuantización int8-arm solo afecta a pesos MatMul/Gemm, con beneficio marginal.
-- OpenVINO debe ejecutarse en f32; su valor por defecto de f16 produce puntuaciones erróneas en Cortex-A76 y GPUs Intel.
-- Las rutas CUDA y TensorRT no se validaron en esta release, aunque el grafo es compatible con ellas.
-- Los recortes regionales no emiten especies fuera de la región: en ubicaciones con especies divagantes o migratorias fuera de rango puede ser preferible el modelo completo.
-- Los recortes se construyen a partir del filtro de rango del BirdNET Geomodel v3.0.2, con un tope de 800 clases para la mayoría de teselas templadas; especies raras pueden quedar fuera del recorte.
-- Riesgo de falsos positivos y confusión entre especies de vocalizaciones similares: no se documentan métricas de precisión o recall en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la release original incluye un documento de uso aceptable (`ACCEPTABLE_USE-v3.0.md`) que debe revisarse antes de desplegar en producción.
-- El repositorio tiene 5,8 GB de tamaño total por el catálogo de recortes regionales; conviene descargar solo la tesela necesaria.
+- El release BirdNET+ V3.0 (no el 3.0.1) está marcado como no listado y presenta un fallo en el front-end con entradas constantes a 0,9 de escala completa o superior bajo ONNX Runtime; además es más lento. Solo debe usarse para pruebas A/B.
+- El modelo se distribuye únicamente en FP32; no hay versión int8 para ARM porque el backbone está dominado por convoluciones y la cuantización int8-arm apenas aporta mejoras.
+- OpenVINO debe ejecutarse en f32: su valor por defecto f16 produce puntuaciones incorrectas en Cortex-A76 y GPUs Intel.
+- Las entradas CUDA y TensorRT no se verificaron en este release, por lo que su comportamiento en esas plataformas no está validado.
+- El modelo está entrenado para audio de 5 segundos a 32 kHz; otras duraciones o frecuencias de muestreo requieren remuestreo y segmentación previos.
+- Es un clasificador de audio, no un modelo generativo: no produce texto, no razona y no soporta instrucciones.
+- Riesgo de falsos positivos y confusiones entre especies con vocalizaciones similares, especialmente en grabaciones con ruido o solapamiento de fuentes.
+- La licencia Apache-2.0 incluye una guía de uso aceptable del release upstream que debe respetarse; conviene revisar `ACCEPTABLE_USE-v3.0.1.md` antes de un despliegue comercial.
+- El modelo global tiene 11.725 clases y 345 MB en FP32; en dispositivos de baja memoria conviene usar un modelo regional, que cubre menos especies.
+- Los modelos regionales no están disponibles para todas las regiones del mundo; la cobertura geográfica depende de los recortes publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tphakala/BirdNET-Plus-V3.0
-- BirdNET (Cornell Lab): https://birdnet.cornell.edu/
-- Release original BirdNET+ V3.0 (Zenodo): https://doi.org/10.5281/zenodo.24162518
-- Kahl et al. (2021): referencia citada en la model card, sin URL directa disponible
-- Lasseck (2018): referencia citada en la model card, sin URL directa disponible
+- BirdNET (Cornell): https://birdnet.cornell.edu/
+- Release BirdNET+ V3.0.1 (Zenodo): https://doi.org/10.5281/zenodo.24362980
+- Release BirdNET+ V3.0 (Zenodo): https://doi.org/10.5281/zenodo.24162518

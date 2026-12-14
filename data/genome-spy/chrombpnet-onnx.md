@@ -2,102 +2,89 @@
 
 ## Resumen
 
-ChromBPNet-ONNX es una conversión a formato ONNX del atlas de modelos ChromBPNet corregidos por sesgo del consorcio ENCODE, publicada por GenomeSpy. ChromBPNet es una red neuronal convolucional de Kundaje Lab diseñada para predecir accesibilidad de cromatina a partir de secuencia de ADN, desacoplando la señal biológica real de los sesgos técnicos del protocolo experimental (ATAC-seq o DNase-seq). Esta release no entrena ni ajusta nada: solo convierte los checkpoints originales de TensorFlow/Keras a ONNX float32 y valida la paridad numérica.
+ChromBPNet-ONNX es un paquete de 7.560 modelos en formato ONNX derivados de la familia ChromBPNet, una arquitectura de redes neuronales convolucionales (CNN) disenada para predecir accesibilidad de cromatina a partir de secuencia de ADN. Los modelos originales fueron entrenados por el Kundaje Lab con datos de ENCODE, y esta version los convierte a ONNX para su ejecucion tanto en Python (ONNX Runtime) como en navegador (ONNX Runtime Web con WebGPU o WASM). La coleccion cubre 1.512 experimentos, cada uno con cinco pliegues (folds) de validacion cruzada, sumando 7.560 artefactos.
 
-El ámbito declarado abarca 1.512 experimentos (369 de ATAC-seq y 1.143 de DNase-seq), con cinco folds cada uno, lo que suma 7.560 checkpoints originales. Esta publicación incluye únicamente la rama `nobias` (accesibilidad corregida), que es la recomendada por el editor para descubrimiento biológico, y omite los pesos del modelo completo y de la rama solo-sesgo. La conversión está en curso: solo se suben los modelos aceptados individualmente, y el archivo `accepted-manifest.json` enumera la cobertura realmente publicada.
+El modelo resuelve una tarea de genomica funcional: dado un fragmento de ADN de 2.114 bases (referencia hg38), predice un perfil de 1.000 posiciones con la distribucion esperada de lecturas de ATAC-seq o DNase-seq, junto con el recuento total esperado en escala logaritmica. Estos son los modelos "nobias", es decir, la variante corregida frente a sesgos de secuencia y de huella de accesibilidad, que separa la senal biologica real del sesgo tecnico del ensayo.
 
-La relevancia práctica es doble: por un lado, permite ejecutar predicciones de accesibilidad de cromatina en el navegador mediante `onnxruntime-web` con WebGPU, sin infraestructura de servidor; por otro, estandariza el acceso a un atlas grande de modelos biológicos en un formato portable. Cada checkpoint pesa aproximadamente 25,5 MB en float32, y el atlas completo rondaría los 193 GB.
+La relevancia actual reside en su portabilidad: al estar en ONNX, permite inferencia en el navegador sin backend, lo que habilita herramientas interactivas de visualizacion genomica (el autor esta vinculado al proyecto GenomeSpy) y despliegues ligeros. El repositorio ocupa 192,9 GB, reflejo de la gran cantidad de modelos incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (red convolucional; arquitectura ChromBPNet original de Kundaje Lab, reconstruida desde el grafo Keras revisado) |
+| Arquitectura | CNN (ChromBPNet, variante bias-corrected "nobias") |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de secuencia `[batch, 4, 2114]` (ventana de 2114 pb) |
-| Tipos de cuantizacion | float32 únicamente (sin cuantización; el autor indica explícitamente que no hay retraining, quantization ni fine-tuning) |
-| Idiomas soportados | no aplica (modelo genómico, no lingüístico) |
+| Longitud de contexto | 2.114 bases de ADN de entrada; salida de 1.000 posiciones |
+| Tipos de cuantizacion | no disponible (pesos en ONNX, presumiblemente float32) |
+| Idiomas soportados | no aplica (modelo de genomica, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17), float32; archivos de ~25,5 MB por checkpoint |
+| Formato de pesos | ONNX (ejecutable con ONNX Runtime y ONNX Runtime Web) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la ChromBPNet original: una CNN que recibe una secuencia one-hot de ADN de 2114 pb en orden de canales A/C/G/T (las N se codifican como todo ceros) y produce dos cabezas crudas. La primera, `profile_logits`, es un tensor float32 `[batch, 1, 1000]` con logits de perfil no orientados (sin hebras separadas). La segunda, `log_counts`, es un tensor float32 `[batch, 1]` con el log1p del recuento total. La entrada `[s, s+2114)` produce una salida sobre las coordenadas `[s+557, s+1557)` en GRCh38/hg38 (intervalo semiabierto, base cero).
+ChromBPNet es una red convolucional de una sola dimension que procesa secuencias de ADN codificadas en cuatro canales (A, C, G, T) con codificacion one-hot. La variante "nobias" incorpora un sesgo de accesibilidad aprendido que se resta de la prediccion, de modo que el perfil de salida refleja la accesibilidad de cromatina atribuible a la secuencia y no a artefactos del ensayo. La salida consta de dos cabezas: `profile_logits` (puntuaciones por posicion para 1.000 bases, que comienzan 557 bases dentro de la ventana de entrada) y `log_counts` (logaritmo de 1 mas el recuento total predicho).
 
-No hay reentrenamiento en esta release: los pesos proceden de los checkpoints originales del atlas ENCODE ChromBPNet, entrenados por el Kundaje Lab. La rama publicada es la `nobias`, que no recibe entradas de control. La decodificación recomendada es un softmax numéricamente estable sobre los 1000 logits multiplicado por `max(expm1(log_counts), 0)`; el clamp a cero preserva el decodificador de recuentos esperados del Sequence Designer original.
-
-La innovación técnica de la conversión es la gestión de las convoluciones anchas: los pesos entrenados idénticos se dividen en grupos iguales de canales de entrada con sumas balanceadas y una única suma de sesgo entrenado, lo que reduce el error de cancelación en float32 en las sumas de canales anchos. El conversor prueba tamaños de chunk de 128, 64, 32 y 16 canales y retiene el candidato que pasa la validación.
+Los modelos originales fueron entrenados por el Kundaje Lab sobre datos de ENCODE para 1.512 experimentos de ATAC-seq y DNase-seq, con cinco particiones (folds) por experimento para validacion cruzada. Esta version no reentrena: exporta los pesos originales a ONNX. No se dispone en la informacion proporcionada de detalles sobre numero de tokens de entrenamiento (no aplica), composicion exacta del dataset ni uso de tecnicas de RLHF/DPO (no aplicables a este dominio).
 
 ## Capacidades
 
-- Predicción de accesibilidad de cromatina (ATAC-seq y DNase-seq) corregida por sesgo a partir de secuencia de ADN genómico.
-- Salida de perfil de accesibilidad de 1000 posiciones (logits crudos) y recuento total esperado (log1p).
-- Procesamiento por lotes dinámico: la validación cubre batches 1, 3 y 6.
-- Manejo de ADN con N internas y secuencias completamente N (todo ceros).
-- Inferencia en navegador vía `onnxruntime-web` con WebGPU (módulo `onnxruntime-web@1.31.1`), servido por HTTPS o localhost.
-- Inferencia en CPU con paridad numérica float32 frente a TensorFlow 2.18.1 / tf-keras 2.18.0.
-- No incluye gradientes ni métodos de atribución/design basados en gradientes (solo forward pass).
-- No incluye integración de backend de aplicación ni UI.
+- Prediccion de accesibilidad de cromatina a partir de secuencia de ADN para ensayos ATAC-seq y DNase-seq.
+- Generacion de perfil posicional de 1.000 bases y recuento total esperado (escala log).
+- Modelos corregidos de sesgo ("nobias") que separan senal biologica de artefactos tecnicos.
+- Cobertura de 1.512 experimentos con cinco folds cada uno para robustez estadistica.
+- Inferencia en Python mediante ONNX Runtime (CPU u otros proveedores).
+- Inferencia en navegador mediante ONNX Runtime Web con WebGPU o WASM.
+- Manejo de bases desconocidas (N) mediante codificacion de cuatro ceros.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo de genomica, no de lenguaje.
 
 ## Casos de uso
 
-- Análisis de accesibilidad de cromatina en pipelines de genómica: dado un intervalo de 2114 pb de GRCh38, el modelo devuelve el perfil de accesibilidad corregido y el recuento esperado, útil para priorizar regiones reguladoras candidatas sin depender de datos experimentales de control.
-- Visualización interactiva en navegador: integración con herramientas web tipo GenomeSpy mediante `onnxruntime-web` y WebGPU, permitiendo explorar predicciones de accesibilidad sobre un genoma de referencia sin backend, con latencias de ~31 ms en batch 1 y ~170 ms en batch 6 (medido en Apple M5 / Metal 3 con Chromium 153).
-- Evaluación de variantes (SNV): el modelo acepta secuencias con variantes puntuales, lo que permite comparar la predicción entre alelo de referencia y alternativo para estudiar el impacto de variantes en regiones reguladoras (la validación incluye SNV y reverse complement).
-- Selección de experimentos ENCODE para análisis comparativos: el archivo `source-inventory.json` permite resolver ensayo, experimento/fold, repositorio original, commit, ruta H5 y hashes, facilitando la trazabilidad de cada checkpoint en estudios reproducibles.
-- Docencia y prototipado en genómica computacional: al ser ONNX float32 portable y ligero (~25,5 MB por checkpoint), se puede desplegar en entornos docentes o de investigación sin GPU de datacenter, usando WebGPU o CPU.
-- Validación de conversiones y paridad numérica: sirve como referencia para verificar que una implementación propia de ChromBPNet reproduce los resultados originales dentro de rtol=2e-4 y atol=1e-5, comparando cabezas crudas y recuentos decodificados.
-- Integración en flujos de descubrimiento biológico: al publicarse solo la rama `nobias`, es adecuada para estudios que buscan señal biológica sin el confusor del sesgo de protocolo, siempre que se respete la advertencia de no comparar recuentos absolutos entre experimentos.
+- Visualizacion genomica interactiva en navegador: al ejecutarse con ONNX Runtime Web y WebGPU, permite calcular predicciones de accesibilidad en el cliente sin servidor, integrable en herramientas como GenomeSpy para explorar variantes.
+- Analisis de variantes no codificantes: comparar la prediccion del modelo sobre la secuencia de referencia y sobre una variante para estimar el impacto funcional sobre la accesibilidad de cromatina.
+- Priorizacion de regiones regulatorias: usar el recuento total predicho (`log_counts`) para rankear regiones candidatas en estudios de asociacion o cribados de elementos reguladores.
+- Interpretacion de experimentos ENCODE: reproducir y contrastar predicciones para los 1.512 experimentos cubiertos, con cinco folds para estimar incertidumbre.
+- Pipelines de inferencia por lotes: ejecutar en Python con ONNX Runtime sobre CPU para procesar grandes conjuntos de secuencias sin dependencia de frameworks de deep learning pesados.
+- Educacion y prototipado: el ejemplo incluido en la model card permite validar rapidamente el flujo de entrada/salida con una secuencia sintetica antes de integrar datos reales.
+- Despliegue en entornos con recursos limitados: al no requerir GPU dedicada para inferencia basica, puede ejecutarse en contenedores ligeros o en el propio navegador del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks biológicos (AUROC, correlación con datos experimentales, etc.) en la información disponible. Los únicos datos de rendimiento proporcionados son de validación de inferencia:
-
-| Metrica | Valor |
-|---|---|
-| Paridad numérica frente a TensorFlow (cabezas crudas y recuentos decodificados) | rtol=2e-4, atol=1e-5 |
-| Llamadas de cómputo GPU en 12 inferencias (validación WebGPU) | 1.704 |
-| Latencia batch 1 (warm, Apple M5 / Metal 3, Chromium 153) | ~31 ms |
-| Latencia batch 6 (misma configuración) | ~170 ms |
-| Tamaño por checkpoint float32 | ~25,5 MB |
-| Tamaño estimado del atlas completo en ONNX | ~193 GB |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; un checkpoint float32 de ~25,5 MB es muy ligero y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican modelos concretos; la validación representativa se hizo en Apple M5 / Metal 3. Se requiere un adaptador WebGPU real para la ruta de navegador.
-- Cabe en GPU consumer: sí, por el tamaño reducido del checkpoint; la validación documentada usa hardware Apple, no se confirma en otras GPUs.
-- Opciones de despliegue: `onnxruntime-web@1.31.1` (WebGPU y WASM) en navegador; `onnxruntime` en CPU para paridad numérica. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: ~31 ms batch 1 y ~170 ms batch 6 en la configuración validada; algunas operaciones del grafo se ejecutan en CPU (incluido el manejo de shapes de ORT), por lo que no se garantiza que todos los nodos corran en GPU. Los timings incluyen transferencias.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (192,9 GB) corresponde a los 7.560 modelos; cada fold individual es mucho menor, pero no se especifica su tamano exacto.
+- GPU recomendadas: no disponible. La model card menciona WebGPU para navegador y CPU para Python, sin recomendar GPU concretas.
+- Cabe en GPU de consumo: probablemente si para un fold individual (CNN de genomica de tamano moderado), aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: ONNX Runtime (Python, `CPUExecutionProvider` u otros), ONNX Runtime Web (WebGPU o WASM).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ChromBPNet-ONNX (este) | CNN de accesibilidad corregida por sesgo | Secuencia 2114 pb | Perfil 1000 pb + log1p recuento | MIT | ONNX float32 |
-| ChromBPNet original (Kundaje Lab) | CNN de accesibilidad corregida por sesgo | Secuencia 2114 pb | Perfil + recuento (completo y bias-only) | no disponible en esta información | TensorFlow/Keras (H5, JSON) |
-| Modelos de la rama bias-only de ChromBPNet | CNN de solo sesgo | Secuencia 2114 pb | Perfil de sesgo | no disponible en esta información | TensorFlow/Keras (no incluidos en esta release) |
+| ChromBPNet-ONNX | no disponible | 2.114 bases de entrada | Accesibilidad de cromatina (ATAC/DNase) | MIT | Hugging Face (ONNX) |
+| ChromBPNet original (Kundaje Lab) | no disponible | 2.114 bases de entrada | Accesibilidad de cromatina | no disponible en la informacion | Hugging Face (Kundaje Lab) |
+| Otros modelos de genomica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversión está en curso: la cobertura publicada es parcial y debe consultarse `accepted-manifest.json`; el ámbito fuente no implica release completo.
-- Solo se incluye la rama `nobias`; se omiten los pesos del modelo completo y de la rama solo-sesgo.
-- No es una release avalada por el upstream (Kundaje Lab / ENCODE); GenomeSpy solo aporta conversión y validación numérica. La información biológica y de QC es afirmación del editor original.
-- La paridad de conversión no establece precisión biológica ni comparabilidad de recuentos absolutos entre experimentos.
-- Solo algunos archivos están cualificados para navegador; la paridad numérica en CPU no garantiza que todos los checkpoints, GPUs y navegadores cumplan la misma tolerancia WebGPU.
-- No se proporcionan gradientes ni métodos de atribución/design basados en gradientes.
-- Riesgo de alucinación: no aplica en el sentido lingüístico, pero las predicciones son estimaciones del modelo y no evidencia experimental; no deben interpretarse como mediciones de accesibilidad reales.
-- Sesgos conocidos: no disponibles en la información proporcionada; la corrección de sesgo de protocolo mitiga sesgos técnicos, pero no se documentan aquí otros sesgos biológicos o de composición del dataset.
-- Restricciones de licencia: MIT permite uso comercial, pero la licencia del modelo original y de los datos subyacentes debe verificarse por separado (no disponible en esta información).
-- Advertencia de uso: no descargar el atlas completo (~193 GB) para una sesión de navegador; seleccionar checkpoints individuales.
+- Modelo especifico de genomica: no procesa texto ni lenguaje natural; las filas de idiomas y tool calling no aplican.
+- Solo cubre ATAC-seq y DNase-seq para los 1.512 experimentos incluidos; no generaliza a otros ensayos ni a otras especies fuera de las contempladas (referencia hg38 para las coordenadas).
+- La entrada debe ser exactamente de 2.114 bases con codificacion one-hot en orden A, C, G, T; bases desconocidas se codifican como ceros.
+- Las predicciones son estimaciones estadisticas y no sustituyen validacion experimental.
+- Riesgo de sesgo: los modelos se entrenaron con datos ENCODE, con la composicion de tipos celulares y condiciones de dicho consorcio; pueden rendir peor en contextos no representados.
+- Riesgo de alucinacion en sentido figurado: el modelo puede producir predicciones plausibles pero incorrectas en regiones fuera de la distribucion de entrenamiento.
+- El repositorio es muy grande (192,9 GB); descargar todos los modelos puede ser costoso en almacenamiento y ancho de banda. Se recomienda descargar solo los folds necesarios mediante el manifiesto.
+- Licencia MIT para los pesos, lo que permite uso comercial; no obstante, conviene revisar las condiciones de los datos ENCODE originales y las citas conservadas en `source/`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/genome-spy/ChromBPNet-ONNX
-- Colección ChromBPNet ONNX: https://huggingface.co/collections/genome-spy/chrombpnet-onnx-6b0055b4ba60e6db8d20a1f7
-- Repositorio ChromBPNet original (Kundaje Lab): no disponible en la información proporcionada
-- Paper de ChromBPNet: no disponible en la información proporcionada
-- Documentación de onnxruntime-web: no disponible en la información proporcionada
+- Modelos originales del Kundaje Lab: https://huggingface.co/kundajelab
+- Proyecto GenomeSpy: no disponible en la informacion proporcionada
+- Paper de ChromBPNet: no disponible en la informacion proporcionada
+- Datos ENCODE: no disponible en la informacion proporcionada

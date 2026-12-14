@@ -2,53 +2,52 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano es un modelo de reconocimiento automático del habla (ASR) de 450 millones de parámetros desarrollado por Cohere Labs y publicado bajo licencia Apache 2.0. Esta ficha concreta corresponde a la conversión a Core ML realizada por FluidInference para su uso con FluidAudio, un runtime de audio pensado para el ecosistema Apple (iOS, macOS, Neural Engine). El modelo original se publicó el 7 de diciembre de 2026 y esta conversión se subió el mismo día, lo que indica una adopción inmediata por parte de la comunidad.
+Cohere Transcribe 2.0 Nano es un modelo de reconocimiento automatico del habla (ASR) de 450 millones de parametros publicado por Cohere bajo licencia Apache 2.0. Esta ficha concreta es la conversion a Core ML realizada por FluidInference para su framework FluidAudio, pensada para ejecutar transcripcion en dispositivos Apple (iPhone, iPad y Mac) aprovechando la Neural Engine y la GPU integrada. El modelo base combina un encoder FastConformer con un decoder autorregresivo de 4 capas con atencion agrupada (GQA) y una cache KV estatica de 256 posiciones.
 
-El modelo resuelve transcripción de voz a texto en 14 idiomas con detección automática de idioma, soporte de transcripción literal (verbatim) o limpia, y ventanas de audio de hasta 35 segundos. La arquitectura combina un encoder FastConformer con un decoder de 4 capas con atención GQA (grouped-query attention) y caché KV estática de 256 posiciones, lo que lo hace adecuado para inferencia de baja latencia en dispositivos.
+La relevancia de esta version radica en que permite transcripcion multilingue en 14 idiomas completamente en local, sin conexion a red ni envio de audio a servidores externos, con pesos cuantizados a INT8 que reducen el encoder a 345 MB. Incluye deteccion automatica de idioma, modo de transcripcion literal o limpia, y cabeceras adicionales de alineacion temporal a nivel de palabra (CTC a 80 ms y deteccion de limites a 10 ms). El procesamiento se realiza en ventanas de 35 segundos.
 
-La relevancia de esta ficha radica en que ofrece una ruta de despliegue nativa en Apple Silicon: pesos en INT8 (per-channel) o FP16, cabezas de alineación para timestamps a nivel de palabra y variantes corregidas para el Neural Engine. Es una opción práctica para aplicaciones de dictado, subtitulado y asistentes de voz que necesiten ejecutarse localmente sin depender de la nube.
+La conversion mantiene los pesos originales de Cohere sin cambios mas alla de la precision, y expone un contrato de entrada/salida documentado que permite cargar los modelos directamente o a traves del pipeline `CoherePipeline` de FluidAudio con la opcion `model: .transcribe2Nano`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder FastConformer + decoder transformer de 4 capas con GQA y caché KV estática (256 slots) |
-| Parametros totales | 450 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 35 s (3500 frames mel de 10 ms; 438 frames de encoder) |
-| Tipos de cuantizacion | INT8 per-channel (encoder q8), FP16 (encoder f16), FP16 (decoder), FP32 (cabezas de alineación) |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
+| Arquitectura | Encoder FastConformer + decoder autorregresivo de 4 capas con GQA (atencion agrupada) |
+| Parametros totales | 450 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de audio de 35 segundos (3500 frames mel) |
+| Tipos de cuantizacion | INT8 por canal (encoder q8) y FP16 (encoder f16); decoder FP16; cabeceras de alineacion FP32 |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (`.mlmodelc` / `.mlpackage`) |
+| Formato de pesos | Core ML (`.mlmodelc` y `.mlpackage`), vocab.json, tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo original sigue una arquitectura encoder-decoder para ASR. El encoder es un FastConformer que procesa log-mel de 128 bins (ventana de 25 ms, hop de 10 ms, preénfasis 0.97, normalización por característica sobre los frames válidos) y produce estados ocultos proyectados a 1024 dimensiones, con una reducción temporal de 8x (de 3500 frames mel a 438 frames de encoder). El decoder es un transformer de 4 capas con atención GQA que genera tokens autorregresivamente usando una caché KV estática de 256 posiciones, lo que permite decodificación incremental eficiente en Core ML.
+El modelo sigue una arquitectura encoder-decoder. El encoder es un FastConformer que procesa log-mel de 128 bins (ventana de 25 ms, salto de 10 ms, preenfasis 0.97, normalizacion media/varianza por caracteristica) y proyecta la salida a la anchura del decoder (1024 dimensiones tras tres reducciones de longitud). El decoder es autorregresivo, de 4 capas con atencion agrupada, y utiliza una cache KV estatica de 256 posiciones. La version Core ML anade cabeceras de alineacion: una CTC de 14.965 clases sobre los estados del bloque 8 del encoder (resolucion de 80 ms) y una cabecera de limites de palabra sobre los estados del bloque 18 (resolucion de 10 ms). El vocabulario del decoder tiene 16.384 entradas SentencePiece con fallback de bytes.
 
-La conversión a Core ML no modifica los pesos de Cohere salvo en precisión: el encoder q8 usa pesos INT8 per-channel con activaciones FP16, y el decoder se mantiene en FP16. Se incluyen cabezas adicionales de alineación (CTC con 14.965 clases a 80 ms y detección de límites de palabra a 10 ms) que permiten timestamps a nivel de palabra mediante alineamiento forzado sobre las probabilidades CTC. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
-
-Una innovación técnica destacable es la variante v3 del encoder y v4 del decoder, que sustituyen la operación `pow` por `mul` para el cuadrado de RMSNorm, evitando un fallo reportado en el Neural Engine de algunos chips (M2 Pro, macOS 15.6) donde `pow` en FP16 devuelve 1.0 para entradas pequeñas y produce decodificación incorrecta en ANE. FluidAudio carga estas variantes por defecto.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La conversion a Core ML aplica cuantizacion INT8 por canal en el encoder y mantiene el decoder en FP16. Una innovacion destacable es la separacion del calculo de las claves y valores de atencion cruzada (`cohere_cross_kv.mlmodelc`), que se calculan una vez por ventana, lo que acelera cada paso de decodificacion. Tambien se documenta una correccion para la Neural Engine: las versiones `v3` y `v4` sustituyen la operacion `pow` por `mul` en el calculo de RMSNorm, porque `pow` en FP16 devuelve 1.0 para entradas pequenas en algunas ANE (reportado en un M2 Pro con macOS 15.6), lo que producia decodificacion erronea.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 14 idiomas con detección automática de idioma.
-- Modo de transcripción literal (verbatim) o limpia (clean), seleccionable.
-- Timestamps a nivel de palabra mediante cabezas CTC y de límites de palabra.
-- Procesamiento de ventanas de audio de hasta 35 segundos por pasada.
-- Tokenizador SentencePiece de 16.384 entradas con byte fallback (`<0xNN>`).
-- Alineamiento forzado con `torchaudio.functional.forced_align` sobre log-probabilidades CTC.
-- Ejecución en Neural Engine, GPU o CPU mediante Core ML.
-- No se menciona soporte de tool calling, agentes ni otras modalidades (visión, audio además de ASR).
+- Reconocimiento automatico del habla multilingue en 14 idiomas.
+- Deteccion automatica de idioma dentro del audio.
+- Transcripcion literal (verbatim) o limpia (clean), seleccionable.
+- Alineacion temporal a nivel de palabra con resolucion de 80 ms (CTC) y limites de palabra a 10 ms.
+- Procesamiento por ventanas de 35 segundos.
+- Ejecucion local en dispositivo con aceleracion por Neural Engine y GPU.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (modelo ASR).
+- Capacidades de vision o audio mas alla de ASR: no disponible.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones iOS y macOS: el modelo cabe en el Neural Engine con el encoder INT8 (345 MB) y el decoder FP16 (160 MB), permitiendo transcripción local con baja latencia y sin enviar audio a la nube.
-- Subtitulado automático de vídeo: las cabezas de alineación generan timestamps a nivel de palabra (resolución de 10 ms para límites y 80 ms para CTC), lo que permite sincronizar subtítulos con precisión en 14 idiomas.
-- Asistentes de voz en tiempo real: la ventana de 35 s y la caché KV estática de 256 posiciones permiten decodificación incremental adecuada para interacción conversacional.
-- Transcripción de reuniones y notas de voz: el modo limpio elimina muletillas y el modo verbatim conserva el texto exacto, útil para actas o análisis lingüístico.
-- Aplicaciones de accesibilidad: conversión de voz a texto en dispositivo para personas con discapacidad auditiva, sin dependencia de conectividad.
-- Procesamiento por lotes en servidores Apple Silicon: el formato Core ML permite ejecutar la transcripción en Mac con GPU o ANE para pipelines de archivado de audio multilingüe.
-- Análisis de centros de llamadas: la detección de idioma y los timestamps por palabra facilitan la segmentación y el análisis de conversaciones en varios idiomas.
+- Transcripcion de reuniones en local: la app puede procesar el audio en ventanas de 35 segundos, detectar el idioma de cada participante y generar transcripciones con marcas temporales por palabra sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado automatico en dispositivos Apple: las cabeceras de alineacion permiten generar subtitulos sincronizados a nivel de palabra con resolucion de 80 ms, integrables en reproductores de iOS o macOS.
+- Dictado por voz en aplicaciones moviles: el encoder INT8 de 345 MB cabe en el almacenamiento de un iPhone y se ejecuta en la Neural Engine, permitiendo dictado offline en 14 idiomas.
+- Indexacion y busqueda de archivos de audio: la transcripcion con marcas temporales permite generar indices buscables de podcasts o grabaciones de clase, ejecutando el modelo en un Mac de sobremesa.
+- Transcripcion de reuniones clinicas o legales: el modo literal (verbatim) preserva muletillas y repeticiones, relevante cuando se requiere fidelidad textual; el procesamiento local evita la exposicion de datos sensibles.
+- Atencion al cliente con grabaciones de llamadas: el modelo puede transcribir y alinear llamadas en varios idiomas para su analisis posterior, ejecutandose en lote sobre Macs con GPU integrada.
+- Aplicaciones de accesibilidad: transcripcion en tiempo real de conversaciones presenciales en el dispositivo, sin dependencia de conectividad.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: encoder INT8 345 MB + decoder FP16 160 MB + cabezas de alineación FP32 51 MB (aproximadamente 556 MB en total para la variante q8). La variante FP16 del encoder ocupa 685 MB.
-- GPU recomendadas: no aplica en el sentido tradicional; el modelo está optimizado para Apple Silicon (Neural Engine, GPU y CPU integradas). En Mac con chip M-series se ejecuta de forma nativa.
-- Cabe en hardware de consumo: sí, en cualquier dispositivo Apple compatible con iOS 17 / macOS 14 o superior, incluidos iPhone y iPad recientes.
-- Opciones de despliegue: Core ML a través de FluidAudio (`CoherePipeline` con `model: .transcribe2Nano`) o carga directa de los `.mlmodelc` siguiendo el contrato de entrada/salida documentado.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota: en algunos Neural Engine (M2 Pro, macOS 15.6) las variantes antiguas (`cohere_encoder`, `cohere_encoder_v2`, `cohere_decoder_cache_external_v3`) decodifican incorrectamente; usar las variantes v3/v4.
+- VRAM/almacenamiento: encoder INT8 345 MB, decoder 160 MB, cabeceras de alineacion 51 MB, cross-KV 17 MB; el encoder FP16 ocupa 685 MB.
+- Dispositivos recomendados: iPhone e iPad con Neural Engine (iOS 17 o superior) y Macs con macOS 14 o superior; probado en un M2 Pro.
+- Cabe en hardware de consumo: si, en dispositivos Apple con Neural Engine y GPU integrada; no aplica a GPU NVIDIA/AMD por el formato Core ML.
+- Opciones de despliegue: Core ML a traves de FluidAudio (`CoherePipeline` con `model: .transcribe2Nano`) o carga directa de los `.mlmodelc` con el contrato documentado.
+- Latencia y throughput: no disponibles en la informacion proporcionada; se documenta que la variante `v5` del decoder (con cross-KV precalculado) es mas rapida por paso que la `v4`, con los mismos tokens de salida.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 Nano (Core ML) | 450 M | 35 s de audio | 14 | Apache 2.0 | Core ML |
-| Cohere Transcribe 2.0 Nano (original) | 450 M | 35 s de audio | 14 | Apache 2.0 | safetensors (no confirmado) |
+| Cohere Transcribe 2.0 Nano (Core ML) | 450 M | 35 s por ventana | 14 | Apache 2.0 | Core ML |
+| Cohere Transcribe 2.0 Nano (original) | 450 M | 35 s por ventana | 14 | Apache 2.0 | safetensors (no confirmado) |
 | cohere-transcribe-03-2026-coreml | no disponible | no disponible | no disponible | no disponible | Core ML |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada.
+La model card indica que los nombres de fichero coinciden con el repositorio `cohere-transcribe-03-2026-coreml` para que un mismo host cargue ambos checkpoints. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana máxima de 35 segundos por pasada; audios más largos requieren segmentación.
-- El modelo base puede presentar sesgos lingüísticos y de acento no documentados en la información disponible.
-- Riesgo de alucinación en audio con ruido, silencios largos o habla solapada, habitual en modelos ASR.
-- La detección de idioma puede fallar en fragmentos cortos o con cambio de idioma dentro de la ventana.
-- Las variantes antiguas del encoder y decoder fallan en algunos Neural Engine; es necesario usar las variantes v3/v4 o forzar GPU/CPU.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base original.
-- No se documentan limitaciones específicas de idioma más allá de la lista de 14 idiomas soportados.
-- El tokenizador de alineación usa BPE sobre texto con casefold y NFKC; diferencias de normalización pueden afectar los timestamps.
+- Modelo especializado en ASR: no genera texto libre, codigo ni razonamiento; no soporta tool calling.
+- Procesamiento limitado a ventanas de 35 segundos; audios mas largos requieren segmentacion por parte del host.
+- La cuantizacion INT8 del encoder puede degradar ligeramente la precision frente a FP16; la model card no cuantifica esa perdida.
+- Problema conocido en Neural Engine: las versiones antiguas del encoder y decoder (con `pow` en FP16) producen decodificacion erronea en algunas ANE; deben usarse las variantes `v3` y `v4`, que FluidAudio carga por defecto.
+- La alineacion temporal requiere ejecutar las cabeceras en FP32 porque los logits CTC exceden el rango de FP16.
+- Riesgo de alucinacion en segmentos de audio con ruido o silencio; no se documentan mitigaciones.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar los terminos del modelo base de Cohere.
+- Dependencia del ecosistema Apple: el formato Core ML no es portable a otras plataformas.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml
+- Hugging Face (esta version): https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Repositorio FluidAudio: https://github.com/FluidInference/FluidAudio
-- Conversión relacionada: https://huggingface.co/FluidInference/cohere-transcribe-03-2026-coreml
-- Issues de FluidAudio mencionados: #1237, #1242
+- Repositorio relacionado: https://huggingface.co/FluidInference/cohere-transcribe-03-2026-coreml

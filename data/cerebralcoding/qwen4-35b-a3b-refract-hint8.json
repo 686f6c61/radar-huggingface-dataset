@@ -5,7 +5,7 @@
   "author": "CerebralCoding",
   "url": "https://huggingface.co/CerebralCoding/Qwen4-35B-A3B-Refract-HINT8",
   "created_at": "2026-12-13T08:26:33.000Z",
-  "updated_at": "2026-12-13T08:48:59.000Z",
+  "updated_at": "2026-12-13T09:56:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

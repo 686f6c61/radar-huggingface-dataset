@@ -2,92 +2,89 @@
 
 ## Resumen
 
-`mulligan/sim-square-narrow-r01-mining-no-cf-idql` es un agente de aprendizaje por refuerzo para robotica, concretamente una politica IDQL (Implicit Diffusion Q-Learning) entrenada para la tarea de manipulacion simulada `sim-square-narrow`. El modelo lo publica el usuario `mulligan` como parte de la campana de investigacion Mulligan, cuyo objetivo es mejorar la recoleccion de datos guiada por rendimiento para entrenar politicas de robot mediante DAgger. No es un modelo de lenguaje: es una politica de control basada en estado (state-based) que mapea observaciones del entorno a acciones.
+El modelo `mulligan/sim-square-narrow-r01-mining-no-cf-idql` es un agente de control robótico basado en el algoritmo IDQL (Implicit Diffusion Q-Learning), desarrollado por el autor `mulligan` como parte del proyecto Mulligan, un banco de evaluaciones para políticas robóticas. No se trata de un modelo de lenguaje, sino de un checkpoint de política entrenado para resolver la tarea simulada `sim-square-narrow`, probablemente una variante de manipulación de precisión en un entorno cuadrado estrecho. El modelo está pensado para ser evaluado en el Policy Arena del proyecto, no para uso conversacional.
 
-Tecnicamente es un agente IDQL compuesto por un actor de difusion y un critico IQL escalar. Se distribuye como un checkpoint de PyTorch (`policy.pt`) junto con ficheros `stats.json` que contienen los normalizadores de observaciones y acciones. El repositorio ocupa 1,4 GB e incluye cinco semillas (carpetas `seed-1` a `seed-5`), cada una correspondiente a un artefacto de Weights & Biases distinto, todas con el mismo numero de paso de entrenamiento (150001).
+Técnicamente, combina un actor de difusión que genera acciones y un crítico escalar basado en IQL (Implicit Q-Learning), una arquitectura habitual en aprendizaje por refuerzo offline. El checkpoint se distribuye en formato PyTorch (`policy.pt`) junto con ficheros de normalización (`stats.json`), y se ofrecen cinco semillas independientes (seed-1 a seed-5) entrenadas hasta el paso 150001. El repositorio ocupa 1,4 GB y se publica bajo licencia MIT.
 
-Su relevancia es acotada y de caracter cientifico: forma parte de la ronda R1 de la tarea `sim-square-narrow` en la modalidad `mining-no-cf`, y sirve como punto de comparacion reproducible dentro de la campana. La organizacion Mulligan reporta que su metodo HiL-IDQL + Mulligan mejora el exito final entre 10 y 34 puntos porcentuales frente a HG-DAgger con presupuestos de recoleccion supervisada equivalentes. No obstante, este checkpoint concreto no aporta metricas desglosadas en su model card.
+La relevancia de este modelo es acotada: se enmarca en un pipeline de investigación en robótica (teleoperación SoBol, DAgger y rollouts de política) y sirve como referencia reproducible para comparar variantes de entrenamiento dentro de la campaña `square_narrow_r1_mulligan_no_cf_human_only`. No dispone de datos de benchmarks públicos en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor de difusion con critico IQL escalar (IDQL, state-based) |
+| Arquitectura | Actor de difusión + crítico escalar IQL (IDQL, aprendizaje por refuerzo offline) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (politica de control sobre observaciones de estado, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; estado de observación del entorno) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en coma flotante, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (`policy.pt`) mas normalizadores `stats.json` |
+| Formato de pesos | PyTorch (`policy.pt`) + normalizadores `stats.json`; SHA-256 en `release.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa IDQL (Implicit Diffusion Q-Learning), que combina un actor generativo de difusion con un critico de Q-learning escalar basado en IQL (Implicit Q-Learning). El actor aprende la distribucion de acciones condicionada al estado y el critico proporciona la senal de valor que permite filtrar o reponderar las acciones aprendidas. Se trata de un enfoque offline/off-policy, tipico del aprendizaje por refuerzo con datos de demostracion y de despliegue.
+El modelo implementa IDQL, que separa la política en dos componentes: un actor de difusión que modela la distribución de acciones y un crítico escalar entrenado con IQL para estimar valores Q sin necesidad de consultar políticas fuera de distribución. Esta combinación permite entrenar con datos offline heterogéneos, incluyendo teleoperación y rollouts de políticas previas, sin sufrir el problema de sobreestimación típico de Q-learning offline.
 
-El entrenamiento se enmarca en un bucle de recoleccion de datos tipo DAgger. La model card indica que el checkpoint se entreno sobre tres conjuntos de datos: `sim-square-narrow-c00-teleop-sobol` (teleoperacion), `sim-square-narrow-c01-dagger-mining-no-cf` (iteracion DAgger con minado sin intervencion humana, o "no-cf") y `sim-square-narrow-c01-sobol-policy-rollouts` (despliegues de la politica). Los cinco checkpoints se entrenaron hasta el paso 150001 con los commits de codigo de Mulligan `1d6f645075c7` y `55e127140163`, y provienen de artefactos de W&B verificados por MD5 contra el manifiesto y con SHA-256 registrado en `release.json`. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta de los datos.
+Los datos de entrenamiento proceden de tres conjuntos: `sim-square-narrow-c00-teleop-sobol` (demostraciones de teleoperación), `sim-square-narrow-c01-dagger-mulligan-no-cf` (datos de DAgger, es decir, correcciones humanas sobre rollouts del agente) y `sim-square-narrow-c01-sobol-policy-rollouts` (rollouts de política). El checkpoint corresponde al paso 150001 y se publican cinco semillas con sus configuraciones de ejecución en `release/run-configs/`. No se especifican en la información disponible el número total de transiciones, la composición exacta del dataset ni detalles de hiperparámetros del actor de difusión.
 
 ## Capacidades
 
-- Control de manipulacion en simulacion para la tarea `sim-square-narrow` (ensamblaje tipo "square").
-- Politica basada en estado (state-based): consume observaciones de estado, no imagenes.
-- Generacion de acciones condicionada al estado mediante actor de difusion.
-- Estimacion de valor mediante critico IQL escalar.
-- Aprendizaje a partir de datos de teleoperacion, DAgger y despliegues de politica.
-- Reproducibilidad mediante cinco semillas independientes ya entrenadas.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades multilingues, por no ser un modelo de lenguaje.
-- No se documentan capacidades de vision, audio ni modos de "thinking".
+- Control robótico de precisión en la tarea simulada `sim-square-narrow` (manipulación en un espacio cuadrado estrecho).
+- Generación de acciones continuas mediante muestreo de difusión condicionado al estado del entorno.
+- Aprendizaje por refuerzo offline a partir de datos mixtos (teleoperación, DAgger y rollouts).
+- Evaluación reproducible en el Policy Arena de Mulligan mediante cinco semillas independientes.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta razonamiento multi-paso en lenguaje natural ni agentes conversacionales.
+- No dispone de capacidades multilingües, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluacion de referencia en investigacion de RL offline: usar el checkpoint como politica base para comparar algoritmos de aprendizaje por imitacion o refuerzo en la tarea `sim-square-narrow`.
-- Recoleccion de datos tipo DAgger: desplegar la politica en simulacion para generar rollouts etiquetados que alimenten la siguiente ronda de entrenamiento, dado que parte de sus datos de entrenamiento provienen de `sobol-policy-rollouts`.
-- Analisis de robustez entre semillas: las cinco semillas permiten estudiar la varianza de rendimiento del metodo en la misma tarea y configuracion.
-- Ablacion sin intervencion humana ("no-cf"): sirve como variante de comparacion frente a configuraciones con intervencion humana en la campana de recoleccion.
-- Transferencia a manipulacion real: como politica entrenada en simulacion, puede actuar como punto de partida para tecnicas de sim-a-real antes de desplegar en un robot.
-- Reproducibilidad de experimentos: al ser copias byte a byte de artefactos de W&B con verificacion MD5/SHA-256, permite reproducir resultados de la ronda R1 sin reentrenar.
+- Investigación en RL offline: servir como línea base reproducible para comparar IDQL frente a otros algoritmos (por ejemplo, IQL puro o difusión condicionada) en la misma tarea y con los mismos datos.
+- Reproducción de experimentos: las configuraciones de ejecución y los SHA-256 permiten reconstruir exactamente cada semilla y validar resultados de la campaña `square_narrow_r1_mulligan_no_cf_human_only`.
+- Evaluación comparativa en Policy Arena: el checkpoint está pensado para ser puntuado en el banco de evaluaciones del proyecto Mulligan junto a otras variantes de la misma tarea.
+- Estudio de robustez ante semillas: las cinco semillas publicadas permiten analizar la varianza del rendimiento de la política y detectar inestabilidades de entrenamiento.
+- Punto de partida para DAgger iterativo: al haberse entrenado con datos de DAgger, puede usarse como política inicial para recolectar nuevas correcciones humanas en la siguiente ronda.
+- Integración en pipelines de simulación robótica: el formato PyTorch estándar (`policy.pt` + `stats.json`) facilita cargarlo en entornos de simulación compatibles con el código de Mulligan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint concreto. La organizacion Mulligan reporta de forma agregada que HiL-IDQL + Mulligan mejora el exito final entre 10 y 34 puntos porcentuales frente a HG-DAgger en presupuestos de recoleccion supervisada equivalentes, sobre 2.550 episodios del metodo principal (2.850 con la ablacion no-CF), todos en espera y ciegos. Estas cifras corresponden al conjunto de la campana y no a este checkpoint de forma aislada.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de éxito, retornos medios ni comparaciones numéricas con otras políticas para la tarea `sim-square-narrow`.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 1,4 GB e incluye cinco semillas; cada checkpoint individual (`policy.pt`) seria una fraccion de ese tamano, aunque su tamano exacto no esta disponible.
-- Al tratarse de una politica IDQL basada en estado, es previsible que quepa en GPU de consumo e incluso en CPU para inferencia, dado que no es un modelo de lenguaje grande.
-- VRAM estimada: no disponible de forma explicita.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Opciones de despliegue: no se documentan frameworks de servido (vLLM, llama.cpp, Ollama o TGI no aplican a este tipo de artefacto). El checkpoint se carga con PyTorch.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 1,4 GB e incluye cinco checkpoints, por lo que cada `policy.pt` individual es sustancialmente menor y cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con soporte CUDA y suficiente memoria para el checkpoint individual (por ejemplo, RTX 3060 o superiores); no se requiere hardware de centro de datos.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con al menos unos pocos GB de VRAM, dado el tamaño del repositorio.
+- Opciones de despliegue: carga directa con PyTorch en un entorno de simulación; no se publican integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; dependerán del simulador y del número de pasos de difusión del actor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Parametros | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `mulligan/sim-square-narrow-r01-mining-no-cf-idql` | IDQL (actor difusion + critico IQL) | `sim-square-narrow` | no disponible | MIT | Hugging Face |
-| HG-DAgger | Aprendizaje por imitacion interactivo (baseline) | Igual (campana Mulligan) | no disponible | no disponible | Referenciado como baseline |
-| Otras variantes de la campana Mulligan (rondas R0-R3) | Politicas de la campana | `sim-square-narrow` | no disponible | no disponible | Datasets en la organizacion `mulligan` |
+| `mulligan/sim-square-narrow-r01-mining-no-cf-idql` | IDQL (difusión + IQL) | no disponible | no aplica | MIT | Hugging Face |
+| Otras variantes de la campaña `square_narrow_r1` de Mulligan | Políticas RL offline (por ejemplo, con filtrado de datos) | no disponible | no aplica | MIT (previsiblemente) | Hugging Face (organización `mulligan`) |
+| IQL estándar (referencia algorítmica) | RL offline basado en valor | no disponible | no aplica | variable | Implementaciones públicas |
 
-No se dispone de datos suficientes para comparar parametros, contexto o rendimiento frente a alternativas de la misma categoria mas alla de la referencia agregada a HG-DAgger.
+No se dispone de datos numéricos de rendimiento para establecer una comparación cuantitativa con alternativas. La comparación se limita a la categoría algorítmica y a la licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto, no soporta idiomas ni tool calling. Cualquier expectativa en ese sentido es inaplicable.
-- Alcance muy restringido: esta entrenado exclusivamente para la tarea `sim-square-narrow` en simulacion.
-- Riesgo de sobreajuste a la distribucion de datos de la campana; su comportamiento fuera de ese entorno no esta garantizado.
-- Alucinacion: no aplica como tal, pero puede generar acciones no validas o inseguras si se despliega fuera del dominio de entrenamiento.
-- Sesgos: no documentados en la informacion disponible.
-- Seguridad de artefactos: los ficheros `.pt` son pickles de PyTorch; deben cargarse unicamente en entornos de confianza (la propia model card lo advierte).
-- Licencia MIT: permisiva, permite uso comercial, pero no se ofrecen garantias sobre el modelo.
-- No se aportan metricas de rendimiento por semilla ni por checkpoint, lo que dificulta una evaluacion fina.
+- Modelo específico de una única tarea simulada (`sim-square-narrow`); no generaliza a otras tareas ni a entornos reales sin reentrenamiento.
+- No es un modelo de lenguaje: no debe emplearse para generación de texto, código ni conversación.
+- Riesgo de sobreajuste a la distribución de datos de entrenamiento (teleoperación y DAgger); el rendimiento fuera de esa distribución no está documentado.
+- Los ficheros `.pt` son pickles de PyTorch y deben cargarse únicamente en entornos de confianza, tal como advierte el autor.
+- No se publican métricas de éxito ni comparaciones con líneas base, lo que impide valorar su calidad relativa sin ejecutar la evaluación en Policy Arena.
+- La licencia MIT permite uso comercial, pero la ausencia de benchmarks y de documentación sobre seguridad hace desaconsejable su despliegue directo en sistemas físicos sin validación adicional.
+- No se especifican sesgos ni limitaciones idiomáticas por no tratarse de un modelo lingüístico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mulligan/sim-square-narrow-r01-mining-no-cf-idql
-- Sitio de Mulligan: https://mulligan.page/
-- Policy Arena (evaluaciones): https://arena.mulligan.page/
-- Organizacion en Hugging Face: https://huggingface.co/mulligan
-- Dataset `sim-square-narrow-c00-teleop-sobol`: https://huggingface.co/datasets/mulligan/sim-square-narrow-c00-teleop-sobol
-- Dataset `sim-square-narrow-c01-dagger-mining-no-cf`: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-dagger-mining-no-cf
-- Dataset `sim-square-narrow-c01-sobol-policy-rollouts`: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-sobol-policy-rollouts
-- Dataset de evaluacion `sim-square-narrow-r00-r03-eval`: https://huggingface.co/datasets/mulligan/sim-square-narrow-r00-r03-eval
+- Proyecto Mulligan: https://mulligan.page
+- Policy Arena (evaluaciones): https://arena.mulligan.page
+- Organización Mulligan en Hugging Face: https://huggingface.co/mulligan
+- Dataset de teleoperación: https://huggingface.co/datasets/mulligan/sim-square-narrow-c00-teleop-sobol
+- Dataset de DAgger: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-dagger-mulligan-no-cf
+- Dataset de rollouts de política: https://huggingface.co/datasets/mulligan/sim-square-narrow-c01-sobol-policy-rollouts
+- Dataset de evaluación: https://huggingface.co/datasets/mulligan/sim-square-narrow-r00-r03-eval

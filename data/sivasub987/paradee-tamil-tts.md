@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Paradee Tamil TTS es un modelo de síntesis de voz (text-to-speech) en tamil, destilado a partir de Kokoro-82M-Tamil mediante la receta de destilación "half-wise" de Paradee. Lo desarrolla el usuario sivasub987 y su objetivo es ofrecer TTS en tamil de alta velocidad en CPU, sin necesidad de GPU ni de PyTorch en inferencia. El resultado es un modelo de solo 7,88 millones de parámetros que se exporta a un único fichero ONNX int8 de 8,49 MB.
+Paradee Tamil TTS es un modelo de sintesis de voz (text-to-speech) para tamil, destilado del modelo Kokoro-82M-Tamil de ragunath-ravi mediante la receta de destilacion half-wise Paradee. El resultado es un estudiante de solo 7,88 millones de parametros que conserva la arquitectura de dos etapas de Kokoro (lado de texto y decodificador) pero con anchos reducidos, lo que permite inferencia en CPU sin PyTorch ni GPU. Lo desarrolla el usuario sivasub987 y se publica bajo licencia Apache 2.0.
 
-La arquitectura sigue la forma Paradee 1.1: un lado de texto (TextStudent, 4,23 M de parámetros) que predice duraciones, F0, energía y características fonéticas por token IPA, y un decodificador (3,65 M) con una cabeza armónica SourceFilterHead2 que opera a 80 fps sin sobremuestreo. La salida es mono a 24 kHz.
+El modelo resuelve el problema de desplegar TTS de calidad en tamil en entornos con recursos muy limitados: el artefacto int8 ONNX ocupa 8,49 MB y alcanza entre 28 y 32 veces tiempo real en un solo hilo de CPU. La salida es mono a 24 kHz y la entrada es texto en escritura tamil que se convierte a fonemas IPA mediante espeak-ng antes de la inferencia.
 
-Su relevancia radica en la eficiencia: alcanza entre 27 y 32 veces tiempo real en un solo hilo de CPU, lo que lo hace apto para despliegue en dispositivos sin acelerador. La licencia es Apache 2.0 y el modelo está entrenado exclusivamente para tamil (código `ta`).
+Es relevante ahora porque demuestra que la destilacion agresiva de un TTS neuronal puede producir artefactos por debajo de los 10 MB aptos para dispositivos moviles, navegadores o sistemas embebidos, manteniendo cuatro voces en la version multivotante actual (mv4). La version single-voice y la mv4 comparten grafo, con diferencias en el numero de estilos y en el checkpoint de pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Paradee 1.1 (TextStudent + VDecoder con SourceFilterHead2), destilada de Kokoro-82M |
-| Parámetros totales | 7,88 M (4,23 M lado texto + 3,65 M decodificador) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (fonemas por llamada recomendados: menos de ~400) |
-| Tipos de cuantización | int8 (pesos) + fp16 (vectores) en grafo; también fp32 |
-| Idiomas soportados | tamil (`ta`) |
+| Arquitectura | Kokoro/Paradee 1.1: TextStudent (CustomAlbert + ProsodyPredictor + TextEncoder a anchos reducidos) + Decoder A + VDecoder con cabeza armonica v1.1 |
+| Parametros totales | 7,88 M (text side 4.231.924 + decodificador y cabeza) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; se recomienda mantener los fonemas por debajo de ~400 por llamada |
+| Tipos de cuantizacion | int8 (pesos) + fp16 (vectores), fp32 |
+| Idiomas soportados | tamil (ta) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`paradee_int8.onnx`, `paradee.onnx`) y PyTorch `.pt` |
+| Formato de pesos | ONNX (int8 y fp32), PyTorch `.pt` (checkpoints limpios y completos con estado de optimizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una destilación a nivel de secuencia en dos mitades ("half-wise") del profesor Kokoro-82M-Tamil. El lado de texto replica componentes de Kokoro (CustomAlbert, ProsodyPredictor y TextEncoder) con anchuras reducidas: hidden de 256 y 6 capas, más una proyección MLP de 2 capas al espacio asr de 512 dimensiones del profesor, y un vector de estilo aprendido. Este lado predice duraciones, F0, energía y características fonéticas por token IPA. El decodificador combina el tronco AdaIN del decodificador A con la cabeza SourceFilterHead2, que construye un banco de senos a partir de F0 (con fase bloqueada por construcción), ganancia y fase armónicas suaves en 80 puntos espaciados en mel, un desplazamiento de pulso por trama, ruido plano y pulsado por tono, y una ruta de ruido de ráfaga de ventana corta. La rejilla de tramas es de 600 muestras (40 fps) para características y F0 con saltos de 300 muestras (80 fps).
+El modelo sigue la forma Paradee 1.1 aplicada a pesos tamil. El lado de texto agrupa las componentes CustomAlbert, ProsodyPredictor y TextEncoder de Kokoro con anchos reducidos (variante `s+mlp`, hidden 256), sumando 4.231.924 parametros. El decodificador se divide en Decoder A (3,85 M tras las etapas GAN) y un VDecoder con cabeza armonica v1.1 (3,65 M), que inicializa su tronco desde el checkpoint de Decoder A. La salida es waveform mono a 24 kHz.
 
-El entrenamiento se realizó en Modal (A10G/L4) siguiendo el calendario de Paradee. Se usaron 12.000 frases de Wikipedia en tamil (500 reservadas) para generar 20,71 horas de audio del profesor con todos los intermedios guardados en 23 fragmentos. Tras un re-render canónico con semillas fijas por frase, el lado de texto se entrenó 8.000 pasos (MAE de duración de 0,139 tramas en reserva), el decodificador A 50.000 pasos con etapas GAN, y la cabeza v1.1 40.000 pasos con `--harm-weight 2 --mod-weight 5 --fine-stft` y GAN posterior. La exportación verificó la cabeza contra PyTorch con una diferencia máxima de 1,9e-07.
+El entrenamiento parte del profesor ragunath-ravi/Kokoro-82M-Tamil y aplica la receta de destilacion half-wise de Paradee: primero se entrena el lado de texto (8.000 pasos), despues Decoder A (50.000 pasos) y sus etapas GAN (5.000 pasos con discriminador), y finalmente la cabeza v1.1 (40.000 pasos) con su fase GAN (15.000 pasos). Los datasets citados son ai4bharat/Rasa y wickkiey/tamil-wikipedia-chunked. El G2P se realiza con espeak-ng en tamil, con convenciones de normalizacion del profesor (por ejemplo ɭ→l y ʉ→u). La version multivotante mv4 reentrena lado de texto y cabeza con estilos de forma (4,32) y (4,16) para cuatro voces.
+
+Una innovacion practica destacable es la exportacion a ONNX Runtime puro: no requiere PyTorch en inferencia y el grafo int8 con vectores fp16 pesa 8,49 MB. El autor advierte que cargar el checkpoint del profesor con `pip install kokoro` produce ruido estatico por el cambio de API de parametrizacion (`original0/1` frente a `weight_g/weight_v`); el ONNX exportado no se ve afectado.
 
 ## Capacidades
 
-- Síntesis de voz en tamil a partir de texto en escritura tamil, con salida mono a 24 kHz.
-- Conversión de grafemas a fonemas (G2P) mediante espeak-ng en tamil, con normalización a un vocabulario IPA de 178 identificadores.
-- Control de velocidad mediante el parámetro `speed` de la sesión ONNX.
-- Una única voz femenina (`ta_female`, heredada del profesor).
-- Inferencia sin GPU y sin PyTorch, solo con ONNX Runtime.
-- No soporta tool calling, agentes, visión ni audio de entrada.
-- No soporta multilingüismo: únicamente tamil.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Sintesis de voz en tamil a partir de texto en escritura tamil, con conversion a fonemas IPA mediante espeak-ng.
+- Salida de audio mono a 24 kHz.
+- Cuatro voces seleccionables (indice `voice` de 0 a 3) en la version mv4; la version single-voice usa un unico estilo.
+- Control de velocidad mediante el parametro `speed` de la entrada ONNX.
+- Inferencia en CPU sin GPU y sin PyTorch, con ONNX Runtime.
+- Rendimiento de aproximadamente 28 a 32 veces tiempo real en un solo hilo de CPU.
+- Procesamiento por trozos: el texto largo debe dividirse para mantener los fonemas por debajo de ~400 por llamada.
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Lectura de noticias y artículos en tamil: el modelo convierte texto de Wikipedia o prensa en audio a 24 kHz en tiempo real sobre CPU, adecuado para servicios de lectura por voz en servidores sin GPU.
-- Asistentes de voz en dispositivos embebidos: con 8,49 MB en int8 y 27-32× tiempo real en un hilo, cabe en Raspberry Pi o móviles para respuestas habladas en tamil sin conexión.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla que necesiten sintetizar contenido tamil de forma local y con baja latencia.
-- Audiolibros y contenido educativo: generación por lotes de narraciones en tamil a partir de textos largos, troceando el texto para mantener los fonemas por debajo de ~400 por llamada.
-- Sistemas de anuncios y avisos automatizados: síntesis de mensajes cortos en tamil en centralitas o aplicaciones de mensajería, con control de velocidad para adaptarse al contexto.
-- Pruebas de integración en pipelines de CI: validación de G2P y de la salida ONNX con `04_eval.py` (CER frente a IndicConformer) antes de desplegar actualizaciones del modelo.
+- Lectura de articulos de Wikipedia en tamil: el modelo convierte texto de la enciclopedia en audio para aplicaciones de accesibilidad, troceando parrafos para respetar el limite de ~400 fonemas por llamada.
+- Asistentes de voz en dispositivos moviles: con 8,49 MB int8 y sin dependencia de GPU, puede integrarse en apps Android o iOS para respuestas habladas en tamil con latencia baja.
+- Sistemas de navegacion y avisos por voz en vehiculo: la inferencia en un solo hilo de CPU y el rendimiento de 28-32x tiempo real permiten generar avisos cortos en tiempo real sin consumir la GPU del sistema.
+- Audiolibros y contenido educativo: la seleccion entre cuatro voces en mv4 permite alternar narradores en materiales docentes o cuentos, generando ficheros WAV a 24 kHz por lotes.
+- Atencion al cliente automatizada en tamil: integrado en un pipeline de IVR o chatbot, el TTS sintetiza respuestas dinamicas en CPU junto al motor de dialogo, reduciendo coste de infraestructura frente a servicios en la nube.
+- Sistemas embebidos y IoT con anuncios hablados: en dispositivos con CPU ARM y memoria limitada, el artefacto int8 de 8,49 MB cabe en almacenamiento flash y se ejecuta con ONNX Runtime.
+- Pruebas de accesibilidad y prototipado: investigadores pueden generar muestras de voz tamil rapidamente en un portatil sin GPU para evaluar interfaces o datasets.
 
 ## Benchmarks y rendimiento
 
-Evaluación en reserva con las mismas frases para profesor y alumno:
-
-| Métrica | Profesor (Kokoro-82M-Tamil, 82 M) | Este alumno (7,88 M int8) |
-|---|---:|---:|
-| Tamaño de fichero | 327 MB (fp32 .pth) | 8,49 MB |
-| Velocidad, 1 hilo de CPU | ~3-8× tiempo real | 27-32× tiempo real |
-| Periodicidad (prueba, 3 clips) | 0,74 | 0,77 |
-| Energía armónica/ruido 2-4 kHz | 1,84 dB | 2,06 dB |
-| Duración media en clips reservados | 5,95 s | 5,93 s |
-
-No se ha realizado aún un estudio de CER ni de MOS por escucha; los scripts `04_eval.py` y `06_listening_test.py` están incluidos para ello.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento proporcionada es la velocidad de inferencia: aproximadamente 28-32 veces tiempo real en un solo hilo de CPU con el modelo int8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo int8 ocupa 8,49 MB en memoria y el fp32 34,8 MB.
-- GPU recomendadas: no necesarias; el entrenamiento usó A10G y L4, pero la inferencia está pensada para CPU.
-- Cabe en cualquier GPU de consumo y en CPU de un solo núcleo; también en dispositivos embebidos.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 27-32× tiempo real en un hilo de CPU; requiere espeak-ng para el G2P en tamil.
+- VRAM: no requiere GPU; el modelo corre en CPU. El artefacto int8 ocupa 8,49 MB en disco y el fp32 34,8 MB.
+- GPU recomendadas: no aplica; el autor indica explicitamente inferencia sin GPU. Cualquier GPU compatible con ONNX Runtime podria usarse, pero no es el escenario previsto.
+- CPU: cualquier CPU moderna de un solo hilo es suficiente; el rendimiento declarado es de 28-32x tiempo real en un hilo.
+- Cabe en GPU consumer: si, aunque no es necesario; el modelo es tan pequeno que no aprovecha aceleracion por hardware.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`), con dependencias `onnxruntime`, `numpy`, `soundfile` y `phonemizer`/espeak-ng para el G2P. No requiere vLLM, llama.cpp ni TGI, que no aplican a TTS.
+- Latencia y throughput: aproximadamente 28-32 veces tiempo real en un hilo de CPU con int8; el throughput escala con el numero de hilos o procesos, aunque no se publican cifras de concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Velocidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Paradee Tamil TTS (este) | 7,88 M | no disponible | 27-32× RT en 1 hilo CPU | Apache 2.0 | ONNX en HF |
-| Kokoro-82M-Tamil (profesor) | 82 M | no disponible | ~3-8× RT en 1 hilo CPU | no disponible en la información | PyTorch en HF |
-| Kokoro-82M (base) | 82 M | no disponible | no disponible | Apache 2.0 | HF |
+| Paradee Tamil TTS (este) | 7,88 M | fonemas por llamada < ~400 | tamil | Apache 2.0 | ONNX int8/fp32, PyTorch |
+| ragunath-ravi/Kokoro-82M-Tamil (profesor) | 82 M | no disponible | tamil | no disponible en la informacion | PyTorch (Kokoro) |
+| hexgrad/Kokoro-82M (base) | 82 M | no disponible | multilingue (segun version) | Apache 2.0 (segun model card base) | PyTorch, ONNX en variantes |
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en tamil en la información proporcionada.
+El modelo destilado reduce el tamano en mas de diez veces respecto al profesor (7,88 M frente a 82 M) y elimina la dependencia de PyTorch en inferencia, a costa de una calidad que el autor no cuantifica con benchmarks. No se dispone de datos de otros TTS tamil comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta tamil; no hay capacidades multilingües.
-- Una única voz femenina, sin control de hablante.
-- No se ha realizado estudio de CER ni de MOS; la calidad perceptual no está validada formalmente.
-- El texto debe trocearse para que los fonemas queden por debajo de ~400 por llamada; textos largos requieren segmentación manual.
-- El checkpoint del profesor cargado con `pip install kokoro` produce audio estático por incompatibilidad de parametrización (`original0/1` frente a `weight_g/weight_v`); el ONNX exportado no se ve afectado, pero la reproducibilidad del profesor requiere remapeo.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero la síntesis puede producir artefactos en fonemas fuera del vocabulario o en texto no tamil.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset Rasa y del modelo profesor.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por la comunidad.
+- Solo soporta tamil; no hay capacidades multilingues ni cambio de idioma dentro de una misma sintesis.
+- El texto debe trocearse para mantener los fonemas por debajo de ~400 por llamada; textos largos requieren segmentacion manual y concatenacion de audio.
+- El G2P depende de espeak-ng con convenciones especificas de normalizacion (ɭ→l, ʉ→u); un G2P distinto puede degradar la calidad.
+- Riesgo de artefactos y prosodia imperfecta inherente a la destilacion agresiva; el autor no publica evaluaciones MOS ni comparativas objetivas con el profesor.
+- Cargar el checkpoint del profesor con `pip install kokoro` produce ruido estatico por incompatibilidad de la API de parametrizacion; hay que remapear `original0→weight_g` y `original1→weight_v`.
+- La licencia Apache 2.0 permite uso comercial, pero los datasets de entrenamiento (ai4bharat/Rasa, wickkiey/tamil-wikipedia-chunked) pueden tener sus propias condiciones que conviene revisar.
+- El modelo tiene 0 likes y 288 descargas en el momento de la ficha; es un artefacto reciente con validacion comunitaria limitada.
+- No hay garantias de calidad en dominios especializados (terminos tecnicos, nombres propios, numeros) sin pruebas propias.
 
 ## Enlaces
 
@@ -96,5 +90,6 @@ No se dispone de datos de benchmarks comparativos con otros modelos TTS en tamil
 - Modelo profesor: https://huggingface.co/ragunath-ravi/Kokoro-82M-Tamil
 - Modelo base Kokoro: https://huggingface.co/hexgrad/Kokoro-82M
 - Repositorio Paradee: https://github.com/sahilmahendrakar/paradee
-- Dataset Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
-- Paper de referencia (arXiv 2306.07691): https://arxiv.org/abs/2306.07691
+- Dataset ai4bharat/Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
+- Dataset wickkiey/tamil-wikipedia-chunked: https://huggingface.co/datasets/wickkiey/tamil-wikipedia-chunked
+- Paper de referencia (arxiv:2306.07691): https://arxiv.org/abs/2306.07691

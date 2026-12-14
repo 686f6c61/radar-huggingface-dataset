@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "gatheluck/asis-jigsaw-puzzle-pp-imagenet1k",
+  "slug": "gatheluck-asis-jigsaw-puzzle-pp-imagenet1k",
+  "author": "gatheluck",
+  "url": "https://huggingface.co/gatheluck/asis-jigsaw-puzzle-pp-imagenet1k",
+  "created_at": "2026-12-14T01:03:15.000Z",
+  "updated_at": "2026-12-14T01:03:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-feature-extraction",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "vision-model-baselines",
+    "self-supervised-learning",
+    "computer-vision",
+    "image-feature-extraction",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9879632,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sota2",
+      "url": "http://go/v1/AcaWILXfQDZgax9AgAFZurmi0rzpH8iyfWy-TD5IgN4mDssyNCeDyoKn710mGQ_QVPTAjH5ZStwHgXFdrwCkyGqq7RsqJf1GoAm4-Ja4ENHVVflN6khtTaRAxd_8VdGJkwVYSe0oX3zss8DZkTSVUVkHjtDjeE7P_5tWvR9rBqA3yjPMUozPQ9itV9qwOenWrBuR133UBzDgIiZbGLWnoS-_P6AtAsm9fhDgRDSIWhr4_eTpDODHg4B7AIWvYiFfY9MvuAg",
+      "snippet": "Evaluation of model performance on solving image jigsaw puzzles using the validation split of the ImageNet-1k dataset, measured by Piece-level accuracy and…"
+    },
+    {
+      "title": "Solving Masked Jigsaw Puzzles with Diffusion Vision Transformers",
+      "url": "http://go/v1/AcaWILXfQDZgax9AgAFZurmi0rzpH8iyfWy-TD5IgY1GNxyLN-hn4i-Saocb_iRSJbTv_ANhIBDbU61eU9iS9r3YvM8GnTAKghT9fA6uKWnZN1s0RHRKrqmB8_FRdEL2Gj-rO7DZe9n8wp53APmK7Dd_sNdApc7Y00KGrajWGO8a3YyRZzJ6-nw_IUEa_usR_uAqBXwB",
+      "snippet": "We conducted experiments on solving image jigsaw puzzles using the ImangeNet-1k dataset, JPwLEG-3 , and the dataset used in ."
+    }
+  ]
+}

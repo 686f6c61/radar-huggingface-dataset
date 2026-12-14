@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "DMoreQ/engram-judge-rust",
+  "slug": "dmoreq-engram-judge-rust",
+  "author": "DMoreQ",
+  "url": "https://huggingface.co/DMoreQ/engram-judge-rust",
+  "created_at": "2026-12-14T01:12:31.000Z",
+  "updated_at": "2026-12-14T01:13:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "code"
+  ],
+  "tags": [
+    "safetensors",
+    "code",
+    "clone-detection",
+    "bi-encoder",
+    "modernbert",
+    "rust",
+    "engram",
+    "license:apache-2.0",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26935360,
+  "parameters_human": "26.9M",
+  "storage_bytes": 27152696,
+  "storage_human": "27 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "engram-rust-s1-balanced",
+      "metric": null,
+      "value": 0.9414
+    },
+    {
+      "task": null,
+      "dataset": "engram-rust-s1-balanced",
+      "metric": null,
+      "value": 0.8841
+    }
+  ],
+  "sources": []
+}

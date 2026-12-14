@@ -2,85 +2,96 @@
 
 ## Resumen
 
-Aschoplex_compassnd_chp_finetuned es un modelo de segmentación de imágenes médicas especializado en la identificación del plexo coroideo (choroid plexus) en resonancias magnéticas cerebrales ponderadas en T1. Lo desarrolla el usuario manisggn y se distribuye a través de Hugging Face bajo licencia Apache 2.0, aunque con acceso restringido que requiere aceptar condiciones en la plataforma. El modelo forma parte de un pipeline de neuroimagen orientado al estudio de la neurodegeneración y se apoya en las librerías MONAI, con arquitecturas tipo DynUNet y UNETR y un enfoque de ensemble learning.
+Aschoplex_compassnd_chp_finetuned es un conjunto de pesos de segmentacion de imagen medica desarrollado por el usuario manisggn, orientado a la delimitacion automatica del plexo coroideo (choroid plexus, ChP) en resonancias magneticas cerebrales tridimensionales ponderadas en T1. El modelo parte del proyecto original ASCHOPLEX del grupo FAIR-Unipd y ha sido reajustado (fine-tuning) sobre anotaciones manuales del cohorte multi-centro COMPASS-ND, un estudio canadiense de neuroimagen sobre deterioro cognitivo y demencias.
 
-El modelo resuelve una tarea concreta y acotada: la segmentación automática de una estructura anatómica pequeña y de bajo contraste como es el plexo coroideo, cuya volumetría se asocia a procesos neurodegenerativos e inflamatorios. Al tratarse de un modelo de imagen y no de lenguaje, no dispone de contexto textual, capacidades multilingües ni tool calling; su relevancia radica en su aplicación dentro de flujos de análisis morfométrico cerebral y en su integración con el ecosistema COMPASS-ND, un consorcio canadiense de estudio del envejecimiento y la neurodegeneración.
+Tecnicamente no es un modelo de lenguaje, sino un ensemble de cinco redes neuronales convolucionales y transformerias 3D: tres instancias de DynUNet y dos de UNETR, todas con parche de entrada de 128 voxeles y entrenadas con combinaciones distintas de funciones de perdida (Dice, Dice+CrossEntropy). La inferencia se ejecuta de forma secuencial sobre GPU mediante MONAI 1.0.1 y PyTorch 1.13.1, y produce una mascara binaria en formato NIfTI en el espacio de la imagen original, junto con el volumen estimado del plexo coroideo en milimetros cubicos.
 
-El repositorio ocupa 0,8 GB y no registra descargas ni interacciones en el momento de la consulta, lo que sugiere un modelo reciente y de nicho. La información pública disponible es limitada: no se detallan parámetros, datos de entrenamiento ni resultados de benchmarks, por lo que varios apartados de esta ficha se marcan explícitamente como no disponibles.
+Su relevancia es acotada pero concreta: el plexo coroideo es una estructura implicada en la barrera hematoencefalica y en procesos neuroinflamatorios, y su segmentacion manual es lenta y variable entre observadores. Este repositorio empaqueta checkpoints, configuraciones MONAI y un script de inferencia reproducible, con licencia Apache 2.0, lo que facilita su uso en investigacion clinica sin friccion de acceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DynUNet y UNETR (ensemble learning) sobre framework MONAI |
+| Arquitectura | Ensemble de 3x DynUNet + 2x UNETR (segmentacion 3D) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de segmentación de imagen) |
+| Longitud de contexto | no aplica (entrada: parches 3D de 128 voxeles) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en precision original) |
+| Idiomas soportados | no aplica (procesa imagenes MRI, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,8 GB; probablemente checkpoints MONAI/PyTorch) |
+| Formato de pesos | Checkpoints PyTorch (`best_metric_model.pt`), configuraciones MONAI, script Python |
+| Tamano del repositorio | 0,8 GB (aprox. 770 MB de checkpoints) |
+| Modalidad de entrada | MRI T1 3D en formato NIfTI (`.nii.gz`) |
+| Salida | Mascara binaria NIfTI + volumen ChP en mm³ |
+| Entorno validado | Python 3.9, PyTorch 1.13.1+cu117, MONAI 1.0.1, NumPy 1.23.5 |
+| Hardware probado | NVIDIA RTX A6000 (48 GB VRAM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en dos familias de arquitecturas de segmentación 3D implementadas en MONAI: DynUNet, una variante de U-Net con convoluciones adaptativas al tamaño de la imagen, y UNETR, un transformer con encoder tipo ViT y decoder en forma de U. La combinación de ambas mediante ensemble learning sugiere que el pipeline agrega las predicciones de varios modelos para mejorar la robustez de la segmentación del plexo coroideo.
+El ensemble combina dos familias de arquitecturas de segmentacion medica implementadas en MONAI. DynUNet es una U-Net 3D con conexiones residuales y convoluciones adaptadas al tamano del parche, adecuada para estructuras pequenas con bordes poco definidos. UNETR es un transformer 3D que tokeniza el volumen en parches y aplica auto-atencion, lo que aporta un campo receptivo global que complementa la vision local de las CNN. Los cinco modelos se entrenaron de forma independiente con funciones de perdida distintas: tres variantes de DynUNet (`DiceCE_1_0`, `DiceCE_4_0`, `Dice_2_0`) y dos de UNETR (`DiceCE_0_0`, `DiceCE_3_0`), lo que introduce diversidad en el ensemble.
 
-No se dispone de información pública sobre el número de tokens o volúmenes de entrenamiento, la composición exacta del dataset, el uso de aumentación de datos ni la presencia de técnicas de refinamiento posteriores. El tag COMPASS-ND indica que el modelo se ha ajustado (fine-tuning) sobre datos de ese consorcio, orientado a estudios de neurodegeneración, pero no se detalla el split utilizado ni las métricas de validación.
+El reajuste se realizo sobre anotaciones manuales de plexo coroideo del cohorte COMPASS-ND, multi-centro, lo que expone al modelo a variabilidad de escaneres y protocolos. No se documentan en la informacion disponible el numero de sujetos, el volumen de tokens o parches de entrenamiento, ni si se aplicaron tecnicas de aumento de datos especificas. La inferencia ejecuta los cinco modelos de forma secuencial para reducir el pico de memoria GPU, y agrega las predicciones en una unica mascara binaria.
 
 ## Capacidades
 
-- Segmentación semántica 3D del plexo coroideo en imágenes de resonancia magnética cerebral ponderada en T1.
-- Procesamiento de volúmenes de neuroimagen completos mediante pipelines MONAI.
-- Ensemble de predicciones entre DynUNet y UNETR para mejorar la estabilidad del resultado.
-- Integración con flujos de morfometría cerebral y análisis de estructuras de bajo contraste.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni agentes.
-- No dispone de capacidades multilingües ni de modo de razonamiento extendido.
+- Segmentacion automatica 3D del plexo coroideo en MRI T1 ponderada.
+- Ensemble de cinco modelos con agregacion de predicciones para reducir varianza.
+- Salida en espacio nativo de la imagen original (NIfTI) y calculo del volumen en mm³.
+- Procesamiento de estudios multi-centro (entrenado sobre COMPASS-ND).
+- Ejecucion local en GPU NVIDIA sin dependencia de servicios en la nube.
+- Script de inferencia CLI con argumentos de entrada y directorio de salida.
+- No soporta tool calling, agentes, texto ni razonamiento multimodal mas alla de la imagen medica.
 
 ## Casos de uso
 
-- Análisis volumétrico del plexo coroideo en cohortes de neurodegeneración: el modelo segmenta la estructura en cada volumen T1 y permite calcular su volumen y compararlo entre sujetos sanos y pacientes, un biomarcador en estudio para enfermedades como el alzhéimer.
-- Investigación en neuroinflamación: la segmentación automática permite correlacionar el tamaño del plexo coroideo con marcadores inflamatorios o cognitivos en estudios longitudinales.
-- Preprocesado en pipelines de neuroimagen: el modelo se integra como etapa de segmentación dentro de flujos MONAI o nipype, alimentando análisis posteriores de morfometría y registro.
-- Control de calidad en estudios clínicos: la máscara generada sirve para verificar la correcta adquisición de la secuencia T1 y detectar volúmenes con artefactos.
-- Docencia y validación de algoritmos: sirve como referencia para comparar otras aproximaciones de segmentación de estructuras pequeñas en resonancia magnética.
-- Reproducibilidad en investigación abierta: al publicarse bajo Apache 2.0, puede reutilizarse en proyectos académicos que necesiten una segmentación reproducible sin depender de herramientas propietarias.
+- Investigacion en neuroimagen: cuantificar el volumen del plexo coroideo en cohortes de pacientes con deterioro cognitivo, usando el modelo para procesar lotes de T1 en un pipeline reproducible con MONAI.
+- Estudios de neuroinflamacion: correlacionar el volumen de ChP con biomarcadores de liquido cefalorraquideo o PET, aprovechando la salida volumetrica en mm³ que genera el script.
+- Analisis longitudinal: segmentar la misma estructura en exploraciones seriadas de un mismo sujeto para medir cambios de volumen a lo largo del tiempo, con la ventaja de que el ensemble reduce la variabilidad entre ejecuciones.
+- Validacion de pipelines de segmentacion: usar los cinco checkpoints como referencia para comparar con otros metodos (p. ej. nnU-Net) en tareas de segmentacion de estructuras pequenas.
+- Docencia y formacion: emplear el repositorio como ejemplo funcional de ensemble MONAI con configuraciones DynUNet y UNETR en un entorno controlado.
+- Preprocesado de datasets: generar mascaras de ChP como paso previo a estudios de armonizacion o de extraccion de caracteristicas morfometricas.
+- Reproducibilidad de resultados: al estar los pesos y configuraciones publicados con licencia Apache 2.0, permite replicar experimentos de segmentacion sin depender de codigo propietario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye valores de Dice, IoU ni comparaciones cuantitativas con otros metodos. El unico dato de rendimiento es una estimacion provisional de tiempo de inferencia de 2 a 10 minutos por exploracion en una RTX A6000, que el propio autor califica como no medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repo (0,8 GB) y las arquitecturas DynUNet/UNETR, es plausible que quepa en GPUs de 8-16 GB, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible. Para volúmenes 3D de resonancia, se suele requerir al menos una GPU con 12-16 GB para procesar parches completos, aunque no hay datos oficiales.
-- GPU de consumo: no confirmado; probablemente asequible en RTX 3060/4070 o superiores, pero sin verificación.
-- Opciones de despliegue: MONAI (framework principal), PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de imagen.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA compatible con CUDA obligatoria; la inferencia en CPU no esta soportada ni validada.
+- GPU probada: NVIDIA RTX A6000 con 48 GB de VRAM. No se documenta el minimo de VRAM necesario.
+- VRAM estimada: no disponible; los cinco modelos se ejecutan secuencialmente para reducir el pico de memoria, lo que sugiere que el requisito por modelo es menor que el total.
+- Cabe en GPU de consumo: no confirmado. Dado el tamano de los checkpoints (unos 770 MB en total) y la ejecucion secuencial, es plausible en GPUs de 12-24 GB, pero no hay validacion publicada.
+- Despliegue: script Python propio (`run_inference.py`) sobre PyTorch 1.13.1 y MONAI 1.0.1; requiere el paquete `einops` para UNETR.
+- Latencia estimada: 2-10 minutos por escaner en RTX A6000 (estimacion provisional del autor, no medida).
+- Almacenamiento: aproximadamente 770 MB de checkpoints mas dependencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| Aschoplex_compassnd_chp_finetuned | Segmentación de plexo coroideo en T1 | DynUNet + UNETR (ensemble) | Apache 2.0 | no aplica | Hugging Face (gated) |
-| Modelos MONAI genéricos (p. ej. DynUNet base) | Segmentación médica 3D | DynUNet | Apache 2.0 | no aplica | MONAI Model Zoo |
-| SynthSeg | Segmentación cerebral multimodal | CNN | Licencia de uso libre con restricciones | no aplica | GitHub/FreeSurfer |
-| nnU-Net | Segmentación médica auto-configurada | U-Net adaptativa | Apache 2.0 | no aplica | GitHub |
+| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Aschoplex_compassnd_chp_finetuned | Ensemble 3D (DynUNet + UNETR) | MRI T1 3D | Apache 2.0 | Hugging Face |
+| ASCHOPLEX original (FAIR-Unipd) | Ensemble 3D sobre dataset propio | MRI T1 3D | no disponible en la informacion | GitHub |
+| nnU-Net | CNN 3D auto-configurada | Multiples modalidades | Apache 2.0 | GitHub |
+| MONAI UNETR / DynUNet base | Arquitecturas individuales | Volumenes 3D | Apache 2.0 | MONAI Model Zoo |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos cuantitativos de rendimiento para establecer una comparacion numerica con estas alternativas. La diferencia principal frente al ASCHOPLEX original es el reajuste sobre COMPASS-ND, que adapta el modelo a la distribucion de ese cohorte multi-centro.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho con escasa documentación pública: no se detallan parámetros, datos de entrenamiento ni métricas de validación.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso inmediato en producción.
-- Especializado exclusivamente en T1 ponderada y en el plexo coroideo; no es un modelo generalista de segmentación cerebral.
-- Riesgo de sesgo por la composición del dataset COMPASS-ND, que puede no representar otras poblaciones o protocolos de adquisición.
-- Posible degradación ante imágenes con artefactos, resoluciones distintas o secuencias no T1.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated y la falta de validación clínica desaconsejan su uso en diagnóstico sin supervisión experta.
-- No sustituye la revisión de un radiólogo ni está validado como dispositivo médico.
+- Modelo de investigacion: no esta validado para uso clinico ni diagnostico; no debe emplearse para decisiones medicas.
+- Solo segmenta plexo coroideo en T1 3D; no es un modelo generalista ni procesa otras modalidades (T2, FLAIR, PET) ni texto.
+- Requiere GPU NVIDIA; la inferencia en CPU no esta soportada, lo que limita su despliegue en entornos sin acelerador.
+- Dependencia de versiones concretas (PyTorch 1.13.1, MONAI 1.0.1, Python 3.9) que pueden complicar la instalacion en entornos modernos.
+- El ensemble ejecuta cinco modelos secuencialmente, con tiempos de 2-10 minutos por escaner, poco adecuado para procesamiento masivo en tiempo real.
+- Riesgo de sesgo hacia la distribucion de COMPASS-ND: el rendimiento puede degradarse en escaneres con protocolos, fabricantes o poblaciones distintas a las del entrenamiento.
+- No se publican metricas de validacion (Dice, sensibilidad, especificidad), por lo que no es posible evaluar su precision a priori.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validacion clinica desaconseja cualquier aplicacion medica directa.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/manisggn/Aschoplex_compassnd_chp_finetuned
+- Repositorio original ASCHOPLEX: https://github.com/FAIR-Unipd/ASCHOPLEX
 - MONAI: https://monai.io/
-- COMPASS-ND (consorcio de neurodegeneración): no disponible en la información proporcionada.
-- Paper o blog del modelo: no disponible en la información proporcionada.
+- DOI del repositorio: 10.57967/hf/11733

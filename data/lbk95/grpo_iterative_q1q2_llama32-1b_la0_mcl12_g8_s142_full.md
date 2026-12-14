@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Este repositorio contiene un ajuste fino del modelo Llama 3.2 1B publicado por el usuario LBK95 en Hugging Face. El nombre del checkpoint, `GRPO_Iterative_Q1Q2_Llama32-1B_LA0_MCL12_G8_S142_full`, sugiere un entrenamiento con GRPO (Group Relative Policy Optimization) aplicado de forma iterativa sobre el modelo base, con algún tipo de configuración experimental codificada en los sufijos (`LA0`, `MCL12`, `G8`, `S142`), probablemente grupo de 8 y semilla 142, aunque esto es una hipótesis de lectura del identificador y no un dato confirmado por el autor.
+El modelo `GRPO_Iterative_Q1Q2_Llama32-1B_LA0_MCL12_G8_S142_full` es un checkpoint de transformers publicado por el usuario LBK95 en Hugging Face. Por la nomenclatura del identificador, se trata de un ajuste fino de Llama 3.2 de 1B de parametros entrenado mediante GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo con preferencias que no requiere un modelo de recompensa separado y que se ha popularizado para el ajuste de modelos de razonamiento. El sufijo sugiere un entrenamiento iterativo con variantes Q1/Q2, una configuracion de longitud de respuesta (LA0), un limite de contexto o longitud maxima (MCL12) y una semilla o configuracion concreta (G8, S142).
 
-La relevancia de este tipo de checkpoint es acotada: se trata de un experimento de investigación sobre métodos de RL para modelos pequeños, no de un modelo orientado a producción. El autor no ha publicado model card descriptiva, no ha documentado el dataset de entrenamiento, los hiperparámetros ni los resultados de evaluación, y la licencia no está declarada. El repositorio aparece con un tamaño de 0,0 GB, lo que puede indicar que los pesos no se han subido o que el peso real no se refleja en la ficha del Hub.
+El modelo resuelve, en principio, el problema de dotar a un modelo pequeno de 1B de parametros de capacidades de razonamiento paso a paso mediante refuerzo, un enfoque que ha demostrado mejoras notables en modelos como DeepSeek-R1 y sus derivados. El repositorio ocupa solo 0,5 GB, lo que es coherente con pesos en precision reducida (probablemente bf16 o fp16) de un modelo de aproximadamente mil millones de parametros.
 
-Para cualquier evalución práctica, conviene tratar este modelo como un artefacto experimental reproducible solo parcialmente, y remitirse a Llama 3.2 1B como referencia de capacidades base.
+La relevancia de esta ficha es limitada por la ausencia casi total de documentacion: la model card es la plantilla autogenerada de Hugging Face y no contiene informacion sustantiva sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia. Cualquier uso en produccion deberia ir precedido de una evaluacion propia del checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, derivada de Llama 3.2 1B (no confirmado explícitamente por el autor) |
-| Parametros totales | 1.240 millones (heredados del modelo base Llama 3.2 1B; no verificado para este checkpoint) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible para este checkpoint; el modelo base soporta 128.000 tokens |
-| Tipos de cuantizacion | no disponible (no se publican versiones GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio; si deriva de Llama 3.2, se aplica la Llama 3.2 Community License |
-| Formato de pesos | safetensors (según las etiquetas del repositorio) |
+| Arquitectura | Transformer decoder-only (derivada de Llama 3.2 1B, segun el identificador) |
+| Parametros totales | Aproximadamente 1,24 mil millones (inferido del nombre "Llama32-1B"; no confirmado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el sufijo "MCL12" podria indicar 12k tokens, sin confirmar) |
+| Tipos de cuantizacion | No disponible en el repo; al ser transformers/safetensors, admite cuantizacion posterior con GPTQ, AWQ o bitsandbytes |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 1B: un transformer decoder-only con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU. Sobre ese modelo, el autor aplica un ajuste fino con GRPO, una variante de optimización de política sin modelo crítico que estima la ventaja relativa dentro de un grupo de respuestas muestreadas para la misma pregunta. El calificativo `Iterative` en el identificador apunta a varias rondas sucesivas de este proceso, y `Q1Q2` podría referirse a un esquema de preguntas o a una partición del conjunto de datos, si bien no hay documentación que lo confirme.
+La arquitectura subyacente es, con alta probabilidad, la de Llama 3.2 1B: un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm y activacion SwiGLU, con un vocabulario de 128 256 tokens. El identificador indica que el ajuste se realizo con GRPO, un algoritmo de optimizacion de politica que estima la ventaja relativa de cada respuesta dentro de un grupo de muestras generadas para la misma pregunta, eliminando la necesidad de un modelo critico separado. El caracter "iterativo" del nombre sugiere varias rondas de este proceso, posiblemente con conjuntos de datos de preguntas Q1/Q2 y una configuracion de grupo de 8 muestras (G8).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la presencia de fases de SFT previas, ni los hiperparámetros de RL (tasa de aprendizaje, KL, tamaño de grupo efectivo, número de iteraciones). Tampoco se documenta ninguna innovación técnica adicional más allá del propio esquema GRPO iterativo. La etiqueta `arxiv:1910.09700` que aparece en el repositorio corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono, citado en la plantilla automática de model card, y no a un paper de este modelo.
+No hay informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF/DPO adicional, la precision usada (fp32, bf16, fp16) ni la infraestructura de computo. Tampoco se documentan innovaciones tecnicas especificas mas alla del propio uso de GRPO. Todo lo anterior debe considerarse inferencia a partir del nombre del repositorio y no un dato verificado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en el rango de capacidad de un modelo de 1B parámetros: redacción, resumen, reescritura y respuesta a preguntas simples.
-- Razonamiento de un solo paso y aritmética básica; el ajuste con GRPO suele orientarse a mejorar la consistencia en tareas con respuesta verificable, aunque no hay evaluación publicada que lo demuestre.
-- Generación de código en fragmentos cortos, limitada por el tamaño del modelo.
-- Soporte de tool calling: no declarado ni documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado; la ventana de contexto del modelo base lo permitiría, pero no hay evidencia de que el ajuste lo preserve.
-- Capacidades multilingües: no disponibles; el modelo base Llama 3.2 está oficialmente soportado en inglés, alemán, francés, italiano, portugués, hindi, español y tailandés, pero se desconoce si este ajuste conserva ese soporte.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto autoregresiva en el estilo de Llama 3.2 1B.
+- Razonamiento paso a paso potenciado por GRPO, orientado a tareas con respuesta verificable (matematicas, logica, QA).
+- Generacion de codigo basica, limitada por el tamano del modelo base.
+- Capacidad multilingue heredada del modelo base (oficialmente ocho idiomas en Llama 3.2), aunque no confirmada para este checkpoint.
+- Soporte de tool calling y function calling: no confirmado; el modelo base Llama 3.2 lo soporta, pero el ajuste con GRPO puede haber degradado esta capacidad.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking explicito: no documentado; no se confirma el uso de etiquetas think en las respuestas.
+- Vision: no, es un modelo solo de texto.
 
 ## Casos de uso
 
-- Investigación en RL para modelos pequeños: reproducir o comparar el efecto de GRPO iterativo frente a SFT supervisado en tareas con recompensa verificable, usando este checkpoint como uno de los brazos del experimento.
-- Clasificación y extracción de información en texto corto: con un modelo de 1B es viable desplegar tareas de etiquetado, detección de intención o extracción de entidades en entornos con recursos limitados, siempre que se valide antes el comportamiento real del checkpoint.
-- Generación de respuestas en asistentes locales: al caber en GPU de consumo, puede ejecutarse en local para prototipos de chat sin conexión, aceptando la pérdida de calidad frente a modelos de mayor tamaño.
-- Filtrado y preprocesado de datos sintéticos: uso como generador de borradores o reranker barato dentro de un pipeline de construcción de datasets, donde el coste por token es determinante.
-- Enseñanza y demostración de técnicas de RLHF/RLVR: útil en cursos o talleres para ilustrar el ciclo de muestreo, cálculo de recompensa y actualización de política sobre un modelo manejable en una sola GPU.
-- Evaluación comparativa de checkpoints en el Hub: como ejemplo de repositorio con documentación insuficiente, útil para discutir criterios de trazabilidad y reproducibilidad en la publicación de modelos.
+- Experimentacion academica con GRPO: el checkpoint sirve como referencia para reproducir o comparar recetas de refuerzo sobre modelos de 1B, especialmente en estudios sobre iteraciones multiples y tamano de grupo.
+- Generacion de cadenas de razonamiento en tareas de matematicas escolares: el ajuste con GRPO esta disenado para mejorar la precision en problemas con respuesta final verificable, aunque sin benchmarks no puede garantizarse la calidad.
+- Prototipado rapido en entornos con recursos limitados: con 0,5 GB de pesos, el modelo cabe en cualquier GPU consumer de 8 GB o incluso en CPU, lo que permite iterar sin infraestructura dedicada.
+- Filtrado y clasificacion de datos sinteticos: un modelo pequeno ajustado con RL puede usarse para generar o puntuar razonamientos en pipelines de destilacion, siempre con validacion humana.
+- Educacion e investigacion sobre alineacion: util para estudiar como evoluciona el comportamiento de un modelo de 1B a lo largo de iteraciones de GRPO (longitud de respuesta, diversidad, tasas de acierto).
+- Base para ajustes posteriores (SFT, DPO): al ser un checkpoint transformers estandar, puede servir como punto de partida para tareas especificas de dominio, aunque se recomienda partir del modelo base original si no se necesita el sesgo hacia razonamiento.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 GB en bf16/fp16 para un modelo de 1,24B parámetros, más el espacio de activaciones y caché KV; en torno a 0,8-1,2 GB con cuantización de 4 bits (estimación basada en el tamaño del modelo base, no verificada para este checkpoint).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 sin cuantizar (RTX 3060 Ti, RTX 4060, RTX 4090, A10, L4); para cuantización de 4 bits basta con 4-6 GB.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas con 8 GB o más, y en muchas configuraciones integradas con suficiente memoria unificada.
-- Opciones de despliegue: `transformers` con PyTorch es la vía natural dado el formato safetensors; vLLM y TGI son viables si se dispone de los pesos completos; llama.cpp u Ollama requerirían una conversión a GGUF que el autor no ha publicado.
-- Latencia y throughput: no disponibles. Como referencia orientativa del modelo base, un 1B en bf16 sobre una RTX 4090 se sitúa típicamente por encima de varios cientos de tokens por segundo en decodificación, pero no hay medición publicada para este checkpoint.
+- VRAM estimada: aproximadamente 2,5 GB en bf16/fp16 para los pesos; en torno a 1 GB con cuantizacion a 4 bits (GGUF Q4_K_M o GPTQ/AWQ).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en precision completa con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU consumer: si, practicamente en cualquier modelo con 6-8 GB o mas; tambien puede ejecutarse en CPU con llama.cpp u Ollama tras convertir los pesos a GGUF.
+- Opciones de despliegue: transformers (nativo), vLLM, TGI, llama.cpp, Ollama y LM Studio tras la conversion correspondiente.
+- Latencia y throughput: no disponibles; para un modelo de 1B en una RTX 4090 se puede esperar un throughput del orden de cientos a miles de tokens por segundo, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GRPO_Iterative_Q1Q2_Llama32-1B (este) | 1,24B (heredado) | no disponible (base: 128k) | no disponible | Repo con 0 descargas y 0 likes; pesos aparentemente no publicados (0,0 GB) |
-| meta-llama/Llama-3.2-1B | 1,24B | 128.000 tokens | Llama 3.2 Community License | Oficial, ampliamente disponible |
-| Qwen2.5-1.5B | 1,54B | 32.768 tokens (extensible por YaRN) | Apache 2.0 | Oficial, ampliamente disponible |
-| Gemma 2 2B | 2,6B | 8.192 tokens | Gemma Terms of Use | Oficial, ampliamente disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GRPO_Iterative_Q1Q2_Llama32-1B (este) | ~1,24B | No disponible | GRPO iterativo sobre Llama 3.2 1B | No disponible | Hugging Face, 0 descargas |
+| Llama 3.2 1B Instruct | 1,24B | 128k tokens | SFT + RLHF | Llama 3.2 Community License | Hugging Face, ampliamente usado |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32k tokens | Destilacion de razonamiento | MIT | Hugging Face, muy popular |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32k tokens | SFT + DPO | Apache 2.0 | Hugging Face, muy popular |
+
+La comparativa es orientativa: no hay datos de rendimiento de este checkpoint que permitan afirmar si supera o no a las alternativas. Frente a Llama 3.2 1B Instruct, la diferencia principal es el ajuste con GRPO, que en teoria mejora el razonamiento a costa de posible verbosidad y menor control de formato.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card descriptiva, ni dataset, ni hiperparámetros, ni evaluación, lo que impide verificar qué se ha entrenado realmente y con qué datos.
-- Licencia no declarada: no puede asumirse uso comercial. Si el checkpoint deriva de Llama 3.2 1B, hereda la Llama 3.2 Community License y sus restricciones (incluida la cláusula de nomenclatura y los límites de uso para entrenar modelos competidores).
-- Tamaño del repositorio de 0,0 GB: es posible que los pesos no estén subidos o que solo se hayan incluido ficheros de configuración; conviene comprobar el árbol de ficheros antes de intentar cargarlo.
-- Riesgo elevado de alucinación inherente a un modelo de 1B parámetros, previsiblemente mayor tras un ajuste con RL sobre un conjunto de datos no documentado, que puede haber estrechado la distribución de respuestas.
-- Idiomas soportados desconocidos: el ajuste puede haber degradado el multilingüismo del modelo base si el dataset de RL era monolingüe.
-- Sesgos no evaluados: no se ha publicado ningún análisis de sesgo, toxicidad o robustez.
-- Sin garantías de reproducibilidad: los sufijos del identificador (`LA0`, `MCL12`, `G8`, `S142`) no están explicados, por lo que el experimento no puede replicarse a partir de la información pública.
-- No apto para producción sin una evaluación propia y completa del checkpoint.
+- Documentacion practicamente inexistente: la model card es la plantilla autogenerada, sin datos de entrenamiento, evaluacion ni uso previsto.
+- Licencia no declarada: no puede asumirse uso comercial; ademas, al derivar de Llama 3.2, probablemente hereda la Llama 3.2 Community License, que impone restricciones (por ejemplo, denominacion "Llama" y limite de 700 millones de usuarios mensuales para ciertos usos).
+- Riesgo de alucinacion elevado por el tamano del modelo (1B) y por el ajuste con RL, que puede reforzar cadenas de razonamiento plausibles pero incorrectas.
+- Sin benchmarks publicados: no hay evidencia de que el ajuste con GRPO haya mejorado realmente el rendimiento frente al modelo base.
+- Posible degradacion de capacidades del modelo base: el ajuste con GRPO puede reducir la calidad en tareas conversacionales, tool calling o multilingues no incluidas en el entrenamiento.
+- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgos ni de seguridad.
+- Repositorio sin descargas ni likes: no hay senales de validacion por parte de la comunidad.
+- Fecha de creacion inusual (2026): conviene verificar la procedencia y la integridad de los pesos antes de usarlos en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LBK95/GRPO_Iterative_Q1Q2_Llama32-1B_LA0_MCL12_G8_S142_full
-- Checkpoint relacionado del mismo autor: https://huggingface.co/LBK95/GRPO_Iterative_Q1Q2_Llama32-1B_LA5_MCL12_G8_full
-- Modelo base Llama 3.2 1B: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Documentación de Llama 3.2 (formatos de prompt y model cards): https://dev.meta.ai/llama/docs/model-cards-and-prompt-formats/llama3_2
-- Página de modelos Llama 3: https://dev.meta.ai/llama/models/llama-3
-- Ejemplo de inferencia de Llama 3.2 1B en BF16 sobre NPU AMD (MLIR-AIR): https://github.com/Xilinx/mlir-air/tree/main/programming_examples/llms/llama32_1b/
-- Calculadora de impacto ambiental citada en la plantilla (Lacoste et al., 2019): https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/LBK95/GRPO_Iterative_Q1Q2_Llama32-1B_LA0_MCL12_G8_S142_full
+- Paper de referencia sobre GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
+- Paper de DeepSeek-R1: https://arxiv.org/abs/2501.12948
+- Llama 3.2 (Meta): https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019): https://arxiv.org/abs/1910.09700

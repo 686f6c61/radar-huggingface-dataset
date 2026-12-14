@@ -5,7 +5,7 @@
   "author": "Ihor",
   "url": "https://huggingface.co/Ihor/gemma-anchor",
   "created_at": "2026-12-06T13:19:55.000Z",
-  "updated_at": "2026-12-06T13:25:14.000Z",
+  "updated_at": "2026-12-13T08:52:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -2,96 +2,100 @@
 
 ## Resumen
 
-DreamShaper 8 para NPU de Snapdragon es una conversión del modelo de generación de imágenes DreamShaper 8 (un fine-tune de Stable Diffusion 1.5 creado por Lykon) a binarios de contexto QNN compilados para la NPU Hexagon del SoC Qualcomm Snapdragon 8 Gen 2 (SM8550, Hexagon v73, QNN soc id 43). El autor de la conversión es el usuario de Hugging Face jaygensi, y el paquete está pensado para la opción de imagen "NPU DreamShaper" de la aplicación Android LATAS, que carga los tres binarios con su propio motor de inferencia.
+DreamShaper 8 para NPU Snapdragon es una conversión del modelo de difusión DreamShaper 8 (fine-tune de Stable Diffusion 1.5 creado por Lykon) a binarios de contexto QNN para la NPU Hexagon de los chips Snapdragon recientes. Lo desarrolla el autor jaygensi y está pensado para la opción de imagen "NPU DreamShaper" de la aplicación Android LATAS, que carga los binarios con su propio motor. Cualquier runtime QNN capaz de ejecutar la exportación oficial de SD 1.5 de Qualcomm puede cargarlos del mismo modo.
 
-El modelo no es un modelo de pesos en el sentido habitual: no hay safetensors ni GGUF, sino tres grafos precompilados (`text_encoder.bin`, `unet.bin`, `vae.bin`) con entradas y salidas en punto fijo de 16 bits, pesos de 8 bits y calibración min-max. Esto implica que solo puede ejecutarse sobre el runtime QNN de Qualcomm en hardware Snapdragon compatible, y no en GPUs de escritorio ni en frameworks genéricos como PyTorch o diffusers.
+El modelo no es un transformer de lenguaje sino un pipeline text-to-image completo: incluye el codificador de texto CLIP, la UNet y el decodificador VAE, cada uno compilado como un binario de contexto HTP independiente. Al ser binarios de contexto, cada uno solo carga en la generación de NPU para la que fue compilado, de ahí que se distribuya un zip por chip (SM8550, SM8650, SM8750, SM8850 y un SM8845 experimental).
 
-Su relevancia es práctica: demuestra un pipeline completo de cuantización y compilación de SD 1.5 para NPU móvil con pérdida de calidad medida y documentada (error relativo del UNet del 0,9-2,7 % frente a fp32, PSNR de 53-56 dB en el decodificador VAE), y publica los scripts de conversión en el repositorio LATAS. El ámbito de uso es muy acotado: generación texto-a-imagen a 512 × 512 en dispositivos Android con Snapdragon 8 Gen 2.
+Su relevancia es práctica: permite ejecutar generación de imágenes de 512 × 512 en la NPU de un teléfono Snapdragon sin depender de la GPU ni de la nube, con cuantización 8 bits en pesos y 16 bits en activaciones. El repositorio ocupa 6,6 GB y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion 1.5 (UNet + CLIP text encoder + VAE decoder), compilada a grafos QNN HTP |
-| Parámetros totales | no disponible (hereda la arquitectura de SD 1.5; el autor no publica el recuento) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de texto fija de 77 tokens CLIP (padding con 49407) |
-| Tipos de cuantización | pesos 8 bits por canal de salida (GPTQ en el UNet), activaciones 16 bits, embeddings del text encoder en 16 bits, 12 convoluciones del UNet en 16 bits |
-| Idiomas soportados | no disponible (el prompt se procesa con el tokenizador CLIP de SD 1.5, predominantemente inglés) |
-| Licencia | CreativeML Open RAIL-M |
-| Formato de pesos | binarios de contexto QNN (`.bin`) para Hexagon v73; no hay safetensors ni GGUF |
+| Arquitectura | Stable Diffusion 1.5 (UNet + CLIP ViT-L/14 + VAE), exportada a ONNX y compilada a binarios de contexto QNN HTP |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de texto de 77 tokens CLIP |
+| Tipos de cuantizacion | pesos 8 bits por canal de salida (GPTQ en UNet), activaciones 16 bits, embeddings del text encoder a 16 bits, 12 convoluciones del UNet en 16 bits |
+| Idiomas soportados | no disponible (el prompt depende del tokenizador CLIP de SD 1.5, predominantemente ingles) |
+| Licencia | CreativeML Open RAIL-M (con aviso MIT para el text encoder CLIP) |
+| Formato de pesos | binarios de contexto QNN (`.bin`) empaquetados en zip por chip; entradas y salidas en punto fijo de 16 bits |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Stable Diffusion 1.5: un UNet con atención cruzada sobre embeddings de texto, un text encoder CLIP y un VAE decoder. Sobre esa base, DreamShaper 8 es un fine-tune de Lykon orientado a calidad estética y versatilidad de estilos. La conversión de jaygensi no reentrena nada: exporta los pesos de diffusers a ONNX con entradas y salidas NHWC, pliega la máscara causal de CLIP en constantes de -100, envuelve el VAE para dividir por el factor de escala latente (0,18215) y mapear la salida a [0, 1], y después cuantiza con las herramientas QAIRT 2.51 de Qualcomm.
+La base es DreamShaper 8, un fine-tune de Stable Diffusion 1.5, que a su vez es una red de difusión latente con UNet, codificador de texto CLIP ViT-L/14 y decodificador VAE. La conversión parte de los pesos de diffusers y los exporta a ONNX con entradas y salidas en formato NHWC; el wrapper del VAE divide por el factor de escala latente y mapea la salida a [0, 1], y la máscara causal de CLIP se pliega en constantes de -100.
 
-La cuantización usa calibración min-max sobre salidas del propio DreamShaper, redondeo GPTQ de los pesos del UNet y preservación en 16 bits de las 12 convoluciones más sensibles y de las tablas de embedding del text encoder. El resultado se compila a binarios de contexto HTP para Hexagon v73. Las interfaces son rígidas: el text encoder recibe `tokens` int32 `[1, 77]` y devuelve `text_embedding` uint16 `[1, 77, 768]`; el UNet recibe `latent` uint16 `[1, 64, 64, 4]` (ya multiplicado por 1/√(σ²+1)), `timestep` uint16 `[1, 1]` y `text_emb` uint16 `[1, 77, 768]`, y devuelve la predicción de epsilon; el VAE recibe el latente y devuelve `image` uint16 `[1, 512, 512, 3]` en RGB [0, 1]. La escala y el offset de cada tensor están embebidos en los binarios. El classifier-free guidance requiere ejecutar el UNet dos veces por paso (prompt y prompt negativo).
+La cuantización se realizó con las herramientas QAIRT 2.51 de Qualcomm: pesos de 8 bits por canal de salida, activaciones de 16 bits y calibración min-max sobre salidas del propio DreamShaper. En la UNet los pesos se redondearon con GPTQ y las 12 convoluciones más sensibles se mantuvieron en 16 bits; en el codificador de texto las tablas de embedding son de 16 bits. Los binarios se compilaron para Hexagon v73, v75, v79 y v81. Según el autor, en el simulador HTP x86 y con prompts no usados en calibración, el error relativo de la UNet frente a fp32 es del 0,9-2,7 % según el timestep, la similitud coseno media del text encoder es 0,991 y las imágenes del VAE quedan en 53-56 dB PSNR respecto al decodificador fp32 (error medio 0,3/255). No hay datos de entrenamiento adicionales: es una conversión, no un reentrenamiento.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a resolución fija de 512 × 512.
-- Estilos variados heredados de DreamShaper 8 (ilustración, fotorrealismo, anime, conceptual), dentro de lo que permite la cuantización.
-- Classifier-free guidance completo mediante doble pasada del UNet por paso de muestreo.
-- Entrada de prompt de hasta 77 tokens CLIP, con relleno automático mediante el token 49407.
-- Ejecución exclusiva sobre la NPU Hexagon v73 del Snapdragon 8 Gen 2 mediante el runtime QNN.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
-- No soporta otros tamaños de imagen, otros schedulers empaquetados ni control de negative prompt fuera del que implemente el motor anfitrión.
+- Generación de imágenes text-to-image a 512 × 512 exclusivamente.
+- Clasificador libre de guiado (CFG) ejecutando la UNet dos veces por paso (prompt y prompt negativo).
+- Codificación de prompts de hasta 77 tokens CLIP, con relleno mediante el id 49407.
+- Entrada y salida en punto fijo de 16 bits con escalas y offsets almacenados en los binarios.
+- Ejecución en la NPU Hexagon de Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite, 8 Elite Gen 5 y, de forma experimental, 8 Gen 5.
+- Integración con la app Android LATAS mediante su propio motor de inferencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni otras modalidades (audio, vídeo).
 
 ## Casos de uso
 
-- Generación de imágenes offline en Android: integrada en la app LATAS, permite crear ilustraciones en el propio dispositivo sin enviar prompts a un servidor, con la ventaja de privacidad y de no depender de conectividad.
-- Prototipado de funciones de imagen en móvil: sirve para evaluar la viabilidad de un pipeline SD 1.5 cuantizado en NPU antes de invertir en un despliegue mayor, usando los binarios como referencia de calidad y latencia reales en hardware.
-- Aplicaciones de creatividad en tiempo real: al ejecutarse en la NPU, libera la GPU y la CPU del teléfono para la interfaz, lo que encaja en apps de edición o generación de avatares y fondos.
-- Demostración técnica de cuantización QNN: los scripts de `tools/npu_finetune/` del repositorio LATAS permiten reproducir el proceso con otros fine-tunes de SD 1.5 y comparar la pérdida de calidad con las métricas publicadas.
-- Investigación sobre eficiencia en el borde: útil para medir el coste real (memoria, consumo, latencia) de un UNet de SD 1.5 en punto fijo de 16 bits en una NPU móvil de gama alta de 2023.
-- Generación de contenido para juegos o apps educativas en dispositivos Snapdragon 8 Gen 2: assets de 512 × 512 generados localmente, sin cuotas de API ni latencia de red.
+- Generación de imágenes en el dispositivo sin conexión: la app carga los binarios en la NPU y produce imágenes de 512 × 512 sin enviar prompts a la nube, útil para privacidad y para entornos sin red.
+- Prototipado de pipelines de difusión en móvil: sirve para validar el rendimiento de la NPU Hexagon frente a la GPU en tareas de difusión latente antes de invertir en un pipeline propio.
+- Aplicaciones de creatividad móvil: integración en editores o apps de diseño Android que necesiten generar ilustraciones o variaciones a partir de texto con latencia local.
+- Investigación sobre cuantización en NPU: los binarios y los scripts de conversión permiten estudiar el impacto de w8a16 con GPTQ y capas selectivas en 16 bits sobre la calidad de salida.
+- Benchmarking de hardware: comparar tiempos de inferencia entre generaciones de Snapdragon (v73, v75, v79, v81) usando el mismo modelo cuantizado.
+- Base para fine-tunes o conversiones propias: al derivar de DreamShaper 8 y SD 1.5, el flujo de exportación se puede reutilizar con otros modelos de la misma familia.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estándar (MMLU, FID, CLIP score) sino métricas de fidelidad de la cuantización frente al modelo fp32, medidas en el simulador HTP x86 de Qualcomm sobre prompts no usados en la calibración:
+No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible. El autor solo reporta métricas de fidelidad frente a fp32 medidas en el simulador HTP x86 de Qualcomm:
 
-| Métrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Error relativo del UNet frente a fp32 | 0,9-2,7 % según el timestep |
+| Error relativo de la UNet vs fp32 | 0,9-2,7 % segun timestep |
 | Similitud coseno media del text encoder | 0,991 |
-| PSNR del decodificador VAE frente a fp32 | 53-56 dB (error medio 0,3/255) |
+| PSNR del VAE vs decodificador fp32 | 53-56 dB (error medio 0,3/255) |
 
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score) ni de latencia o throughput en dispositivo en la información disponible.
+No hay datos de latencia ni throughput en dispositivo; el autor indica que ninguno de los binarios se ha ejecutado todavía en un teléfono.
 
 ## Requisitos de hardware
 
-- NPU Hexagon v73 del Qualcomm Snapdragon 8 Gen 2 (SM8550, QNN soc id 43). No funciona en otras generaciones de Snapdragon sin recompilar.
-- Runtime QNN de Qualcomm (no incluido en el repositorio, con licencia propia) y las herramientas QAIRT para recompilar.
-- Almacenamiento: repositorio de 3,0 GB; los tres binarios deben cargarse en memoria del dispositivo.
-- No cabe ni se ejecuta en GPU de escritorio (A100, H100, RTX 4090) ni en CPU genérica: al ser grafos HTP precompilados, no hay ruta de ejecución alternativa.
-- Opciones de despliegue: motor propio de la app LATAS o cualquier runtime QNN capaz de ejecutar la exportación oficial de SD 1.5 de Qualcomm. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- NPU Hexagon de Snapdragon: v73 (8 Gen 2 / SM8550), v75 (8 Gen 3 / SM8650), v79 (8 Elite / SM8750), v81 (8 Elite Gen 5 / SM8850) y v81 con soc id 97 (8 Gen 5 / SM8845, experimental).
+- No se ejecuta en GPU ni CPU genéricas: requiere el runtime QNN de Qualcomm, que tiene su propia licencia y no se incluye en el repositorio.
+- El zip correspondiente a cada chip contiene `text_encoder.bin`, `unet.bin`, `vae.bin` y los ficheros de licencia; el repositorio completo ocupa 6,6 GB.
+- No cabe en GPU de consumo ni en hardware x86 convencional; la validación se hizo sobre el simulador HTP x86 de Qualcomm.
+- Opciones de despliegue: app LATAS (AGPL v3) o cualquier runtime QNN compatible con la exportación oficial de SD 1.5 de Qualcomm.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware objetivo | Resolución | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jaygensi/dreamshaper-8-npu-sm8550 | Binarios QNN HTP (w8a16) | Snapdragon 8 Gen 2 (Hexagon v73) | 512 × 512 | CreativeML Open RAIL-M | Hugging Face |
-| Lykon/dreamshaper-8 | Safetensors (diffusers) | GPU con PyTorch/diffusers | 512 × 512 (nativa) | CreativeML Open RAIL-M | Hugging Face |
-| Exportación oficial SD 1.5 de Qualcomm (QNN) | Binarios QNN HTP | Dispositivos Snapdragon compatibles | 512 × 512 | CreativeML Open RAIL-M (modelo) + licencia QNN | SDK de Qualcomm |
+| DreamShaper 8 NPU SM8550 (este) | no disponible | 512 × 512, 77 tokens CLIP | binarios QNN por chip | CreativeML Open RAIL-M | Hugging Face, 0 descargas |
+| DreamShaper 8 original (Lykon) | no disponible | 512 × 512, 77 tokens CLIP | safetensors / diffusers | CreativeML Open RAIL-M | Hugging Face, ampliamente usado |
+| Stable Diffusion 1.5 | no disponible | 512 × 512, 77 tokens CLIP | safetensors, GGUF, ONNX | CreativeML Open RAIL-M | Hugging Face y multiples runtimes |
+| Exportacion SD 1.5 de Qualcomm (QAIRT) | no disponible | 512 × 512 | binarios QNN | licencia de Qualcomm | SDK QAIRT |
 
-Frente a DreamShaper 8 original, este paquete pierde flexibilidad (resolución fija, sin otros formatos, dependencia de QNN) pero gana ejecución en NPU móvil. Frente a la exportación oficial de SD 1.5 de Qualcomm, la diferencia es el fine-tune estético de DreamShaper y la documentación de las métricas de cuantización; no se dispone de comparación de calidad entre ambas.
+La diferencia principal frente a las alternativas es el formato: los binarios QNN solo cargan en la generación de NPU para la que se compilaron, mientras que el modelo original y SD 1.5 se ejecutan en GPU, CPU o NPU mediante runtimes genéricos.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Snapdragon 8 Gen 2 con runtime QNN; no hay portabilidad a otros SoC, GPUs ni CPUs.
-- Resolución fija de 512 × 512 y prompt limitado a 77 tokens CLIP; no admite imágenes de entrada ni control adicional.
-- Los binarios son versiones modificadas del modelo original: la licencia CreativeML Open RAIL-M exige avisar de los cambios y mantener las restricciones de uso del párrafo 5 y el anexo A en cualquier redistribución.
-- Uso comercial permitido solo dentro de los términos de Open RAIL-M; hay usos prohibidos por la licencia (por ejemplo, determinadas categorías de contenido) que deben revisarse antes de integrar el modelo en un producto.
-- Riesgo de sesgos y de alucinación visual inherente a SD 1.5 y a su dataset de entrenamiento; el autor no documenta evaluaciones de sesgo.
-- La cuantización introduce desviaciones medibles frente a fp32 (hasta 2,7 % de error relativo en el UNet), que pueden notarse en detalles finos y texto dentro de la imagen.
-- El tokenizador CLIP de SD 1.5 está orientado al inglés; el soporte multilingüe es limitado y no está documentado.
-- El runtime QNN de Qualcomm tiene licencia propia y no se distribuye con los binarios; sin él, los ficheros no son utilizables.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados.
+- Ninguno de los binarios se ha ejecutado en un dispositivo real; la validación se limita al simulador HTP x86 de Qualcomm.
+- Un binario de contexto solo carga en la generación de NPU para la que fue compilado; no hay portabilidad entre chips.
+- El zip de SM8845 es experimental, compilado para soc 97, nunca ejecutado y con la UNet sin las capas de 16 bits.
+- Solo admite resolución 512 × 512 y prompts de hasta 77 tokens CLIP.
+- La cuantización w8a16 introduce diferencias frente a fp32 (error relativo de hasta 2,7 % en la UNet), por lo que la calidad de salida no es idéntica al modelo original.
+- Riesgo de sesgos y alucinaciones visuales heredado de Stable Diffusion 1.5 y de los datos de entrenamiento de DreamShaper 8; no disponible el detalle de composición del dataset.
+- La licencia CreativeML Open RAIL-M permite uso comercial pero impone las restricciones de uso del párrafo 5 y el Anexo A, que deben transmitirse a cualquier tercero que reciba los ficheros.
+- El uso de los ficheros en un programa propio solo queda sujeto a Open RAIL-M; la AGPL v3 de LATAS aplica únicamente si se integra su código (motor o scripts de conversión).
+- Ejecutar los binarios requiere el runtime QNN de Qualcomm, con licencia propia no incluida en el repositorio.
+- El repositorio no registra descargas ni likes, por lo que no hay validación de la comunidad sobre su funcionamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jaygensi/dreamshaper-8-npu-sm8550
 - Modelo base DreamShaper 8: https://huggingface.co/Lykon/dreamshaper-8
-- Repositorio LATAS (scripts en `tools/npu_finetune/`, guía en `docs/npu-finetune.md`): no disponible la URL exacta en la información proporcionada
-- Qualcomm QAIRT / QNN SDK: no disponible la URL exacta en la información proporcionada
+- Repositorio LATAS (app, motor y scripts de conversion): https://github.com/joglezn/LATAS
+- Guia de conversion NPU en LATAS: `docs/npu-finetune.md` dentro del repositorio LATAS
+- Scripts de conversion: `tools/npu_finetune/` dentro del repositorio LATAS
+- Licencia comercial de LATAS: `COMMERCIAL.md` dentro del repositorio LATAS

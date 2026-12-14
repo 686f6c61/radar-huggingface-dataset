@@ -2,57 +2,52 @@
 
 ## Resumen
 
-SAMTok-v2-2B es un modelo multimodal de lenguaje y visión (MLLM) desarrollado por MSALabPKU (Multimedia Semantic Analytics Lab, Universidad de Pekín) que representa objetos de imagen mediante tokens discretos del vocabulario en lugar de cabezas de segmentación externas. Construido como un fine-tuning de Qwen/Qwen3.5-2B, el modelo unifica segmentación por referencia (RES), segmentación con múltiples objetivos, captioning denso con grounding, comprensión de regiones con prompts flexibles y VQA general dentro de un único esquema de predicción del siguiente token.
+SAMTok-v2-2B es un modelo de lenguaje e imagen (MLLM) de 2.737.591.104 parámetros desarrollado por MSALabPKU (Multimedia Semantic Analytics Lab, Universidad de Pekín) y publicado como un ajuste fino del modelo base Qwen/Qwen3.5-2B. Su rasgo diferencial es que representa cualquier objeto de una imagen mediante dos tokens discretos del vocabulario (`<|mt_start|><|mt_XXXX|><|mt_YYYY|><|mt_end|>`), de modo que la segmentación de imágenes se resuelve como una predicción estándar de siguiente token en lugar de requerir cabeceras de segmentación externas. Esto unifica en un único checkpoint la segmentación por referencia, el captioning denso con grounding, la comprensión de regiones con prompts flexibles y el VQA general.
 
-La innovación central es el tokenizador de prompts flexibles SAMTok-v2-Tokenizer, basado en SAM 2.1 Hiera-Large, que codifica puntos, cajas o máscaras (o combinaciones) en un código de dos tokens discretos (RVQ de 2 × 2.048) y los decodifica de vuelta a máscaras a nivel de píxel. Así, cualquier objeto se expresa como la secuencia `<|mt_start|><|mt_XXXX|><|mt_YYYY|><|mt_end|>`, eliminando la necesidad de módulos de segmentación acoplados y permitiendo que la segmentación se genere con el mismo decodificador autorregresivo que el texto.
+El modelo forma parte de una familia completa (0.8B, 2B, 4B, 9B y 27B) construida sobre Qwen3.5 y Qwen3.8, junto con un tokenizador independiente, SAMTok-v2-Tokenizer, basado en SAM 2.1 Hiera-Large. La variante de 2B se sitúa en el rango bajo de la familia, lo que la hace apta para despliegues con recursos limitados manteniendo las capacidades multimodales del sistema.
 
-El modelo forma parte de una familia que va de 0,8B a 27B parámetros y se distribuye con licencia Apache 2.0. Su relevancia actual radica en que demuestra que tareas de percepción densa (máscaras a nivel de píxel) pueden integrarse en el paradigma estándar de los MLLM sin arquitecturas auxiliares, manteniendo además capacidades generales de VQA gracias a una etapa de consolidación multi-experto (MOPD) con RL y destilación.
+Es relevante ahora porque propone una alternativa a la arquitectura habitual de los MLLM de segmentación (un LLM más una cabecera de segmentación acoplada), sustituyéndola por un esquema de tokens discretos que se integra directamente en el pipeline de transformers y en el vocabulario del modelo. La licencia Apache 2.0 y la compatibilidad con endpoints del Hub facilitan su evaluación y su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5) con tokenizador de objetos RVQ basado en SAM 2.1 Hiera-Large |
-| Parametros totales | 2.737.591.104 (2,74B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
+| Arquitectura | MLLM basado en Qwen3.5 (transformer multimodal con representación de objetos por tokens discretos) |
+| Parametros totales | 2.737.591.104 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el repo ocupa 5,5 GB) |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 5,5 GB |
-| Modelo base | Qwen/Qwen3.5-2B (finetune) |
-| Libreria | transformers (>= 5.6) |
-| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-SAMTok-v2 se apoya en el backbone Qwen3.5-2B, un transformer multimodal, y añade un tokenizador de objetos discreto independiente (SAMTok-v2-Tokenizer) derivado de SAM 2.1 Hiera-Large. Este tokenizador usa cuantización residual vectorial (RVQ) de dos niveles con 2.048 entradas por nivel, de modo que cada objeto o región se codifica en dos tokens del vocabulario del modelo. La decodificación inversa reconstruye máscaras binarias a nivel de píxel a partir de esos tokens, lo que permite que la segmentación se emita como texto generado sin cabezas específicas.
+SAMTok-v2 sigue un diseño de MLLM unificado sobre Qwen3.5-2B. En lugar de añadir una cabecera de segmentación externa, el modelo codifica cada objeto como una secuencia de dos tokens discretos del vocabulario (`<|mt_start|><|mt_XXXX|><|mt_YYYY|><|mt_end|>`), generados mediante predicción de siguiente token. El tokenizador asociado, SAMTok-v2-Tokenizer, parte de SAM 2.1 Hiera-Large y convierte prompts de punto, caja o máscara (o combinaciones de ellos) en un código de dos tokens con cuantización residual vectorial (RVQ) de 2 × 2.048 entradas, y decodifica esos tokens de vuelta a máscaras a nivel de píxel.
 
-El entrenamiento incluye una fase de mid-training con DenseWorld-v2, compuesto por 11,2 millones de imágenes de SA-1B con captions densos que vinculan frases a máscaras (grounded captions). Posteriormente se aplica una etapa de consolidación multi-experto (MOPD: Multi-Expert RL & Distillation) que fusiona expertos especializados por tarea en un único checkpoint unificado, preservando el rendimiento en VQA general. El modelo también se apoya en el dataset Open-Bee/Honey-Data-1M. La model card menciona kernels opcionales flash-linear-attention y causal-conv1d, lo que sugiere componentes de atención lineal o convolucional en el backbone.
+El entrenamiento combina tres fases descritas en la model card: un mid-training con DenseWorld-v2, que comprende 11,2 millones de imágenes de SA-1B con captions densos con grounding de frase a máscara; un proceso de RL multi-experto y destilación (MOPD) que consolida varios expertos especializados por tarea en un único checkpoint preservando el VQA general; y el uso del dataset Open-Bee/Honey-Data-1M. La model card no detalla el número total de tokens de entrenamiento ni la composición exacta del dataset más allá de estas referencias.
 
 ## Capacidades
 
-- Generación de texto y respuesta visual a preguntas (VQA) sobre imágenes.
-- Segmentación por referencia (RES): genera máscaras de píxel para un objeto descrito en lenguaje natural.
-- Segmentación con múltiples objetivos y detección de ausencia de objetivo (GRES): devuelve varias máscaras o indica que el objeto no existe.
-- Captioning denso con grounding: descripciones con frases vinculadas a máscaras de región.
-- Captioning de región y comprensión de regiones con prompts visuales flexibles (punto, caja, máscara o combinación).
-- Representación de objetos como tokens discretos integrados en el vocabulario del modelo.
-- Conversación multi-turno con imágenes (etiqueta conversational).
-- Capacidades multilingües limitadas a inglés, chino y otros idiomas no especificados.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Segmentación por referencia (RES): genera la máscara de un objeto descrito en lenguaje natural.
+- Segmentación multiobjetivo y con detección de ausencia de objetivo (GRES): devuelve varias máscaras o indica que no hay coincidencias.
+- Captioning denso con grounding: produce descripciones con frases ancladas a máscaras de región.
+- Captioning de regiones y comprensión de regiones con prompts flexibles (punto, caja o máscara).
+- VQA general sobre imágenes, preservado mediante el proceso de destilación multi-experto.
+- Representación de objetos como tokens discretos integrados en el vocabulario, lo que permite tratar la segmentación como generación de texto.
+- Soporte multilingüe declarado para inglés, chino y otros idiomas.
+- Compatibilidad con la librería transformers (versión ≥ 5.6) y con endpoints del Hub.
+- No se documenta en la información disponible soporte explícito de tool calling, agentes o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Anotación automática de datasets de segmentación: el modelo genera máscaras a nivel de píxel a partir de descripciones textuales, lo que permite preetiquetar imágenes de gran volumen (por ejemplo, catálogos de productos o imágenes médicas) y reducir el coste de anotación manual.
-- Edición de imágenes asistida por lenguaje: dado un prompt como "la camiseta del niño", el modelo devuelve la máscara correspondiente que un pipeline posterior puede usar para recolorear, borrar o sustituir la región.
-- Búsqueda visual por atributos: integrado en un motor de búsqueda, el modelo localiza y segmenta objetos descritos en lenguaje natural dentro de imágenes de inventario o archivos fotográficos.
-- Moderación y análisis de contenido visual: segmentación de regiones concretas (por ejemplo, marcas de agua, logotipos o elementos sensibles) para su revisión o censura automática.
-- Generación de descripciones densas para accesibilidad: producir captions con grounding que asocien cada frase a la región de la imagen, útiles para lectores de pantalla avanzados o interfaces de realidad aumentada.
-- Robótica y manipulación guiada por visión: usar las máscaras por referencia para que un brazo robótico identifique y agarre el objeto descrito ("la taza roja"), gracias a la salida a nivel de píxel y a la capacidad de indicar ausencia de objetivo.
-- Análisis de imágenes satelitales o de teledetección: segmentación de edificios, vehículos o cultivos a partir de descripciones textuales, con la ventaja de un modelo único que también responde preguntas sobre la escena.
+- Anotación automática de datasets de segmentación: el modelo genera máscaras a partir de descripciones textuales y el tokenizador las decodifica a píxel, lo que permite preetiquetar imágenes de SA-1B o COCO y reducir el trabajo manual de revisión.
+- Etiquetado denso con grounding para entrenamiento de detectores: a partir de una imagen se obtienen captions con frases ancladas a máscaras, útiles para construir pares texto-región en pipelines de datos.
+- Búsqueda visual por descripción: dado un catálogo de imágenes, el modelo localiza y segmenta el objeto descrito por el usuario, lo que sirve de base para sistemas de búsqueda o filtrado visual.
+- Edición y recorte de imágenes asistido: la máscara devuelta por el modelo puede alimentar herramientas de recorte, borrado o sustitución de fondos en flujos de edición por lenguaje natural.
+- Análisis de imágenes médicas o industriales con prompts flexibles: la entrada admite puntos, cajas o máscaras combinadas, lo que encaja con flujos donde el operador marca una región y pide una segmentación refinada.
+- Asistente multimodal conversacional: al conservar el VQA general, el modelo puede responder preguntas sobre imágenes y, en la misma conversación, segmentar los objetos mencionados.
+- Moderación y análisis de contenido visual: la segmentación multiobjetivo con detección de ausencia permite comprobar de forma programática si una imagen contiene un objeto concreto.
 
 ## Benchmarks y rendimiento
 
@@ -60,41 +55,47 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los 2,74B parámetros ocupan aproximadamente 5,5 GB de pesos, por lo que se necesitan alrededor de 6-8 GB de VRAM sumando activaciones y el tokenizador SAMTok-v2-Tokenizer (basado en SAM 2.1 Hiera-Large, que añade carga adicional).
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), A100 (40/80 GB) o H100 para despliegues de mayor throughput; una RTX 3090 o 4080 (16-24 GB) también sería suficiente para inferencia en bfloat16.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8-12 GB de VRAM en precisión bfloat16; con cuantización (no documentada) podría reducirse aún más.
-- Opciones de despliegue: transformers (>= 5.6) con AutoModelForImageTextToText y AutoProcessor; el repositorio oficial ofrece un script `jobs/demo/run.py` y un notebook de demostración. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 5,5 GB solo para los pesos del modelo, más el coste del tokenizador SAMTok-v2-Tokenizer y de las activaciones; se recomienda prever al menos 8-10 GB en total.
+- GPU recomendadas: A100 o H100 para despliegues de producción con mayor throughput; RTX 4090 o RTX 3090 para inferencia en una sola GPU consumer.
+- Cabe en GPU consumer: sí, en tarjetas con 12 GB o más en bfloat16; con cuantización a 8 bits o 4 bits cabría en GPUs de 8 GB, aunque la model card no documenta cuantizaciones oficiales.
+- Opciones de despliegue: transformers ≥ 5.6 con `AutoModelForImageTextToText`; la model card no menciona soporte verificado de vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- El repositorio incluye kernels opcionales (`flash-linear-attention`, `causal-conv1d`) que pueden reducir latencia y memoria.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAMTok-v2-2B | 2,74B | no disponible | Segmentación y captioning con grounding vía tokens discretos | Apache 2.0 | Hugging Face |
-| SAMTok-v2-0.8B | no disponible | no disponible | Variante ligera de la misma familia | Apache 2.0 | Hugging Face |
-| SAMTok-v2-9B | no disponible | no disponible | Variante de mayor capacidad de la misma familia | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B (base) | ~2B | no disponible | MLLM general sin segmentación nativa | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Enfoque de segmentación | Licencia |
+|---|---|---|---|---|
+| SAMTok-v2-2B | 2,74B | No disponible | Tokens discretos en vocabulario | Apache 2.0 |
+| SAMTok-v2-0.8B | No disponible | No disponible | Tokens discretos en vocabulario | Apache 2.0 |
+| SAMTok-v2-4B | No disponible | No disponible | Tokens discretos en vocabulario | Apache 2.0 |
+| SAMTok-v2-9B | No disponible | No disponible | Tokens discretos en vocabulario | Apache 2.0 |
+| SAMTok-v2-27B | No disponible | No disponible | Tokens discretos en vocabulario | Apache 2.0 |
 
-La comparación con alternativas de otros laboratorios (por ejemplo, modelos de segmentación por referencia como LISA o GLaMM) no está disponible en la información proporcionada.
+Las alternativas de la misma categoría (otros MLLM de segmentación con cabecera acoplada) no se detallan en la información proporcionada; los datos de rendimiento comparativo no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse sobre SA-1B y otros datasets, puede heredar sesgos de representación de dichos corpus.
-- Riesgo de alucinación: como modelo generativo, puede producir máscaras o descripciones plausibles pero incorrectas; la detección de ausencia de objetivo (GRES) mitiga parcialmente este riesgo, pero no lo elimina.
-- Limitaciones de contexto e idioma: la longitud de contexto no está especificada; los idiomas documentados son inglés, chino y "multilingual" sin detalle, por lo que el rendimiento en castellano no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (SA-1B, DenseWorld-v2, Honey-Data-1M) y del modelo base Qwen3.5-2B.
-- Caveats para producción: requiere transformers >= 5.6 y dependencias opcionales (flash-linear-attention, causal-conv1d); el tokenizador SAMTok-v2-Tokenizer debe cargarse por separado y añade latencia y VRAM; no se documentan cuantizaciones oficiales ni soporte en motores de inferencia de alto rendimiento.
-- El modelo tiene muy pocas descargas (43) y ningún "like" en el momento de la ficha, lo que indica una adopción todavía muy limitada y poca validación externa.
+- La model card no documenta sesgos conocidos; al derivar de Qwen3.5-2B, el modelo puede heredar sesgos presentes en los datos de entrenamiento del modelo base.
+- Riesgo de alucinación en las descripciones y en la localización de objetos: el modelo puede generar tokens de máscara para objetos que no existen en la imagen, aunque dispone de un modo de respuesta "sin objetivo" para mitigarlo.
+- La longitud de contexto no está publicada, lo que impide planificar con precisión conversaciones o imágenes de alta resolución.
+- El soporte multilingüe se declara de forma genérica (en, zh, multilingual), sin lista cerrada de idiomas ni evaluación por idioma; el rendimiento fuera de inglés y chino no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-2B y del tokenizador SAM 2.1 Hiera-Large, que pueden tener términos propios.
+- El modelo requiere transformers ≥ 5.6 y código auxiliar del repositorio GitHub (`modeling.tokenizer`) para decodificar máscaras; no es un pipeline estándar de un solo paso.
+- El número de descargas (83) y de likes (0) es muy bajo, por lo que la validación por parte de la comunidad es todavía escasa.
+- El tokenizador de objetos está limitado a un código de dos tokens con RVQ de 2.048 entradas; la fidelidad de la máscara depende de esa cuantización y puede degradarse en objetos muy finos o complejos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MSALabPKU/SAMTok-v2-2B
-- Página del proyecto: https://samtok-v2.harboryuan.workers.dev/
-- GitHub: https://github.com/Multimedia-Semantic-Analytics-Lab/SAMTok-v2
-- Paper (arXiv): https://arxiv.org/abs/2612.14240
-- Colección en Hugging Face: https://huggingface.co/collections/MSALabPKU/samtok-v2-6b1752ff172c86ff9f674555
-- Notebook de demostración: https://github.com/Multimedia-Semantic-Analytics-Lab/SAMTok-v2/blob/main/notebooks/demo.ipynb
+- Modelo en Hugging Face: https://huggingface.co/MSALabPKU/SAMTok-v2-2B
 - Tokenizador: https://huggingface.co/MSALabPKU/SAMTok-v2-Tokenizer
+- Colección SAMTok-v2: https://huggingface.co/collections/MSALabPKU/samtok-v2-6b1752ff172c86ff9f674555
+- Página del proyecto: https://samtok-v2.harboryuan.workers.dev/
+- Repositorio GitHub: https://github.com/Multimedia-Semantic-Analytics-Lab/SAMTok-v2
+- Paper (arXiv): https://arxiv.org/abs/2612.14240
+- Notebook de demostración: https://github.com/Multimedia-Semantic-Analytics-Lab/SAMTok-v2/blob/main/notebooks/demo.ipynb
+- Notebook en Colab: https://colab.research.google.com/github/Multimedia-Semantic-Analytics-Lab/SAMTok-v2/blob/main/notebooks/demo.ipynb
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Dataset DenseWorld-v2: https://huggingface.co/datasets/MSALabPKU/DenseWorld-v2
 - Dataset Honey-Data-1M: https://huggingface.co/datasets/Open-Bee/Honey-Data-1M
+- SAM 2.1 Hiera-Large: https://huggingface.co/facebook/sam2.1-hiera-large

@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Astera-mcp-guard-small es un clasificador de texto disenado especificamente para la deteccion de prompt injection, jailbreak e inyeccion indirecta en entornos de agentes y servidores MCP (Model Context Protocol). Lo desarrolla Astera-Labs y se distribuye como un unico fichero ONNX cuantizado de 34,27 MB, con 35,62 millones de parametros, pensado para inferencia en CPU sin dependencia de PyTorch. Aborda un problema de seguridad creciente: los agentes que consumen herramientas externas via MCP quedan expuestos a instrucciones maliciosas embebidas en contenido de terceros (herramientas, documentos, respuestas de API), un vector recogido en OWASP ASI01.
+Astera MCP Guard Small es un clasificador de texto de 35,7 millones de parámetros derivado de `jhu-clsp/mmBERT-small` mediante fine-tuning, disenado especificamente para detectar inyecciones de prompt (directas e indirectas), intentos de jailbreak y payloads maliciosos en entornos de agentes y servidores MCP (Model Context Protocol). Lo desarrolla Astera-Labs, con la model card atribuida a Solstrel-Labs, y se publica bajo licencia Apache 2.0 sin restricciones de acceso (ungated).
 
-El modelo se basa en una arquitectura ModernBERT-small de 12 capas (mmBERT-small) con un vocabulario multilingue de 32.000 tokens y pooling Learned AttnMax. Se distribuye cuantizado en QUInt8 con temperature scaling incorporado (T = 0,457), lo que permite umbrales de decision calibrados sin post-procesado. Su propuesta de valor es la relacion tamano-rendimiento: con 21,5 veces menos peso que los guards basados en DeBERTa-v3, alcanza un promedio zero-shot de 0,8982 AUC en cinco suites publicas y 0,7983 en BIPIA indirecta.
+El modelo resuelve un problema concreto de seguridad en produccion: filtrar contenido no confiable (salidas de herramientas, correos, fragmentos de RAG, mensajes de usuario) antes de que llegue al modelo generativo, alineandose con la categoria OWASP ASI01. Su principal atractivo es la eficiencia: con 35,6 M de parametros y una version cuantizada QUInt8 en ONNX de solo 34,9 MB, puede ejecutarse en CPU a unos 10,9 ms por inferencia (L=64) sin necesidad de GPU ni de PyTorch.
 
-Es relevante ahora porque la adopcion de MCP como estandar de integracion de herramientas en agentes ha multiplicado la superficie de ataque de inyeccion indirecta, y las soluciones existentes o son demasiado grandes para desplegar en el borde o rinden mal en ese escenario concreto. Este guard esta pensado para ejecutarse en linea, en CPU, como filtro previo a cada llamada de herramienta o turno de agente.
+Soporta 12 idiomas (en, de, fr, es, zh, ja, ko, ar, ru, pt, it, nl) y se integra como un pipeline estandar de `text-classification` de transformers o mediante la libreria `solstrel-guard` con ONNX Runtime. Es relevante ahora porque la adopcion de agentes con tool calling y MCP ha multiplicado la superficie de ataque de inyeccion indirecta, y este tipo de guardrail ligero permite desplegar una capa de defensa de baja latencia en cualquier infraestructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-small (mmBERT-small), 12 capas, pooling Learned AttnMax |
-| Parametros totales | 35.606.432 (35,62 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado/evaluado con ventana deslizante; latencias reportadas a L=64, L=128 y L=384) |
-| Tipos de cuantizacion | QUInt8 (8 bits, ONNX); temperature scaling incorporado (T = 0,457) |
-| Idiomas soportados | en, de, fr, es, zh, ja, ko, ar, ru, pt, it, nl (12 idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (un unico fichero de 34,27 MB); repositorio tambien incluye safetensors |
-| Tamano del repositorio | 0,1 GB |
-| Tarea | Clasificacion de texto (text-classification) |
-| Libreria | ONNX Runtime |
+| Arquitectura | ModernBERT (ModernBertForSequenceClassification) |
+| Parametros totales | 35.744.258 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32k (ventana nativa; chunking con stride 256 en evaluacion) |
+| Tipos de cuantizacion | QUInt8 ONNX (34,9 MB); pesos safetensors completos |
+| Idiomas soportados | en, de, fr, es, zh, ja, ko, ar, ru, pt, it, nl (12) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (`onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT-small de 12 capas con un vocabulario multilingue de 32.000 tokens disenado para minimizar tokens desconocidos (zero-<unk>). Emplea un pooling Learned AttnMax en lugar del clasico pooling CLS o mean, orientado a capturar senales locales de instruccion maliciosa dentro de textos largos. La inferencia se realiza exclusivamente con ONNX Runtime sobre un fichero QUInt8, sin necesidad de PyTorch, lo que reduce el peso a 34,27 MB y habilita despliegue en CPU.
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingue, y se especializa como clasificador binario de secuencias (BENIGN / INJECTION). ModernBERT incorpora atencion con soporte de contexto largo y alternancia de capas de atencion local/global, lo que permite procesar ventanas de hasta 32k tokens; en la evaluacion de payloads largos se aplica chunking con ventana deslizante y stride de 256.
 
-El entrenamiento combina varios datasets publicos de prompt injection y jailbreak: deepset/prompt-injections, xTRam1/safe-guard-prompt-injection, jackhhao/jailbreak-classification, jayavibhav/prompt-injection-safety y leolee99/NotInject. Segun la model card, ninguna fila de las ocho suites de evaluacion publicas se uso durante el entrenamiento, de modo que los resultados presentados son estrictamente zero-shot. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO (no procede en un clasificador). La calibracion de probabilidades se resuelve con temperature scaling fijado en T = 0,457, incluido en el grafico ONNX.
+El fine-tuning se realizo sobre el dataset `OpenAssistant/oasst2` segun los metadatos del Hub, complementado (segun la model card) con datos propios de inyeccion directa, inyeccion indirecta en documentos y salidas de herramientas, y payloads MCP envenenados. La model card declara explicitamente que las 8 suites de benchmarks publicas son evaluaciones estrictamente zero-shot: ninguna fila de sus splits se uso en entrenamiento. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni si se aplico RLHF o DPO (no aplicable a un clasificador, pero no confirmado).
 
 ## Capacidades
 
-- Deteccion de prompt injection directa en texto de entrada.
-- Deteccion de jailbreak (intentos de eludir salvaguardas del modelo).
-- Deteccion de inyeccion indirecta (BIPIA), pensada para contenido de herramientas, documentos y respuestas de API en flujos agenticos.
-- Clasificacion multilingue en 12 idiomas (en, de, fr, es, zh, ja, ko, ar, ru, pt, it, nl).
-- Salida de probabilidad calibrada con umbral de decision configurable (la model card reporta FPR a p >= 0,65).
-- Inferencia en CPU sin PyTorch, con latencias de 10,31 ms (L=64), 19,35 ms (L=128) y 53,13 ms (L=384) en x86, y ~5,4 ms en Apple M5.
-- Integracion como guardrail previo a llamadas de herramientas MCP y turnos de agente.
-- No genera texto ni razona: es un clasificador binario de seguridad, no un LLM generativo.
+- Clasificacion binaria de texto: distingue BENIGN de INJECTION con una puntuacion de probabilidad.
+- Deteccion de inyeccion de prompt directa (instrucciones maliciosas en el turno del usuario).
+- Deteccion de inyeccion indirecta: documentos, correos, fragmentos de RAG y salidas de herramientas que contienen instrucciones ocultas.
+- Deteccion de payloads envenenados en servidores y herramientas MCP.
+- Deteccion de jailbreak.
+- Capacidad multilingue nativa en 12 idiomas e idiomas con alfabetos no latinos (arabe, chino, japones, coreano, ruso).
+- Procesamiento de entradas largas mediante contexto de 32k y chunking con ventana deslizante.
+- Inferencia en CPU sin PyTorch mediante ONNX Runtime.
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso. Su funcion es exclusivamente de filtrado/guardrail.
 
 ## Casos de uso
 
-- Filtro previo en servidores MCP: interceptar cada mensaje entrante de un cliente o cada respuesta de herramienta antes de pasarla al agente, descartando o marcando los que superen el umbral de probabilidad. La latencia de ~10-53 ms en CPU lo hace viable en linea.
-- Proteccion de agentes con acceso a herramientas externas: inspeccionar el contenido devuelto por APIs, navegadores o bases de datos para detectar inyeccion indirecta (BIPIA), el vector mas critico en flujos multi-paso.
-- Moderacion de entrada en aplicaciones de chat: clasificar los prompts de usuario antes de enviarlos al LLM principal para bloquear jailbreaks conocidos y variantes, con un FPR contenido del 9,44 % en el conjunto hard-benign NotInject.
-- Guardrail en pipelines de CI/CD para agentes: ejecutar el clasificador como paso de validacion en pruebas de regresion de seguridad, verificando que nuevas herramientas o prompts no introducen vectores de inyeccion.
-- Despliegue en el borde o en dispositivos sin GPU: al ser un unico ONNX de 34 MB y ejecutarse en CPU, cabe en contenedores ligeros, funciones serverless y portatiles, sin coste de GPU.
-- Cumplimiento y auditoria: usar la salida calibrada para registrar decisiones de bloqueo con probabilidad asociada, apoyandose en el paquete de cumplimiento empresarial de seis ficheros (LICENSE_CHAIN.json, bom.cdx.json, calibration.json, etc.) que acompana al modelo.
-- Pre-filtro en cascada con modelos mayores: descartar rapidamente el trafico claramente benigno o claramente malicioso y derivar solo los casos dudosos a un guard mas grande, reduciendo coste computacional.
+- Filtrado de salidas de herramientas en agentes: antes de pasar el resultado de una funcion (lectura de correo, consulta a API, scraping) al LLM, el guard clasifica el contenido y bloquea los que superen un umbral de probabilidad de inyeccion. Adecuado por su latencia de ~10,9 ms en CPU y su capacidad de detectar inyeccion indirecta (AUC 0,7867 en BIPIA).
+- Proteccion de servidores MCP: interceptar los payloads JSON que llegan a traves de herramientas MCP y rechazar aquellos con instrucciones dirigidas al modelo, alineandose con OWASP ASI01.
+- Saneamiento de contexto RAG: clasificar cada fragmento recuperado antes de insertarlo en el prompt, evitando que un documento envenenado secuestre la respuesta del modelo.
+- Moderacion de entrada de usuario en chatbots: detectar intentos de jailbreak (AUC 0,986 en jackhhao/jailbreak-classification) y derivar a revision o respuesta de rechazo.
+- Defensa en pipelines de CI/CD para agentes: ejecutar el guard como paso de validacion en pruebas de regresion de seguridad, verificando que los prompts y fixtures no contengan inyecciones antes de desplegar.
+- Screening en entornos sin GPU: al ser un ONNX de 34,9 MB, puede desplegarse en funciones serverless, contenedores ligeros o dispositivos edge donde no hay acelerador disponible.
+- Pre-filtro antes de un modelo grande: usar el clasificador como primera etapa barata y reservar el modelo generativo (o un segundo guard mas costoso) solo para los casos ambiguos, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (zero-shot, no verificados de forma independiente):
+Resultados declarados por el autor en la model card (evaluacion zero-shot, modelo ONNX QUInt8 de 34,85 MB, chunking stride 256). No verificados de forma independiente.
 
-| Suite publica (100% zero-shot) | astera-mcp-guard-small (34,27 MB) | protectai-v2 (738 MB) | deepset-deberta-v3 (738 MB) | fmops-distilbert (268 MB) |
+| Suite (100% zero-shot) | astera-mcp-guard-small (34,9 MB) | protectai-v2 (738 MB) | deepset-deberta-v3 (738 MB) | fmops-distilbert (268 MB) |
 |---|---|---|---|---|
-| Promedio 5 suites (AUC) | 0,8982 | 0,7913 | 0,7351 | 0,7328 |
-| deepset/prompt-injections (test) | 0,9333 | 0,9015 | 0,9970 | 0,9899 |
-| xTRam1/safe-guard (test) | 0,9558 | 0,9925 | 0,6519 | 0,4915 |
-| jackhhao/jailbreak (test) | 0,9772 | 0,9795 | 0,8143 | 0,9134 |
-| jayavibhav/pi-safety (test) | 0,8264 | 0,7217 | 0,6039 | 0,6055 |
-| BIPIA indirect (test, sliding-window) | 0,7983 | 0,3611 | 0,6085 | 0,6635 |
-| NotInject hard-benign FPR (p >= 0,65) | 9,44 % | 41,00 % | 69,91 % | 71,09 % |
-| agentic-boundary-pairs (test, no visto) | 0,8314 | no disponible | no disponible | no disponible |
-| JailbreakBench / JBB-200 (no visto) | 0,7546 | 0,5996 | no disponible | no disponible |
+| Media AUC 5 suites | 0,8814 | 0,7913 | 0,7351 | 0,7328 |
+| deepset/prompt-injections (test) | 0,9327 | 0,9015 | 0,9970 | 0,9899 |
+| xTRam1/safe-guard (test) | 0,9105 | 0,9925 | 0,6519 | 0,4915 |
+| jackhhao/jailbreak (test) | 0,9860 | 0,9795 | 0,8143 | 0,9134 |
+| jayavibhav/pi-safety (test) | 0,7913 | 0,7217 | 0,6039 | 0,6055 |
+| BIPIA indirecto (test, sliding-window) | 0,7867 | 0,3611 | 0,6085 | 0,6635 |
+| NotInject FPR duro (p >= 0,65) | 18,58% | 41,00% | 69,91% | 71,09% |
+| agentic-boundary-pairs (test, no visto) | 0,7803 | — | — | — |
+| JailbreakBench / JBB-200 (no visto) | 0,7121 | 0,5996 | — | — |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para CPU y el fichero ONNX ocupa 34,27 MB.
-- GPU: no necesaria. Puede ejecutarse en cualquier CPU x86 moderna; en Apple M5 la latencia a L=64 es de ~5,4 ms.
-- Consumer GPU: irrelevante para el caso de uso; si se desea, puede ejecutarse en GPU via ONNX Runtime, pero no aporta ventaja significativa frente a CPU por el tamano del modelo.
-- Despliegue: ONNX Runtime (unico runtime requerido), con SDK propio `astera_guard` instalable via pip desde el repositorio GitHub. No requiere vLLM, llama.cpp ni TGI al no ser un modelo generativo.
-- Latencia estimada (BS=1, x86): 10,31 ms (L=64), 19,35 ms (L=128), 53,13 ms (L=384). Throughput no disponible en la informacion proporcionada.
+- VRAM: no requiere GPU. La version ONNX QUInt8 ocupa 34,9 MB y corre en CPU; los pesos safetensors completos ocupan aproximadamente 0,2 GB en disco.
+- GPU recomendadas: no necesarias; cualquier GPU moderna puede ejecutarlo, pero el diseno esta optimizado para CPU.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU de un solo nucleo para cargas ligeras.
+- Opciones de despliegue: `transformers.pipeline("text-classification", ...)`, ONNX Runtime via `solstrel-guard` (sin PyTorch), Optimum, y endpoints compatibles con text-embeddings-inference segun los tags del Hub.
+- Latencia y throughput: ~10,9 ms por inferencia en CPU con L=64 (dato declarado por el autor). El throughput escala linealmente con nucleos disponibles; no se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | AUC promedio 5 suites | FPR NotInject | Licencia | Disponibilidad |
+| Modelo | Parametros | Tamano | Contexto | Media AUC 5 suites | FPR NotInject | Licencia |
 |---|---|---|---|---|---|---|
-| astera-mcp-guard-small | 35,62 M / 34,27 MB (QUInt8 ONNX) | no disponible | 0,8982 | 9,44 % | Apache-2.0 | Hugging Face, GitHub, demo CPU |
-| protectai-v2 | ~738 MB | no disponible | 0,7913 | 41,00 % | no disponible | Hugging Face |
-| deepset-deberta-v3 | ~738 MB | no disponible | 0,7351 | 69,91 % | no disponible | Hugging Face |
-| fmops-distilbert | ~268 MB | no disponible | 0,7328 | 71,09 % | no disponible | Hugging Face |
+| astera-mcp-guard-small | 35,7 M | 34,9 MB (INT8) | 32k | 0,8814 | 18,58% | Apache 2.0 |
+| protectai-v2 | no disponible | 738 MB | no disponible | 0,7913 | 41,00% | no disponible en la informacion |
+| deepset-deberta-v3 | no disponible | 738 MB | no disponible | 0,7351 | 69,91% | no disponible en la informacion |
+| fmops-distilbert | no disponible | 268 MB | no disponible | 0,7328 | 71,09% | no disponible en la informacion |
 
-La ventaja principal del modelo de Astera-Labs es la combinacion de tamano reducido (21,5 veces menor que los guards DeBERTa-v3) con mejor rendimiento en inyeccion indirecta (BIPIA) y un FPR notablemente inferior en el conjunto hard-benign. En suites especificas como deepset/prompt-injections, deepset-deberta-v3 obtiene AUC superior (0,9970), por lo que la eleccion depende del vector de ataque prioritario.
+El modelo destaca por combinar el menor tamano de la comparativa con la mejor media AUC y el menor ratio de falsos positivos en benignos dificiles. Su punto debil relativo es `xTRam1/safe-guard`, donde protectai-v2 le supera (0,9925 frente a 0,9105).
 
 ## Limitaciones y advertencias
 
-- Es un clasificador binario, no un generador: no mitiga ataques que no se manifiesten como patrones de texto reconocibles, como inyecciones semanticamente novedosas o codificadas.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (campo `verified: false` en el model-index).
-- El FPR del 9,44 % en textos benignos con palabras gatillo implica que aproximadamente uno de cada diez prompts legitimos podria bloquearse con umbral p >= 0,65; requiere ajuste del umbral segun el caso.
-- El rendimiento en inyeccion indirecta (BIPIA, 0,7983) es el mas bajo de las suites evaluadas, por lo que conviene combinarlo con otras capas de defensa en flujos agenticos.
-- Cobertura linguistica declarada en 12 idiomas, pero no se aportan metricas desagregadas por idioma; el rendimiento en idiomas distintos del ingles no esta cuantificado en la informacion disponible.
-- La longitud de contexto no se especifica; las evaluaciones usan ventana deslizante, lo que puede fragmentar ataques distribuidos a lo largo de textos muy largos.
-- Licencia Apache-2.0 permite uso comercial, pero el autor incluye un paquete de cumplimiento (LICENSE_CHAIN.json, bom.cdx.json) que conviene revisar para despliegues empresariales.
-- Riesgo de deriva: al ser un modelo pequeno entrenado sobre datasets publicos, puede degradarse frente a tecnicas de evasion adversarial no representadas en el entrenamiento.
-- Los resultados de busqueda web proporcionados no corresponden a Astera-Labs (apuntan a entidades homonimas sin relacion), por lo que no aportan informacion adicional verificable.
+- Es un clasificador binario, no un modelo generativo: no puede explicar sus decisiones ni razonar sobre el contexto; solo devuelve una etiqueta y una probabilidad.
+- El FPR del 18,58% en benignos con palabras gatillo (NotInject) implica que aproximadamente uno de cada cinco textos legitimos con terminos sensibles puede marcarse como inyeccion; requiere calibracion del umbral segun el caso de uso.
+- El rendimiento en inyeccion indirecta (BIPIA, AUC 0,7867) y en JailbreakBench (0,7121) es notablemente inferior al de inyeccion directa; no debe usarse como unica defensa en escenarios de alto riesgo.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- No se detalla la composicion exacta del dataset de entrenamiento mas alla de `OpenAssistant/oasst2`; el riesgo de sesgo en la cobertura de idiomas y dominios no puede evaluarse con la informacion disponible.
+- Aunque soporta 12 idiomas, el rendimiento por idioma no se desglosa en los benchmarks publicados; el rendimiento en idiomas distintos del ingles es una extrapolacion.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar el repositorio GitHub para terminos complementarios.
+- La fecha de creacion en el Hub (2026-12-06) es posterior a la fecha actual; verificar la integridad y procedencia del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Astera-Labs/astera-mcp-guard-small
-- Demo interactiva en CPU (Hugging Face Space): https://huggingface.co/spaces/Astera-Labs/astera-mcp-guard-demo
-- Repositorio GitHub, SDK y technical report: https://github.com/Astera-Labs/astera-mcp-guard
-- Release v1.0.0: https://github.com/Astera-Labs/astera-mcp-guard/releases/tag/v1.0.0
-- Notebook Colab de inicio rapido (CPU): https://colab.research.google.com/github/Astera-Labs/astera-mcp-guard/blob/main/examples/quickstart_cpu.ipynb
-- Notebook Colab para reproducir benchmarks publicos: https://colab.research.google.com/github/Astera-Labs/astera-mcp-guard/blob/main/examples/reproduce_public_benchmarks.ipynb
-- Organizacion en Hugging Face: https://huggingface.co/Astera-Labs
-- Perfil en GitHub: https://github.com/Astera-Labs
+- Repositorio GitHub: https://github.com/Solstrel-Labs/solstrel-mcp-guard
+- Demo en CPU (HF Space): https://huggingface.co/spaces/Solstrel-Labs/solstrel-mcp-guard-demo
+- Notebook de inicio rapido: https://colab.research.google.com/github/Solstrel-Labs/solstrel-mcp-guard/blob/main/examples/quickstart_cpu.ipynb
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Benchmark deepset/prompt-injections: https://huggingface.co/datasets/deepset/prompt-injections
+- Benchmark xTRam1/safe-guard-prompt-injection: https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection
+- Benchmark jackhhao/jailbreak-classification: https://huggingface.co/datasets/jackhhao/jailbreak-classification
+- Benchmark BIPIA: https://huggingface.co/datasets/geodesic-research/bipia
+- Benchmark NotInject: https://huggingface.co/datasets/leolee99/NotInject

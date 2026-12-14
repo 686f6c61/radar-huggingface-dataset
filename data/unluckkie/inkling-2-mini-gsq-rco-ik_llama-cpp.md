@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Inkling-2-Mini-GSQ-RCO-ik_llama.cpp es un artefacto de pesos publicado en Hugging Face por el usuario Unluckkie bajo licencia Apache 2.0. Por el identificador se deduce que se trata de una variante cuantizada de un modelo denominado Inkling-2-Mini, preparada para su uso con la bifurcación ik_llama.cpp, una implementación optimizada de llama.cpp orientada a cuantizaciones de baja precisión y a la aceleración de la inferencia en CPU. El sufijo GSQ-RCO apunta a un esquema de cuantización concreto dentro de ese ecosistema, aunque no se detalla en la información disponible.
+Inkling-2-Mini-GSQ-RCO-ik_llama.cpp es una familia de cuantizaciones experimentales del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario Unluckkie en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una reempaquetación de los pesos del modelo original en formatos de cuantización propios de ik_llama.cpp, una bifurcación de llama.cpp mantenida por ikawrakow. La propuesta técnica consiste en reconstruir el esquema GSQ-RCO de ISTA-DASLab sobre los tipos i-quant de ik_llama.cpp, incorporando cuantización trellis (sufijos `_KT`) y repacking de filas con cuantización ponderada por importancia (`_KS`, `_KL`, `Q8_0_R8`).
 
-La model card publicada es prácticamente vacía: solo declara la licencia Apache 2.0 y no incluye descripción, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio no registra descargas ni interacciones, y no se ha publicado información sobre el modelo base original, su tamaño, su ventana de contexto o sus capacidades. Todo ello limita la evaluación a lo que puede inferirse del nombre del artefacto.
+El modelo base cuenta con aproximadamente 26.070 millones de parámetros según los metadatos del Hub, lo que lo sitúa en la franja de modelos densos de tamaño medio-grande. El repositorio ocupa 42,4 GB y ofrece cuatro variantes cuantizadas que van de los 9,9 GB a los 11 GB, lo que permite desplegar el modelo en hardware de consumo con suficiente memoria. La licencia declarada es Apache 2.0, heredada del modelo base.
 
-Por tanto, esta ficha describe un contenedor de pesos cuantizados más que un modelo con documentación propia. Es relevante únicamente para quienes ya conozcan el modelo Inkling-2-Mini original y quieran ejecutarlo con ik_llama.cpp; para cualquier otro uso, la ausencia de documentación impide validar su comportamiento en producción.
+La relevancia de esta publicación es doble: por un lado, demuestra hasta dónde se puede comprimir un modelo de 26B manteniendo una Inferencia funcional; por otro, sirve como banco de pruebas para técnicas de cuantización agresiva (2 y 3 bits) aplicadas con herramientas específicas. El autor advierte explícitamente de que no hay garantías de calidad y de que no se realizaron pruebas previas sobre el modelo base antes de cuantizarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, segun el ecosistema llama.cpp; sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO segun el identificador del repositorio; parametros exactos no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | pesos compatibles con ik_llama.cpp; formato exacto no disponible |
+| Tipos de cuantizacion | IQ3_KS, IQ3_KT, mezcla 2-bit XL (Q2_K_XL), IQ2_KL; mapeo interno con trellis (`_KT`), repacking (`_KS`, `_KL`) y `Q8_0_R8` |
+| Idiomas soportados | en (ingles) segun la model card; el Hub no declara idiomas |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (variantes i-quant de ik_llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base Inkling-2-Mini. El identificador del repositorio sugiere que los pesos están empaquetados para ik_llama.cpp, una bifurcación de llama.cpp que incorpora kernels optimizados para cuantizaciones de baja precisión y para la ejecución en CPU. El sufijo GSQ-RCO indica una variante de cuantización propia de ese entorno, pero no se especifican el número de bits, el tamaño de grupo ni el método de calibración empleados.
+No se dispone de informacion sobre la arquitectura interna del modelo base thinkingmachines/Inkling-2-Mini en la documentacion proporcionada: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. El unico dato estructural disponible es el recuento de parametros (26.070.385.152) y la etiqueta `conversational` del Hub, que sugiere un ajuste orientado a dialogo.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, el uso de RLHF o DPO, ni sobre innovaciones técnicas del modelo original. Cualquier afirmación al respecto sería especulativa y no debe tomarse como referencia.
+La innovacion tecnica de esta publicacion reside en la capa de cuantizacion, no en el entrenamiento. El autor parte del esquema GSQ-RCO de ISTA-DASLab y remapea cada tensor a un tipo i-quant de ik_llama.cpp: BF16 y F32 se conservan, Q8_0 pasa a Q8_0_R8, Q6_K a IQ6_K, Q5_K a IQ5_K, Q4_K a IQ4_K, y los niveles bajos se redistribuyen entre IQ4_KT, IQ4_KS, IQ3_KS, IQ3_KT, IQ2_KL, IQ2_K, IQ2_KT e IQ2_KS. La cuantizacion trellis (`_KT`) aplica un modelado de codebook mas preciso en bits bajos, mientras que el repacking de filas y la ponderacion por importancia (`_KS`, `_KL`, `Q8_0_R8`) buscan un layout de memoria mas compacto y proteger los pesos sensibles. El resultado son cuatro ficheros GGUF de entre 9,9 y 11 GB que solo son compatibles con builds de ikawrakow/ik_llama.cpp.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Se desconoce si soporta generación de texto, razonamiento, código o matemáticas.
-- No hay información sobre tool calling ni function calling.
-- No hay información sobre uso en agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se confirma la existencia de modos especiales (thinking, visión o audio).
+- Generacion de texto conversacional: el tag `conversational` del Hub y el ajuste del modelo base apuntan a un uso principal en dialogos multi-turno.
+- Razonamiento y generacion de codigo: no confirmado en la informacion disponible; depende de las capacidades heredadas del modelo base, que no se documentan.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: la model card declara unicamente `en` (ingles); no se documentan otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Inferencia local en hardware de consumo: gracias a las variantes de 2 y 3 bits (9,9-11 GB), el modelo puede ejecutarse en GPUs con 12-16 GB de VRAM o en configuraciones CPU+GPU con ik_llama.cpp.
 
 ## Casos de uso
 
-- Inferencia en CPU con ik_llama.cpp: el artefacto está pensado para ejecutarse con esa bifurcación, que prioriza el rendimiento en CPU mediante cuantizaciones agresivas; sería el escenario natural si se dispone del modelo base y se busca minimizar el uso de memoria.
-- Despliegue en entornos con recursos limitados: la cuantización GSQ-RCO sugiere un tamaño reducido de pesos, adecuado para máquinas sin GPU dedicada, siempre que se valide la calidad frente al modelo original.
-- Pruebas de compatibilidad de herramientas: útil para verificar que una versión concreta de ik_llama.cpp carga y ejecuta correctamente este formato de cuantización.
-- Reproducción de experimentos de cuantización: investigadores que comparen esquemas de cuantización pueden usar este repositorio como referencia del formato GSQ-RCO.
-- Evaluación comparativa frente al modelo sin cuantizar: permite medir la degradación de calidad introducida por la cuantización en tareas concretas.
-- Integración en pipelines locales de generación de texto: solo si se valida previamente el comportamiento del modelo base, dado que no hay documentación de capacidades.
+- Despliegue local de un modelo de ~26B en una unica GPU de consumo: con la variante IQ3_S (11 GB) o IQ2_S (9,9 GB) se puede servir el modelo en una RTX 4090 (24 GB) o incluso en una RTX 4080 (16 GB) usando ik_llama.cpp, algo inviable con los pesos en BF16.
+- Experimentacion con tecnicas de cuantizacion: el repositorio sirve como banco de pruebas para comparar trellis (`_KT`), repacking (`_KS`, `_KL`) y mezclas 2-bit XL sobre un mismo modelo base, midiendo la degradacion de calidad con prompts propios.
+- Prototipado de asistentes conversacionales en ingles: el ajuste conversacional del modelo base y la licencia Apache 2.0 permiten integrar el modelo en demos y productos internos sin restricciones de uso comercial.
+- Evaluacion de pipelines de inferencia con ik_llama.cpp: util para equipos que quieran validar el rendimiento de esta bifurcacion frente a llama.cpp estandar en tareas de generacion de texto.
+- Investigacion sobre cuantizacion de pesos sensibles: el mapeo `Q8_0_R8` y los tipos `_KS`/`_KL` permiten estudiar como afecta la proteccion de capas criticas a la perplejidad y a la coherencia en modelos de 26B.
+- Entornos con memoria muy limitada: la variante IQ2_S (9,9 GB) posibilita ejecutar el modelo en estaciones de trabajo con 12 GB de VRAM o en configuraciones offload parcial a CPU, a costa de una calidad inferior y sin garantias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no realizo pruebas de calidad sobre el modelo base antes de cuantizarlo y que "los benchmarks reales son tus propios prompts".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamaño del modelo base y del esquema GSQ-RCO, que no se detallan.
-- GPU recomendadas: no disponible; el artefacto está orientado a ik_llama.cpp, con soporte principal de CPU.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: ik_llama.cpp según el identificador; no se confirma compatibilidad con vLLM, TGI, Ollama ni llama.cpp estándar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 10 y 12 GB para las variantes de 2-3 bits (IQ2_S 9,9 GB, Q2_K_XL 10 GB, IQ3_S e IQ3_XXS 11 GB), mas overhead de contexto y cache KV.
+- GPU recomendadas: RTX 4090 (24 GB) para las variantes de 3 bits con contexto amplio; RTX 4080 / 4070 Ti Super (16 GB) para las variantes de 2-3 bits con contexto moderado; A100 o H100 no son necesarias para estos tamanos, pero permitirian mayor contexto y throughput.
+- Cabe en GPU de consumo: si, en GPUs con 12 GB o mas de VRAM para las variantes de 2 bits, y con 16 GB o mas para las de 3 bits con margen.
+- Opciones de despliegue: exclusivamente ik_llama.cpp (build de ikawrakow/ik_llama.cpp). No es compatible con llama.cpp estandar, Ollama ni LM Studio, segun advierte el autor.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-GSQ-RCO-ik_llama.cpp | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Modelo base Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Compatibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-GSQ-RCO-ik (esta ficha) | ~26,07B | no disponible | GGUF i-quant (2-3 bits) | Apache 2.0 | Solo ik_llama.cpp |
+| thinkingmachines/Inkling-2-Mini (base) | ~26,07B | no disponible | BF16 y otras | Apache 2.0 | Ecosistema estandar |
+| Cuantizaciones GGUF de llama.cpp para modelos ~27B | ~27B | variable | Q4_K_M, Q5_K_M, etc. | segun modelo | llama.cpp, Ollama, LM Studio |
 
-No se dispone de información suficiente para establecer una comparativa con alternativas concretas.
+No se dispone de datos de rendimiento para comparar numericamente con alternativas de la misma categoria. La comparativa se limita a parametros, licencia y compatibilidad.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el modelo: se desconoce su arquitectura, tamaño, contexto y capacidades.
-- No hay información sobre sesgos conocidos ni sobre el corpus de entrenamiento.
-- El riesgo de alucinación no puede evaluarse sin benchmarks ni documentación.
-- No se especifican limitaciones de idioma ni de longitud de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero se desconoce si el modelo base impone restricciones adicionales que pudieran prevalecer.
-- El repositorio no registra descargas ni validación por parte de la comunidad, lo que reduce la fiabilidad del artefacto.
-- La cuantización GSQ-RCO puede degradar la calidad respecto al modelo original; no se han publicado métricas que lo cuantifiquen.
-- La compatibilidad se limita, en principio, a ik_llama.cpp; otros runners pueden no cargar estos pesos.
+- Calidad no garantizada: el autor declara explicitamente que no hay garantias de calidad y que no probo el modelo base antes de cuantizarlo; la ficha debe tratarse como un experimento.
+- Compatibilidad restringida: los tipos i-quant (`IQ3_KS`, `IQ3_KT`, `IQ2_KL`, `Q8_0_R8`, etc.) no funcionan en llama.cpp estandar, Ollama ni LM Studio; solo con builds de ikawrakow/ik_llama.cpp.
+- Cuantizacion agresiva: las variantes de 2 bits (IQ2_S, Q2_K_XL) y 3 bits bajos (IQ3_XXS) pueden producir degradacion notable en coherencia, razonamiento y fidelidad factual.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad para este modelo ni para su base.
+- Idioma: solo se declara ingles; el uso en castellano u otros idiomas no esta validado.
+- Sesgos: no se documentan sesgos conocidos del modelo base ni del proceso de cuantizacion.
+- Contexto: no se especifica la longitud de contexto soportada, lo que impide garantizar dialogos largos o tareas de documento extenso.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de idoneidad; conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini antes de produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Unluckkie/Inkling-2-Mini-GSQ-RCO-ik_llama.cpp
-- ik_llama.cpp (repositorio del motor de inferencia): no disponible en la información proporcionada
-- Model card del modelo base Inkling-2-Mini: no disponible en la información proporcionada
-- Paper o blog del modelo: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/Unluckkie/Inkling-2-Mini-GSQ-RCO-ik_llama.cpp
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- ik_llama.cpp (repositorio de ikawrakow): https://github.com/ikawrakow/ik_llama.cpp
+- ISTA-DASLab (origen del esquema GSQ-RCO): https://huggingface.co/ISTA-DASLab

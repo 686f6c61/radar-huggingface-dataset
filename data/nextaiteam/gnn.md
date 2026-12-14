@@ -2,48 +2,52 @@
 
 ## Resumen
 
-NextAITeam/GNN es un repositorio publicado en Hugging Face por el equipo NextAITeam bajo licencia MIT. El nombre sugiere un modelo basado en redes neuronales de grafos (Graph Neural Networks), aunque la model card publicada no contiene ninguna descripcion tecnica, documentacion de arquitectura ni instrucciones de uso mas alla de la linea de licencia. El repositorio no incluye pipeline declarado, no especifica idiomas soportados y no registra descargas ni interacciones en el momento de la consulta.
+NextAITeam/GNN es un modelo publicado en Hugging Face por el equipo NextAITeam bajo licencia MIT. La informacion disponible es extremadamente limitada: la model card unicamente declara la licencia y el idioma ingles, sin especificar arquitectura, tamano, contexto ni datos de entrenamiento. El nombre "GNN" sugiere una posible relacion con redes neuronales de grafos (graph neural networks), aunque no hay confirmacion en la documentacion proporcionada.
 
-La ficha se ha elaborado a partir de los metadatos disponibles en Hugging Face (fecha de creacion y actualizacion el 9 de noviembre de 2026, licencia MIT, region US) y de la unica linea de contenido de la model card. No hay informacion publica sobre parametros, contexto, datos de entrenamiento, formato de pesos ni resultados de evaluacion.
+El repositorio tiene un tamano de 0.0 GB, cero descargas y un unico "like", lo que indica que se trata de una publicacion reciente (creada el 9 de noviembre de 2026 y actualizada el 20 de noviembre de 2026) sin adopcion ni validacion por parte de la comunidad. No se dispone de pipeline declarado en Hugging Face, por lo que no es posible confirmar si esta pensado para generacion de texto, clasificacion, embeddings u otra tarea.
 
-Dado que no se dispone de especificaciones tecnicas verificables, esta ficha documenta de forma explicita los datos ausentes y advierte de que cualquier uso en produccion requeriria contactar con el autor o inspeccionar directamente los ficheros del repositorio.
+Dada la ausencia de especificaciones tecnicas, esta ficha documenta exclusivamente lo que consta en la informacion disponible y marca explicitamente como "no disponible" cualquier dato que no haya sido publicado por el autor. Cualquier evaluacion de idoneidad para produccion requeriria consultar el repositorio directamente o contactar con el equipo desarrollador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere red neuronal de grafos, sin confirmar) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | en (segun model card) |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El identificador "GNN" apunta a una red neuronal de grafos, una familia de arquitecturas orientada a datos relacionales (nodos y aristas) y no a generacion de texto secuencial, pero no hay documentacion que lo confirme ni que detalle el tipo concreto (GCN, GAT, GraphSAGE, message passing, etc.).
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, una red neuronal de grafos, un modelo hibrido o cualquier otra topologia. El nombre "GNN" podria apuntar a graph neural networks, pero no existe confirmacion explicita en la documentacion facilitada.
 
-Tampoco hay datos sobre el volumen de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. La model card no incluye secciones de uso, limitaciones ni citas a papers.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, procedencia), sobre si se aplicaron tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, mezcla de expertos, etc.). Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No hay evidencia publicada de generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declaran modos especiales (thinking mode, vision, audio).
+- No se han documentado capacidades especificas en la model card.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte para agentes o razonamiento multi-paso.
+- El unico idioma declarado es el ingles.
+- No se confirma si el modelo genera texto, embeddings o predicciones sobre grafos.
+- No se ha publicado informacion sobre modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Evaluacion de modelos de grafos: si el repositorio contiene efectivamente una GNN, podria emplearse en tareas de clasificacion de nodos o prediccion de enlaces, previa inspeccion de los ficheros y de la firma de la API. La idoneidad no puede confirmarse sin documentacion.
-- Investigacion academica sobre representacion de grafos: utilizable como punto de partida para reproducir o comparar experimentos, siempre que el autor haya incluido pesos entrenados y scripts de evaluacion, extremo no verificado.
-- Analisis de redes sociales o de interacciones: una GNN puede modelar relaciones entre entidades, pero se desconoce si este repositorio implementa esa funcionalidad.
-- Sistemas de recomendacion basados en grafos bipartitos usuario-item: caso de uso tipico de GNN, sin confirmacion de que el modelo lo soporte.
-- Deteccion de fraude en grafos de transacciones: aplicacion habitual de message passing, pendiente de validacion contra los artefactos reales del repositorio.
-- Prototipado interno: al estar bajo licencia MIT, el codigo o los pesos podrian reutilizarse en entornos comerciales, pero la ausencia de documentacion obliga a una auditoria tecnica previa.
+Dado que no se han publicado especificaciones funcionales, los siguientes casos son hipoteticos y requeririan validacion previa contra el repositorio real:
+
+- Evaluacion experimental en investigacion: el modelo podria emplearse como base para experimentos academicos dado que la licencia MIT permite modificacion y redistribucion sin restricciones comerciales.
+- Prototipado interno: al ser MIT, puede integrarse en pruebas de concepto sin fricciones legales, siempre que se valide su comportamiento real antes de comprometer recursos.
+- Fine-tuning sobre datos propios: la licencia permisiva facilita el ajuste fino, aunque se desconoce si el modelo base es adecuado para tareas de lenguaje, grafos u otras.
+- Estudio comparativo de modelos open source: util como referencia adicional en analisis de ecosistema, con la advertencia de que no hay benchmarks publicados.
+- Docencia y formacion: puede servir como ejemplo de publicacion minima en Hugging Face para ilustrar buenas practicas de model cards.
+- Integracion en pipelines de investigacion sobre GNN: si el nombre refleja la arquitectura, podria encajar en flujos de trabajo con datos relacionales, previa verificacion tecnica.
+
+En todos los casos, la ausencia de documentacion y de descargas hace imprescindible una validacion directa antes de cualquier uso en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible al desconocerse el numero de parametros.
+- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; estas herramientas estan orientadas a modelos de lenguaje y no necesariamente aplican a una GNN.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el numero de parametros.
+- Opciones de despliegue: no disponible (no se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables declarados por el autor ni se dispone de especificaciones de este repositorio que permitan establecer una comparacion fundamentada con alternativas de la misma categoria.
+No es posible establecer una comparativa fiable porque se desconocen parametros, contexto, tarea y rendimiento del modelo. A modo de contexto generico, se indican alternativas open source ampliamente documentadas en la misma licencia permisiva, aunque la comparacion directa no procede:
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| NextAITeam/GNN | no disponible | no disponible | MIT | minima (solo licencia e idioma) |
+| Mistral-7B | 7B | 32k | Apache 2.0 | extensa |
+| Llama 3.1 8B | 8B | 128k | Llama 3.1 | extensa |
+| Qwen2.5 7B | 7B | 128k | Apache 2.0 | extensa |
+
+La comparacion con estos modelos solo es orientativa: no se dispone de datos para afirmar que NextAITeam/GNN sea equiparable en ninguna dimension.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni uso previsto.
-- Riesgo elevado de alucinacion o comportamiento impredecible si el modelo se emplea fuera del proposito para el que fue entrenado, al no estar documentado.
-- Sesgos desconocidos: sin informacion sobre la composicion del dataset no es posible evaluar sesgos.
-- Idiomas y dominio de aplicacion no declarados.
-- La licencia MIT permite uso comercial y modificacion, pero no exime de verificar la procedencia de los datos de entrenamiento.
-- Cero descargas y cero interacciones en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion identicas (9 de noviembre de 2026), lo que sugiere una publicacion sin mantenimiento posterior.
-- Se recomienda inspeccionar directamente los ficheros del repositorio antes de cualquier integracion.
+- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tamano ni tarea objetivo.
+- Riesgo elevado de comportamiento impredecible: sin benchmarks ni evaluaciones publicadas, no hay garantias de calidad.
+- Cero descargas y un unico "like": no existe evidencia de uso real por parte de la comunidad.
+- Idioma limitado al ingles segun la model card; no se confirma soporte multilingue.
+- Riesgo de alucinacion y sesgos: no evaluable sin datos de entrenamiento ni evaluaciones.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero no exime de validar el comportamiento del modelo.
+- Repositorio de 0.0 GB: conviene verificar si los pesos estan realmente disponibles o si se trata de un placeholder.
+- No apto para produccion sin una evaluacion tecnica independiente previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NextAITeam/GNN
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

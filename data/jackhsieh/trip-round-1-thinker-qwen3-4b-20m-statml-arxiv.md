@@ -2,95 +2,99 @@
 
 ## Resumen
 
-TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv es un checkpoint experimental publicado por el usuario JackHsieh sobre el modelo base Qwen/Qwen3-4B. No es un modelo de propósito general: es el resultado de un ciclo de aprendizaje por refuerzo (RL) que convierte al modelo en un generador de "notas" o pensamientos intermedios. Dado un prefijo de documento, el modelo escribe un párrafo general que anticipa lo que viene a continuación, con el modo de razonamiento desactivado. Esa nota se puntúa por la log-probabilidad del sufijo real del documento condicionada a la nota y al prefijo.
+TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv es un checkpoint de Qwen3-4B afinado mediante aprendizaje por refuerzo (RL) para una tarea muy concreta: generar "notas" (thoughts) de parrafo general que resuman lo que viene a continuacion en un documento, sin activar el modo de razonamiento. Lo desarrolla JackHsieh como primer eslabon ("round 1") de una cadena TRIP sobre un corpus de 20M tokens de articulos de estadistica y machine learning (statML-arxiv). No es un modelo conversacional de proposito general, sino una pieza intermedia de un pipeline de generacion de notas latentes.
 
-El checkpoint corresponde al paso de validación óptimo (paso 1.472) de la primera ronda de una cadena de entrenamiento denominada TRIP, dentro de una ventana de datos de 20M de tokens del corpus statML-arxiv. El modelo conserva la arquitectura y el tamaño del Qwen3-4B original (4.022.468.096 parámetros) y se distribuye en formato safetensors, con pesos en fp32 tal como se entrenaron.
+Tecnicamente parte de los pesos stock de Qwen3-4B (4.022.468.096 parametros) y se entrena con RLOO y perdida CISPO, con un rewarder congelado que puntua cada nota por la log-probabilidad del sufijo real del documento. La mejora medida es marginal: la metrica de validacion pasa de -1.224671 (paso 0) a -1.223507 (paso 2816), una diferencia de aproximadamente 1e-3 que el propio autor advierte que esta cerca del ruido de revalidacion (~1e-4). Es relevante como artefacto de investigacion reproducible (incluye checkpoints de entrenamiento y configuracion resuelta), no como modelo listo para produccion.
 
-Su relevancia es acotada pero clara para investigación: documenta de forma reproducible un pipeline de RL con rewarder congelado, algoritmo CISPO y RLOO, e incluye la trayectoria completa de validación. La mejora medida frente al modelo base es pequeña (de -1,224671 a -1,223653 en la métrica de validación), y el propio autor advierte que diferencias de aproximadamente 1e-4 están dentro del ruido. Es, por tanto, una pieza de investigación sobre generación de pensamientos latentes, no un modelo listo para producción.
+El checkpoint publicado corresponde al mejor paso de validacion (2816) dentro de una cadena de tres tramos de entrenamiento con reanudaciones completas de estado sobre 8 GPU H100. El repositorio conserva tambien el checkpoint anterior (paso 1472) en la revision `step-1472`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3), derivada de Qwen/Qwen3-4B |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (heredada de Qwen3-4B; no especificada en la información) |
-| Tipos de cuantización | no disponible (pesos publicados en fp32; el autor indica que vLLM puede servirlos en bf16) |
+| Arquitectura | Transformer decoder-only (Qwen3), base Qwen/Qwen3-4B |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-4B; no especificada en la model card) |
+| Tipos de cuantizacion | pesos en fp32 en la raiz del repo; servible en bf16 con vLLM; no se documentan GGUF ni otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (fp32), más checkpoints de entrenamiento en `verl_checkpoint/` |
+| Formato de pesos | safetensors (transformers); incluye `verl_checkpoint/` con shards FSDP de actor y optimizador |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen3-4B original, un transformer denso de 4.022 millones de parámetros. El ajuste no modifica la topología: se parte del modelo base y se aplica RL sobre una tarea concreta de generación de notas. El modelo se entrena con el modo de razonamiento desactivado y con prefill de la respuesta mediante la cadena "The text", de modo que una nota almacenada es "The text" más la continuación generada.
+Se parte de Qwen3-4B stock, un transformer decoder-only denso de 4B parametros. El entrenamiento es RL puro sobre la tarea de generacion de notas: cada prompt es un prefijo de documento y el modelo debe escribir una nota de parrafo general sobre lo que sigue, con el modo thinking desactivado. La recompensa la calcula un rewarder congelado (JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.20M.statML-arxiv), que es Qwen3-4B-Base con continued pre-training sobre statML-arxiv iid `train[:4608]`; el rewarder recibe la nota envuelta en etiquetas de nota junto con el prefijo y mide la log-probabilidad por token del siguiente chunk de 8 tokens del documento real.
 
-El entrenamiento usa el algoritmo CISPO con RLOO (8 muestras por prompt, 64 prompts por paso, temperatura 1, top_p 1, parada por EOS y tope de 2560 tokens). La recompensa es la log-probabilidad por token del sufijo verdadero (el siguiente bloque de 8 tokens) condicionada a la nota y al prefijo, menos una penalización lineal por longitud que va de 0 a 2048 tokens hasta 0,1 a 2560 tokens. Se emplea un optimizador con learning rate constante de 3e-7 y sin término KL. El rewarder es un Qwen3-4B-Base con preentrenamiento continuado sobre statML-arxiv y notas con etiquetas kv-tags-thought, congelado durante el RL.
-
-Los datos de RL son los 256 documentos que el rewarder nunca vio (partición `train[4608:4864]` de `statML-arxiv-iid-160M-20M`), con todos los chunks stride-1, lo que da 2.044 pasos por época. La validación se hace sobre la rejilla completa iid de 20M de test con stride 32 (72.960 prompts, una muestra por prompt). El entrenamiento se ejecutó con FSDP sobre 8 GPU H100 de 80 GB, repartido en dos ejecuciones de W&B con reanudación completa de estado en el paso 1024.
+El algoritmo es RLOO con 8 muestras por prompt y 64 prompts por paso, temperatura 1 y top_p 1, con parada en EOS y tope de 2560 tokens. La recompensa es la recompensa por token menos una penalizacion lineal por longitud (de 0 a 2048 tokens a 0,1 a 2560). La perdida es CISPO, con learning rate constante 3e-7 y sin termino KL. Los datos de RL son los 256 documentos que el rewarder nunca vio (`train[4608:4864]` de statML-arxiv-iid-160M-20M), con todos los chunks con stride 1, lo que da 2044 pasos por epoca; el paso 2816 cae en la segunda pasada. El entrenamiento se ejecuto con FSDP sobre 8 GPU H100 de 80 GB en tres tramos con reanudacion de estado completo (pasos 0-1024, 1025-2048 y 2049-3072). La validacion se hace sobre la rejilla completa de test iid 20M con stride 32 (72.960 prompts, una muestra por prompt).
 
 ## Capacidades
 
-- Generación de notas o pensamientos: dado un prefijo de documento, produce un párrafo general que anticipa el contenido siguiente, con el modo de razonamiento desactivado.
-- Generación de texto condicionada por prefill: la respuesta se inicia con la cadena "The text", que el modelo continúa.
-- Modo sin razonamiento (thinking off): el template de generación desactiva explícitamente el razonamiento.
-- Compatibilidad con text-generation-inference y endpoints compatibles, según las etiquetas del repositorio.
-- Capacidades heredadas de Qwen3-4B (código, matemáticas, multilingüismo, tool calling): no verificadas ni evaluadas en este checkpoint; no hay datos que las confirmen tras el RL.
-- No se documentan capacidades de visión, audio ni agentes multi-paso en la información disponible.
+- Generacion de notas (thoughts) de parrafo general sobre el contenido que sigue a un prefijo de documento, sin modo thinking.
+- Continuacion de texto condicionada por la nota generada, con prefill fijo `The text`.
+- Generacion de texto base heredada de Qwen3-4B (no evaluada en esta ficha).
+- Soporte de tool calling / function calling: no documentado para este checkpoint.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo se entrena explicitamente con thinking desactivado.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales: integracion con un rewarder congelado y plantillas Jinja especificas (`prestar/general-paragraph-nothink-prefill.jinja`, `prestar/kv-tags-thought.jinja`).
 
 ## Casos de uso
 
-- Investigación sobre pensamientos latentes: el modelo sirve como generador de notas intermedias en experimentos que estudian si un resumen previo mejora la predicción del texto siguiente. Su valor es metodológico y reproducible.
-- Reproducción de experimentos de RL: con el checkpoint de entrenamiento en `verl_checkpoint/` y el fork de verl con la receta `jepo_frozen_rewarder`, se puede reanudar el entrenamiento exactamente en el paso 1472 con 8 rangos FSDP.
-- Evaluación de rewarders congelados: permite medir cómo un rewarder basado en Qwen3-4B-Base puntúa notas generadas, útil para estudiar dinámicas de recompensa en RL.
-- Generación de resúmenes anticipatorios en corpus científicos: dado un fragmento de un artículo de statML-arxiv, produce un párrafo que describe lo que viene después, aprovechable como característica auxiliar en tareas de recuperación o segmentación.
-- Estudio de estabilidad del entrenamiento: la trayectoria de validación publicada (33 puntos) permite analizar la varianza del reward y calibrar umbrales de parada temprana en pipelines de RL.
-- Docencia y divulgación: sirve como ejemplo completo y documentado de un ciclo de RL con CISPO, RLOO y penalización de longitud, con configuración resuelta incluida.
+- Investigacion en RL para generacion de notas latentes: sirve como punto de partida reproducible para estudiar RLOO y CISPO con rewarder congelado, ya que el repo incluye configuracion resuelta y checkpoints de entrenamiento.
+- Pregeneracion de notas para un corpus cientifico: dado un prefijo de articulo de statML-arxiv, el modelo produce una nota que puede almacenarse y reutilizarse como contexto comprimido en etapas posteriores del pipeline TRIP.
+- Evaluacion de rewarders: permite medir como un rewarder basado en log-probabilidad del sufijo guia el comportamiento de un actor de 4B, con la trayectoria de validacion publicada paso a paso.
+- Reproduccion de experimentos: el `verl_checkpoint/` con estado FSDP, optimizador, scheduler y posicion del dataloader permite reanudar el entrenamiento con `trainer.resume_mode=auto` usando el fork de verl `jepo_frozen_rewarder`.
+- Estudio de penalizaciones de longitud: la penalizacion lineal de 0 a 0,1 entre 2048 y 2560 tokens es un caso concreto para analizar su efecto en la verbosidad de las notas.
+- Base para ablaciones: al ser un finetune de Qwen3-4B, se puede comparar contra el modelo stock (paso 0) con la misma metrica de validacion para aislar el efecto del RL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta la métrica interna de validación sobre la rejilla iid de 20M de test con stride 32 (72.960 prompts, una muestra por prompt):
+La model card solo publica la metrica de validacion propia (log-probabilidad media por token del sufijo, mayor es mejor). No hay resultados de MMLU, HumanEval, GSM8K ni similares.
 
-| Paso | Log-prob. por token sin penalización | Con penalización de longitud |
+| Paso | Sin penalizacion | Con penalizacion |
 |---|---|---|
-| 0 (Qwen3-4B stock) | -1,224671 | -1,224786 |
-| 1472 (este checkpoint) | -1,223653 | -1,223664 |
+| 0 (stock Qwen3-4B) | -1.224671 | -1.224786 |
+| 1472 | -1.223653 | -1.223664 |
+| 2304 | -1.223517 | -1.223521 |
+| 2816 (este checkpoint) | -1.223507 | -1.223520 |
+| 3072 | -1.223525 | -1.223534 |
 
-La mejora absoluta es de 0,001018 en la métrica sin penalización. El autor señala que revalidar los mismos pesos al reanudar desplaza la métrica alrededor de 1e-4, por lo que diferencias menores son ruido.
+El autor indica que revalidar los mismos pesos al reanudar mueve la metrica alrededor de 1e-4, por lo que diferencias menores entre checkpoints estan dentro del ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, los 4.022 millones de parámetros ocupan aproximadamente 16 GB solo en pesos; en bf16, unos 8 GB; en cuantización de 8 bits, unos 4 GB; en 4 bits, unos 2 GB (estimaciones a partir del recuento de parámetros, sin datos publicados por el autor).
-- GPU recomendadas: el entrenamiento se hizo con 8 GPU H100 de 80 GB con FSDP. Para inferencia basta una GPU con al menos 10-12 GB de VRAM en bf16, contando caché KV y overhead.
-- Cabe en GPU de consumo: sí, en bf16 en tarjetas con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090); en cuantización de 4 bits cabría en tarjetas de 6-8 GB.
-- Opciones de despliegue: vLLM en bf16 (indicado por el autor), text-generation-inference y endpoints compatibles según las etiquetas; el repositorio incluye el template `prestar/general-paragraph-nothink-prefill.jinja` necesario para generar correctamente.
+- VRAM estimada para inferencia en bf16: en torno a 8-10 GB para pesos (4B parametros), mas overhead de activaciones y cache KV.
+- VRAM para entrenamiento o reanudacion: el autor uso 8 GPU H100 de 80 GB con FSDP y 8 rangos FSDP obligatorios.
+- GPU recomendadas: H100 80 GB para entrenamiento; para inferencia, A100 40/80 GB o RTX 4090 24 GB en bf16.
+- Cabe en GPU consumer: si, en RTX 4090 24 GB o superiores en bf16; en fp32 los pesos ocupan aproximadamente 16 GB.
+- Opciones de despliegue: vLLM (servible en bf16 segun la model card), transformers; no se documenta soporte de llama.cpp, Ollama ni TGI para este checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv | 4.022 M | no disponible | Generación de notas previas a un sufijo | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B | 4.022 M | no disponible en esta ficha | Modelo de propósito general con razonamiento | no disponible en esta ficha | Hugging Face, ampliamente usado |
-| JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.20M.statML-arxiv | 4.022 M (base Qwen3-4B-Base) | no disponible | Rewarder congelado para puntuar notas | no disponible | Hugging Face |
+| TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv | 4,02B | no disponible | metrica propia -1.223507 | no disponible | Hugging Face, 68 descargas |
+| Qwen/Qwen3-4B (base stock) | 4,02B | no disponible | metrica propia -1.224671 | no disponible en esta ficha | Hugging Face |
+| JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.20M.statML-arxiv | 4,02B (base) | no disponible | no disponible | no disponible | Hugging Face (rewarder del pipeline) |
 
-La comparación relevante es con el propio modelo base: el checkpoint TRIP parte de Qwen3-4B y solo cambia el comportamiento en la tarea de generación de notas, con una mejora de validación de aproximadamente 0,001. No se dispone de datos para comparar con otros modelos de la misma categoría (generadores de pensamientos latentes).
+La comparativa con modelos de proposito general no es significativa: este checkpoint esta especializado en una tarea de generacion de notas con metrica propia y no se ha evaluado en benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- La mejora frente al modelo base es marginal y el autor reconoce que diferencias de aproximadamente 1e-4 están dentro del ruido de revalidación; no debe interpretarse como una ganancia robusta.
-- El modelo está entrenado para una tarea muy específica (notas sobre prefijos de documentos de statML-arxiv); su comportamiento fuera de ese dominio no está evaluado.
-- No hay información sobre sesgos, alucinación ni calidad multilingüe tras el RL.
-- La licencia no está disponible en la información proporcionada, lo que impide confirmar si se permite uso comercial; debe verificarse antes de cualquier despliegue en producción.
-- El repositorio ocupa 65,9 GB, en gran parte por los checkpoints de entrenamiento en `verl_checkpoint/` y los pesos en fp32; no es un paquete ligero para descarga casual.
-- El template de chat del repositorio es el estándar de Qwen3, pero el modelo fue entrenado con `prestar/general-paragraph-nothink-prefill.jinja`; usar el template por defecto produce generaciones fuera de distribución.
-- La reproducibilidad del entrenamiento depende de fijar la semilla de rollout; la aleatoriedad de generación no se guarda en el checkpoint.
-- No se han publicado evaluaciones independientes ni resultados en benchmarks estándar.
+- La mejora sobre el modelo stock es marginal (~1e-3) y el autor reconoce que diferencias de ~1e-4 estan dentro del ruido de revalidacion; no debe interpretarse como una ganancia robusta.
+- El modelo esta entrenado exclusivamente sobre articulos de estadistica y machine learning de arXiv; su comportamiento fuera de ese dominio no esta documentado.
+- Entrenado con thinking desactivado y prefill fijo `The text`; usar la plantilla stock de Qwen3 produce un comportamiento distinto al entrenado.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion.
+- Riesgo de alucinacion y sesgos: no evaluado en la model card; al ser un modelo de notas sobre contenido cientifico, puede generar afirmaciones plausibles pero incorrectas sobre el texto siguiente.
+- Idiomas soportados no disponibles; el corpus de entrenamiento parece centrado en ingles cientifico.
+- El repositorio es grande (131,8 GB) por incluir checkpoints de entrenamiento; conviene descargar solo los pesos de la raiz si solo se quiere inferencia.
+- La reanudacion del entrenamiento exige el fork de verl `jepo_frozen_rewarder` y exactamente 8 rangos FSDP; la aleatoriedad de generacion no se guarda en el checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JackHsieh/TRIP.round-1.thinker.Qwen3-4B.20M.statML-arxiv
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
 - Rewarder: https://huggingface.co/JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.20M.statML-arxiv
-- Dataset de RL: `JackHsieh/statML-arxiv-iid-160M-20M` (referenciado en la model card; no se proporciona URL directa)
-- Proyecto W&B: `latent-thoughts/prestar-RL` (referenciado en la model card; no se proporciona URL directa)
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Dataset de RL: JackHsieh/statML-arxiv-iid-160M-20M (`train[4608:4864]`)
+- Revision del checkpoint anterior: `step-1472` en el mismo repositorio
+- Proyecto W&B: `latent-thoughts/prestar-RL` (runs `pfne4gat`, `f2d5bkmh`, `2jd6bhhu`)

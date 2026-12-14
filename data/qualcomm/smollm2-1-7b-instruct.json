@@ -42,29 +42,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "qualcomm/SmolLM2-1.7B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/qualcomm/SmolLM2-1.7B-Instruct",
-      "snippet": "This is based on the implementation of SmolLM2-1.7B-Instruct found here. This repository contains pre-exported model files optimized for Qualcomm® devices. You can use the Qualcomm® AI Hub Models library to export with custom configurations. More details on model performance across various devices, can be found here."
+      "title": "Qualcomm: Intelligent Computing Everywhere",
+      "url": "https://www.qualcomm.com/",
+      "snippet": "Learn how Qualcomm transforms industries with leading edge AI, high-performance, low-power computing and unrivaled connectivity."
     },
     {
-      "title": "HuggingFaceTB/SmolLM2-1.7B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct",
-      "snippet": "SmolLM2 ... SmolLM2: When Smol Goes Big -- Data-Centric Training of a Small Language Model"
+      "title": "Qualcomm — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm est une entreprise américaine active dans le domaine de la technologie mobile. Elle est spécialisée dans la conception et …Read more"
     },
     {
-      "title": "SmolLM2-1.7B-Instruct · Models",
-      "url": "https://www.modelscope.cn/models/AI-ModelScope/SmolLM2-1.7B-Instruct",
-      "snippet": "SmolLM2 Table of Contents Model Summary Evaluation Examples Limitations Training License Citation Model Summary SmolLM2 is a family of compact language models available in three size: 135M, 360M, and 1.7B parameters. They are capable of solving a wide range of tasks while being lightweight enough to run on-device."
+      "title": "Qualcomm - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm Incorporated (/ ˈkwɒlkɒm /) [2] is an American multinational technology corporation headquartered in San Diego, …Read more"
     },
     {
-      "title": "SmolLM2-1.7B-Instruct: Lightweight Open-Source LLM",
-      "url": "https://dev.co/ai/llms/smollm2-1-7b-instruct",
-      "snippet": "SmolLM2-1.7B-Instruct SmolLM2-1.7B-Instruct is a compact, instruction-tuned language model with 1.7 billion parameters designed to run on modest hardware while handling text generation, summarization, rewriting, and function calling. It is open-source under Apache 2.0 license, actively maintained by HuggingFace, and benchmarks favorably against similar-sized models like Llama-1B and Qwen2.5-1.5B."
+      "title": "About Qualcomm | Company Information & History | Qualcomm",
+      "url": "https://www.qualcomm.com/company",
+      "snippet": "Qualcomm is a company of inventors with diverse skills and backgrounds, who are driven to improve communication around the …Read more"
     },
     {
-      "title": "SmolLM2-1.7B-Instruct: Text-to-Text model — overview, use cases ...",
-      "url": "https://www.aimodels.fyi/models/huggingFace/smollm2-17b-instruct-huggingfacetb",
-      "snippet": "Overview SmolLM2-1.7B-Instruct is a 1.7 billion parameter instruction-tuned language model built by HuggingFaceTB that runs efficiently on-device while handling a wide range of instruction-following tasks including text rewriting, summarization, and function calling. The model uses a Transformer decoder architecture trained on 11 trillion tokens from FineWeb-Edu, DCLM, The Stack, plus curated ..."
+      "title": "QUALCOMM Cours Action QCOM, Cotation Bourse NASDAQ",
+      "url": "https://www.boursorama.com/cours/QCOM/",
+      "snippet": "Le cours de l'action QUALCOMM QCOM sur Boursorama : historique de la cotation sur NASDAQ, graphique, actualités, consensus …Read more"
     }
   ]
 }

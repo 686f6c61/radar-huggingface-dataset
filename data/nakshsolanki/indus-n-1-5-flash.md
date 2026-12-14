@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Indus N 1.5 Flash es un modelo publicado en Hugging Face por el usuario Nakshsolanki bajo licencia Apache 2.0. La informacion disponible en su model card es practicamente inexistente: el repositorio unicamente declara la licencia y la region de publicacion (US), sin incluir descripcion, arquitectura, tamano, datos de entrenamiento ni casos de uso previstos. No se especifica pipeline de inferencia, idiomas soportados ni formato de pesos.
+`indus-n-1.5-flash` es un adaptador LoRA multimodal publicado por el usuario Nakshsolanki sobre el modelo base `google/gemma-4-31B-it`, un transformer denso de 30,7 mil millones de parametros con ventana de contexto de 256K tokens. El adaptador anade capacidad de comprension de imagenes y fotogramas de video con salida en texto, manteniendo las capacidades del modelo base. Se distribuye como pesos PEFT, no como modelo completo, por lo que requiere cargar el modelo base de Google y aplicar el adaptador encima.
 
-El modelo se presenta en un contexto de proliferacion de publicaciones en Hugging Face donde el nombre sugiere una posible inspiracion en la familia Gemini Flash de Google (por el sufijo "1.5 Flash"), pero no hay evidencia tecnica que respalde ninguna relacion con dicha familia. La fecha de creacion registrada (2026-11-20) y la ausencia de descargas o likes indican que se trata de un repositorio recien creado y sin validacion por parte de la comunidad.
+El modelo es relevante por su enfoque de bajo coste: en lugar de reentrenar un modelo multimodal desde cero, aprovecha la arquitectura y el conocimiento de Gemma 4 y solo ajusta un conjunto reducido de parametros mediante LoRA. Esto permite a equipos con recursos limitados adaptar un modelo de 31B a tareas especificas de vision-lenguaje sin necesidad de infraestructura de entrenamiento masiva.
 
-Dado que no existe documentacion tecnica, benchmarks ni especificaciones publicadas, esta ficha se limita a reflejar los metadatos disponibles y a marcar explicitamente como "no disponible" todos aquellos apartados que no pueden verificarse. Cualquier evaluacion de sus capacidades requeriria descargar los pesos y realizar pruebas empiricas, algo que no puede deducirse de la informacion proporcionada.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face. El repositorio no incluye resultados de benchmarks, detalles del dataset de entrenamiento ni hiperparametros del ajuste, y en el momento de la consulta registra cero descargas y cero likes, por lo que se trata de una publicacion reciente y sin validacion comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso multimodal (modelo base Gemma 4) con adaptador PEFT/LoRA |
+| Parametros totales | 30,7B (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256K tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | PEFT/LoRA (no disponible el formato exacto de los ficheros del adaptador) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni las tecnicas de atencion empleadas.
+El adaptador se construye sobre `google/gemma-4-31B-it`, un transformer denso de 30,7B parametros con capacidad multimodal nativa de entrada (texto, imagen y fotogramas de video) y salida exclusivamente textual. Sobre esa base se aplica un ajuste PEFT/LoRA, que congela los pesos originales e introduce matrices de baja dimension entrenables en determinadas capas. La model card no especifica que modulos se adaptaron (attention, MLP, proyeccion visual), el rango del LoRA, el alpha ni la tasa de aprendizaje.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el uso de tecnicas de alineacion como RLHF, DPO o instruccion supervisada, ni sobre posibles innovaciones tecnicas (decodificacion especulativa, atencion lineal, cuantizacion nativa, etc.). Toda esta seccion queda pendiente de documentacion por parte del autor.
+No se publica informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, si hubo etapas de RLHF/DPO o si se congelaron las torres de vision y texto durante el ajuste. Tampoco se detalla ninguna innovacion tecnica adicional mas alla de la herencia del modelo base (contexto de 256K y soporte multimodal de entrada). Cualquier afirmacion sobre el proceso de entrenamiento mas alla de "fine-tuned multimodal PEFT/LoRA adapter" seria especulativa.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte para agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se indica si dispone de modo "thinking", vision, audio u otras modalidades.
+- Generacion de texto y razonamiento conversacional heredados del modelo base Gemma 4.
+- Comprension de imagenes: el pipeline declarado es `image-text-to-text`, lo que permite responder preguntas sobre el contenido visual.
+- Comprension de fotogramas de video (frame understanding) segun la model card, con salida en texto.
+- Ventana de contexto de 256K tokens, adecuada para documentos largos o secuencias extensas de imagenes y texto intercalados.
+- Capacidad de seguir instrucciones (variante `-it` del modelo base).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
+- Multilingue: la model card solo declara ingles.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. Cualquier aplicacion practica requeriria primero una evaluacion empirica de sus pesos. A modo de orientacion generica, un modelo con licencia Apache 2.0 podria emplearse en:
-
-- Prototipado interno: si los pesos son funcionales, podria servir para experimentar en pipelines de generacion de texto, aunque sin garantias de calidad.
-- Investigacion academica: la licencia permisiva facilita su uso en entornos de investigacion, siempre que se valide su comportamiento.
-- Fine-tuning experimental: al ser Apache 2.0, podria ajustarse para tareas especificas, previa verificacion de que los pesos son utilizables.
-- Despliegue en entornos controlados: solo tras auditar el contenido del repositorio y confirmar que no hay riesgos de seguridad.
-- Integracion en herramientas de desarrollo: unicamente si se demuestra soporte de tool calling, algo no confirmado.
-- Evaluacion comparativa: como referencia en estudios de modelos open source, aunque su falta de documentacion limita su valor.
-
-En todos los casos, la ausencia de especificaciones hace imprescindible una validacion previa antes de considerar su uso en produccion.
+- Descripcion y etiquetado de imagenes a escala: el adaptador puede generar descripciones textuales de lotes de imagenes para construir datasets o catalogos, aprovechando la entrada multimodal y la salida de texto.
+- Extraccion de informacion de documentos escaneados: con 256K tokens de contexto se pueden procesar documentos extensos con multiples paginas o figuras en una sola pasada, resumiendo o extrayendo campos concretos.
+- Analisis de fotogramas de video: muestreo de frames y generacion de resumenes o respuestas sobre el contenido visual de un clip, util para indexacion de archivos audiovisuales.
+- Asistencia en accesibilidad: generacion de descripciones alternativas de imagenes para lectores de pantalla o interfaces web, siempre con revision humana por el riesgo de alucinacion.
+- Prototipado de asistentes visuales en ingles: al ser un adaptador ligero sobre un modelo abierto, permite experimentar con un asistente que responda a capturas de pantalla o fotos sin entrenar un modelo desde cero.
+- Ajuste incremental sobre dominio propio: al ser un LoRA sobre Gemma 4, sirve como plantilla para que otros equipos apliquen sus propios adaptadores sobre la misma base y comparen resultados.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo base tiene 30,7B parametros; en FP16 requiere aproximadamente 61 GB solo para pesos, mas memoria para el adaptador y el cache KV (que con 256K tokens es considerable). En cuantizacion de 8 bits se situaria en torno a 31 GB, y en 4 bits alrededor de 16-18 GB, aunque no se confirma soporte de cuantizacion del adaptador.
+- GPU recomendadas: A100 80GB o H100 para FP16 sin cuantizar; A100 40GB o L40S con cuantizacion de 8 bits.
+- GPU de consumo: en cuantizacion de 4 bits podria caber en una RTX 4090 (24 GB) o RTX 3090, pero la viabilidad no esta confirmada por el autor y el contexto completo de 256K no cabria en esas tarjetas.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con `transformers` + `peft`; es compatible potencialmente con vLLM o TGI si soportan adaptadores LoRA, y con llama.cpp/Ollama solo si existe una conversion GGUF del modelo base con el adaptador fusionado, cosa que no se documenta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamano, la arquitectura y el rendimiento del modelo. El nombre "Indus N 1.5 Flash" podria sugerir una categoria similar a modelos ligeros tipo "Flash", pero no hay datos que permitan confirmarlo.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| indus-n-1.5-flash | 30,7B (base) + LoRA | 256K | Texto, imagen, video (entrada) | Apache 2.0 | Adaptador PEFT |
+| google/gemma-4-31B-it | 30,7B | 256K | Texto, imagen, video (entrada) | Terminos de Gemma (no Apache 2.0 en el original) | Modelo completo |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Indus N 1.5 Flash | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa con otros adaptadores multimodales de la misma categoria no esta disponible en la informacion proporcionada. Nota relevante: el adaptador declara licencia Apache 2.0, pero el modelo base Gemma se rige por los terminos de uso de Google, que deben respetarse al redistribuir o usar comercialmente el conjunto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tamano ni rendimiento.
-- Riesgo de sesgos desconocido: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinacion no evaluado: sin benchmarks ni pruebas, se desconoce su fiabilidad factica.
-- Idiomas y contexto no confirmados: no se puede garantizar soporte multilingue ni ventanas de contexto amplias.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el contenido ni sobre posibles reclamaciones de terceros.
-- Repositorio sin validacion comunitaria: cero descargas y cero likes, lo que impide inferir calidad o seguridad.
-- Fecha de creacion futura registrada (2026-11-20): conviene verificar la integridad del repositorio antes de su uso.
-- No apto para produccion sin auditoria previa de los pesos y del codigo asociado.
+- Ausencia total de benchmarks y de validacion comunitaria (cero descargas, cero likes en el momento de la consulta); no hay evidencia publica de su calidad frente al modelo base.
+- No se documenta el dataset de entrenamiento ni los hiperparametros, lo que impide evaluar sesgos introducidos por el ajuste.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en tareas de descripcion visual donde el modelo puede inventar detalles no presentes en la imagen.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Contexto: aunque el modelo base soporta 256K tokens, el coste de memoria del cache KV a esa longitud es muy alto y puede no ser viable en hardware de consumo.
+- Licencia: el adaptador es Apache 2.0, pero el uso comercial del conjunto depende de los terminos del modelo base Gemma 4, que pueden imponer restricciones adicionales.
+- Al ser un adaptador PEFT, no es un modelo autónomo: requiere descargar el modelo base de 30,7B y aplicar el adaptador, lo que anade complejidad operativa.
+- No se confirma soporte de tool calling, agentes ni cuantizacion, por lo que no deberia asumirse para produccion sin pruebas previas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nakshsolanki/indus-n-1.5-flash
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Repositorio del adaptador: https://huggingface.co/Nakshsolanki/indus-n-1.5-flash
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Paper, blog o demo del adaptador: no disponible

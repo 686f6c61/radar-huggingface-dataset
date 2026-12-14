@@ -2,115 +2,110 @@
 
 ## Resumen
 
-YOLOv5-L-ONNX es un artefacto de modelo publicado por Renesas Electronics que contiene la red YOLOv5-L (versión v6.1, receta de entrenamiento "fast" con SyncBN) exportada a ONNX en FP32, empaquetada específicamente para su despliegue sobre la plataforma Renesas R-Car X5H y su NPU NPX6. No se trata de un modelo entrenado por Renesas, sino de una conversión y validación de un checkpoint procedente del ecosistema YOLOv5 (configuración OpenMMLab `yolov5_l_v61_syncbn_fast_8xb16_300e_coco`, basada en Ultralytics/YOLOv5) orientada a inferencia embebida.
+YOLOv5-L-ONNX es la exportación a formato ONNX del detector de objetos YOLOv5-L (versión 6.1, con SyncBN y la receta de entrenamiento "fast") publicada por Renesas para su plataforma R-Car X5H. No es un modelo nuevo: es un artefacto de despliegue derivado del checkpoint de OpenMMLab/MMYOLO `yolov5_l_v61_syncbn_fast_8xb16_300e_coco`, entrenado sobre COCO, que Renesas empaqueta para ejecutarse sobre su NPU NPX6 mediante el runtime propietario MWMX.
 
-El modelo resuelve detección de objetos sobre imágenes, con 46,5 millones de parámetros y una entrada típica de 640 × 640 píxeles, y su interés práctico está en el flujo de despliegue: el ONNX en FP32 se auto-convierte a INT8 en tiempo de compilación mediante la cadena de herramientas MWMX de Renesas, sin necesidad de un paso de cuantización manual. Esto reduce la fricción para integrar detección de objetos en hardware automotriz e industrial.
+El interés del repositorio no está en la arquitectura (un detector one-stage clásico de la familia YOLO, con 46,5 millones de parámetros) sino en el flujo de compilación: el ONNX se entrega en FP32 y la toolchain de Renesas lo convierte automáticamente a INT8 en tiempo de compilación, sin un paso de cuantización separado. El autor publica una latencia medida en hardware real de 4,722 ms por inferencia sobre un slice de 12 núcleos de la NPU a 850 MHz.
 
-La relevancia actual es acotada pero concreta: es uno de los artefactos de referencia que Renesas publica para demostrar el rendimiento de su NPX6 en tareas de visión (4,722 ms por inferencia con 12 núcleos de NPU a 850 MHz, medidos en silicio real). No hay datos publicados de precisión (mAP) para este repositorio concreto, y el modelo carece de capacidades de lenguaje, por lo que su evaluación debe hacerse en términos de latencia, integración y fidelidad numérica, no de benchmarks de LLM.
+Es relevante para quien desarrolle percepción embebida sobre silicio Renesas R-Car X5H: ofrece un punto de partida ya validado en hardware-in-the-loop, aunque con caveats importantes (sin métricas de precisión publicadas, sin resultados para el slice de 1 núcleo y sin idiomas aplicables al tratarse de visión).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLOv5-L v6.1 (red convolucional de deteccion de objetos de una etapa), receta SyncBN "fast" |
-| Parametros totales | 46,5 millones |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada de imagen de 3 × 640 × 640, valor inferido) |
-| Tipos de cuantizacion | FP32 en el artefacto publicado; INT8 por auto-cast de la cadena MWMX en tiempo de compilacion |
-| Idiomas soportados | No aplica (no procesa texto) |
-| Licencia | Apache 2.0 (segun la model card del repositorio) |
-| Formato de pesos | ONNX (FP32); unico artefacto: `fp32/yolov5_l-v61_syncbn_fast_8xb16-300e_coco.onnx` |
-| Tarea | Deteccion de objetos (pipeline `object-detection`) |
-| Dataset de entrenamiento | COCO (inferido a partir del nombre del checkpoint) |
-| Modelo base | Ultralytics/YOLOv5 (config OpenMMLab mmyolo) |
-| Tamano del repositorio | 0,2 GB |
-| Fecha de publicacion | 22 de septiembre de 2026 (creado y actualizado el mismo dia) |
+| Arquitectura | YOLOv5-L v6.1 (detector one-stage, backbone CSPDarknet + PANet), SyncBN, receta "fast" |
+| Parámetros totales | 46,5 M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantización | FP32 en el artefacto ONNX; INT8 en ejecución mediante auto-cast de la toolchain MWMX |
+| Idiomas soportados | no aplica (detección de objetos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`fp32/yolov5_l-v61_syncbn_fast_8xb16-300e_coco.onnx`) |
+| Resolución de entrada | 640 × 640 (inferida del nombre del checkpoint, no confirmada por el autor) |
+| Dataset de entrenamiento | COCO (inferido del nombre del checkpoint) |
+| Target de ejecución | NPU NPX6-48K en Renesas R-Car X5H |
+| Runtime | Renesas MWMX (Middleware MX) |
+| Tamaño del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a YOLOv5-L en su revision v6.1, un detector de objetos de una sola etapa basado en convoluciones, con backbone tipo CSP y cuello de agregacion de caracteristicas multicapa, seguido de cabezas de prediccion densas. La variante utilizada incorpora SyncBN (normalizacion por lotes sincronizada), lo que indica entrenamiento distribuido en varias GPU. El nombre del checkpoint, `yolov5_l_v61_syncbn_fast_8xb16_300e_coco`, sugiere un regimen de 300 epocas con 8 GPU y tamano de lote 16 por GPU, receta "fast" de OpenMMLab mmyolo sobre el dataset COCO; estos detalles se deducen del identificador del archivo y la propia model card los marca como inferidos cuando no estan confirmados.
+La arquitectura es la de YOLOv5-L en su revisión 6.1: un detector de una sola etapa con backbone CSPDarknet, cuello PANet y cabezas de predicción ancladas, configurado con SyncBN y la receta de entrenamiento rápida de MMYOLO. El checkpoint de origen corresponde a la configuración `yolov5_l_v61_syncbn_fast_8xb16_300e_coco`, es decir, 8 GPUs por nodo, batch de 16 por GPU y 300 épocas sobre COCO. Renesas no detalla la composición del dataset ni si hubo fases de ajuste adicionales; toda la información sobre entrenamiento procede del nombre del checkpoint.
 
-La innovacion tecnica relevante no esta en la red, que es un YOLOv5 estandar, sino en el flujo de despliegue: el ONNX se entrega en FP32 y la cadena de herramientas MWMX de Renesas realiza el auto-cast a INT8 en tiempo de compilacion, de modo que no se publica un fichero INT8 separado. La ejecucion tiene lugar sobre la NPU NPX6-48K integrada en el SoC R-Car X5H. No se documenta en la informacion disponible si hubo ajuste fino posterior, RLHF/DPO (no aplicable a vision) ni tecnicas de aumento de datos especificas.
+La innovación relevante no es algorítmica sino de despliegue. El modelo se publica únicamente como ONNX FP32 y la toolchain MWMX realiza la conversión a INT8 en tiempo de compilación, de modo que no se distribuye un fichero INT8 separado ni se documenta el esquema de calibración. La ejecución se realiza sobre la NPU NPX6-48K del SoC R-Car X5H, con un pipeline de CI de hardware-in-the-loop ("APM80") que mide latencia sobre silicio físico. No se mencionan técnicas como decodificación especulativa, atención lineal ni mecanismos equivalentes, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Deteccion de objetos sobre imagenes: el modelo produce cajas delimitadoras y clases sobre entradas de imagen (resolucion de 640 × 640 inferida).
-- Deteccion de las clases del dataset COCO: al haberse entrenado sobre COCO, cubre las categorias de ese conjunto (80 clases), aunque la model card no enumera las clases soportadas.
-- Inferencia en hardware embebido: ejecucion nativa sobre la NPU NPX6 del SoC Renesas R-Car X5H mediante el runtime MWMX.
-- Precision de ejecucion INT8: la conversion desde FP32 es automatica en la compilacion, sin recalibracion manual documentada.
-- Integracion en pipelines HIL: el modelo se ha validado en una pipeline de CI con hardware real (metawaremx_runtime, objetivo "APM80").
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, function calling, uso como agente, capacidades multilingues ni modos de razonamiento: es exclusivamente un detector de objetos.
-- No se documentan capacidades de segmentacion, vision-lenguaje, audio ni multimodales mas alla de la deteccion de cajas.
+- Detección de objetos en imágenes: salida de cajas delimitadoras con clase y puntuación de confianza sobre las 80 categorías de COCO.
+- Inferencia en resolución 640 × 640, resolución típica de entrenamiento de YOLOv5 sobre COCO.
+- Ejecución acelerada en NPU: el modelo está compilado para el NPX6-48K de R-Car X5H mediante MWMX, con precisión de ejecución INT8.
+- Despliegue en sistemas embebidos y automoción: el target es un SoC Renesas R-Car, familia orientada a aplicaciones de vehículo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo.
+- No tiene capacidades multilingües ni de generación de texto.
+- No se documentan capacidades de segmentación, pose, seguimiento (tracking) ni detección abierta de vocabulario.
 
 ## Casos de uso
 
-- Percepcion para ADAS y conduccion automatizada: el modelo detecta vehiculos, peatones y senales sobre imagenes de camara a 640 × 640 con una latencia de 4,722 ms por fotograma en la NPU NPX6, lo que permite integrarlo en lazos de percepcion dentro de un SoC automotriz R-Car X5H.
-- Inspeccion industrial en linea de produccion: deteccion de defectos o piezas en cintas transportadoras, aprovechando la inferencia INT8 de baja latencia para cubrir cadencias de fabricacion elevadas sin depender de GPU dedicada.
-- Camaras inteligentes y videovigilancia en el borde: conteo y localizacion de personas u objetos en tiempo real dentro de la propia camara, evitando enviar video a la nube y reduciendo coste de ancho de banda y requisitos de privacidad.
-- Robotica movil y AGV: deteccion de obstaculos y personas en el entorno de navegacion, con ejecucion local sobre el SoC para mantener los lazos de control desacoplados de la conectividad.
-- Analitica de trafico y movilidad urbana: conteo de vehiculos y clasificacion por categorias COCO en postes de aforo, con el modelo desplegado en el propio dispositivo y agregacion posterior de metricas.
-- Analitica de retail: deteccion de productos o personas en estanterias y zonas de tienda, integrada en el SoC de un equipo de vision embebido, con INT8 para reducir consumo energetico en despliegues continuos.
-- Drones y plataformas UAV: deteccion de objetos a bordo con presupuesto termico y energetico restringido, donde la ejecucion sobre NPU en lugar de GPU es un requisito practico.
-- Evaluacion y prototipado de la plataforma X5H: uso del artefacto como referencia reproducible para medir prestaciones de la NPU NPX6 en tareas de deteccion antes de comprometerse con un diseno de producto.
+- Percepción en ADAS y automoción embebida: el modelo se ejecuta sobre la NPU del R-Car X5H con 4,722 ms de latencia en el slice de 12 núcleos, lo que permite integrarlo en bucles de percepción de baja latencia dentro de la propia ECU sin GPU dedicada.
+- Detección de peatones y vehículos en cámaras de vigilancia urbana: las 80 clases de COCO cubren personas, vehículos, señales y semáforos, suficientes para un primer despliegue de analítica de vídeo en dispositivos de borde con SoC Renesas.
+- Inspección visual en línea de fabricación: al ejecutarse en NPU de bajo consumo, puede montarse en cámaras industriales conectadas a un R-Car X5H para detectar defectos o presencia de piezas con clases personalizadas tras un ajuste fino del checkpoint base.
+- Robótica móvil y AGVs: detección de obstáculos y personas a bordo del robot, aprovechando la latencia de milisegundos y la integración con el runtime MWMX del propio SoC.
+- Prototipado rápido sobre hardware Renesas: sirve como referencia validada para medir el rendimiento de la NPX6 antes de invertir en el entrenamiento de un detector propio, ya que el flujo ONNX → MWMX → INT8 está documentado y probado en CI.
+- Análisis de vídeo en el borde con restricciones térmicas: la ejecución INT8 en NPU reduce el consumo frente a una GPU, lo que encaja en despliegues sin ventilación activa o alimentados por batería.
+- Base para ajuste fino con clases propias: al derivar de un checkpoint MMYOLO estándar y publicarse en ONNX, puede reentrenarse con la toolchain de Ultralytics/MMYOLO y reexportarse al mismo pipeline de compilación.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card son de latencia en hardware Renesas; no hay resultados de precision (mAP) para este repositorio.
+El autor publica únicamente latencia medida en hardware real. No hay métricas de precisión (mAP) disponibles.
 
-| Runtime | Precision | Dispositivo | Lote | Latencia (ms) | Tipo |
-|---|---|---|---|---|---|
-| MWMX Runtime | INT8 (auto-cast) | R-Car X5H, 1 × NPU, 12 nucleos, 850 MHz | 1 | 4,722 | Medido (HIL) |
+| Runtime | Precisión | Dispositivo | Latencia (ms) | Tipo |
+|---|---|---|---|---|
+| MWMX Runtime | INT8 (auto) | X5H · 1× NPU · 12 núcleos · 850 MHz | 4,722 | Medido (HIL) |
 
-| Metrica de precision | Valor |
-|---|---|
-| mAP / mAP50 / mAP75 | No disponible (marcado como TBD en la model card) |
-| Precision en 1 nucleo de NPU | No disponible (la compilacion con 1 nucleo falla en la pipeline de CI, reconfirmado en la ejecucion del 16 de septiembre de 2026) |
+Configuración del benchmark: una NPU, batch size 1, entrada 3 × 640 × 640 (inferida). El slice de 1 núcleo de IA no compiló en el pipeline de CI de origen, por lo que solo existe el resultado de 12 núcleos; el autor confirma que el fallo de compilación del slice de 1 núcleo persistía en la ejecución del 16 de septiembre de 2026. La precisión (accuracy) figura como TBD, no medida ni publicada.
 
-Metodologia declarada: ejecuciones hardware-in-the-loop sobre silicio R-Car X5H real, mediante el runtime MWMX, con entrada ONNX en FP32 y ejecucion en INT8 auto-convertida, tamano de lote 1 y entrada de 3 × 640 × 640 (inferida).
+No se han publicado resultados de benchmarks estándar (COCO mAP, MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Ejecucion oficial: Renesas R-Car X5H con NPU NPX6 (NPX6-48K) y runtime Renesas MWMX. Es el unico entorno validado y con latencia publicada.
-- Configuracion de NPU medida: 1 NPU con 12 nucleos de IA a 850 MHz. El resultado con una sola particion de 1 nucleo no esta disponible porque la compilacion falla.
-- VRAM estimada: no aplica al despliegue de referencia (no se ejecuta sobre GPU). El repositorio ocupa 0,2 GB y el peso FP32 de 46,5 M de parametros ronda los 0,19 GB, coherente con el tamano del repo.
-- GPU recomendadas: no disponibles; la model card no documenta ningun objetivo de ejecucion sobre GPU, CUDA, A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no documentada. El ONNX en FP32 podria ejecutarse teoricamente en CPU o GPU mediante un runtime ONNX generico, pero ese uso no esta validado por el autor y no debe asumirse como soportado.
-- Opciones de despliegue: runtime Renesas MWMX (unica ruta soportada y medida). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni TensorRT.
-- Latencia: 4,722 ms por inferencia con lote 1 en la configuracion de 12 nucleos. No se publica throughput agregado ni consumo energetico.
-- Prerrequisitos declarados: placa Renesas R-Car X5H con NPU NPX6, runtime Renesas MWMX y la CLI de Hugging Face para descargar los pesos.
+- Hardware obligatorio: placa Renesas R-Car X5H con NPU NPX6-48K. El modelo no está pensado para ejecutarse en GPU de propósito general.
+- Runtime obligatorio: Renesas MWMX (Middleware MX); el ONNX FP32 se compila con la toolchain MWMX y se ejecuta en INT8 sobre la NPU.
+- VRAM: no aplica; el modelo consume memoria del SoC y de la NPU, no memoria de GPU. El repositorio ocupa 0,2 GB.
+- GPU recomendadas: no aplica para el flujo documentado. Para inferencia ONNX convencional fuera de Renesas sería necesario validar el grafo con otro runtime, algo que el autor no documenta.
+- ¿Cabe en GPU de consumo? No es el caso de uso; no hay datos publicados de ejecución en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: exclusivamente MWMX sobre NPX6. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
+- Latencia: 4,722 ms por inferencia con batch 1 en el slice de 12 núcleos a 850 MHz. No se publica throughput agregado ni latencia del slice de 1 núcleo.
+- Descarga: `hf download Renesas/YOLOv5-L-ONNX --repo-type=model --include "fp32/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Entrada | Target | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Renesas/YOLOv5-L-ONNX (este modelo) | 46,5 M | Imagen 3 × 640 × 640 | 4,722 ms por inferencia en NPU NPX6 (12 nucleos); mAP no disponible | Apache 2.0 declarada | Hugging Face, artefacto ONNX FP32 |
-| Ultralytics/YOLOv5 (modelo base) | No disponible en la informacion proporcionada | Entrada configurable; 640 px habitual | No disponible | No disponible en la informacion proporcionada | Repositorio Hugging Face del autor original |
-| Configuracion OpenMMLab `yolov5_l_v61_syncbn_fast_8xb16_300e_coco` | No disponible en la informacion proporcionada | Entrada COCO estandar | No disponible | No disponible en la informacion proporcionada | Repositorio GitHub open-mmlab/mmyolo |
-| Otros detectores de una etapa (YOLOv8, RT-DETR, etc.) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Renesas/YOLOv5-L-ONNX | 46,5 M | 640 × 640 | NPU NPX6 en R-Car X5H | Apache 2.0 | Hugging Face, solo ONNX FP32 |
+| Ultralytics/YOLOv5 (L) | ~46,5 M | 640 × 640 | GPU/CPU genéricas | GPL-3.0 / licencia comercial Ultralytics | Repo Ultralytics, pesos PyTorch |
+| YOLOv8-L (Ultralytics) | ~43,7 M | 640 × 640 | GPU/CPU/NPU genéricas | AGPL-3.0 / licencia comercial | Repo Ultralytics, múltiples formatos |
+| YOLOv11-L (Ultralytics) | ~25,3 M | 640 × 640 | GPU/CPU/NPU genéricas | AGPL-3.0 / licencia comercial | Repo Ultralytics, múltiples formatos |
 
-No se dispone de datos verificables de mAP ni de latencia de alternativas en esta informacion, por lo que la comparacion cuantitativa queda limitada al dato de latencia propio y a la identificacion del linaje del modelo.
+La comparación es estructural: el artefacto de Renesas es el mismo YOLOv5-L que el de Ultralytics, pero empaquetado para un runtime y un silicio concretos y con licencia Apache 2.0, más permisiva que las licencias AGPL/GPL de las versiones recientes de Ultralytics. No hay datos de mAP publicados para el artefacto de Renesas, por lo que no es posible comparar precisión con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Precision no publicada: la model card marca la precision como "TBD". No hay mAP ni curvas de precision-recall para este artefacto, por lo que no puede afirmarse su calidad de deteccion sin una evaluacion propia.
-- Dependencia de hardware propietario: el flujo validado requiere una placa R-Car X5H con NPU NPX6 y el runtime MWMX. Sin ese hardware, el modelo no tiene un camino de despliegue soportado.
-- Compilacion incompleta en configuraciones pequenas: la variante de 1 nucleo de NPU falla al compilar, reconfirmado en la ejecucion de benchmark del 16 de septiembre de 2026. Las prestaciones solo estan caracterizadas para 12 nucleos.
-- Dato de entrada inferido: la resolucion de 640 × 640 y el uso del dataset COCO estan inferidos del nombre del checkpoint, no confirmados explicitamente por el autor.
-- Sin soporte de lenguaje: no hay generacion de texto, tool calling, agentes, capacidades multilingues ni modos de razonamiento. Cualquier expectativa de ese tipo es inaplicable.
-- Riesgo de sesgo del dataset: al entrenarse sobre COCO (inferido), hereda los sesgos de ese conjunto en cuanto a clases, contextos, geografias y condiciones de iluminacion infrarrepresentadas, con menor robustez esperable en dominios alejados de sus imagenes.
-- Riesgo de alucinacion en el sentido de falsos positivos y cajas mal localizadas: como todo detector denso, puede producir detecciones espurias en escenas ambiguas u objetos parcialmente ocluidos; la magnitud no esta cuantificada.
-- Cuantizacion INT8 automatica sin recalibracion documentada: la conversion a INT8 la realiza la herramienta de compilacion y no se publica informacion sobre el conjunto de calibracion ni sobre la degradacion de precision asociada.
-- Licencia a verificar: la model card declara Apache 2.0, pero el modelo base Ultralytics/YOLOv5 se distribuye habitualmente bajo AGPL-3.0. Antes de un uso comercial conviene confirmar la compatibilidad de licencias con el autor y con Ultralytics, ya que la informacion proporcionada no resuelve esa cuestion.
-- Metadatos incompletos: no se declaran idiomas, ni numero de clases detalladas, ni datos de entrenamiento mas alla del nombre del checkpoint. El repositorio no registra descargas ni "me gusta", lo que sugiere una validacion externa muy limitada.
-- Sin garantias de produccion: al ser un artefacto de referencia para una plataforma concreta y sin datos de precision, cualquier despliegue en produccion deberia acompanarse de validacion propia en el hardware y las condiciones objetivo.
+- No se han publicado métricas de precisión (mAP) para este artefacto; no puede asumirse que el rendimiento sea idéntico al del checkpoint original tras la conversión automática a INT8.
+- El resultado de latencia solo existe para el slice de 12 núcleos; el slice de 1 núcleo no compila, lo que limita el uso en configuraciones de bajo consumo o particionado fino.
+- La resolución de entrada (640 × 640) y el dataset (COCO) se infieren del nombre del checkpoint, no están confirmados explícitamente por el autor.
+- Dependencia total del ecosistema Renesas: requiere placa R-Car X5H y runtime MWMX; no hay ruta documentada para ejecutarlo en GPU, CPU o NPU de otros fabricantes.
+- El esquema de calibración INT8 no se documenta; la pérdida de precisión por cuantización es desconocida y debe validarse en el dominio de aplicación.
+- Riesgo de sesgo heredado de COCO: las 80 clases y su distribución reflejan el dataset original, con cobertura limitada de contextos no occidentales y de categorías fuera de esas 80 clases.
+- Riesgo de falsos positivos y negativos en condiciones de baja iluminación, oclusión u objetos pequeños, típico de detectores one-stage sin etapas de refinamiento.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Ultralytics/YOLOv5 tiene su propia licencia (GPL-3.0 o comercial); conviene revisar la cadena de licencias antes de un despliegue en producto.
+- Sin garantías de soporte: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y la model card está incompleta en la sección de precisión.
+- No aplica a tareas de texto, razonamiento, código ni agentes; no debe evaluarse con benchmarks de LLM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Renesas/YOLOv5-L-ONNX
-- Modelo base en Hugging Face: https://huggingface.co/Ultralytics/YOLOv5
-- Configuracion de referencia en OpenMMLab mmyolo: https://github.com/open-mmlab/mmyolo/blob/main/configs/yolov5/metafile.yml
-- Sitio corporativo de Renesas: https://www.renesas.com/
-- Catalogo de productos de Renesas: https://www.renesas.com/en/products
-- Renesas Electronics en Wikipedia (EN): https://en.wikipedia.org/wiki/Renesas_Electronics
-- Renesas Electronics en Wikipedia (DE): https://de.wikipedia.org/wiki/Renesas_Electronics
-- Renesas Electronics en Wikipedia (FR): https://fr.wikipedia.org/wiki/Renesas_Electronics
+- Modelo en Hugging Face: https://huggingface.co/Renesas/YOLOv5-L-ONNX
+- Modelo base: https://huggingface.co/Ultralytics/YOLOv5
+- Configuración MMYOLO de referencia: https://github.com/open-mmlab/mmyolo/blob/main/configs/yolov5/metafile.yml
+- Renesas Electronics (sitio corporativo): https://www.renesas.com/en
+- Renesas Electronics (Wikipedia): https://en.wikipedia.org/wiki/Renesas_Electronics
+- Renesas Electronics (Wikipedia en francés): https://fr.wikipedia.org/wiki/Renesas_Electronics
+- Productos Renesas: https://www.renesas.com/en/products
+- Empleo en Renesas: https://jobs.renesas.com/

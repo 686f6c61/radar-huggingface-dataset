@@ -2,119 +2,90 @@
 
 ## Resumen
 
-Moonshine Streaming Tiny Arabic — Tadabbur ONNX es una conversion a ONNX cuantizada del modelo de reconocimiento automatico del habla (ASR) `moonshine-ai/moonshine-streaming-tiny-ar`, publicada por el usuario Sharjeelbaig. No se trata de un modelo entrenado desde cero ni de un ajuste fino sobre el Coran, sino de un artefacto de conversion optimizado para inferencia que reproduce los pesos originales anclados a la revision `2d3a986306561346ef0bf0018d23238944faf087`. Su proposito es servir como motor de transcripcion de frases cortas de recitacion en arabe dentro de una integracion denominada Tadabbur.
+Moonshine Streaming Tiny Arabic — Tadabbur ONNX es una conversión a ONNX Runtime cuantizada del modelo de reconocimiento automático del habla (ASR) moonshine-ai/moonshine-streaming-tiny-ar, desarrollado originalmente por Moonshine AI (Useful Sensors, Inc.). No se trata de un modelo nuevo ni de un ajuste fino sobre el Corán: es un artefacto de despliegue que exporta los pesos originales a formato ONNX con cuantización de matrices y embeddings, manteniendo las convoluciones en coma flotante. El autor de la conversión es Sharjeelbaig, que la publica como parte de la integración "Tadabbur" para la recitación coránica en navegador.
 
-Tecnicamente es un modelo encoder-decoder de tipo transformer con atencion de ventana deslizante en el encoder, exportado a dos ficheros ONNX independientes (`encoder_q8.onnx` y `decoder_q8.onnx`). Las matrices de multiplicacion (MatMul/Gemm) y las tablas de embeddings (Gather) estan cuantizadas a 8 bits, mientras que las convoluciones permanecen en coma flotante. La salida del decoder tiene una dimension de vocabulario de 12.288 tokens y el estado oculto del encoder es de 320 dimensiones.
+El modelo resuelve la transcripción de frases cortas de recitación en árabe con un tamaño reducido, pensado para ejecutarse en el cliente sin infraestructura de servidor. La arquitectura subyacente es la de Moonshine Streaming Tiny, un modelo encoder-decoder especializado en audio con atención de ventana deslizante en el encoder, lo que permite procesar fragmentos de audio de duración variable. La conversión preserva esa atención de ventana y expone un contrato de ejecución concreto: audio mono a 16 kHz, tamaño de lote uno y generación autorregresiva limitada por la duración del audio.
 
-Su relevancia es acotada pero concreta: ofrece un camino de despliegue ligero sobre ONNX Runtime, incluido el navegador, sin dependencia de PyTorch, para transcripcion de audio mono a 16 kHz en frases de hasta siete segundos. El autor advierte de forma explicita que la validacion realizada no constituye un benchmark representativo y que no se ha demostrado mejora alguna frente a modelos Whisper ajustados para recitacion coranica. El repositorio registra cero descargas y cero interacciones en el momento de la consulta.
+Su relevancia es acotada pero clara: demuestra un flujo de exportación ONNX reproducible para ASR en navegador con un modelo de licencia MIT, con validación numérica frente a PyTorch (diferencia máxima de logits de 0,00001574) y una prueba de humo en navegador de 365 ms. La model card advierte explícitamente de que no se ha establecido ninguna mejora frente a Whisper ajustado para el Corán.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con atencion de ventana deslizante en el encoder |
+| Arquitectura | Encoder-decoder transformer para ASR (Moonshine Streaming Tiny), con atención de ventana deslizante en el encoder |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplica en el sentido de LLM; ventana deslizante en el encoder y frases limitadas a 7 segundos en la integracion Tadabbur |
-| Tipos de cuantizacion | int8 (q8) en MatMul/Gemm y en embeddings Gather; convoluciones en coma flotante; existe tambien exportacion FP32 |
-| Idiomas soportados | arabe (ar) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; limitada en la práctica por la duración del audio y el límite de generación de `floor(duracion_s * 6,5) + 2` tokens |
+| Tipos de cuantizacion | Cuantización de pesos MatMul/Gemm y de los Gather de embeddings (sufijo `q8`); convoluciones en coma flotante; exportación FP32 de referencia |
+| Idiomas soportados | Árabe (`ar`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`encoder_q8.onnx`, `decoder_q8.onnx`), mas `tokenizer.json` y `manifest.json` |
-
-Datos adicionales derivados del contrato de ejecucion publicado:
-
-| Parametro | Valor |
-|---|---|
-| Dimension del estado oculto del encoder | 320 |
-| Dimension del vocabulario (logits) | 12.288 |
-| Frecuencia de muestreo de audio | 16 kHz, mono |
-| Alineacion de muestras | multiplo de 80 muestras |
-| Tamano de lote | 1 |
-| Token de inicio | 1 |
-| Token de parada | 2 |
-| Limite de tokens generados | `floor(duracion_segundos * 6.5) + 2` |
+| Formato de pesos | ONNX (`encoder_q8.onnx`, `decoder_q8.onnx`); tokenizador en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un sistema ASR encoder-decoder tipo transformer, en la linea de la familia Moonshine de Moonshine AI. El encoder procesa la forma de onda mediante atencion de ventana deslizante, caracteristica que el autor de esta conversion indica haber preservado intacta durante la exportacion. El decoder es autorregresivo: recibe los identificadores de tokens ya generados junto con los estados ocultos del encoder y produce logits sobre un vocabulario de 12.288 entradas. El modelo original se distribuye bajo licencia MIT y tanto el modelo como el tokenizer son atribuidos a Moonshine AI.
+El modelo base es Moonshine Streaming Tiny, un sistema ASR encoder-decoder de tipo transformer. El encoder procesa la señal de audio en bruto y produce estados ocultos de dimensión 320 por frame; el decoder es autorregresivo y genera tokens a partir de los estados del encoder y de los tokens previos. La atención del encoder emplea ventana deslizante, una decisión de diseño orientada a streaming que la conversión preserva. El decoder emite logits de vocabulario de tamaño 12288 en la última posición.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card indica expresamente que esta publicacion es una conversion de pesos y no un modelo recien entrenado, por lo que cualquier detalle de entrenamiento corresponde al modelo base y no se documenta en este repositorio.
-
-La innovacion tecnica de esta ficha es la propia conversion: se cuantizan a 8 bits las operaciones MatMul/Gemm y las Gather de embeddings, dejando las convoluciones en coma flotante, lo que sugiere una decision deliberada para evitar la perdida de precision que la cuantizacion suele provocar en capas convolucionales. La validacion reportada compara el ONNX FP32 con PyTorch y arroja una diferencia maxima de logits de 0,00001574 en las comprobaciones de forma. No se expone streaming con estado ni caches KV del decoder, de modo que la integracion Tadabbur re-decoda frases crecientes en lugar de mantener un estado incremental.
+Esta ficha corresponde a un artefacto derivado: no hay entrenamiento nuevo ni ajuste fino. La conversión fija la revisión `2d3a986306561346ef0bf0018d23238944faf087` del modelo original y aplica cuantización post-entrenamiento sobre las operaciones MatMul/Gemm y los embeddings, dejando las convoluciones en coma flotante. La validación compara el ONNX FP32 con PyTorch y reporta una diferencia máxima de logits de 0,00001574 en las comprobaciones de forma. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del corpus ni si hubo RLHF/DPO).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en arabe sobre audio mono a 16 kHz.
-- Transcripcion de frases cortas de recitacion, con un limite practico de siete segundos por frase en la integracion Tadabbur.
-- Generacion autorregresiva de tokens con criterio argmax y parada en el token 2.
-- Ejecucion sin PyTorch mediante ONNX Runtime, incluyendo un smoke test en navegador reportado por el autor.
-- Decodificacion de texto a partir de `tokenizer.json`, omitiendo tokens especiales.
-- Capacidad de re-decodificacion de frases en crecimiento, segun describe el autor para la integracion Tadabbur.
-
-No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio adicional ni modo de pensamiento. Tampoco se declara soporte multilingue: el unico idioma listado es el arabe.
+- Reconocimiento automático del habla en árabe sobre audio mono a 16 kHz.
+- Transcripción de frases cortas de recitación; la integración Tadabbur limita las frases a siete segundos y re-decodifica frases que crecen.
+- Inferencia en navegador mediante ONNX Runtime, sin dependencia de un pipeline de Transformers.js.
+- Generación autorregresiva con arranque en el token 1 y parada en el token 2, con límite de tokens proporcional a la duración del audio.
+- Decodificación con `tokenizer.json` omitiendo tokens especiales.
+- No expone streaming con estado ni cachés KV del decoder en esta exportación.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto del ASR ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripcion de recitacion coranica en aplicaciones de estudio: el modelo procesa fragmentos de hasta siete segundos y permite re-decodicar la frase a medida que se alarga, lo que encaja con el flujo de lectura por versiculos de la integracion Tadabbur.
-- Asistentes de lectura guiada en navegador: al ejecutarse sobre ONNX Runtime con un smoke test en navegador de 365 ms en la maquina de desarrollo, permite desplegar transcripcion local sin enviar audio a un servidor.
-- Verificacion de pronunciacion en herramientas de aprendizaje de arabe: la transcripcion de frases cortas permite comparar la salida del modelo con el texto esperado y detectar desviaciones.
-- Indexacion y busqueda de archivos de audio en arabe: transcripcion por lotes de clips cortos para generar transcripciones buscables con un runtime ligero.
-- Preprocesado de pipelines de subtitulado: dado que la salida es texto plano decodificable desde `tokenizer.json`, puede alimentar generadores de subtitulos para contenido hablado en arabe de frases breves.
-- Integracion en aplicaciones de escritorio o moviles con recursos limitados: el formato ONNX q8 y el tamano reducido permiten incorporar el modelo sin dependencias de PyTorch ni de GPU dedicada.
+- Recitación coránica asistida en navegador: la integración Tadabbur usa el modelo para transcribir frases de hasta siete segundos y re-decodificar fragmentos crecientes, aprovechando que el artefacto está exportado para ONNX Runtime en el cliente.
+- Aplicaciones web de aprendizaje de recitación: el modelo puede comparar la transcripción obtenida con el texto esperado para dar retroalimentación al usuario, sin enviar audio a un servidor.
+- Procesamiento de audio sin conexión o con privacidad estricta: al ejecutarse en el navegador con ONNX Runtime, el audio no sale del dispositivo, lo que encaja en escenarios con requisitos de confidencialidad.
+- Prototipado de ASR árabe de bajo coste: sirve como referencia para validar un pipeline de exportación ONNX y cuantización antes de invertir en modelos mayores.
+- Pruebas de integración en CI: los scripts de reproducción y el `manifest.json` permiten verificar que la exportación y la cuantización producen salidas coherentes frente a PyTorch.
+- Demostraciones educativas de ASR en el cliente: el tamaño reducido del modelo y la licencia MIT facilitan su inclusión en materiales docentes y ejemplos de código abierto.
+- Filtrado o indexación de fragmentos cortos de audio árabe en aplicaciones de catálogo, siempre que las frases no superen el límite de duración previsto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente comprobaciones de validacion, que se reproducen a continuacion tal como se describen y que el propio autor califica de no representativas.
-
-| Comprobacion | Resultado reportado |
-|---|---|
-| Diferencia maxima de logits entre ONNX FP32 y PyTorch | 0,00001574 |
-| Clip de seis segundos (Alafasy 1:1), FP32 | Transcripcion `بسم الله الرحمن الرحيم` |
-| Clip de seis segundos (Alafasy 1:1), q8 | Transcripcion `بسم الله الرحمن الرحيم` |
-| Smoke test final en navegador | 365 ms en la maquina de desarrollo |
-
-El autor indica expresamente que no se ha establecido ninguna mejora frente a modelos Whisper ajustados para recitacion coranica, y que estos datos no constituyen un benchmark de precision ni de latencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una validación puntual: un clip de seis segundos de Alafasy produjo la transcripción `بسم الله الرحمن الرحيم` tanto en FP32 como en q8, y una prueba de humo en navegador tardó 365 ms en la máquina de desarrollo. El propio autor indica que esto no constituye un benchmark representativo de precisión ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio reporta un tamano de 0,0 GB, lo que sugiere un artefacto muy pequeno, pero no se publica el consumo real de memoria.
-- GPU recomendadas: no disponible. El autor no documenta ninguna GPU concreta.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita, aunque el perfil de modelo "tiny" y la exportacion ONNX cuantizada a int8 apuntan a que puede ejecutarse en CPU y en GPU de gama de entrada; se trata de una inferencia cualitativa, no de un dato medido.
-- Opciones de despliegue: ONNX Runtime (escritorio o servidor) y ejecucion en navegador segun el smoke test reportado. No se contemplan vLLM, llama.cpp, Ollama ni TGI, ya que el artefacto no es un modelo de generacion de texto y no sigue el contrato de esos servidores.
-- Latencia y throughput: el unico dato disponible es el smoke test de 365 ms en navegador sobre la maquina de desarrollo del autor para un unico clip de seis segundos. No hay cifras de throughput ni de latencia para otros entornos.
-- Requisitos de integracion: batch size uno, audio mono a 16 kHz alineado a multiplos de 80 muestras, sin caches KV ni streaming con estado.
+- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecución en navegador y el tamaño del repositorio figura como 0.0 GB, sin detalle de pesos por componente.
+- GPU recomendadas: no disponible; no se especifican requisitos de GPU para esta exportación.
+- Viabilidad en GPU de consumo: no disponible; la orientación declarada es la inferencia en el cliente mediante ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime directamente, con los ficheros `encoder_q8.onnx` y `decoder_q8.onnx`; no es un pipeline de Transformers.js. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: solo se conoce la prueba de humo de 365 ms en navegador en la máquina de desarrollo, sin condiciones reproducibles ni comparativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/uso | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sharjeelbaig/moonshine-streaming-tiny-ar-tadabbur-onnx | no disponible | Frases de hasta 7 s, audio 16 kHz mono | Sin benchmark publicado; validacion cualitativa de un clip | MIT | ONNX en Hugging Face, 0 descargas |
-| moonshine-ai/moonshine-streaming-tiny-ar (modelo base) | no disponible | ASR en arabe, mismo encoder-decoder | No disponible en la informacion proporcionada | MIT | Pesos originales en PyTorch |
-| Whisper tiny (OpenAI) | no disponible | ASR multilingue generico | No disponible en la informacion proporcionada | MIT | Disponible en varios formatos |
-| Whisper ajustado para recitacion coranica | no disponible | ASR en arabe coranico | El autor indica que no se ha demostrado mejora frente a estos modelos | no disponible | no disponible |
+| Moonshine Streaming Tiny Arabic — Tadabbur ONNX | no disponible | no disponible (limitado por duración de audio) | sin benchmarks; validación cualitativa de un clip | MIT | Hugging Face, ONNX |
+| moonshine-ai/moonshine-streaming-tiny-ar (base) | no disponible | no disponible | sin datos en la información disponible | MIT | Hugging Face |
+| Whisper ajustado para el Corán | no disponible | no disponible | el autor no establece mejora frente a él | no disponible | no disponible |
 
-La comparacion cuantitativa no puede completarse porque la informacion proporcionada no incluye recuentos de parametros, resultados de benchmarks ni mediciones comparativas entre estos modelos.
+No se dispone de datos suficientes para una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un ajuste fino sobre el Coran: la model card lo indica de forma explicita. Es una conversion de pesos del modelo base.
-- No se ha demostrado mejora alguna frente a modelos Whisper ajustados para recitacion coranica.
-- La validacion se limita a un unico clip de seis segundos y a una comparacion de logits entre ONNX FP32 y PyTorch; no hay evaluacion de precision sobre un conjunto de prueba.
-- El smoke test de 365 ms no es una medida representativa de latencia, tal como advierte el autor.
-- Soporte unicamente de arabe; no hay capacidades multilingues declaradas.
-- Limitacion a frases cortas: la integracion Tadabbur restringe los fragmentos a siete segundos y re-decoda frases crecientes en lugar de mantener estado.
-- No expone streaming con estado ni caches KV del decoder, lo que limita su uso en transcripcion continua de audio largo.
-- Tamano de lote fijo de uno: no esta disenado para procesamiento por lotes concurrente.
-- Requiere audio mono a 16 kHz alineado a multiplos de 80 muestras; no se documenta manejo de otras frecuencias o canales.
-- El repositorio no es un pipeline exportado de Transformers.js: debe consumirse con ONNX Runtime directamente, lo que exige implementar el bucle de decodificacion (token inicial 1, argmax, parada en token 2, limite de tokens) y la decodificacion con `tokenizer.json`.
-- Sin datos de sesgo ni de comportamiento en dominios distintos a la recitacion coranica.
-- Riesgo de alucinacion: no documentado en la informacion disponible, pero inherente a los modelos ASR autorregresivos, en especial con audio fuera de dominio o clips demasiado cortos.
-- Licencia MIT, que permite uso comercial, si bien se recomienda conservar la atribucion a Moonshine AI que el autor incluye para el modelo y el tokenizer originales.
-- Repositorio con cero descargas y cero interacciones, sin senales de validacion por parte de la comunidad.
+- No es un ajuste fino sobre el Corán; la model card lo indica de forma explícita y no se ha establecido ninguna mejora frente a Whisper ajustado para recitación.
+- Solo soporta árabe; no hay evidencia de comportamiento en otros idiomas.
+- Diseñado para frases cortas de recitación; la integración limita las frases a siete segundos y no se documenta su comportamiento con audio largo o conversacional.
+- No expone streaming con estado ni cachés KV del decoder, por lo que la re-decOdificación de frases crecientes implica recomputación.
+- Tamaño de lote uno y todas las tramas suministradas tratadas como válidas; no hay gestión de padding enmascarado más allá de alinear a múltiplos de 80 muestras.
+- Riesgo de alucinación y de transcripciones erróneas no cuantificado: la validación se limita a un único clip.
+- La latencia de 365 ms corresponde a una máquina de desarrollo concreta y no debe tomarse como referencia de producción.
+- Licencia MIT para el artefacto y los pesos originales, con atribución a Moonshine AI (Useful Sensors, Inc.); conviene conservar el aviso de copyright incluido en el repositorio.
+- Repositorio con cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sharjeelbaig/moonshine-streaming-tiny-ar-tadabbur-onnx
 - Modelo base: https://huggingface.co/moonshine-ai/moonshine-streaming-tiny-ar
-- Revision de origen anclada: `2d3a986306561346ef0bf0018d23238944faf087`
-- Scripts de reproduccion y limitaciones detalladas: carpeta `conversion/` del repositorio
-- Metadatos de revision y exportacion: fichero `manifest.json` del repositorio
+- Revisión del modelo base: `2d3a986306561346ef0bf0018d23238944faf087`
+- Scripts de reproducción y limitaciones detalladas: carpeta `conversion/` del repositorio
+- Metadatos de exportación: `manifest.json` del repositorio
+- Licencia: fichero `LICENSE` del repositorio

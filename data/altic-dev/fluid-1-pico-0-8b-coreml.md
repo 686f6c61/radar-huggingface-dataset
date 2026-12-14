@@ -2,80 +2,87 @@
 
 ## Resumen
 
-Fluid-1 Pico es un modelo de lenguaje de 0.8 mil millones de parámetros desarrollado por ALTIC, presentado como un artefacto oficial de la compañía. Se distribuye en formato Core ML compilado (.mlmodelc) para su ejecución en dispositivos Apple, lo que sugiere un enfoque orientado a inferencia en el dispositivo (on-device). El modelo se basa en Qwen/Qwen3.5-0.8B, un modelo de la familia Qwen de Alibaba, y añade ajustes finos, conversión a Core ML y optimizaciones propias de ALTIC.
+Fluid-1 Pico 0.8B CoreML es un artefacto de modelo publicado por altic-dev, un ajuste fino del modelo Qwen/Qwen3.5-0.8B convertido al formato CoreML para su ejecución nativa en el ecosistema Apple (macOS, iOS, iPadOS). Con 0,8 mil millones de parámetros, se posiciona en la gama ultraligera, pensada para inferencia en dispositivo con requisitos de memoria muy reducidos y sin dependencia de GPU dedicada.
 
-La relevancia de este modelo radica en su tamaño reducido (0.8B), que permite desplegarlo en entornos con recursos limitados, como teléfonos móviles o dispositivos edge, manteniendo capacidades de generación de texto. Sin embargo, la información pública disponible es muy limitada: no se especifican detalles de arquitectura, contexto, idiomas ni benchmarks. La licencia es no comercial y exige permiso escrito de ALTIC para uso comercial, redistribución o integración por terceros, lo que restringe su adopción en producción.
+El modelo resuelve el problema de desplegar un LLM de propósito general en hardware de consumo Apple, aprovechando las unidades Neural Engine y los aceleradores Metal del silicio de Apple. Al derivar de Qwen3.5-0.8B, hereda la arquitectura transformer densa del modelo base y su tokenizador multilingüe, aunque el autor no documenta en la model card el proceso exacto de conversión ni los datos de ajuste fino empleados.
+
+La relevancia actual del artefacto es limitada pero específica: cubre el nicho de aplicaciones on-device para plataformas Apple donde no es viable cargar pesos en FP16 desde safetensors ni depender de un servidor. La licencia es un punto crítico, ya que combina los términos Apache 2.0 del modelo upstream con restricciones adicionales de ALTIC que exigen permiso escrito para uso comercial, reventa alojada o integración en terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basado en Qwen/Qwen3.5-0.8B, presumiblemente transformer) |
-| Parametros totales | 0.8 mil millones (segun el nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-0.8B), empaquetado en CoreML |
+| Parametros totales | 0,8 mil millones (aproximado, segun el nombre del modelo) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato Core ML compilado) |
-| Idiomas soportados | no disponible |
-| Licencia | altic-non-commercial-with-apache-2.0-upstream (uso comercial requiere permiso escrito de ALTIC) |
-| Formato de pesos | Core ML (.mlmodelc) |
+| Tipos de cuantizacion | no disponible (el tamano del repo, 1,8 GB, sugiere pesos en precision reducida, probablemente FP16 o INT8, pero no se documenta) |
+| Idiomas soportados | no disponible (heredados del modelo base Qwen3.5-0.8B, sin confirmar por el autor) |
+| Licencia | altic-non-commercial-with-apache-2.0-upstream (Apache 2.0 upstream + terminos ALTIC restrictivos) |
+| Formato de pesos | CoreML (paquete .mlpackage/.mlmodelc); el repo no incluye safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Se sabe que parte de Qwen/Qwen3.5-0.8B como modelo base, que es un modelo de lenguaje de tipo transformer con 0.8 mil millones de parametros. ALTIC ha aplicado ajuste fino (fine-tuning), modificaciones de parametros, conversion del grafo a Core ML, optimizacion y empaquetado para su distribucion compilada. No se especifican los datos de entrenamiento, el numero de tokens procesados ni si se emplearon tecnicas como RLHF o DPO. Tampoco se mencionan innovaciones tecnicas especificas mas alla de la conversion a Core ML.
+El modelo es un ajuste fino de Qwen3.5-0.8B, un transformer denso de la familia Qwen 3.5. La model card no detalla la composición del dataset de ajuste, el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF, DPO o SFT. Tampoco se especifica si el ajuste fue supervisado sobre instrucciones, sobre datos de dominio concreto o si se trata únicamente de una conversión de formato sin modificación de pesos.
+
+La innovación técnica principal es el empaquetado en CoreML, que permite ejecutar el modelo sobre Neural Engine y GPU integrada de Apple mediante el runtime Core ML. No se documentan técnicas de decodificación especulativa, atención lineal ni otras optimizaciones de inferencia más allá del propio formato CoreML. El repositorio pesa 1,8 GB, lo que es coherente con un modelo de 0,8B parámetros almacenado en precisión de 16 bits junto con los metadatos del paquete CoreML.
 
 ## Capacidades
 
-No se han publicado capacidades detalladas en la informacion disponible. Dado que se trata de un modelo de lenguaje de 0.8B basado en Qwen, es razonable esperar generacion de texto, pero no hay confirmacion oficial sobre:
-
-- Generacion de texto general
-- Razonamiento o capacidades de codigo
-- Soporte de tool calling o function calling
-- Capacidades de agente o multi-step reasoning
-- Capacidades multilingues
-- Modos especiales (vision, audio, thinking mode)
-
-Se recomienda consultar la documentacion de Qwen3.5-0.8B para inferir capacidades base, aunque la informacion no esta disponible en esta ficha.
+- Generación de texto autoregresiva, heredada del modelo base Qwen3.5-0.8B.
+- Razonamiento básico y respuesta a instrucciones, sujeto a la calidad del ajuste fino de ALTIC, no documentada.
+- Capacidades multilingües presumiblemente heredadas del tokenizador Qwen, aunque el autor no declara idiomas soportados.
+- Ejecución on-device en plataformas Apple mediante Core ML, sin necesidad de servidor.
+- Soporte de tool calling y function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
+- Modo thinking, visión o audio: no disponible en la documentación.
 
 ## Casos de uso
 
-Dada la falta de especificaciones, los casos de uso son hipoteticos y deben validarse con pruebas reales. Posibles aplicaciones:
-
-- Inferencia en dispositivos iOS: al estar compilado en Core ML, puede integrarse en aplicaciones nativas de Apple para generar texto sin conexion, aprovechando el Neural Engine.
-- Asistentes personales offline: un chatbot ligero que funcione completamente en el dispositivo, preservando la privacidad del usuario.
-- Autocompletado de texto en aplicaciones de productividad: sugerencias de escritura en editores o clientes de correo.
-- Clasificacion o etiquetado de texto simple: tareas de NLP basico en entornos con restricciones de recursos.
-- Educacion y prototipado: experimentacion con modelos pequenos en entornos academicos o de investigacion no comercial.
-- Traduccion o resumen de textos cortos: si el modelo base soporta estas tareas, aunque no esta confirmado.
+- Aplicaciones iOS y iPadOS con inferencia local: el modelo puede integrarse como módulo CoreML dentro de una app para generar texto sin conexión, aprovechando el Neural Engine y evitando costes de API y latencia de red.
+- Asistentes de escritura offline en macOS: autocompletado, reescritura y resumen de notas en aplicaciones de productividad, con la ventaja de que los datos no salen del dispositivo.
+- Clasificación y etiquetado de texto en el borde: procesamiento de correos, mensajes o tickets en local para categorización y enrutamiento, adecuado por el reducido consumo de memoria del modelo de 0,8B.
+- Prototipado rápido de funcionalidades LLM en entornos Apple: validación de ideas de producto con un artefacto CoreML listo para usar antes de invertir en modelos mayores o en infraestructura cloud.
+- Filtrado y moderación de contenido on-device: análisis de texto generado por el usuario en aplicaciones de chat o foros, con inferencia local que reduce la exposición de datos sensibles.
+- Extracción de entidades y parsing de formularios: tareas de NLP estructurado en dispositivos Apple donde no se requiere un modelo grande y prima la privacidad y la latencia baja.
+- Educación y demos técnicas: ejemplo de despliegue CoreML de un LLM para talleres y pruebas de concepto sobre el stack de Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan datos de MMLU, HumanEval, GSM8K ni otras metricas estandar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Al ser un modelo Core ML compilado, los requisitos se centran en dispositivos Apple:
-
-- Compatible con dispositivos iPhone, iPad y Mac con chip Apple Silicon (A12 o posterior para Core ML con Neural Engine).
-- El tamano del repositorio es de aproximadamente 1.0 GB, lo que indica que el modelo compilado puede ocupar entre 500 MB y 1 GB en disco, dependiendo de la cuantizacion interna.
-- No se especifican requisitos de RAM ni VRAM, pero al ser un modelo de 0.8B, se espera que quepa en la memoria unificada de dispositivos modernos.
-- Opciones de despliegue: integracion directa en apps iOS/macOS mediante Core ML; no se mencionan adaptadores como vLLM, llama.cpp u Ollama.
+- VRAM estimada: no aplica en el sentido tradicional; al ser CoreML, el modelo se ejecuta sobre memoria unificada del sistema Apple. Con 1,8 GB de repositorio, la huella en memoria debería situarse en el entorno de 1 a 2 GB, aunque el autor no lo confirma.
+- GPU recomendadas: no aplica; el runtime objetivo es Core ML sobre Neural Engine y GPU integrada de chips Apple (serie M y A).
+- Cabe en hardware de consumo: sí, previsiblemente en cualquier Mac con chip Apple Silicon y en iPhone/iPad recientes con Neural Engine, aunque no se documentan los requisitos mínimos exactos.
+- Opciones de despliegue: Core ML (runtime nativo de Apple), coremltools para conversión y validación; no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI al no publicarse pesos en safetensors o GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para una comparativa rigurosa. El modelo base Qwen/Qwen3.5-0.8B no tiene ficha publica detallada en esta busqueda. Alternativas teoricas de tamano similar (0.5B-1B) incluyen modelos como TinyLlama, Phi-3-mini o Gemma-2-2B, pero no hay datos comparativos de rendimiento ni licencias equiparables. Se recomienda evaluar directamente el modelo en tareas concretas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fluid-1 Pico 0.8B CoreML | 0,8B | no disponible | CoreML | ALTIC no comercial + Apache 2.0 upstream | Hugging Face (altic-dev) |
+| Qwen3.5-0.8B | 0,8B | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face (Qwen) |
+| Modelos on-device Apple equivalentes | no disponible | no disponible | CoreML / MLX | variable | no disponible |
+
+La comparación directa con otras alternativas on-device para Apple no está documentada en la información proporcionada. El principal contraste es con su propio modelo base: Qwen3.5-0.8B ofrece pesos estándar y licencia Apache 2.0 sin restricciones adicionales, mientras que Fluid-1 Pico añade el empaquetado CoreML pero impone términos de uso más restrictivos.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el uso comercial, la redistribucion, la reventa alojada o la integracion por terceros requieren permiso escrito previo de ALTIC. Esto limita seriamente su uso en entornos empresariales o productos comerciales.
-- Tamano reducido: con 0.8B de parametros, es probable que el modelo presente limitaciones en tareas complejas de razonamiento, generacion de codigo o comprension profunda del lenguaje.
-- Informacion insuficiente: no se han publicado detalles sobre sesgos, riesgos de alucinacion, idiomas soportados ni limites de contexto. Es necesario realizar pruebas exhaustivas antes de cualquier despliegue.
-- Formato propietario: al estar compilado en Core ML, no es directamente utilizable con frameworks estandar como Transformers de Hugging Face, lo que dificulta su integracion en pipelines existentes.
-- Fecha de creacion reciente (julio de 2026) y sin descargas ni likes: el modelo no ha sido validado por la comunidad, lo que aumenta la incertidumbre sobre su calidad y estabilidad.
+- Licencia restrictiva: el uso comercial, la redistribución, la reventa alojada y la integración en terceros requieren permiso escrito previo de ALTIC, lo que limita seriamente su adopción en producción.
+- Con 0,8B parámetros, la capacidad de razonamiento, la precisión factual y el rendimiento en tareas complejas son inherentemente limitados en comparación con modelos de mayor tamaño.
+- Riesgo de alucinación elevado en un modelo de esta escala, especialmente en dominios especializados.
+- No se documentan los datos de ajuste fino, por lo que se desconoce el sesgo introducido por ALTIC y la calidad real del ajuste.
+- No se declaran idiomas soportados ni longitud de contexto; el uso multilingüe o con contextos largos no está garantizado.
+- El formato CoreML ata el modelo al ecosistema Apple; no es portable a Linux, Windows o servidores con GPU NVIDIA sin reconversión.
+- La ausencia de benchmarks y de documentación técnica detallada impide evaluar su calidad frente a alternativas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica falta de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/altic-dev/Fluid-1-Pico-0.8B-CoreML
-- Repositorio de archivos: https://huggingface.co/altic-dev/Fluid-1-Pico-0.8B-CoreML/tree/main
+- Hugging Face: https://huggingface.co/altic-dev/Fluid-1-Pico-0.8B-CoreML
 - Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Terminos de ALTIC (ALTIC-MODEL-TERMS.md): https://huggingface.co/altic-dev/Fluid-1-Pico-0.8B-CoreML/blob/main/ALTIC-MODEL-TERMS.md
+- Licencia Apache 2.0 del upstream: incluida en el repositorio como `LICENSE-QWEN-APACHE-2.0`
+- Términos de ALTIC: incluidos en el repositorio como `ALTIC-MODEL-TERMS.md`

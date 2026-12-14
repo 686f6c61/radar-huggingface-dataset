@@ -2,112 +2,111 @@
 
 ## Resumen
 
-Qwen3-1.7B-DFlash2-GGUF es una conversión a formato GGUF del modelo borrador (draft model) `rasyosef/Qwen3-1.7B-DFlash2`, publicada por oneiron-dev (Oneiron). No es un modelo de propósito general, sino un componente de decodificación especulativa diseñado para acelerar la inferencia de `Qwen/Qwen3-1.7B` dentro de `llama.cpp` upstream, sin necesidad de parches ni cambios en el cliente. Se carga junto al modelo objetivo mediante el flag `-md` y el tipo de especulación `--spec-type draft-dflash2`.
+Qwen3-1.7B-DFlash2-GGUF es una compilación en formato GGUF del modelo borrador (draft model) especulativo `rasyosef/Qwen3-1.7B-DFlash2`, diseñado para acelerar la decodificación de `Qwen/Qwen3-1.7B` en `llama.cpp` mediante decodificación especulativa con el tipo de draft `dflash2`. Lo publica el usuario oneiron-dev bajo licencia Apache 2.0. No es un modelo de propósito general: es un componente auxiliar que propone bloques de tokens en paralelo para que el modelo objetivo (Qwen3-1.7B) los verifique en un solo paso, manteniendo la distribución de salida exacta del target.
 
-La innovación principal es el "parallel block drafting" con `block_size=8`: el borrador propone bloques de tokens en paralelo que el modelo objetivo verifica en una sola pasada. Según las mediciones del autor en una RTX 4090, esto eleva el throughput de decodificación de un solo usuario de 386,18 tok/s a 497,92 tok/s (1,289x frente a decodificación plana), con un pico de VRAM de 2552 MiB usando el objetivo en Q4_K_M y caché KV en q8_0.
+La relevancia de esta release (v2, "VocaTrim") está en el recorte del vocabulario del cabezal de draft a 65.536 tokens mediante una tabla `d2t`, lo que reduce el tamaño del fichero y aumenta el throughput. Según la model card, en una RTX 4090 con `llama.cpp` upstream y decodificación greedy, la variante `q4mix-d2t64k-hQ4_0` alcanza 667,61 tok/s frente a 434,11 tok/s del target sin draft (1,538x), con un pico de VRAM de 2.648 MiB.
 
-El modelo es relevante para quienes despliegan Qwen3-1.7B en local y quieren ganar velocidad en cargas de un solo usuario (código, matemáticas, razonamiento y chat) sin sacrificar el objetivo. La arquitectura del borrador usa ventana deslizante de 2048 tokens en las tres primeras capas y atención completa en la última. La licencia es Apache 2.0.
+El modelo base subyacente es Qwen3-1.7B, un transformer denso de la familia Qwen3 con capacidades de razonamiento, código y multilingüismo. El borrador hereda esa arquitectura pero solo se usa para proponer tokens; la calidad final la determina siempre el modelo objetivo. El repo ocupa 1,4 GB e incluye tres ficheros GGUF con distintos equilibrios entre tamaño y velocidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3 (draft model para decodificación especulativa, block_size=8); 3 capas con ventana deslizante de 2048 tokens y última capa con atención completa |
-| Parametros totales | 304.894.976 (dato real en safetensors del modelo base); los GGUF publicados comparten embeddings y lm_head con el objetivo |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens en la configuración de benchmark (`-c 4096`); ventana deslizante interna de 2048 en las tres primeras capas |
-| Tipos de cuantizacion | Q8_0 (330.144.000 bytes) y Q4_K_M (185.309.440 bytes) |
-| Idiomas soportados | en (inglés, según la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Arquitectura | Transformer denso (draft model especulativo derivado de Qwen3-1.7B, con cabezal de draft DFlash2 y tabla `d2t` de vocabulario reducido) |
+| Parametros totales | 304.894.976 (metadatos del Hub); el modelo base Qwen3-1.7B tiene 1,7B |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la model card (los ejemplos de ejecución usan `-c 4096`) |
+| Tipos de cuantizacion | GGUF: `Q4_0-mix` con cabezal `Q4_0`, `Q4_0` puro con cabezal `Q4_0`, y `Q8_0` de vocabulario completo |
+| Idiomas soportados | en (declarado); el modelo base Qwen3 soporta multilingüismo amplio |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (para `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer ligero derivado de Qwen3-1.7B, con solo 304,9 M de parámetros, y comparte los embeddings y la `lm_head` con el modelo objetivo. Su diseño híbrido de atención combina una ventana deslizante de 2048 tokens en las tres primeras capas con atención completa en la capa final, lo que reduce el coste de cómputo del borrado sin perder contexto global en la verificación. El mecanismo de "parallel block drafting" (block_size=8) propone hasta 8 tokens por paso, que el objetivo valida de forma multi-fila.
+El modelo es un draft model para decodificación especulativa: un transformer derivado de Qwen3-1.7B que propone ráfagas de tokens en paralelo ("parallel block drafting"), que el modelo objetivo verifica en un único paso. La innovación principal de esta v2 es el recorte del vocabulario del cabezal de draft a 65.536 tokens mediante una tabla `d2t` (draft-to-target), lo que reduce el tamaño del fichero y el coste por paso de draft. Los tokens raros fuera de la tabla caen en la verificación del target, de modo que la distribución de salida se mantiene exacta.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El modelo deriva de `rasyosef/Qwen3-1.7B-DFlash2`, y esta publicación solo aporta la conversión a GGUF, la verificación y la medición. La innovación técnica destacable es la integración nativa en `llama.cpp` (versión b12377 o superior) mediante `--spec-type draft-dflash2`, con soporte de muestreo probabilístico opcional (`--spec-draft-sampling probabilistic`).
+No se detallan en la información disponible los datos de entrenamiento del draft (número de tokens, composición del dataset, uso de RLHF/DPO). El modelo base Qwen3-1.7B sí incorpora modos de razonamiento, pero la model card de este repo no describe ese proceso para el draft. La integración requiere `llama.cpp` con soporte para `--spec-type draft-dflash2`, sin parches de motor ni cambios en el cliente.
 
 ## Capacidades
 
-- Decodificación especulativa: acelera la generación del objetivo Qwen3-1.7B en cargas de un solo usuario, con ganancias medidas de hasta 1,698x en matemáticas y 1,583x en extracción.
-- Generación de texto asistida: no genera respuestas de forma autónoma, sino que propone tokens que el objetivo verifica.
-- Soporte de código, matemáticas, razonamiento y chat: las categorías con mayor aceleración son math (1,698x), extraction (1,583x) y reasoning (1,400x).
-- Integración con llama.cpp: funciona con `llama-server` y `llama-cli` sin parches, usando `-md` y `--spec-type draft-dflash2`.
-- Compatibilidad con endpoints: etiquetado como `endpoints_compatible`.
-- No soporta tool calling ni function calling de forma nativa como borrador; esas capacidades dependen del modelo objetivo.
-- Capacidades multilingües limitadas: la model card declara únicamente inglés.
-- Sin modo thinking, visión ni audio propios.
+- Aceleración de decodificación especulativa de Qwen3-1.7B en `llama.cpp` (hasta 1,538x en greedy sobre MT-Bench held-out, 2,170x en matemáticas).
+- Propuesta de bloques de tokens en paralelo con verificación exacta por parte del target.
+- Compatibilidad con muestreo greedy y no greedy (`--spec-draft-sampling probabilistic`).
+- Funciona junto a `Qwen3-1.7B-Q4_K_M.gguf` cargado con `-md`; no requiere cambios en el cliente.
+- El modelo base Qwen3-1.7B aporta generación de texto, razonamiento, código y matemáticas, pero esas capacidades pertenecen al target, no al draft.
+- Soporte de tool calling y agentes: heredado del target Qwen3, no del draft.
+- Capacidades multilingües: el draft declara solo `en`; el target Qwen3 es multilingüe.
 
 ## Casos de uso
 
-- Aceleración de asistentes de código en local: cargando el borrador junto a `Qwen3-1.7B-Q4_K_M.gguf` en una RTX 4090, se obtiene 1,316x de velocidad en tareas de coding, útil para autocompletado y generación de fragmentos en el editor.
-- Razonamiento matemático interactivo: con 1,698x de aceleración en math y longitud de aceptación de 4,59 tokens, es adecuado para tutores o resolutores paso a paso que requieren baja latencia por token.
-- Extracción de información estructurada: la categoría extraction alcanza 1,583x y 4,07 de longitud de aceptación, lo que lo hace idóneo para pipelines que convierten texto libre en JSON o campos tabulares.
-- Chat de un solo usuario en GPUs de consumo: con 2552 MiB de pico en una RTX 4090 (o tarjetas menores para el objetivo 1.7B), permite desplegar un chatbot local con mayor fluidez percibida.
-- Evaluación y benchmarking de decodificación especulativa: sirve como referencia reproducible para comparar estrategias de draft (frente a `ngram-mod`) en configuraciones greedy y con caché KV cuantizada.
-- Prototipado de agentes de razonamiento multi-paso: la ganancia de 1,400x en reasoning reduce el coste temporal de cadenas de pensamiento largas en entornos de desarrollo.
-- Despliegue en servidores con concurrencia baja: para uno o dos usuarios simultáneos, el borrador mantiene la ventaja; con alta concurrencia se recomienda volver a decodificación plana.
+- Servicio de inferencia de un solo usuario en `llama.cpp`: cargar el draft con `-md` junto al target `Q4_K_M` para elevar el throughput de 434 a ~667 tok/s en una RTX 4090, útil en asistentes interactivos de baja latencia.
+- Extracción estructurada de JSON: la card reporta 1,878x de aceleración en la categoría extraction, adecuado para pipelines que convierten texto libre en campos estructurados.
+- Razonamiento matemático y STEM: 2,170x en math y 1,367x en stem, útil en herramientas de resolución de problemas con salidas largas y altamente predecibles.
+- Generación de código en local: 1,627x en coding, apropiado para autocompletado o generación de parches en un IDE con GPU de consumo.
+- Despliegue en estaciones de trabajo con una sola RTX 4090: el pico de VRAM medido (2.648 MiB) permite convivir con otras cargas en la misma GPU.
+- Evaluación comparativa de técnicas de speculative decoding: los tres ficheros (Q8_0, Q4_0, Q4_0-mix) permiten medir el compromiso entre tamaño de fichero y velocidad en un mismo entorno.
+- Prototipado de agentes multi-paso con contexto moderado (4.096 tokens en los ejemplos), donde la latencia por token es crítica.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en run `NE-099-qwen3-17b-mtbench80-v4`, RTX 4090, llama.cpp upstream, 80 prompts held-out en 8 categorías, decodificación greedy, `-c 4096`, caché KV q8_0.
+Resultados de la model card en RTX 4090, `llama.cpp` upstream, 80 prompts MT-Bench held-out, greedy, `--spec-draft-n-max 7`, KV cache `q8_0`:
 
-| Arm | Weighted tok/s | vs Plain (IC bootstrap) | vs ngram-mod | Live acc. len | Large-margin div |
-|---|---:|---:|---:|---:|---:|
-| Plain target (dos runs en frío) | 386,18 | baseline | — | — | — |
-| ngram-mod | 383,44 | 0,993x | baseline | — | — |
-| DFlash2 Q4_K_M | 489,67 | 1,268x [1,200; 1,340] | 1,277x | 3,19 | 0 |
-| DFlash2 Q8_0 | 497,92 | 1,289x [1,229; 1,355] | 1,299x | 3,21 | 0 |
+| Arm | tok/s ponderado | vs Plain | vs v1 Q8_0 | Long. aceptación | ms/paso | VRAM pico (MiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| Plain target (dos runs fríos) | 434,11 | baseline | — | — | 2,30 | — |
+| Full-vocab `Q8_0` (v1) | 644,44 | 1,485x | baseline | 3,21 | 4,98 | 2.552 |
+| `Q4_0` + `d2t-64K` `Q4_0` head (v2 compacto) | 664,40 | 1,531x | 1,031x | 3,11 | 4,68 | 2.608 |
+| `Q4_0-mix` + `d2t-64K` `Q4_0` head (v2) | 667,61 | 1,538x | 1,036x | 3,13 | 4,68 | 2.648 |
 
-Desglose por categoría para DFlash2 Q8_0:
+Desglose por categoría de la variante `Q4_0-mix` + `d2t-64K`:
 
-| Categoría | vs Plain | Live acc. len |
-|---|---:|---:|
-| coding | 1,316x | 3,37 |
-| extraction | 1,583x | 4,07 |
-| humanities | 1,059x | 2,63 |
-| math | 1,698x | 4,59 |
-| reasoning | 1,400x | 3,44 |
-| roleplay | 1,099x | 2,67 |
-| stem | 1,156x | 2,84 |
-| writing | 1,295x | 3,01 |
+| Categoría | vs Plain | Long. aceptación | ms/paso |
+|---|---:|---:|---:|
+| coding | 1,627x | 3,33 | 4,71 |
+| extraction | 1,878x | 3,92 | 4,83 |
+| humanities | 1,280x | 2,57 | 4,61 |
+| math | 2,170x | 4,56 | 4,84 |
+| reasoning | 1,638x | 3,34 | 4,69 |
+| roleplay | 1,296x | 2,60 | 4,62 |
+| stem | 1,367x | 2,75 | 4,63 |
+| writing | 1,449x | 2,93 | 4,65 |
+
+Muestreo no greedy (`T=1.0`, `top_p=0.95`, `top_k=20`, 16 prompts): plain 433,61 tok/s; draft greedy 651,39 tok/s (1,502x, longitud de aceptación 3,06); draft probabilístico 620,59 tok/s (1,431x, 2,90).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2552 MiB de pico con objetivo Qwen3-1.7B-Q4_K_M, borrador ganador y caché KV q8_0 a `-c 4096`.
-- GPU recomendadas: RTX 4090 (24 GB) para el benchmark publicado; tarjetas de consumo menores son viables para el objetivo 1.7B, ya que el pico es de ~2,5 GB.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~4 GB de VRAM libre para esta configuración.
-- Opciones de despliegue: llama.cpp (b12377 o superior) con `llama-server` o `llama-cli`; requiere `--spec-type draft-dflash2`. No se documenta soporte en vLLM, TGI u Ollama.
-- Throughput estimado: 497,92 tok/s ponderados en RTX 4090 con Q8_0; 489,67 tok/s con Q4_K_M.
-- Latencia: no disponible de forma explícita; la longitud de aceptación media es de 3,21 tokens por paso.
-- Flags relevantes: `-ngl 99 -ngld 99 -c 4096 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-draft-n-max 7 --spec-draft-p-min 0`.
+- VRAM estimada: 2.552 MiB (v1 Q8_0), 2.608 MiB (Q4_0 compacto) y 2.648 MiB (Q4_0-mix) de pico medido en RTX 4090, incluyendo el target Q4_K_M.
+- GPU recomendadas: RTX 4090 (medido); cualquier GPU con ≥3 GB libres debería acomodar el conjunto según los picos reportados, aunque no se han publicado mediciones en otras tarjetas.
+- Cabe en GPU de consumo: sí, con los datos de la RTX 4090; no se aportan cifras para gamas inferiores.
+- Opciones de despliegue: `llama.cpp` upstream con `--spec-type draft-dflash2` (requisito imprescindible); ejemplo con `llama-server` en la model card.
+- Latencia y throughput: 667,61 tok/s greedy (1,538x) y 4,68 ms/paso en RTX 4090; 651,39 tok/s con muestreo no greedy.
+- Tamaños de fichero: 297.113.888 bytes (`q4mix-d2t64k-hQ4_0`), 253.761.824 bytes (`Q4_0-d2t64k-hQ4_0`) y 330.143.968 bytes (`Q8_0`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Qwen3-1.7B-DFlash2-GGUF (este) | 304,9 M (borrador) | 4096 en benchmark | Decodificación especulativa block_size=8 | Apache 2.0 | Hugging Face, GGUF |
-| ngram-mod (en llama.cpp) | n/a (basado en n-gramas) | según objetivo | Draft por n-gramas | según llama.cpp | Integrado en llama.cpp |
-| Decodificación plana de Qwen3-1.7B | 1,7 B (objetivo) | según objetivo | Sin draft | Apache 2.0 | Hugging Face |
-
-Frente a `ngram-mod`, el borrador DFlash2 ofrece 1,299x de mejora adicional (497,92 frente a 383,44 tok/s). Frente a la decodificación plana, la ganancia es de 1,289x con intervalo de confianza [1,229; 1,355]. No se dispone de comparación con otros borradores neuronales en la información proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oneiron-dev/Qwen3-1.7B-DFlash2-GGUF (v2) | 305M (draft) | no disponible | 667,61 tok/s (1,538x) en RTX 4090 | apache-2.0 | GGUF en HF |
+| rasyosef/Qwen3-1.7B-DFlash2 | no disponible | no disponible | no disponible | no disponible | HF (origen del draft) |
+| Full-vocab `Q8_0` v1 (mismo repo) | 305M (draft) | no disponible | 644,44 tok/s (1,485x) | apache-2.0 | GGUF en HF |
+| Qwen/Qwen3-1.7B (target sin draft) | 1,7B | no disponible | 434,11 tok/s (baseline) | apache-2.0 | HF, GGUF vía unsloth |
 
 ## Limitaciones y advertencias
 
-- Alta concurrencia: con dos a cuatro slots simultáneos, la decodificación plana por lotes es más rápida; el autor recomienda `-kvu --cache-ram 0 --no-cache-idle-slots --spec-draft-n-max 4` en ese escenario.
-- Empates cercanos en greedy: la verificación multi-fila puede alterar argmax en empates próximos dentro de matmuls cuantizados; el autor verificó 0 divergencias con margen de logit superior a 0,50 en los 80 prompts, pero el riesgo persiste en otros datos.
-- Dependencia de tarea: las ganancias son muy variables (1,059x en humanities frente a 1,698x en math); no es una aceleración universal.
-- Idioma: la model card declara únicamente inglés; el rendimiento en castellano no está medido.
-- No es un modelo autónomo: requiere el objetivo Qwen3-1.7B y una versión concreta de llama.cpp (b12377 o superior); no funciona en otros runtimes sin adaptación.
-- Riesgo de alucinación: heredado del modelo objetivo Qwen3-1.7B, no evaluado de forma independiente en esta publicación.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y del borrador original (`rasyosef/Qwen3-1.7B-DFlash2`), ambos Apache 2.0 según la model card.
-- Los datos de sesiones de agente del autor requieren licencia separada (contacto: contact@oneiron.dev).
+- El cabezal `d2t` de vocabulario reducido solo propone tokens dentro de su tabla de 65.536; los tokens raros caen en la verificación del target, lo que mantiene la distribución exacta pero puede reducir la tasa de aceptación.
+- La sobrecarga del draft pesa más en prosa de alta entropía (1,280x en humanities, 1,296x en roleplay) que en matemáticas (2,170x) o extracción (1,878x).
+- En batching concurrente, la decodificación batched plana es más rápida que la especulativa: no es adecuado para alta concurrencia.
+- En empates cercanos (near-ties), la verificación multi-fila puede invertir argmax en matmuls cuantizados; la card reporta 0 divergencias por encima de 0,50 de margen de logit en 80 prompts, pero el riesgo existe en empates.
+- El draft declara únicamente inglés; el comportamiento en otros idiomas depende del target.
+- Requiere `llama.cpp` con `--spec-type draft-dflash2`; versiones sin ese soporte no pueden cargarlo.
+- Es un componente auxiliar, no un modelo autónomo: no debe usarse como generador principal.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-1.7B y del draft original `rasyosef/Qwen3-1.7B-DFlash2`.
+- No se han publicado datos de sesgos ni de alucinación específicos del draft; aplican los del target Qwen3-1.7B.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/Qwen3-1.7B-DFlash2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Borrador original: https://huggingface.co/rasyosef/Qwen3-1.7B-DFlash2
-- Objetivo GGUF recomendado: https://huggingface.co/unsloth/Qwen3-1.7B-GGUF
-- Sitio del autor: https://oneiron.dev
+- Draft original: https://huggingface.co/rasyosef/Qwen3-1.7B-DFlash2
+- GGUF del target (ejemplo de la card): https://huggingface.co/unsloth/Qwen3-1.7B-GGUF
+- `llama.cpp` (requerido, con `--spec-type draft-dflash2`): no disponible en la información proporcionada

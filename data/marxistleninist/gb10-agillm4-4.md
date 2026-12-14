@@ -2,108 +2,90 @@
 
 ## Resumen
 
-GB10-AGILLM4.4 es un repositorio de Hugging Face publicado por el usuario MarxistLeninist que, segun su propia model card, no contiene pesos de modelo ni un checkpoint reanudable completo, sino el codigo fuente de un entrenador de un solo fichero (`AGILLM4.4_GB10_singlefile.py`, 1.992.257 bytes, SHA-256 `e2d1cf7b5149a0022bf29ed665950f3d74bb83deeb5087604019102d7dd2e69a`) junto con evidencia de publicacion. Se trata, por tanto, de una publicacion "source-only" asociada a un proceso de entrenamiento observado, no de un modelo listo para inferencia.
+GB10-AGILLM4.4 es una publicación de código fuente de un entrenador de modelos de lenguaje, no un modelo con pesos descargables. El autor, identificado en Hugging Face como MarxistLeninist, distribuye un único archivo Python de 1.992.257 bytes que contiene el runtime de entrenamiento con carga en caliente de checkpoints (checkpoint hotload) y que fue observado en ejecución bajo el PID 191684 el 14 de septiembre de 2026. El repositorio es, por tanto, una release source-only: incluye el script de entrenamiento y evidencias de publicación, pero no los pesos ni un checkpoint reanudable completo.
 
-La model card documenta un entrenamiento reanudado desde el estado 2.865.825, con heartbeats observados en los pasos 2.865.826 (loss 5,445), 2.865.848 (loss 5,051) y 2.865.869 (loss 7,787), y una auditoria contable de un intervalo de 548,933 segundos (21:14:42–21:23:51 UTC del 14 de septiembre de 2026) que cubre los pasos 2.865.114 a 2.865.487, con 373 actualizaciones comprometidas de 373 intentos. El autor retira explicitamente dos cifras de rendimiento anunciadas previamente (77.931 tokens/s brutos y 3.338 tokens/s equivalentes full-stack) por un defecto de contabilidad en el contador de lote.
+El interés técnico del artefacto no reside en un modelo entrenado, sino en la documentación de un proceso de entrenamiento en curso. El autor publica correcciones de contabilidad de throughput, hashes SHA-256 del código, verificaciones de continuidad entre procesos y métricas de pérdida en un conjunto heldout fijado por checksum. La release corrige explícitamente cifras anteriores de rendimiento (77.931 tokens/s brutos y 3.338 tokens/s equivalentes de pila completa) que resultaron inválidas porque el contador nominal de batch computaba 56 filas mientras los objetivos locales procesaban solo dos.
 
-No se declara arquitectura, numero de parametros, longitud de contexto, idiomas soportados, tipos de cuantizacion ni resultados de benchmarks. La relevancia del repositorio es documental y de reproducibilidad: fija hashes, evidencia de continuidad entre procesos y una correccion contable, no capacidades de modelo utilizables por si mismas.
+No hay información pública sobre arquitectura del modelo, número de parámetros, longitud de contexto, tokenizador ni idiomas soportados. La model card menciona objetivos AR, SAT, NAT y anclas de pila completa, además de decodificación DBlock, pero no detalla la topología de la red. Cualquier evaluación del modelo como tal es imposible con los datos disponibles: lo que se puede evaluar es la infraestructura de entrenamiento y su trazabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; la model card menciona ramas AR (autoregresiva) local, objetivos SAT y NAT, "anclas full-stack" y un componente denominado DBlock, sin especificacion formal de arquitectura |
+| Arquitectura | no disponible (la model card menciona objetivos AR, SAT y NAT, y decodificación DBlock, sin detallar la topología) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se declara que sea MoE) |
-| Longitud de contexto | no disponible; la configuracion de lanzamiento auditada usa `block=2048`, pero no se declara como longitud de contexto del modelo |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la configuración de lanzamiento citada usa block=2048) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (la model card indica que la exportacion no asigna licencia de software adicional) |
-| Formato de pesos | no hay pesos; el artefacto es codigo fuente Python (`.py`). No hay safetensors, GGUF ni ONNX |
-| Tipo de publicacion | source-only release (trainer + evidencia), sin checkpoint resumible ni tokenizer |
-| Tamano del artefacto principal | 1.992.257 bytes |
-| Hash SHA-256 del trainer | `e2d1cf7b5149a0022bf29ed665950f3d74bb83deeb5087604019102d7dd2e69a` |
-| Fecha de creacion | 2026-09-14T21:09:19Z |
-| Fecha de actualizacion | 2026-09-14T21:47:21Z |
-| Descargas / likes | 0 / 0 |
+| Licencia | other (sin licencia de software adicional asignada por esta exportación) |
+| Formato de pesos | no disponible (release source-only: no contiene pesos ni checkpoint completo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no incluye una descripcion arquitectonica formal: no se especifica si el modelo es un transformer denso, un MoE, un SSM o un hibrido. El unico material tecnico son referencias internas del codigo fuente, que menciona un "e2e local AR branch" (lineas 7733–7734 del hash auditado), objetivos SAT y NAT, "full-stack anchors", "DBlock continuation state" y "Dynamic SAT-var gradient receipts". El runtime de hotload de checkpoint esta embebido en el propio fichero entrenador, de modo que la reanudacion depende de activos externos compatibles (shards de checkpoint, tokenizer y plan de hotload) que no se publican en el repositorio.
+La publicación no describe la arquitectura del modelo. El archivo canónico `AGILLM4.4_GB10_singlefile.py` (SHA-256 `e2d1cf7b5149a0022bf29ed665950f3d74bb83deeb5087604019102d7dd2e69a`) integra el runtime de carga en caliente de checkpoints dentro del propio entrenador. La configuración de lanzamiento citada en la auditoría usa `batch_size=56`, `block=2048` y `dblock_local_rows=2`. La model card menciona múltiples pasadas de objetivos (AR, SAT, NAT) y anclas de pila completa, además de "recibos de gradiente SAT-var dinámicos", pero no especifica número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-Sobre los datos de entrenamiento no hay informacion: no se declara el numero de tokens, la composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. La unica innovacion tecnica descrita con detalle es la correccion contable: en el hash anterior `cf1c22ed...`, la linea 26155 asigna `toks_processed = BLOCK * BATCH` y las lineas 18350–18445 propagan ese valor a los contadores de tokens brutos y equivalentes, mientras que la rama AR local usa `ids_l = ids[:_dblock_local_rows(args, ids)]` con `batch_size=56`, `block=2048` y `dblock_local_rows=2`. Es decir, el contador nominal contaba 56 filas cuando el objetivo end-to-end procesaba 2. Como estimacion derivada (no certificada), 373 actualizaciones x 2 filas locales x 2.048 posiciones / 548,933 s equivalen a aproximadamente 2.783 posiciones de secuencia de entrada locales por segundo para una unica pasada de lote local por actualizacion.
+El estado de entrenamiento documentado arranca en el paso 2.865.825. El primer heartbeat observado confirmó el paso 2.865.826 con pérdida finita de 5,445; heartbeats posteriores alcanzaron 2.865.848 (pérdida 5,051) y 2.865.869 (pérdida 7,787). En el conjunto heldout fijado por checksum (`513b30203ffd18167655deb2d9cd610541df87d1ea0b8a0f9241c58e68703d21`), la entropía cruzada fue 5,3548923 en el paso 2.865.113 y 5,3534043 en el paso 2.865.515. El autor advierte que este descenso mínimo no demuestra convergencia a largo plazo. El proceso BNB 100680 recibió SIGTERM y completó checkpoint limpio en el paso 2.865.515; fue sustituido por el proceso de recuperación 148323, que reanudó desde ese mismo checkpoint con el mismo hash de fuente.
 
 ## Capacidades
 
-El artefacto publicado no es un modelo de inferencia, por lo que no se pueden atribuir capacidades generativas. Lo que si puede hacer el material publicado:
-
-- Reanudar entrenamiento desde un checkpoint compatible: el runtime de hotload esta embebido en el fichero entrenador y el autor documenta la reanudacion desde el estado 2.865.825.
-- Continuar el estado de DBlock y restaurar estado de optimizador, scaler y RNG de Torch/CUDA/Python/NumPy tras una parada (verificado de forma independiente sobre el checkpoint 2.865.515).
-- Emitir heartbeats de progreso con paso comprometido y perdida finita muestreada.
-- Producir recibos de gradiente SAT-var.
-- Mantener contadores de tokens brutos y equivalentes full-stack, actualmente marcados como defectuosos en su version auditada.
-- Verificar integridad de artefactos: el publicador SG comprueba hashes declarados, patrones de credenciales antes del commit y verifica los bytes subidos contra el commit inmutable de Hugging Face.
-- Coordinar publicacion source-only mediante las pasarelas `sg_hf_repo_status` y `sg_hf_repo_publish`, con journal de publicacion duradero, control de concurrencia y comprobacion de commit padre.
-- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, function calling, agentes, razonamiento multi-paso y capacidades multilingues: no evaluables, no se dispone de pesos ni de evaluaciones publicadas.
+- No se documentan capacidades de inferencia del modelo: la release no incluye pesos ni tokenizador.
+- Entrenamiento con carga en caliente de checkpoints y reanudación desde estado guardado verificada (optimizador, scaler, RNG de Torch/CUDA/Python/NumPy y estado DBlock).
+- Auditoría de contabilidad de tokens integrada en el entrenador, con distinción entre tokens brutos y posiciones de secuencia de entrada locales.
+- Publicación coordinada entre dos gateways SG mediante un journal durable (`sg_hf_repo_status`, `sg_hf_repo_publish`) con verificación de hashes y comprobación de commits padre.
+- Verificación de bytes subidos contra el commit inmutable de Hugging Face tras la publicación.
+- No hay información sobre tool calling, agentes, capacidades multilingües ni modos de razonamiento.
 
 ## Casos de uso
 
-- Reproduccion de entrenamientos: el trainer se puede ejecutar con shards de checkpoint compatibles, tokenizer y plan de hotload para continuar el estado 2.865.825. Es adecuado porque el autor documenta la ruta de origen exacta (`/workspace/gb10_checkpoint_hotload_20260914/v2/agillm44_hf_hotload_v2.py`) y el hash del fichero.
-- Auditoria de contabilidad de tokens: usar `TOKEN_ACCOUNTING_AUDIT.json` y `training-status.json` para reconstruir por que 373 actualizaciones acreditaban un numero de tokens incorrecto y recalcular el trabajo real por actualizacion. Apropiado porque el intervalo auditado, el numero de pasos y la configuracion de lanzamiento estan fijados.
-- Trazabilidad de continuidad entre procesos: reconstruir el relevo del proceso 100680 (SIGTERM con checkpoint limpio en el paso 2.865.515) por el proceso de recuperacion 148323 que ejecuta el mismo hash canonico. Util para depurar paradas y reanudaciones en entrenamientos largos.
-- Diagnostico de estabilidad y fallos no finitos: los PID 68926 y 87582 fallaron con perdidas no finitas tras una unica actualizacion comprometida, mientras que el proceso 148323 alcanzo el paso 2.865.671 con loss 7,863. Sirve para separar intentos fallidos de ejecuciones validas.
-- Publicacion coordinada source-only: emplear las pasarelas SG para replicar el flujo de publicacion con journal duradero, comprobacion de commit padre y restriccion a fuente, tal como describe `SG_REPO_COORDINATION.md`.
-- Validacion de integridad de artefactos: verificar el SHA-256 del trainer y de los ficheros declarados, y comprobar los bytes subidos contra el commit inmutable de Hugging Face antes de aceptar una copia. Apropiado porque el autor exige que los ficheros en cuarentena de intentos fallidos no se promocionen como checkpoints sanos.
-- Control de licencia antes de redistribuir: la licencia "other" obliga a revisar los terminos antes de cualquier uso comercial o redistribucion del codigo, dado que no se asigna licencia de software adicional.
+- Reproducción de infraestructura de entrenamiento: el archivo fuente permite a un equipo con los checkpoints, tokenizador y configuración privada adecuados reconstruir el pipeline de carga en caliente y reanudación, útil para auditar cómo se gestionan interrupciones (SIGTERM) sin perder estado del optimizador ni de los generadores aleatorios.
+- Auditoría de métricas de throughput: el documento `TOKEN_ACCOUNTING_AUDIT.json` sirve como caso de estudio de cómo un contador de batch mal dimensionado (56 filas nominales frente a 2 filas procesadas) infla las cifras de rendimiento; aplicable a equipos que revisan sus propios informes de entrenamiento.
+- Diseño de sistemas de checkpoint tolerantes a fallos: la secuencia de procesos 100680, 148323, 68926 y 87582 documenta fallos por pérdidas no finitas y recuperaciones limpias, un material útil para diseñar políticas de cuarentena de checkpoints corruptos.
+- Trazabilidad de publicaciones en Hugging Face: el mecanismo de journal durable y verificación post-commit puede reutilizarse en pipelines que publican artefactos de entrenamiento con requisitos de integridad criptográfica.
+- Formación de equipos de MLOps: la model card funciona como ejemplo de documentación de incidentes de entrenamiento con PIDs, timestamps UTC, hashes y pasos concretos.
+- No es adecuado para inferencia, generación de texto, código, matemáticas ni ninguna tarea de modelo desplegado, dado que no se distribuyen pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, y no existen pesos que evaluar.
+No se han publicado resultados de benchmarks en la información disponible.
 
-Como referencia documental (no son benchmarks), se incluyen las observaciones de perdida registradas en la model card:
+La model card incluye métricas de entrenamiento, no de evaluación de capacidades:
 
-| Paso | Perdida | Contexto |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| 2.865.113 | 5,3548923 | conjunto heldout fijo, SHA-256 `513b30203ffd18167655deb2d9cd610541df87d1ea0b8a0f9241c58e68703d21` |
-| 2.865.515 | 5,3534043 | mismo conjunto heldout fijo |
-| 2.865.671 | 7,863 | heartbeat del proceso de recuperacion 148323 |
-| 2.865.826 | 5,445 | primer heartbeat observado de la build GB10 |
-| 2.865.848 | 5,051 | heartbeat posterior |
-| 2.865.869 | 7,787 | heartbeat posterior |
-
-Estas cifras son perdidas de entrenamiento muestreadas o de un unico conjunto heldout, no indicadores de capacidad. El propio autor advierte que el descenso de heldout (de 5,3548923 a 5,3534043) no demuestra convergencia a largo plazo ni permite descartar por si solo un colapso de calidad. El rendimiento de trabajo real del monitor figura como "unverified" y la publicacion no certifica ninguna tasa total de trabajo real ni equivalente full-stack.
+| Perdida en paso 2.865.826 | 5,445 | Primer heartbeat observado |
+| Perdida en paso 2.865.848 | 5,051 | Heartbeat posterior |
+| Perdida en paso 2.865.869 | 7,787 | Heartbeat posterior |
+| Entropia cruzada heldout, paso 2.865.113 | 5,3548923 | Conjunto fijado por checksum |
+| Entropia cruzada heldout, paso 2.865.515 | 5,3534043 | Mismo conjunto |
+| Throughput anterior declarado | 77.931 tokens/s brutos; 3.338 tokens/s equivalentes | Marcado como inválido por el autor |
+| Estimacion derivada local | ~2.783 posiciones de secuencia de entrada/s | 373 updates × 2 filas × 2.048 posiciones / 548,933 s; solo una pasada de batch local |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable, no se publican pesos. Sin pesos no hay requisito de VRAM de inferencia.
-- VRAM estimada para entrenamiento: no disponible. No se declara el tamano del modelo, el numero de parametros ni el estado del optimizador.
-- GPU observadas: la build se describe como "USA GB10", correspondiente a la familia NVIDIA GB10 (Grace Blackwell). La model card menciona ademas un carril separado registrado en una RTX 3090, que esta publicacion afirma no modificar.
-- GPU recomendadas: no disponible; el autor no publica una matriz de hardware soportado.
-- Viabilidad en GPU de consumo: indeterminable sin datos de tamano de modelo. La unica referencia concreta es la mencion a una RTX 3090 como carril separado, no como plataforma de esta build.
-- Opciones de despliegue: no aplicable para inferencia (no hay runtime, ni vLLM, llama.cpp, Ollama, TGI ni equivalente). Para el entrenamiento, el unico mecanismo descrito es el runtime de checkpoint-hotload embebido en el fichero entrenador, con dependencia de shards de checkpoint, tokenizer, dependencias y configuracion de runtime privada no publicada.
-- Latencia y throughput: no se certifica ninguna cifra. Las anteriores (77.931 tokens/s brutos y 3.338 tokens/s equivalentes full-stack) quedan marcadas como invalidas para comparaciones de trabajo real. La unica estimacion derivada es de aproximadamente 2.783 posiciones de secuencia de entrada locales por segundo para una unica pasada de lote local por actualizacion, y no cubre pasadas repetidas AR/SAT/NAT, objetivos supervisados ni anclas full-stack.
+- VRAM estimada para inferencia: no disponible (no hay pesos publicados).
+- GPU mencionadas en la documentación: una RTX 3090 en un carril de publicación separado y un sistema GB10 (el autor indica que esta publicación no reinicia el entrenamiento ni modifica la RTX 3090).
+- No hay información sobre si el modelo cabe en GPU de consumo, ya que se desconoce su tamaño.
+- Opciones de despliegue: no aplicables; la release es un entrenador en Python, no un artefacto servible con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: el único dato derivado es de ~2.783 posiciones de secuencia de entrada por segundo para una pasada de batch local por update, calculado sobre 373 updates en 548,933 segundos. El autor no certifica throughput total de trabajo real.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa porque el repositorio no contiene un modelo, sino codigo de entrenamiento sin pesos, sin arquitectura declarada, sin numero de parametros y sin evaluaciones. No se ha identificado en la informacion proporcionada ningun artefacto comparable de la misma categoria (publicaciones source-only de entrenadores con auditoria contable) con el que contrastar parametros, contexto, rendimiento o licencia.
+No disponible. No se conocen modelos comparables porque la publicación no define arquitectura, tamaño ni capacidades de inferencia. Tampoco existen alternativas directamente equiparables como release source-only de un entrenador con este nivel de auditoría documentada en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni checkpoint resumible completo. No sirve para inferencia ni para evaluacion de capacidades.
-- La reproduccion exige activos no publicados: shards de checkpoint compatibles, tokenizer, dependencias y configuracion de runtime privada.
-- Licencia "other" sin licencia de software adicional asignada: el uso comercial y la redistribucion quedan en un marco juridico indeterminado que debe aclararse antes de cualquier explotacion.
-- Las cifras de rendimiento anunciadas previamente quedan invalidadas por el propio autor por un error de contabilidad; no deben reutilizarse ni sustituirse por etiquetas totalizadoras enganosas.
-- Sesgos conocidos: no disponibles. No existe informacion sobre datos de entrenamiento, composicion del dataset ni proceso de alineamiento.
-- Riesgo de alucinacion: no evaluable, al no haber modelo ni evaluaciones publicadas.
-- Limitaciones de contexto o idioma: no disponibles; no se declara longitud de contexto ni cobertura idiomatica.
-- Fiabilidad del checkpoint: dos intentos anteriores (PID 68926 y 87582) fallaron con perdidas no finitas tras una actualizacion comprometida. Los ficheros en cuarentena de esos intentos no deben promocionarse como checkpoints sanos.
-- Estabilidad no demostrada: el descenso de perdida en el conjunto heldout fijo es minimo y el autor advierte explicitamente que no prueba convergencia a largo plazo.
-- Contadores y metricas en revision: los contadores historicos de tokens, LR y checkpoint no se han reescrito, y el monitor marca el throughput de trabajo real como no verificado.
-- Ausencia de validacion externa: cero descargas y cero likes, sin evaluaciones de terceros ni comunidad que respalde las afirmaciones.
-- Cronologia y verificabilidad: la model card esta fechada el 14 de septiembre de 2026 y se apoya en observaciones de PID y ficheros de estado en rutas de workspace no accesibles publicamente; el contenido no es verificable de forma independiente con la informacion disponible.
+- La release no contiene pesos ni checkpoint completo: es imposible ejecutar inferencia o evaluar el modelo con este repositorio.
+- Las cifras de rendimiento previamente publicadas (77.931 tokens/s y 3.338 tokens/s equivalentes) están marcadas como inválidas por el propio autor; no deben citarse como mediciones de trabajo real.
+- El throughput total de trabajo real está marcado como "unverified" y el autor no certifica ninguna cifra corregida.
+- La licencia es "other" y el autor declara explícitamente que esta exportación no asigna licencia de software adicional; el uso comercial queda sin marco claro.
+- Los PIDs y heartbeats son observaciones fechadas, no identificadores vivos ni garantías de continuidad.
+- El descenso de entropía cruzada heldout (de 5,3548923 a 5,3534043) es mínimo y no demuestra convergencia; el autor lo advierte.
+- Los intentos previos con PIDs 68926 y 87582 fallaron con pérdidas no finitas tras un update; los archivos en cuarentena no deben promoverse como checkpoints sanos.
+- No hay información sobre sesgos, alucinación, cobertura idiomática ni comportamiento en producción, al no existir un modelo desplegable.
+- El nombre del repositorio y del autor incluyen referencias políticas; esto no afecta a la evaluación técnica pero conviene tenerlo en cuenta al citar la fuente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MarxistLeninist/GB10-AGILLM4.4
-- No se han encontrado enlaces adicionales relevantes (papers, blogs, repositorios o demos) en la busqueda web realizada. Los resultados devueltos corresponden a Google Gemini y no guardan relacion con este modelo.
-- Referencias internas citadas en la model card y no enlazadas publicamente: `TOKEN_ACCOUNTING_AUDIT.json`, `training-status.json`, `SG_REPO_COORDINATION.md`, `current_run_status.json`, `resume_status.json`, `UNQUALIFIED_NONFINITE.json`.
+- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.

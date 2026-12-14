@@ -2,49 +2,48 @@
 
 ## Resumen
 
-MOSS-GGUF-INT8-Collection es una coleccion de pesos en formato GGUF publicada por el usuario BigDannyPt en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una recopilacion de conversiones a GGUF de modelos de generacion de imagenes de la familia Illustrious (modelos de difusion orientados a la generacion de ilustraciones), concretamente Dirty-Moss y SNOFS Moss, segun indica la propia model card.
+MOSS-GGUF-INT8-Collection es una coleccion de pesos en formato GGUF cuantizados a INT8 para una serie de modelos de generacion de imagenes de la familia MOSS, derivados de la arquitectura Illustrious. El repositorio lo mantiene el usuario BigDannyPt y su proposito es ofrecer versiones ligeras de estos modelos para usuarios con recursos de memoria limitados, ademas de servir como banco de pruebas para conversiones. No se trata de un modelo entrenado desde cero, sino de un trabajo de conversion y empaquetado de pesos de terceros.
 
-El objetivo declarado por el autor es facilitar el uso de estos modelos a personas con poca memoria de GPU, ofreciendo versiones cuantizadas que reducen el consumo de VRAM. El repositorio tiene un tamano de 44,5 GB y acumula 334 descargas, con una licencia Apache 2.0 declarada en los metadatos.
+Los modelos incluidos en la coleccion son Dirty-Moss, MOSS-Image-8steps_clear y SNOFS Moss, todos ellos modelos de difusion para generacion de imagenes. El repositorio suma aproximadamente 63,8 GB y acumula 513 descargas con 2 likes en el momento de la consulta. La licencia declarada es Apache 2.0.
 
-A pesar de la etiqueta "INT8" en el nombre, la informacion disponible no detalla las tecnicas de cuantizacion concretas aplicadas ni los niveles de precision de cada fichero. El campo de parametros totales reportado (5.082.308.608) corresponde a los safetensors asociados, no a un modelo de lenguaje, lo que refuerza la naturaleza de difusion de imagen del contenido. No se dispone de informacion sobre arquitectura, contexto, idiomas ni benchmarks.
+La relevancia de esta coleccion es practica: permite ejecutar modelos de imagen de la familia MOSS en hardware con VRAM reducida mediante cuantizacion GGUF a INT8, un formato habitual en el ecosistema de inferencia local. No hay informacion publicada sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos de difusion para generacion de imagenes, familia Illustrious) |
-| Parametros totales | 5.082.308.608 (segun safetensors del repo) |
+| Arquitectura | no disponible (modelos de difusion de la familia MOSS/Illustrious) |
+| Parametros totales | 5.082.308.624 (metadatos del Hub) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el nombre indica INT8; niveles concretos no especificados) |
+| Longitud de contexto | no disponible (modelo de generacion de imagenes) |
+| Tipos de cuantizacion | GGUF INT8 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (INT8) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye detalles sobre la arquitectura interna, los datos de entrenamiento ni el proceso de ajuste (RLHF, DPO u otros). Por la naturaleza de los modelos de origen (Dirty-Moss y SNOFS Moss, alojados en Civitai) y por la nomenclatura "Illustrious", se trata de modelos de difusion para generacion de imagenes, no de modelos de lenguaje. El autor no documenta el pipeline de conversion ni los parametros de cuantizacion empleados para generar los ficheros GGUF.
+No se dispone de informacion sobre la arquitectura interna de los modelos incluidos. Por la denominacion y el origen de los pesos (Illustrious, MOSS-Image-8steps_clear, Dirty-Moss, SNOFS Moss) se trata de modelos de difusion orientados a la generacion de imagenes, probablemente derivados de la familia Stable Diffusion o Illustrious. El repositorio no documenta el proceso de entrenamiento, el volumen de datos ni tecnicas de ajuste como RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas como decodificacion especulativa o atencion lineal, ya que estos conceptos no aplican a este tipo de modelo.
+El trabajo tecnico del autor consiste en la conversion de los pesos originales a formato GGUF con cuantizacion INT8, con el objetivo de reducir los requisitos de memoria para inferencia local. No se detalla la herramienta de conversion empleada ni los parametros exactos del proceso de cuantizacion.
 
 ## Capacidades
 
-- Generacion de imagenes: el contenido del repositorio corresponde a modelos de difusion orientados a ilustracion, segun la model card.
-- Ejecucion en entornos con memoria limitada: la conversion a GGUF busca reducir los requisitos de VRAM frente a los pesos originales.
-- Conversiones a peticion: el autor ofrece convertir otros modelos si se le solicita.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de imagenes a partir de descripciones textuales (text-to-image), segun la naturaleza de los modelos MOSS incluidos.
+- Ejecucion en entornos de baja memoria gracias a la cuantizacion GGUF INT8.
+- Compatibilidad con el ecosistema de inferencia GGUF (herramientas que soporten este formato para modelos de difusion).
+- Variantes especializadas: Dirty-Moss, MOSS-Image-8steps_clear (variante optimizada a 8 pasos) y SNOFS Moss.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio o vision mas alla de la generacion de imagen.
+- El autor ofrece la posibilidad de convertir otros modelos a peticion.
 
 ## Casos de uso
 
-- Generacion de ilustraciones en equipos con GPU de gama media: al estar en GGUF, el modelo puede cargarse en herramientas compatibles y ejecutarse con menor consumo de VRAM que los pesos originales.
-- Prototipado rapido de pipelines de imagen: util para probar los modelos Dirty-Moss y SNOFS Moss sin necesidad de descargar los pesos completos en formato original.
-- Despliegue en entornos con restricciones de memoria: adecuado para estaciones de trabajo o portatiles con GPU consumer que no pueden alojar los modelos sin cuantizar.
-- Experimentacion comparativa: permite evaluar el impacto de la cuantizacion INT8 en la calidad de imagen frente a los originales.
-- Integracion en flujos de trabajo de Civitai: los modelos de origen estan publicados en Civitai, por lo que encajan en flujos de generacion de arte digital.
-- Uso educativo: sirve para estudiar el proceso de conversion de modelos de difusion a GGUF y sus compromisos de calidad y memoria.
+- Generacion de imagenes en equipos con GPU de gama media: la cuantizacion INT8 reduce la huella de memoria, lo que permite ejecutar los modelos en tarjetas con menos VRAM que la requerida por los pesos originales.
+- Prototipado rapido de pipelines de imagen: la variante MOSS-Image-8steps_clear, optimizada a 8 pasos, permite iterar con menor coste computacional por imagen.
+- Experimentacion con estilos concretos: Dirty-Moss y SNOFS Moss ofrecen variantes estilisticas que se pueden probar sin necesidad de descargar los pesos completos.
+- Despliegue en entornos con memoria limitada: util para servidores o estaciones de trabajo donde no cabe el modelo original en precision completa.
+- Educacion y aprendizaje: permite a estudiantes experimentar con modelos de difusion en hardware asequible.
+- Evaluacion comparativa de variantes: al reunir varias versiones en un mismo repositorio, facilita comparar resultados entre Dirty-Moss, MOSS-Image-8steps_clear y SNOFS Moss.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el objetivo declarado es reducir el consumo frente a los pesos originales, pero no se especifican cifras.
+- VRAM estimada: no disponible de forma explicita; la cuantizacion INT8 reduce la huella respecto a los pesos originales, pero el repositorio no indica cifras concretas.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: presumiblemente si, dado el proposito de facilitar el uso en equipos con poca memoria, aunque no se detallan modelos concretos.
-- Opciones de despliegue: no disponible (herramientas compatibles con GGUF para difusion, no especificadas en la informacion).
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; el objetivo declarado es facilitar el uso a usuarios con poca memoria.
+- Opciones de despliegue: herramientas compatibles con GGUF para modelos de difusion (no se especifican en la model card).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS-GGUF-INT8-Collection | 5.082.308.608 (safetensors) | no disponible | GGUF | apache-2.0 | Hugging Face |
-| Dirty-Moss (original) | no disponible | no disponible | no disponible | no disponible | Civitai |
-| SNOFS Moss (original) | no disponible | no disponible | no disponible | no disponible | Civitai |
+| MOSS-GGUF-INT8-Collection | 5.082.308.624 | no aplica | GGUF INT8 | Apache 2.0 | Hugging Face |
+| MOSS-Image-8steps_clear (original) | no disponible | no aplica | safetensors (presumiblemente) | no disponible | Hugging Face |
+| Dirty-Moss (original) | no disponible | no aplica | no disponible | no disponible | Civitai |
+| SNOFS Moss (original) | no disponible | no aplica | no disponible | no disponible | Civitai |
 
-La comparativa se limita a los modelos de origen citados en la model card, ya que no se dispone de datos tecnicos de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La informacion disponible es muy escasa: no se documentan arquitectura, datos de entrenamiento, niveles de cuantizacion ni rendimiento.
-- El nombre "INT8" no esta respaldado por una descripcion tecnica de la cuantizacion aplicada; conviene verificar los ficheros antes de usarlos en produccion.
-- Al ser una recopilacion de terceros, la calidad de la conversion no esta garantizada por los autores originales de los modelos.
-- La licencia Apache 2.0 declarada en el repo puede no coincidir con las condiciones de los modelos de origen alojados en Civitai; es necesario revisar las licencias de Dirty-Moss y SNOFS Moss antes de un uso comercial.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma aplicables a modelos de generacion de imagen.
-- El repositorio incluye enlaces de referido de Runpod, lo que conviene tener en cuenta al evaluar la independencia de la publicacion.
+- La model card no documenta sesgos conocidos ni evaluaciones de seguridad.
+- Riesgo de alucinacion visual y artefactos propios de la cuantizacion INT8, que puede degradar la calidad respecto a los pesos originales en precision completa.
+- No se especifican los idiomas soportados en los prompts.
+- La licencia Apache 2.0 se declara en el repositorio, pero los modelos originales de origen (Civitai, Hugging Face) pueden tener condiciones propias que conviene verificar antes de un uso comercial.
+- El repositorio incluye enlaces de referido a Runpod; no afectan al uso del modelo pero conviene tenerlos en cuenta al evaluar la fuente.
+- No hay garantias de mantenimiento ni soporte por parte del autor.
+- La fecha de creacion indicada en los metadatos (2026) resulta anomala y conviene tratarla con cautela.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BigDannyPt/MOSS-GGUF-INT8-Collection
+- Repositorio Hugging Face: https://huggingface.co/BigDannyPt/MOSS-GGUF-INT8-Collection
 - Dirty-Moss (Civitai): https://civitai.red/models/3015644/dirty-moss
+- MOSS-Image-8steps_clear (Hugging Face): https://huggingface.co/easygoing0114/MOSS-Image-8steps_clear
 - SNOFS Moss (Civitai): https://civitai.red/models/3057904/snofs-moss
-- Enlace de referido de Runpod mencionado en la model card: https://runpod.io?ref=d2452mau
+- Runpod (enlace de referido del autor): https://runpod.io?ref=d2452mau

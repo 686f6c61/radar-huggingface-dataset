@@ -2,102 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene una redistribución en formato GGUF del modelo Qwen2.5-0.5B-Instruct, desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Se trata de un modelo de lenguaje causal de tipo transformer, instruction-tuned, con 494 millones de parámetros totales (0,36B no correspondientes a embeddings) y una longitud de contexto completa de 32.768 tokens con generación de hasta 8.192 tokens. El modelo original forma parte de la familia Qwen2.5, publicada en septiembre de 2024, que abarca desde 0,5 hasta 72 mil millones de parámetros.
+Qwen2.5-0.5B-Instruct-GGUF es una cuantización en formato GGUF del modelo Qwen2.5-0.5B-Instruct desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Esta versión concreta ha sido publicada por el usuario ExclusiveMoviesOfficial en Hugging Face, que se limita a convertir los pesos originales al formato GGUF para facilitar su ejecución en entornos de inferencia locales como llama.cpp u Ollama. El modelo base es un transformer decoder-only denso de aproximadamente 494 millones de parámetros, diseñado para generación de texto conversacional.
 
-La relevancia de esta ficha concreta es doble. Por un lado, el modelo subyacente es una opción ligera para tareas de chat y generación de texto en entornos con recursos limitados, con soporte de cuantización amplio y licencia Apache 2.0. Por otro, el repositorio lo publica la organización ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD), que según su propia model card no ha entrenado, ajustado ni evaluado el modelo: se limita a replicar los pesos del repositorio oficial de Qwen y a añadir dos ficheros GGUF propios (`qwen2.5-0.5b-instruct-fp16-conv.gguf` y `qwen2.5-0.5b-instruct-q4_k_m-conv.gguf`) que no provienen del repositorio fuente. Esta distinción es importante para trazabilidad y reproducibilidad.
+El modelo original Qwen2.5-0.5B-Instruct forma parte de la familia Qwen2.5, publicada por Alibaba en septiembre de 2024, y representa el escalón más pequeño de esa generación. Está pensado para tareas de chat, instrucciones sencillas y despliegue en hardware muy limitado. Su relevancia radica en que permite ejecutar un modelo conversacional con licencia Apache 2.0 en CPUs, GPUs de gama baja o dispositivos embebidos, a costa de una capacidad de razonamiento y conocimiento muy limitada en comparación con sus hermanos mayores.
 
-El modelo resuelve el problema de disponer de un LLM conversacional muy pequeño, cuantizable y ejecutable en CPU o GPU de gama baja, con soporte declarado de más de 29 idiomas en la familia original (aunque este repositorio concreto declara únicamente `en`). Es relevante ahora porque los GGUF de modelos sub-1B permiten desplegar asistentes locales sin infraestructura dedicada, y porque la licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
+Esta ficha se centra en la versión GGUF publicada por ExclusiveMoviesOfficial, que hereda las características del modelo base. Cabe destacar que el repositorio tiene acceso restringido (gated) y no presenta ningún "like" pese a tener más de 2.200 descargas, lo que sugiere que se trata de una republicación de terceros y no de un artefacto oficial de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm, atención GQA con sesgo QKV y embeddings atados |
-| Parametros totales | 494.032.768 (0,49B); 0,36B no correspondientes a embeddings |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens; generación de hasta 8.192 tokens |
-| Tipos de cuantizacion | q2_K, q3_K_M, q4_0, q4_K_M, q5_0, q5_K_M, q6_K, q8_0 (según model card del origen); el repositorio añade fp16-conv y q4_k_m-conv |
-| Idiomas soportados | El repositorio declara `en`; la familia Qwen2.5 declara más de 29 idiomas (chino, inglés, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, vietnamita, tailandés, árabe y otros) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio); el modelo base original en safetensors |
-| Capas | 24 |
-| Cabezas de atención | 14 para Q y 2 para KV (GQA) |
-| Tamaño del repositorio | 6,8 GB |
+| Arquitectura | Transformer decoder-only denso (familia Qwen2.5) |
+| Parametros totales | 494.032.768 (aprox. 0,49 B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B-Instruct declara 32.768 tokens en su model card original, pero esta ficha no lo confirma) |
+| Tipos de cuantizacion | GGUF (multiples variantes segun el repo, no detalladas en la informacion proporcionada) |
+| Idiomas soportados | en (segun metadatos del Hub); el modelo base declara soporte multilingue adicional |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only con 24 capas, normalización RMSNorm, activación SwiGLU, embeddings atados entre entrada y salida, y atención con query-key-value bias. Emplea Grouped Query Attention con 14 cabezas de query y 2 de key/value, lo que reduce el coste de memoria de la caché KV en inferencia. La positional encoding es RoPE, lo que permite extender la ventana de contexto de forma relativamente sencilla. El tamaño no correspondiente a embeddings es de 0,36B, lo que indica que una fracción relevante del total (aproximadamente 0,13B) corresponde a la matriz de embeddings, coherente con un vocabulario multilingüe amplio.
+El modelo base Qwen2.5-0.5B-Instruct es un transformer decoder-only denso con atención de causalidad estándar, normalización RMSNorm, activación SwiGLU y embeddings de tokens compartidos con la capa de salida (tied embeddings). Emplea RoPE (Rotary Position Embeddings) para la codificación posicional. Al tratarse de la variante más pequeña de la familia Qwen2.5, reduce el número de capas y la dimensión del modelo respecto a sus hermanos mayores, aunque los detalles exactos de configuración (número de capas, dimensión oculta, número de cabezas de atención) no se detallan en la información proporcionada.
 
-Según la model card del modelo fuente, el entrenamiento incluye una fase de preentrenamiento y otra de post-entrenamiento (instruction tuning). La familia Qwen2.5 se presenta como una mejora sobre Qwen2 con más conocimiento, mejores capacidades de código y matemáticas gracias a modelos expertos especializados en esos dominios, mejor seguimiento de instrucciones, generación de textos largos (más de 8K tokens), comprensión de datos estructurados como tablas y generación de salidas JSON, además de mayor robustez frente a la diversidad de system prompts. No se detalla en la información proporcionada el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; esos datos figuran en el blog y la documentación oficiales de Qwen, no en esta ficha. El repositorio de ExclusiveMoviesOfficial no introduce ningún cambio de entrenamiento: los pesos son byte-idénticos a los del repositorio oficial de Qwen según su verificación sha256 de 10 ficheros.
+El entrenamiento del modelo original incluyó una fase de preentrenamiento sobre un corpus multilingüe de gran escala (Qwen2.5 reporta 18 billones de tokens en el conjunto de la familia) seguida de ajuste supervisado (SFT) y optimización por preferencias humanas (RLHF/DPO) para alinearlo como asistente conversacional. La model card original hace referencia al paper arXiv:2407.10671, que describe la familia Qwen2. El autor de esta versión GGUF no aporta información adicional sobre el proceso de cuantización ni sobre las herramientas empleadas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con rol de asistente.
-- Razonamiento básico y respuesta a instrucciones, con mejoras declaradas en seguimiento de instrucciones respecto a Qwen2.
-- Generación de código y matemáticas, con mejoras atribuidas a modelos expertos especializados en la familia Qwen2.5.
-- Generación de textos largos de más de 8K tokens.
-- Comprensión y generación de datos estructurados, incluyendo tablas y salidas en JSON.
-- Mayor resiliencia frente a system prompts diversos, útil para role-play y condicionamiento de chatbots.
-- Soporte de contexto largo de hasta 32.768 tokens.
-- Capacidades multilingües declaradas en la familia (más de 29 idiomas); el repositorio concreto declara solo inglés.
-- Tool calling / function calling: no disponible en la información proporcionada para este tamaño concreto.
-- Modo thinking explícito: no disponible.
-- Visión y audio: no disponibles; el modelo es solo texto.
+- Generación de texto conversacional en inglés y, en menor medida, en otros idiomas heredados del modelo base.
+- Seguimiento de instrucciones sencillas y tareas de formato (resúmenes, reescritura, clasificación básica).
+- Respuestas a preguntas factuales de conocimiento general, con fiabilidad limitada por el tamaño del modelo.
+- Soporte de conversaciones multi-turno mediante plantilla de chat (ChatML de Qwen).
+- Capacidad básica de generación de código y razonamiento matemático simple, muy por debajo de modelos de mayor tamaño.
+- No se confirma en la información disponible soporte nativo de tool calling, function calling ni modo de razonamiento extendido (thinking mode) para esta variante de 0,5 B.
+- No dispone de capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Asistente conversacional local en dispositivos de gama baja: el modelo cabe en CPU y en GPUs consumer con cuantizaciones q4_K_M o q5_K_M, lo que permite desplegar un chatbot en un portátil o en una Raspberry Pi con llama.cpp y obtener respuestas en tiempo razonable para un modelo de 0,5B.
-- Clasificación y extracción de información estructurada: su capacidad declarada para generar JSON y entender tablas lo hace adecuado para tareas de parsing de documentos, etiquetado de textos y extracción de campos en pipelines de datos donde no se requiere un modelo grande.
-- Generación de borradores y resúmenes cortos: para resumir correos, tickets o notas breves en inglés, con la ventaja de que el coste por token es mínimo y se puede ejecutar en local sin enviar datos a terceros.
-- Prototipado rápido de aplicaciones de chat: al ser un GGUF con licencia Apache 2.0, sirve para validar prompts, flujos de conversation y formatos de system prompt antes de escalar a modelos mayores de la misma familia, manteniendo compatibilidad de tokenizador y formato de chat.
-- Filtrado y preprocesado en pipelines de datos: puede usarse como modelo auxiliar para clasificar, reformatear o enriquecer registros antes de pasarlos a un modelo mayor, reduciendo coste computacional en la etapa de triaje.
-- Educación y experimentación: su tamaño reducido y su disponibilidad en múltiples cuantizaciones lo hacen útil para enseñar conceptos de inferencia, cuantización y despliegue de LLM en cursos y talleres, sin necesidad de hardware dedicado.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse íntegramente en local y no requerir llamadas a API externas, encaja en escenarios donde los datos no pueden salir de la infraestructura del usuario.
+- Prototipado rápido de chatbots: permite validar pipelines de conversación y plantillas de prompt en local sin necesidad de GPU, gracias a su reducido tamaño y al formato GGUF.
+- Inferencia en CPU y dispositivos de bajos recursos: adecuado para demos en Raspberry Pi, portátiles sin GPU dedicada o entornos de CI donde no hay acelerador disponible.
+- Filtrado y clasificación de texto ligera: puede etiquetar correos, reseñas o tickets con categorías predefinidas en flujos de preprocesamiento.
+- Generación de texto auxiliar en editores o herramientas de escritorio: autocompletado, reformulación de frases o generación de borradores cortos integrados en aplicaciones locales.
+- Pruebas de integración con llama.cpp, Ollama o servidores compatibles con la API de OpenAI, dado que el repo incluye la etiqueta endpoints_compatible.
+- Educación y experimentación: sirve como modelo de referencia para estudiar cuantización GGUF, plantillas de chat y comportamiento de modelos pequeños antes de escalar a variantes mayores de Qwen2.5.
+- Tareas de extracción de información estructurada simple (por ejemplo, convertir texto libre en JSON) cuando la precisión exigida es moderada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para este repositorio concreto. La model card del modelo fuente remite al blog de Qwen2.5 y a la documentación de cuantización para los resultados detallados, pero no incluye cifras numéricas en el texto proporcionado, por lo que no se presentan tablas de MMLU, HumanEval, GSM8K u otras.
+No se han publicado resultados de benchmarks en la informacion disponible para esta versión GGUF concreta. El modelo base Qwen2.5-0.5B-Instruct reporta métricas en la model card oficial de Qwen, pero no se incluyen en la información proporcionada para esta ficha y no se reproducen aquí para no inventar cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización q4_K_M, aproximadamente 0,4-0,5 GB de pesos más la caché KV; con q8_0, alrededor de 0,6-0,7 GB; en fp16, cerca de 1 GB. La caché KV para 32.768 tokens con 24 capas y 2 cabezas KV es moderada pero no despreciable, por lo que contextos muy largos incrementan el uso de memoria.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090, A100 y H100 lo ejecutan sin problema, aunque para este tamaño las GPUs de gama alta están sobredimensionadas.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer modernas, e incluso en iGPU y CPU.
-- Opciones de despliegue: llama.cpp (recomendado por la model card), Ollama, vLLM (soporte GGUF limitado), TGI con adaptadores, y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card remite a la página de speed benchmark de Qwen para cifras concretas.
+- VRAM estimada para inferencia: en cuantización Q4_K_M, aproximadamente 0,4-0,5 GB; en Q8_0, en torno a 0,6-0,7 GB; en FP16, cerca de 1 GB. Cifras orientativas basadas en el número de parámetros, no confirmadas en la información proporcionada.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona también en GPUs integradas y en CPU.
+- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, GTX 1650, Apple Silicon (M1 en adelante) e incluso en dispositivos móviles de gama alta.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible), y potencialmente vLLM si se convierte a safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera una latencia muy baja en CPU moderna y throughput alto en GPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct (este, redistribuido) | 0,49B | 32.768 | Apache 2.0 | GGUF | Base de la comparativa; multilingüe en la familia, repo declara `en` |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | safetensors, GGUF | Misma familia, mayor capacidad a costa de más memoria |
-| Llama 3.2 1B Instruct | 1,2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Contexto mayor, licencia con restricciones de uso comercial |
-| SmolLM2-360M-Instruct | 0,36B | 8K | Apache 2.0 | safetensors, GGUF | Alternativa aún más pequeña, contexto menor |
+| Qwen2.5-0.5B-Instruct (este, en GGUF) | 0,49 B | no confirmado en esta ficha (base declara 32k) | Apache 2.0 | Hugging Face (gated, terceros) | Variante más pequeña de Qwen2.5, orientada a entornos limitados |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32k (según model card oficial) | Apache 2.0 | Hugging Face (oficial Qwen) | Mejor calidad a cambio de más recursos |
+| SmolLM2-360M-Instruct | 0,36 B | 8k (según model card oficial) | Apache 2.0 | Hugging Face (HuggingFaceTB) | Alternativa aún más pequeña, enfocada a dispositivos |
+| TinyLlama-1.1B-Chat | 1,1 B | 2k (según model card oficial) | Apache 2.0 | Hugging Face (TinyLlama) | Modelo pequeño popular para experimentación |
 
-La comparativa se limita a datos estructurales; no se dispone de resultados de benchmarks en la información proporcionada para establecer comparaciones de rendimiento numéricas.
+La comparación se basa en características públicas de los modelos citados; los datos de rendimiento no se incluyen porque no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se detallan en la información proporcionada; como todo LLM entrenado con datos web, es probable que herede sesgos de género, raza, idioma y cultura, pero no hay documentación específica en esta ficha.
-- Riesgo de alucinación: alto en un modelo de 0,5B; la capacidad de razonamiento y de verificación factual es limitada, por lo que no debe usarse como fuente de verdad sin verificación externa.
-- Limitaciones de contexto e idioma: aunque la familia declara 32.768 tokens de contexto y más de 29 idiomas, el repositorio concreto declara únicamente inglés; el rendimiento en otros idiomas puede degradarse notablemente y no está garantizado por el publicador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el publicador de este repositorio no es el autor original y no ofrece garantías sobre los ficheros añadidos (`fp16-conv` y `q4_k_m-conv`), cuya procedencia y proceso de conversión no se documentan en detalle.
-- Caveat de producción: al ser una redistribución, conviene verificar la integridad de los pesos y preferir el repositorio oficial de Qwen para despliegues críticos; el publicador indica que los ficheros compartidos son byte-idénticos, pero los ficheros añadidos no provienen del origen.
-- Capacidad de tool calling y agentes: no documentada para este tamaño; no debe asumirse su disponibilidad en producción sin validación previa.
-- Contexto largo: aunque se declaran 32.768 tokens, el rendimiento en ventanas muy largas en un modelo de 0,5B suele degradarse; se recomienda validar con datos propios.
+- Tamaño muy reducido: la calidad de razonamiento, el conocimiento factual y la coherencia en conversaciones largas son limitados; es propenso a errores en tareas complejas.
+- Riesgo elevado de alucinación en preguntas factuales, matemáticas y código, especialmente cuando se aleja de los dominios vistos en entrenamiento.
+- Idiomas: los metadatos del Hub solo declaran inglés; el soporte multilingüe del modelo base puede degradarse notablemente en esta variante.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar que el publicador de esta conversión GGUF no añada restricciones adicionales; el repositorio está marcado como gated y requiere aceptar condiciones.
+- Repositorio de terceros: no es una publicación oficial de Qwen; la cuantización puede contener diferencias respecto a los pesos originales y no se detalla el proceso seguido.
+- No se confirma soporte de tool calling ni de agentes multi-paso en esta variante, por lo que no es recomendable para pipelines de agentes en producción.
+- La fecha de creación del repositorio indicada en los metadatos (diciembre de 2026) resulta anómala y conviene tratarla con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct-GGUF
-- Repositorio oficial del modelo fuente: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
-- Modelo base en safetensors: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- GitHub de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
-- Guía de llama.cpp para Qwen: https://qwen.readthedocs.io/en/latest/run_locally/llama.cpp.html
-- Benchmarks de cuantización: https://qwen.readthedocs.io/en/latest/benchmark/quantization_benchmark.html
-- Benchmarks de velocidad: https://qwen.readthedocs.io/en/latest/benchmark/speed_benchmark.html
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Paper Qwen2 (arXiv:2407.10671): https://arxiv.org/abs/2407.10671
-- Fichero de procedencia del publicador: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct-GGUF/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Repositorio Hugging Face de esta versión GGUF: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Paper de referencia citado en los tags: https://arxiv.org/abs/2407.10671
+- Blog oficial de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- Repositorio de llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama (runtime alternativo): https://ollama.com

@@ -2,102 +2,79 @@
 
 ## Resumen
 
-`cineverseproductionsofficial/QwenImage4.5Turbo` es un repositorio de Hugging Face publicado por el usuario `cineverseproductionsofficial` el 26 de octubre de 2026 (con la misma fecha de actualización). La model card se limita a una cabecera YAML con `license: openrail` y un cuerpo vacío: no incluye descripción, arquitectura, datos de entrenamiento, ejemplos de uso ni referencias al modelo base. El repositorio no declara pipeline, no lista idiomas y registra 0 descargas y 0 likes en el momento de la consulta. No se ha podido verificar el contenido del repositorio (pesos, tokenizer, scripts de inferencia) ni confirmar que se trate de un modelo realmente publicado.
+QwenImage4.5Turbo es un modelo de generación de imágenes a partir de texto (text-to-image) publicado en Hugging Face por el usuario `cineverseproductionsofficial`. Se distribuye como un pipeline de la librería `diffusers` bajo el identificador `QwenImage45TurboPipeline` y está etiquetado como "turbo", lo que en la práctica indica un modelo destilado para generar imágenes en pocos pasos de inferencia (la model card recomienda 8 pasos con guidance 1.0 y resolución 1024x1024).
 
-El nombre sugiere una variante de la familia Qwen-Image de Alibaba, descrita en las fuentes consultadas como un modelo fundacional de generación y edición de imágenes de 20 000 millones de parámetros, con especial énfasis en el renderizado de texto legible dentro de la imagen. El sufijo «Turbo» se asocia habitualmente a destilaciones de pocos pasos de muestreo, y el «4.5» a una versión de la familia; ninguna de las dos cosas está confirmada por el repositorio, y la cronología pública de Qwen consultada no recoge una versión «Qwen-Image 4.5 Turbo».
+El nombre sugiere una relación con la familia Qwen-Image, pero la model card no documenta la arquitectura interna, el tamaño del modelo, los datos de entrenamiento ni el proceso de destilación. La única referencia a datos es la inclusión del dataset `Ayush-Singh/negative-prompts-results-drawbench-memory-v1` en las etiquetas, sin explicar su papel en el entrenamiento.
 
-Por tanto, esta ficha documenta lo que el repositorio declara de forma verificable (prácticamente solo la licencia) y marca explícitamente como no disponible todo lo demás. Cualquier dato sobre arquitectura, pesos o rendimiento debe considerarse una hipótesis derivada de la familia Qwen-Image, no una especificación del artefacto publicado.
+En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y la model card está incompleta: la sección de limitaciones contiene literalmente el texto de plantilla sin rellenar. Cualquier evaluación rigurosa del modelo requiere descargar los pesos y validar su comportamiento empíricamente, ya que no hay benchmarks ni documentación técnica publicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la documenta; la familia Qwen-Image se describe en fuentes secundarias como modelo fundacional de difusión para imagen, sin detalle de bloque) |
-| Parámetros totales | no disponible para este repositorio (la familia Qwen-Image se cita con 20 000 millones en las fuentes consultadas; no confirmado para este artefacto) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible; no aplicable a un modelo de generación de imagen (depende del codificador de texto, no especificado) |
-| Tipos de cuantización | no disponible (no se listan pesos ni variantes GGUF/FP8 en la información proporcionada) |
-| Idiomas soportados | no disponible (el campo de idiomas del repositorio está vacío) |
-| Licencia | openrail |
-| Formato de pesos | no disponible |
-| Tipo de tarea declarada | no disponible (`pipeline` sin definir) |
-| Autor | cineverseproductionsofficial |
-| Fecha de creación / actualización | 2026-10-26 / 2026-10-26 |
-| Descargas / likes | 0 / 0 |
-| Modelo base declarado | no disponible (no se referencia ningún checkpoint original) |
+| Arquitectura | no disponible (pipeline de difusion, `QwenImage45TurboPipeline`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no aplica (modelo text-to-image; no se documenta la longitud maxima del prompt) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (se carga via `diffusers` con `from_pretrained`; no se especifica safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura ni entrenamiento en el repositorio: ni tipo de bloque (DiT, MMDiT, UNet), ni codificador de texto, ni VAE, ni resolución nativa, ni número de pasos de muestreo. Tampoco se documenta el corpus de entrenamiento (número de pares imagen-texto, composición, filtrado), ni si hubo ajuste por preferencias humanas (RLHF/DPO), ni el procedimiento de destilación que cabría esperar de un sufijo «Turbo».
+No se dispone de informacion sobre la arquitectura interna del modelo. La unica pista es la etiqueta `qwen` y el nombre del pipeline, que apuntan a una variante de la familia Qwen-Image, pero la model card no confirma ni detalla esta relacion. Tampoco se documenta el numero de parametros, el tipo de backbone (UNet, transformer de difusion, etc.) ni el esquema de atencion.
 
-Las únicas referencias disponibles son de la familia Qwen-Image y no de este artefacto: las fuentes consultadas la describen como un modelo fundacional de 20 000 millones de parámetros orientado a generación de alta precisión y edición de imagen, con un foco explícito en el renderizado de texto legible dentro de la imagen generada. Si este repositorio fuese efectivamente una variante de esa familia, la innovación técnica reseñable sería esa capacidad de composición tipográfica, no verificada aquí. Cualquier afirmación sobre destilación, atención lineal o decodificación especulativa en este checkpoint sería especulativa y no se incluye.
+Respecto al entrenamiento, la model card no indica el numero de tokens o pares imagen-texto utilizados, la composicion del dataset, ni si hubo tecnicas de destilacion por pasos (consistencia, adversarial, etc.) mas alla de la recomendacion de 8 pasos de inferencia. El dataset `Ayush-Singh/negative-prompts-results-drawbench-memory-v1` aparece en las etiquetas, pero no se explica si se uso para entrenamiento, evaluacion o ajuste fino. No hay informacion sobre RLHF, DPO ni preferencias humanas.
 
 ## Capacidades
 
-- Generación de imagen a partir de texto: no documentada en el repositorio. Solo es inferible por el nombre y por la familia referenciada, no por artefactos verificables.
-- Renderizado de texto legible en la imagen: atribuido a la familia Qwen-Image en las fuentes consultadas; sin confirmar para este checkpoint.
-- Edición de imagen por instrucción: atribuido a la familia Qwen-Image en las fuentes consultadas; sin confirmar para este checkpoint.
-- Inferencia en pocos pasos: hipótesis derivada del sufijo «Turbo», sin ninguna confirmación en la model card.
-- Soporte multilingüe de prompts: no disponible; el repositorio no declara idiomas.
-- Tool calling / function calling: no disponible y en principio no aplicable a un modelo de imagen.
-- Soporte de agentes y razonamiento multi-paso: no disponible y no aplicable.
-- Capacidades de audio o vídeo: no disponibles.
+- Generacion de imagenes a partir de prompts de texto en un unico paso de pipeline (`pipe("prompt", seed=42)`).
+- Inferencia en pocos pasos: la configuracion recomendada es de 8 pasos con guidance 1.0, lo que reduce el coste computacional frente a modelos de difusion clasicos de 20-50 pasos.
+- Soporte de semilla explicita (`seed`) para reproducibilidad de la generacion.
+- Resolucion recomendada de 1024x1024.
+- No se documenta soporte de image-to-image, inpainting, controlnet, tool calling, agentes ni capacidades multimodales adicionales.
+- No se documentan capacidades multilingues ni thinking mode.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicables a un modelo de texto-a-imagen con edición por instrucción, que es lo que el nombre sugiere. Todos requieren verificación previa del contenido real del repositorio antes de llevarlos a producción.
-
-- Creatividades publicitarias con tipografía integrada: generación de carteles, banners y piezas de retail donde el texto forma parte de la imagen, evitando el retoque manual de tipografía en postproducción. Adecuado si se confirma la capacidad de renderizado de texto atribuida a la familia Qwen-Image.
-- Edición de catálogo en comercio electrónico: sustitución de fondo, eliminación de elementos y cambio de iluminación sobre fotografías de producto mediante instrucciones en lenguaje natural, en lugar de retoque manual por pieza.
-- Previsualización en producción audiovisual: generación de storyboards y referencias visuales de plano a partir de descripciones de guion, coherente con el perfil del autor del repositorio; útil para iterar encuadres antes de rodaje.
-- Prototipado de interfaces y mockups: generación de pantallas con texto renderizado para validar jerarquía visual y copy en fases tempranas de diseño.
-- Localización de piezas gráficas: regeneración de creatividades con el texto en distintos idiomas manteniendo composición, una vez confirmado el soporte multilingüe de prompts.
-- Generación de datos sintéticos: creación de imágenes etiquetadas para aumentar datasets de entrenamiento de modelos de visión (detección, OCR, segmentación), con control fino sobre el texto presente en la escena.
-- Iteración interactiva en herramientas de diseño: si la variante es realmente de pocos pasos, permitiría previsualización casi en tiempo real dentro de un editor, en lugar de pipelines de 20-50 pasos.
+- Prototipado rapido de conceptos visuales: con 8 pasos y 1024x1024, el modelo permite iterar bocetos de escenas (por ejemplo, "A cozy cabin in a snowy forest at dusk") en segundos, util para equipos de diseno que necesitan explorar variantes antes de encargar arte final.
+- Generacion de ilustraciones para blogs y documentacion tecnica: al ser Apache 2.0, se puede integrar en pipelines editoriales internos sin coste de licencia, siempre que se valide la calidad de salida.
+- Creacion de assets para juegos indie y prototipos: la baja latencia por imagen (pocos pasos) permite generar lotes de texturas o conceptos de personajes en una GPU de consumo, aunque la falta de benchmarks obliga a validar la coherencia visual.
+- Generacion de imagenes de relleno en entornos de test: util para pruebas de UI, maquetas y demos donde se necesita contenido visual sintetico sin depender de bancos de imagenes con licencia.
+- Experimentacion en investigacion sobre destilacion de modelos de difusion: el modelo sirve como caso de estudio de pipelines "turbo" con 8 pasos, aunque su documentacion incompleta limita la reproducibilidad.
+- Automatizacion de contenido visual en marketing: se puede invocar desde un script Python con `diffusers` para generar variaciones de una misma escena cambiando el prompt y la semilla, con revision humana obligatoria por el riesgo de artefactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para este repositorio. No hay cifras de GenEval, DPG-Bench, OneIG-Bench ni de benchmarks de renderizado de texto (tipo LongText-Bench) asociadas a este checkpoint, y no deben extrapolarse los resultados del modelo base de la familia Qwen-Image sin una evaluación propia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como FID, CLIP score, DrawBench, GenEval ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-No hay mediciones disponibles para este repositorio. Las cifras siguientes son estimaciones aritméticas a partir del recuento de parámetros de 20 000 millones atribuido a la familia Qwen-Image, no mediciones del artefacto:
-
-- Peso de los pesos en bf16: aproximadamente 40 GB (2 bytes por parámetro), a los que hay que sumar codificador de texto y VAE; el pico de VRAM realista se situaría en la horquilla de 45-60 GB.
-- FP8: aproximadamente 20 GB solo de los pesos del transformador de difusión.
-- Cuantización GGUF Q8: en torno a 21 GB; Q4: en torno a 11-12 GB, con degradación de calidad no evaluada.
-- GPU de datacenter: A100 80 GB, H100 80 GB y L40S 48 GB cubrirían bf16 con margen; una A100 40 GB exigiría FP8 u offload de capas.
-- GPU de consumo: RTX 4090 (24 GB) solo con cuantización agresiva y offload a RAM del codificador de texto; RTX 3090/4080 (16-24 GB) en la misma situación, con latencias muy superiores.
-- Despliegue: `diffusers` y ComfyUI son las vías habituales para modelos de difusión; TensorRT para optimización. vLLM y llama.cpp no son aplicables a un modelo de imagen salvo para el codificador de texto, si fuese un LLM.
-- Latencia y throughput: no disponibles. Si se confirma la naturaleza «Turbo» (4-8 pasos), el coste por imagen sería sustancialmente menor que en un pipeline de 30-50 pasos, pero no hay datos que lo respalden.
+- VRAM estimada para inferencia: no disponible. Al no conocerse el numero de parametros ni el tipo de backbone, no es posible estimar la VRAM necesaria.
+- GPU recomendadas: no disponible. La resolucion de 1024x1024 y los 8 pasos sugieren que una GPU de consumo moderna (por ejemplo, RTX 4090 con 24 GB) podria ser suficiente si el modelo es de tamano moderado, pero esto no esta confirmado.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: la unica via documentada es la libreria `diffusers` mediante `QwenImage45TurboPipeline.from_pretrained`. No se mencionan vLLM, llama.cpp, Ollama, TGI ni ComfyUI.
+- Latencia y throughput: no disponibles. La configuracion de 8 pasos sugiere una latencia baja en comparacion con pipelines de 20-50 pasos, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este repositorio (QwenImage4.5Turbo) | no disponible | no disponible | no disponible | openrail | Repositorio con 0 descargas, sin model card |
-| Qwen-Image (familia, Alibaba) | 20 000 M según fuentes consultadas | no disponible en la información proporcionada | Texto-a-imagen y edición, foco en texto legible | no disponible en la información proporcionada | Modelo fundacional publicado por Alibaba |
-| Alternativas de la misma categoría (texto-a-imagen open weights) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
-
-No se incluyen cifras de modelos competidores concretos porque la información proporcionada no las recoge y no se han verificado en esta consulta. La comparación relevante, en cualquier caso, es contra el modelo base de la familia Qwen-Image: este repositorio no documenta qué modifica, destila o ajusta respecto a él.
+No disponible. La informacion proporcionada no incluye datos de arquitectura, parametros ni rendimiento que permitan una comparacion rigurosa con alternativas de la misma categoria (por ejemplo, otros modelos text-to-image turbo o variantes de Qwen-Image). Cualquier comparacion seria especulativa.
 
 ## Limitaciones y advertencias
 
-- Señales de adopción nulas: 0 descargas y 0 likes, con creación y actualización en el mismo instante, lo que es compatible con un repositorio recién subido, vacío o de prueba.
-- Model card vacía: no hay descripción, ejemplos, ni declaración de modelo base, lo que impide atribuir linaje y responsabilidad sobre los pesos.
-- Nomenclatura no verificada: la cronología pública de Qwen consultada no recoge una versión «Qwen-Image 4.5 Turbo»; existe riesgo real de que el nombre no corresponda a un artefacto oficial y de confusión con lanzamientos de Alibaba.
-- Riesgo de cadena de suministro: al no haber procedencia ni scripts auditados, no debería cargarse con `trust_remote_code=True` ni ejecutarse en entornos con acceso a credenciales sin revisión previa del contenido.
-- Licencia: `openrail` incluye restricciones de uso basadas en casos de uso (Attachment A) que hay que leer antes de un despliegue comercial; además, si el modelo deriva de un checkpoint con licencia permisiva (por ejemplo Apache 2.0), la relicencia a openrail puede entrar en conflicto con las obligaciones de conservación de avisos del modelo original. Conviene verificar la compatibilidad antes de uso comercial.
-- Sesgos: no evaluados. En modelos de difusión es habitual la infrarrepresentación de determinadas demografías y sesgos en la composición de escenas generadas; sin evaluación publicada no puede acotarse el riesgo.
-- Alucinación visual: en generación de imagen el fallo equivalente es la producción de detalles plausibles pero incorrectos, especialmente en texto (caracteres deformados), conteo de objetos y relaciones espaciales; la capacidad de renderizado de texto atribuida a la familia no está verificada en este checkpoint.
-- Idiomas: sin declaración; no puede asumirse calidad equivalente en castellano que en inglés.
-- Producción: sin benchmarks, sin versión fijada por hash verificado y sin garantía de mantenimiento por parte del autor, no es un artefacto recomendable para pipelines en producción sin una evaluación propia y un fork con los pesos fijados.
+- Model card incompleta: la seccion de limitaciones contiene el texto de plantilla sin rellenar ("Add known limitations, intended use, and training data notes here"), por lo que no hay advertencias oficiales del autor.
+- Ausencia de benchmarks: no se puede verificar la calidad de generacion ni compararla con alternativas; el uso en produccion requiere evaluacion propia.
+- Riesgo de artefactos y alucinacion visual: como cualquier modelo de difusion, puede generar anatomias incorrectas, texto ilegible en la imagen o composiciones incoherentes, especialmente con prompts complejos.
+- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se pueden identificar sesgos demograficos, culturales o de estilo.
+- Idiomas no documentados: se desconoce si el modelo interpreta prompts en castellano; la model card solo muestra ejemplos en ingles.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de encontrar soporte comunitario o issues resueltos.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario debe asumir la responsabilidad sobre la procedencia de los datos de entrenamiento, no documentada por el autor.
+- Dependencia de un pipeline no estandar (`pipeline_qwenimage45turbo`): la integracion con `diffusers` puede requerir codigo adicional no incluido en la libreria oficial, lo que complica el despliegue en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cineverseproductionsofficial/QwenImage4.5Turbo
-- Cronología de modelos Qwen (referencia de contexto, no de este repositorio): https://www.scriptbyai.com/qwen-timeline/
-- Análisis de Qwen-Image (referencia de contexto): https://www.cometapi.com/alibaba-unveils-qwen-image/
-- Descripción de Qwen Image (referencia de contexto): https://blog.picassoia.com/qwen-image-alibaba-ai-image-model-explained
-- Qwen-Image, generación y edición de imagen (referencia de contexto): https://www.qwenimagen.com/blog/qwen-image-advanced-ai-for-creative-image-generati
-- Ficha de qwen-image en fal.ai (referencia de contexto): https://www.aimodels.fyi/models/fal/qwen-image-fal-ai
+- Modelo en Hugging Face: https://huggingface.co/cineverseproductionsofficial/QwenImage4.5Turbo
+- Dataset referenciado: https://huggingface.co/datasets/Ayush-Singh/negative-prompts-results-drawbench-memory-v1
+- Libreria diffusers: https://github.com/huggingface/diffusers
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

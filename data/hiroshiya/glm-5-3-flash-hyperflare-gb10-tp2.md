@@ -2,106 +2,108 @@
 
 ## Resumen
 
-GLM-5.3-Flash-HYPERFLARE-GB10-TP2 es un paquete de runtime preparado por el usuario hiroshiya para servir el checkpoint GLM-5.3-Flash (en su variante FP4 publicada por NVIDIA como `nvidia/GLM-5.3-Flash-FP4-Local`) mediante Hyperflare, el motor de inferencia de NVIDIA escrito en Rust. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: pesos ya cuantizados a NVFP4 empaquetados junto con la configuración necesaria para ejecutarlos en un clúster de dos DGX Spark (GB10, arquitectura SM121) con paralelismo tensorial de grado 2.
+GLM-5.3-Flash-HYPERFLARE-GB10-TP2 es un paquete de inferencia preparado y firmado para servir el modelo GLM-5.3-Flash en configuracion tensor-parallel de dos nodos, publicado por el usuario hiroshiya sobre el checkpoint base `nvidia/GLM-5.3-Flash-FP4-Local`. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue que empaqueta pesos en FP4 (NVFP4) junto con kernels precompilados para la arquitectura SM121 de los sistemas GB10 (DGX Spark), de modo que el runtime Hyperflare de NVIDIA pueda cargarlo directamente en GPU sin compilacion en tiempo de ejecucion ni dependencias de Python.
 
-El paquete está pensado para escenarios de contexto muy largo y multimodalidad entrada imagen-texto-salida texto, con una ventana de 1.048.576 tokens y una caché KV de aproximadamente 4,5 millones de tokens. Incluye decodificación especulativa basada en MTP (multi-token prediction) con anchos de 1 a 6 tokens y un límite de concurrencia de 4 peticiones sobre 2 rangos.
+El modelo subyacente es GLM-5.3-Flash, un modelo multimodal image-text-to-text de la familia GLM distribuido por NVIDIA en formato FP4 para despliegue local. El paquete anade soporte de vision y una ventana de contexto de 1.048.576 tokens, con una cache KV de aproximadamente 4,5 millones de tokens, lo que lo situa en la categoria de modelos de contexto largo orientados a cargas de trabajo agénticas y de documento extenso.
 
-Su relevancia actual es práctica: elimina la necesidad de usar Docker, vLLM o configuraciones extensas de variables de entorno para poner en marcha un modelo de gran tamaño en hardware de escritorio de NVIDIA, a cambio de fijar de antemano propiedades como el tamaño de chunk de prefill (4.096 tokens), la concurrencia y el número de tokens especulativos. El repositorio ocupa 179,9 GB y la licencia es el NVIDIA Open Model Agreement.
+Su relevancia es fundamentalmente practica: demuestra un flujo de despliegue reproducible sobre hardware de sobremesa de NVIDIA (dos DGX Spark conectados por ConnectX-7) evitando las fricciones habituales de vLLM en estos entornos, como arranques en frio lentos o problemas de compatibilidad. La licencia es el NVIDIA Open Model Agreement, no una licencia de codigo abierto permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (GLM-5.3-Flash); runtime Hyperflare sobre sm_121 (GB10) |
+| Arquitectura | Transformer multimodal (image-text-to-text); paquete compilado para SM121 (GB10) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | FP4 / NVFP4 (checkpoint base ya cuantizado) |
+| Tipos de cuantizacion | FP4 / NVFP4 (formato del checkpoint base) |
 | Idiomas soportados | no disponible |
-| Licencia | nvidia-open-model-agreement (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | paquete de runtime Hyperflare exportado con `ignition` (no safetensors ni GGUF estándar) |
+| Licencia | NVIDIA Open Model Agreement |
+| Formato de pesos | Paquete de runtime Hyperflare (pesos FP4 + kernels precompilados y grafos capturados) |
 | Vocabulario | 154.880 tokens |
 | Chunk de prefill | 4.096 tokens |
-| Concurrencia | 4 peticiones, 2 rangos |
-| Caché KV | ~4,5 millones de tokens (paged latent) |
-| Decodificacion especulativa | MTP, anchos 1-6 (fijado a 5 tokens de draft en la exportacion) |
-| Paralelismo | tensor parallel = 2 (TP=4 no soportado en este paquete) |
-| Tamano del repositorio | 179,9 GB |
+| Concurrencia | 4 peticiones, 2 ranks |
+| Cache KV | ~4,5 millones de tokens (estado de continuacion, latente paginado) |
+| Decodificacion especulativa | MTP, anchuras 1, 2, 4 y 6 (fijada a 5 tokens de borrador en el export) |
+| Tamano del repositorio | 359,7 GB |
 | Hardware objetivo | 2x DGX Spark (GB10 / SM121) con ConnectX-7 |
-| Driver requerido | NVIDIA R580 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es GLM-5.3-Flash, publicado por NVIDIA en formato FP4 local. La información disponible no detalla la arquitectura interna (número de capas, dimensión oculta, si emplea mezcla de expertos o atención lineal), por lo que esos datos deben consultarse en la model card del checkpoint original `nvidia/GLM-5.3-Flash-FP4-Local`. Lo que sí especifica este paquete es el pipeline multimodal `image-text-to-text`, lo que confirma que el modelo acepta imágenes además de texto.
+La informacion disponible no detalla la arquitectura interna del modelo base GLM-5.3-Flash (numero de capas, dimension oculta, si emplea mezcla de expertos o atencion lineal). Lo que si se documenta es la capa de despliegue: Hyperflare (anteriormente Flare) es un runtime de inferencia de NVIDIA escrito en Rust que sirve paquetes firmados directamente en GPU mediante kernels precompilados y grafos de ejecucion capturados, sin Python ni compilacion en runtime. El paralelismo entre nodos se realiza a traves de Orbit sobre RoCE, sin necesidad de CUDA runtime ni NCCL.
 
-El componente diferencial de este repositorio es el runtime Hyperflare, escrito en Rust y compilado con `cargo build --release`. Hyperflare ejecuta el paralelismo entre nodos directamente sobre RoCE a través de ConnectX-7, sin requerir CUDA runtime ni NCCL para servir. El paquete se generó exportando el checkpoint con la herramienta `ignition` en el commit `1a53275` de `hyperflare-inference`, lo que congela parámetros como el chunk de prefill, la concurrencia y el ancho de especulación. La caché mantiene estado de continuación y latentes paginados. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base.
+El paquete incorpora decodificacion especulativa basada en MTP (multi-token prediction) con anchuras de 1, 2, 4 y 6, aunque el export fija el limite en 5 tokens de borrador, valor no modificable sin reexportar. Tambien fija la concurrencia (4 peticiones sobre 2 ranks) y el tamano de chunk de prefill (4.096 tokens). No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto e inferencia multimodal entrada imagen-texto con salida de texto.
-- Procesamiento de contexto muy largo: hasta 1.048.576 tokens por petición, con caché KV agregada de ~4,5 millones de tokens.
-- Decodificación especulativa MTP con hasta 5 tokens de borrador por paso, orientada a reducir la latencia de generación.
-- Servicio concurrente de hasta 4 peticiones simultáneas sobre 2 rangos.
-- Ejecución distribuida entre dos nodos DGX Spark mediante tensor parallel de grado 2 sobre RoCE.
-- No se dispone de información sobre soporte de tool calling, function calling, razonamiento multi-paso, modo thinking, audio u otras capacidades específicas del modelo base.
+- Generacion de texto y razonamiento sobre contextos de hasta 1.048.576 tokens.
+- Procesamiento multimodal image-text-to-text: el paquete se sirve con soporte de vision activado.
+- Cache KV de aproximadamente 4,5 millones de tokens, adecuada para sesiones largas y multiples historiales concurrentes.
+- Decodificacion especulativa MTP para acelerar la generacion.
+- API compatible con OpenAI expuesta por el runtime Hyperflare.
+- Verificacion de firma del publicador antes de cargar el paquete.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades agenticas y de razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir informes completos, expedientes o libros técnicos en una sola petición sin troceado, manteniendo coherencia entre secciones distantes.
-- Procesamiento de imágenes con contexto textual largo: al ser image-text-to-text, permite adjuntar diagramas, capturas o figuras junto a manuales extensos y formular preguntas sobre la relación entre ambos.
-- Despliegue en laboratorio con hardware de sobremesa: dos DGX Spark conectadas por ConnectX-7 forman un nodo de inferencia FP4 sin necesidad de A100/H100, útil para equipos de investigación con presupuesto limitado.
-- Reproducción de investigaciones sobre cuantización FP4: el paquete permite medir el comportamiento real de NVFP4 en SM121 con cargas de trabajo controladas y comparar contra otras configuraciones.
-- Evaluación de decodificación especulativa: al fijar MTP con 5 tokens de borrador, sirve para estudiar el impacto de la especulación en throughput y tasa de aceptación en un entorno de dos nodos.
-- Servicio de asistencia técnica con contexto acumulado: la caché de continuación y los latentes paginados permiten mantener conversaciones multi-turno largas sin recalcular el prefijo en cada petición.
-- Prototipado de pipelines multimodales en Rust: al no depender de Docker ni de vLLM, encaja en entornos donde se prefiere un binario único de 26 MiB y control directo del proceso.
+- Analisis de documentacion extensa: con una ventana de 1.048.576 tokens, el modelo puede ingerir contratos completos, expedientes o bases de codigo de gran tamano en una sola pasada sin fragmentacion ni recuperacion externa.
+- Procesamiento de imagenes y texto combinados: al servirse con vision activada, resulta adecuado para extraer informacion de capturas, diagramas o documentos escaneados junto a instrucciones textuales.
+- Asistentes de larga duracion: la cache de estado de continuacion y el almacenamiento latente paginado permiten mantener conversaciones multi-turno prolongadas sin reconstruir el contexto en cada peticion.
+- Despliegue en entornos de laboratorio o edge con hardware NVIDIA de sobremesa: dos DGX Spark conectados por ConnectX-7 ofrecen una alternativa sin Docker ni variables de entorno complejas frente a vLLM.
+- Evaluacion y prototipado de modelos FP4: el paquete permite medir el comportamiento real de GLM-5.3-Flash en cuantizacion NVFP4 sobre SM121 antes de comprometerse con infraestructura mayor.
+- Reproduccion de resultados de inferencia: al estar el runtime fijado a un commit concreto (`0f1a46ab`) y el checkpoint base a otro (`76348ddb`), el paquete sirve para replicar experimentos de forma determinista.
+- Servicio interno con API compatible con OpenAI: integrable en herramientas que ya consumen la interfaz de OpenAI sin adaptadores adicionales.
 
 ## Benchmarks y rendimiento
 
-La model card remite a un archivo `BENCH.md` con resultados de `llama-benchy` generados en una configuración de doble Asus GX10, pero los valores numéricos no están incluidos en la información proporcionada. Por tanto:
+La model card remite a un fichero BENCH.md con resultados generados con `llama-benchy` sobre una configuracion de doble Asus GX10, pero los valores numericos no se incluyen en la informacion proporcionada.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dos DGX Spark (FE o variantes) conectadas mediante cable QSFP-56 para aprovechar ConnectX-7 a 200 GbE, con RoCE configurado correctamente.
+- Dos DGX Spark (FE o variantes) conectados mediante cable QSFP-56 sobre ConnectX-7 a 200 GbE, con RoCE configurado.
+- Almacenamiento: al menos ~185 GiB libres (unos 10 GiB para compilar `flare` y ~181 GiB para el paquete).
 - Driver NVIDIA R580 o superior en ambos nodos.
-- Al menos ~185 GiB de almacenamiento libre: ~181 GiB para el paquete y ~10 GiB para compilar Hyperflare (el binario final ocupa ~26 MiB y los artefactos de compilación ~9,5 GiB, que pueden borrarse).
-- Toolchain de Rust reciente (`rustc` y `cargo`) y dependencias de compilación: `build-essential`, `cmake`, `ninja-build`, `pkg-config`, `protobuf-compiler`, `libssl-dev`, `python3-dev`, `liburing-dev`, `libibverbs-dev`.
-- No requiere CUDA runtime ni NCCL para servir; el paralelismo entre nodos corre sobre RoCE.
-- Tensor parallel fijado a 2; TP=4 exige exportar un paquete propio con `ignition`.
-- No cabe en una GPU de consumo convencional (RTX 4090, etc.): el diseño está atado a GB10 y a un clúster de dos nodos.
-- Despliegue mediante el binario `flare` de Hyperflare; no se contempla vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: no disponibles en la información proporcionada (remite a `BENCH.md`, no incluido).
+- Tensor parallel fijado a 2; no es posible TP=4 con este paquete sin reexportarlo.
+- CUDA runtime y NCCL no son necesarios para servir: el paralelismo entre nodos corre directamente sobre RoCE.
+- Compilacion de `flare` desde fuente requiere `rustc` y `cargo` recientes, ademas de build-essential, cmake, ninja-build, pkg-config, protobuf-compiler, libssl-dev, python3-dev, liburing-dev y libibverbs-dev (o sus equivalentes en Fedora).
+- No cabe en GPU de consumo convencional (RTX 4090, etc.): el paquete esta disenado para GB10 y un total de ~181 GiB de pesos distribuidos en dos nodos.
+- Opciones de despliegue: ejecutable `flare` instalado via repositorio APT firmado, o imagen de contenedor. vLLM, llama.cpp, Ollama y TGI no son compatibles con este paquete.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-HYPERFLARE-GB10-TP2 | no disponible | 1.048.576 | NVFP4 | nvidia-open-model-agreement | 2x DGX Spark (GB10) |
-| nvidia/GLM-5.3-Flash-FP4-Local | no disponible | no disponible | FP4 | nvidia-open-model-agreement | no disponible (checkpoint original, no servible directamente con `flare`) |
+| GLM-5.3-Flash-HYPERFLARE-GB10-TP2 (este) | no disponible | 1.048.576 | FP4/NVFP4 | NVIDIA Open Model Agreement | 2x DGX Spark (GB10) |
+| nvidia/GLM-5.3-Flash-FP4-Local | no disponible | no disponible | FP4 | NVIDIA Open Model Agreement | no disponible |
 | Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
+No se dispone de informacion suficiente para establecer una comparativa con modelos alternativos de la misma categoria, tamano o tarea.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo entrenado por el autor: es un artefacto de despliegue derivado de `nvidia/GLM-5.3-Flash-FP4-Local`; los méritos y defectos del modelo subyacente se heredan íntegramente.
-- Las propiedades del runtime están congeladas en la exportación: no se pueden modificar concurrencia, chunk de prefill ni tokens de draft sin reexportar con `ignition`.
-- Solo soporta tensor parallel de grado 2; TP=4 requiere generar un paquete propio.
-- Requiere hardware muy específico (2x DGX Spark con ConnectX-7 y RoCE configurado); no es desplegable en GPUs convencionales ni en la nube sin ese perfil.
-- Hiperparámetros de generación limitados: el ancho de especulación se fijó a 5 tokens, aunque el runtime declare soporte de 1 a 6.
-- La licencia NVIDIA Open Model Agreement impone condiciones específicas para uso comercial; debe revisarse antes de cualquier despliegue productivo.
-- No se dispone de información sobre idiomas soportados, sesgos, tasa de alucinación ni evaluación de seguridad del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
-- Dependencia de un commit concreto de Hyperflare (`1a53275`) cuya documentación el propio autor califica de confusa y generada por IA; cambios posteriores podrían romper la reproducibilidad.
-- El proceso de compilación exige toolchain de Rust y bibliotecas de sistema en ambos nodos, lo que añade fricción operativa frente a soluciones empaquetadas.
+- Las propiedades del paquete estan fijadas en el export: concurrencia de 4 peticiones, chunk de prefill de 4.096 tokens y un maximo de 5 tokens especulativos. Modificarlas exige reexportar el paquete.
+- Tensor parallel limitado a 2; no admite TP=4 sin reexportacion.
+- Dependencia estricta de hardware GB10/SM121 y de dos nodos DGX Spark con ConnectX-7; no es portable a otras GPU.
+- El runtime Hyperflare evoluciona rapidamente y puede introducir cambios incompatibles entre releases; se recomienda fijar el commit `0f1a46ab`.
+- La licencia NVIDIA Open Model Agreement no es de codigo abierto permisiva: conviene revisar sus terminos antes de cualquier uso comercial.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni limitaciones idiomaticas del modelo base.
+- El paquete tiene 0 descargas y solo 2 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria amplia.
+- La documentacion de Hyperflare es, segun el propio autor, confusa y extensa, lo que eleva la curva de aprendizaje.
+- Al ser un artefacto de despliegue sobre un checkpoint de terceros, la responsabilidad sobre el comportamiento del modelo recae en el modelo base, no en el empaquetado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hiroshiya/GLM-5.3-Flash-HYPERFLARE-GB10-TP2
+- Modelo en Hugging Face: https://huggingface.co/hiroshiya/GLM-5.3-Flash-HYPERFLARE-GB10-TP2
 - Checkpoint base: https://huggingface.co/nvidia/GLM-5.3-Flash-FP4-Local
-- Hyperflare (motor de inferencia): https://github.com/NVIDIA/hyperflare-inference
-- Documentación de Hyperflare CLI: https://github.com/NVIDIA/hyperflare-inference/blob/main/docs/cli-design.md
-- Guía de conexión de múltiples DGX Spark: https://build.nvidia.com/spark/connect-multiple-sparks/overview
+- Repositorio del autor: https://github.com/hiroshi-ya/GLM-5.3-Flash-HYPERFLARE-TP2
+- Runtime Hyperflare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
+- Hyperflare (antes Flare) local inference: https://github.com/NVIDIA/flare-local-inference
+- Releases de Hyperflare: https://github.com/NVIDIA/hyperflare-inference/releases
+- Guia de conexion de multiples DGX Spark: https://build.nvidia.com/spark/connect-multiple-sparks/overview
 - Herramienta de benchmarks llama-benchy: https://github.com/eugr/llama-benchy
 - Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/

@@ -2,91 +2,88 @@
 
 ## Resumen
 
-PP-OCRv6-Runtime es un repositorio de Hugging Face publicado por el usuario manateelazycat que no contiene pesos de modelo en formato tradicional, sino archivos de runtime preconstruidos para Docker y seis cachés de motores TensorRT en FP16. Está pensado exclusivamente para plataformas NVIDIA Jetson AGX Orin (SM87, Jetson Linux R36.4.3, TensorRT 10.7) y AGX Thor (SM110, Jetson Linux R39.2.0, TensorRT 10.16.2, CUDA 13.2), con version de runtime 0.1.12. Los pesos de los motores derivan de los modelos ONNX PP-OCRv6 Tiny, Small y Medium de PaddlePaddle, publicados bajo licencia Apache-2.0.
+PP-OCRv6-Runtime es un repositorio de artefactos de despliegue preparados por el usuario manateelazycat para ejecutar los modelos de reconocimiento óptico de caracteres (OCR) de la familia PaddleOCR PP-OCRv6 sobre hardware NVIDIA Jetson. No contiene un modelo entrenado propio, sino imagenes Docker precargadas y cachés de motores TensorRT en FP16, generadas a partir de los modelos ONNX oficiales PP-OCRv6 Tiny, Small y Medium publicados por PaddlePaddle bajo licencia Apache-2.0.
 
-PP-OCRv6 es la familia de OCR de producción de PaddlePaddle, lanzada con PaddleOCR 3.7.0 el 11 de junio de 2026, que abarca tres niveles de tamano: tiny (1,5 millones de parametros), small y medium (34,5 millones de parametros). Su innovación principal es la cobertura de 50 idiomas con un único modelo unificado en los niveles medium y small (chino simplificado, chino tradicional, inglés, japonés y 46 lenguas de escritura latina); el nivel tiny cubre 49 idiomas al excluir el japonés.
+El repositorio cubre dos plataformas concretas: AGX Orin (Jetson Linux R36.4.3, TensorRT 10.7, arquitectura SM87) y AGX Thor (Jetson Linux R39.2.0, TensorRT 10.16.2, CUDA 13.2, SM110), en la version de runtime 0.1.12. Su relevancia reside en que evita al desarrollador tener que compilar y optimizar manualmente los motores TensorRT en cada dispositivo, un proceso lento y sensible a las versiones exactas de CUDA, TensorRT y del propio runtime.
 
-La relevancia de este repositorio concreto radica en que evita al desarrollador la compilación de motores TensorRT en el propio dispositivo: los archivos Docker y las cachés de motor se han generado previamente para cada plataforma Jetson concreta, lo que simplifica el despliegue de OCR multilingüe en entornos edge. El repositorio ocupa 1,0 GB y registra 0 descargas y 0 likes en el momento de redactar esta ficha.
+El repositorio ocupa 1,3 GB e incluye ocho archivos comprimidos con sus sumas SHA256 documentadas en `checksums.json`. Es un artefacto de infraestructura, no un modelo con pesos publicados directamente en el hub: las imagenes de runtime contienen las dependencias de inferencia pero no los pesos ONNX, que el instalador descarga por separado desde PaddlePaddle.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos PP-OCRv6 (deteccion y reconocimiento de texto) empaquetados como motores TensorRT FP16; arquitectura rediseñada respecto a PP-OCRv5 segun la documentacion de PaddleOCR |
-| Parametros totales | 1,5 M (tiny) y 34,5 M (medium) segun la documentacion de PP-OCRv6; el nivel small no tiene cifra disponible en la informacion proporcionada |
+| Arquitectura | No disponible (motores TensorRT FP16 derivados de modelos PP-OCRv6 Tiny, Small y Medium; la arquitectura interna de la red OCR no se detalla en la informacion proporcionada) |
+| Parametros totales | No disponible |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo OCR, no generativo de texto) |
-| Tipos de cuantizacion | FP16 (motores TensorRT); los pesos ONNX originales se descargan aparte |
-| Idiomas soportados | 50 idiomas en medium/small (chino simplificado, chino tradicional, ingles, japones y 46 lenguas de escritura latina); tiny 49 (sin japones) |
-| Licencia | other para el repositorio; los modelos base PP-OCRv6 son Apache-2.0; las dependencias de runtime conservan sus licencias de terceros, incluidas las de NVIDIA |
-| Formato de pesos | Motores TensorRT (cachés FP16) y archivos Docker-load; los pesos ONNX no se incluyen en las imagenes de runtime y se descargan desde PaddlePaddle |
+| Longitud de contexto | No disponible (modelo de vision para OCR, no de lenguaje) |
+| Tipos de cuantizacion | FP16 (motores TensorRT); los ONNX originales se distribuyen aparte |
+| Idiomas soportados | No disponible |
+| Licencia | other (el repositorio no relicencia los archivos de terceros; los pesos derivan de PP-OCRv6 con licencia Apache-2.0 y las dependencias de runtime conservan sus licencias, incluida la de NVIDIA) |
+| Formato de pesos | Cachés de motor TensorRT (no safetensors ni GGUF); los ONNX se descargan por separado desde PaddlePaddle |
 
 ## Arquitectura y entrenamiento
 
-Segun la documentacion de PaddleOCR y el articulo tecnico citado, PP-OCRv6 hereda la metodologia de curacion de datos de PP-OCRv5 e introduce una arquitectura de modelo rediseñada. La familia se organiza en tres niveles de capacidad: tiny, small y medium, con un rango que va de 1,5 a 34,5 millones de parametros. La innovación destacada es la unificacion de 50 idiomas en un único modelo para los niveles medium y small, lo que reduce el coste de mantener variantes por idioma. No se dispone, en la informacion proporcionada, de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas como RLHF o DPO (no aplicables de forma habitual a modelos OCR).
+El repositorio no documenta la arquitectura interna de PP-OCRv6; lo que describe es el pipeline de despliegue. Se parte de los modelos ONNX oficiales PP-OCRv6 en sus variantes Tiny, Small y Medium, publicados por PaddlePaddle, y se compilan a motores TensorRT en precision FP16 especificos para cada plataforma. Se generan seis cachés de motor separadas (tres variantes de modelo por dos plataformas) y dos imagenes Docker de runtime, una por target de hardware.
 
-En lo que respecta a este repositorio, la aportacion tecnica no es el entrenamiento sino la optimizacion de despliegue: las seis cachés de motor TensorRT en FP16 se derivan de los modelos ONNX PP-OCRv6 Tiny, Small y Medium y estan vinculadas a una identidad concreta de hardware y de imagen de runtime. El instalador descarga los modelos ONNX oficiales por separado desde PaddlePaddle. El autor advierte que cada caché es especifica de su objetivo de hardware y version de runtime, y que nunca deben mezclarse, verificando tamano y SHA256 antes de importarlas. El archivo `checksums.json` contiene los tamanos y digests SHA256 de los ocho archivos publicados.
+La innovacion practica es la reproducibilidad del despliegue: cada caché esta ligada a la identidad exacta de la imagen de runtime y a la version de TensorRT y CUDA del dispositivo, de modo que el autor advierte explicitamente de que no deben mezclarse targets de hardware ni versiones de runtime. El repositorio incluye `checksums.json` con los tamanos y digests SHA256 de los ocho archivos publicados para verificar la integridad antes de importar. No se proporciona informacion sobre datos de entrenamiento, numero de tokens ni procesos de ajuste (RLHF/DPO), ya que el entrenamiento corresponde a PaddlePaddle y no a este repositorio.
 
 ## Capacidades
 
-- Deteccion y reconocimiento de texto (OCR) sobre imagenes, integrado en los motores precompilados.
-- Cobertura multilingue de 50 idiomas en los niveles medium y small, y 49 en tiny, segun la documentacion de PaddleOCR.
-- Despliegue optimizado para inferencia en hardware NVIDIA Jetson AGX Orin y AGX Thor mediante TensorRT en FP16.
-- Ejecucion local sin dependencia de servicios en la nube, al distribuirse como imagenes Docker con las dependencias de inferencia incluidas.
-- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento, codigo, matematicas ni capacidades de vision-lenguaje mas alla del OCR.
-- No dispone de soporte de tool calling, function calling ni razonamiento multi-paso con agentes.
-- No se documentan modos especiales como thinking mode, audio o vision general en la informacion disponible.
+- Reconocimiento optico de caracteres (OCR) mediante los modelos PP-OCRv6 en variantes Tiny, Small y Medium, con distinto equilibrio entre precision y coste computacional.
+- Inferencia acelerada por hardware en NVIDIA Jetson AGX Orin y AGX Thor gracias a los motores TensorRT en FP16.
+- Despliegue reproducible mediante imagenes Docker precargadas con las dependencias de inferencia.
+- Verificacion de integridad de los artefactos mediante sumas SHA256 documentadas.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni modo thinking: el alcance es exclusivamente OCR.
+- El soporte multilingue depende de los modelos PP-OCRv6 subyacentes y no se detalla en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en el borde: el repositorio permite desplegar OCR multilingüe directamente en un Jetson AGX Orin o Thor sin compilar motores TensorRT, lo que es adecuado para entornos con conectividad limitada o requisitos de privacidad.
-- Procesamiento de facturas y formularios en planta: al ejecutarse en hardware embebido con motores FP16 precompilados, se puede integrar en lineas de captura documental donde la latencia y el consumo importan.
-- Lectura de carteles y etiquetas multilingues: la cobertura de 50 idiomas en el nivel medium permite reconocer texto en entornos con rotulacion en varios alfabetos sin desplegar modelos separados.
-- Extraccion de texto en aplicaciones de robotica movil: los Jetson AGX Orin y Thor son plataformas habituales en robots autonomos, por lo que este runtime encaja en pipelines de percepcion que necesiten leer texto del entorno.
-- Reconstruccion de archivos historicos: el nivel medium (34,5 M de parametros) resulta adecuado cuando se prioriza precision sobre huella de memoria en tareas de digitalizacion por lotes.
-- Despliegue en dispositivos de bajo consumo: el nivel tiny (1,5 M de parametros) permite ejecutar OCR con una huella minima en plataformas con recursos restringidos, siempre que no se requiera japones.
-- Servicios de traduccion asistida en el dispositivo: al obtener texto OCR multilingüe localmente, se puede encadenar con un traductor posterior sin enviar imagenes a un servidor externo.
+- Digitalizacion de documentos en dispositivos edge: el runtime permite ejecutar OCR sobre imagenes de documentos directamente en una Jetson AGX Orin o Thor, sin depender de conectividad ni de servidores externos, aprovechando los motores TensorRT precompilados.
+- Lectura de matriculas o senalizacion en vision por computador embebida: la variante Tiny ofrece el menor coste computacional para tareas de OCR en tiempo real dentro de pipelines de video sobre Jetson.
+- Procesamiento de formularios y facturas en oficina: la variante Medium, con mayor capacidad, se emplearia cuando la precision de reconocimiento prima sobre la latencia, en un servidor edge con AGX Thor.
+- Extraccion de texto en sistemas de archivo y gestion documental: el runtime se integra como servicio Docker en la infraestructura existente y procesa lotes de imagenes escaneadas.
+- Prototipado rapido en robótica e IoT industrial: al estar las dependencias empaquetadas, el equipo evita la compilacion manual de TensorRT y puede validar el OCR en el dispositivo en minutos.
+- Despliegue de flotas de dispositivos homogeneos: al exigir que cada caché coincida con la identidad de hardware y runtime, el repositorio encaja en flotas con una unica configuracion de Jetson Linux y TensorRT, donde la verificacion SHA256 garantiza artefactos identicos.
+- Investigacion en OCR comparativo: permite medir el rendimiento de las tres variantes PP-OCRv6 (Tiny, Small, Medium) sobre el mismo hardware con motores optimizados de forma uniforme.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas de precision, y las fuentes web consultadas describen la cobertura de idiomas y el rango de parametros, pero no aportan cifras concretas de MMLU, HumanEval, GSM8K ni equivalentes para OCR (como precision de deteccion o tasa de error de reconocimiento) que puedan citarse sin riesgo de inventar datos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, latencia ni throughput para ninguna de las tres variantes ni para las dos plataformas.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo 1: NVIDIA Jetson AGX Orin, con Jetson Linux R36.4.3, TensorRT 10.7 y arquitectura SM87.
-- Plataforma objetivo 2: NVIDIA Jetson AGX Thor, con Jetson Linux R39.2.0, TensorRT 10.16.2, CUDA 13.2 y arquitectura SM110.
-- Los motores TensorRT son especificos de hardware: no estan pensados para ejecutarse en GPUs de escritorio ni en servidores x86 con otras arquitecturas SM.
-- El repositorio ocupa 1,0 GB, correspondiente a los archivos Docker-load y las seis cachés de motor FP16; el espacio adicional necesario para los pesos ONNX descargados aparte no se especifica en la informacion disponible.
-- Opciones de despliegue: importacion de las imagenes Docker preconstruidas en el dispositivo Jetson correspondiente; los motores ONNX subyacentes tambien pueden desplegarse mediante PaddlePaddle, Hugging Face Transformers u ONNX Runtime segun la documentacion de PP-OCRv6, aunque estas rutas alternativas no forman parte de este repositorio.
-- No se dispone de datos de latencia ni throughput en la informacion proporcionada.
+- Plataformas soportadas exclusivamente: NVIDIA Jetson AGX Orin (Jetson Linux R36.4.3, TensorRT 10.7, SM87) y NVIDIA Jetson AGX Thor (Jetson Linux R39.2.0, TensorRT 10.16.2, CUDA 13.2, SM110).
+- No es compatible con GPU de escritorio ni con GPUs consumer (RTX 4090, etc.): los motores TensorRT estan compilados para las arquitecturas SM87 y SM110 de Jetson y no son portables a otras.
+- VRAM estimada: no disponible. El repositorio pesa 1,3 GB, pero ese tamano incluye imagenes Docker y seis cachés de motor, no la huella de inferencia en memoria.
+- Despliegue mediante imagenes Docker precargadas (runtime 0.1.12); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
+- Verificacion obligatoria de tamano y SHA256 antes de importar; no mezclar targets de hardware ni versiones de runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Notas |
+| Modelo | Tipo de artefacto | Plataformas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| PP-OCRv6 tiny (base de este runtime) | 1,5 M | 49 (sin japones) | Apache-2.0 | Nivel de menor huella de la familia |
-| PP-OCRv6 small (base de este runtime) | No disponible | 50 | Apache-2.0 | Nivel intermedio, cifra de parametros no disponible |
-| PP-OCRv6 medium (base de este runtime) | 34,5 M | 50 | Apache-2.0 | Nivel de mayor capacidad de la familia |
-| PP-OCRv6-Runtime (este repositorio) | No aplica (motores TensorRT derivados) | Hereda los idiomas de los modelos base | other (repo); Apache-2.0 en los modelos base | Empaquetado para Jetson AGX Orin y Thor |
+| PP-OCRv6-Runtime (este repositorio) | Imagenes Docker y cachés TensorRT FP16 | Jetson AGX Orin y AGX Thor | other (pesos derivados Apache-2.0) | Hugging Face, 0 descargas |
+| Modelos PP-OCRv6 oficiales (PaddlePaddle) | Pesos ONNX | Multiples (se compilan a medida) | Apache-2.0 | Hugging Face / PaddlePaddle |
+| Otros runtimes TensorRT para OCR en Jetson | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo con alternativas externas (por ejemplo, otros motores OCR comerciales o de codigo abierto) en la informacion proporcionada, por lo que no se incluyen cifras de precision ni de velocidad.
+La comparacion con modelos de lenguaje no procede: este repositorio es un artefacto de despliegue de OCR, no un modelo generativo. Frente a los ONNX oficiales de PaddlePaddle, la ventaja es la optimizacion y el empaquetado listos para usar; la desventaja es la rigidez de plataforma y version.
 
 ## Limitaciones y advertencias
 
-- Las cachés de motor estan vinculadas a una identidad concreta de hardware y de version de runtime; mezclar objetivos de hardware o versiones de runtime puede provocar fallos. El autor recomienda verificar tamano y SHA256 antes de importar.
-- El repositorio tiene licencia "other"; no relicencia las dependencias de terceros, incluidas las condiciones de licencia de runtime de NVIDIA. Es imprescindible revisar esas condiciones antes de un uso comercial.
-- Las imagenes de runtime no incluyen los pesos ONNX; el instalador debe descargarlos por separado desde PaddlePaddle, lo que añade un paso de red y de verificacion.
-- Al ser un sistema OCR y no un modelo generativo, no debe evaluarse con benchmarks de razonamiento, codigo o matematicas; sus riesgos se centran en errores de deteccion y reconocimiento de texto.
-- La calidad de reconocimiento puede degradarse con imagenes de baja resolucion, texto manuscrito, ruido o tipografias no cubiertas por el conjunto de entrenamiento; no se han publicado tasas de error en la informacion disponible.
-- La cobertura linguistica declarada (50 idiomas en medium y small, 49 en tiny) proviene de la documentacion de PaddleOCR para los modelos base, no de una validacion independiente en este repositorio.
-- El repositorio registra 0 descargas y 0 likes, y no incluye pipeline declarado en Hugging Face, por lo que su madurez de uso en produccion no esta respaldada por adopcion observable.
-- No hay datos publicados sobre sesgos, comportamiento en dominios especificos ni limites de rendimiento en condiciones reales de despliegue.
+- No es un modelo entrenado ni publica pesos propios: es un conjunto de artefactos de despliegue. Quien busque un modelo OCR reutilizable debe acudir a los PP-OCRv6 oficiales de PaddlePaddle.
+- Acoplamiento estricto a hardware y versiones: cada caché solo funciona con su plataforma y su imagen de runtime exactas; mezclar targets o versiones produce fallos.
+- Licencia "other": el autor no relicencia los archivos de terceros; los pesos derivan de PP-OCRv6 (Apache-2.0) y las dependencias de runtime conservan sus licencias, incluidas las de NVIDIA. Es necesario revisar cada licencia antes de un uso comercial.
+- Sin datos de rendimiento ni de precision publicados: no hay benchmarks que permitan comparar las variantes Tiny, Small y Medium en estas plataformas.
+- Idiomas soportados no documentados; dependen de los modelos PP-OCRv6 subyacentes.
+- Sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Riesgo de alucinacion: no aplica en el sentido de los modelos generativos, pero el OCR puede producir errores de reconocimiento cuya tasa no se documenta.
+- Las imagenes de runtime no incluyen los pesos ONNX; es necesario descargarlos aparte desde PaddlePaddle, lo que anade un paso de red al despliegue.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/manateelazycat/PP-OCRv6-Runtime
-- Documentacion de PP-OCRv6 en PaddleOCR: https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv6/PP-OCRv6.html
-- Guia de PP-OCRv6 en Hugging Face: https://explore.n1n.ai/blog/pp-ocrv6-hugging-face-multi-language-ocr-guide-2026-06-22
-- Analisis de PP-OCRv6 (aimlinsights): https://aimlinsights.com/2026/06/29/pp-ocrv6-explained-50-language-ocr-from-1-5m-parameters/
-- Articulo tecnico de PP-OCRv6 en arXiv: https://arxiv.org/pdf/2606.13108
-- Cobertura del lanzamiento (i-am-ai): https://www.imaiblog.com/post/pp-ocrv6-paddlepaddle-ships-50-language-ocr
+- Modelos PP-OCRv6 oficiales de PaddlePaddle: no disponible en la informacion proporcionada (el repositorio indica que el instalador los descarga desde PaddlePaddle, sin enlace concreto)
+- Documentacion de PaddleOCR: no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada
+- Archivo de sumas de verificacion: `checksums.json` dentro del repositorio

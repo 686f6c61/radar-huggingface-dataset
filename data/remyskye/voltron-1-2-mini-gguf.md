@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Voltron-1.2 Mini es un modelo de lenguaje compacto desarrollado por Akahsizrr, distribuido en formato GGUF por el usuario RemySkye. Se construye sobre una arquitectura híbrida denominada Lfm3ForCausalLM (24 capas, 1,73B parámetros activos) a la que se añade un módulo de memoria condicional de n-gramas de 6 capas y 3,035B parámetros dispersos, alcanzando un total de 2.047.703.878 parámetros. Esta combinación busca aportar capacidad de recuperación de patrones sin disparar el coste de inferencia del backbone.
+Voltron-1.2 Mini es un modelo de lenguaje compacto desarrollado por Akahsizrr, distribuido en formato GGUF por RemySkye. Se construye sobre una arquitectura tri-hibrida `Lfm3ForCausalLM` de 24 capas con aproximadamente 1.730 millones de parametros activos, complementada por un modulo de memoria condicional de n-gramas (Conditional N-gram Memory) de 6 capas y 3.035 millones de parametros dispersos. Esta separacion entre un backbone denso y una tabla de n-gramas dispersa permite intercambiar componentes en tiempo de ejecucion mediante el flag `--ple` de un fork personalizado de llama.cpp.
 
-El modelo está pensado como un agente ligero: sigue instrucciones razonablemente bien cuando se combina con herramientas, pero el propio autor advierte que no es un modelo de "vibe coding" y que no debe compararse con modelos más grandes de uso diario. Su ventana de contexto alcanza los 262.144 tokens (256K), lo que lo hace atractivo para tareas de contexto largo en hardware modesto.
+El modelo esta disenado como un agente ligero orientado a razonamiento, matematicas y codigo, con una ventana de contexto de 262.144 tokens (256K). Su relevancia actual radica en que combina un tamano reducido (apto para GPUs de consumo de 4-8 GB) con una longitud de contexto poco habitual en modelos de su escala, ademas de una memoria de n-gramas que puede residir en RAM o SSD en lugar de VRAM.
 
-La relevancia actual del repositorio radica en su empaquetado GGUF: ofrece cuantizaciones optimizadas por tensor (Q4_K_M a Q8_XL y BF16) con métricas de divergencia KL y Top-1 frente al baseline BF16, además de soporte para un fork propio de llama.cpp que implementa la memoria de n-gramas. Todo ello bajo la licencia lfm-open-license-v1.0.
+La licencia es la LFM Open License v1.0, lo que condiciona el uso comercial. El autor ha cesado el desarrollo de esta version en favor de Voltron 1.3 Mini, lo que conviene tener en cuenta para proyectos a largo plazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lfm3ForCausalLM tri-hibrida (24 capas) + memoria condicional de n-gramas (6 capas) |
-| Parametros totales | 2.047.703.878 |
-| Parametros activos | 1,73B (backbone) + 3,035B dispersos (tabla de n-gramas) |
+| Arquitectura | Tri-hibrida `Lfm3ForCausalLM` (24 capas) + Conditional N-gram Memory (6 capas, dispersa) |
+| Parametros totales | 2.047.703.878 (metadatos del Hub) |
+| Parametros activos | 1.73B en el backbone + 3.035B dispersos en la memoria de n-gramas |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | BF16, Q8_XL, Q8_0, Q6_K_M, Q5_K_M, Q4_K_M (backbone); BF16, Q8_0, IQ4_NL, Q4_0 (n-gramas) |
+| Tipos de cuantizacion | BF16, Q8_XL, Q8_0, Q6_K_M, Q5_K_M, Q4_K_M (backbone); BF16, Q8_0, IQ4_NL, Q4_0 (tabla de n-gramas) |
 | Idiomas soportados | no disponible |
-| Licencia | lfm-open-license-v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | LFM Open License v1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (safetensors del modelo base no disponible en esta ficha) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer de 24 capas con arquitectura Lfm3ForCausalLM y 1,73B parámetros activos. Sobre él se acopla un módulo de memoria condicional de n-gramas de 6 capas con 3,035B parámetros dispersos, que actúa como tabla de recuperación y se carga de forma independiente mediante el flag `--ple` del fork de llama.cpp. Esta separación permite emparejar cualquier cuantización del backbone con cualquier cuantización de la tabla de n-gramas, o ejecutar el backbone en solitario omitiendo `--ple`.
+El backbone es un transformer tri-hibrido de 24 capas correspondiente a la clase `Lfm3ForCausalLM`, con aproximadamente 1.73B parametros activos. Sobre el se acopla un modulo de memoria condicional de n-gramas de 6 capas y 3.035B parametros dispersos, que actua como memoria asociativa externa. Este diseno permite separar el conocimiento memorizado (n-gramas) del razonamiento parametrico (backbone), y cargar cada componente con precision distinta. El fork `RemySkye/llama.cpp-voltron` anade soporte nativo para esta arquitectura, incluyendo el flag `--ple` para emparejar backbone y tabla de n-gramas, y la opcion `--lazy-mode on` para mantener la tabla en SSD.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor menciona que la tabla de n-gramas se mantiene fuera de la VRAM (en RAM o SSD) sin penalización de velocidad, y que el tensor `token_embd.weight` (500 MiB) se mantiene en BF16 y se puede offloadear a CPU con coste cero de rendimiento. La decodificación se apoya en un fork específico de llama.cpp (`RemySkye/llama.cpp-voltron`) con soporte nativo para la memoria de n-gramas.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona soporte de modo "thinking" mediante etiquetas think, desactivado por defecto en la plantilla de chat y activable con `preserve_thinking` para flujos agentivos. La cuantizacion Q6_K_M se presenta como practicamente sin perdida (KLD medio de 0.002925 frente a BF16, con 97.16% de coincidencia en top-p), y el autor recomienda cache KV en Q8_0 (evitando Q4_0 por perdida de calidad).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 256K tokens.
-- Razonamiento con modo de pensamiento (etiquetas think), desactivado por defecto en la plantilla de chat y preservable con `preserve_thinking`.
-- Generación de código y matemáticas, aunque el autor advierte que no es su punto fuerte frente a modelos mayores.
-- Soporte de tool calling y function calling, orientado a flujos agénticos.
-- Razonamiento multi-paso en combinación con herramientas.
-- Recuperación de patrones mediante memoria condicional de n-gramas, útil para consistencia en dominios repetitivos.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional multi-turno con contexto de hasta 256K tokens.
+- Razonamiento con modo "thinking" mediante etiquetas think, preservable en el historial de conversacion.
+- Generacion de codigo: la model card reporta mejoras notables frente a LFM3-1.7B en HumanEval y LiveCodeBench.
+- Razonamiento matematico (etiqueta `math` en los metadatos del modelo).
+- Soporte de tool calling y function calling, orientado a flujos agentivos.
+- Razonamiento multi-paso para agentes, con recomendacion explicita de `preserve_thinking` en estos escenarios.
+- Memoria asociativa por n-gramas intercambiable en caliente, con cuatro niveles de cuantizacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes ligeros con herramientas: el modelo puede orquestar llamadas a funciones en pipelines de automatización, con la ventaja de que 1,73B parámetros activos caben en GPUs de 4-8 GB si se usa `--lazy-mode on`.
-- Asistentes de contexto largo: con 256K tokens de ventana y una caché KV Q8_0 de solo 1,59 GiB a plena longitud, es adecuado para resumir o consultar documentos extensos en hardware consumer.
-- Procesamiento por lotes en CPU o Vulkan: las builds de CPU y Vulkan del fork permiten desplegar el modelo sin GPU dedicada, manteniendo la tabla de n-gramas en SSD.
-- Automatización de atención al cliente con contexto de conversación prolongado: la preservación de bloques think entre turnos facilita mantener trazas de razonamiento en historiales largos.
-- Generación de código asistida en entornos con VRAM limitada: la cuantización Q4_K_M ocupa 1.106,7 MiB de VRAM y mantiene un 91,01% de Top-1 frente a BF16, suficiente para autocompletado y tareas acotadas.
-- Investigación sobre memorias de n-gramas: el repositorio permite experimentar con el emparejamiento backbone/n-gramas y medir el impacto de distintas cuantizaciones en KLD y Top-1.
-- Despliegue en endpoints compatibles: la etiqueta `endpoints_compatible` sugiere integración con servicios de inferencia estándar, aunque requiere el fork específico para la memoria de n-gramas.
+- Agente ligero en produccion con herramientas: el modelo esta pensado explicitamente como agente compacto que sigue instrucciones cuando se le proporcionan herramientas, con tool calling y modo thinking preservado para cadenas de razonamiento multi-paso.
+- Asistente de codigo en estaciones de trabajo modestas: con Q4_K_M (1.6 GiB en disco, ~1.1 GiB en VRAM) puede ejecutarse en GPUs de 4 GB para autocompletado y generacion de funciones, apoyandose en HumanEval reportado del 93.29% pass@1.
+- Procesamiento de documentos largos: la ventana de 256K tokens permite resumir o extraer informacion de contratos, informes o repositorios completos sin trocear, con cache KV Q8_0 de solo 1.59 GiB a maxima longitud.
+- Analisis de logs o trazas extensas: ingestión de trazas de sistemas distribuidas de cientos de miles de tokens para deteccion de anomalias o resumen de incidentes.
+- Despliegue en edge o en portatiles: gracias al modo `--lazy-mode on` y a mantener la tabla de n-gramas en RAM o SSD, es viable en equipos sin GPU dedicada o con 4-8 GB de VRAM.
+- Razonamiento matematico asistido: resolucion de problemas paso a paso con modo thinking activado, util en entornos educativos o de validacion de calculos.
+- Prototipado rapido de pipelines agentivos: al ser un modelo pequeno con contexto enorme, permite iterar sobre disenos de agentes antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | LFM3-1.7B | Voltron-1.2 Mini | Δ vs LFM3-1.7B |
+La model card incluye una comparacion parcial frente a LFM3-1.7B:
+
+| Benchmark | LFM3-1.7B | Voltron-1.2 Mini | Delta |
 |---|---|---|---|
-| LiveCodeBench test6 pass@1 | 20,1 | no disponible (dato truncado en la información) | no disponible |
+| LiveCodeBench test6 pass@1 | 20.11% | 36.46% | +16.35 pp |
+| HumanEval pass@1 | 64.02% | 93.29% (dato truncado en la informacion disponible) | no disponible con exactitud |
 
-Métricas de cuantización frente al baseline BF16 (backbone emparejado con n-gramas BF16):
-
-| Cuantización | Tamaño total | VRAM GPU | KLD medio ↓ | Top-1 ↑ |
-|---|---|---|---|---|
-| BF16 | 3.914,6 MiB | 3.414,6 MiB | 0,000000 | 100,00% |
-| Q8_XL | 2.429,6 MiB | 1.929,6 MiB | 0,001668 | 97,94% |
-| Q8_0 | 2.330,2 MiB | 1.830,2 MiB | 0,002013 | 97,55% |
-| Q6_K_M | 2.094,5 MiB | 1.594,5 MiB | 0,004539 | 96,47% |
-| Q5_K_M | 1.850,9 MiB | 1.350,9 MiB | 0,009583 | 95,00% |
-| Q4_K_M | 1.606,7 MiB | 1.106,7 MiB | 0,030608 | 91,01% |
-
-No se han publicado resultados completos de benchmarks estándar (MMLU, GSM8K, HumanEval) en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU, GSM8K ni otros benchmarks estandar. La tabla de calidad de cuantizaciones (KLD medio y coincidencia top-p frente a BF16) si esta documentada por el autor.
 
 ## Requisitos de hardware
 
-- VRAM para el backbone: desde 1.106,7 MiB (Q4_K_M) hasta 3.414,6 MiB (BF16), según la tabla del autor.
-- La tabla de n-gramas puede mantenerse fuera de VRAM (0 MB) usando `--lazy-mode on` (SSD) o `-ot ".*ngram\.table\.weight=CPU"` (RAM), sin penalización de velocidad.
-- El tensor `token_embd.weight` (500 MiB) se puede offloadear a CPU con `-ot "token_embd\.weight=CPU"` a coste cero de rendimiento.
-- Caché KV en Q8_0: 204 MiB a 32K, 408 MiB a 64K, 816 MiB a 128K y 1.632 MiB a 256K. El autor desaconseja Q4_0 para la caché KV por pérdida de calidad (Top-1 cae al 92,45% y KLD sube 5,2×).
-- Cabe en GPUs consumer de 4-8 GB usando cuantizaciones Q4_K_M o Q5_K_M con la tabla de n-gramas en SSD o RAM.
-- Opciones de despliegue: fork `RemySkye/llama.cpp-voltron` con builds CUDA, Vulkan y CPU; servidor `llama-server` con flags `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -c 65536`.
-- Latencia y throughput estimados: no disponible.
+- VRAM del backbone segun cuantizacion: Q4_K_M ~1.1 GiB, Q5_K_M ~1.35 GiB, Q6_K_M ~1.59 GiB, Q8_0 ~1.81 GiB, Q8_XL ~1.93 GiB, BF16 ~3.41 GiB.
+- Tabla de n-gramas: BF16 5.65 GiB, Q8_0 3.00 GiB, IQ4_NL y Q4_0 1.59 GiB. Recomendado mantenerla fuera de VRAM con `--lazy-mode on` (SSD) o `-ot ".*ngram\.table\.weight=CPU"` (RAM).
+- Cache KV Q8_0: 204 MiB a 32K, 408 MiB a 64K, 816 MiB a 128K, 1.59 GiB a 256K.
+- GPUs de consumo: cabe en GPUs de 4-8 GB (GTX 1650, RTX 3050, RTX 4060, etc.) usando Q4_K_M o Q5_K_M y manteniendo n-gramas y `token_embd` en CPU.
+- GPUs profesionales: A100, H100 o RTX 4090 permiten BF16 completo con n-gramas en VRAM y contexto largo.
+- Despliegue: exclusivamente mediante el fork `RemySkye/llama.cpp-voltron` (builds CUDA, Vulkan y CPU). No hay soporte documentado en vLLM, TGI u Ollama.
+- Throughput y latencia: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Voltron-1.2 Mini | 2,05B totales (1,73B activos + 3,035B dispersos) | 262.144 | lfm-open-license-v1.0 | GGUF, safetensors | Memoria de n-gramas acoplada |
-| LFM3-1.7B | 1,7B | no disponible | no disponible | no disponible | Baseline citado por el autor; LiveCodeBench test6 pass@1 = 20,1 |
-| Alternativas adicionales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información |
+| Modelo | Parametros activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Voltron-1.2 Mini | 1.73B + 3.035B dispersos | 256K | LFM Open License v1.0 | Requiere fork de llama.cpp; agente ligero |
+| LFM3-1.7B | ~1.7B | no disponible | no disponible | Referencia directa; peor en HumanEval y LiveCodeBench segun el autor |
+| Qwen2.5-1.5B | 1.5B | 32K (128K en variantes) | Apache 2.0 | Ecosistema amplio, sin memoria de n-gramas |
+| SmolLM2-1.7B | 1.7B | 8K | Apache 2.0 | Menor contexto, sin soporte de n-gramas |
+
+La ventaja diferencial de Voltron-1.2 Mini es la combinacion de contexto de 256K con memoria de n-gramas externa y bajo consumo de VRAM, a costa de depender de un fork especifico de llama.cpp y de una licencia mas restrictiva.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente que no es un modelo de "vibe coding": no debe esperarse un rendimiento comparable a modelos más grandes de uso diario.
-- Es un modelo compacto de 1,73B parámetros activos; su calidad en código y matemáticas es limitada frente a alternativas mayores.
-- El modo de pensamiento está desactivado por defecto en la plantilla de chat; en flujos agénticos es necesario pasar `preserve_thinking` para conservar los bloques think en el historial.
-- La cuantización Q4_0 de la caché KV degrada notablemente la calidad (Top-1 92,45%, KLD 0,0235); se recomienda Q8_0.
-- La cuantización Q4_K_M del backbone reduce el Top-1 al 91,01% y multiplica el KLD por más de 6 frente a Q6_K_M.
-- Requiere un fork específico de llama.cpp para aprovechar la memoria de n-gramas; sin `--ple` se ejecuta solo el backbone.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de modelos compactos.
-- Idiomas soportados: no disponible, lo que impide garantizar calidad multilingüe.
-- Licencia lfm-open-license-v1.0: es necesario revisar el archivo LICENSE del repositorio para confirmar las restricciones de uso comercial.
+- El autor advierte explicitamente que no es un buen modelo para "vibe coding" y que no debe compararse con modelos de mayor tamano de uso diario.
+- Requiere un fork no estandar de llama.cpp; no funciona en vLLM, TGI, Ollama ni otras herramientas sin adaptacion.
+- La licencia LFM Open License v1.0 impone condiciones al uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
+- El desarrollo de esta version esta detenido en favor de Voltron 1.3 Mini, por lo que no habra mejoras ni correcciones.
+- Riesgo de alucinacion inherente a un modelo de 1.7B activos, especialmente en tareas de conocimiento factual extenso.
+- Idiomas soportados no documentados; no se recomienda asumir buen rendimiento fuera del ingles sin evaluacion previa.
+- El modo thinking esta desactivado por defecto en la plantilla de chat; en flujos agentivos hay que activarlo explicitamente con `preserve_thinking`.
+- La cache KV en Q4_0 degrada la calidad de forma notable segun el autor; usar Q8_0.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/RemySkye/voltron-1.2-mini-GGUF
 - Modelo base: https://huggingface.co/Akahsizrr/voltron-1.2-mini
 - Fork de llama.cpp: https://github.com/RemySkye/llama.cpp-voltron
+- Licencia: LICENSE (referenciada en la model card, no enlazada de forma directa)

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "FloatinggOnion/nemotron-transcribe-audio-review",
+  "slug": "floatinggonion-nemotron-transcribe-audio-review",
+  "author": "FloatinggOnion",
+  "url": "https://huggingface.co/FloatinggOnion/nemotron-transcribe-audio-review",
+  "created_at": "2026-12-12T07:41:02.000Z",
+  "updated_at": "2026-12-13T22:05:50.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "en",
+    "dataset:FloatinggOnion/voxpopuli-audio-review-train",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 26334592,
+  "storage_human": "26 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

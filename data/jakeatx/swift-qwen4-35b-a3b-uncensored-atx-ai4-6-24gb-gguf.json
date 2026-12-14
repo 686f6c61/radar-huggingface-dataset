@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "jakeatx/Swift-Qwen4-35B-A3B-Uncensored-ATX-AI4.6-24GB-GGUF",
+  "slug": "jakeatx-swift-qwen4-35b-a3b-uncensored-atx-ai4-6-24gb-gguf",
+  "author": "jakeatx",
+  "url": "https://huggingface.co/jakeatx/Swift-Qwen4-35B-A3B-Uncensored-ATX-AI4.6-24GB-GGUF",
+  "created_at": "2026-12-13T18:17:47.000Z",
+  "updated_at": "2026-12-13T20:45:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "llama.cpp",
+  "languages": [],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "quantized",
+    "qwen4",
+    "swift",
+    "uncensored",
+    "heretic",
+    "moe",
+    "24gb",
+    "ampint",
+    "llamampere",
+    "image-text-to-text",
+    "base_model:OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic",
+    "base_model:quantized:OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35896231808,
+  "parameters_human": "35.90B",
+  "storage_bytes": 40886551744,
+  "storage_human": "40.9 GB",
+  "context_length": 1048576,
+  "base_model": "OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Models by Jake - Hugging Face",
+      "url": "https://huggingface.co/models?author=jakeatx&sort=modified",
+      "snippet": "Models · jakeatx/Qwen4-35B-A3B-ATX-8GB-2.9bpw-GGUF · jakeatx/Qwen4-35B-A3B-ATX-10GB-3.1bpw-GGUF · jakeatx/Qwen4-35B-A3B-ATX-12GB-3.5bpw-GGUF · jakeatx/Qwen4-35B-A3B ..."
+    },
+    {
+      "title": "JakeATX/llamAmpere: llama.cpp fork for significantly ... - GitHub",
+      "url": "https://github.com/JakeATX/llamAmpere",
+      "snippet": "vor 3 Tagen ... qwen3.8-27b-Swift1.5-Uncensored-ATX-AI4.gguf, 126.2 ², 262,144. 12 ... 6: initial Qwen4-35B-A3B support ( qwen4exp ) with GPU SJ-KVaRN KV ..."
+    }
+  ]
+}

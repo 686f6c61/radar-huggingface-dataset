@@ -2,48 +2,49 @@
 
 ## Resumen
 
-BirdToast/Other-Test-GGUFs es un repositorio de pesos en formato GGUF publicado por el usuario BirdToast en Hugging Face. Por su denominación ("Test-GGUFs") y por la ausencia de documentación asociada, se trata con toda probabilidad de un artefacto de prueba o de conversión experimental más que de un modelo con ficha técnica propia. El dato objetivo disponible es el recuento de parámetros en safetensors: 27.320.697.856, es decir, aproximadamente 27,3 mil millones de parámetros, con un tamaño de repositorio de 28,5 GB.
+Other-Test-GGUFs es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario BirdToast en Hugging Face. No se trata de un modelo original, sino de una compilación de artefactos de prueba derivados de un ajuste fino (SFT) sobre el modelo base `google/gemma-4-26B-A4B-it`. El autor lo describe explícitamente como "test train for Toasty (Option 1A). Not a release", es decir, un experimento interno de entrenamiento y no una versión destinada a producción.
 
-El repositorio no declara licencia, idiomas soportados, pipeline ni arquitectura. Los únicos metadatos útiles son las etiquetas `gguf`, `endpoints_compatible`, `region:us` y `conversational`, que indican que los pesos están pensados para inferencia con motores compatibles con GGUF y que el modelo subyacente está orientado a diálogo. No hay información sobre el modelo base a partir del cual se generaron estos GGUF.
+El artefacto documentado en la model card es `t14-26b-a4b-it-nonfiction-sft-pilot-swa-q5ks.gguf`, una cuantización Q5_K_S generada con `ggml-org/llama.cpp`. El ajuste se realizó sobre un dataset piloto de 1.200 filas de texto de no ficción (`ToastyPigeon/nonfiction-sft-pilot`), con una receta de rsLoRA restringida a capas SWA (sliding window attention) y una sola época de entrenamiento (75 pasos con batch efectivo 16).
 
-Su relevancia es limitada para producción: sirve como referencia de un caso de conversión a GGUF de un modelo de ~27B y como ejemplo de repositorio con metadatos incompletos, pero no debería adoptarse sin verificar antes el modelo original, la licencia y la calidad de la cuantización. Cualquier evaluación de capacidades o rendimiento queda bloqueada por la falta de documentación.
+El repositorio tiene 207,2 GB de tamaño total y los metadatos del Hub indican 27.320.697.856 parámetros en los pesos completos, lo que es coherente con un modelo de aproximadamente 27B parámetros totales. A pesar de su carácter experimental, acumula 16.818 descargas, probablemente por interés en las técnicas de ajuste empleadas (rsLoRA sobre capas SWA, máscara de subespacio kfacIF4) más que por su calidad como modelo final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27.320.697.856 (~27,3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Arquitectura | Transformer derivado de `google/gemma-4-26B-A4B-it` (MoE con attention SWA, segun la receta de ajuste) |
+| Parametros totales | 27.320.697.856 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre del base sugiere ~4B activos, no confirmado en la informacion) |
+| Longitud de contexto | 8192 tokens en entrenamiento (`max_length: 8192`); contexto nativo del base no disponible |
+| Tipos de cuantizacion | Q5_K_S (unica documentada) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (repo de 28,5 GB); recuento de parametros obtenido de safetensors |
+| Formato de pesos | GGUF (generado con `ggml-org/llama.cpp` @ `59b7165`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo subyacente. El recuento de parámetros (~27,3B) es compatible con familias de transformers densos de tamaño medio-grande, pero no se puede confirmar si se trata de un transformer denso, un MoE o una arquitectura híbrida. Tampoco hay datos sobre número de tokens de entrenamiento, composición del dataset, fases de ajuste (SFT, RLHF, DPO) ni innovaciones técnicas como decodificación especulativa o atención lineal.
+El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer de tipo mixture-of-experts con atención de ventana deslizante (SWA) en determinadas capas. El ajuste fino se realizó con rsLoRA (r = alpha = 16) aplicado exclusivamente a las capas SWA, saltando las capas globales 5, 11, 17, 23 y 29. Se usó una máscara de subespacio `kfacIF4`, learning rate 3e-5 con scheduler `constant_with_warmup`, gradient clipping de 2.0 y plantilla de chat `gemma4` con bloque de pensamiento vacío enmascarado. La pérdida se calculó únicamente sobre el último turno del asistente.
 
-Lo único verificable es el proceso de empaquetado: el repositorio contiene pesos convertidos a GGUF, un formato de cuantización orientado a inferencia en CPU y GPU de consumo mediante llama.cpp y ecosistemas compatibles. La etiqueta `endpoints_compatible` sugiere que el artefacto puede servirse a través de endpoints de inferencia estándar, pero no se detalla la herramienta de conversión ni los parámetros de cuantización empleados.
+El dataset de entrenamiento fue `ToastyPigeon/nonfiction-sft-pilot` (revisión `b9935eba`), con 1.200 filas útiles (1.232 brutas menos 32 marcadas con incidencias menores), `max_length` de 8192 y estrategia de truncamiento `drop` (ninguna fila descartada). Se entrenó 1,0 época, equivalente a 75 pasos con batch efectivo de 16. No se documentan fases de RLHF, DPO ni datos de preferencias. El resultado se cuantizó a Q5_K_S con llama.cpp en el commit `59b7165`.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` indica orientación a diálogo multi-turno, aunque no hay evaluación publicada.
-- Compatibilidad con motores GGUF: puede cargarse en llama.cpp, Ollama y otros runners que acepten este formato.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en formato chat (plantilla `gemma4`).
+- Ajuste orientado a prosa de no ficcion, segun el dataset piloto empleado.
+- Soporte de modo "thinking" en la plantilla de chat, aunque el autor recomienda desactivarlo (`thinking off`).
+- Capacidades heredadas del modelo base `gemma-4-26B-A4B-it` (razonamiento, codigo, matematicas, multilingue) no verificadas en este artefacto concreto.
+- Tool calling y function calling: no confirmado para este ajuste.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Vision y audio: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Evaluación de pipelines de conversión a GGUF: el repositorio sirve para probar herramientas de cuantización y carga de un modelo de ~27B en motores compatibles, verificando que el artefacto se genera y se sirve correctamente antes de aplicar el mismo proceso a modelos documentados.
-- Pruebas de integración en endpoints de inferencia: gracias a la etiqueta `endpoints_compatible`, puede usarse como artefacto de prueba para validar el despliegue de endpoints que consumen GGUF, sin comprometer modelos de producción.
-- Benchmarking interno de infraestructura: permite medir latencia y consumo de VRAM de un modelo de 27B cuantizado en el hardware disponible, como paso previo a la selección de un modelo final.
-- Prototipado de asistentes conversacionales: para experimentos internos de diálogo donde la calidad no sea crítica y se priorice disponer de un checkpoint GGUF funcional de tamaño medio-grande.
-- Docencia y formación: útil como ejemplo práctico de estructura de un repositorio GGUF, de los metadatos que debería incluir una ficha completa y de los riesgos de adoptar artefactos sin licencia declarada.
-- Verificación de requisitos de hardware: sirve para estimar qué GPU de consumo o profesional puede alojar un modelo de ~27,3B en distintas cuantizaciones antes de invertir en un modelo con licencia clara.
+- Evaluacion de recetas de ajuste: el artefacto sirve para reproducir y comparar la tecnica rsLoRA restringida a capas SWA con mascara kfacIF4 frente a ajustes completos, en un entorno controlado de 75 pasos.
+- Generacion de prosa de no ficcion: dado el dataset de entrenamiento, puede emplearse para redactar textos expositivos y divulgativos, aunque sin garantias de calidad por su caracter piloto.
+- Pruebas de cuantizacion Q5_K_S: util para medir la degradacion de calidad y el rendimiento de esta cuantizacion concreta sobre un modelo de ~27B en llama.cpp.
+- Banco de pruebas de plantillas de chat: permite validar el manejo del bloque de pensamiento enmascarado y la perdida sobre el ultimo turno del asistente en pipelines de evaluacion.
+- Inferencia local con llama.cpp: al estar en GGUF, puede cargarse en `llama.cpp` u Ollama para experimentos de laboratorio en maquinas con suficiente memoria.
+- Referencia para experimentos de SWA: investigadores interesados en el comportamiento de la atencion de ventana deslizante pueden usar este checkpoint como punto de partida documentado.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~27,3B parámetros, una cuantización Q4_K_M requiere del orden de 15-17 GB de VRAM; Q5_K_M en torno a 18-20 GB; Q8_0 cerca de 29 GB; y en FP16 unos 55 GB. Estas cifras son estimaciones por tamaño y no están confirmadas por el autor.
-- GPU recomendadas: para cuantizaciones Q4/Q5, una RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes; para Q8_0 se recomienda A100 40 GB o H100 80 GB; para FP16, A100 80 GB o H100.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 16 GB solo con cuantizaciones más agresivas (Q3 o inferiores) o con offload parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían conversión previa.
-- Latencia y throughput: no disponibles; dependen del motor, la cuantización y el hardware, y no hay mediciones publicadas por el autor.
+- VRAM estimada: un modelo de ~27B parametros en Q5_K_S ocupa aproximadamente 18-20 GB de pesos; con overhead de contexto de 8192 tokens, se recomienda al menos 24 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, justa para Q5_K_S con contexto moderado).
+- Consumer GPU: cabe en RTX 4090 y RTX 3090 (24 GB) con contexto reducido; en GPUs de 16 GB requeriria cuantizaciones menores no documentadas en el repo.
+- Opciones de despliegue: `llama.cpp` (formato nativo), Ollama y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma directa sin conversion.
+- Latencia y throughput: no disponibles.
+- Parametros de muestreo recomendados por el autor: temperature 0.9, top_p 0.95, min_p 0.0, top_k 0, thinking off.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Documentacion |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| BirdToast/Other-Test-GGUFs | ~27,3B | no disponible | no disponible | GGUF | Muy escasa |
-| Modelos GGUF de ~27B de familias consolidadas (p. ej. Gemma 2 27B) | ~27B | 8K (tipico) | licencia de la familia original | GGUF, safetensors | Completa |
-| Modelos GGUF de ~24-32B de comunidades abiertas | 24-32B | variable | variable | GGUF | Variable |
-
-No es posible establecer una comparativa de rendimiento porque el repositorio no publica benchmarks ni identifica el modelo base. La comparación relevante es de gobernanza y trazabilidad: frente a repositorios de familias consolidadas con licencia, idiomas y evaluaciones declaradas, este artefacto carece de todos esos metadatos.
+| BirdToast/Other-Test-GGUFs | ~27,3B (MoE) | 8192 (entrenamiento) | no disponible | GGUF Q5_K_S | Ajuste piloto, no release |
+| google/gemma-4-26B-A4B-it | ~26B (MoE, ~4B activos) | no disponible | Gemma (terminos de Google) | safetensors | Modelo base oficial |
+| Modelos GGUF comunitarios de ~27B | variable | variable | variable | GGUF | Alternativas de cuantizacion no verificadas en esta busqueda |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir ningún derecho de uso comercial; adoptarlo en producción sin aclarar la licencia del modelo base es un riesgo legal.
-- Modelo base no identificado: al no indicarse de qué checkpoint provienen los GGUF, no es posible verificar la procedencia de los pesos ni las obligaciones de atribución.
-- Ausencia de benchmarks y de evaluación de calidad: no hay evidencia de rendimiento en razonamiento, código, matemáticas o multilingüismo.
-- Riesgo de alucinación: no cuantificado; sin evaluación, debe asumirse un riesgo estándar de los modelos generativos.
-- Idiomas y contexto desconocidos: no se puede planificar su uso para ventanas largas ni para idiomas distintos del que se detecte empíricamente.
-- Naturaleza de "test": la denominación sugiere un artefacto experimental; puede contener cuantizaciones defectuosas o incompletas.
-- Metadatos incompletos: pipeline, idiomas y licencia ausentes dificultan la integración en catálogos y pipelines automatizados.
-- Popularidad mínima (92 descargas, 0 likes): escasa validación por parte de la comunidad.
+- El autor declara explicitamente que no es una release ("Not a release"); no debe usarse en produccion.
+- Entrenado solo 75 pasos sobre 1.200 filas: riesgo alto de sobreajuste al dataset piloto y de degradacion de capacidades generales del base.
+- Licencia no especificada: no se puede confirmar el uso comercial; ademas hereda las restricciones del modelo base Gemma de Google.
+- Riesgo de alucinacion no evaluado; sin benchmarks publicados.
+- Idiomas soportados no documentados; el dataset de ajuste parece monolingue (no ficcion, idioma no indicado).
+- Contexto de entrenamiento limitado a 8192 tokens; comportamiento mas alla de esa longitud no verificado.
+- El bloque de pensamiento enmascarado y la perdida solo en el ultimo turno pueden producir respuestas menos robustas en conversaciones multi-turno.
+- Repositorio de 207,2 GB con multiples artefactos de prueba; solo uno esta documentado en la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BirdToast/Other-Test-GGUFs
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Repositorio Hugging Face: https://huggingface.co/BirdToast/Other-Test-GGUFs
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Dataset de ajuste: https://huggingface.co/datasets/ToastyPigeon/nonfiction-sft-pilot
+- llama.cpp (herramienta de cuantizacion): https://github.com/ggml-org/llama.cpp

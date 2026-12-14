@@ -5,7 +5,7 @@
   "author": "Glisu",
   "url": "https://huggingface.co/Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3",
   "created_at": "2026-12-12T16:29:54.000Z",
-  "updated_at": "2026-12-12T17:02:15.000Z",
+  "updated_at": "2026-12-13T20:59:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": 29776626688,
   "parameters_human": "29.78B",

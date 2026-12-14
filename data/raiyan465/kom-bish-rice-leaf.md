@@ -2,125 +2,115 @@
 
 ## Resumen
 
-Raiyan465/kom-bish-rice-leaf es un clasificador de imagenes de hojas de arroz desarrollado por el usuario Raiyan465 (perfil de Hugging Face) y publicado como modelo ONNX de un unico archivo. Resuelve una tarea concreta de vision por computador: asignar una imagen de hoja de arroz a una de cuatro clases (`bacterial_leaf_blight`, `blast`, `healthy`, `other`). No es un modelo de lenguaje ni un modelo multimodal generativo, sino un clasificador de imagenes de proposito especifico.
+Kom Bish rice-leaf es un clasificador de imágenes ONNX para hojas de arroz, desarrollado por Raiyan465 como componente de visión de la aplicación Kom Bish, un asesor de pulverización agrícola. El modelo distingue cuatro clases: `bacterial_leaf_blight`, `blast`, `healthy` y `other`, y está diseñado con un enfoque de seguridad explícito: cuando la confianza es baja, rechaza la predicción y remite al agricultor al Krishi Call Centre 16123 o a un oficial agrícola en lugar de diagnosticar.
 
-El modelo se construye sobre el backbone `mobilenetv3_large_100.ra_in1k` de timm (pesos base con licencia Apache-2.0), afinado a 224 px y exportado a ONNX. La model card lo plantea como una pieza auxiliar de una tabla de reglas de "Kom Bish" y advierte explicitamente de que su salida no constituye un diagnostico. Incluye un mecanismo de abstencion calibrado (temperatura 0.6603, umbral top-1 de 0.83 y margen top-1 menos top-2 de 0.2) para rechazar predicciones de baja confianza.
+Técnicamente es un fine-tuning de `mobilenetv3_large_100.ra_in1k` (pesos timm con licencia Apache-2.0) a 224 píxeles, exportado a un único archivo ONNX. El repositorio ocupa 0.0 GB según Hugging Face, lo que sugiere que el peso del archivo es inferior al umbral de redondeo de la plataforma. La licencia del modelo es MIT, aunque los datos de entrenamiento tienen licencias CC BY 4.0 que exigen atribución.
 
-Su relevancia actual es la de un clasificador ligero pensado para despliegue en el borde (edge) en el contexto agricola de Bangladesh, con licencia MIT para los pesos del modelo y datos de entrenamiento bajo CC BY 4.0 con atribucion obligatoria. Se publico el 10 de octubre de 2026 segun los metadatos de Hugging Face y, en el momento de redactar esta ficha, acumula 0 descargas y 0 "likes", por lo que es un artefacto nuevo y practicamente sin adopcion publica.
+Su relevancia es doble: por un lado, es un ejemplo de diseño de clasificadores con umbrales calibrados y abstención explícita para dominios de alto riesgo; por otro, documenta con detalle sus límites de generalización geográfica, ya que rinde bien en datos de Bangladés e India pero casi todas las hojas enfermas del conjunto externo de Filipinas fueron derivadas en lugar de reconocidas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3-Large (backbone `mobilenetv3_large_100.ra_in1k` de timm) |
-| Parametros totales | no disponible en la informacion proporcionada |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificador de imagenes; entrada 224 x 224 px) |
-| Tipos de cuantizacion | no disponible (exportado como ONNX en float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de vision; la salida son cuatro etiquetas de clase) |
-| Licencia | MIT (pesos base con licencia Apache-2.0); datos de entrenamiento CC BY 4.0 con atribucion obligatoria |
-| Formato de pesos | ONNX (un unico archivo) |
-| Numero de clases | 4: `bacterial_leaf_blight`, `blast`, `healthy`, `other` |
-| Entrada | NCHW float32, nombre `input`, 224 x 224 px |
-| Salida | `logits` |
-| Libreria | ONNX |
-| Pipeline | image-classification |
-| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | MobileNetV3-Large (fine-tuning de `mobilenetv3_large_100.ra_in1k`, timm) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imágenes) |
+| Tipos de cuantización | no disponible (exportación ONNX en float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de visión); etiquetas en inglés |
+| Licencia | MIT (pesos del modelo); datos de entrenamiento CC BY 4.0 con atribución obligatoria |
+| Formato de pesos | ONNX (archivo único `model.onnx`) |
+
+Otros datos técnicos: entrada `input` de 224x224x3 en NCHW float32, salida `logits` con 4 clases. Resolución de entrenamiento 224 px. Fecha de entrenamiento 2026-10-11, pesos congelados en versión 2.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red neuronal convolucional MobileNetV3-Large, tomada del backbone `mobilenetv3_large_100.ra_in1k` disponible en timm con pesos base bajo licencia Apache-2.0. El modelo se ha afinado (fine-tuning) a una resolucion de entrada de 224 px y se ha exportado a ONNX como un unico archivo. El preprocesado es estricto: transposicion EXIF, conversion a RGB, redimensionado del lado corto a 256 px con interpolacion bicubica, recorte central a 224 px, escalado a rango 0-1 y normalizacion con media (0.485, 0.456, 0.406) y desviacion (0.229, 0.224, 0.225). Cualquier discrepancia en este pipeline degradara las predicciones.
+El modelo es un MobileNetV3-Large preentrenado con recetas de timm (`ra_in1k`, RandAugment sobre ImageNet-1k) y ajustado para clasificación de 4 clases. La elección de MobileNetV3 responde a un requisito de despliegue en el borde: es una CNN ligera con bloques de atención por squeeze-and-excitation y activaciones h-swish, adecuada para inferencia en dispositivos móviles mediante ONNX Runtime. La exportación a ONNX en un único archivo facilita la integración en la app sin dependencias de framework de entrenamiento.
 
-El entrenamiento se realizo el 11 de octubre de 2026 con tres fuentes de datos bajo CC BY 4.0: RiceLeafBD (DOI 10.17632/kx9rx8p2mz.1, citando tambien arXiv 2501.08912), RiceLeafDisease-BD5 (DOI 10.17632/sjkptpgv79.2) y Dhan-Shomadhan (DOI 10.17632/znsxdctwtt.1, a traves del mirror de Hugging Face `Project-AgML/Dhan-Shomadhan_rice_leaf_disease_classification`, con 766 imagenes de entrenamiento, 167 de validacion y 155 de test). El mapeo de clases redujo las etiquetas de origen a las cuatro clases finales: "Rice Blast" se mapea a `blast` y el resto de enfermedades a `other`. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo por otra parte no aplicable a un clasificador de imagenes. La innovacion tecnica destacable es la calibracion y la abstencion: las probabilidades se calculan como `softmax(logits / temperature)` con temperatura 0.6603, y el modelo debe abstenerse cuando el top-1 queda por debajo del umbral 0.83 o cuando la diferencia top-1 menos top-2 es inferior a 0.2. Los tres valores se almacenan en `labels.json`.
+El entrenamiento combina cuatro fuentes de datos: RiceLeafBD (DOI 10.17632/kx9rx8p2mz.1, CC BY 4.0), RiceLeafDisease-BD5 (DOI 10.17632/sjkptpgv79.2, CC BY 4.0), Dhan-Shomadhan (DOI 10.17632/znsxdctwtt.1, CC BY 4.0, vía el espejo de Hugging Face `Project-AgML/Dhan-Shomadhan_rice_leaf_disease_classification`) y Paddy Doctor (CC BY 4.0, arXiv:2205.11108). Las clases de origen se remapean: bacteriosis → `bacterial_leaf_blight`, blast → `blast`, hoja sana → `healthy`, y el resto de enfermedades → `other`. El conjunto de Paddy Doctor aporta 8227 imágenes de entrenamiento y 1452 de validación, con 500 adicionales reservadas y nunca usadas en entrenamiento.
+
+La aumentación es agresiva: zoom-out aleatorio sobre fondos de campo, recortes más amplios, rotación, desenfoque leve, recompresión JPEG y variaciones de brillo y contraste, sin desplazamiento de tono. Esta elección busca robustez ante fotos reales de agricultores tomadas en condiciones variables. El preprocesado en inferencia debe coincidir exactamente: transposición EXIF, RGB, redimensionado del lado corto a 256 con bicúbica, recorte central a 224, escala a 0–1 y normalización con media (0.485, 0.456, 0.406) y desviación (0.229, 0.224, 0.225). Las probabilidades se calibran con `softmax(logits / 0.6396)`.
 
 ## Capacidades
 
-- Clasificacion de imagenes de hojas de arroz en cuatro clases: `bacterial_leaf_blight`, `blast`, `healthy` y `other`.
-- Salida de logits crudos y de probabilidades calibradas mediante softmax con temperatura (0.6603).
-- Mecanismo de abstencion (refusal) basado en umbral de confianza (top-1 < 0.83) y margen entre las dos clases mas probables (< 0.2).
-- Distincion entre hoja sana (`healthy`) y hojas afectadas, agrupando la mayor parte de enfermedades distintas del añublo (`blast`) en la clase `other`.
-- Ejecucion como modelo ONNX independiente, apto para entornos de inferencia ligeros.
-- No dispone de soporte de tool calling ni function calling, ni de agentes ni razonamiento multi-step.
-- No tiene capacidades multilingues ni procesamiento de texto; es exclusivamente vision.
-- La clase `other` no cubre fotos que no sean de arroz.
+- Clasificación de imágenes de hojas de arroz en cuatro clases: `bacterial_leaf_blight`, `blast`, `healthy` y `other`.
+- Abstención calibrada: rechaza la predicción si la probabilidad top-1 es inferior a 0.91 o si el margen top-1 − top-2 es inferior a 0.2.
+- Umbrales específicos por clase de riesgo: blast se rechaza por debajo de 0.999 y bacteriosis por debajo de 0.955.
+- Distinción entre hoja sana y enfermedad: la única respuesta que se da solo con la foto es "no pulverizar ahora" ante una hoja sana confiable.
+- Derivación a canales humanos (Krishi Call Centre 16123 o Sub-Assistant Agriculture Officer) cuando no hay confianza.
+- No cubre fotos que no sean de arroz: la clase `other` no está pensada para imágenes ajenas al dominio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un clasificador de imagen.
+- No hay capacidades multilingües ni de audio.
 
 ## Casos de uso
 
-- Triaje de campo en aplicaciones moviles: el clasificador recibe una foto de la hoja tomada por un agricultor y devuelve una de las cuatro clases; si la confianza no supera el umbral, la app muestra un mensaje de derivacion al Krishi Call Centre 16123 o a un Sub-Assistant Agriculture Officer, tal como indica la model card.
-- Sistema de alerta temprana para tecnicos agricolas: al procesar lotes de imagenes de una parcela, las detecciones de `blast` pueden priorizar visitas de inspeccion, dado que la sensibilidad (recall) para `blast` es de 0.948 en el conjunto de test.
-- Filtrado previo de imagenes en un pipeline de vision mayor: el modelo ONNX puede actuar como primera etapa que descarta imagenes claramente sanas o no relevantes antes de enviarlas a un modelo mas costoso.
-- Despliegue en el borde (edge) sin GPU: al ser un MobileNetV3-Large en ONNX, cabe en dispositivos de bajos recursos y permite inferencia en CPU o aceleradores ligeros, util en zonas rurales con conectividad limitada.
-- Herramienta de apoyo a la decision basada en reglas: la model card lo describe como selector de una fila en una tabla de reglas escrita a mano de "Kom Bish", por lo que encaja como componente de un sistema experto que traduce la clase a una recomendacion agronomica.
-- Monitorizacion de cultivos con dron: con resolucion de entrada fija de 224 px, las imagenes capturadas pueden recortarse y clasificarse por fotograma para construir mapas de incidencia de enfermedades.
-- Control de calidad de anotaciones: dado su F1 macro de 0.9037 sin abstencion, puede usarse para pre-etiquetar imagenes nuevas y reducir el esfuerzo humano en la revision posterior.
+- Asesoramiento de pulverización en campo: la app captura una foto de una hoja y el clasificador decide si debe mostrarse el consejo "no pulverizar ahora" (solo para hojas sanas con confianza suficiente), evitando pulverizaciones innecesarias.
+- Triaje de enfermedades en zonas con poca cobertura agronómica: ante una predicción de blast o bacteriosis con confianza suficiente, la app formula una pregunta de confirmación al agricultor antes de dar consejo, y en caso contrario deriva al Krishi Call Centre 16123.
+- Integración en aplicación móvil offline: al ser un ONNX de MobileNetV3, puede ejecutarse en el dispositivo con ONNX Runtime sin conexión, lo que encaja con entornos rurales de conectividad limitada.
+- Filtro previo en programas de extensión agrícola: las fotos derivadas pueden enrutarse a un oficial agrícola para revisión manual, reduciendo la carga de revisión de imágenes claramente sanas.
+- Investigación sobre abstención en visión aplicada: los umbrales calibrados y las tablas de resultados por conjunto (Bangladés, India, Filipinas) sirven como referencia para estudiar el compromiso entre cobertura y seguridad en clasificadores de dominio específico.
+- Monitorización de cultivos con captura periódica: el modelo puede etiquetar lotes de fotos tomadas por agricultores para detectar hojas sanas de forma automática y señalar el resto para inspección.
+- Docencia y reproducción de pipelines de fine-tuning: el repositorio documenta preprocesado, aumentación, remapeo de clases y calibración, lo que lo hace útil como ejemplo reproducible de clasificador agrícola con exportación ONNX.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas sobre un conjunto de test de 828 imagenes, con intervalos de confianza de Wilson al 95 por ciento. El umbral y el margen se eligieron solo sobre validacion.
+Los datos disponibles son métricas de evaluación del autor, no benchmarks estándar de la literatura. No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no aplican a este modelo.
 
-| Metrica | Valor |
-|---|---|
-| F1 macro sin abstencion | 0.9037 |
-| Cobertura al umbral (imagenes respondidas) | 727/828 = 0.878 (IC 95%: 0.854-0.899) |
-| Precision selectiva (aciertos entre respondidas) | 705/727 = 0.970 (IC 95%: 0.955-0.980) |
-| Precision sobre respuestas BLB | 35/37 = 0.946 (IC 95%: 0.823-0.985) |
-| Precision sobre respuestas blast | 118/128 = 0.922 (IC 95%: 0.862-0.957) |
+| Conjunto | Métrica | Resultado |
+|---|---|---|
+| Test split propio (n = 828) | Macro-F1 de la predicción top-1 | 0.8832 |
+| Test split propio (n = 828) | Clasificador con confianza suficiente | 515/828 |
+| Test split Bangladés (hojas sanas) | Respuesta "no pulverizar ahora" correcta | 139/152 |
+| Fotos de campo propias (hojas sanas) | Respuesta "no pulverizar ahora" correcta | 36/37 |
+| Paddy Doctor held-out (India, hojas sanas) | Respuesta "no pulverizar ahora" correcta | 112/125 |
+| Zambali Rice Dataset V1 (Filipinas, hojas sanas) | Respuesta "no pulverizar ahora" correcta | 27/50 |
+| Todos los conjuntos | Consejos incorrectos de "pulverizar correctamente" | 0 |
+| Todos los conjuntos | Preguntas de bacteriosis formuladas | 135 (1 sobre foto que no era bacteriosis) |
+| Test externo (Filipinas) | Hojas enfermas reconocidas en lugar de derivadas | casi todas derivadas |
 
-Metricas por clase (sin abstencion):
-
-| Clase | Soporte | Precision | Recall | F1 |
-|---|---|---|---|---|
-| bacterial_leaf_blight | 50 | 0.833 (0.704-0.913) | 0.800 (0.670-0.888) | 0.816 |
-| blast | 135 | 0.865 (0.800-0.911) | 0.948 (0.897-0.975) | 0.905 |
-| healthy | 152 | 0.931 (0.881-0.961) | 0.980 (0.944-0.993) | 0.955 |
-| other | 491 | 0.958 (0.935-0.972) | 0.921 (0.893-0.941) | 0.939 |
-
-La model card advierte de un posible sesgo de fondo: las hojas de BD5 se fotografian sobre una sábana blanca, mientras que las de RiceLeafBD se toman en el campo, de modo que el fondo puede revelar la clase. Sobre imagenes de campo, el recall de `blast` cae a 7/18 = 0.389 y el de `bacterial_leaf_blight` a 40/50 = 0.800. La informacion proporcionada esta truncada al final de la tabla de recall por fondo, por lo que no se dispone del ultimo valor.
-
-No se reportan resultados en MMLU, HumanEval, GSM8K ni otras pruebas de modelos de lenguaje, dado que no aplican a este tipo de modelo.
+Limitación declarada: en el test externo, una hoja de blast recibió la respuesta "no pulverizar ahora". El conjunto de Paddy Doctor comparte fuente con parte del entrenamiento, por lo que sus resultados no son una medida limpia de generalización.
 
 ## Requisitos de hardware
 
-- Al ser un MobileNetV3-Large exportado a ONNX (repositorio de 0.0 GB segun Hugging Face, compatible con un archivo de decenas de megabytes), la inferencia es viable en CPU sin GPU dedicada.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por la naturaleza del modelo es previsible que quepa en tarjetas con muy poca memoria, aunque no se aporta una cifra oficial.
-- GPU recomendadas: no documentadas en la model card. Cualquier GPU consumer (por ejemplo, gama RTX) es mas que suficiente para este tipo de red a 224 px, pero no se aportan recomendaciones explicitas.
-- Compatibilidad con GPU consumer: si, es un modelo disenado implicitamente para despliegue ligero; cabe en GPU consumer e incluso en moviles y dispositivos de borde.
-- Opciones de despliegue: el propio formato ONNX es el mecanismo de despliegue previsto (ONNX Runtime u otro runtime compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagenes.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja; un MobileNetV3-Large a 224 px en float32 requiere del orden de cientos de MB, aunque el dato exacto no está publicado. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU con ONNX Runtime a velocidades interactivas para una sola imagen. En GPU, cualquier modelo desde una GTX 1650 en adelante es más que suficiente.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU y dispositivos móviles.
+- Opciones de despliegue: ONNX Runtime (CPU, GPU o mobile), integración directa en aplicación móvil, o conversión a otros runtimes ONNX compatibles. No se documentan despliegues con vLLM, TGI ni llama.cpp, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-En la informacion proporcionada no se citan modelos alternativos directamente comparables para tareas de clasificacion de enfermedades del arroz en ONNX. Los unicos elementos de referencia son el backbone base y los conjuntos de datos.
+No se dispone de datos de benchmarks comparables en la información proporcionada para establecer una comparativa cuantitativa con otros clasificadores de enfermedades del arroz. Cualitativamente:
 
-| Modelo | Tipo | Clases | Formato | Licencia | Disponibilidad |
+| Modelo | Base | Clases | Formato | Licencia | Datos de entrenamiento |
 |---|---|---|---|---|---|
-| Raiyan465/kom-bish-rice-leaf | Clasificador de imagenes (MobileNetV3-Large afinado) | 4 | ONNX | MIT | Hugging Face |
-| `mobilenetv3_large_100.ra_in1k` (backbone base) | Clasificador de imagenes generico (ImageNet) | 1000 | no disponible en la ficha | Apache-2.0 | timm |
+| Kom Bish rice-leaf (este) | MobileNetV3-Large | 4 | ONNX | MIT (datos CC BY 4.0) | Bangladés, India (Paddy Doctor) |
+| Clasificadores basados en Paddy Doctor | variable | 10 (enfermedades de Paddy Doctor) | variable | según competición | India |
+| Modelos genéricos de clasificación de plantas (p. ej., PlantNet) | variable | cientos de especies y enfermedades | API/servicio | propietaria o restrictiva | global |
 
-Alternativas especificas de la misma categoria (otros clasificadores de enfermedades de la hoja de arroz) no disponibles en la informacion proporcionada.
+La diferencia principal frente a clasificadores de Paddy Doctor es que este modelo agrupa la mayoría de enfermedades en `other` y prioriza la abstención sobre la cobertura, mientras que los modelos de la competición buscan clasificar las 10 clases. Frente a servicios genéricos de identificación de plantas, este modelo está especializado en arroz y en el contexto de Bangladés.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo no constituye un diagnostico: selecciona una fila de una tabla de reglas manual y las predicciones de baja confianza deben rechazarse y derivarse a un especialista.
-- Riesgo de confusion por sesgo de fondo: las imagenes de BD5 estan sobre fondo blanco y las de RiceLeafBD en el campo, lo que puede hacer que el modelo aprenda el fondo en lugar de la enfermedad; el recall de `blast` en imagenes de campo cae al 0.389.
-- La clase `other` agrupa enfermedades muy distintas y no cubre fotografias que no sean de arroz; una imagen de otra planta o de otro objeto puede clasificarse erroneamente.
-- El rendimiento cae en imagenes de campo procedentes de Dhan-Shomadhan: varios recalls por (fuente, clase) estan entre 0.636 y 0.923, con tasas de abstencion de hasta 0.556.
-- Preprocesado fragil: cualquier desviacion del pipeline documentado (normalizacion, recorte, orden de canales) invalida las probabilidades calibradas y el mecanismo de abstencion.
-- Idiomas: no aplica, pero la utilidad operativa esta ligada al contexto agronomico de Bangladesh (Krishi Call Centre 16123).
-- Licencia: los pesos del modelo son MIT, pero los datos de entrenamiento son CC BY 4.0 y exigen atribucion (RiceLeafBD, RiceLeafDisease-BD5 y Dhan-Shomadhan). El backbone base es Apache-2.0.
-- Adopcion nula constatada: 0 descargas y 0 likes, sin validacion independiente por terceros.
-- La tabla de resultados de recall por fondo esta truncada en la informacion disponible, por lo que no se puede evaluar el comportamiento completo en condiciones de campo.
-- Para produccion, conviene tratar la salida como senal auxiliar y no como diagnostico agronomico definitivo, ademas de monitorizar la tasa de abstencion en el dominio objetivo.
+- No es un sistema de diagnóstico: el autor lo describe explícitamente como un paso de foto dentro de un asesor de pulverización, no como un diagnóstico agronómico.
+- La clase `other` no cubre fotos que no sean de arroz; una imagen ajena al dominio puede recibir una etiqueta sin sentido.
+- Generalización geográfica limitada: en el test externo de Filipinas casi todas las hojas enfermas fueron derivadas en lugar de reconocidas, y una hoja de blast recibió "no pulverizar ahora", lo que constituye un falso negativo en la dirección más peligrosa.
+- Los resultados en Paddy Doctor están contaminados por compartir fuente con datos de entrenamiento; no deben interpretarse como generalización limpia.
+- Riesgo de alucinación en sentido amplio: el modelo puede asignar una clase con confianza suficiente a una imagen ambigua; los umbrales mitigan pero no eliminan este riesgo.
+- Sesgos de datos: el entrenamiento se concentra en variedades y condiciones de Bangladés e India; el rendimiento en otras regiones no está validado.
+- Restricciones de licencia: los pesos son MIT, pero los datos de entrenamiento son CC BY 4.0 y exigen atribución (incluida la cita de arXiv 2501.08912 para RiceLeafBD y de arXiv:2205.11108 para Paddy Doctor). El uso comercial del modelo es posible bajo MIT, pero la atribución de datos sigue siendo obligatoria.
+- Dependencia de un preprocesado exacto: cualquier desviación en el redimensionado, recorte o normalización invalida la calibración de los umbrales.
+- Cambios de versión documentados: el umbral de bacteriosis se elevó de 0.94 a 0.955 en la revisión v2.1; usar una revisión distinta cambia el comportamiento de abstención.
+- No hay métricas de latencia ni de consumo publicadas, lo que dificulta planificar despliegues con requisitos estrictos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Raiyan465/kom-bish-rice-leaf
-- Perfil del autor: Raiyan465 (https://huggingface.co/Raiyan465)
-- Backbone base: `mobilenetv3_large_100.ra_in1k` (timm)
-- Dataset RiceLeafBD: DOI 10.17632/kx9rx8p2mz.1 (citar tambien arXiv 2501.08912)
-- Dataset RiceLeafDisease-BD5: DOI 10.17632/sjkptpgv79.2
-- Dataset Dhan-Shomadhan: DOI 10.17632/znsxdctwtt.1
-- Mirror del dataset Dhan-Shomadhan en Hugging Face: https://huggingface.co/Project-AgML/Dhan-Shomadhan_rice_leaf_disease_classification
-- GitHub del autor: https://github.com/Raiyan465-F1/Raiyan465-F1
-- Articulo relacionado (Frontiers in Plant Science): https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2025.1594329/full
+- Modelo en Hugging Face: https://huggingface.co/Raiyan465/kom-bish-rice-leaf
+- Paddy Doctor, página del proyecto: https://paddydoc.github.io/
+- Paddy Doctor, paper: https://arxiv.org/abs/2205.11108
+- Paddy Doctor, datos en Kaggle: https://www.kaggle.com/competitions/paddy-disease-classification
+- RiceLeafBD, DOI: https://doi.org/10.17632/kx9rx8p2mz.1
+- RiceLeafDisease-BD5, DOI: https://doi.org/10.17632/sjkptpgv79.2
+- Dhan-Shomadhan, DOI: https://doi.org/10.17632/znsxdctwtt.1
+- Espejo de Dhan-Shomadhan en Hugging Face: https://huggingface.co/Project-AgML/Dhan-Shomadhan_rice_leaf_disease_classification
+- Cita asociada a RiceLeafBD: https://arxiv.org/abs/2501.08912

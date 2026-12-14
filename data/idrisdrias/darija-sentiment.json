@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "idrisdrias/darija-sentiment",
+  "slug": "idrisdrias-darija-sentiment",
+  "author": "idrisdrias",
+  "url": "https://huggingface.co/idrisdrias/darija-sentiment",
+  "created_at": "2026-12-14T00:18:25.000Z",
+  "updated_at": "2026-12-14T00:18:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ar",
+    "arq"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "sentiment-analysis",
+    "algerian-dialect",
+    "darija",
+    "text-classification",
+    "ar",
+    "arq",
+    "base_model:alger-ia/dziribert",
+    "base_model:finetune:alger-ia/dziribert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124443651,
+  "parameters_human": "124.4M",
+  "storage_bytes": 497798148,
+  "storage_human": "498 MB",
+  "context_length": null,
+  "base_model": "alger-ia/dziribert",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

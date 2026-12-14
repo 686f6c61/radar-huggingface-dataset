@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound es un modelo derivado del Qwen4-35B-A3B de Alibaba, publicado por nokeep labs bajo una variante "abliterated" (sin capa de rechazo) y orientada a roleplay y uso sin censura. Esta ficha concreta corresponde a la distribucion en formato GGUF preparada por nokeepai para su ejecucion local con llama.cpp, LM Studio, Ollama y Unsloth Desktop, e incluye la actualizacion de decodificacion especulativa MTP `1207` de Qwen, una torre de vision nativa y una tabla de embeddings por capa (PLE/Engram) separada en un segundo fichero.
+Qwen4-35B-A3B-Unbound es una variante "abliterated" y sin censura del modelo Qwen4-35B-A3B, publicada por nokeepai (nokeep-labs) bajo licencia Apache 2.0. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, disenado para generacion de texto, razonamiento, codigo, tool calling y escritura creativa sin las restricciones de alineacion del modelo original.
 
-El modelo es de tipo MoE (mixture of experts) con 35B de parametros nominales y 3B activos por token segun su denominacion comercial, aunque los pesos reales en safetensors suman 56.376.690.560 parametros. Soporta contexto de hasta 1M de tokens, entrada de imagen y texto (pipeline image-text-to-text), y se distribuye con licencia Apache-2.0. La relevancia actual radica en que es una de las pocas variantes GGUF de Qwen4 con vision, MTP y tabla PLE intercambiable, lo que permite desplegarlo en hardware de consumo con cuantizaciones de 4 bits.
+La ficha que nos ocupa corresponde a la cuantizacion GGUF del modelo base, distribuida en 13 variantes estandar de cuantizacion (desde IQ2_M hasta Q8_0) mas variantes "Paired" para runners que exigen precisiones coincidentes en las compuertas y proyecciones de los expertos. El repositorio ocupa 1.997,1 GB en total e incluye una tabla de embeddings separada en un segundo fichero, lo que permite mantenerla en RAM del sistema y reducir la presion sobre la VRAM.
 
-El autor advierte explicitamente que el modelo sigue instrucciones daninas que el Qwen4 original rechaza, sin capa de seguridad anadida, por lo que no debe exponerse directamente a usuarios finales sin moderacion propia. Esta ficha se limita a describir sus caracteristicas tecnicas y de despliegue.
+La relevancia de esta publicacion radica en su enfoque practico: corrige problemas conocidos del modelo original (respuestas en idioma incorrecto, tool calls inestables, falta de espacio para responder tras el modo de razonamiento), ofrece un preset para SillyTavern, y documenta exhaustivamente el proceso de cuantizacion con imatrix y layouts especificos. Con mas de un millon de descargas, es una de las cuantizaciones mas populares de la familia Qwen4 en el ecosistema llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con vision tower y decodificacion especulativa MTP; tabla PLE/Engram separada |
-| Parametros totales | 56.376.690.560 (pesos reales en safetensors); denominacion comercial 35B |
-| Parametros activos | 3B (segun denominacion A3B) |
-| Longitud de contexto | Hasta 1M tokens (segun model card) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M, Q3_K_M, Q3_K_S, RCO-IQ3_S, IQ3_XXS, RCO-IQ3_XXS, IQ2_M; PLE en BF16, Q8_0, Q5_1, Q5_0, IQ4_NL; vision en BF16 y Q8_0 |
-| Idiomas soportados | No disponible (la model card menciona correccion multilingue en 18 idiomas, sin listado) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con ficheros split de dos partes y MTP independiente |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales segun el nombre del modelo |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa 8.192 tokens) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M, Q3_K_M, Q3_K_S, RCO-IQ3_S, IQ3_XXS, RCO-IQ3_XXS, IQ2_M; variantes Paired para Q4_K_M, Q5_K_M, Q6_K, IQ3_M |
+| Idiomas soportados | No disponible (etiqueta "multilingual" en el modelo, sin listado explicito) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), dividido en dos ficheros: modelo principal y tabla de embeddings |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture of experts con 35B de parametros nominales y 3B activos por token, al que se anaden tres componentes diferenciados: una torre de vision nativa (prefijo `model.visual.*`), una actualizacion de decodificacion especulativa MTP `1207` de Qwen (bloque `blk.40` embebido en cada cuantizacion, mas un drafter `MTP/` independiente) y una tabla de embeddings por capa PLE/Engram almacenada aparte. La model card indica que el PLE y la torre de vision son identicos a los del Qwen4-35B-A3B original, lo que permite reutilizar tablas PLE y `mmproj` del modelo stock sin redescargar.
+El modelo base es un transformer con arquitectura Mixture of Experts: 35.000 millones de parametros totales de los cuales solo 3.000 millones se activan por token, lo que permite un throughput cercano al de un modelo denso de 3B manteniendo la capacidad de representacion de un modelo mucho mayor. La variante Unbound aplica una tecnica de "abliteration" (ablacion de la direccion de rechazo en el espacio de activaciones) para eliminar el comportamiento de rechazo del modelo original, y anade correcciones sobre el modelo stock: menor tasa de respuestas en idioma incorrecto, tool calls mas estables y margen para emitir una respuesta final tras el bloque de razonamiento.
 
-El proceso de "abliteration" elimina la capa de rechazo del modelo original, de modo que sigue instrucciones que el Qwen4 base declina. La model card reporta una correccion multilingue con reduccion del 99,1% de caracteres Hanzi residuales en 18 idiomas, y afirma paridad de codigo y razonamiento con contexto de 1M. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el proceso de ajuste.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO sobre el modelo base. La cuantizacion GGUF se ha realizado con imatrix (matriz de importancia) y layouts especificos documentados en el repositorio, con una tabla de embeddings separada que puede residir en RAM del sistema. Las variantes Paired igualan la precision de las compuertas (gate) y proyecciones (up) de los expertos para kernels fusionados que lo requieren.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con enfasis en roleplay y personajes (preset de SillyTavern incluido).
-- Razonamiento y codigo con contexto de hasta 1M tokens, segun la model card.
-- Entrada de imagen y texto (image-text-to-text) mediante torre de vision; la model card cita ChartQA 80% y MMMU 52%.
-- Decodificacion especulativa MTP `1207` para acelerar la inferencia.
-- Capacidades multilingues con correccion de caracteres Hanzi residuales en 18 idiomas.
-- Modo sin censura: sigue instrucciones que el modelo base rechaza (sin capa de seguridad).
-- Compatibilidad con llama.cpp, LM Studio, Ollama y Unsloth Desktop; endpoints compatibles.
-- Soporte de tabla PLE intercambiable mediante `--ple` y cambio de `mmproj` de vision.
+- Generacion de texto y razonamiento en modo "thinking" con etiquetas think, con espacio reservado para la respuesta final.
+- Generacion de codigo y asistencia en tareas de programacion.
+- Tool calling / function calling, con mejoras de estabilidad respecto al modelo stock segun el autor.
+- Capacidades multimodales de entrada (pipeline image-text-to-text declarado en el Hub).
+- Escritura creativa y roleplay, con preset especifico para SillyTavern incluido en el repositorio.
+- Soporte multilingue (etiqueta "multilingual", sin listado de idiomas disponible).
+- Comportamiento sin censura ("uncensored") orientado a contenido sin las restricciones de alineacion del modelo original.
 
 ## Casos de uso
 
-- Roleplay y escritura creativa local: el modelo esta optimizado para conversacion de personajes y se distribuye con preset de SillyTavern; su contexto de 1M permite mantener historiales largos sin truncar.
-- Asistente personal sin filtros en estacion de trabajo: con cuantizacion Q4_K_M (34,74 GiB totales) se ejecuta en 24-32 GB de VRAM mas 32-64 GB de RAM, adecuado para un equipo de sobremesa con GPU de consumo.
-- Analisis de documentos e imagenes: la torre de vision permite procesar capturas, graficos y diagramas junto con texto, util para extraccion de datos de informes o tickets.
-- Generacion de codigo en pipelines locales: la paridad de codigo con contexto largo permite integrarlo en flujos de revision o generacion de parches sin enviar codigo a la nube.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve para estudiar comportamiento sin capa de rechazo y comparar con el modelo base.
-- Procesamiento multilingue en local: la correccion de Hanzi residuales en 18 idiomas lo hace util para traduccion y generacion en idiomas no ingleses sin depender de servicios externos.
-- Prototipado de agentes con decodificacion especulativa: el MTP `1207` reduce latencia en generacion larga, adecuado para bucles de agente multi-paso en hardware limitado.
+- Roleplay y escritura creativa: el modelo incluye un preset de SillyTavern y ajustes de muestreo recomendados (temperatura 0.7, top-p 0.95, top-k 20) pensados para conversaciones largas y coherentes con el personaje.
+- Asistentes conversacionales sin filtros: la variante abliterated permite gestionar conversaciones sobre temas que el modelo original rechazaria, util en entornos de investigacion sobre alineacion y seguridad.
+- Generacion de codigo en local: con tool calling estable y cuantizaciones Q4_K_M de 37,31 GB, puede integrarse en flujos de desarrollo sobre hardware de gama alta de consumo o estaciones de trabajo.
+- Automatizacion de agentes multi-paso: el modo de razonamiento con margen para respuesta final facilita pipelines de agentes que encadenan tool calls y sintetizan resultados.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados en entornos locales.
+- Despliegue en servidor local con llama.cpp: el ejemplo oficial arranca llama-server con contexto de 8K y la tabla de embeddings en CPU, adecuado para prototipos y demos internas.
+- Investigacion sobre cuantizacion: las 13 variantes estandar y las Paired permiten estudiar el impacto de la precision en un MoE con tabla de embeddings separada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| RP-Bench | 4.107 (Tier A) | Posicion #1 entre modelos Qwen segun la model card |
-| EQ-Bench (AI slop) | 5.80 / 2456.88 Elo | #1 de 108 en menor "AI slop" externo |
-| ChartQA | 80% | Torre de vision |
-| MMMU | 52% | Torre de vision |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (total main + PLE): Q8_0 55,88 GiB; Q6_K 49,68 GiB; Q5_K_M 40,19 GiB; Q4_K_M 34,74 GiB; Q4_K_S 33,33 GiB; IQ4_XS 30,01 GiB; IQ3_M 29,30 GiB; Q3_K_M 27,68 GiB; Q3_K_S 26,65 GiB; RCO-IQ3_S 26,20 GiB; IQ3_XXS 26,00 GiB; RCO-IQ3_XXS 25,20 GiB; IQ2_M 23,77 GiB.
-- GPU recomendadas: para Q8_0 y Q6_K, 64-96 GB de memoria unificada o multi-GPU (A100 80 GB, H100); para Q4_K_M, 24-32 GB de VRAM (RTX 4090 24 GB, RTX 3090, A6000); para IQ2_M, 24-32 GB de portatil.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_S o IQ4_XS (24 GB VRAM mas 32 GB RAM); en 16 GB VRAM con Q3_K_S o IQ3_XXS.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama, Unsloth Desktop; endpoints compatibles.
-- Latencia y throughput: no disponible (la model card solo indica aceleracion mediante MTP `1207`).
+- VRAM estimada: Q4_K_M requiere 37,31 GB en total (23,23 GB del fichero principal en GPU y 14,08 GB de tabla de embeddings que puede residir en RAM del sistema). IQ2_M baja a 25,52 GB totales; Q8_0 sube a 59,99 GB.
+- La tabla de embeddings puede mantenerse en CPU mediante la opcion `-ot per_layer_token_embd=CPU` de llama.cpp, reduciendo la VRAM necesaria para el modelo principal.
+- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU con RTX 4090 (24 GB) para las cuantizaciones mas bajas; Q4_K_M con tabla en CPU es viable en una unica GPU de 24 GB si el fichero principal cabe.
+- Cabe en GPU de consumo: si, con cuantizaciones IQ2_M, IQ3_XXS o Q3_K_S y la tabla de embeddings en RAM; Q4_K_M requiere al menos 24 GB de VRAM para el fichero principal.
+- Opciones de despliegue: llama.cpp (llama-server), con builds compatibles con Qwen4; el repositorio esta etiquetado como endpoints_compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser un MoE con 3B activos, el throughput deberia aproximarse al de un modelo denso de 3B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound (esta ficha) | 56,4B totales / 3B activos | 1M | Si | Apache-2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 35B nominales / 3B activos | 1M | Si | Apache-2.0 | safetensors, GGUF |
-| Modelos abliterated de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-Unbound (este) | 35B (56,4B en metadatos) | 3B | No disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (stock) | 35B | 3B | No disponible | No disponible | No disponible |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparativo con alternativas de terceros.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: sigue instrucciones daninas que el Qwen4 original rechaza y no incorpora capa de seguridad; no debe desplegarse directamente a usuarios finales sin moderacion propia.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado tasas de error en la informacion disponible.
-- Sesgos conocidos: no documentados en la model card.
-- Idiomas soportados: no se ofrece listado completo; solo se menciona correccion en 18 idiomas.
-- El tamano real de pesos (56,4B) difiere de la denominacion comercial (35B), lo que afecta al calculo de VRAM y almacenamiento (repo de 1252,5 GB).
-- La licencia Apache-2.0 permite uso comercial, pero el autor advierte de la responsabilidad de anadir moderacion.
-- El contexto de 1M puede degradar la calidad en la practica y requiere memoria considerable; no se detallan resultados a maxima longitud.
-- La tabla PLE va en un segundo fichero que debe cargarse junto al principal; un mal emparejamiento de precision puede degradar la calidad.
+- Modelo "abliterated" y sin censura: puede generar contenido que el modelo original rechazaria; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en la informacion disponible.
+- El autor reconoce problemas residuales del modelo stock (respuestas en idioma incorrecto) que la variante Unbound mitiga pero no necesariamente elimina por completo.
+- El modo de razonamiento consume tokens antes de la respuesta final; en tareas de codigo largas hay que reservar margen para la respuesta tras el bloque think.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus derivados pueden estar sujetos a terminos adicionales no documentados en la informacion disponible.
+- El repositorio ocupa 1.997,1 GB; la descarga selectiva por carpeta es imprescindible para no saturar el almacenamiento.
+- Las variantes Paired son necesarias solo si el runner rechaza capas con precisiones mixtas en gate/up; usar la variante estandar en caso contrario para ahorrar espacio.
+- No hay listado explicito de idiomas soportados ni datos de contexto maximo verificados en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Repositorio GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Pagina del autor: https://nokeep.ai/labs/models/qwen4-unbound/
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Modelo stock de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Manifiesto de checksums: MANIFEST.tsv (en el repositorio)
-- Preset SillyTavern: sillytavern_qwen4_unbound_v1_2.json (en el repositorio)
-- Tablas PLE: engram/README.md (en el repositorio)
+- Seccion "What it fixes": https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound#what-unbound-fixes
+- Seccion "What's new in 1.4": https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound#whats-new-in-14
+- Documentacion de cuantizacion: docs/QUANTIZATION.md (dentro del repositorio)
+- Guia de actualizacion desde 1.3: docs/UPGRADE.md (dentro del repositorio)
+- Preset SillyTavern: sillytavern_qwen4_unbound_v1_4.json (dentro del repositorio)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

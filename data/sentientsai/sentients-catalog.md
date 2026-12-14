@@ -2,78 +2,83 @@
 
 ## Resumen
 
-`sentientsai/sentients-catalog` no es un modelo de lenguaje, sino un repositorio de catálogo de modelos asociado al plugin Sentients para Unreal Engine. Contiene un fichero `catalog.json` firmado con Ed25519 (`catalog.json.sig`) que enumera los modelos que ejecuta el plugin, incluyendo para cada uno su núcleo, tipo y configuración, así como el tamaño, SHA-256, runtimes y procedencia de cada fichero, junto con los espejos que los sirven. El plugin verifica la firma contra las claves públicas compiladas en `keys.json` antes de leer un solo byte del catálogo.
+`sentientsai/sentients-catalog` no es un modelo de lenguaje, sino un catálogo de metadatos distribuido como repositorio de Hugging Face. Lo publica la organizacion `sentientsai` y su funcion es servir de indice para el plugin de Sentients en Unreal Engine: enumera cada modelo que dicho plugin puede ejecutar, con su nucleo, su tipo y su configuracion, ademas del tamano de cada fichero, su hash SHA-256, los runtimes compatibles y la procedencia, junto con los espejos que los sirven.
 
-Su relevancia es de infraestructura más que de inferencia: actúa como mecanismo de distribución y verificación de integridad para un ecosistema de modelos orientado a Unreal Engine. La versión del catálogo es la 2 y los ficheros de modelo residen en repositorios de la misma organización, uno por carpeta de modelo, cada uno fijado a un commit concreto.
+El contenido principal es `catalog.json`, firmado con Ed25519 mediante `catalog.json.sig`. El plugin compila en su interior las claves publicas de `keys.json` y verifica la firma antes de leer un solo byte del catalogo, lo que establece una cadena de confianza desde el binario hasta los pesos descargados. Los ficheros referenciados residen en repositorios de la misma organizacion, uno por carpeta de modelo, cada uno fijado a un commit concreto.
 
-No se dispone de información sobre arquitectura, tamaño, contexto ni capacidades de ningún modelo concreto, ya que la model card únicamente describe el catálogo y su esquema de firma. Cualquier dato de rendimiento o especificación de un modelo individual requeriría consultar los repositorios referenciados, que no se detallan en la información proporcionada.
+La relevancia de este repositorio es operativa mas que algorítmica: no contiene pesos ni arquitectura propia, sino el mecanismo de descubrimiento y verificacion que permite a un motor de videojuegos descargar e instanciar modelos de IA de forma reproducible. La version del catalogo es la 7, con creacion el 20 de noviembre de 2026 y ultima actualizacion el 22 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de catálogo, no modelo) |
+| Arquitectura | no disponible (no es un modelo neuronal; es un catalogo JSON firmado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el catálogo referencia ficheros de modelo con SHA-256 y runtimes, sin detallar formato) |
+| Formato de pesos | JSON (`catalog.json`) con firma Ed25519 (`catalog.json.sig`) y claves publicas (`keys.json`) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado, por lo que no aplica arquitectura de red ni proceso de entrenamiento. Su "arquitectura" es la de un catálogo firmado: un `catalog.json` con estructura versionada (versión 2) que describe, por cada modelo, su núcleo, tipo y configuración, y por cada fichero, su tamaño, hash SHA-256, runtimes compatibles y procedencia, además de los espejos que los sirven.
+No aplica en el sentido habitual: el repositorio no contiene un transformer, un MoE ni un modelo de espacio de estados, y no se ha entrenado con datos textuales. Su "arquitectura" es un esquema de datos en JSON que describe, para cada modelo listado, cuatro bloques de informacion: identidad (nucleo, tipo y configuracion), integridad (tamano y SHA-256 por fichero), ejecucion (runtimes soportados) y procedencia (origen y espejos de descarga).
 
-El mecanismo de confianza se basa en criptografía de clave pública Ed25519: el catálogo se firma (`catalog.json.sig`) y el plugin Sentients para Unreal Engine valida la firma contra las claves públicas en `keys.json`, que están compiladas dentro del propio plugin. La verificación ocurre antes de leer el catálogo, lo que garantiza integridad y autenticidad del índice de modelos. Los ficheros de modelo se alojan en repositorios de la organización, uno por carpeta de modelo, cada uno fijado a un commit, lo que aporta reproducibilidad.
+El mecanismo de seguridad es la firma digital Ed25519 sobre `catalog.json`. El plugin de Unreal Engine incluye compiladas las claves publicas de `keys.json`, de modo que la verificacion ocurre en el cliente antes de cualquier lectura. Cada entrada apunta a un repositorio de la organizacion fijado a un commit, lo que garantiza reproducibilidad: una version del catalogo siempre resuelve a los mismos artefactos. No se dispone de informacion sobre el proceso de generacion del catalogo, la frecuencia de publicacion ni el numero de modelos indexados.
 
 ## Capacidades
 
-- Distribución verificada de un índice de modelos para el plugin Sentients de Unreal Engine.
-- Firma digital Ed25519 del catálogo (`catalog.json.sig`) con verificación previa a la lectura.
-- Listado por modelo de núcleo, tipo y configuración.
-- Metadatos por fichero: tamaño, SHA-256, runtimes y procedencia.
-- Referencia a espejos que sirven los ficheros de modelo.
-- Fijación de cada carpeta de modelo a un commit concreto.
-- Versionado del esquema del catálogo (versión 2).
+- Descubrimiento de modelos: enumera los modelos que el plugin de Sentients para Unreal Engine puede ejecutar, con su nucleo, tipo y configuracion.
+- Verificacion de integridad: proporciona SHA-256 por fichero y firma Ed25519 del catalogo completo.
+- Cadena de confianza en cliente: las claves publicas viajan compiladas en el plugin, no se descargan en tiempo de ejecucion.
+- Fijacion a commit: cada carpeta de modelo apunta a una revision concreta del repositorio correspondiente.
+- Resolucion de espejos: incluye las URLs de los espejos que sirven cada artefacto.
+- Declaracion de runtimes: indica que runtimes son compatibles con cada modelo listado.
+- Versionado: el catalogo se publica con numero de version (actualmente 7).
+- No ofrece generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades multilingues propias.
 
 ## Casos de uso
 
-- Integración en el plugin Sentients: el plugin lee `catalog.json` tras validar la firma para descubrir qué modelos puede ejecutar y con qué configuración, evitando cargar índices manipulados.
-- Verificación de integridad en pipelines de build: un paso de CI puede comprobar el SHA-256 de cada fichero de modelo contra el catálogo antes de empaquetar un build de Unreal Engine.
-- Distribución multi-espejo: los espejos declarados en el catálogo permiten al plugin resolver la descarga de un modelo desde varias fuentes manteniendo la misma referencia de integridad.
-- Reproducibilidad de entornos: al fijar cada carpeta de modelo a un commit, se puede reconstruir exactamente el conjunto de modelos usado en una versión concreta de una aplicación.
-- Auditoría de procedencia: los campos de procedencia y los hashes permiten trazar el origen de cada fichero de modelo en una organización.
-- Rotación de claves de confianza: la separación entre `keys.json` (compilado en el plugin) y la firma del catálogo permite gestionar la confianza de forma centralizada en despliegues de estudio.
+- Distribucion de IA en videojuegos con Unreal Engine: el plugin consulta el catalogo para saber que modelos puede cargar, descarga los pesos desde el espejo indicado y verifica el SHA-256 antes de instanciarlos, lo que evita ejecutar artefactos manipulados.
+- Pipeline de build reproducible: al fijar cada modelo a un commit, un estudio puede reconstruir una version concreta del juego sabiendo exactamente que revision de cada modelo se uso.
+- Auditoria de cadena de suministro: un equipo de seguridad puede revisar `catalog.json`, comprobar las firmas con las claves de `keys.json` y trazar la procedencia de cada fichero sin ejecutar el motor.
+- Gestion de actualizaciones en produccion: al publicarse una nueva version del catalogo (por ejemplo, de la 6 a la 7), el plugin puede comparar versiones y decidir que modelos actualizar sin tocar el codigo del juego.
+- Despliegue en entornos con conectividad restringida: la lista de espejos permite configurar un mirror interno y mantener el mismo esquema de verificacion.
+- Integracion en herramientas de CI: un job puede validar la firma del catalogo y la existencia de cada commit referenciado como paso previo al empaquetado del juego.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable, por lo que no procede comparar metricas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos de modelo).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible; depende de los modelos que el catalogo indexe, no del catalogo en si.
+- GPU recomendadas: no disponible por la misma razon.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no aplica inferencia; el consumidor previsto es el plugin Sentients para Unreal Engine.
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: el consumo previsto es a traves del plugin de Sentients para Unreal Engine; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el catalogo en si es un JSON pequeno; el espacio requerido lo determinan los pesos de los modelos referenciados.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen repositorios comparables de catálogos firmados para plugins de Unreal Engine en la información proporcionada, y este repositorio no es un modelo de lenguaje, por lo que no procede compararlo con LLM.
+No disponible. No se conocen en la informacion proporcionada catalogos comparables de modelos para Unreal Engine con firma Ed25519 y fijacion a commit, ni se dispone de datos de parametros, contexto o rendimiento que permitan una tabla comparativa con modelos de lenguaje.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, código ni realiza inferencia; cualquier expectativa de uso como LLM es incorrecta.
-- La licencia no está declarada en la información disponible; no puede asumirse uso comercial sin consultar al autor.
-- La confianza depende de las claves públicas compiladas en el plugin (`keys.json`); si esas claves se ven comprometidas, la verificación de firma pierde garantías.
-- El catálogo solo cubre los modelos publicados en la organización `sentientsai`; no se detalla qué modelos concretos incluye ni sus características.
-- Los enlaces a espejos y repositorios de modelos no se enumeran en la información disponible, lo que limita la verificación manual.
-- Sin datos de idiomas, sesgos ni alucinación aplicables, al no tratarse de un modelo generativo.
+- No es un modelo de IA: no genera texto, no razona y no puede usarse para tareas de inferencia. Cualquier evaluacion de calidad linguistica o de codigo es inaplicable.
+- Licencia no declarada: la model card no especifica terminos de uso, por lo que no puede confirmarse la viabilidad de uso comercial sin consultar al autor.
+- Dependencia del cliente: la seguridad de la firma solo es efectiva si el plugin compila las claves correctas; una version antigua del plugin con claves obsoletas rechazara catalogos nuevos o, peor, confiara en un conjunto de claves no actualizado.
+- Riesgo de rotacion de claves: no se documenta el procedimiento de rotacion ni de revocacion de las claves Ed25519.
+- Ambito cerrado: el catalogo solo cubre modelos de la organizacion `sentientsai`; no es un indice general de Hugging Face.
+- Cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Fechas de creacion y actualizacion en noviembre de 2026: conviene verificar que el repositorio sigue mantenido y que la version 7 es la vigente.
+- Sin informacion sobre sesgos, alucinacion o limitaciones de contexto e idioma, porque esas categorias no aplican al artefacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sentientsai/sentients-catalog
-- Firma del catálogo: `catalog.json.sig` (referenciada en la model card, sin URL directa disponible)
-- Claves públicas: `keys.json` (compilado en el plugin Sentients para Unreal Engine, sin URL directa disponible)
-- Repositorios de modelos de la organización: no disponibles en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/sentientsai/sentients-catalog
+- Organizacion en Hugging Face: https://huggingface.co/sentientsai
+- Ficheros citados en la model card: `catalog.json`, `catalog.json.sig`, `keys.json` (dentro del propio repositorio)
+- Documentacion del plugin de Sentients para Unreal Engine: no disponible
+- Paper, blog o demo: no disponible

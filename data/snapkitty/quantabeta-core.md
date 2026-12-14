@@ -2,78 +2,79 @@
 
 ## Resumen
 
-QuantaBeta Core es un pipeline cuantitativo financiero de código abierto desarrollado por Snapkitty, que no es un modelo de inteligencia artificial generativa, sino un sistema de software determinista para la búsqueda de factores de inversión (alpha) basado en teoría de números. Su propuesta central es que las estructuras aritméticas —como las congruencias de Ramanujan, los operadores de Hecke y las identidades de Rogers-Ramanujan— son filtros ejecutables que seleccionan patrones predictivos en series de retornos financieros, en lugar de depender de correlaciones estadísticas aprendidas por redes neuronales.
+QuantaBeta Core es un proyecto publicado en Hugging Face por el usuario Snapkitty que se presenta como un pipeline de finanzas cuantitativas "soberano y determinista" para la minería de factores alfa. No es un modelo de lenguaje: la model card describe una arquitectura por capas que combina álgebra simbólica de características en Rust con aritmética racional exacta, búsqueda de invariantes aritméticos verificados con LiquidHaskell, y validación formal en Lean 4 sin `sorry`. El repositorio tiene un tamaño de 0.0 GB y cero descargas, lo que indica que no contiene pesos ni artefactos de modelo descargables en el momento de la consulta.
 
-El proyecto destaca por su prohibición absoluta de números en coma flotante (f64) en todas sus capas, sustituyéndolos por aritmética racional exacta con la librería GMP, lo que garantiza que una misma entrada produzca resultados bit a bit idénticos en cualquier máquina. La implementación combina Rust (álgebra simbólica de características), Haskell (búsqueda de invariantes con LiquidHaskell) y Lean 4 (validación formal con cero "sorry"), y cada factor generado se sella de forma inmutable (WORM). La licencia es "Sovereign Source v1.0" con cambio a AGPL-3.0 el 1 de enero de 2029.
+La tesis central del autor es que el alfa de mercado es estructura aritmética y no patrón estadístico, y que las congruencias de particiones de Ramanujan, los valores propios de operadores de Hecke y las identidades de Rogers-Ramanujan funcionan como filtros ejecutables sobre series de retornos. El pipeline prohíbe explícitamente el uso de `f64` en todas sus capas y sustituye la aritmética IEEE 754 por racionales de precisión arbitraria de GMP y redondeo dirigido de MPFR, con el objetivo de obtener resultados idénticos a nivel de bit en cualquier máquina.
 
-El repositorio en Hugging Face tiene cero descargas y cero likes, con un tamaño de 0.0 GB, lo que sugiere que es un proyecto incipiente o una publicación de código sin distribución amplia. No se trata de un modelo con pesos ni parámetros entrenables, por lo que la ficha técnica habitual de un LLM no aplica directamente.
+La relevancia actual del proyecto es discutible: se trata de una propuesta metodológica y de ingeniería de software con verificación formal, no de un modelo entrenado con parámetros, contexto o capacidades de generación. La información disponible no incluye arquitectura de red neuronal, número de parámetros, datos de entrenamiento ni resultados de benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline determinista de minería de alpha basado en teoría de números (no es un modelo de IA) |
-| Parametros totales | No disponible (no aplica: no hay pesos neuronales) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no procesa texto; opera sobre series de retornos) |
-| Tipos de cuantizacion | No disponible (no aplica; usa precisión arbitraria con GMP/MPFR) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Sovereign Source v1.0 (con cambio a AGPL-3.0 el 2029-01-01) |
-| Formato de pesos | No disponible (no aplica; el código fuente está en Rust, Haskell y Lean 4) |
+| Arquitectura | Pipeline por capas: Rust (`rug::Rational`), Haskell (LiquidHaskell), Lean 4; no es una red neuronal |
+| Parámetros totales | no disponible (no aplica) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantización | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | sovereign-source-license (BSL con transición a AGPL-3.0 el 2029-01-01, según los badges de la model card) |
+| Formato de pesos | no disponible; el repositorio ocupa 0.0 GB y no contiene pesos |
 
 ## Arquitectura y entrenamiento
 
-QuantaBeta Core no sigue la arquitectura de un transformer, MoE o SSM. Es un sistema de software compuesto por varias capas de procesamiento: una capa de álgebra simbólica de características en Rust que utiliza `rug::Rational` para representar todas las operaciones con números racionales exactos; una capa de búsqueda de invariantes aritméticos en Haskell con LiquidHaskell para verificar propiedades de tipo; y una capa de validación formal en Lean 4 que demuestra teoremas sin "sorry". El pipeline reemplaza el flujo típico de "agente LLM → generación de código → backtest" por una secuencia de búsqueda de invariantes, generación de código con pruebas y validación formal de factores.
+La model card describe seis capas numeradas, de las cuales solo se detallan parcialmente la capa 1 (álgebra simbólica de características con `rug::Rational` sobre GMP), la capa 2 (búsqueda de invariantes aritméticos con LiquidHaskell), la capa 5 (validación formal en Lean 4 sin `sorry`) y la capa 6 (registro de factores sellado en WORM). No hay información sobre las capas 3 y 4 en el material proporcionado. El flujo declarado sustituye el bucle "agente LLM de investigación → generación de código → backtest" por "búsqueda de invariantes aritméticos → código con prueba adjunta → factores formalmente validados".
 
-No hay entrenamiento en el sentido de aprendizaje automático: no se optimizan pesos ni se usan datasets de texto. Los datos de entrada son series de retornos financieros, y el sistema aplica transformaciones matemáticas exactas (congruencias de Ramanujan, operadores de Hecke, entropía simbólica) para generar factores. La innovación clave es el uso de la teoría de números como filtro de selección, junto con la garantía de determinismo total al prohibir floats y usar aritmética racional con redondeo dirigido en los pocos casos donde se necesita una aproximación (p.ej., entropía con MPFR).
+No existe entrenamiento en el sentido habitual: no se mencionan tokens, composición de dataset, RLHF, DPO ni ajuste alguno. La innovación técnica declarada es la invariante aritmética de no usar coma flotante, con tipos concretos por tipo de cálculo: `rug::Rational` para características de series de retornos, `rug::Integer` para contabilidad de PnL, `rug::Float` con redondeo dirigido `Round::Down`/`Round::Up` de MPFR para entropía, intervalos racionales `[L, U]` para el ratio de Sharpe y `SymLog2 { coeff: Rational, base: Integer }` para entropía simbólica sin evaluación. El autor afirma que la misma entrada produce salida idéntica a nivel de bit en cualquier máquina.
 
 ## Capacidades
 
-- Generación de factores de inversión (alpha) mediante invariantes aritméticos: congruencias de Ramanujan, operadores de Hecke y identidades de Rogers-Ramanujan.
-- Validación formal de teoremas con Lean 4 (cero "sorry"), lo que garantiza que los criterios de aceptación son teoremas demostrados, no umbrales empíricos.
-- Determinismo absoluto: misma entrada produce salida bit a bit idéntica en cualquier máquina, gracias a la ausencia de floats y al uso de GMP con precisión arbitraria.
-- Cálculo de volatilidad basado en entropía de particiones (función p(n) de Ramanujan) en lugar de varianza clásica.
-- Filtro de complejidad estructural: factores cuya complejidad cae en residuos de congruencia de Ramanujan se marcan como de bajo contenido informativo.
-- Correlación cruzada mediante operadores de Hecke con cota de Deligne como filtro duro de factibilidad.
-- Sellado WORM de factores: una vez generados, no pueden modificarse, garantizando reproducibilidad y auditoría.
+- Ejecución de filtros aritméticos sobre series de retornos basados en congruencias de particiones de Ramanujan, en concreto `p(5k+4) ≡ 0 (mod 5)` y `p(7k+5) ≡ 0 (mod 7)`, verificados contra OEIS A000041 según la model card.
+- Cálculo de una medida de volatilidad basada en entropía de particiones: `Σ p(fᵢ)/p(window)` sobre frecuencias de buckets de retorno.
+- Correlación cruzada mediante operadores de Hecke, `⟨T_n(series_A), series_B⟩`, con el límite de Deligne `|a_p(f)| ≤ 2p^((k-1)/2)` aplicado como filtro duro de rechazo.
+- Selección de factores mediante la identidad de Rogers-Ramanujan y el invariante `RamanujanCong(5, 4)`.
+- Contabilidad exacta de PnL con enteros GMP y cálculo de Sharpe como intervalo racional con cotas exactas.
+- Sellado WORM de factores aceptados y validación formal de criterios de aceptación como teoremas en Lean 4.
+- No se declaran capacidades de generación de texto, razonamiento general, código, matemáticas conversacionales, visión, audio, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Backtesting de estrategias cuantitativas con reproducibilidad total: dado que el pipeline es determinista, los resultados de backtest son idénticos en todos los entornos, eliminando el riesgo de discrepancias por redondeo entre desarrollo y producción.
-- Investigación académica en finanzas matemáticas: la integración de teoría de números (congruencias de Ramanujan, operadores de Hecke) permite explorar si estructuras aritméticas subyacen a los patrones de retornos, con validación formal en Lean 4.
-- Auditoría regulatoria de modelos de inversión: la naturaleza WORM y la demostración formal de invariantes facilitan la justificación de decisiones ante organismos de control, al poder mostrar teoremas verificados en lugar de correlaciones empíricas.
-- Desarrollo de índices de volatilidad alternativos: la entropía de particiones basada en p(n) puede servir como medida complementaria a la varianza para caracterizar incertidumbre en mercados con distribuciones no gaussianas.
-- Sistemas de trading de alta frecuencia con requisitos de consistencia entre máquinas: la aritmética exacta evita problemas de no asociatividad de floats que podrían causar divergencias en ejecución paralela.
-- Formación y divulgación en finanzas computacionales: el código en Rust, Haskell y Lean 4 sirve como ejemplo didáctico de cómo aplicar teoría de números y verificación formal a problemas financieros.
+- Investigación de factores cuantitativos: el pipeline permitiría generar y filtrar candidatos de factores sobre series de retornos históricos usando congruencias de particiones como criba aritmética, con la ventaja de que cada candidato rechazado lo es por una razón estructural y no por un umbral estadístico ajustado a mano.
+- Auditoría de reproducibilidad en backtesting: al prohibir `f64` y usar racionales GMP, dos equipos con distinto hardware podrían replicar un backtest y obtener resultados idénticos a nivel de bit, lo que facilita la revisión independiente de resultados.
+- Verificación formal de criterios de aceptación: un equipo de riesgo podría exigir que cada factor aceptado venga acompañado de una prueba en Lean 4 sin `sorry`, de modo que el criterio de aceptación sea un teorema comprobable por máquina y no una convención documental.
+- Registro de linaje de factores: la capa WORM permitiría sellar cada factor aceptado con su procedencia, útil en entornos regulados donde se exige trazabilidad inmutable de las señales usadas en producción.
+- Análisis de estructura entre instrumentos: la correlación cruzada con operadores de Hecke se usaría para detectar relaciones no obvias entre series de retornos que compartan una forma modular subyacente, como filtro previo a la construcción de carteras.
+- Formación e investigación matemática aplicada: el código de verificación de congruencias y del límite de Deligne serviría como material didáctico o de validación para quienes estudien teoría de particiones y formas modulares con implementaciones ejecutables.
+- Evaluación de pipelines alternativos: un equipo que ya opere un bucle de agente LLM podría usar QuantaBeta como referencia conceptual para separar la fase de generación de hipótesis de la fase de validación formal, aunque la integración real requeriría trabajo de ingeniería no documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de aprendizaje automático (como MMLU, HumanEval o GSM8K) porque el proyecto no es un modelo de IA. En su lugar, la documentación describe validaciones matemáticas internas: las congruencias de Ramanujan `p(5k+4) ≡ 0 (mod 5)` y `p(7k+5) ≡ 0 (mod 7)` se verifican en código y se contrastan contra la secuencia OEIS A000041. También se menciona la cota de Deligne como filtro de rechazo de invariantes estructuralmente imposibles. No hay datos de rendimiento en términos de latencia, throughput o precisión predictiva de los factores generados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM ni GPU en la información disponible. Al ser un pipeline de cálculo simbólico con GMP, probablemente se ejecute en CPU con requisitos moderados de memoria, dependiendo del tamaño de las series de retornos.
-- No es necesario un GPU; el cómputo es aritmético exacto y no involucra operaciones matriciales intensivas típicas de deep learning.
-- Se recomienda una CPU moderna con soporte para Rust y Haskell; el uso de GMP puede beneficiarse de múltiples núcleos si la implementación paraleliza.
-- Las opciones de despliegue incluyen compilación nativa desde el código fuente (Cargo para Rust, Stack/Cabal para Haskell, lake para Lean 4). No hay contenedores preconstruidos ni servicios de inferencia tipo vLLM u Ollama.
-- La latencia y el throughput no están documentados.
+- VRAM estimada para inferencia: no aplica; no hay pesos ni modelo neuronal que cargar.
+- GPU recomendadas: no disponibles; la model card no menciona requisitos de GPU.
+- Cabe en GPU de consumo: no aplica en el sentido de inferencia de modelo; el coste vendría determinado por la compilación y ejecución de código Rust, Haskell y Lean 4, no por memoria de GPU.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el proyecto se describe como pipeline compilado con dependencias de GMP y MPFR.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible comparar directamente con modelos de IA generativa o LLMs, ya que QuantaBeta Core no es un modelo de lenguaje ni un sistema de aprendizaje automático. Dentro del ámbito de librerías cuantitativas tradicionales (NumPy, pandas, VectorBT), la diferencia principal es que estas usan aritmética de coma flotante IEEE 754, mientras que QuantaBeta exige racionales exactos. Esta comparación no se refleja en una tabla de parámetros de modelo, sino en la filosofía de cálculo. No se dispone de información sobre alternativas equivalentes que combinen teoría de números, verificación formal y finanzas.
+No disponible. QuantaBeta Core no es un modelo de lenguaje ni un modelo entrenado, por lo que no existe una categoría de modelos comparables en parámetros, contexto o rendimiento. Como referencia de pipelines de verificación formal en finanzas cuantitativas, la información proporcionada no incluye alternativas con las que establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, responder preguntas ni procesar lenguaje natural. Su uso se limita a análisis cuantitativo de series de retornos.
-- La licencia "Sovereign Source v1.0" es no estándar y puede imponer restricciones de uso comercial desconocidas hasta que se aclare su texto completo; el cambio a AGPL-3.0 en 2029 añade obligaciones de copyleft.
-- El proyecto tiene cero descargas y cero likes en Hugging Face, lo que indica una adopción mínima y falta de validación por parte de la comunidad.
-- No se aportan resultados empíricos de rendimiento de los factores generados (Sharpe, drawdown, etc.), por lo que no hay evidencia de que la teoría numérica produzca alpha real en mercados.
-- La dependencia de teoremas avanzados (congruencias de Ramanujan, operadores de Hecke) puede dificultar la revisión por parte de profesionales financieros sin formación matemática profunda.
-- No se documentan sesgos, alucinaciones ni riesgos de contexto porque no es un modelo de lenguaje; sin embargo, el riesgo de sobreajuste a estructuras aritméticas sin respaldo empírico es una advertencia clave para uso en producción.
-- La ausencia de floats, aunque garantiza determinismo, puede hacer que ciertos cálculos (p.ej., ratios de Sharpe con intervalos racionales) sean computacionalmente más costosos o difíciles de integrar con herramientas estándar del ecosistema financiero.
+- El repositorio tiene 0.0 GB y cero descargas; no hay evidencia de que contenga código ejecutable, pesos o artefactos utilizables en el momento de la consulta.
+- La model card contiene afirmaciones matemáticas y financieras extraordinarias, como que el alfa de mercado es estructura aritmética, que no están respaldadas por benchmarks, validación externa ni resultados reproducibles en la información disponible.
+- No se documentan datos de entrenamiento, evaluación ni comparación con estrategias cuantitativas estándar, por lo que no es posible verificar la eficacia predictiva declarada.
+- La licencia "sovereign-source-license" es personalizada y remite a un fichero LICENSE del repositorio; los badges indican BSL con transición a AGPL-3.0 el 2029-01-01, pero las condiciones exactas de uso comercial no se detallan en el material proporcionado y deben revisarse antes de cualquier uso en producción.
+- La prohibición de coma flotante es una decisión de diseño con coste computacional potencialmente alto en aritmética racional de precisión arbitraria; no se documentan cifras de rendimiento que permitan evaluar su viabilidad a escala.
+- No se declaran idiomas soportados, sesgos, tasas de alucinación ni limitaciones de contexto porque el artefacto no es un modelo generativo; cualquier expectativa en ese sentido es un malentendido sobre la naturaleza del proyecto.
+- El proyecto se presenta con un tono de marketing intenso y referencias a premios y publicaciones externas; conviene tratar esas afirmaciones como no verificadas hasta contar con revisión independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/quantabeta-core
-- Referencia DOI citada en la documentación (Zenodo): https://doi.org/10.5281/zenodo.21727363 (conexión con la conjetura de Jacobian y PAR-011)
-- No se proporcionan otros enlaces (papers, blogs, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/Snapkitty/quantabeta-core
+- Licencia: https://huggingface.co/Snapkitty/quantabeta-core/blob/main/LICENSE
+- Referencia citada en la model card (Zenodo): https://doi.org/10.5281/zenodo.21727363

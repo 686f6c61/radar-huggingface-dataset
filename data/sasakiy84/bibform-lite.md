@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Bibform Lite es un modelo especializado en la extraccion de metadatos bibliograficos a partir de cadenas de citas en japones e ingles. Lo desarrolla el usuario sasakiy84 y resuelve un problema muy concreto: dada una referencia bibliografica en texto libre, identificar campos como titulo, ano, publicacion, nombres de personas u organizaciones, rangos de apellido y nombre, roles (autor, editor, traductor) y el tipo de recurso. Esta orientado a la gestion automatizada de bibliografias y a la conversion de citas a formato BibLaTeX.
+Bibform Lite v2.2 es un modelo compacto de extraccion de informacion bibliografica desarrollado por el usuario independiente sasakiy84. Su funcion es analizar citas y notas bibliograficas en japones e ingles para identificar titulo, ano de publicacion, fuente, personas u organizaciones, nombre y apellido, y el rol de cada contribuyente (autor, editor, traductor). A partir de esos campos extraidos, el modelo permite generar entradas BibLaTeX, lo que lo convierte en una herramienta practica para flujos de gestion bibliografica automatizados.
 
-El modelo se distribuye en dos variantes de inferencia: una en PyTorch (6,00 MB) y otra en ONNX (5,97 MB), ademas de una version web estatica que funciona integramente en el navegador. Su tamano reducido y su naturaleza local lo hacen adecuado para entornos sin conexion o con requisitos estrictos de privacidad. La model card no detalla la arquitectura interna, el numero de parametros ni la longitud de contexto, por lo que esos datos se indican como no disponibles.
+La relevancia del modelo reside en su tamano: el conjunto completo pesa menos de 10 MB (9,97 MB en la version Python y 9,92 MB en la version ONNX), lo que permite ejecutarlo en CPU local e incluso en el navegador con WASM. Es un modelo de 24 capas y anchura 228 que procesa la entrada como bytes UTF-8, una decision de diseno que le permite manejar texto sin depender de un vocabulario tokenizado convencional.
 
-La relevancia actual del modelo reside en su enfoque de dominio especifico: en lugar de un LLM generalista, ofrece un extractor ligero y determinista para una tarea acotada, con metricas de evaluacion publicadas sobre un conjunto de desarrollo de 10.130 citas. La licencia Apache 2.0 facilita su integracion en herramientas de gestion bibliografica y pipelines academicos.
+La version 2.2 amplia el entrenamiento con notas bibliograficas que presentan campos ausentes, reordenados, pegados desde tablas o con saltos de linea, mejorando de forma notable la extraccion exacta en ese tipo de entradas respecto a la version 2.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo especializado de extraccion; se distribuye en PyTorch y ONNX) |
-| Parametros totales | no disponible |
+| Arquitectura | Red neuronal de 24 capas y anchura 228, procesamiento de entrada como bytes UTF-8, con modulo auxiliar para limites de entidades y campos |
+| Parametros totales | no disponible (peso del modelo: 9,97 MB en Python, 9,92 MB en ONNX) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch y ONNX; no se documentan cuantizaciones adicionales) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | Apache 2.0 (partes propias); las dependencias de terceros se rigen por NOTICE.md |
-| Formato de pesos | PyTorch y ONNX (tambien paquete web estatico con motor de ejecucion incluido) |
+| Licencia | Apache 2.0 (parte propia); licencias de software externo en NOTICE |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna del modelo (tipo de transformer, numero de capas, dimensiones ocultas ni numero de parametros). Se sabe que el modelo realiza extraccion de campos mediante rangos de caracteres sobre el texto de entrada: la salida `fields` y `contributors` se expresa como intervalos semiabiertos `[start, end)` en unidades de puntos de codigo Unicode, lo que sugiere una tarea de etiquetado a nivel de token o caracter. Tambien produce una clasificacion de tipo de recurso con 12 categorias originales y 9 categorias de salida orientadas a BibLaTeX, con puntuaciones asociadas.
+El modelo es una red de 24 capas con anchura 228 que trata la entrada como una secuencia de bytes UTF-8, en lugar de usar un tokenizador subword clasico. Esta eleccion permite manejar directamente caracteres japoneses e ingleses y conservar posiciones exactas en el texto original. Segun la model card, se incluye un pequeno modulo auxiliar que ajusta los limites de personas u organizaciones, editoriales y fuentes, asi como los rangos de campos partidos por saltos de linea. La version Lite tiene una configuracion y un metodo de entrenamiento elegidos de forma independiente al modelo Bibform completo (40,71 MB en Python).
 
-No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La evaluacion se realizo sobre el conjunto `bibformDatasetTrial v1-quality14`, con 10.130 citas de desarrollo de formatos desconocidos, generadas a partir de metadatos bibliograficos reales renderizados segun distintos formatos de cita. El modelo se distribuye con dos backends de inferencia (PyTorch y ONNX Runtime) y una implementacion web que ejecuta el modelo en el navegador tras la carga inicial.
+El entrenamiento se realizo sobre bibformDatasetTrial v2.1, construido a partir de datos bibliograficos de Crossref, DataCite, JaLC, la Biblioteca Nacional de la Dieta de Japon y editoriales y sociedades academicas. Se generaron citas en 32 formatos y se alinearon los campos originales con sus posiciones de visualizacion para crear etiquetas de rango y rol. Para v2.2 se anadieron notas bibliograficas con campos ausentes y reordenados, lineas etiquetadas, tabulaciones, multiples separadores y saltos de linea tipicos de texto pegado desde PDF. La separacion entre entrenamiento, desarrollo y prueba se hizo por grupos de obras (versiones y capitulos relacionados agrupados) para evitar filtraciones.
 
 ## Capacidades
 
-- Extraccion de campos bibliograficos: titulo, ano, publicacion y otros metadatos a partir de la cadena de cita original.
-- Identificacion de personas y organizaciones mencionadas en la cita.
-- Delimitacion de rangos de apellido y nombre dentro del texto.
-- Deteccion de roles de contribuyente: autor, editor, traductor, entre otros.
-- Clasificacion del tipo de recurso en 12 categorias originales y 9 categorias orientadas a BibLaTeX.
-- Generacion de vista previa BibLaTeX y exportacion a fichero `.bib` en la version web.
-- Procesamiento local y sin conexion: la version web funciona tras la carga inicial y permite analisis y descarga offline.
-- Entrada en formato UTF-8 JSON Lines con campos `id` y `text`.
+- Extraccion de campos bibliograficos: titulo, ano de publicacion, fuente de publicacion, editorial, personas u organizaciones.
+- Identificacion de contribuyentes y roles: autor, editor, traductor, con descomposicion en nombre y apellido.
+- Manejo de notas bibliograficas con campos ausentes o reordenados, lineas etiquetadas y multiples separadores.
+- Procesamiento de texto pegado desde tablas o PDF, incluyendo saltos de linea dentro de un campo.
+- Inferencia de tipo de recurso BibLaTeX entre article, book, collection, incollection, inproceedings, misc, online, proceedings y thesis.
+- Generacion de entradas BibLaTeX a partir de los campos extraidos.
 - Soporte bilingue japones-ingles.
-- Seleccion asistida cuando la confianza es baja: si la puntuacion es inferior a 0,90, la interfaz web ofrece las tres mejores candidatas y la lista completa de tipos.
+- Ejecucion local en CPU y en navegador mediante ONNX Runtime y WASM.
+- Salida estructurada en JSON con rangos de caracteres (start/end en puntos de codigo Unicode) para cada campo.
+- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Gestion de bibliografias academicas: el modelo convierte citas en texto libre a campos estructurados y a BibLaTeX, lo que permite importar referencias de articulos o libros a gestores como Zotero o JabRef sin transcripcion manual.
-- Conversion masiva de listados de referencias: procesando un fichero JSONL con miles de citas, un pipeline puede generar entradas `.bib` de forma automatizada, aprovechando la salida estructurada con rangos de caracteres para resaltar los campos extraidos.
-- Herramienta web sin conexion para investigadores: la version estatica permite analizar citas y descargar el `.bib` en el navegador, util en entornos con restricciones de red o de privacidad de datos.
-- Normalizacion de metadatos en repositorios institucionales: el modelo puede clasificar el tipo de recurso (articulo, libro, capitulo, etc.) y detectar roles de editor o traductor, facilitando la catalogacion.
-- Preprocesamiento para pipelines de revision sistematica: la extraccion de autores, anos y publicaciones permite filtrar y agrupar referencias antes de un analisis posterior.
-- Asistencia a la citacion en japones: al soportar citas en japones, cubre un nicho poco atendido por herramientas generalistas, extrayendo rangos de apellido y nombre en ese idioma.
-- Integracion en editores o gestores documentales: la variante ONNX y el motor web permiten incorporar la extraccion directamente en aplicaciones de escritorio o web ligeras.
+- Gestion bibliografica personal: procesar lotes de citas en JSONL y generar un fichero .bib listo para importar en Zotero, JabRef o LaTeX, aprovechando la exportacion BibLaTeX incluida.
+- Migracion de bibliografias: convertir listas de referencias en formatos heterogeneos (32 formatos soportados) a BibLaTeX de forma automatizada en CPU, sin depender de servicios en la nube.
+- Limpieza de notas tomadas a mano: extraer campos de apuntes bibliograficos desordenados o incompletos, un escenario para el que v2.2 alcanza un 92,36% de coincidencia exacta en el conjunto de evaluacion.
+- Integracion en pipelines de publicacion cientifica: incorporar la extraccion como paso previo a la validacion de referencias en flujos de revision editorial, con la ventaja de que el modelo es pequeno y desplegable en el mismo servidor.
+- Procesamiento en el navegador con privacidad: usar la version ONNX/WASM para analizar citas localmente en el cliente, sin enviar texto a servidores externos, util en herramientas web de gestion de referencias.
+- Extraccion de metadatos desde texto pegado de PDF: recuperar campos partidos por saltos de linea o tabulaciones, un caso contemplado explicitamente en el entrenamiento de v2.2.
+- Herramientas de escritorio o plugins ligeros: empaquetar el modelo (menos de 10 MB) dentro de aplicaciones de escritorio o extensiones donde el espacio y la latencia en CPU son criticos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre `bibformDatasetTrial v1-quality14`, 10.130 citas de desarrollo de formatos desconocidos. La extraccion completa exige coincidencia exacta de campos, personas u organizaciones, rangos de nombre y apellido, y roles. El tipo se puntua con las 9 categorias BibLaTeX.
+Evaluacion en CPU sobre el conjunto final, con grupos de obras separados del entrenamiento (2.920 grupos):
 
-| Ejecucion | Extraccion exacta | Precision de tipo | Extraccion y tipo exactos |
-|---|---:|---:|---:|
-| PyTorch | 86,07 % (8.719) | 91,17 % (9.236) | 79,40 % (8.043) |
-| ONNX Runtime CPU | 86,16 % (8.728) | 91,15 % (9.234) | 79,47 % (8.050) |
+| Metrica | v2.1 | v2.2 |
+|---|---:|---:|
+| Coincidencia exacta de extraccion, 32 formatos | 93,15% | 94,41% (39.416 / 41.749) |
+| Tipo de recurso correcto, 32 formatos | 98,35% | 98,21% (41.001 / 41.749) |
+| Coincidencia exacta incluyendo tipo, 32 formatos | 92,17% | 93,37% (38.979 / 41.749) |
+| Coincidencia exacta en notas bibliograficas | 4,43% | 92,36% (10.439 / 11.302) |
 
-En una comparacion en Chromium sobre 128 casos de desarrollo, la salida de la version web coincidio en los 128 casos con la version PyTorch en campos bibliograficos, nombres y roles.
+Ademas, en una comprobacion separada, los 51 casos de nombres con punto medio japones coincidieron todos. En la comparacion entre la version Python y la ONNX (CPU y WASM en Node.js), 318 casos coincidieron en rangos de extraccion, nombre y apellido, roles y orden de candidatos de tipo de recurso. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo completo en PyTorch ocupa 6,00 MB y en ONNX 5,97 MB, por lo que la huella de memoria es minima.
-- GPU recomendadas: no se especifican; la inferencia documentada se ejecuta en CPU (`--device cpu`) y en ONNX Runtime CPU.
-- Cabe en cualquier GPU de consumo y en CPU; no requiere acelerador dedicado.
-- Opciones de despliegue: script `pytorch/predict.py`, ONNX Runtime, y servidor estatico (`python -m http.server`) para la version web.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Entorno Python documentado: Python 3.14 con `pytorch/requirements.txt`.
-- Tamano de la distribucion web: 9,68 MB con motor y pantalla; ZIP de 9,26 MB.
+- VRAM: no requiere GPU; el modelo esta disenado para inferencia en CPU. El conjunto pesa menos de 10 MB.
+- GPU recomendadas: no aplica; no se documenta uso en GPU.
+- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto, ya que el objetivo es ejecucion local en CPU.
+- Opciones de despliegue: Python (con requirements propios), ONNX Runtime en CPU, Node.js con WASM para navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible de forma numerica; la model card solo indica que se ejecuta en CPU y en el navegador, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Bibform Lite (sasakiy84) | no disponible | no disponible | Extraccion de metadatos bibliograficos | ja, en | Apache 2.0 | Hugging Face, PyTorch/ONNX/web |
-| Bibform (sasakiy84) | no disponible | no disponible | Extraccion de metadatos bibliograficos (variante alternativa) | ja, en | Apache 2.0 (segun repo) | Hugging Face |
-| LLM generalistas (p. ej. modelos de 7B) | orden de miles de millones | decenas de miles de tokens | Generacion y extraccion generica | multilingue | variable | Hugging Face |
+| Modelo | Parametros / tamano | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Bibform Lite v2.2 | <10 MB (9,97 MB Python; 9,92 MB ONNX) | no disponible | Apache 2.0 | Extraccion bibliografica ja/en |
+| Bibform (completo, mismo autor) | 40,71 MB Python; 42,97 MB ONNX | no disponible | Apache 2.0 | Extraccion bibliografica ja/en |
+| Otros extractores bibliograficos | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no se incluyen cifras de benchmarks cruzados.
+La comparativa disponible se limita al modelo Bibform completo del mismo autor, que es mas grande y esta orientado a la misma tarea; la model card no ofrece una comparacion de rendimiento entre ambos. No se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas publicadas corresponden al conjunto de desarrollo `bibformDatasetTrial v1-quality14`; no se documenta su comportamiento en datos de produccion reales.
-- En citas cortas o con publicacion ambigua, el modelo puede confundir el rango del titulo o el tipo de recurso, segun advierte la propia model card.
-- La clasificacion de tipo de recurso puede requerir seleccion manual cuando la puntuacion es inferior a 0,90; la salida `selected` puede ser `null`.
-- Solo se documentan japones e ingles; no se garantiza soporte para otras lenguas.
-- No se detallan sesgos conocidos ni tasas de alucinacion; al ser una tarea de extraccion acotada, el riesgo principal es de error de delimitacion, no de generacion libre.
-- La licencia Apache 2.0 cubre las partes propias; las dependencias de terceros incluidas se rigen por `NOTICE.md`, que debe revisarse antes de su redistribucion.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopcion ni de validacion externa.
-- No se documenta la arquitectura ni el numero de parametros, lo que dificulta estimar el coste computacional de reentrenamiento o ajuste fino.
+- La evaluacion de notas bibliograficas se realizo con ejemplos derivados de bibliografias originales; la precision en formatos desconocidos, errores OCR o notas escritas por usuarios reales queda fuera del alcance de la tabla.
+- Cuando hay pocas pistas en el texto, el modelo puede equivocarse en el tipo de recurso o en el rol de los contribuyentes.
+- Si la puntuacion principal del tipo de recurso no alcanza 0,90, el campo resource_type.biblatex.selected se devuelve como null y requiere seleccion manual o paso de --type en el script de conversion.
+- Solo soporta japones e ingles; no se documenta cobertura de otros idiomas.
+- No dispone de tool calling, capacidades de agente ni razonamiento multi-paso; es un extractor de campos, no un modelo generativo general.
+- La licencia Apache 2.0 cubre la parte propia; el software externo incluido se rige por las licencias indicadas en NOTICE, que deben revisarse antes de su redistribucion.
+- No se documentan sesgos especificos ni tasas de alucinacion; al ser un modelo de extraccion con salida estructurada, el riesgo principal es la asignacion incorrecta de campos o roles, no la generacion libre de texto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sasakiy84/bibform-lite
-- Modelo alternativo Bibform: https://huggingface.co/sasakiy84/bibform
-- Paquete web (ZIP): https://huggingface.co/sasakiy84/bibform-lite/blob/main/bibform-lite-web.zip
-- Modelo ONNX y configuracion: https://huggingface.co/sasakiy84/bibform-lite/tree/main/onnx
-- Codigo fuente de la implementacion web: https://huggingface.co/sasakiy84/bibform-lite/tree/main/web-src
-- Ejemplo de entrada: https://huggingface.co/sasakiy84/bibform-lite/blob/main/examples/input.jsonl
-- Detalle de evaluacion: https://huggingface.co/sasakiy84/bibform-lite/blob/main/evaluation.json
+- Modelo Bibform completo: https://huggingface.co/sasakiy84/bibform
+- Demo publica: https://sasakiy84-bibform-demo.static.hf.space/
 - Licencia: https://huggingface.co/sasakiy84/bibform-lite/blob/main/LICENSE
-- Aviso de terceros: https://huggingface.co/sasakiy84/bibform-lite/blob/main/NOTICE.md
+- NOTICE: https://huggingface.co/sasakiy84/bibform-lite/blob/main/NOTICE.md
+- Documentacion de la implementacion web: web-src/README.md dentro del repositorio

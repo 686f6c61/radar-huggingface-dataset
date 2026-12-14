@@ -1,63 +1,80 @@
 # Snapkitty/asos-syscall-os
 
 ## Resumen
-El repositorio `Snapkitty/asos-syscall-os` no contiene un modelo de inteligencia artificial, sino un proyecto de sistema operativo experimental denominado ASOS (Agentic Syscall Operating System). Desarrollado por Ahmad Ali Parr bajo el colectivo SnapKitty, propone sustituir la tabla de llamadas al sistema (syscalls) de un kernel Linux por una capa dinámica de "intenciones" (intents) que son evaluadas por agentes dentro del núcleo. En lugar de comandos imperativos como `read` o `write`, las aplicaciones envían paquetes de intención que el kernel negocia y resuelve. El proyecto se encuentra en fase 1 de un plan de 5 fases, con un módulo de kernel en C, un runtime orquestador en Haskell y verificación formal prevista en Lean 4 y Agda. Su relevancia radica en explorar arquitecturas de sistema operativo "agentivas", donde la toma de decisiones se delega a componentes inteligentes dentro del kernel, con sellado criptográfico de transiciones de estado y aceleración opcional mediante NPU/FPGA. No se trata de un modelo con pesos ni parámetros, por lo que las especificaciones típicas de un LLM no aplican.
 
-## Especificaciones técnicas
+Snapkitty/asos-syscall-os es un repositorio alojado en Hugging Face que, pese a su identificador y a sus etiquetas de modelo, no contiene pesos de un modelo de lenguaje. Se trata de la documentación y el esqueleto de código de un proyecto de sistema operativo denominado Agentic Syscall Operating System (ASOS), una propuesta de núcleo Linux que sustituye la tabla de llamadas al sistema tradicional por una capa de intenciones evaluadas por agentes en el espacio de núcleo. El autor es Ahmad Ali Parr, bajo el colectivo SnapKitty.
+
+El proyecto se encuentra en la fase 1 de un plan de cinco, con el ring buffer, las estructuras de payload de intención y el esqueleto de la trampa de syscall 450 marcados como completados, pero con cero compromisos, cero pruebas superadas y una cobertura del 0 %. No hay pipeline de inferencia, ni idiomas declarados, ni datos de entrenamiento, ni artefactos de pesos: el contenido es esencialmente un README bilingüe árabe-inglés con la arquitectura prevista y la estructura de directorios.
+
+Su relevancia actual es, por tanto, la de un proyecto de investigación en fase temprana sobre sistemas operativos orientados a agentes, no la de un modelo evaluable para tareas de generación. Cualquier evaluador que llegue a esta ficha buscando un modelo de lenguaje debe saber que aquí no hay un modelo que ejecutar.
+
+## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema operativo con módulo de kernel en C (Ring 0), runtime en Haskell, verificación formal en Lean/Agda |
-| Parametros totales | no aplica (no es un modelo neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (el código y la documentación están en inglés y árabe) |
-| Licencia | Sovereign Source License (propietaria, todos los derechos reservados a Ahmad Ali Parr / SnapKitty Collective) |
-| Formato de pesos | no aplica (repositorio de código fuente) |
+| Arquitectura | No es un modelo de lenguaje; proyecto de sistema operativo (kernel module en C, orquestador en Haskell, verificación en Lean 4) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (la documentación está en árabe e inglés) |
+| Licencia | Sovereign Source License (etiquetada como "other") |
+| Formato de pesos | no disponible (no hay pesos; el repositorio contiene código fuente y documentación) |
 
 ## Arquitectura y entrenamiento
-ASOS no es un modelo entrenado; es un diseño de sistema operativo. Su arquitectura se compone de un módulo de kernel en C que gestiona un ring buffer de memoria compartida zero-copy, un trap de syscall personalizado (número 450) y un Kernel Agent Runtime (KAR) que enruta las intenciones hacia subsistemas nativos o aceleradores NPU. El runtime en Haskell implementa un negociador de recursos, un motor de políticas y estrategias de recuperación de errores. No existe proceso de entrenamiento con datos, sino un plan de construcción por fases: actualmente la fase 1 (fundación) está en progreso, con estructuras de payload de intención y el scaffold del syscall completados, pero sin pruebas de seguridad ni auditoría de privilegios. La innovación clave es el cambio de paradigma de "comandos" a "intenciones": las aplicaciones describen qué quieren lograr, y el kernel negocia cómo hacerlo, con sellado criptográfico WORM (Write Once Read Many) en cada transición de estado para garantizar auditoría completa y reproducibilidad determinista.
+
+No existe entrenamiento ni arquitectura de red neuronal. La propuesta técnica descrita en la model card consiste en un módulo de núcleo Linux (kernel-module/) escrito en C que intercepta la syscall 450 y encamina payloads de intención desde un ring buffer de memoria compartida sin copia hacia un Kernel Agent Runtime. Este runtime se orquesta con componentes en Haskell (ResourceNegotiator, PolicyEngine, ErrorRecovery, TrustVerifier) y se prevé que pueda delegar inferencia en NPU o FPGA.
+
+El plan de construcción contempla cinco fases: fundamento, despachador de núcleo, motor de políticas, biblioteca de espacio de usuario (libasos.c) y verificación formal con Lean 4 y Agda, incluyendo sellado criptográfico WORM y prevención de ataques de repetición. En el momento de la última actualización solo la fase 1 está en curso y ninguna prueba aparece como superada. No hay información sobre datos de entrenamiento, RLHF, DPO ni innovaciones de decodificación, porque el proyecto no entrena ningún modelo.
 
 ## Capacidades
-- Gestión de intenciones: las aplicaciones envían payloads de intención que el kernel evalúa y resuelve, en lugar de invocar syscalls directas.
-- Negociación de recursos: el runtime Haskell decide cómo asignar recursos del sistema basándose en políticas definidas.
-- Recuperación autónoma: los agentes del kernel intentan reparar estados erróneos o degradar el sistema de forma controlada sin provocar caídas.
-- Sellado criptográfico: cada transición de estado se firma criptográficamente, permitiendo auditoría completa y reproducibilidad.
-- Aceleración por hardware: los agentes del kernel pueden ser enrutados a NPU/FPGA para inferencia en tiempo real.
-- Sin capacidades de generación de texto, visión, tool calling ni razonamiento lingüístico, al no ser un modelo de IA.
+
+- No ofrece generación de texto, razonamiento, código, matemáticas ni visión: no es un modelo de lenguaje.
+- No soporta tool calling ni function calling en el sentido habitual de los LLM.
+- La propuesta conceptual es que aplicaciones en espacio de usuario envíen intenciones en lugar de comandos imperativos (write, read) y que agentes del núcleo las resuelvan.
+- Prevé recuperación autónoma ante errores mediante reparación de estado o degradación controlada.
+- Prevé aceleración por hardware (NPU/FPGA) para la evaluación de intenciones en tiempo real.
+- Prevé verificación formal de contratos de intención y auditoría criptográfica de transiciones de estado.
+- Ninguna de estas capacidades está implementada y probada según los indicadores del propio repositorio.
 
 ## Casos de uso
-- Investigación en sistemas operativos agentivos: permite estudiar cómo un kernel puede delegar decisiones a agentes, evaluando la viabilidad de sustituir syscalls por intents.
-- Prototipado de kernels con verificación formal: la fase 5 prevé pruebas en Lean 4 y Agda, útil para entornos donde la corrección matemática es crítica (aeronáutica, finanzas).
-- Sistemas embebidos con NPU: al poder enrutar agentes a aceleradores, podría adaptarse a dispositivos con hardware de inferencia dedicado para gestión de recursos en tiempo real.
-- Auditoría y trazabilidad de operaciones: el sellado criptográfico de transiciones de estado ofrece un registro inmutable de todas las acciones del sistema, aplicable a cumplimiento normativo.
-- Educación en diseño de SO: como proyecto de código abierto (aunque con licencia restrictiva), sirve como ejemplo de arquitectura híbrida C/Haskell en el núcleo.
-- Desarrollo de políticas de recuperación de errores: el motor de políticas en Haskell puede inspirar implementaciones de tolerancia a fallos en otros sistemas.
+
+- Evaluación de propuestas de investigación en sistemas operativos: el repositorio sirve para estudiar el diseño de una capa de intenciones en núcleo y compararlo con mecanismos de syscall tradicionales, sin poder ejecutarse como producto.
+- Docencia sobre arquitecturas de núcleo y espacio de usuario: la estructura de directorios y el diagrama de flujo permiten ilustrar el recorrido de un payload desde la aplicación hasta el estado resuelto.
+- Referencia para verificación formal: los esquemas previstos en Lean 4 y Agda pueden citarse como ejemplo de enfoque de pruebas de corrección en código de núcleo.
+- Prototipado de módulos de núcleo Linux: el esqueleto de la trampa de syscall 450 y el ring buffer pueden reutilizarse como punto de partida en entornos de laboratorio aislados.
+- Estudio de licencias no estándar: la Sovereign Source License es un caso práctico para analizar restricciones de uso comercial en publicaciones de código.
+- No es adecuado para atención al cliente, generación de código en producción, análisis de documentos ni ninguna tarea de inferencia lingüística.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El proyecto está en fase 1 con 0/12 pruebas pasando y 0% de cobertura, por lo que no existen métricas de rendimiento ni comparativas con otros sistemas.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara 0/12 pruebas superadas y 0 % de cobertura, por lo que no existen métricas de rendimiento ni de corrección que reportar.
 
 ## Requisitos de hardware
-- Kernel Linux 5.15 o superior con soporte para módulos personalizados.
-- Compilador GCC 11+ o Clang 14+ para el módulo de kernel y la librería de usuario.
-- GHC 9.4+ para el runtime Haskell.
-- Lean 4.8+ y Agda para la fase de verificación formal (fase 5).
-- Arquitectura x86_64 o ARM64; NPU opcional para aceleración de agentes.
-- No se requieren GPUs ni VRAM, ya que no es un modelo de inferencia.
-- Para ejecución de pruebas: entorno de desarrollo con permisos de root para cargar módulos de kernel.
+
+- No aplica VRAM para inferencia, ya que no hay pesos de modelo.
+- Requisitos de compilación declarados: Linux 5.15 o superior con soporte de módulos personalizados, GCC 11+ o Clang 14+, GHC 9.4+ y Lean 4.8+ para la fase 5.
+- Arquitecturas objetivo: x86_64 o ARM64; NPU opcional.
+- No cabe en GPU de consumo porque no se ejecuta en GPU; el despliegue previsto es como módulo de núcleo en una máquina Linux.
+- Opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI no son aplicables.
+- No hay datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
-No disponible. ASOS no es un modelo de IA y no existen sistemas operativos comparables en el ecosistema de Hugging Face. Los proyectos de SO tradicionales (Linux, seL4) no utilizan agentes con intents, por lo que no hay una categoría directa de comparación.
+
+No disponible. No se conocen modelos comparables en el sentido de modelos de lenguaje, y la comparación con otros proyectos de sistemas operativos orientados a agentes no está cubierta por la información proporcionada.
 
 ## Limitaciones y advertencias
-- Proyecto en estado muy temprano: fase 1 de 5, sin pruebas de seguridad ni auditoría de privilegios completados.
-- Licencia propietaria (Sovereign Source License) que restringe el uso, modificación y distribución; no es de código abierto convencional.
-- No es un modelo de IA: no ofrece generación de texto, razonamiento ni ninguna capacidad de procesamiento de lenguaje natural.
-- Riesgo de alucinación: no aplica al no ser un modelo generativo, pero el diseño de "agentes" en el kernel podría tomar decisiones impredecibles si las políticas no están bien definidas.
-- Dependencia de hardware específico (NPU/FPGA) para la aceleración prometida; sin ella, el rendimiento de los agentes podría ser limitado.
-- La documentación está en árabe e inglés; no hay soporte oficial en castellano.
-- El repositorio no muestra actividad de mantenimiento (última actualización el 3 de septiembre de 2026) y tiene 0 descargas y 0 likes, lo que sugiere baja adopción.
+
+- El repositorio no contiene un modelo entrenado ni pesos; tratarlo como tal llevaría a error.
+- El proyecto está en fase 1 de 5, con 0 % de cobertura de pruebas y ninguna prueba superada según su propio README.
+- La licencia Sovereign Source License declara que todo el código pertenece a Ahmad Ali Parr / SnapKitty Collective, lo que impide asumir permisos de uso comercial o de modificación sin revisar el texto completo.
+- No hay idiomas declarados ni pipeline de inferencia; los metadatos de Hugging Face no reflejan un modelo funcional.
+- Cargar módulos de núcleo personalizados conlleva riesgos de estabilidad y seguridad; cualquier prueba debe hacerse en entornos aislados.
+- El diseño promete verificación formal y sellado criptográfico, pero ambas capacidades corresponden a fases no iniciadas.
+- No se han publicado evaluaciones independientes ni auditorías de seguridad.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/asos-syscall-os
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Código fuente en GitHub: https://github.com/SNAPKITTYWEST/asos-syscall-os
+- Texto de la licencia: https://huggingface.co/Snapkitty/asos-syscall-os/blob/main/LICENSE

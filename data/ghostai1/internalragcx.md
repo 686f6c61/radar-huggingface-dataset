@@ -2,81 +2,87 @@
 
 ## Resumen
 
-El repositorio `ghostai1/internalRAGCX` no es un modelo de inteligencia artificial, sino un pipeline de preprocesamiento de datos para sistemas de Retrieval-Augmented Generation (RAG) y Context-Augmented Generation (CAG). Publicado por el usuario `ghostai1` en Hugging Face, contiene un script de Python que limpia y normaliza conjuntos de datos de centros de llamadas (call centers) para convertirlos en FAQs de alta calidad listas para su uso en pipelines posteriores de generación aumentada por recuperación.
+`ghostai1/internalRAGCX` es un repositorio alojado en Hugging Face bajo la etiqueta de "model", pero cuyo contenido real es una demo de pipeline de preprocesamiento de datos para sistemas RAG (Retrieval-Augmented Generation) y CAG (Context-Augmented Generation), no un modelo de lenguaje entrenado. El autor, identificado como ghostai1, publica aquí una aplicación Gradio que limpia datasets de centros de llamadas (columnas `call_id`, `question`, `answer`, `language`) mediante Pandas, con el objetivo de generar FAQs de calidad para pipelines posteriores de recuperación aumentada.
 
-El repositorio incluye una interfaz Gradio para interactuar con el pipeline, funciones de limpieza basadas en Pandas (eliminación de nulos, duplicados, entradas cortas y malformadas), y una suite de monitorización de rendimiento con gráficos Matplotlib. Está diseñado para ejecutarse en CPU, sin necesidad de GPU, y se presenta como una demostración de habilidades en ingeniería de datos para aplicaciones de experiencia del cliente (CX) en sectores como SaaS, HealthTech, FinTech y eCommerce.
+La pieza central es un script de limpieza que elimina nulos, duplicados, entradas demasiado cortas y preguntas malformadas mediante expresiones regulares, y produce como salida un fichero `cleaned_call_center_faqs.csv` junto con estadísticas de limpieza y una gráfica de barras generada con Matplotlib. El autor lo presenta como una demo orientada a aplicaciones de experiencia de cliente (CX) en SaaS, HealthTech, FinTech y eCommerce, compatible con Amazon SageMaker y Azure AI.
 
-Es importante destacar que, al tratarse de un script de preprocesamiento y no de un modelo entrenado, no existen parámetros, arquitectura neuronal ni pesos. Su relevancia radica en la calidad de los datos de entrada para sistemas RAG/CAG, un factor crítico en entornos empresariales donde los datos ruidosos degradan significativamente el rendimiento de los modelos generativos.
+Es relevante únicamente como ejemplo de preprocesamiento de datos para RAG, no como modelo generativo. No contiene pesos, no tiene arquitectura de red neuronal, no se ha entrenado y no ofrece capacidades de inferencia. Cualquier evaluación como modelo de lenguaje carece de sentido con la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplicable (pipeline de datos basado en Pandas) |
-| Parametros totales | No aplicable |
-| Parametros activos | No aplicable |
-| Longitud de contexto | No aplicable |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | No especificado (el pipeline rellena el campo `language` con "en" por defecto) |
-| Licencia | No disponible |
-| Formato de pesos | No aplicable (codigo fuente Python, no contiene pesos) |
+| Arquitectura | no disponible (no es un modelo neuronal; es un pipeline de preprocesamiento en Python con Pandas) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (el pipeline rellena el campo `language` con "en" por defecto) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (no hay pesos; el repositorio contiene código Python, `requirements.txt` y assets de demo) |
 
 ## Arquitectura y entrenamiento
 
-No existe una arquitectura de red neuronal ni un proceso de entrenamiento. El repositorio contiene un script `app.py` que implementa un pipeline de preprocesamiento de datos con las siguientes etapas:
+No existe arquitectura de modelo ni entrenamiento. El repositorio contiene una aplicación Python construida sobre Pandas 2.2.3, Gradio 4.44.0 y Matplotlib 3.9.2, pensada para ejecutarse en CPU (Python 3.9+) sin GPU. El flujo de procesamiento consta de: ingesta de CSV con `pd.read_csv` y `io.StringIO`, limpieza (eliminación de nulos con `dropna`, duplicados con `duplicated`, entradas cortas con filtros de longitud —preguntas menores de 10 caracteres y respuestas menores de 20—, detección de malformados con regex `[!?]{2,}|(Invalid|N/A)`), normalización de texto y relleno del campo `language`.
 
-- **Ingesta de datos**: lectura de archivos CSV mediante `pd.read_csv` con `io.StringIO`, manejando columnas `call_id`, `question`, `answer` y `language`.
-- **Limpieza**: eliminación de filas con valores nulos en `question` o `answer`, eliminación de preguntas duplicadas, filtrado de entradas con preguntas de menos de 10 caracteres o respuestas de menos de 20 caracteres, y detección de entradas malformadas mediante expresiones regulares.
-- **Estandarización**: normalización de texto (por ejemplo, "mo" a "month") y relleno del campo `language` con "en" cuando falta.
-- **Salida**: generación de un archivo `cleaned_call_center_faqs.csv` y estadísticas de limpieza (nulos eliminados, duplicados, entradas cortas, malformadas).
-
-El autor menciona compatibilidad con Amazon SageMaker y Azure AI para entrenar modelos BERT o DistilBERT sobre los datos limpios, así como integración con LLMs como `distilgpt2`. Sin embargo, no se proporciona ningún código de entrenamiento ni datos de entrenamiento en el repositorio.
+La monitorización se realiza con `time.perf_counter()` para medir tiempos de ingesta, limpieza y salida en milisegundos, y se genera una gráfica de barras `cleanup_stats.png` con las categorías de entradas eliminadas. No hay datos de entrenamiento, ni RLHF, ni DPO, ni innovaciones de decodificación; el autor menciona compatibilidad con SageMaker (por ejemplo, para entrenar `bert-base-uncased` o `distilgpt2`) y con Azure Machine Learning, pero esa compatibilidad es una recomendación de uso, no una característica implementada en el repositorio.
 
 ## Capacidades
 
-- **Limpieza de datos estructurados**: elimina nulos, duplicados, entradas cortas y malformadas de datasets de FAQs.
-- **Normalización de texto**: estandariza abreviaturas y rellena campos de idioma faltantes.
-- **Generación de estadísticas**: produce métricas detalladas sobre el número de entradas eliminadas por categoría.
-- **Visualización**: genera gráficos de barras con Matplotlib para mostrar las estadísticas de limpieza.
-- **Interfaz interactiva**: proporciona una interfaz Gradio que permite subir un CSV y descargar el resultado limpio.
-- **Compatibilidad con nubes**: los datos de salida están formateados para su uso en Amazon SageMaker y Azure AI.
+- Limpieza de datasets CSV de centros de llamadas con columnas `call_id`, `question`, `answer`, `language`.
+- Eliminación de filas con `question` o `answer` nulos.
+- Eliminación de preguntas duplicadas.
+- Filtrado de entradas cortas (preguntas de menos de 10 caracteres, respuestas de menos de 20).
+- Detección de preguntas malformadas mediante regex.
+- Normalización de texto (por ejemplo, "mo" a "month") y relleno del campo `language` con "en".
+- Generación de un CSV limpio descargable (`cleaned_call_center_faqs.csv`).
+- Estadísticas de limpieza (nulos, duplicados, cortas y malformadas eliminadas).
+- Visualización de métricas con Matplotlib.
+- Interfaz Gradio con tema oscuro para subir CSV y descargar resultados.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Preparación de datos para sistemas RAG en atención al cliente**: el pipeline convierte transcripciones crudas de llamadas en FAQs estructuradas, listas para indexar en una base vectorial. Es adecuado porque elimina ruido que degradaría la calidad de la recuperación.
-- **Limpieza de datasets para fine-tuning de modelos de clasificación de intenciones**: los datos limpios pueden usarse para entrenar un clasificador BERT en SageMaker, reduciendo el riesgo de sobreajuste a entradas irrelevantes.
-- **Automatización de QA en centros de contacto**: las FAQs generadas pueden alimentar un chatbot basado en RAG para responder consultas frecuentes, reduciendo la carga de los agentes humanos.
-- **Migración de datos legacy a formatos estructurados**: el pipeline estandariza campos de idioma y texto, facilitando la integración con sistemas CRM modernos.
-- **Generación de datasets de evaluación para modelos generativos**: las preguntas y respuestas limpias pueden servir como ground truth para medir la precisión de LLMs en tareas de respuesta a preguntas.
-- **Demostración de habilidades en ingeniería de datos**: el repositorio sirve como portafolio para mostrar competencia en Pandas, Gradio y despliegue en Hugging Face, útil en procesos de selección para roles de ML Engineer.
+- Preparación de FAQs para un sistema RAG de atención al cliente: el pipeline limpia el CSV bruto de un centro de llamadas y entrega un fichero con preguntas y respuestas normalizadas, listo para indexarse en un almacén vectorial.
+- Demo educativa de preprocesamiento: sirve para mostrar a un equipo cómo se depura un dataset de soporte antes de alimentar un pipeline de recuperación, con estadísticas de cuántas entradas se descartan por cada motivo.
+- Auditoría rápida de calidad de datos: cargar un CSV de tickets y obtener en segundos un recuento de nulos, duplicados y entradas malformadas, útil como primer diagnóstico antes de un proyecto de CX.
+- Prototipado en SageMaker o Azure ML: el CSV limpio puede usarse para entrenar clasificadores de intención tipo BERT o para ajustar modelos generativos pequeños como `distilgpt2`, según indica el autor.
+- Validación de pipelines en CI: al ser código Python ligero y determinista, puede integrarse como paso de verificación de calidad de datasets en un flujo de datos de soporte.
+- Generación de material de formación interna: a partir de las FAQs limpias, construir bases de conocimiento para agentes humanos o para asistentes conversacionales.
+- Despliegue serverless: el autor sugiere AWS Lambda o Azure Functions por su naturaleza CPU-only y sus dependencias ligeras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un pipeline de preprocesamiento, no existen métricas de precisión, F1 o similar. El autor menciona tiempos de procesamiento de ejemplo (ingesta: 50ms, limpieza: 30ms, salida: 10ms), pero son valores ilustrativos sin metodología verificable.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento que aparece en la model card es un ejemplo de tiempos de procesamiento sobre un dataset de demostración de 10 FAQs: ingesta 50 ms, limpieza 30 ms y salida 10 ms, con un resultado de 6 FAQs limpias y 4 entradas descartadas (2 nulos, 1 duplicado, 1 corta, 0 malformadas). No son medidas de un modelo ni comparables con benchmarks de LLM.
 
 ## Requisitos de hardware
 
-- **CPU**: suficiente. El pipeline está diseñado para ejecutarse en CPU sin GPU.
-- **Memoria RAM**: no especificada, pero para datasets de call center de tamaño moderado (miles de filas) 4-8 GB deberían ser suficientes.
-- **GPU**: no requerida.
-- **Despliegue**: puede ejecutarse localmente con Python 3.9+ o desplegarse en Hugging Face Spaces (free tier). Compatible con AWS Lambda o Azure Functions para procesamiento serverless.
-- **Dependencias**: `gradio==4.44.0`, `pandas==2.2.3`, `matplotlib==3.9.2`.
+- No requiere GPU: el autor indica explícitamente CPU-only.
+- Entorno recomendado: Python 3.9 o superior.
+- Dependencias principales: `gradio==4.44.0`, `pandas==2.2.3`, `matplotlib==3.9.2`.
+- VRAM estimada: 0 GB (no aplica).
+- GPU recomendadas: ninguna; no aplica.
+- Cabe en cualquier equipo consumer, incluidos portátiles modestos, al no ejecutar inferencia neuronal.
+- Opciones de despliegue: Hugging Face Spaces (model repo en free tier), AWS Lambda, Azure Functions, o ejecución local con `python app.py`.
+- Latencia y throughput: no disponibles de forma general; el ejemplo de la model card reporta decenas de milisegundos para un CSV de 10 filas, pero no hay cifras para volúmenes mayores.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA comparable con LLMs u otros modelos generativos. Podría compararse con otros pipelines de limpieza de datos como `dataprep` o `pandas-profiling`, pero no se dispone de información sobre alternativas específicas en el contexto de RAG.
+No disponible. Este repositorio no es un modelo de lenguaje, por lo que no existe comparación significativa con LLM. Como referencia de herramientas del mismo ámbito (preprocesamiento para RAG), podría situarse frente a librerías genéricas de limpieza de datos, pero la información proporcionada no incluye comparaciones ni métricas que permitan una tabla rigurosa.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de IA**: no puede generar texto, razonar ni realizar inferencias. Es únicamente un script de preprocesamiento.
-- **Alcance limitado**: solo procesa datasets con las columnas `call_id`, `question`, `answer` y `language`. Otros formatos requieren adaptación.
-- **Reglas de limpieza fijas**: los umbrales de longitud (10 y 20 caracteres) y las expresiones regulares están hardcodeados, lo que puede no ser óptimo para todos los dominios.
-- **Sin soporte multilingüe real**: aunque el pipeline rellena el campo `language`, no realiza traducción ni detección de idioma.
-- **Sin garantía de calidad**: no hay validación externa de la corrección de las FAQs generadas. El autor afirma experiencia desde 2020, pero no se aportan pruebas.
-- **Licencia no especificada**: el repositorio no indica licencia, por lo que su uso comercial puede ser problemático.
-- **Actualizaciones inconsistentes**: el registro de cambios muestra entradas vacías y un mensaje de configuración faltante, lo que sugiere un mantenimiento irregular.
+- No es un modelo: no genera texto, no razona y no puede usarse para inferencia. La etiqueta "model" del repositorio es engañosa.
+- No se declara licencia, lo que impide conocer las condiciones de uso comercial.
+- No hay idiomas declarados; el pipeline asume inglés por defecto al rellenar `language` con "en".
+- La limpieza es heurística: los umbrales de longitud (10 y 20 caracteres) y la regex de malformados pueden descartar entradas válidas o dejar pasar errores.
+- La normalización de texto es mínima (ejemplo "mo" a "month") y no cubre corrección ortográfica ni deduplicación semántica.
+- El repositorio muestra un aviso de configuración incompleta (`update.ini` sin las secciones `InternalragcxUpdate` y `InternalragcxEmojis`), lo que sugiere un estado de mantenimiento deficiente.
+- Las fechas de actualización del repositorio (2026) y el historial de cambios resultan inconsistentes con la fecha de creación (mayo de 2025), lo que resta fiabilidad a la documentación.
+- No hay evidencia de pruebas, validación con datasets reales ni métricas de calidad del resultado.
+- Para producción en CX se requeriría un modelo de lenguaje y un almacén vectorial adicionales; este repositorio solo cubre la fase de limpieza.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ghostai1/internalRAGCX
-- No se han encontrado papers, blogs o demos adicionales asociados a este repositorio en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/ghostai1/internalRAGCX
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este proyecto.

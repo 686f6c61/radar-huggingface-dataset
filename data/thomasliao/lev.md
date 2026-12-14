@@ -2,104 +2,92 @@
 
 ## Resumen
 
-Lev es un conjunto de cabezales de decisión (heads) y adaptadores publicados por el usuario thomasliao como artefactos de hackathon, no un modelo de lenguaje completo. Se enmarcan en una arquitectura que el autor denomina "contrastive language model" (CLM) y "system one": un encoder congelado (Qwen3-8B para texto, CLIP ViT para visión) más cabezales de proyección pequeños entrenados con InfoNCE bidireccional, que puntúan un conjunto cerrado de acciones para juegos 2D simples como Flappy Bird y Tetris.
+Lev es un modelo de decisión de conjunto cerrado desarrollado por thomasliao. No es un modelo generativo al uso: combina un codificador de texto congelado con dos cabezas de proyección minúsculas para responder, en un único forward pass, una elección entre un conjunto finito de opciones. El resultado es un diccionario con la opción elegida, su confianza y la distribución de probabilidades sobre todas las alternativas. Al no generar texto libre, elimina por construcción los fallos de parseo y las respuestas fuera de vocabulario.
 
-El problema que aborda es el control de decisión en milisegundos con salidas de conjunto cerrado, frente a alternativas tipo VLM que en las mediciones del propio autor tardaban en torno a 27 segundos por decisión y no producían salidas conformes al esquema. El repositorio, de 0,6 GB, contiene checkpoints en formato CLM (`state_head`, `action_head`, `logit_scale`, `cfg`) que se cargan con PyTorch y se puntúan mediante `exp(logit_scale) * cos(state_head(s), action_head(a))`.
+El repositorio aloja la parte de inferencia: carga de checkpoints, la API `decide()` y `decide_batch()`, y un servidor HTTP (`lev.serve`) con formato de cable definido. Los checkpoints publicados corresponden a tareas de control tipo Flappy (flap/wait) y a cabezas condicionadas por texto de opciones y criterios (`lev_textproto_v1`), que admiten cualquier K ≤ 255 opciones como entrada.
 
-Es relevante como evidencia práctica de que la precisión de ranking offline no se traduce automáticamente en control online: el adaptador de visión alcanza 0,939 de precisión de ranking offline pero solo 0,125 de puntuación en juego real por covariate shift, lo que motivó las rondas de DAgger y el cabezal v2. El autor marca explícitamente `tetris_head.pt` como experimental y no validado.
+La relevancia del proyecto está en su planteamiento de "System One": sustituir la generación autoregresiva por una clasificación calibrada cuando el espacio de acciones es cerrado y conocido. El repo ocupa 5,4 GB, principalmente por el codificador y la caché de embeddings de opciones, mientras que las cabezas en sí son de tamaño reducido y pueden servirse en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezales de proyección sobre encoder congelado, entrenados con InfoNCE bidireccional (formato CLM: `state_head`, `action_head`, `logit_scale`, `cfg`); puntuación por similitud coseno escalada |
-| Parametros totales | no disponible (los artefactos son cabezales de 39-151 MB; el encoder subyacente Qwen3-8B tiene ~8.000 millones de parámetros y permanece congelado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los estados en prosa del pipeline DAgger están en inglés, según los artefactos descritos) |
+| Arquitectura | Codificador transformer congelado + dos cabezas de proyección (clasificación de elección cerrada); variante textproto con embeddings de texto de opciones/criterios |
+| Parametros totales | no disponible (las cabezas son "tiny"; el codificador es un modelo HF preentrenado no especificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del codificador; el ejemplo de serve reporta 47 tokens de entrada) |
+| Tipos de cuantizacion | no disponible; el autor recomienda fp16 en GPU (sin BF16 en gfx906) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | Checkpoints PyTorch (`.pt`) en formato de checkpoint Contrastive-LM; incluye ficheros JSON de métricas y notas en Markdown |
+| Formato de pesos | safetensors (repo) y checkpoints `.pt` con sidecar `.pt.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder congelado con cabezales de proyección entrenados de forma contrastiva. Para la ruta de texto, el encoder es Qwen3-8B y se emplean embeddings del último token de 4096 dimensiones; para la ruta de visión, el adaptador mapea características de CLIP ViT al espacio de 4096 dimensiones del CLM-8B. Los cabezales `state_head` y `action_head` proyectan estado y acción al mismo espacio y se entrenan con InfoNCE bidireccional, de modo que la selección de acción se resuelve como un ranking por similitud coseno sobre un conjunto cerrado de candidatas.
+Lev separa representación y decisión. El codificador (`HfLastTokenEncoder`, basado en un modelo Hugging Face que toma el último token) permanece congelado y convierte el texto de estado en un vector. Sobre él se aplican dos cabezas de proyección pequeñas que producen la distribución sobre las opciones del conjunto cerrado. La variante textproto añade un `TextEmbedder` para codificar las opciones y criterios como entrada, con un registro de opciones y capas calibradoras por K incluidas en el sidecar de cada checkpoint.
 
-El entrenamiento del cabezal v2 de Flappy Bird parte de datos semilla de un experto con lookahead y se refina con rondas DAgger on-policy sobre el motor de físicas "Lev" alineado, siempre con el encoder Qwen3-8B congelado y selección de mejor época por recall macro. La evaluación del v2 se hizo sobre semillas 0-15 con tope de 600 decisiones y `DECISION_EVERY=3`, y la regla de selección entre los tres candidatos fue: mayor media, desempate por mediana y preferencia por menos ceros si la diferencia de medias era de ±0,5. El autor advierte que las rondas DAgger no son monótonas y que las medias de 16 semillas arrastran ruido real (el mismo fichero midió 6,25 de media y 20 de máximo en las semillas 500-519 durante su ventana de entrenamiento).
+Un aspecto central del diseño es que la plantilla de texto de estado forma parte del modelo. Cada checkpoint se entrenó con una única plantilla, y existen plantillas con los mismos nombres de campo e interpretación invertida (`flappy_screen_y_v1` frente a `flappy_height_above_floor_v2`). Alimentar una con el formato de la otra da puntuación cero en todas las semillas. Por eso `LevModel` rechaza cargar checkpoints sin plantilla declarada y `decide()` lanza `TemplateMismatchError` si detecta una plantilla distinta. La calibración se gestiona mediante capas ajustadas por K, con temperatura (por ejemplo T=0,8), sesgo de registro y ensemble de vistas (`n_views`), y negociación de K en despliegue con fallback explícito.
 
 ## Capacidades
 
-- Decisión sobre conjuntos cerrados de acciones para juegos 2D: Flappy Bird (versiones v1 y v2 del cabezal) y Tetris (experimental).
-- Puntuación de candidatos por similitud coseno escalada mediante `exp(logit_scale) * cos(state_head(s), action_head(a))`.
-- Inferencia en el orden de milisegundos por decisión, según la comparación del autor frente a un VLM pequeño que tardaba en torno a 27 s por decisión.
-- Acepta dos modalidades de entrada según el artefacto: estados en prosa con embeddings de Qwen3-8B (4096-d) o características de fotograma de CLIP ViT a través del adaptador de visión.
-- Precisión de ranking offline de 0,894 (subconjunto de 800) y 0,939 (subconjunto de 2.800) en la tarea de Flappy Bird con características reales de Qwen3-8B/CLIP.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, capacidades multilingües, visión general, audio ni modo de razonamiento extendido.
-- No se documenta generación de texto: los artefactos son cabezales de decisión, no un modelo generativo.
+- Decisión de conjunto cerrado en un solo forward pass, con salida `{choice, confidence, probabilities}`.
+- Imposibilidad estructural de respuestas fuera de vocabulario o de fallos de parseo.
+- Procesamiento por lotes mediante `decide_batch([...])` para mayor throughput.
+- Condicionamiento por texto de opciones y criterios (textproto): conjunto de opciones como entrada, cualquier K ≤ 255.
+- Calibración por capas ajustadas a K, con temperatura, sesgo de registro y ensemble de vistas.
+- Negociación de K en despliegue sin errores, con `calibration.fallback` devuelto en la respuesta.
+- Detección de opciones ajenas al registro (`registry.unregistered`) y abstención (`registry.abstain`).
+- Servidor HTTP con formato de cable propio (`/v1/systemone`), con métricas de uso y latencia.
+- No soporta generación de texto, tool calling, agentes ni multimodalidad; su alcance es la clasificación de acciones.
 
 ## Casos de uso
 
-- Control de agentes en entornos de juego 2D con presupuesto de latencia estricto: el cabezal v2 responde en milisegundos con salidas de conjunto cerrado, frente a las decenas de segundos por decisión de un VLM en las mediciones del autor.
-- Investigación en aprendizaje por imitación y DAgger: el repositorio publica la receta de entrenamiento, la tabla de evaluación por semilla y las notas (`dagger_lev_flappy_head_v2_NOTES.md`), útiles para reproducir rondas on-policy y estudiar el covariate shift.
-- Estudio del desajuste entre métricas offline y control online: el contraste entre 0,939 de precisión de ranking y 0,125 de puntuación real es un caso de referencia para diseñar evaluaciones de agentes.
-- Base para pipelines de decisión "system one" sobre encoders congelados: la fórmula de puntuación y el formato CLM permiten sustituir el conjunto cerrado de acciones por otro dominio con estados y acciones discretas.
-- Prototipado de adaptadores multimodales: `vision_adapter_clm8b.pt` muestra cómo mapear características de CLIP al espacio de 4096 dimensiones de un encoder de lenguaje congelado, patrón reutilizable en control desde píxeles.
-- Referencia negativa para control de calidad en releases: los avisos del autor sobre `tetris_head.pt` (val_top1 ~1,6%, probabilidades de acción uniformes, puntuación en vivo 0) sirven como ejemplo de artefacto marcado como no validado dentro de un mismo repositorio.
+- Control de agentes en entornos con acciones discretas: para un juego o simulador con acciones como flap/wait, el modelo decide la acción en un forward pass con latencia de decenas de milisegundos, adecuado para bucles de control en tiempo real.
+- Política de decisión en robótica de conjunto cerrado: cuando las acciones posibles están enumeradas (avanzar, girar, parar), la cabeza calibrada devuelve probabilidades utilizables directamente por un planificador.
+- Enrutamiento de peticiones: dado un texto de estado y un conjunto fijo de rutas o intenciones, el modelo elige la ruta con confianza calibrada y marca abstención cuando la opción no está registrada.
+- Clasificación de intenciones en atención al cliente: con un registro de intenciones definido, la variante textproto permite añadir o cambiar opciones sin reentrenar la cabeza, codificándolas como texto.
+- Triaje y moderación con abstención: la señal `registry.abstain` permite derivar casos ambiguos a revisión humana en lugar de forzar una decisión.
+- Evaluación y calibración de políticas: el ensemble de vistas y las capas por K permiten reproducir resultados de benchmark de forma determinista (`views: 1`) o desplegar en modo producción (`n_views`).
+- Servicio ligero en CPU: las cabezas y el trunk son pequeños y el embedder de opciones se sirve desde caché npz, lo que permite desplegar el servidor en un nodo CPU (el autor cita un R740 con p50 en caliente de ~50 ms).
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en servidor AMD MI50 (gfx906). No se dispone de MMLU, HumanEval ni GSM8K, ya que no es un modelo de lenguaje generativo.
-
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Precisión de ranking del adaptador de visión | 0,894 (subconjunto 800) y 0,939 (subconjunto 2.800) | Flappy Bird, características reales de Qwen3-8B/CLIP |
-| Adaptador sin entrenar (aleatorio) | 0,600 | Referencia |
-| Línea base en prosa | 0,500 | Referencia |
-| v2 `dagger_lev_flappy_head_v2.pt`, juego en vivo | 11,125 media / 8,5 mediana / 38 max / 0 min (1 de 16 semillas con cero) | Semillas 0-15, `DECISION_EVERY=3` |
-| v1 `text_state_flappy_head.pt`, mismo entorno | 5,44 media / 18 max | Semillas 0-15, físicas Lev alineadas |
-| v1 `text_state_flappy_head.pt`, entorno antiguo | 2,5 media / 5 max | Gymnasium con decisiones por fotograma |
-| Techo del experto con lookahead (profesor) | 43,1 media | Limitado por el tope de datos de 60 s, no por habilidad |
-| Adaptador de visión, juego en vivo | 0,125 | El ranking offline no se transfirió al control |
-| `tetris_head.pt`, juego en vivo | 0 | Experimental / no validado (val_top1 ~1,6%) |
-| VLM pequeño de control, mismas imágenes | 0% conforme al esquema, ~27 s por decisión | `llm_baseline` |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona "benchmark winners" y celdas de benchmark "k-aug K-flex", pero no incluye cifras comparativas de MMLU, HumanEval, GSM8K ni métricas equivalentes.
 
 ## Requisitos de hardware
 
-- Los cabezales son pequeños: 39 MB (`vision_adapter_clm8b.pt`), 63 MB (`tetris_head.pt`) y 151 MB cada uno de los cabezales en prosa (`dagger_prose_final_head.pt`, `dagger_lev_flappy_head_v2.pt`). El coste relevante está en el encoder congelado.
-- El encoder de texto es Qwen3-8B: requiere en torno a 16 GB de VRAM en FP16 para pesos, más memoria para activaciones y contexto. Cabe en GPU de consumo con 24 GB (por ejemplo RTX 3090 o RTX 4090) en FP16 o cuantizado; no se documentan cuantizaciones específicas para estos artefactos.
-- El encoder de visión es CLIP ViT, mucho más ligero que Qwen3-8B y ejecutable en GPU de consumo ampliamente disponibles.
-- Las mediciones del autor se realizaron en un servidor con AMD MI50 (gfx906).
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La carga indicada es con PyTorch, usando `contracts.save_checkpoint` / `load_checkpoint` del repositorio de hackathon referenciado.
-- Latencia: los cabezales del sistema "system one" responden en milisegundos por decisión, frente a los ~27 s por decisión del VLM pequeño de control en la misma tarea. No se publican cifras de throughput.
+- VRAM estimada: no disponible con precisión; las cabezas y el trunk son pequeños y el autor indica que pueden servirse sin lane de GPU. El codificador HF congelado y el embedder de opciones de 16 GB son los componentes pesados.
+- GPU recomendadas: no especificadas; el autor documenta trabajo en GPU AMD MI50 (gfx906) con ROCm 6.2.4 y fp16.
+- GPU de consumo: no confirmado; el serve de textproto se ejecuta en CPU con caché estricta.
+- Despliegue: paquete Python instalable con `pip install -e ".[serve]"`, servidor uvicorn sobre `lev.serve:app`, endpoint `/v1/systemone`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~48 ms por petición en el ejemplo verificado (R740, CPU, caché estricta), con p50 en caliente de ~50 ms; la primera llamada paga la construcción única del scorer.
+- Notas de entorno: en gfx906 exportar `ROCBLAS_TENSILE_LIBPATH=/opt/rocm-6.2.4/lib/rocblas/library` y usar fp16.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables publicados en la información proporcionada. La comparación más cercana es interna al propio repositorio, entre los artefactos del autor:
+| Modelo | Tipo | Parametros | Contexto | Salida | Licencia |
+|---|---|---|---|---|---|
+| Lev (thomasliao) | Codificador congelado + cabezas de clasificación | no disponible | no disponible | Elección cerrada calibrada | apache-2.0 |
+| LLM generativo pequeño (p. ej. familia de 1-3B) | Transformer decoder | miles de millones | miles de tokens | Texto libre | variable |
+| Clasificador BERT fine-tuneado | Encoder + cabeza lineal | cientos de millones | cientos de tokens | Etiqueta única | variable |
 
-| Artefacto | Tipo | Entorno / evaluacion | Resultado en vivo | Estado |
-|---|---|---|---|---|
-| `dagger_lev_flappy_head_v2.pt` | Cabezal CLM (estado+acción), Qwen3-8B congelado | Físicas Lev alineadas, semillas 0-15 | 11,125 media / 38 max | Mejor cabezal entrenado, publicado |
-| `text_state_flappy_head.pt` (v1) | Cabezal CLM en prosa | Físicas Lev alineadas, semillas 0-15 | 5,44 media / 18 max | Línea base enviada |
-| `vision_adapter_clm8b.pt` | Adaptador de visión CLIP → CLM-8B | Flappy Bird en vivo | 0,125 | Validado offline (0,939), no transfiere a control |
-| `tetris_head.pt` | Cabezal CLM desde cero | Tetris en vivo | 0 | Experimental / no validado |
-| Experto con lookahead | Profesor no publicado | Físicas Lev alineadas | 43,1 media | Techo limitado por el tope de datos de 60 s |
+La comparación con alternativas concretas no está disponible en la información proporcionada. Frente a un LLM generativo, Lev elimina el parseo y garantiza opciones válidas, pero no genera texto ni razona de forma abierta; frente a un clasificador BERT fine-tuneado, añade calibración por K, registro de opciones y abstención, a costa de una interfaz de plantilla de estado estricta.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: son cabezales de decisión para conjuntos cerrados de acciones en juegos 2D. No genera texto ni mantiene conversaciones.
-- `tetris_head.pt` está marcado por el autor como experimental y no validado: entrenado sobre una ejecución de encoder parcialmente rota, val_top1 ~1,6%, probabilidades de acción uniformes (no aprendió nada) y puntuación en vivo 0. No deben usarse sus cifras.
-- La precisión de ranking offline no implica control online: 0,939 de ranking se tradujo en 0,125 de puntuación en vivo por covariate shift. El autor pide explícitamente no leer las métricas offline como una afirmación de rendimiento en juego.
-- Las rondas DAgger no son monótonas y las medias de 16 semillas contienen ruido real; la curva de puntuación en vivo de `dagger_prose_final_head.pt` no despegó de 0 en la ventana medida.
-- Riesgo de incompatibilidad de formato: los cabezales antiguos de estado en texto usan una convención de coordenadas distinta a la del motor alineado (screen-y frente a altura sobre el suelo); si no se alimenta a cada cabezal con la plantilla de su momento de entrenamiento, puntúa 0.
-- El v2 sigue muy por debajo del techo del experto con lookahead (11,125 frente a 43,1 de media).
-- Licencia apache-2.0, que en principio permite uso comercial, pero el repositorio no incluye el encoder (Qwen3-8B, CLIP) ni el repositorio de hackathon con `contracts.save_checkpoint` / `load_checkpoint`, por lo que la reproducibilidad depende de terceros.
-- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa independiente.
-- La búsqueda web asociada no devolvió resultados técnicos relevantes sobre este modelo; las únicas fuentes fiables son la model card y los ficheros del propio repositorio.
+- La plantilla de texto de estado es parte del modelo: usar una plantilla distinta a la declarada invalida la política (puntuación cero en todas las semillas); hay que convertir el estado, nunca reescribir la cabeza.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling, agentes multi-paso ni multimodalidad.
+- El conjunto de opciones debe ser cerrado y conocido; las opciones ajenas al registro se marcan como no registradas y pueden provocar abstención.
+- La calibración depende de la capa ajustada para cada K; pedir un K no ajustado devuelve fallback con advertencia, lo que puede degradar la fiabilidad de las probabilidades.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí riesgo de decisión errónea si el estado se codifica mal o si la distribución de estados en producción difiere del entrenamiento.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; el rendimiento fuera del idioma del codificador no está documentado.
+- Licencia apache-2.0 permite uso comercial, pero el codificador HF subyacente puede tener su propia licencia no declarada en la información disponible.
+- El proyecto tiene 0 descargas y 1 like, con documentación centrada en tareas de juego; madurez y soporte limitados para producción general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thomasliao/Lev
-- Ficheros de métricas citados en la model card: `vision_adapter_report.json`, `tetris_report.json`
-- Notas de entrenamiento y evaluación del v2: `dagger_lev_flappy_head_v2_NOTES.md` (dentro del repositorio)
-- Repositorio de hackathon con `contracts.save_checkpoint` / `load_checkpoint`: referenciado por el autor, sin URL disponible
-- No se han encontrado papers, blogs, repositorios ni demos adicionales relevantes en la búsqueda web realizada.
+- Repositorio clonable: `git clone https://huggingface.co/thomasliao/Lev`
+- Documentación interna citada: `LESSONS.md` (2026-10-11, "state-text INTERFACE")
+- Configuración de serve citada: `configs/serve_textproto.json`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

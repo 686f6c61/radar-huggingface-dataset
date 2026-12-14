@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "nankai-bioinformatics/nankai-generank-classifier-v1",
+  "slug": "nankai-bioinformatics-nankai-generank-classifier-v1",
+  "author": "nankai-bioinformatics",
+  "url": "https://huggingface.co/nankai-bioinformatics/nankai-generank-classifier-v1",
+  "created_at": "2026-12-12T16:44:47.000Z",
+  "updated_at": "2026-12-12T16:44:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "geneformer",
+    "single-cell",
+    "cell-type-classification",
+    "dataset:nankai-bioinformatics/nankai-generank-classifier-v1-train",
+    "base_model:ctheodoris/Geneformer",
+    "base_model:finetune:ctheodoris/Geneformer",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 10266896,
+  "parameters_human": "10.3M",
+  "storage_bytes": 41079751,
+  "storage_human": "41 MB",
+  "context_length": null,
+  "base_model": "ctheodoris/Geneformer",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home | Nankai Electric Railway",
+      "url": "https://www.nankai.co.jp/en_railway",
+      "snippet": "Nankai Electric Railway Co., Ltd. is a railway company that connects Osaka and Wakayama, Koyasan."
+    },
+    {
+      "title": "Nankai University",
+      "url": "https://en.nankai.edu.cn/",
+      "snippet": "Over 3000 international students pursue their academic excellence at Nankai Campus. We welcome students, faculty and staff from …Read more"
+    },
+    {
+      "title": "Nankai Electric Railway - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nankai_Electric_Railway",
+      "snippet": "It is the oldest fully privatized railway company in Japan. [1] The Nankai network branches out in a generally southern direction from …Read more"
+    },
+    {
+      "title": "| Nankai Electric Railway",
+      "url": "https://www.nankai.co.jp/en_railway/node",
+      "snippet": "Nankai Line Airport Line Takashinohama Line Tanagawa Line Kada Line Wakayamako Line Koya Line Semboku Line Koyasan …Read more"
+    },
+    {
+      "title": "Nankai Electric Railway — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Nankai_Electric_Railway",
+      "snippet": "La Nankai Electric Railway Co., Ltd. (南海電気鉄道株式会社, Nankai Denki Tetsudō Kabushiki-gaisha?), communément appelée …Read more"
+    }
+  ]
+}

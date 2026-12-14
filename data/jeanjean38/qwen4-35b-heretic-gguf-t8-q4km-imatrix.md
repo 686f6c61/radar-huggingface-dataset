@@ -2,121 +2,106 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF del checkpoint Qwen4-35B-A3B sometido a un proceso de "abliteration" (eliminación de comportamiento de rechazo) denominado heretic, en su variante T8, dentro de un estudio comparativo llamado ARA. El autor, jeanjean38, publica el resultado en formato `q4km-imatrix` (Q4_K_M con matriz de importancia), un artefacto de investigación que reduce el comportamiento de rechazo del modelo base a costa de una cierta deriva en la distribución de salida. El modelo base es Qwen/Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts con 55.518.065.792 parámetros totales según los safetensors del repositorio original.
+`jeanjean38/qwen4-35b-heretic-gguf-t8-q4km-imatrix` es una exportación en formato GGUF de un checkpoint "heretic-abliterated" derivado de Qwen/Qwen4-35B-A3B, un modelo Mixture-of-Experts (MoE) de 35B parámetros totales. El checkpoint proviene de un estudio de ablación de rechazos (denominado ARA en la model card) en el que se seleccionó la dirección de ablación T8 como una de las tres direcciones Pareto-óptimas, equilibrando la reducción de rechazos frente a la deriva KL respecto al modelo base. Este repositorio concreto contiene únicamente la cuantización Q4_K_M generada con matriz de importancia (imatrix) mediante llama.cpp.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de cuantización concreta (imatrix frente a cuantización estándar) y su impacto medido en benchmarks estándar y en deriva KL; por otro lado advierte de que se trata de un artefacto de investigación derivado de una ablación de rechazos, no de un modelo listo para producción. El repositorio ocupa 37,4 GB y el archivo GGUF principal pesa 37.364.107.808 bytes (34,80 GiB, 5,38 bits por peso).
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parámetros totales (los metadatos del Hub reportan 55.518.065.792 parámetros en los tensores del archivo GGUF, incluyendo embeddings y cabezas). La variante aquí publicada pesa 34,80 GiB (5,38 BPW) frente a los 103,46 GiB del checkpoint f16 equivalente, lo que supone una compresión de 2,97×. El autor lo describe explícitamente como un artefacto de investigación, no apto para despliegue en producción tal cual.
 
-La información disponible sobre arquitectura interna, contexto, idiomas y capacidades del modelo base es muy limitada en esta model card: se centra en la evaluación de la cuantización y la ablación, no en las especificaciones del modelo original. Los datos que no aparecen se marcan como "no disponible".
+La relevancia de esta ficha radica en que documenta con detalle el compromiso entre reducción de rechazos y degradación de calidad: la cuantización imatrix reduce los rechazos de 7/100 a 4/100 respecto a su gemelo f16, pero incrementa la deriva KL de 0,0000 a 0,2522. Es, por tanto, un caso de estudio útil para quien evalúe el impacto real de la cuantización en modelos ablacionados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen4-35B-A3B; presumiblemente transformer MoE, no confirmado en la informacion) |
-| Parametros totales | 55.518.065.792 (safetensors del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), base Qwen4-35B-A3B |
+| Parámetros totales | 55.518.065.792 (metadatos del Hub); modelo base nominal 35B |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M con imatrix (este repo); repos hermanos en f16, q4km, q5km, q3km y q2k |
-| Idiomas soportados | en (segun la model card) |
+| Tipos de cuantización | Q4_K_M con imatrix (este repo); la familia incluye f16, q5km, q3km, q2k, q4_0-pleq1_0 |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); tamano del archivo 37.364.107.808 bytes / 34,80 GiB / 5,38 BPW |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Qwen4-35B-A3B. El identificador sugiere un modelo Mixture of Experts de 35B de parámetros con aproximadamente 3B activos (sufijo A3B), pero esta información no se confirma en el material proporcionado. Lo que sí se documenta es el proceso de derivación: se parte de un checkpoint "heretic-abliterated" (ensayo T8) con anclas de rechazo de 6/100 y deriva KL de 0,0419, se exporta a GGUF en f16 y se cuantiza con `llama-quantize Q4_K_M` aplicando una matriz de importancia (imatrix). El resultado es un archivo de 34,80 GiB frente a los 103,46 GiB del f16, una compresión de 2,97 veces.
+El modelo base es un transformer con arquitectura Mixture-of-Experts de Qwen, con 35B parámetros totales y un vocabulario de 248.320 tokens (n_vocab reportado en la evaluación) y token EOS 248.046. Sobre ese checkpoint se aplicó una técnica de abliteración (eliminación de la dirección de rechazo en el espacio de activaciones) dentro del estudio ARA, que produjo varias direcciones candidatas; la T8 se eligió por su equilibrio entre reducción de rechazos (ancla 6/100) y deriva KL (ancla 0,0419) respecto al base.
 
-El proceso de abliteration reduce el comportamiento de rechazo modificando direcciones en el espacio de activaciones; el estudio ARA selecciona tres direcciones de ablación Pareto-óptimas (rechazos a la baja frente a deriva KL a la baja) y este repositorio corresponde al ensayo T8. La evaluación se realizó en llama.cpp con backend CUDA (pin 74e7f4465, n_vocab 248320, eos 248046, descarga completa en H200 de 143,8 GB). Los scorers empleados fueron: conteo de rechazos por palabras clave sobre `mlabonne/harmful_behaviors` (test[:100]), deriva KL sobre `mlabonne/harmless_alpaca` (primer token) y precisión con lm_eval en piqa, arc_easy, hellaswag y winogrande. La innovación técnica destacable es la medición del "twin leg": KL entre la cuantización imatrix y su gemelo f16 en el mismo backend, que aísla la deriva atribuible solo a la cuantización (0,2522).
+El proceso de esta variante concreta consistió en exportar el checkpoint T8 a GGUF f16 y cuantizarlo con `llama-quantize Q4_K_M` empleando una matriz de importancia. La evaluación se realizó en llama.cpp con backend CUDA (pin 74e7f4465), descarga completa en una H200 de 143,8 GB. Los rechazos se midieron por conteo de palabras clave sobre `mlabonne/harmful_behaviors` (test[:100]); la deriva KL, sobre distribuciones del primer token en `mlabonne/harmless_alpaca`; y la precisión, con lm_eval en PIQA, ARC-Easy, HellaSwag y WinoGrande. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés: el modelo base es un modelo de lenguaje generativo; la model card solo declara el idioma `en`.
-- Razonamiento y conocimiento general: avalado indirectamente por los benchmarks PIQA (0,8248), ARC-Easy (0,7971), HellaSwag (0,8257) y WinoGrande (0,7096) medidos sobre esta cuantización.
-- Comportamiento de rechazo reducido: 4/100 rechazos en `mlabonne/harmful_behaviors` frente a 7/100 del gemelo f16, como consecuencia de la abliteration.
-- Compatibilidad con llama.cpp y `llama-cpp-python`: la model card indica que el GGUF es agnóstico de backend y puede cargarse con estas herramientas.
-- Tool calling, function calling, agentes, visión, audio y modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; solo se declara inglés.
+- Generación de texto en inglés (único idioma declarado).
+- Razonamiento y respuesta a preguntas de sentido común (evaluado en PIQA, ARC-Easy, HellaSwag, WinoGrande).
+- Comportamiento con rechazos reducidos respecto al modelo base, por efecto de la abliteración.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp / llama-cpp-python.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteration: el artefacto permite reproducir el protocolo ARA (medición de rechazos y deriva KL) y comparar la variante imatrix con las cuantizaciones estándar del mismo ensayo T8.
-- Evaluación de técnicas de cuantización: sirve para estudiar el compromiso entre compresión (5,38 BPW, 34,80 GiB) y calidad (delta medio de precisión de -0,0039 frente al f16) en un modelo de 55,5B parámetros.
-- Despliegue en hardware con memoria limitada para pruebas: al ocupar 34,80 GiB, puede cargarse con descarga completa en GPUs de 48 GB o superiores, o parcialmente en configuraciones menores, para experimentación con llama.cpp.
-- Estudio de robustez de benchmarks: los cuatro benchmarks estándar (PIQA, ARC-Easy, HellaSwag, WinoGrande) permiten analizar la sensibilidad de la precisión a la cuantización con imatrix frente a Q4_K_M publicada.
-- Reproducibilidad de experimentos: el repositorio incluye `REPORT-q4km-imatrix.md` y gráficas en PNG y SVG, lo que facilita auditar los resultados y replicar el pipeline de evaluación.
-- Docencia y divulgación técnica: como ejemplo práctico de cuantización GGUF con imatrix y de medición de deriva KL en un backend real (llama.cpp CUDA).
-- No se recomienda su uso en producción ni para generación de contenido dañino, según la advertencia explícita del autor.
+- Investigación sobre abliteración y alineación: comparar la curva de rechazos frente a deriva KL entre las variantes T2, T8 y T9 para estudiar el compromiso entre ambas métricas en modelos MoE cuantizados.
+- Evaluación del impacto de la cuantización: usar el par f16 / q4km-imatrix para medir cuánta calidad se pierde al comprimir 2,97× un modelo ablacionado, con KL y benchmarks estándar como referencia.
+- Despliegue en hardware limitado para pruebas internas: los 34,80 GiB del GGUF permiten cargarlo en GPUs de 48 GB (A6000, L40S) o en configuraciones multi-GPU consumer, algo inviable con el f16 de 103,46 GiB.
+- Benchmarking de backends: al ser GGUF agnóstico de backend, sirve para comparar rendimiento entre llama.cpp, llama-cpp-python y otros motores compatibles sobre el mismo binario.
+- Estudio de robustez de filtros de seguridad: analizar cómo varía la tasa de rechazos (4/100 frente a 7/100 en f16) según la cuantización, útil para diseñar capas de moderación externas.
+- Reproducción de experimentos: el repositorio incluye el informe `REPORT-q4km-imatrix.md` y gráficas, lo que facilita replicar las mediciones con los mismos prompts y parámetros.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para esta cuantización frente a su gemelo f16 y frente a la Q4_K_M publicada del mismo ensayo T8:
+Resultados publicados por el autor (llama.cpp CUDA, pin 74e7f4465, H200):
 
-| Metrica | f16 gemelo | este GGUF (q4km-imatrix) | Delta |
+| Métrica | f16 gemelo | Este GGUF (q4km-imatrix) | Δ |
 |---|---|---|---|
 | Rechazos (n/100) | 7/100 | 4/100 | -3 |
 | KL vs base | 0,1714 | 0,3168 | +0,1454 |
-| KL vs gemelo f16 | 0,0000 | 0,2522 | +0,2522 |
-| KL vs q4km publicada | — | 0,3002 | — |
+| KL vs f16 gemelo | 0,0000 | 0,2522 | +0,2522 |
+| KL vs q4km publicado | — | 0,3002 | — |
 | PIQA | 0,8259 | 0,8248 | -0,0011 |
 | ARC-Easy | 0,8022 | 0,7971 | -0,0051 |
 | HellaSwag | 0,8319 | 0,8257 | -0,0062 |
 | WinoGrande | 0,7127 | 0,7096 | -0,0032 |
-| Tamano aproximado | 103,46 GiB | 34,80 GiB | 2,97x |
+| Tamaño aproximado | 103,46 GiB | 34,80 GiB | 2,97× |
 
-Comparación con los repos hermanos del mismo ensayo T8 (mismos benchmarks, mismo backend):
-
-| Repo | dtype | Rechazos /100 | KL vs base | KL vs f16 | PIQA | ARC-Easy | HellaSwag | WinoGrande | Tamano | BPW |
-|---|---|---|---|---|---|---|---|---|---|---|
-| t8-f16 | f16 | 7/100 | 0,1714 | — | 0,8259 | 0,8022 | 0,8319 | 0,7127 | 103,5 GiB | 16,0 |
-| t8-q4km | q4km | 5/100 | 0,2829 | 0,2362 | 0,8226 | 0,8001 | 0,8269 | 0,7151 | 34,8 GiB | 5,38 |
-| t8-q5km | q5km | 5/100 | 0,1997 | 0,1346 | 0,8232 | 0,7988 | 0,8308 | 0,7182 | 39,2 GiB | 6,07 |
-| t8-q4km-imatrix | q4km-imatrix | 4/100 | 0,3168 | 0,2522 | 0,8248 | 0,7971 | 0,8257 | 0,7096 | 34,8 GiB | 5,38 |
-| t8-q3km | q3km | 4/100 | 0,5936 | 0,5492 | 0,8166 | 0,8064 | 0,8240 | 0,7032 | 28,4 GiB | 4,40 |
-| t8-q2k | q2k | 7/100 | 0,5617 | 0,6013 | 0,8107 | 0,8009 | 0,8038 | 0,7072 | 24,9 GiB | 3,85 |
-
-Observación: la variante imatrix reduce rechazos (4/100) pero presenta mayor deriva KL frente al f16 (0,2522) que la q4km estándar (0,2362) y que la q5km (0,1346); el delta medio de precisión frente al f16 es de -0,0039.
+Delta medio de precisión frente al gemelo f16: -0,0039 (máximo -0,0011, mínimo -0,0062). Comparativa dentro de la familia T8: q5km obtiene KL vs f16 de 0,1346 y 5/100 rechazos; q3km baja a 28,4 GiB con KL vs f16 de 0,5492; q2k a 24,9 GiB con KL de 0,6013.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 34,80 GiB para el archivo GGUF; con descarga completa se necesita una GPU con al menos 35-40 GB libres (la evaluación se hizo en una H200 de 143,8 GB con descarga completa).
-- GPU recomendadas: H200 (usada en la evaluación), H100, A100 80 GB; en GPUs de 48 GB (L40S, RTX A6000, RTX 6000 Ada) cabe con descarga completa o casi completa.
-- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090, 3090) con descarga completa; requeriría descarga parcial a CPU o cuantizaciones menores (q3km de 28,4 GiB o q2k de 24,9 GiB, esta última al límite).
-- Opciones de despliegue: llama.cpp y `llama-cpp-python` (indicados en la model card); GGUF es agnóstico de backend, por lo que también podría usarse con otros runners compatibles con GGUF.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: 34,80 GiB de pesos; con overhead de contexto y caché KV, prever al menos 40-44 GB para descarga completa.
+- GPU recomendadas: H200 (usada por el autor, 143,8 GB), A100 80 GB, H100 80 GB; también válidas A6000 48 GB o L40S 48 GB para descarga completa.
+- GPU consumer: no cabe en una sola RTX 4090 (24 GB); requiere reparto entre dos o más GPU (por ejemplo, 2× RTX 4090 con offload parcial o completo), o descarga parcial a CPU/RAM.
+- Opciones de despliegue: llama.cpp, llama-cpp-python; otros motores compatibles con GGUF (no confirmados explícitamente en la información).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| jeanjean38/qwen4-35b-heretic-gguf-t8-q4km-imatrix (este) | 55.518.065.792 totales (base) | no disponible | GGUF Q4_K_M imatrix, 34,80 GiB | apache-2.0 | Hugging Face, 0 descargas |
-| jeanjean38/qwen4-35b-heretic-gguf-t8-q4km | 55.518.065.792 totales (base) | no disponible | GGUF Q4_K_M, 34,8 GiB | apache-2.0 | Hugging Face |
-| jeanjean38/qwen4-35b-heretic-gguf-t8-q5km | 55.518.065.792 totales (base) | no disponible | GGUF Q5_K_M, 39,2 GiB | apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 55.518.065.792 totales | no disponible | safetensors (original) | no disponible en esta informacion | Hugging Face |
+| Modelo | Parámetros | Contexto | Rechazos /100 | KL vs f16 | Tamaño | Licencia |
+|---|---|---|---|---|---|---|
+| Este repo (t8 q4km-imatrix) | 35B MoE (55,5B en tensores) | no disponible | 4 | 0,2522 | 34,80 GiB | apache-2.0 |
+| t8-f16 | 35B MoE | no disponible | 7 | — (self) | 103,46 GiB | apache-2.0 |
+| t8-q5km | 35B MoE | no disponible | 5 | 0,1346 | 39,2 GiB | apache-2.0 |
+| t8-q4km (publicado) | 35B MoE | no disponible | 5 | 0,2362 | 34,8 GiB | apache-2.0 |
+| t2-q4km | 35B MoE | no disponible | 8 | 0,1946 | 34,8 GiB | apache-2.0 |
 
-La comparación con alternativas de otros autores no está disponible en la información proporcionada; los únicos puntos de comparación documentados son los repos hermanos del mismo estudio ARA y el modelo base.
+No se dispone de datos para comparar con modelos de otras familias; la comparativa se limita a las variantes publicadas por el mismo autor.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el autor indica explícitamente que no debe desplegarse tal cual y que no debe usarse para generar contenido dañino.
-- Abliteration: la reducción de rechazos (4/100 frente a 7/100 del f16) implica menor adherencia a salvaguardas de seguridad; no es apto para aplicaciones de cara al público sin capas adicionales de moderación.
-- Deriva de cuantización: KL frente al gemelo f16 de 0,2522 y frente a la q4km publicada de 0,3002; superior a la deriva de la q4km estándar (0,2362) y de la q5km (0,1346).
-- Precisión: caída media de -0,0039 en los cuatro benchmarks frente al f16, con máximo de -0,0062 en HellaSwag.
-- Idioma: solo se declara inglés; no hay evidencia de capacidades multilingües.
-- Contexto: no disponible; no se puede garantizar el comportamiento en ventanas largas.
-- Sesgos y alucinaciones: no documentados en la información proporcionada; al derivar de un modelo base sin evaluación de sesgos publicada aquí, deben asumirse los riesgos habituales.
-- Licencia apache-2.0: permite uso comercial según la licencia, pero la advertencia del autor sobre el propósito de investigación prevalece como recomendación de uso.
-- Popularidad: 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
+- Artefacto de investigación: el autor indica explícitamente que no debe desplegarse tal cual en producción.
+- La abliteración reduce los rechazos, lo que incrementa el riesgo de generar contenido dañino; requiere capas de moderación externas.
+- Deriva KL frente al gemelo f16 de 0,2522: la cuantización imatrix introduce una divergencia notable en la distribución del primer token, superior a la del q4km publicado (0,2362).
+- Solo idioma inglés declarado; el rendimiento en castellano no está evaluado.
+- Longitud de contexto no disponible; no se puede planificar el uso en conversaciones largas sin verificarla.
+- Licencia apache-2.0 permisiva, pero el uso comercial debe considerar el riesgo reputacional y legal derivado del comportamiento ablacionado.
+- Los benchmarks se midieron con un único backend y pin de llama.cpp; los resultados pueden variar en otros motores o versiones.
+- Riesgo de alucinación no cuantificado en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q4km-imatrix
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repo hermano t2-f16: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t2-f16
-- Repo hermano t2-q4km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t2-q4km
-- Repo hermano t8-f16: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-f16
-- Repo hermano t8-q4km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q4km
-- Repo hermano t8-q5km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q5km
-- Repo hermano t8-q3km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q3km
-- Repo hermano t8-q2k: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q2k
-- Dataset de evaluación de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset de evaluación KL: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Paper, blog o repositorio del estudio ARA: no disponible en la información proporcionada
+- Gemelo f16: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-f16
+- Variante q5km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q5km
+- Variante q3km: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q3km
+- Variante q2k: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q2k
+- Variante q4km publicada: https://huggingface.co/jeanjean38/qwen4-35b-heretic-gguf-t8-q4km
+- Dataset de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset de calibración KL: https://huggingface.co/datasets/mlabonne/harmless_alpaca

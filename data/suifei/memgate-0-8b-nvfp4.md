@@ -2,95 +2,116 @@
 
 ## Resumen
 
-MemGate-0.8B-NVFP4 es un checkpoint cuantizado en formato NVFP4 nativo de NVIDIA TensorRT ModelOpt, derivado del modelo base suifei/MemGate-0.8B. Este modelo base es un ajuste fino de Qwen3.5-0.8B especializado en una tarea muy concreta: actuar como compuerta de memoria a largo plazo (memory gate) para agentes. Recibe como entrada un listado de memorias existentes identificadas con ids (m_01 a m_10) junto con el último turno de diálogo, y devuelve un JSON estricto con operaciones ADD, UPDATE o DELETE, o bien un objeto vacío para indicar que no hay nada que hacer (NOOP).
+MemGate-0.8B-NVFP4 es un checkpoint cuantizado en formato NVFP4 nativo de NVIDIA TensorRT ModelOpt, derivado de MemGate-0.8B, un modelo especializado en gestión de memoria a largo plazo para agentes conversacionales. El modelo base es un fine-tuning de Qwen3.5-0.8B orientado a una tarea muy concreta: recibir un conjunto de memorias existentes y el último turno de diálogo, y emitir un JSON estricto con operaciones ADD / UPDATE / DELETE (o un NOOP vacío) sobre ese almacén de memoria.
 
-Con 752.393.024 parámetros reales (0,75B) y un repositorio de 1,6 GB, el modelo no busca competir en capacidades generales de razonamiento o generación, sino resolver un subproblema acotado dentro de arquitecturas de agentes: decidir qué información persistir, actualizar o descartar tras cada interacción. El autor reporta sobre 200 muestras de validación un 100% de JSON válido, un 100% de interceptación NOOP (anti-contaminación de memoria) y un 0% de target_id alucinados, lo que lo hace interesante como componente determinista en pipelines de memoria de agentes.
+La relevancia de este checkpoint reside en el formato de cuantización: NVFP4 con escalado de dos niveles (escala global F32 por tensor más escala E4M3 por grupo de 16), valores E2M1 empaquetados dos por byte, y un conjunto de módulos cuantizados limitado a las proyecciones de atención y MLP. El resto de componentes (embeddings atados, capas Gated DeltaNet, conv1d y normas) se mantienen en F16, siguiendo la receta oficial de ModelOpt.
 
-La variante NVFP4 aplica cuantización de 4 bits con escalado de dos niveles (escala global F32 por tensor y escala E4M3 por grupo de 16), manteniendo en F16 los embeddings atados, las capas de atención lineal Gated DeltaNet, las convoluciones y las normas. La licencia es Apache 2.0 y el despliegue recomendado es vLLM, con aceleración nativa en GPU Blackwell y ruta de dequantización en Hopper o anteriores.
+El modelo está pensado para desplegarse como "puerta de memoria" dentro de un servidor MCP local, con recuperación híbrida BM25+BGE y deduplicación semántica. Su tamaño reducido y su naturaleza determinista (temperature=0) lo hacen adecuado para ejecución en CPU o en GPU con aceleración nativa NVFP4 en Blackwell, sin depender de APIs externas de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido derivado de Qwen3.5 (atención estándar + atención lineal Gated DeltaNet), según la model card |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits E2M1 empaquetado 2 por byte en U8, con escala global F32 y escala E4M3 por grupo de 16); repositorio hermano con GGUF Q8_0 y Q4_K_M |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer derivado de Qwen3.5-0.8B, con capas de atención lineal Gated DeltaNet y capas de atención estándar; módulos cuantizados en NVFP4 |
+| Parametros totales | 0,8B (según denominación del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | NVFP4 (E2M1 empaquetado 2 por byte, escala global F32 + escala E4M3 por grupo de 16); existe build GGUF en Q8_0 y Q4_K_M en repo hermano |
+| Idiomas soportados | No disponible; el contrato de inferencia y los benchmarks publicados usan chino e inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato NVIDIA TensorRT ModelOpt NVFP4) |
+| Formato de pesos | safetensors (NVFP4 nativo ModelOpt); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MemGate-0.8B es un ajuste fino de Qwen3.5-0.8B, una arquitectura híbrida que combina capas de atención estándar con capas de atención lineal Gated DeltaNet, según se deduce de la nomenclatura de módulos en la model card (`linear_attn.*`, `conv1d`). El checkpoint NVFP4 cuantiza 96 tensores: las proyecciones de atención `q_proj`, `k_proj`, `v_proj` y `o_proj`, y las proyecciones MLP `gate_proj`, `up_proj` y `down_proj`. Se mantienen en F16, siguiendo la receta oficial de ModelOpt, los embeddings atados `embed_tokens`/`lm_head`, todas las capas `linear_attn.*` (Gated DeltaNet), las `conv1d` y las normas.
+El modelo base MemGate-0.8B es un fine-tuning de Qwen3.5-0.8B. La arquitectura combina capas de atención estándar con capas de atención lineal Gated DeltaNet, y mantiene embeddings atados entre `embed_tokens` y `lm_head`. En el checkpoint NVFP4 se cuantizan 96 tensores: las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj` de autoatención y las proyecciones `gate_proj`, `up_proj`, `down_proj` del MLP. Permanecen en F16 los embeddings atados, todas las capas `linear_attn.*` (Gated DeltaNet), las `conv1d` y las normas.
 
-La cuantización emplea dos niveles de escalado: una escala global F32 por tensor (`weight_scale_2`) y una escala E4M3 por grupo de 16 pesos (`weight_scale`), con valores E2M1 empaquetados. El `input_scale` se fija a 1.0 porque las activaciones tras RMSNorm caen dentro del rango E4M3, evitando la necesidad de un conjunto de calibración. El error de ida y vuelta de pesos reportado es de ~6e-4 de media. El autor indica que la build GGUF NVFP4 pasa la misma batería de pruebas ADD/NOOP/UPDATE/DELETE que Q8_0, con la misma matemática de dos niveles. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el ajuste fino del modelo base.
+El proceso de cuantización emplea escalado de dos niveles: una escala global F32 por tensor (`weight_scale_2`) más una escala E4M3 por grupo de 16 pesos (`weight_scale`). El `input_scale` se fija a 1.0 porque las activaciones tras RMSNorm caen holgadamente dentro del rango E4M3, lo que evita la necesidad de un conjunto de calibración. El error de round-trip de pesos reportado es de media ~6e-4, típico de 4 bits. La paridad de comportamiento se verificó comparando el build GGUF NVFP4 con Q8_0 en el barrido completo de operaciones ADD/NOOP/UPDATE/DELETE, con resultados idénticos.
+
+El entrenamiento del modelo base se realizó mediante destilación desde un profesor Qwen4-35B-A3B-FP8: 3.000 ejemplos de entrenamiento y 200 de validación muestreados del mismo pool destilado. No se detalla en la información disponible si hubo RLHF o DPO adicionales sobre el checkpoint final.
 
 ## Capacidades
 
-- Generación de JSON estricto para gestión de memoria de agentes: emite `{"ops":[...]}` con operaciones ADD, UPDATE y DELETE, o `{"ops":[]}` para NOOP.
-- Interceptación NOOP: el autor reporta 100% de acierto en la detección de casos en los que no debe modificarse la memoria (anti-contaminación).
-- Manejo de identificadores de memoria: procesa hasta 10 memorias de entrada con ids m_01 a m_10 y el autor reporta 0% de target_id alucinados en la evaluación.
-- Modo de razonamiento desactivable: las instrucciones de inferencia indican `enable_thinking=false`, lo que sugiere soporte de etiquetas think en el modelo base, aunque no se recomienda su uso para esta tarea.
-- Integración con MCP: el autor publica un servidor MCP local (stdio/HTTP) con recuperación híbrida BM25+BGE, deduplicación semántica y auditoría con rollback.
-- Capacidades generales de lenguaje, código, matemáticas, visión o tool calling: no disponibles ni documentadas para este ajuste fino; el modelo está especializado en la tarea de compuerta de memoria.
+- Generación de JSON estricto para operaciones de memoria: ADD, UPDATE, DELETE y NOOP, con campos `action`, `type`, `content`, `confidence` y `target_id` según corresponda.
+- Interceptación de NOOP (anti-contaminación): el modelo decide no registrar información efímera, charla trivial, traducciones puntuales o errores de una sola vez.
+- Actualización y borrado de memorias existentes mediante `target_id`, evitando duplicados por ADD repetido.
+- Integración como servidor MCP local (stdio/HTTP) con recuperación híbrida BM25+BGE, deduplicación semántica y rollback de auditoría.
+- Ejecución determinista con `temperature=0`, `max_tokens=384` y `enable_thinking=false`.
+- Soporte de decodificación en vLLM con aceleración nativa NVFP4 en GPUs Blackwell y ruta de dequantización en Hopper o anteriores.
+- Capacidades multilingües limitadas: los benchmarks publicados incluyen muestras en inglés y una rebanada exploratoria en chino; no se declaran idiomas oficiales en la model card.
+- No se documentan capacidades de tool calling genérico, agentes multi-paso, visión, audio ni modo de razonamiento extendido más allá del contrato JSON específico.
 
 ## Casos de uso
 
-- Gestión de memoria a largo plazo en agentes conversacionales: tras cada turno, el agente invoca MemGate con las memorias existentes y el último diálogo para decidir si añadir un dato nuevo del usuario, actualizar uno obsoleto o eliminar información caducada. Su formato JSON estricto y el 100% de JSON válido reportado lo hacen adecuado para pipelines automatizados sin post-procesado.
-- Prevención de contaminación de memoria: la interceptación NOOP al 100% evita que el agente escriba memorias redundantes o irrelevantes en cada interacción, reduciendo el crecimiento del almacén y el ruido en la recuperación posterior.
-- Servidor MCP de memoria para asistentes de código: el repositorio memgate-mcp permite conectar el modelo como servidor local (stdio o HTTP) que otros agentes consumen para persistir preferencias, decisiones de arquitectura o contexto de proyecto entre sesiones.
-- Deduplicación semántica de memorias: combinado con la recuperación híbrida BM25+BGE del servidor MCP, el modelo puede decidir UPDATE en lugar de ADD cuando detecta que una memoria existente cubre el mismo hecho, manteniendo el almacén compacto.
-- Auditoría y rollback de cambios de memoria: el servidor MCP incluye auditoría con rollback, de modo que las operaciones emitidas por el modelo pueden revertirse si una actualización resulta incorrecta, un requisito habitual en entornos de producción con agentes autónomos.
-- Despliegue de bajo coste en GPU de consumo: con 0,75B de parámetros en NVFP4 y un repositorio de 1,6 GB, el modelo puede servirse en una única GPU consumer para dar soporte de memoria a un agente mayor, sin competir por VRAM con el modelo principal.
-- Prototipado de arquitecturas de memoria para investigación: al ser un modelo pequeño, determinista (temperature=0) y con licencia Apache 2.0, sirve como banco de pruebas reproducible para estudiar políticas de memoria (ADD/UPDATE/DELETE) antes de escalar a modelos mayores.
+- Gestión de memoria a largo plazo en asistentes conversacionales: el modelo actúa como puerta que decide qué información del último turno merece persistir, actualizarse o eliminarse, manteniendo un almacén limpio y sin duplicados.
+- Servidor MCP local para agentes: se integra mediante `suifei/memgate-mcp` como servicio stdio/HTTP que expone operaciones de consolidación y recuperación de memoria con deduplicación semántica y rollback de auditoría.
+- Filtrado anti-contaminación en pipelines RAG: al interceptar NOOP de forma fiable (100% en la muestra de validación de 200 ejemplos), evita que charla trivial o consultas puntuales contaminen el índice vectorial.
+- Consolidación de memoria en asistentes de soporte técnico: permite distinguir entre un error transitorio reportado por el usuario y un hecho estable sobre su configuración, aplicando UPDATE cuando la información previa queda obsoleta.
+- Despliegue en CPU sin GPU: con Q8_0 en llama.cpp (`-ngl 0 -t 4 -c 8192`) el modelo consolida 29 turnos con latencia media de 1396,5 ms y throughput de 0,72 turnos/s, con un RSS máximo de 1153,3 MiB, lo que permite ejecutarlo en portátiles o servidores sin acelerador.
+- Reducción de coste en pipelines de memoria: al comprimir el contexto que se pasa al lector (de 2.854 a 227 tokens de media en la muestra LongMemEval Oracle), disminuye el coste por consulta en el modelo lector.
+- Prototipado de agentes con memoria persistente en entornos de investigación: la licencia Apache 2.0 y el tamaño de 0,8B permiten iterar sobre el contrato de inferencia sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una evaluación sobre 200 muestras reservadas (held-out):
+| Benchmark | MemGate (NVFP4/GGUF) | RAG append-only | Notas |
+|---|---:|---:|---|
+| JSON válido (200 muestras held-out) | 100% | No aplica | Mismo pool destilado que el entrenamiento |
+| Interceptación NOOP (200 muestras) | 100% | No aplica | Métrica de anti-contaminación |
+| `target_id` alucinado (200 muestras) | 0% | No aplica | — |
+| LongMemEval Oracle EN (30 preguntas) | 13/30 | 23/30 | Lector y juez: Qwen4-35B-A3B-FP8 |
+| Actualizaciones de conocimiento (10 preguntas) | 1/10 | 7/10 | — |
+| Abstención en preguntas sin respuesta (10) | 10/10 | 10/10 | — |
+| LongMemEval-S EN (30 preguntas) | 15/30 | 28/30 | 15 de actualización, 15 de abstención |
+| Rebanada de actualización EN (50 preguntas) | 2/50 | 43/50 | 15 preguntas solapan con LongMemEval-S |
+| Rebanada exploratoria en chino (6 preguntas) | 0/6 | 6/6 | Traducción del slice de actualización |
+| Ventanas de historial con JSON inválido | 7/4003 | No aplica | Escrituras fallidas, todas las preguntas puntuadas |
 
-| Metrica | Resultado |
-|---|---|
-| JSON valido | 100% |
-| Interceptacion NOOP (anti-contaminacion) | 100% |
-| target_id alucinados | 0% |
-| Error de ida y vuelta de pesos (cuantizacion) | ~6e-4 de media |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Medición en CPU (Apple M6, Q8_0, llama.cpp) | Muestra | Resultado |
+|---|---:|---:|
+| Consolidación media | 29 turnos | 1396,5 ms |
+| Throughput secuencial | 29 turnos | 0,72 turnos/s |
+| Recuperación híbrida media | 6 consultas, top 6, 5 filas activas | 3,6 ms |
+| RSS del gate | máximo de 29 muestras | 1153,3 MiB |
+| RSS del proceso Python (BGE, SQLite, intérprete) | una muestra | 148,2 MiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint NVFP4 ocupa aproximadamente 1,6 GB en disco; en GPU, el peso cuantizado a 4 bits ronda los 0,4-0,5 GB, más las capas en F16 (embeddings, atención lineal, normas) y la caché KV, por lo que en la práctica cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: NVIDIA Blackwell para aceleración nativa de NVFP4; en Hopper (H100) o anteriores, vLLM ejecuta la ruta de dequantización, que el autor describe como aún mejor que el ancho de banda de memoria de 16 bits.
-- GPU de consumo: sí cabe en cualquier GPU consumer moderna con al menos 4 GB de VRAM (RTX 3060 en adelante); el modelo base en GGUF Q4_K_M del repositorio hermano permite además ejecución en CPU.
-- Opciones de despliegue: vLLM (`vllm serve suifei/MemGate-0.8B-NVFP4 --port 8091 --alias memory-agent-0.8b`); llama.cpp mediante el repositorio hermano suifei/MemGate-0.8B-GGUF (Q8_0 / Q4_K_M); servidor MCP propio del autor (stdio/HTTP).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Las instrucciones de inferencia fijan `temperature=0` y `max_tokens=384`, lo que acota la longitud de salida y, por tanto, el coste por invocación.
+- VRAM estimada: no disponible de forma explícita; el repo pesa 1,6 GB y el modelo base es de 0,8B, por lo que en NVFP4 el checkpoint ocupa del orden de cientos de MB, aunque el autor no publica la cifra exacta.
+- GPU recomendadas: Blackwell (por ejemplo, B200, RTX 50) para aceleración nativa NVFP4; en Hopper (H100) o anteriores vLLM ejecuta la ruta de dequantización, que el autor describe como mejor que el ancho de banda de memoria de 16 bits.
+- Cabe en GPU de consumo: sí, dado el tamaño de 0,8B y el formato NVFP4; no se especifican modelos concretos de consumer GPU.
+- Opciones de despliegue: vLLM (`vllm serve suifei/MemGate-0.8B-NVFP4 --port 8091 --alias memory-agent-0.8b`), llama.cpp vía el repo hermano GGUF (Q8_0 / Q4_K_M), y servidor MCP local `suifei/memgate-mcp` con stdio/HTTP.
+- Latencia y throughput: en CPU con Q8_0 y llama.cpp, 1396,5 ms de consolidación media por turno y 0,72 turnos/s secuenciales; la recuperación híbrida tarda 3,6 ms. No se publican cifras de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. La comparación se limita a características estructurales:
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MemGate-0.8B-NVFP4 | 0,75B | no disponible | NVFP4 nativo (ModelOpt) | Apache 2.0 | Hugging Face, vLLM, GGUF hermano |
-| MemGate-0.8B (base) | 0,75B | no disponible | FP8 y otras (repo del autor) | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B (modelo de partida) | 0,8B aprox. | no disponible | múltiples | no disponible en esta ficha | Hugging Face |
+| MemGate-0.8B-NVFP4 | 0,8B | No disponible | Puerta de memoria para agentes (JSON ADD/UPDATE/DELETE) | Apache 2.0 | Hugging Face, repo GGUF hermano, MCP |
+| MemGate-0.8B (base) | 0,8B | No disponible | Mismo modelo en FP16/BF16 | Apache 2.0 | Hugging Face |
+| RAG append-only (línea base) | No aplica | No aplica | Recuperación sin consolidación | No aplica | Referencia en benchmarks del autor |
+| Qwen4-35B-A3B-FP8 (profesor/lector) | 35B totales, 3B activos | No disponible | Modelo generalista usado como profesor y lector en los benchmarks | No disponible | Hugging Face |
+
+No se dispone de comparativas con otros modelos de puerta de memoria de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: no está pensado para generación de texto general, razonamiento abierto, código ni matemáticas; su uso fuera de la tarea de compuerta de memoria no está validado.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5, puede heredar sesgos del corpus de entrenamiento del modelo base.
-- Riesgo de alucinación: el autor reporta 0% de target_id alucinados en 200 muestras, pero la muestra es pequeña y no cubre dominios diversos; conviene mantener validación del JSON y de los ids en producción.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados; el ajuste fino se describe en inglés y la calidad en castellano no está verificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5 del que deriva.
-- Dependencia de la ruta NVFP4: la aceleración nativa requiere GPU Blackwell; en otras arquitecturas se ejecuta dequantización, con el coste asociado.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; se trata de una publicación reciente sin validación externa independiente.
-- Formato de salida rígido: el modelo espera un esquema de entrada concreto (memorias con ids m_01 a m_10 y último diálogo) y devuelve JSON estricto; desviarse del formato puede degradar el comportamiento.
+- El rendimiento en tareas de lectura final es peor que el de RAG append-only en los benchmarks publicados: 13/30 frente a 23/30 en LongMemEval Oracle y 15/30 frente a 28/30 en LongMemEval-S. La ventaja del modelo está en la compresión de contexto y en las actualizaciones de conocimiento, no en la calidad final de respuesta.
+- En la rebanada de actualización en inglés (50 preguntas) el resultado es 2/50 frente a 43/50 de RAG append-only, lo que indica una debilidad clara en escenarios de actualización de conocimiento.
+- En la rebanada exploratoria en chino (6 preguntas) el modelo obtiene 0/6 frente a 6/6 de RAG append-only; el soporte multilingüe no está validado.
+- El modelo devolvió JSON inválido en 7 de 4.003 ventanas de historial en LongMemEval-S; esas escrituras fallaron y deben gestionarse con reintentos o validación en producción.
+- Las métricas de 100% JSON válido, 100% NOOP y 0% `target_id` alucinado se midieron sobre 200 muestras del mismo pool destilado que los 3.000 ejemplos de entrenamiento, por lo que no garantizan generalización fuera de esa distribución.
+- El contrato de inferencia exige un system message en chino con delimitadores y nombres de operación literales; cambiarlo puede degradar el comportamiento.
+- La cuantización NVFP4 introduce un error de round-trip medio de ~6e-4; aunque la paridad funcional se verificó contra Q8_0, no se publican evaluaciones de calidad del JSON bajo NVFP4 frente a FP16 en todas las tareas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B puede tener condiciones adicionales que conviene revisar.
+- No se declaran idiomas oficiales ni sesgos conocidos en la model card; la evaluación se limita a inglés y chino.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/suifei/MemGate-0.8B-NVFP4
-- Modelo base: https://huggingface.co/suifei/MemGate-0.8B
-- Repositorio GGUF hermano: https://huggingface.co/suifei/MemGate-0.8B-GGUF
-- Servidor MCP (GitHub): https://github.com/suifei/memgate-mcp
+- Hugging Face (NVFP4): https://huggingface.co/suifei/MemGate-0.8B-NVFP4
+- Hugging Face (modelo base): https://huggingface.co/suifei/MemGate-0.8B
+- Hugging Face (GGUF Q8_0 / Q4_K_M): https://huggingface.co/suifei/MemGate-0.8B-GGUF
+- GitHub del servidor MCP: https://github.com/suifei/memgate-mcp
+- Resultados LongMemEval Oracle: https://github.com/suifei/memgate-mcp/blob/main/benchmarks/results/longmemeval_oracle.md
+- Informe v1 y análisis de errores: https://github.com/suifei/memgate-mcp/blob/main/benchmarks/results/v1_report.md
+- Perfil de CPU y reproducción: https://github.com/suifei/memgate-mcp/blob/main/benchmarks/results/cpu_profile.md
+- Directorio de benchmarks: https://github.com/suifei/memgate-mcp/tree/main/benchmarks/results
+- Runtime y esquema: https://github.com/suifei/memgate-mcp/blob/main/memory_mcp.py

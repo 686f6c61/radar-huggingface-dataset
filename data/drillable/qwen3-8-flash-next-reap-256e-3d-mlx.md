@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-REAP-256E-3D-MLX es una versión comprimida y cuantizada para Apple Silicon del modelo Qwen3.8-Flash-Next-FP8 de Qwen (Alibaba). El autor de la ficha, drillable, aplica una poda de expertos enrutados (REAP-Sum calibrada con código) que reduce de 512 a 256 expertos por capa, manteniendo las 48 capas intactas, y una cuantización mixta protegida por suelo (4 bits en las capas extremas y 3 bits en las intermedias) para dejar los pesos residentes en 29,57 GiB. El resultado se ejecuta en mlx-lm estándar (versión 0.32.3 o superior) sin modificaciones.
+Qwen3.8-Flash-Next-REAP-256E-3D-MLX es una versión comprimida y cuantizada del modelo Qwen3.8-Flash-Next-FP8 de Qwen, redistribuida por el usuario drillable bajo licencia Apache-2.0. El modelo original es un transformer híbrido de tipo MoE (mixture of experts) con 48 capas que combina Gated DeltaNet, QSA y atención MoE con 10 expertos activos; esta versión aplica la técnica REAP (expert carving) para reducir los expertos enrutados de 512 a 256 por capa, y una cuantización mixta "Floor-Protected" de 3 y 4 bits para ejecutarse en Apple Silicon mediante MLX. El resultado son 29,57 GiB de pesos residentes en GPU (59,38 GiB en disco, incluyendo una tabla PLE respaldada en disco de 29,80 GiB), lo que permite ejecutarlo en un Mac de 48-64 GB de RAM (o 36 GB con PLE respaldado en disco).
 
-El modelo base es una arquitectura MoE híbrida con Gated DeltaNet, atención QSA y 10 expertos activos, orientada a contexto largo y a cargas de trabajo de código agéntico. La versión aquí descrita pesa 116.514.464.675 parámetros totales y ocupa 63,8 GB en disco, incluyendo una tabla PLE respaldada por disco que permite ejecutarlo en Macs de 48-64 GB, e incluso en equipos de 36 GB.
+El modelo está orientado específicamente a programación agéntica y tareas de resolución de issues reales (SWE-bench). La model card reporta 19/40 (47,5%) en SWE-bench_Verified, estadísticamente empatado con el modelo padre de 118 GiB en 2× H200 (22/40, p = 0,375), y una velocidad de decodificación 2,78× superior a la del modelo denso Qwen3.8-27B-FP8 a 24K de contexto (98,0 frente a 35,2 tok/s en 1× H100). Es relevante para desarrolladores que quieran ejecutar localmente un modelo de código de gran contexto en hardware de consumo Apple sin kernels personalizados, usando mlx-lm estándar (>= 0.32.3).
 
-Su relevancia actual radica en que ofrece una velocidad de decodificación 2,78 veces superior a la de un modelo denso Qwen3.8-27B en contexto de 24K, con una caché KV de solo 0,75 GiB a 32K, a cambio de una ligera pérdida de precisión en SWE-bench Verified (47,5% frente a 52,5% del denso, diferencia estadísticamente no significativa frente al modelo padre).
+La propuesta de valor principal es el equilibrio entre contexto largo, velocidad y huella de memoria: mantiene las 48 capas intactas (el autor documenta que el podado de profundidad degrada el razonamiento en SymPy), conserva el 97,03% de la masa de activación de los expertos y ofrece una caché KV de solo 0,75 GiB a 32K de contexto, frente a los ~4,0 GiB del modelo denso de 27B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrida (Gated DeltaNet + QSA, 3:1), 48 capas, 10 expertos activos |
-| Parametros totales | 116.514.464.675 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K documentados en benchmarks; máximo nativo no disponible |
-| Tipos de cuantizacion | Mixta: 4 bits (g=64) en capas L0-L7 y L40-L47, atención, GDN, QSA, shared experts, embeddings y lm_head; 3 bits (g=64) en expertos enrutados L8-L39; PLE a 4 bits (g=32); routers, norms, conv1d, A_log y dt_bias en precisión nativa |
+| Arquitectura | Transformer híbrido MoE: 3:1 Gated DeltaNet + QSA + MoE con 10 expertos activos; 48 capas |
+| Parametros totales | no disponible (el recuento del repo no está verificado; no se debe inferir el tamaño de los pesos a partir de él) |
+| Parametros activos | 10 expertos activos por token (no se especifica el número total de parámetros activos) |
+| Longitud de contexto | 32K (caché KV de 0,75 GiB a 32K); benchmarks a 4K y 24K |
+| Tipos de cuantizacion | Mixta "Floor-Protected" g=64: 4-bit en L0-L7, L40-L47, atención/GDN/QSA, expertos compartidos, embeddings y lm_head; 3-bit en expertos enrutados de L8-L39; routers, norms, conv1d, A_log y dt_bias en precisión completa nativa; tabla PLE a 4-bit (g=32) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), con ple-store.json para PLE respaldada por disco |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.8-Flash-Next-FP8) |
+| Formato de pesos | safetensors (MLX); PLE con ple-store.json (version 2, safetensors_ranges) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-Flash-Next-FP8, un MoE híbrido que combina capas de Gated DeltaNet y atención QSA en una proporción 3:1, con 48 capas y 512 expertos enrutados por capa, de los cuales 10 están activos por token. Sobre esa base, drillable aplica una poda REAP-Sum calibrada con código real (repositorios Python y casos límite) que reduce a 256 expertos por capa, reteniendo el 97,03% de la masa de activación y un 92,60% de acuerdo en Top-1, con una divergencia KL de validación de 0,1449. Una ablación causal mostró que podar capas en los streams de hyper_connection degradaba el razonamiento SymPy de 7/16 a 3/16, por lo que se conservan las 48 capas completas.
+La arquitectura subyacente es un transformer híbrido que intercala capas de Gated DeltaNet con capas de atención QSA en una proporción 3:1, sobre un backbone MoE con 512 expertos enrutados por capa en el modelo original. Esta versión aplica REAP-Sum con calibración en código (repositorios Python reales y casos límite de programación) para reducir de 512 a 256 expertos enrutados por capa, reteniendo el 97,03% de la masa de activación y un 92,60% de acuerdo en Top-1, con una divergencia KL de validación de 0,1449. El autor documenta que se conservan las 48 capas porque el podado de profundidad sin curar en capas con hyper_connection de 4 flujos degrada el razonamiento en SymPy (de 7/16 a 3/16).
 
-La cuantización se organiza en tres niveles: las capas de entrada (L0-L7), las de salida (L40-L47), la atención, los shared experts, los embeddings y el lm_head se mantienen a 4 bits con grupo de 64; los expertos enrutados intermedios (L8-L39) bajan a 3 bits con grupo de 64; y los componentes sensibles (routers, norms, conv1d, A_log, dt_bias) permanecen en precisión completa nativa. La tabla PLE se cuantiza a 4 bits con grupo de 32 y se sirve desde disco mediante un índice ple-store.json versión 2, lo que reduce la RAM residente en GPU a 29,57 GiB y deja el total en disco en 59,38 GiB. No se documentan detalles sobre el dataset de preentrenamiento original ni sobre fases de RLHF o DPO.
+La cuantización aplica precisión mixta con grupo de 64: las capas de entrada (L0-L7) y de salida (L40-L47), la atención, los expertos compartidos, los embeddings y el lm_head se mantienen a 4 bits; los expertos enrutados de la zona media (L8-L39) se reducen a 3 bits; y los componentes sensibles (routers, norms, conv1d, A_log, dt_bias) permanecen en precisión completa nativa. La tabla PLE (probablemente "positional lookup embeddings" o similar) se cuantiza a 4 bits con grupo de 32 y se acompaña de un archivo ple-store.json que permite la carga respaldada en disco. No se especifican en la información disponible el número de tokens de entrenamiento ni si hubo RLHF/DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con ventana de contexto larga (32K verificados).
-- Generación y edición de código, incluyendo parches sobre repositorios reales (evaluado en SWE-bench Verified con 40 incidencias de Django y SymPy).
-- Razonamiento matemático y simbólico (evaluado en problemas SymPy).
-- Soporte de tool calling y function calling heredado del modelo base (no verificado de forma independiente en esta ficha).
-- Razonamiento agéntico multi-paso, orientado a bucles interactivos de codificación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de pensamiento (etiquetas think): los benchmarks se ejecutan en modo no-think; el soporte de modo pensamiento no está documentado explícitamente para esta variante.
+- Generación de texto y código, con foco declarado en programación agéntica y resolución de issues reales (SWE-bench_Verified).
+- Razonamiento multi-paso en contextos largos (hasta 32K), con caché KV reducida.
+- Capacidad de aplicar parches a repositorios (patch apply 37/40 en la versión FP8 de origen).
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Modo "thinking": los benchmarks se ejecutaron en modo no-think (no-think, max_tokens=2048); no se detalla el comportamiento en modo think.
+- Capacidades multilingües: no disponible.
+- Visión: no disponible (el modelo base es de texto; se menciona mlx-vlm para la carga de PLE, pero no se declaran capacidades de visión).
+- Ejecución en Apple Silicon mediante MLX y mlx-lm estándar (>= 0.32.3), sin kernels personalizados.
 
 ## Casos de uso
 
-- Codificación agéntica interactiva en Mac: el modelo mantiene bucles de edición de código con contexto de 24K a 98 t/s en H100 (y rendimiento equivalente en Apple Silicon), lo que permite iterar sobre parches sin recargar el contexto.
-- Revisión de parches y pull requests: con 32K de contexto y una caché KV de solo 0,75 GiB, puede ingerir diffs grandes y archivos relacionados en una sola pasada.
-- Reparación automática de incidencias (SWE-bench style): aplica parches sobre repositorios Python reales con una tasa de aplicación del 92,5% en la variante FP8 de origen, adecuada para pipelines de integración continua.
-- Asistente de código en local para desarrolladores con Mac de 48-64 GB: los pesos residentes de 29,57 GiB caben en memoria unificada, con PLE respaldada por disco para equipos de 36 GB.
-- Generación de pruebas unitarias y casos límite: la calibración REAP con casos límite de código favorece este tipo de tareas frente a trivia general.
-- Prototipado de agentes con contexto largo en Apple Silicon: la arquitectura híbrida Gated DeltaNet + QSA reduce el coste de atención y hace viable mantener sesiones largas en hardware de consumo.
-- Evaluación comparativa de estrategias de compresión: útil como referencia para investigadores que estudian poda de expertos y cuantización mixta en MoE.
+- Resolución automática de issues en repositorios Python: el modelo está calibrado con REAP-Sum sobre código Python real y obtiene 19/40 en SWE-bench_Verified; se usaría como agente que recibe un issue, navega el repositorio y genera un parche aplicable.
+- Asistente de programación interactivo en Mac de 48-64 GB: con 29,57 GiB residentes y 0,75 GiB de caché KV a 32K, permite bucles agénticos multi-archivo con contexto de repositorio sin degradación severa de velocidad (98,0 tok/s a 24K en 1× H100).
+- Revisión de código en pipelines de CI/CD: la capacidad de aplicar parches (37/40 en la versión FP8 de origen) y el contexto de 32K permiten integrarlo en flujos de revisión automatizada de pull requests.
+- Generación de tests y corrección de edge cases: la calibración del carving incluye casos límite de programación, lo que lo hace adecuado para tareas de refactorización y cobertura de pruebas.
+- Desarrollo local sin GPU dedicada: al ejecutarse en mlx-lm estándar sobre Apple Silicon, sirve para prototipado y desarrollo en portátiles y estaciones Mac sin depender de H100/H200.
+- Agentes de código de contexto largo en 36 GB de RAM: con la PLE respaldada en disco (29,80 GiB), el modelo cabe en Macs de 36 GB, habilitando asistentes de repositorio completos en hardware más modesto.
+- Evaluación comparativa de técnicas de compresión: útil para investigadores que quieran medir el impacto de REAP y cuantización mixta frente al modelo padre FP8.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre 40 incidencias reales de SWE-bench Verified (Django y SymPy), modo no-think, max_tokens=2048:
+Resultados reportados en la model card sobre 40 issues reales de SWE-bench_Verified (Django + SymPy), modo no-think, max_tokens=2048:
 
-| Modelo | Pesos residentes | KV a 32K | B=1 @ 4K (1x H100) | B=1 @ 24K (1x H100) | Parche aplicado | SWE-bench Verified (40) |
-|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8 (padre, 512E x 48L) | 118,0 GiB (2x H200) | 0,75 GiB | 167,9 t/s | 120,9 t/s | 36/40 (90,0%) | 22/40 (55,0%) |
-| Qwen3.8-27B-FP8 (denso) | 28,75 GiB (1x H100) | ~4,0 GiB | 84,4 t/s | 35,2 t/s | 40/40 (100%) | 21/40 (52,5%) |
-| REAP-Sum 256E x 48L FP8 (origen de esta build) | 65,7 GiB (1x H100) | 0,75 GiB | 143,7 t/s | 98,0 t/s (2,78x vs 27B) | 37/40 (92,5%) | 19/40 (47,5%, p=0,375 vs padre) |
-| Esta build (256E x 48L, 3/4 bits MLX) | 29,57 GiB residentes + 29,80 GiB PLE = 59,38 GiB disco | 0,75 GiB | Apple Silicon MLX | Apple Silicon MLX | no disponible | verificado strict=True en mlx-lm estándar |
+| Modelo | GPU / pesos residentes | KV a 32K | B=1 @ 4K (1× H100) | B=1 @ 24K (1× H100) | Patch apply | SWE-bench_Verified (40) |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen3.8-Flash-Next-FP8 (512E × 48L, padre) | 118,0 GiB (2× H200) | 0,75 GiB | 167,9 tok/s | 120,9 tok/s | 36/40 (90,0%) | 22/40 (55,0%) |
+| Qwen/Qwen3.8-27B-FP8 (denso) | 28,75 GiB (1× H100) | ~4,0 GiB | 84,4 tok/s | 35,2 tok/s | 40/40 (100%) | 21/40 (52,5%) |
+| REAP-Sum 256E × 48L FP8 (origen de esta build) | 65,7 GiB (1× H100) | 0,75 GiB | 143,7 tok/s | 98,0 tok/s (2,78× vs 27B) | 37/40 (92,5%) | 19/40 (47,5%, p=0,375 vs padre) |
+| Este repo (256E × 48L Floor-Protected 3/4-bit MLX) | 29,57 GiB residentes (+ 29,80 GiB PLE = 59,38 GiB disco) | 0,75 GiB | Apple Silicon MLX | Apple Silicon MLX | no disponible | Verificado strict=True en mlx-lm estándar |
 
-Las cifras de throughput de esta build MLX no se publican; solo se confirma su ejecución correcta en mlx-lm estándar. No se han publicado resultados de benchmarks de esta variante MLX en la información disponible.
+No se han publicado resultados de benchmarks de generación general (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: 29,57 GiB de pesos residentes en GPU más 29,80 GiB de PLE respaldada por disco (59,38 GiB totales en disco).
-- Cabe en Macs de 48-64 GB de memoria unificada; en Macs de 36 GB es posible gracias a la PLE respaldada por disco.
-- GPU recomendadas: Apple Silicon (M-series) para esta build MLX; el modelo FP8 de origen requiere 1x H100 (65,7 GiB) y el padre completo requiere 2x H200 (118,0 GiB).
-- Caché KV: 0,75 GiB a 32K de contexto, muy inferior a los ~4,0 GiB de un denso de 27B.
-- Despliegue: mlx-lm >= 0.32.3 (con soporte qwen4_exp), mlx-vlm y LM Studio para PLE respaldada por disco.
-- Latencia y throughput en Apple Silicon: no disponibles en la información proporcionada. En H100, la variante FP8 de origen alcanza 143,7 t/s a 4K y 98,0 t/s a 24K.
+- VRAM/RAM estimada: 29,57 GiB de pesos residentes en GPU; 59,38 GiB totales en disco (incluye 29,80 GiB de PLE respaldada en disco).
+- Mac recomendados: 48-64 GB de RAM unificada para ejecución completamente residente; 36 GB es posible con PLE respaldada en disco.
+- GPU dedicadas: los benchmarks de velocidad se realizaron en 1× H100 (versión FP8 de origen) y 2× H200 (modelo padre); esta build MLX está pensada para Apple Silicon.
+- ¿Cabe en GPU de consumo? No se indica compatibilidad con GPU NVIDIA de consumo; el objetivo declarado es Apple Silicon.
+- Opciones de despliegue: mlx-lm >= 0.32.3 (soporte qwen4_exp), mlx-vlm y LM Studio para la PLE respaldada en disco. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en la versión FP8 de origen, 143,7 tok/s a 4K y 98,0 tok/s a 24K en 1× H100; para esta build MLX no se publican cifras de tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SWE-bench Verified (40) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SWE-bench_Verified (40) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta build (256E x 48L, 3/4 bits MLX) | 116,5B totales | 32K verificados | verificado en mlx-lm, sin cifra publicada | Apache-2.0 | Hugging Face (MLX) |
-| Qwen3.8-Flash-Next-FP8 (padre) | 512E x 48L | 32K | 22/40 (55,0%) | Apache-2.0 | Hugging Face (FP8) |
-| Qwen3.8-27B-FP8 (denso) | 27B | ~32K | 21/40 (52,5%) | Apache-2.0 | Hugging Face (FP8) |
-| drillable/Kimi-K2.7-Code-REAP-160E-INT4 | no disponible | no disponible | 25/40 (62,5%) | no disponible | Hugging Face (INT4) |
+| Este modelo (REAP 256E 3/4-bit MLX) | no disponible (256 expertos enrutados, 10 activos) | 32K | 19/40 (47,5%) en la fuente FP8; build MLX verificada strict=True | Apache-2.0 | Hugging Face, MLX |
+| Qwen3.8-Flash-Next-FP8 (padre) | 512 expertos enrutados, 10 activos | 32K | 22/40 (55,0%) | Apache-2.0 | Hugging Face, 118 GiB en 2× H200 |
+| Qwen3.8-27B-FP8 (denso) | 27B densos | 32K | 21/40 (52,5%) | Apache-2.0 | Hugging Face, 28,75 GiB en 1× H100 |
+| drillable/Kimi-K2.7-Code-REAP-160E-INT4 | 160 expertos enrutados | no disponible | 25/40 (62,5%) | no disponible | Hugging Face, requiere 2× H200 o Mac Studio de 256 GB |
 
 ## Limitaciones y advertencias
 
-- La poda REAP se calibró con código, por lo que el rendimiento en trivia general y dominios no técnicos puede degradarse más que en tareas de programación.
-- La cuantización mixta 3/4 bits introduce pérdida de precisión adicional respecto a la variante FP8 de origen, que ya baja de 22/40 a 19/40 en SWE-bench Verified.
-- La PLE respaldada por disco añade latencia de E/S en Macs con memoria limitada; el rendimiento real en Apple Silicon no está cuantificado.
-- El modelo requiere mlx-lm >= 0.32.3 con soporte qwen4_exp; no es compatible con versiones anteriores ni con otros runtimes (vLLM, llama.cpp, TGI) sin conversión.
-- No hay información sobre sesgos, alucinación o cobertura idiomática específica de esta variante; se heredan del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-Flash-Next-FP8.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente por parte de la comunidad.
-- El autor reconoce que, para máxima precisión en SWE-bench, conviene usar el modelo padre en 2x H200 o la variante Kimi-K2.7-Code-REAP-160E-INT4 (25/40).
+- El carving de expertos se calibró con REAP-Sum sobre código; el autor advierte que el conocimiento general no relacionado con programación puede degradarse más que el de código.
+- Pérdida de precisión por la cuantización mixta 3/4-bit: los expertos enrutados de las capas medias (L8-L39) están a 3 bits, lo que puede afectar a tareas que dependan de esos expertos.
+- Menor precisión en single-shot que el denso 27B (19/40 frente a 21/40) y que el padre (22/40), aunque el autor la considera estadísticamente empatada con el padre (p=0,375).
+- Riesgo de alucinación: no se documenta explícitamente, pero es inherente a los modelos generativos; no hay datos de evaluación de fidelidad.
+- Idiomas soportados no disponibles; no se puede garantizar un rendimiento multilingüe.
+- Licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base; conviene verificar las condiciones del modelo original Qwen3.8-Flash-Next-FP8.
+- Requiere mlx-lm >= 0.32.3 con soporte qwen4_exp; versiones anteriores no cargarán el modelo.
+- Solo 146 descargas y 0 likes en el momento de la ficha: es una build de terceros, no oficial de Qwen; la reproducibilidad y el mantenimiento no están garantizados.
+- El recuento de parámetros del repo no está verificado; no se debe inferir el tamaño de los pesos ni la VRAM a partir de él.
+- No hay cifras de rendimiento publicadas para esta build MLX concreta (solo para la fuente FP8).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/drillable/Qwen3.8-Flash-Next-REAP-256E-3D-MLX
+- Modelo en Hugging Face: https://huggingface.co/drillable/Qwen3.8-Flash-Next-REAP-256E-3D-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Variante alternativa del autor: https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-INT4
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Pull request de referencia (PR #1788): no disponible como URL directa en la información proporcionada.
+- Modelo alternativo de mayor precisión (Kimi-K2.7-Code-REAP-160E-INT4): https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-INT4
+- Modelo alternativo Kimi-K2.7-Code-REAP-160E-3D-MLX: https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-3D-MLX
+- Sitio del autor: https://drillable.com
+- Repositorio mlx-lm (requerido, >= 0.32.3): https://github.com/ml-explore/mlx-lm
+- PR de mlx-lm para soporte de PLE (PR #1788): https://github.com/ml-explore/mlx-lm/pull/1788

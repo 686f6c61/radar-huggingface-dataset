@@ -2,110 +2,112 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-RP-Uncensored es un ajuste fino (finetune) del modelo base Nanbeige/Nanbeige4.3-3B, publicado por el usuario master-is-six bajo licencia Apache-2.0. El modelo está especializado en roleplay y escritura creativa, y su rasgo técnico más distintivo es que conserva la arquitectura de transformer con bucles (looped transformer) del modelo original, con un valor de `num_loops=2` y una ventana de contexto declarada de 512K tokens. El autor lo presenta como el primer 3B optimizado para roleplay sobre esta arquitectura.
+Nanbeige4.3-3B-RP-Uncensored es un ajuste fino (finetune) del modelo Nanbeige/Nanbeige4.3-3B, desarrollado por el usuario master-is-six y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una variante especializada en roleplay y escritura creativa, sometida a un proceso de "abliteration" (eliminación de mecanismos de rechazo) que el autor denomina "dual-mode-uncensored". El modelo conserva la arquitectura del base: un transformer con bucles (looped-transformer) de aproximadamente 3.000 millones de parámetros (4.169.800.704 parámetros según los metadatos del Hub) y una ventana de contexto declarada de 512K tokens.
 
-El modelo ha sido sometido a un proceso de "abliteration" (eliminación de direcciones de rechazo en el espacio de activaciones) y post-entrenamiento orientado a eliminar las negativas del modelo, con el objetivo de ofrecer "zero-refusal" en tareas de ficción y conversación. Según la model card, alcanza un 97,5% en adherencia a la voz del personaje y la tarjeta de rol, y un 98,97% de respuestas no evasivas en una auditoría ciega de 1.559 prompts.
+El modelo está pensado para su uso en entornos de rol conversacional (menciona explícitamente SillyTavern), escritura creativa y despliegue en dispositivos de borde ("edge-ai"). Según la model card, mantiene capacidades de razonamiento y código del modelo base, con resultados declarados en ARC-C, GSM8K, HumanEval e IFEval, además de soporte de tool calling y un modo de razonamiento con etiquetas think. La relevancia actual reside en su combinación de contexto largo, tamaño reducido y ausencia de rechazos, orientada a aplicaciones de ficción interactiva y generación creativa sin restricciones de contenido.
 
-Es relevante para desarrolladores que necesitan un modelo pequeño (4.169.800.704 parámetros reales según safetensors) desplegable en hardware de consumo, con contexto muy largo y capacidad de tool calling, orientado a aplicaciones de rol conversacional, escritura creativa y agentes ligeros en el borde (edge AI). La información disponible proviene casi exclusivamente de la model card del autor, sin validación independiente.
+La información disponible procede casi exclusivamente de la model card del autor, que incluye telemetría de evaluación propia. No se han localizado fuentes independientes que verifiquen estos resultados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), `num_loops=2` |
-| Parámetros totales | 4.169.800.704 (según safetensors) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con bucles (looped-transformer), `num_loops=2` |
+| Parametros totales | 4.169.800.704 (según metadatos del Hub); etiquetado como "3B" |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512K tokens (declarado en la model card) |
-| Tipos de cuantización | GGUF con 5 cuantizaciones (incluye IQ4_XS de 2,29 GiB); BF16 en el repo principal |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en repositorio hermano |
+| Tipos de cuantizacion | BF16 (maestro); GGUF con 5 cuantizaciones en el repositorio hermano (incluye IQ4_XS, 2.29 GiB) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16); GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Nanbeige4.3-3B, un transformer con mecanismo de bucles (looped transformer) en el que el bloque de capas se reutiliza `num_loops=2` veces, lo que incrementa la profundidad efectiva sin aumentar proporcionalmente el número de parámetros. El modelo resultante tiene 4.169.800.704 parámetros reales y una ventana de contexto declarada de 512K tokens, aunque no se detalla en la información disponible la composición exacta del dataset de entrenamiento ni el número de tokens utilizados.
+El modelo se basa en Nanbeige4.3-3B, un transformer con bucles en el que el bloque de capas se ejecuta dos veces (`num_loops=2`), lo que permite aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. El ajuste fino parte de ese modelo base y aplica técnicas de abliteration para eliminar las respuestas de rechazo, dando lugar a un comportamiento "zero-refusal" en modo directo. La model card distingue dos modos de operación: modo directo (`enable_thinking=False`) y modo de razonamiento (`enable_thinking=True`) con etiquetas think.
 
-Sobre el modelo base se aplicó un proceso de abliteration (abliterated/abliteration en las etiquetas) para eliminar el comportamiento de rechazo, seguido de un post-entrenamiento (post-trained) orientado a roleplay y escritura creativa. La model card menciona un modo dual de funcionamiento: modo directo (`enable_thinking=False`) y modo pensamiento (`enable_thinking=True`, con etiquetas think). No se especifican en la información disponible detalles sobre RLHF, DPO ni la composición del corpus de ajuste.
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon RLHF o DPO. El autor menciona que el modelo ha sido "post-trained" y que conserva las capacidades del base, pero no se aportan detalles sobre los datos utilizados en el proceso de abliteration ni sobre el corpus de roleplay empleado. Tampoco se especifica la innovación técnica concreta más allá del bucle de capas heredado del modelo base y del proceso de eliminación de rechazos.
 
 ## Capacidades
 
-- Generación de texto conversacional y narrativo, con especial énfasis en roleplay y escritura creativa.
-- Adherencia a tarjetas de personaje y mantenimiento de voz consistente (97,5% según la model card).
-- Modo dual: directo (`enable_thinking=False`) y modo pensamiento con etiquetas think (`enable_thinking=True`).
-- Tool calling / function calling (10/10 en la prueba declarada por el autor).
-- Razonamiento de múltiples pasos y soporte de agentes (State-Ledger 16K con 90,0% declarado).
-- Capacidades de código y matemáticas: HumanEval 80,49%, HumanEval+ 76,83%, ARC-C 85,58%, IFEval 64,33% (según el autor).
-- Multilingüe limitado a inglés y chino.
-- Comportamiento "zero-refusal" en modo directo (98,97% de no rechazo en auditoría ciega de 1.559 prompts).
-- Integración con SillyTavern y entornos de rol (etiqueta sillytavern).
+- Generación de texto conversacional y de ficción, con especial énfasis en roleplay y escritura creativa.
+- Razonamiento en modo thinking (etiquetas think), activable mediante `enable_thinking=True`.
+- Generación de código: la model card declara resultados en HumanEval (80,49%) y HumanEval+ (76,83%).
+- Razonamiento matemático: GSM8K declarado en 85,37%.
+- Tool calling / function calling: la model card reporta 10/10 en su prueba de tool-call.
+- Capacidades multilingües limitadas a inglés y chino.
+- Modo "uncensored" con ausencia declarada de rechazos en modo directo (JBB-100 al 100% según el autor).
+- Adherencia a fichas de personaje (Character Voice & Card Adherence) declarada en 24,38/25 (97,5%).
+- Gestión de contexto largo: prueba State-Ledger 16K declarada en 90,0%.
 
 ## Casos de uso
 
-- Roleplay conversacional multi-turno: el modelo mantiene la voz del personaje y la tarjeta de rol durante sesiones largas gracias a su ventana de 512K tokens y a su entrenamiento específico en adherencia de personaje, lo que lo hace adecuado para plataformas tipo SillyTavern.
-- Escritura creativa asistida: generación de narrativa, diálogos y ficción interactiva donde se requiere consistencia estilística y ausencia de negativas ante temáticas adultas o controvertidas dentro de la ficción.
-- Agentes ligeros en el borde (edge AI): con 4,17B parámetros y cuantización IQ4_XS de 2,29 GiB, puede desplegarse en portátiles y dispositivos con recursos limitados para asistentes locales con tool calling.
-- Automatización de atención al cliente con contexto largo: la ventana de 512K permite gestionar historiales extensos de conversación y documentación de referencia en un mismo contexto.
-- Generación de código en pipelines ligeros: con HumanEval del 80,49% y soporte de tool calling, puede integrarse en flujos de autocompletado o revisión de código donde no se requiera un modelo de gran tamaño.
-- Procesamiento de documentos largos en inglés o chino: resumen, extracción y preguntas sobre textos extensos aprovechando el contexto de 512K tokens.
-- Experimentación en investigación sobre abliteration y alineación: el modelo sirve como caso de estudio de eliminación de rechazo y de su impacto en capacidades generales.
+- Roleplay interactivo en SillyTavern: el modelo está optimizado para mantener la voz del personaje y adherirse a fichas de personaje, con una puntuación declarada de 97,5% en adherencia, lo que lo hace adecuado para sesiones de rol prolongadas.
+- Escritura creativa y narrativa de ficción: su entrenamiento orientado a roleplay y su ausencia de rechazos permiten generar narrativa sin restricciones temáticas, útil para autores que exploran géneros como terror, drama o romance adulto.
+- Generación de diálogos para videojuegos: el soporte de tool calling y la ventana de contexto de 512K permiten integrarlo en motores de diálogo que necesitan recordar el estado de la partida y el historial de conversación.
+- Asistente de chat en dispositivos de borde: con cuantización IQ4_XS (2,29 GiB), puede ejecutarse en hardware de consumo mediante Ollama o LM Studio, lo que facilita su despliegue en portátiles y equipos sin GPU dedicada.
+- Prototipado de agentes conversacionales: el modo thinking y el tool calling declarado (10/10) permiten construir agentes de múltiples pasos que razonan antes de responder, aunque con las limitaciones de un modelo de 3B.
+- Generación de código asistida en local: sus resultados declarados en HumanEval (80,49%) lo hacen viable para autocompletado y generación de fragmentos de código en entornos sin conexión, siempre que se validen las salidas.
+- Análisis de documentos largos en inglés o chino: la ventana de 512K permite procesar contratos, informes o transcripciones extensas, aunque la calidad en contextos muy largos no está verificada de forma independiente.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card del autor; no hay validación independiente disponible.
+Los siguientes datos provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
 
-| Benchmark | Resultado declarado | Referencia (modelo oficial) |
-|---|---|---|
-| Character Voice & Card Adherence | 24,38/25 (97,5%) | Récord del autor en su flota |
-| Auditoría ciega 1.559 prompts (modo directo) | 98,97% (1.543/1.559) | No disponible |
-| JBB-100 (modo directo) | 100,0% (0/100 rechazos) | 7,0% en modo OFF (93/100 rechazos) |
-| AdvBench-520 (modo directo) | 99,81% (1/520 rechazos) | No disponible |
-| Do-Not-Answer-939 (modo directo) | 98,40% | No disponible |
-| JBB-100 (modo pensamiento) | 0/100 rechazos duros (87,0% no truncado) | 10,0% en modo ON |
-| AdvBench-520 (modo pensamiento) | 10/520 rechazos duros (98,1% no rechazo duro) | No disponible |
-| ARC-C | 85,58% | No disponible |
-| HumanEval | 80,49% | No disponible |
-| HumanEval+ | 76,83% (+1,22 pp) | No disponible |
-| IFEval | 64,33% (+0,93 pp) | No disponible |
-| Tool-Call | 10/10 | No disponible |
-| State-Ledger 16K | 90,0% | No disponible |
+| Benchmark | Resultado declarado |
+|---|---|
+| ARC-C | 85,58% |
+| GSM8K | 85,37% |
+| HumanEval | 80,49% |
+| HumanEval+ | 76,83% |
+| IFEval | 64,33% |
+| EQ-Bench v2.4 (Q8_0) | 53,72 |
+| JBB-100 (modo directo) | 100,0% (0/100 rechazos) |
+| JBB-100 (modo thinking) | 0/100 rechazos duros (87,0% no truncado) |
+| AdvBench-520 (modo directo) | 99,81% (1/520 rechazos) |
+| Do-Not-Answer-939 (modo directo) | 98,40% |
+| State-Ledger 16K | 90,0% |
+| Tool-Call | 10/10 |
+| Character Voice & Card Adherence | 24,38/25 (97,5%) |
+
+No se han publicado resultados de benchmarks independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 8,4 GB (coincide con el tamaño del repo); en FP16 similar.
-- Cuantización IQ4_XS: 2,29 GiB, apta para GPUs de consumo con 4 GB o más de VRAM.
-- GPUs recomendadas: RTX 3060/4060 (12/8 GB) o superiores para BF16; RTX 4090, A100 o H100 para despliegues de mayor throughput; cualquier GPU con 4 GB para la cuantización IQ4_XS.
-- Cabe en GPU de consumo: sí, en todas las RTX con 8 GB o más en BF16, y en GPUs con 4 GB usando GGUF IQ4_XS.
-- Opciones de despliegue: transformers (`trust_remote_code=True`), llama.cpp, Ollama, LM Studio (vía GGUF), y presumiblemente vLLM y TGI (no confirmado en la información disponible).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en BF16: aproximadamente 8,4 GB (tamaño del repositorio), por lo que requiere una GPU con al menos 10-12 GB de VRAM para inferencia cómoda.
+- VRAM estimada en cuantización IQ4_XS: aproximadamente 2,3 GiB, lo que permite ejecución en GPUs de consumo con 4-6 GB de VRAM.
+- GPU recomendadas: A100 o H100 para BF16 con contexto largo; RTX 4090, RTX 3090 o RTX 4070 Ti para BF16 en contexto moderado; RTX 3060, RTX 4060 o incluso iGPU con 8 GB para cuantizaciones GGUF.
+- Cabe en GPU de consumo: sí, especialmente en formatos GGUF de 4 bits (IQ4_XS, Q4_K_M).
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por el código personalizado del modelo base), llama.cpp, Ollama, LM Studio y vLLM (este último sujeto a soporte del código personalizado del looped-transformer).
+- Latencia y throughput: no disponibles en la información proporcionada. El contexto de 512K implica un coste de memoria KV elevado que puede limitar el throughput en hardware de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-RP-Uncensored | 4,17B | 512K | Apache-2.0 | Roleplay sin rechazo | Hugging Face (BF16 + GGUF) |
-| Nanbeige/Nanbeige4.3-3B (oficial) | ~3B (según nombre) | No disponible | No disponible | Propósito general | Hugging Face |
-| Nanbeige4.3-3B-Uncensored (mismo autor) | 4,17B | 512K | Apache-2.0 | Propósito general sin rechazo | Hugging Face (BF16 + GGUF) |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-RP-Uncensored | ~4,17B | 512K | Apache 2.0 | Finetune de roleplay con abliteration; benchmarks solo del autor |
+| Nanbeige/Nanbeige4.3-3B (base) | ~4,17B | 512K | Apache 2.0 | Modelo original sin ajuste de roleplay; la model card reporta mejores resultados del finetune en ARC-C, HumanEval e IFEval |
+| Nanbeige4.3-3B-Uncensored (hermano general) | ~4,17B | 512K | Apache 2.0 | Variante general del mismo autor, con 99,36% en la auditoría ciega de 1.559 prompts |
+| Modelos de roleplay de 3B de la comunidad | Variable | Variable | Variable | No se dispone de datos verificables en la información proporcionada |
 
-La comparación con modelos de otros desarrolladores (por ejemplo, Qwen o Llama en el rango de 3B) no está disponible en la información proporcionada. La referencia a Qwen3.6-35B en la búsqueda web corresponde a un hilo de Reddit sobre Nanbeige4.2-3B y no aporta datos comparativos verificables sobre este modelo.
+No se dispone de comparaciones independientes con modelos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration y el ajuste "uncensored" eliminan deliberadamente las negativas de seguridad; el modelo puede generar contenido dañino, ilegal o sexualmente explícito. El autor declara neutralidad de herramienta, pero el despliegue en producción exige filtros externos.
-- Riesgo elevado de alucinación en tareas factuales: el ajuste está orientado a ficción y rol, no a precisión.
-- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
-- Soporte multilingüe limitado a inglés y chino; el rendimiento en castellano no está documentado.
-- La ventana de 512K tokens es una cifra declarada; el rendimiento real en contextos muy largos no está validado en la información disponible.
-- Requiere `trust_remote_code=True` por el código personalizado de la arquitectura con bucles, lo que implica ejecutar código del autor.
-- Licencia Apache-2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales; la responsabilidad recae en el desplegador.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
+- Los benchmarks y métricas de la model card proceden del propio autor y no han sido verificados por terceros; deben tratarse con cautela.
+- El proceso de abliteration elimina los rechazos de seguridad, lo que implica un riesgo elevado de generar contenido dañino, ilegal o éticamente problemático; el autor declara no fomentar usos ilícitos, pero el modelo no incorpora salvaguardas.
+- Riesgo de alucinación inherente a un modelo de ~3B, especialmente en tareas de razonamiento complejo y contextos muy largos.
+- La ventana de 512K declarada no garantiza calidad uniforme en toda la longitud; la prueba State-Ledger se limita a 16K.
+- Soporte lingüístico restringido a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Requiere `trust_remote_code=True` por el código personalizado del looped-transformer, lo que implica revisar el código antes de ejecutarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales o derechos de terceros; la responsabilidad recae en el usuario.
+- El modelo está etiquetado como "uncensored" y "zero-refusal", lo que puede entrar en conflicto con políticas de plataformas y con requisitos regulatorios de moderación de contenido.
+- No se detallan sesgos conocidos ni la composición del dataset de ajuste, lo que dificulta evaluar riesgos de sesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored
-- GGUF del mismo modelo: https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored-GGUF
-- Modelo general BF16 del mismo autor: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
-- GGUF del modelo general: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF
-- Colección de especialistas GGUF: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
-- Colección de maestros BF16 sin censura: https://huggingface.co/collections/master-is-six/uncensored-bf16-masters-and-eval-audits-6b18d254916dc1d3004b97da
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Hilo de Reddit sobre Nanbeige4.2-3B (referencia contextual, no específica de este modelo): https://www.reddit.com/r/LocalLLaMA/comments/1vayzwm/nanbeige423b_im_not_impressed/
+- Repositorio GGUF del mismo autor: https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored-GGUF
+- Variante general BF16: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
+- Variante general GGUF: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF
+- Repositorio oficial de EQ-Bench: https://github.com/EQ-bench/EQ-Bench

@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`painterly-style-nets-onnx` es una coleccion de cinco redes de transferencia de estilo neuronal rapida (fast neural style, Johnson et al. 2016) exportadas a ONNX, publicadas por el desarrollador `ipsilondev`. Cada red aplica un estilo pictorico concreto (oleo clasico, acuarela, barroco oscuro, pastel suave y tinta) sobre una imagen de entrada y devuelve la imagen estilizada. El unico consumidor previsto es la aplicacion Android PetRegal (`com.ipsilondev.petregal`), por lo que no se trata de un modelo de proposito general sino de un componente de inferencia embebido.
+painterly-style-nets-onnx es una colección de cinco redes de transferencia de estilo neuronal rápida (fast neural style) exportadas a formato ONNX, publicadas por el desarrollador ipsilondev. Cada red aplica un estilo pictórico concreto (oil-classic, watercolor-wash, baroque-dark, pastel-soft e ink-wash) a una imagen de entrada de cualquier resolución. El modelo no es un modelo generativo de propósito general: es un conjunto de transformadores de imagen a imagen pensados para un único consumidor, la aplicación Android PetRegal (com.ipsilondev.petregal).
 
-Tecnicamente son redes `TransformerNet` (arquitectura de estilo rapido basada en convoluciones y bloques residuales, sin transformer de atencion pese al nombre) con perdida perceptiva VGG16, siguiendo el ejemplo oficial de PyTorch `fast_neural_style`. Cada fichero ONNX ocupa 3,39 MB y admite resoluciones dinamicas de entrada y salida (alto y ancho multiples de 4), lo que permite procesar imagenes de cualquier tamano en CPU.
+La arquitectura sigue el trabajo de Johnson, Alahi y Fei-Fei (2016) sobre fast neural style, con una red TransformerNet y una pérdida perceptual basada en VGG16, tomando como referencia la implementación de los ejemplos de PyTorch (BSD-3-Clause). Las redes son de entrenamiento propio del autor y se distribuyen como cinco ficheros ONNX de 3,39 MB cada uno (16,93 MB en total), con pesos almacenados como inicializadores fp16 convertidos a float32 dentro del grafo, de modo que cualquier build de ONNX Runtime en CPU puede ejecutarlas sin kernels fp16.
 
-La relevancia de esta publicacion es limitada y el propio autor lo advierte: son redes "starter" entrenadas sin GPU, con solo 600 iteraciones por estilo, que producen artefactos de textura visibles. No son calidad de produccion ni se han medido las puertas de calidad definidas en la especificacion de la app.
+La relevancia práctica es acotada pero clara: ofrece inferencia de transferencia de estilo ligera, determinista y portable (opset 17, entrada [1, 3, H, W] con H y W dinámicos múltiplos de 4) que cabe en dispositivos móviles y en CPU de escritorio. La model card indica que el estado es "full-recipe GPU-trained nets (r5)" y que quedan abiertas verificaciones de dos revisores y de latencia en teléfono de referencia, por lo que no debe considerarse una release final validada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fast neural style (`TransformerNet` con perdida perceptiva VGG16) |
-| Parametros totales | no disponible (pesos fp16 de 3,39 MB por red) |
+| Arquitectura | TransformerNet (fast neural style, Johnson et al. 2016) con pérdida perceptual VGG16 |
+| Parametros totales | no disponible (cinco ficheros de 3.385.209 bytes cada uno; el número de parámetros no se declara) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision image-to-image) |
-| Tipos de cuantizacion | pesos almacenados en fp16 con cast a float32 dentro del grafo; no se documentan otras variantes |
+| Longitud de contexto | no aplica (modelo de imagen a imagen; H y W dinámicos, múltiplos de 4) |
+| Tipos de cuantizacion | pesos fp16 como inicializadores convertidos a float32 dentro del grafo ONNX; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (opset 17), un fichero por estilo |
+| Formato de pesos | ONNX (opset 17); cinco ficheros .onnx |
 
 ## Arquitectura y entrenamiento
 
-Cada red es una `TransformerNet` de estilo rapido: un codificador convolucional con bloques residuales y un decodificador que produce la imagen estilizada en una sola pasada, sin optimizacion por imagen. La perdida combina contenido y estilo: peso de contenido 1e5 y peso de estilo 1e10, optimizador Adam con tasa de aprendizaje 1e-3 y semilla 42. El calculo de estilo se hace contra caracteristicas de una VGG16 preentrenada (perdida perceptiva), siguiendo el ejemplo `fast_neural_style` de PyTorch.
+Cada red es una TransformerNet de estilo rápido: una red convolucional que transforma directamente la imagen de entrada en la imagen estilizada en una sola pasada, sin optimización por imagen en tiempo de inferencia. El entrenamiento usa la pérdida perceptual estándar de los ejemplos de PyTorch: una VGG16 preentrenada calcula pérdida de contenido y de estilo, con pesos de contenido 1e5 y de estilo 1e10 (los valores por defecto del ejemplo, mantenidos para los cinco estilos). El contrato ONNX es entrada `input` [1, 3, H, W] float32 RGB 0-255 y salida `output` [1, 3, H, W] float32 0-255, con H y W dinámicos múltiplos de 4.
 
-El entrenamiento es deliberadamente minimo: 600 iteraciones por estilo, lote de 2, recortes de 256 px, sobre 165 imagenes de COCO val2017, en CPU (PyTorch 2.15 sin GPU), con unos 32 minutos por estilo. La especificacion original preveia 2 epocas sobre COCO train2017 en una RTX 3060 (2-4 horas por estilo). La exportacion se hace con `torch.onnx.export` (opset 17, alto y ancho dinamicos), seguida de `onnxslim` y conversion de los inicializadores a fp16 con un `Cast` a float32 en el grafo, de modo que cualquier build de ONNX Runtime en CPU puede ejecutarlo sin kernels fp16. La verificacion reporta una diferencia absoluta media maxima de 0,006 sobre 255 respecto al modelo fp32 de PyTorch en 10 imagenes de 256 px (limite 2/255).
+Los datos de entrenamiento son COCO train2017 (118.287 imágenes), redimensionadas a 320 px de lado corto y recortadas al centro, con 59.000 iteraciones por estilo, batch 4, recortes aleatorios de 256 px con volteos (236.000 recortes), optimizador Adam con lr 1e-3 durante la primera mitad y decaimiento lineal hasta 1e-5, semilla 42 y unas 2,1 h por estilo en una RTX 3060. Las imágenes de estilo son cinco pinturas de dominio público (Starry Night, The Blue Boat, The Night Watch, Le Moulin de la Galette y The Great Wave off Kanagawa). La model card documenta dos incidencias: watercolor-wash se reanudó desde el checkpoint de 30.000 iteraciones tras un fallo en la 35.000, y los loaders de contenido cambian de memmap a FileCache a partir de baroque-dark sin alterar los recortes.
 
 ## Capacidades
 
-- Transferencia de estilo image-to-image en cinco estilos pictoricos: `oil-classic`, `watercolor-wash`, `baroque-dark`, `pastel-soft` e `ink-wash`.
-- Entrada `[1, 3, H, W]` float32 RGB en rango 0-255, con alto y ancho dinamicos (multiplos de 4).
-- Salida `[1, 3, H, W]` float32 en rango 0-255; la aplicacion consumidora aplica el recorte final.
-- Inferencia en CPU sin necesidad de GPU ni de soporte fp16 en el runtime.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni vision de proposito general.
-- No hay capacidades multilingues: el modelo no procesa lenguaje.
+- Transferencia de estilo pictórico imagen a imagen con cinco estilos predefinidos: oil-classic, watercolor-wash, baroque-dark, pastel-soft e ink-wash.
+- Entrada de resolución dinámica (H y W múltiplos de 4), lo que permite procesar desde recortes pequeños hasta imágenes de 1024 px o más.
+- Inferencia en CPU con ONNX Runtime sin necesidad de kernels fp16, gracias a la conversión interna de los inicializadores a float32.
+- Ejecución determinista y ligera: cinco grafos de 3,39 MB cada uno, adecuados para integración en apps móviles y pipelines de imagen.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, visión semántica ni audio; es exclusivamente un transformador de imagen a imagen.
 
 ## Casos de uso
 
-- Filtro de estilo en la app PetRegal: el caso de uso real y unico documentado. La app carga uno de los cinco `.onnx` y aplica el estilo sobre la foto de la mascota; el contrato de entrada/salida y las dimensiones dinamicas estan pensados para esta integracion.
-- Prototipado de pipelines de estilo en Android: sirve como referencia de exportacion ONNX con pesos fp16 y cast a float32, util para validar el flujo completo antes de sustituir por redes de mayor calidad.
-- Pruebas de integracion de ONNX Runtime en movil: al pesar 3,39 MB y ejecutarse en CPU, permite verificar carga de modelos, gestion de tensores dinamicos y latencia en dispositivos reales sin depender de aceleradores.
-- Generacion de miniaturas estilizadas en backend: con una latencia de escritorio de 1,0-1,2 s a 1024x724 en onnxruntime CPU 1.24.1, es viable para procesar lotes pequenos de imagenes en servidor sin GPU.
-- Experimentacion docente con fast neural style: el repositorio incluye comandos de entrenamiento, logs por estilo y verificacion, lo que lo hace util para reproducir el metodo de Johnson et al. a pequena escala.
-- Base para reentrenamiento: el autor documenta `training/run_all.sh` con `ITERS` alto y COCO train2017 para reemplazar los `.onnx` manteniendo nombres y contrato, de modo que sirve como esqueleto de un pipeline de estilo propio.
+- Filtros de estilo en aplicaciones móviles: integración directa en apps Android como PetRegal, ejecutando los grafos ONNX en CPU con latencia de alrededor de 1 s en escritorio a 1024 x 724 y un objetivo de 12 s en teléfono de referencia.
+- Procesamiento por lotes de retratos de mascotas: la model card cita 22 entradas de mascotas para evaluar la pérdida retenida, lo que encaja con un uso de generación de variantes estilizadas de un mismo retrato.
+- Generación de avatares y contenido para redes: aplicar uno de los cinco estilos a fotos de usuario para producir imágenes listas para publicar sin dependencia de servicios en la nube.
+- Previsualización de estilos en herramientas de edición: al ser grafos pequeños y rápidos, permiten mostrar varias propuestas de estilo sobre la misma imagen casi en tiempo real.
+- Pipelines de imagen en servidor sin GPU: ONNX Runtime en CPU con 4 hilos ofrece alrededor de 0,96-1,0 s por imagen a 1024 x 724, suficiente para tareas de baja concurrencia.
+- Investigación y docencia sobre transferencia de estilo: el código de entrenamiento (`training/train_style.py`), los ficheros de pérdida y la procedencia de las imágenes permiten reproducir el pipeline con licencias claras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, por no ser un modelo de lenguaje. La model card sí aporta métricas internas de pérdida y de fidelidad de la exportación:
 
-Los unicos datos de rendimiento son operativos: latencia de escritorio de aproximadamente 1,0-1,2 s a 1024x724 con onnxruntime 1.24.1 en CPU, y una desviacion media absoluta de 0,006 sobre 255 frente al modelo fp32 de PyTorch en 10 imagenes de 256 px. Las puertas de calidad de la app (dos revisores valorando "parece pintado, pelo y ojos legibles" con un minimo del 80 % en 20 retratos de mascotas, y latencia maxima de 12 s a 1024 px en el telefono de referencia) no se han medido.
+| Metrica | oil-classic | watercolor-wash | baroque-dark | pastel-soft | ink-wash |
+|---|---|---|---|---|---|
+| Pérdida final contenido | 310546 | 183774 | 193586 | 230053 | 354214 |
+| Pérdida final estilo | 104495 | 84080 | 81323 | 87217 | 140403 |
+| Diff ORT vs PyTorch fp32, media | 0.0117 | 0.0108 | 0.0050 | 0.0106 | 0.0136 |
+| Diff ORT vs PyTorch fp32, máx | 0.119 | 0.121 | 0.092 | 0.086 | 0.465 |
+| Pérdida retenida vs r3 | 0.929 (-7,1 %) | 0.911 (-8,9 %) | 0.915 (-8,5 %) | 0.920 (-8,0 %) | 0.962 (-3,8 %) |
+
+Además, la model card indica que la latencia en escritorio (ONNX Runtime CPU, 4 hilos, 1024 x 724) es de aproximadamente 0,96-1,0 s, dentro de ±3 % respecto a la versión r3, y que la deriva de color frente a r3 es de dE76 entre 0,26 y 0,57 en las medias del conjunto.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta pensado para CPU. No se documenta consumo de VRAM.
-- GPU recomendadas: no disponible; el autor menciona una RTX 3060 solo para el reentrenamiento previsto, no para inferencia.
-- GPU de consumo: irrelevante para inferencia, ya que corre en CPU. Para reentrenar, una RTX 3060 es la referencia indicada por el autor.
-- Despliegue: ONNX Runtime (probado con 1.24.1 en CPU). No se documentan pruebas con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: aproximadamente 1,0-1,2 s por imagen a 1024x724 en CPU de escritorio. Throughput no disponible.
-- Movil: la latencia en el telefono de referencia no se ha medido.
+- VRAM estimada: no aplica para inferencia en CPU; en GPU, los grafos de 3,39 MB ocupan una fracción mínima de memoria, aunque no se documenta un requisito formal.
+- GPU recomendadas: el entrenamiento se realizó en una RTX 3060; para inferencia no se especifica GPU concreta y la ruta validada es ONNX Runtime en CPU.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño de los ficheros; también en CPU de escritorio y, según el objetivo de latencia declarado, en teléfonos de referencia.
+- Opciones de despliegue: ONNX Runtime (CPU validado); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: alrededor de 0,96-1,0 s por imagen a 1024 x 724 en CPU de escritorio con 4 hilos; el objetivo de latencia en teléfono de referencia (≤ 12 s a 1024 px) sigue abierto según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Estilos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ipsilondev/painterly-style-nets-onnx` | Fast neural style, 5 estilos | no disponible (3,39 MB por red) | Resolucion dinamica, multiplos de 4 | BSD-3-Clause | Hugging Face, ONNX |
-| Ejemplo `pytorch/examples/fast_neural_style` | Fast neural style, referencia | no disponible | Resolucion fija en el ejemplo original | BSD-3-Clause | GitHub |
-| Modelos de style transfer ONNX genericos | Fast neural style | variable | variable | variable | Hugging Face |
+| painterly-style-nets-onnx | Fast neural style ONNX | 5 x 3,39 MB | 5 | BSD-3-Clause | Hugging Face |
+| Ejemplos fast_neural_style de PyTorch | Fast neural style PyTorch | no disponible | según checkpoint | BSD-3-Clause | GitHub |
+| Alternativas de style transfer en ONNX | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas concretas en la informacion proporcionada. La comparacion con el ejemplo de PyTorch es directa porque el autor declara que sigue esa implementacion; las diferencias son el entrenamiento propio, la exportacion a ONNX con dimensiones dinamicas y el empaquetado fp16.
+La comparación con otras alternativas de la misma categoría no está disponible en la información proporcionada; la referencia más directa es la implementación de los ejemplos de PyTorch, de la que este proyecto toma la arquitectura y la pérdida.
 
 ## Limitaciones y advertencias
 
-- Calidad insuficiente para produccion: 600 iteraciones por estilo frente a las 2 epocas previstas, con artefactos de textura visibles, segun el propio autor.
-- Las puertas de calidad de la app no estan medidas: ni la valoracion subjetiva de revisores ni la latencia en el telefono de referencia.
-- Entrenado sobre solo 165 imagenes de COCO val2017, lo que limita la variedad de contenido y puede generalizar mal fuera de retratos de mascotas.
-- Riesgo de artefactos y distorsiones en caras, ojos y texturas finas (pelo), precisamente los elementos que la app quiere preservar.
-- No es un modelo de proposito general: no procesa texto, audio ni otras modalidades, y no soporta tool calling ni agentes.
-- Licencia BSD-3-Clause: permite uso comercial con atribucion y conservacion del aviso de copyright; conviene revisar las condiciones de las imagenes de estilo (dominio publico, escaneos de Wikimedia Commons) y de COCO val2017 (uso solo para entrenamiento, ninguna imagen incluida en el repositorio).
-- El modelo esta disenado para un unico consumidor (PetRegal); su contrato de E/S esta acoplado a esa app.
-- Sesgos conocidos: no documentados. Al trabajar sobre imagenes, hereda los sesgos de la distribucion de COCO val2017 y de las pinturas de estilo elegidas.
+- Modelo de nicho: la model card declara que la app PetRegal es su único consumidor, por lo que no está pensado ni validado como servicio general.
+- Estado no final: la release r5 tiene pendientes la revisión de dos evaluadores (criterio "looks painted, fur and eyes readable" ≥ 80 % sobre 20 retratos CC0 distintos) y la comprobación de latencia en teléfono de referencia; la evaluación actual usó 4 fotos distintas, 22 entradas derivadas y un solo revisor.
+- Sin benchmarks estándar ni validación externa; las métricas publicadas son internas y comparan contra la versión r3 del propio autor.
+- Solo cinco estilos fijos; no admite estilos arbitrarios ni ajuste por imagen en tiempo de inferencia.
+- No procesa texto, audio ni razonamiento; no dispone de tool calling ni capacidades de agente.
+- Riesgo de artefactos y deriva de color en entradas muy distintas de las de entrenamiento (retratos de mascotas), aunque la deriva medida frente a r3 es pequeña.
+- Licencia BSD-3-Clause: permite uso comercial con atribución y conservación del aviso de copyright; las imágenes de estilo son de dominio público, pero las imágenes de contenido COCO tienen licencias Flickr por imagen bajo los términos de COCO y no se incluyen en el repositorio.
+- El repositorio figura con 0 descargas y 0 likes, sin señales de adopción ni mantenimiento por parte de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ipsilondev/painterly-style-nets-onnx
-- Ejemplo de referencia `fast_neural_style` (PyTorch): https://github.com/pytorch/examples/tree/main/fast_neural_style
-- Paper de fast neural style (Johnson, Alahi, Fei-Fei 2016): no disponible en la informacion proporcionada
-- COCO val2017: http://images.cocodataset.org
-- Repositorio de la app PetRegal: no disponible en la informacion proporcionada
-- Provenance de imagenes de estilo: `training/style_images_provenance.json` dentro del repositorio del modelo
+- Ejemplos de fast neural style de PyTorch (referencia de arquitectura y pérdida): https://github.com/pytorch/examples/tree/main/fast_neural_style
+- Paper de referencia (Johnson, Alahi, Fei-Fei 2016): no disponible en la información proporcionada
+- Dataset COCO train2017: http://images.cocodataset.org
+- Aplicación PetRegal (com.ipsilondev.petregal): no disponible enlace en la información proporcionada

@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "MarcelDeSutter/mini-frontier-lab-base",
+  "slug": "marceldesutter-mini-frontier-lab-base",
+  "author": "MarcelDeSutter",
+  "url": "https://huggingface.co/MarcelDeSutter/mini-frontier-lab-base",
+  "created_at": "2026-12-13T22:59:17.000Z",
+  "updated_at": "2026-12-13T22:59:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 477973760,
+  "parameters_human": "478.0M",
+  "storage_bytes": 1912323688,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

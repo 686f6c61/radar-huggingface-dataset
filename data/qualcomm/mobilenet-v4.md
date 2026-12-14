@@ -2,149 +2,105 @@
 
 ## Resumen
 
-MobileNet-v4 es una red neuronal convolucional (CNN) para clasificacion de imagenes, publicada en Hugging Face por Qualcomm como parte de su catalogo Qualcomm AI Hub Models. El modelo clasifica imagenes del dataset ImageNet y tambien puede utilizarse como backbone para construir modelos mas complejos orientados a casos de uso concretos (deteccion, segmentacion, clasificacion personalizada). Su relevancia actual no esta en el tamano, sino en el enfoque: el repositorio no distribuye pesos de investigacion, sino artefactos ya exportados y optimizados para ejecutarse sobre la NPU Hexagon de los chipsets Snapdragon y Dragonwing.
+MobileNet-v4 es una red neuronal convolucional (CNN) para clasificación de imágenes, publicada por Qualcomm como parte de su catálogo Qualcomm AI Hub Models. El modelo está optimizado para ejecutarse en dispositivos con aceleración NPU de Qualcomm (Snapdragon y Dragonwing), y se distribuye con pesos pre-exportados en múltiples formatos (ONNX, QNN_DLC, TFLITE) tanto en precisión float como cuantizados w8a8. Con 9,68 millones de parámetros y una entrada de 224x224 píxeles, es un modelo de backbone ligero pensado para inferencia en tiempo real en el borde.
 
-Tecnicamente se trata de un modelo pequeno: 9,68 millones de parametros, entrada de 224x224 pixeles y un peso de 37,0 MB en precision float, que se reduce a 10,2 MB con cuantizacion w8a8. La model card no especifica que variante concreta de MobileNetV4 se ha exportado; el recuento de parametros es el unico dato disponible para caracterizarla. El checkpoint indicado es ImageNet y la licencia declarada es MIT.
+La relevancia de esta ficha reside en que no se trata de una implementación genérica del paper MobileNetV4, sino de una versión empaquetada y perfilada por Qualcomm para su SDK QAIRT 2.51, con métricas de latencia medidas sobre hardware concreto. Esto lo convierte en una pieza útil para pipelines de visión en móvil, IoT y computación embebida donde el coste energético y la latencia importan más que la precisión bruta.
 
-La model card es, sobre todo, una guia de despliegue: ofrece descargas listas para produccion en ONNX (float y w8a8), QNN_DLC (float y w8a8) y TFLite (float y w8a8), junto con tiempos de inferencia medidos sobre mas de una docena de chipsets. Los tiempos van de 0,302 ms a 1,733 ms con la NPU como unidad de computo principal, lo que lo sitúa como un componente viable para pipelines de vision en tiempo real en dispositivo.
+El modelo se apoya en la implementación de referencia de jaiwei98 (MobileNetV4-pytorch) y se publica bajo licencia MIT. La información disponible no incluye datos de precisión (top-1, top-5) en ImageNet, ni detalles del dataset de entrenamiento, ni resultados de benchmarks de clasificación; la model card se centra en el rendimiento de inferencia por dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional MobileNetV4 (la model card no especifica la variante concreta) |
+| Arquitectura | CNN (MobileNetV4), backbone para clasificación de imágenes |
 | Parametros totales | 9,68 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de 224x224) |
-| Tipos de cuantizacion | float y w8a8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | no aplica (no procesa texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224x224 píxeles) |
+| Tipos de cuantizacion | float (FP32/FP16 según runtime) y w8a8 (pesos y activaciones a 8 bits) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC y TFLITE (float y w8a8); el repositorio declara PyTorch como libreria |
-
-Datos adicionales declarados en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Resolucion de entrada | 224x224 |
-| Checkpoint | ImageNet |
-| Tamano del modelo (float) | 37,0 MB |
-| Tamano del modelo (w8a8) | 10,2 MB |
-| Caso de uso | image_classification |
-| Unidad de computo principal | NPU (en todas las mediciones publicadas) |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE (pre-exportados); PyTorch para exportación personalizada |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia MobileNetV4, descrita en el paper arXiv:2404.10518 ("MobileNetV4", referenciado en las etiquetas del repositorio). Se trata de una familia de CNN disenada para el ecosistema movil, cuyo objetivo es ofrecer una relacion precision/latencia competitiva bajo restricciones severas de memoria y computo. La model card de Qualcomm no entra en detalle sobre los bloques internos ni sobre el recetario de busqueda de arquitectura empleado; unicamente indica que esta basado en la implementacion de `jaiwei98/MobileNetV4-pytorch` y que el checkpoint corresponde a ImageNet.
+MobileNetV4 es una familia de CNNs diseñada para eficiencia en dispositivos móviles, basada en el paper arXiv:2404.10518. La implementación concreta de este repositorio sigue el trabajo de jaiwei98/MobileNetV4-pytorch y se distribuye con un checkpoint entrenado en ImageNet. La model card no detalla el número de tokens de entrenamiento (no aplica), la composición exacta del dataset, ni si hubo fases de ajuste fino adicionales; solo se indica que el checkpoint es de ImageNet. Tampoco se especifican innovaciones de arquitectura más allá de lo que corresponde a MobileNetV4 (bloques convolucionales eficientes, diseño orientado a NPU), ni técnicas de decodificación especulativa, atención lineal o mecanismos híbridos, ya que no son aplicables a una CNN de clasificación.
 
-No se especifican en la informacion disponible el numero de imagenes de entrenamiento, la composicion exacta del dataset mas alla de ImageNet, ni si hubo etapas de ajuste fino adicionales. Tampoco aplican tecnicas de alineacion tipo RLHF o DPO, al no ser un modelo generativo de lenguaje. La innovacion practica de este repositorio no esta en el entrenamiento, sino en el proceso de exportacion y compilacion con Qualcomm AI Hub Workbench y QAIRT 2.50, que produce artefactos especificos por runtime (ONNX, QNN_DLC, TFLITE) y permite reexportar con pesos ajustados, formas de entrada personalizadas y configuraciones de dispositivo objetivo mediante la libreria `qai_hub_models`.
+El valor técnico diferencial de esta publicación no está en el entrenamiento, sino en el proceso de compilación y perfilado con Qualcomm AI Hub Workbench: el modelo se convierte a formatos QNN_DLC y TFLITE, se cuantiza a w8a8 y se mide su latencia en NPU sobre chipsets concretos. Es, por tanto, un artefacto de despliegue más que una contribución de investigación.
 
 ## Capacidades
 
-- Clasificacion de imagenes: asigna una imagen de entrada de 224x224 a una de las clases del checkpoint ImageNet.
-- Extraccion de caracteristicas (backbone): se puede reutilizar como extractor convolucional para modelos posteriores de deteccion, segmentacion o clasificacion especifica de dominio.
-- Ajuste fino: la model card indica explicitamente que se pueden exportar checkpoints personalizados con pesos ajustados.
-- Inferencia en tiempo real: los tiempos medidos estan por debajo de 2 ms en todos los chipsets listados, con la NPU como unidad de computo principal.
-- Despliegue multiplataforma: artefactos en ONNX, QNN_DLC y TFLITE, en precision float y cuantizados w8a8.
-- Integracion movil: el repositorio esta etiquetado para Android y compilado con QAIRT, lo que facilita su uso en aplicaciones de dispositivo.
-- Tool calling / function calling: no aplica (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica.
-- Vision: si, clasificacion de imagen. Audio y modo de razonamiento explicito: no disponibles.
+- Clasificación de imágenes en el dataset ImageNet (1.000 clases) con entrada de 224x224 píxeles.
+- Uso como backbone convolucional para modelos de visión más complejos (detección, segmentación, embeddings visuales) mediante fine-tuning o extracción de características.
+- Inferencia en tiempo real sobre NPU de Qualcomm, con latencias por debajo del milisegundo en los chipsets más recientes.
+- Ejecución en formatos ONNX, QNN_DLC y TFLITE, lo que permite integrarlo en runtimes de Android, Linux embebido y ONNX Runtime.
+- Soporte de cuantización w8a8 para reducir el tamaño del modelo de 37,0 MB a 10,2 MB.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües, visión generativa, audio ni modo de pensamiento; es un modelo puramente discriminativo de visión.
 
 ## Casos de uso
 
-- Clasificacion de imagenes en tiempo real en aplicaciones Android: el modelo cabe en 10,2 MB cuantizado y se ejecuta en la NPU en menos de 1 ms en chipsets de gama alta, lo que permite clasificar fotogramas de camara sin bloquear el hilo de interfaz.
-- Backbone para modelos personalizados: al ser una CNN de 9,68 M de parametros con salida de caracteristicas convolucionales, se puede congelar total o parcialmente y anadir cabezas de deteccion, segmentacion o clasificacion de dominio especifico.
-- Etiquetado automatico de galerias fotograficas en el dispositivo: clasificacion local de imagenes para agruparlas por categoria sin enviar datos a un servidor, lo que reduce coste de red y mejora la privacidad.
-- Control de calidad visual en linea de produccion: con inferencias por debajo de 2 ms en hardware embebido Dragonwing o QCS, se puede inspeccionar cada pieza en una cinta transportadora y descartar defectos en tiempo real.
-- Moderacion y filtrado de contenido visual: uso como primer clasificador barato en un pipeline en cascada, dejando las imagenes dudosas para un modelo mayor o revision humana.
-- Reconocimiento de escenas para accesibilidad: descripcion categorica del entorno captado por la camara de un dispositivo movil para alimentar sistemas de asistencia visual.
-- Domotica y videovigilancia: clasificacion local de eventos (persona, vehiculo, animal, objeto) en camaras con SoC Snapdragon o Dragonwing, evitando subir video a la nube.
-- Destilacion y prototipado rapido: servir como modelo de referencia o alumno/maestro en experimentos de compresion o busqueda de arquitectura, dado su tamano reducido y su licencia permisiva.
+- Clasificación de imágenes en aplicaciones Android: el modelo se puede integrar mediante TFLITE u ONNX Runtime en una app móvil para etiquetar fotos en el dispositivo, con latencias de 0,3 a 1,4 ms en NPU según el chipset, sin enviar datos a la nube.
+- Backbone para detección de objetos en el borde: al ser una CNN ligera de 9,68 M de parámetros, se puede conectar a cabezas de detección (tipo SSD o YOLO ligero) y ejecutar en cámaras IP o dispositivos IoT con Snapdragon, manteniendo el consumo energético bajo.
+- Moderación de contenido visual en tiempo real: clasificación rápida de fotogramas de vídeo para filtrar contenido no deseado en plataformas móviles, aprovechando la cuantización w8a8 para reducir el uso de memoria a 10,2 MB.
+- Preprocesamiento en pipelines de visión industrial: clasificación de piezas o defectos en líneas de fabricación con hardware Dragonwing (QCS8550, IQ-8275), donde la latencia de 0,5 a 1,2 ms permite inspección a alta cadencia.
+- Extracción de características para búsqueda visual: usar la salida del backbone como embedding para indexar imágenes en un dispositivo sin conexión, útil en aplicaciones de galería o realidad aumentada.
+- Prototipado rápido con Qualcomm AI Hub Workbench: exportar el modelo con formas de entrada personalizadas o pesos ajustados mediante la librería ai-hub-models, y perfilarlo en dispositivos alojados antes de producir el binario final.
+- Aplicaciones de accesibilidad: reconocimiento de objetos para asistencia a personas con discapacidad visual en teléfonos Snapdragon, donde la inferencia local evita la latencia de red y protege la privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (top-1 o top-5 en ImageNet) en la informacion disponible. La model card si publica mediciones de latencia y memoria pico por chipset, con runtime ONNX y la NPU como unidad de computo principal. Se reproduce una seleccion; el listado completo figura en la model card de origen.
+La model card no publica resultados de precisión (top-1/top-5 en ImageNet) ni comparaciones con otros modelos en tareas de clasificación. Sí incluye una tabla de latencia de inferencia por dispositivo y precisión, que se resume a continuación con los valores más representativos:
 
-| Chipset | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
-|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 for Galaxy Mobile | float | 0,444 | 0 - 43 |
-| Snapdragon 8 Elite Gen 5 for Galaxy Mobile | w8a8 | 0,337 | 0 - 53 |
-| Snapdragon 8 Elite for Galaxy Mobile | float | 0,503 | 0 - 39 |
-| Snapdragon 8 Elite for Galaxy Mobile | w8a8 | 0,367 | 0 - 53 |
-| Snapdragon X2 Elite | float | 0,379 | 2 - 2 |
-| Snapdragon X2 Elite | w8a8 | 0,302 | 1 - 1 |
-| Snapdragon X Elite | float | 0,823 | 22 - 22 |
-| Snapdragon X Elite | w8a8 | 0,548 | 10 - 10 |
-| Snapdragon 8 Gen 3 Mobile | float | 0,613 | 0 - 74 |
-| Snapdragon 8 Gen 3 Mobile | w8a8 | 0,426 | 0 - 84 |
-| Snapdragon 8 Gen 1 Mobile | float | 1,436 | 0 - 77 |
-| Snapdragon 8 Gen 1 Mobile | w8a8 | 0,778 | 0 - 89 |
-| Qualcomm Dragonwing IQ-8275 | float | 1,27 | 1 - 5 |
-| Qualcomm Dragonwing IQ-8275 | w8a8 | 0,685 | 0 - 4 |
-| Qualcomm Dragonwing QCS8550 (Proxy) | float | 0,865 | 0 - 37 |
-| Qualcomm Dragonwing QCS8550 (Proxy) | w8a8 | 0,578 | 0 - 76 |
-| Qualcomm QCS8450 | float | 1,436 | 0 - 77 |
-| Qualcomm QCS8450 | w8a8 | 0,778 | 0 - 89 |
-| Qualcomm Dragonwing IQ-9075 | float | 1,201 | 1 - 4 |
-| Qualcomm Dragonwing IQ-9075 | w8a8 | 0,691 | 0 - 3 |
-| Qualcomm Dragonwing IQ-X7181 | float | 0,823 | 22 - 22 |
-| Qualcomm Dragonwing IQ-X7181 | w8a8 | 0,548 | 10 - 10 |
-| Qualcomm Dragonwing Q-8750 | float | 0,503 | 0 - 39 |
-| Qualcomm Dragonwing QCS6490 | w8a8 | 1,733 | 0 - 3 |
+| Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
+|---|---|---|---|---|---|
+| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 0,448 | 0-41 | NPU |
+| ONNX | float | Snapdragon X2 Elite | 0,370 | 2-2 | NPU |
+| ONNX | float | Snapdragon 8 Gen 3 | 0,613 | 0-74 | NPU |
+| ONNX | float | Snapdragon 8 Gen 1 | 1,442 | 0-79 | NPU |
+| ONNX | w8a8 | Snapdragon 8 Elite Gen 5 For Galaxy | 0,339 | 0-54 | NPU |
+| ONNX | w8a8 | Snapdragon X2 Elite | 0,278 | 1-1 | NPU |
+| ONNX | w8a8 | Snapdragon 8 Gen 3 | 0,426 | 0-84 | NPU |
+| ONNX | w8a8 | Snapdragon 8 Gen 1 | 0,754 | 0-90 | NPU |
 
-Observaciones a partir de estos datos: la cuantizacion w8a8 reduce el tiempo de inferencia entre un 15 % y un 40 % segun el chipset; el modelo nunca supera los 2 ms por inferencia ni los 89 MB de memoria pico en las configuraciones medidas. No se publican datos de throughput por lotes ni de precision cuantizada frente a float.
+No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K ni equivalentes de visión como top-1 en ImageNet) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 0,5 GB en float (peso de 37,0 MB mas activaciones) y del orden de 0,1 GB en w8a8 (peso de 10,2 MB). En las mediciones de Qualcomm la memoria pico observada va de 1 MB a 89 MB segun chipset y precision.
-- GPU recomendadas: no se requiere GPU. El modelo esta optimizado para la NPU Hexagon integrada en los SoC Snapdragon y Dragonwing, que es donde se han obtenido los tiempos publicados.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna e incluso en graficas integradas, dado su tamano. Tambien es viable en CPU, aunque sin las optimizaciones de la NPU.
-- Movil y edge: es su entorno natural. Funciona en Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite, QCS6490, QCS8450, QCS8550, IQ-8275, IQ-9075, IQ-X7181 y Q-8750, entre otros.
-- Opciones de despliegue: ONNX Runtime 1.30.0, Qualcomm AI Engine Direct (QNN_DLC) con QAIRT 2.50, TensorFlow Lite (TFLITE) y PyTorch. La exportacion personalizada se realiza con la libreria `qai_hub_models` y el servicio Qualcomm AI Hub Workbench.
-- Latencia: entre 0,302 ms y 1,733 ms por inferencia en NPU segun chipset y precision. La mejor marca corresponde a Snapdragon X2 Elite en w8a8 (0,302 ms) y la peor a QCS6490 en w8a8 (1,733 ms).
-- Throughput: no disponible. No se publican mediciones por lotes ni imagenes por segundo.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para NPU integrada. En memoria del dispositivo, el tamaño es de 37,0 MB en float y 10,2 MB en w8a8.
+- GPU recomendadas: no se especifican GPU de escritorio; el objetivo son NPU de Qualcomm (Snapdragon 8 Gen 1/3, 8 Elite, X Elite, X2 Elite, Dragonwing QCS8550, QCS8450, IQ-8275, IQ-9075, IQ-X7181, Q-8750).
+- ¿Cabe en GPU de consumo? No hay datos de ejecución en GPU consumer (RTX 4090, etc.); el modelo es lo bastante pequeño como para caber en cualquier GPU, pero la model card no reporta métricas en ese hardware.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), TFLITE; exportación personalizada mediante la librería ai-hub-models de Qualcomm.
+- Latencia y throughput: latencias de 0,278 a 1,878 ms por inferencia en NPU según chipset y precisión (ver tabla de benchmarks). El throughput no se reporta explícitamente, pero a 0,3 ms por imagen equivale a más de 3.000 imágenes por segundo en el mejor caso teórico.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a la posicion de cada familia. Los valores numericos de los modelos alternativos se marcan como no disponibles para no introducir cifras no verificadas.
+No se dispone de datos de precisión ni de comparaciones oficiales con otros backbones en la información proporcionada. A modo orientativo, se comparan características estructurales con alternativas habituales de la misma categoría, sin afirmar rendimiento superior o inferior:
 
-| Modelo | Parametros | Entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Entrada | Formatos | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| MobileNet-v4 (qualcomm/MobileNet-v4) | 9,68 M | 224x224 | MIT | Hugging Face y Qualcomm AI Hub, con artefactos ONNX, QNN_DLC y TFLITE | Optimizado para NPU Hexagon; latencias medidas entre 0,302 y 1,733 ms |
-| MobileNetV3 | no disponible | no disponible | no disponible | no disponible | Familia predecesora de la misma linea, tambien orientada a dispositivos moviles |
-| EfficientNet-Lite | no disponible | no disponible | no disponible | no disponible | Alternativa habitual en vision embebida con restricciones de latencia |
-| MobileOne | no disponible | no disponible | no disponible | no disponible | Arquitectura centrada en baja latencia en dispositivo |
-| ResNet-50 | no disponible | no disponible | no disponible | no disponible | Referencia clasica de backbone, con mucha mayor huella de computo |
+| MobileNet-v4 (este) | 9,68 M | 224x224 | ONNX, QNN_DLC, TFLITE | MIT | Optimizado para NPU Qualcomm |
+| MobileNetV3 | ~5,4 M (large) | 224x224 | PyTorch, TFLITE, ONNX | Apache 2.0 | Backbone móvil genérico |
+| EfficientNet-B0 | ~5,3 M | 224x224 | PyTorch, TFLITE, ONNX | Apache 2.0 | Escalado compuesto |
+| ResNet-18 | ~11,7 M | 224x224 | PyTorch, ONNX | BSD-3 | CNN clásica de referencia |
+
+La comparación de precisión y latencia entre estos modelos no está disponible en la información proporcionada; se recomienda consultar el paper de MobileNetV4 (arXiv:2404.10518) para datos de accuracy.
 
 ## Limitaciones y advertencias
 
-- Sesgos del dataset: el checkpoint esta entrenado sobre ImageNet, un conjunto con clases desbalanceadas y sesgo hacia categorias y contextos propios de paises occidentales. El rendimiento puede degradarse en dominios alejados de esa distribucion.
-- Falsos positivos y calibracion: al ser un clasificador cerrado de 1000 clases, siempre devuelve una etiqueta aunque la imagen no corresponda a ninguna categoria conocida. En produccion conviene aplicar umbrales de confianza y una clase de rechazo.
-- Robustez: no se publican datos de robustez frente a oclusiones, cambios de iluminacion, rotaciones o imagenes adversarias. No hay informacion sobre comportamiento fuera de distribucion.
-- Precision cuantizada: la model card ofrece w8a8 pero no documenta la perdida de precision (top-1 o top-5) respecto a float. Es una incognita a validar antes de desplegar.
-- Restricciones de licencia: el codigo y la exportacion se publican bajo licencia MIT, permisiva para uso comercial. Sin embargo, el checkpoint procede de ImageNet, cuyos terminos de uso restringen el uso del dataset a fines de investigacion no comerciales; conviene revisar la situacion antes de un despliegue comercial con los pesos originales.
-- Dependencia de hardware: los datos de rendimiento publicados corresponden a NPU de Qualcomm con QAIRT 2.50. En otras plataformas el comportamiento no esta documentado.
-- Idiomas y texto: no aplica, el modelo solo procesa imagenes. No hay capacidades de generacion, razonamiento, tool calling ni agentes.
-- Idoneidad de variante: la model card no identifica la variante concreta de MobileNetV4 exportada, lo que dificulta comparar de forma estricta con resultados publicados en el paper.
-- Madurez del repositorio: registra 0 descargas y 0 likes en el momento de la consulta, con fecha de creacion y ultima actualizacion identicas. Es un artefacto de publicacion, no un modelo con comunidad activa.
+- No se publican métricas de precisión (top-1/top-5) en la model card, por lo que no es posible evaluar su calidad de clasificación sin ejecutar validación propia.
+- El checkpoint está entrenado en ImageNet; el rendimiento en dominios alejados de ese dataset (imágenes médicas, satelitales, industriales) puede degradarse sin fine-tuning.
+- La cuantización w8a8 puede introducir pérdida de precisión respecto a float; no se documenta la caída exacta en accuracy.
+- El modelo está optimizado y perfilado para hardware Qualcomm; su uso en otras NPU o GPU no está validado en esta publicación.
+- No dispone de capacidades de texto, razonamiento, tool calling ni agentes; cualquier caso de uso que requiera lenguaje queda fuera de su alcance.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las licencias de las dependencias (QAIRT, ONNX Runtime) y del checkpoint original de jaiwei98.
+- Riesgo de sesgo heredado del dataset ImageNet (clases desbalanceadas, etiquetas culturalmente sesgadas); no se documentan análisis de sesgo.
+- Al ser un modelo de clasificación cerrada a 1.000 clases, no puede detectar objetos fuera de ese vocabulario sin reentrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qualcomm/MobileNet-v4
-- Modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/mobilenet_v4
-- Repositorio Qualcomm AI Hub Models (entrada MobileNet-v4, v0.64.0): https://github.com/qualcomm/ai-hub-models/blob/v0.64.0/src/qai_hub_models/models/mobilenet_v4
-- Repositorio general de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
+- Página en Qualcomm AI Hub: https://aihub.qualcomm.com/models/mobilenet_v4
+- Repositorio ai-hub-models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/mobilenet_v4
+- Implementación de referencia MobileNetV4-pytorch: https://github.com/jaiwei98/MobileNetV4-pytorch
+- Paper MobileNetV4: https://arxiv.org/abs/2404.10518
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Registro en Qualcomm AI Hub Workbench: https://myaccount.qualcomm.com/signup
-- Implementacion PyTorch de referencia: https://github.com/jaiwei98/MobileNetV4-pytorch
-- Paper de referencia (MobileNetV4): https://arxiv.org/abs/2404.10518
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilenet_v4/releases/v0.64.0/mobilenet_v4-onnx-float.zip
-- Descarga ONNX w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilenet_v4/releases/v0.64.0/mobilenet_v4-onnx-w8a8.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilenet_v4/releases/v0.64.0/mobilenet_v4-qnn_dlc-float.zip
-- Descarga QNN_DLC w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilenet_v4/releases/v0.64.0/mobilenet_v4-qnn_dlc-w8a8.zip
-- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilenet_v4/releases/v0.64.0/mobilenet_v4-tflite-float.zip
-- Descarga TFLITE w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobilenet_v4/releases/v0.64.0/mobilenet_v4-tflite-w8a8.zip
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
-- Informacion corporativa de Qualcomm: https://www.qualcomm.com/company
-- Qualcomm en Wikipedia: https://en.wikipedia.org/wiki/Qualcomm
+- Web de Qualcomm: https://www.qualcomm.com/

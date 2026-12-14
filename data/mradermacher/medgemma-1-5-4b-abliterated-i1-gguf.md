@@ -2,84 +2,91 @@
 
 ## Resumen
 
-medgemma-1.5-4b-abliterated-i1-GGUF es una cuantización en formato GGUF del modelo medgemma-1.5-4b-abliterated, publicada por el usuario mradermacher. Se trata de una versión "abliterated" (es decir, con las capas de rechazo eliminadas o atenuadas mediante técnicas de abliteration) de un modelo de la familia MedGemma, orientada a tareas del ámbito médico. El modelo base del que deriva no está documentado en la información disponible, por lo que los detalles sobre su arquitectura y entrenamiento no pueden confirmarse.
+medgemma-1.5-4b-abliterated-i1-GGUF es una cuantizacion en formato GGUF del modelo harshitsiwach/medgemma-1.5-4b-abliterated, un derivado "abliterated" (tambien etiquetado como uncensored, decensored y heretic) del modelo medico MedGemma de Google. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de modelos open source, e incluye tanto cuantizaciones estaticas como cuantizaciones con imatrix (i1). El modelo conserva la arquitectura Gemma 3 del original, con aproximadamente 3.880 millones de parametros y capacidades multimodales (vision), segun indica la propia model card al referirse a el como "vision model".
 
-La relevancia de esta publicación radica en su formato: al distribuirse como GGUF con múltiples niveles de cuantización (desde IQ1_S hasta Q6_K), está pensada para ejecutarse en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo fue creado el 11 de diciembre de 2026 y, en el momento de la consulta, no registra descargas ni likes.
+El modelo base es un MedGemma 1.5 de 4B afinado para dominios medicos y posteriormente sometido a un proceso de abliteration que elimina la direccion de rechazo del espacio de activaciones, reduciendo las negativas del modelo ante peticiones sensibles. Esta version GGUF esta pensada para inferencia local eficiente en CPU y GPU de consumo mediante llama.cpp y herramientas compatibles, con un abanico de cuantizaciones que va desde IQ1_S (1,2 GB) hasta Q6_K (3,3 GB).
 
-No se dispone de información sobre licencia, idiomas soportados, pipeline ni parámetros oficiales más allá de los 4B que sugiere el nombre del repositorio. Cualquier dato no confirmado se indica explícitamente como "no disponible" a lo largo de esta ficha.
+La relevancia de esta ficha radica en que combina tres caracteristicas poco habituales a la vez: dominio medico, capacidades de vision y un afinado de tipo abliterated. Eso lo hace interesante para investigacion sobre alineamiento y para despliegues offline, pero tambien lo convierte en un modelo con riesgos relevantes que deben tenerse en cuenta antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente transformer, según la familia Gemma; no confirmado) |
-| Parametros totales | 4B (según el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (familia Gemma 3, multimodal con vision) |
+| Parametros totales | 3.880.263.168 (aproximadamente 3,88 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (estaticas e i1/imatrix) |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones weighted/imatrix) |
+| Formato de pesos | GGUF (con fichero imatrix separado para crear cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base. El nombre del repositorio indica que deriva de harshitsiwach/medgemma-1.5-4b-abliterated, que a su vez parece una variante abliterated de un modelo MedGemma de 4B. La técnica de abliteration consiste en identificar y neutralizar las direcciones de activación asociadas al rechazo de peticiones, de modo que el modelo deja de negarse a responder a ciertos tipos de contenido. No se documentan en la información disponible los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo sigue la arquitectura de la familia Gemma 3, un transformer decoder-only con atencion multimodal que permite procesar imagenes ademas de texto. Los pesos completos declarados en los metadatos del Hub son 3.880.263.168 parametros, lo que encaja con la variante de 4B de MedGemma 1.5. La model card identifica el modelo como "vision model" y remite los ficheros mmproj (proyector multimodal) al repositorio de cuantizaciones estaticas, lo que confirma el soporte de entrada visual en el ecosistema llama.cpp.
 
-El proceso de cuantización aplicado por mradermacher utiliza cuantizaciones con imatrix (importance matrix) y weighted quants, generadas con convert_type hf y quantize_version 2 según los metadatos de la model card. Esto sugiere el uso del pipeline estándar de llama.cpp para producir los distintos niveles de GGUF a partir de los pesos originales.
+No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens, ni sobre si el modelo base empleo RLHF o DPO. Lo que si es conocido por las etiquetas y la model card es el proceso de abliteration aplicado por el autor del modelo base (harshitsiwach): se elimina una direccion de rechazo calculada a partir de las activaciones, lo que reduce la tendencia del modelo a negarse a responder. Esta version de mradermacher es exclusivamente una recuantizacion del modelo base mediante la herramienta de cuantizacion de llama.cpp, con cuantizaciones i1 generadas a partir de un fichero imatrix (medgemma-1.5-4b-abliterated.imatrix.gguf, 0,1 GB) que mejora la calidad de las cuantizaciones de baja precision.
 
 ## Capacidades
 
-- Generación de texto en el ámbito médico: el nombre del modelo sugiere orientación a preguntas y respuestas clínicas, si bien no se documentan capacidades concretas.
-- Herencia de las capacidades del modelo base MedGemma: no confirmadas en la información disponible.
-- Efecto de la abliteration: se espera una reducción de los rechazos ante peticiones que el modelo original declinaría, aunque este comportamiento no está verificado ni cuantificado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles, con enfasis en contenido de dominio medico heredado de MedGemma.
+- Procesamiento de imagenes (vision): la model card califica el modelo como vision model y remite a los ficheros mmproj del repositorio estatico.
+- Razonamiento medico y respuesta a preguntas clinicas, derivado del afinado de MedGemma 1.5.
+- Comportamiento "abliterated": menor probabilidad de rechazar peticiones que el modelo original rechazaria, incluyendo contenido sensible.
+- Conversacion multi-turno (tag conversational en el Hub).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteration en un modelo de dominio médico, comparando respuestas con la versión original no modificada.
-- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 4B en GPUs de gama media o incluso en CPU, útil para prototipos sin infraestructura dedicada.
-- Experimentación con llama.cpp y Ollama: al estar en GGUF, se integra directamente en estos runners para pruebas de latencia y calidad en entornos locales.
-- Evaluación de cuantizaciones: la amplia gama de niveles (de IQ1_S a Q6_K) permite medir la degradación de calidad frente al tamaño del fichero en un mismo modelo.
-- Docencia y demostraciones: un modelo de 4B cuantizado es manejable para talleres sobre inferencia local y formatos GGUF.
-- Pruebas de robustez frente a contenido sensible: la variante abliterated sirve para analizar cómo cambia el comportamiento del modelo en dominios regulados como la salud, siempre con supervisión humana.
+- Investigacion sobre alineamiento y abliteration: el modelo permite estudiar como cambia el comportamiento de un modelo medico cuando se elimina la direccion de rechazo, comparando respuestas con el MedGemma original en el mismo conjunto de prompts.
+- Inferencia local de bajo coste en equipos de consumo: con cuantizaciones de 2,5 a 3,3 GB (Q4_K_M, Q5_K_M, Q6_K) el modelo cabe en GPUs de 6-8 GB de VRAM y permite experimentar con un modelo medico multimodal sin infraestructura dedicada.
+- Analisis de imagenes medicas en entornos de investigacion offline: gracias al soporte de vision y a los ficheros mmproj, se puede desplegar en un portatil con llama.cpp para explorar tareas de descripcion de imagenes y preguntas sobre hallazgos visuales, siempre con supervision experta.
+- Educacion y simulacion clinica: generacion de escenarios de preguntas y respuestas medicas en ingles para materiales de formacion, aprovechando el conocimiento de dominio del modelo base.
+- Prototipado de asistentes medicos conversacionales: la ventana de contexto y el formato GGUF permiten montar rapidamente un prototipo con llama.cpp u Ollama para validar flujos de conversacion antes de invertir en modelos mayores.
+- Evaluacion de riesgos de modelos "uncensored" en dominio sanitario: el modelo sirve como caso de estudio para medir la tasa de respuestas inseguras o alucinaciones cuando se elimina el rechazo, un analisis necesario antes de plantear cualquier uso real.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente y sin llamadas a API externas, permite procesar datos sensibles en maquinas aisladas, aunque con las cautelas medicas y legales correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1 y 2 GB para cuantizaciones IQ1/IQ2, en torno a 2,5-3 GB para Q4_K_M y aproximadamente 3,5-4,5 GB para Q6_K (estimaciones orientativas según el tamaño de 4B; no confirmadas).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090; para cuantizaciones altas, cualquier GPU con 6 GB o más.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de modelos con 6 GB o más para cuantizaciones Q4 y superiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB con IQ1_S, 2,5-2,7 GB con Q4_K_S/Q4_K_M, 2,9 GB con Q5_K_M y 3,3 GB con Q6_K, mas el espacio adicional del contexto y del proyector multimodal.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y GPUs profesionales A100/H100 para despliegues con mayor concurrencia; tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 6 GB o mas de VRAM usando cuantizaciones Q4 o superiores; las cuantizaciones IQ1-IQ2 permiten incluso GPUs de 4 GB con perdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI. vLLM y TGI no soportan GGUF de forma nativa en su configuracion habitual.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| medgemma-1.5-4b-abliterated-i1-GGUF | 4B (según nombre) | no disponible | no disponible | GGUF | Variante abliterated cuantizada |
-| medgemma-1.5-4b-abliterated (base) | 4B (según nombre) | no disponible | no disponible | safetensors (presumiblemente) | Pesos originales sin cuantizar |
-| MedGemma 4B (original) | 4B | no disponible | no disponible | no disponible | Modelo de dominio médico sin abliteration |
-
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| medgemma-1.5-4b-abliterated-i1-GGUF (este) | 3,88 B | no disponible | Si | no disponible | GGUF | Abliterated, cuantizado por mradermacher |
+| harshitsiwach/medgemma-1.5-4b-abliterated | 3,88 B | no disponible | Si | no disponible | safetensors (formato del base) | Modelo base sin cuantizar |
+| mradermacher/medgemma-1.5-4b-abliterated-GGUF | 3,88 B | no disponible | Si | no disponible | GGUF | Cuantizaciones estaticas del mismo base, incluye mmproj |
+| MedGemma 1.5 4B (original de Google) | 3,88 B | no disponible | Si | no disponible en esta ficha | safetensors | Modelo medico original con alineamiento intacto |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina o atenúa los mecanismos de rechazo, lo que puede aumentar la generación de contenido inapropiado o peligroso, especialmente en el ámbito médico.
-- Riesgo elevado de alucinación en un modelo de dominio médico: no debe usarse como fuente de consejo clínico sin validación profesional.
-- No se documenta la licencia, por lo que el uso comercial es incierto y requiere verificar la licencia del modelo base original.
-- No se especifican idiomas soportados; el rendimiento en castellano no está garantizado.
-- La longitud de contexto no está documentada.
-- El repositorio no registra descargas ni likes, lo que limita la evidencia de uso y validación por la comunidad.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS) pueden degradar notablemente la calidad de las respuestas.
-- No hay benchmarks publicados que permitan evaluar su calidad frente al modelo original.
+- Riesgo clinico grave: es un modelo medico abliterated; puede generar respuestas medicas inseguras, incompletas o directamente erroneas sin las salvaguardas del modelo original. No debe usarse para diagnostico, tratamiento ni consejo medico a pacientes.
+- Alucinacion: como todo modelo de 4B, tiende a inventar referencias, dosis y datos clinicos; la eliminacion del rechazo agrava el riesgo porque responde con seguridad a preguntas que deberia declinar.
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; el entrenamiento en ingles y en corpus medicos puede introducir sesgos de poblacion y de practica clinica.
+- Limitacion de idioma: la model card declara solo ingles; el rendimiento en castellano no esta garantizado ni evaluado.
+- Contexto: la longitud de contexto no esta disponible en la informacion proporcionada; conviene verificarla en el modelo base antes de disenar aplicaciones con documentos largos.
+- Licencia: no disponible; la licencia del modelo base (MedGemma) puede imponer restricciones de uso comercial y de finalidad que deben verificarse en el repositorio original antes de cualquier despliegue.
+- Etiquetas de razonamiento: la model card no menciona etiquetas think; no se debe asumir un modo de razonamiento explicito.
+- Cuantizaciones extremas: IQ1 e IQ2 degradan notablemente la calidad; para uso serio se recomienda Q4_K_M o superior.
+- Reputacion del autor del base: el modelo base lo publica un autor individual (harshitsiwach) sin documentacion de evaluacion; no hay benchmarks que respalden su calidad frente al MedGemma original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/medgemma-1.5-4b-abliterated-i1-GGUF
-- Modelo base citado en la model card: https://huggingface.co/harshitsiwach/medgemma-1.5-4b-abliterated
+- Modelo base: https://huggingface.co/harshitsiwach/medgemma-1.5-4b-abliterated
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/medgemma-1.5-4b-abliterated-GGUF
+- Pagina de descargas del autor para este modelo: https://hf.tst.eu/model#medgemma-1.5-4b-abliterated-i1-GGUF
+- Guia de uso de GGUF (README de referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

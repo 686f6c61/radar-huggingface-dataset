@@ -5,8 +5,8 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/Kimi-K2-Instruct",
   "created_at": "2026-12-10T02:05:36.000Z",
-  "updated_at": "2026-12-11T00:41:28.000Z",
-  "license": "modified-mit",
+  "updated_at": "2026-12-13T07:07:51.000Z",
+  "license": "kimi-k2-modified-mit-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
   "library": "transformers",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 500,
+  "downloads_30d": 515,
   "trending_score": 0,
   "parameters": 1026408235864,
   "parameters_human": "1026.41B",
@@ -37,7 +37,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

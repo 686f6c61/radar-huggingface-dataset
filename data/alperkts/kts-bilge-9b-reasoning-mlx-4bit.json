@@ -5,7 +5,7 @@
   "author": "AlperKTS",
   "url": "https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit",
   "created_at": "2026-12-13T20:29:28.000Z",
-  "updated_at": "2026-12-13T20:36:53.000Z",
+  "updated_at": "2026-12-13T21:55:35.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",

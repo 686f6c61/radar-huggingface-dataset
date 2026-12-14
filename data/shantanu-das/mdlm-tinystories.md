@@ -2,104 +2,96 @@
 
 ## Resumen
 
-`shantanu-das/mdlm-tinystories` es un par de modelos de lenguaje de escala reducida (31,1 M de parámetros no de embedding) publicados como material de referencia para comparar dos paradigmas de generación de texto: un transformer autorregresivo (AR) de estilo GPT y un modelo de difusión de texto con estado absorbente al estilo MDLM (Sahoo et al., 2024). Ambos se entrenaron bajo exactamente las mismas condiciones (lotes, optimizador, schedule, EMA, fp16) sobre el mismo corpus, TinyStoriesV2, lo que permite una comparación controlada entre ambos enfoques.
+`shantanu-das/mdlm-tinystories` es un modelo de lenguaje de difusión enmascarada (masked diffusion) entrenado sobre el dataset TinyStories, publicado por el desarrollador independiente Shantanu Das. No es un modelo destinado a producción, sino un experimento reproducible que implementa desde cero en PyTorch el método MDLM propuesto por Sahoo et al. (2024) y lo compara, con idéntico transformer, tokenizer, datos y presupuesto de cómputo, contra un modelo autorregresivo de estilo GPT. El repositorio incluye ambos checkpoints, el cuaderno con todo el pipeline y los resultados de evaluación.
 
-El interés del modelo no es su rendimiento absoluto, sino su valor metodológico: es una reproducción didáctica, escrita desde cero en PyTorch en un único notebook, que permite a investigadores y desarrolladores experimentar con difusión de texto enmascarada sin necesidad de infraestructura pesada. El repositorio incluye código de entrenamiento, evaluación y una demo Gradio que funciona en CPU.
+El modelo tiene aproximadamente 31M de parámetros sin contar embeddings, 10 capas, dimensión 512 y 8 cabezas de atención, con una longitud de contexto de 256 tokens y un tokenizer BPE de 8192 tokens. Ambos modelos vieron 590M tokens de TinyStoriesV2 y se entrenaron en paralelo sobre dos T4 gratuitas de Kaggle en unas 3 horas.
 
-La arquitectura es un transformer decoder-only con RoPE, RMSNorm, SwiGLU y embeddings atados, con una longitud de secuencia de 256 tokens y un vocabulario BPE a nivel de byte de 8192 tokens. El modelo solo soporta inglés y está entrenado exclusivamente sobre cuentos infantiles sintéticos, por lo que sus capacidades lingüísticas son muy limitadas fuera de ese dominio.
+Su relevancia es metodológica y educativa: ofrece una comparación controlada entre decodificación autorregresiva y difusión para texto a pequeña escala, y demuestra una capacidad que el modelo GPT no tiene, como es el relleno de texto en el medio de una secuencia. Los pesos se distribuyen en fp16 como checkpoints EMA junto a la configuración del modelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (AR) y difusión de texto enmascarada con estado absorbente (MDLM) |
-| Parámetros totales | 31,1 M no de embedding (d=512, 10 capas, 8 cabezas) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantización | no disponible (pesos publicados en fp16) |
-| Idiomas soportados | inglés |
+| Arquitectura | Transformer para difusión enmascarada (MDLM, Sahoo et al. 2024), 10 capas, ancho 512, 8 cabezas |
+| Parametros totales | ~31M (sin contar embeddings) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp16) |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch, fp16, EMA) |
-| Vocabulario | BPE a nivel de byte, 8192 tokens (`<eos>`=0, `<mask>`=1) |
-| Dataset de entrenamiento | roneneldan/TinyStories (TinyStoriesV2, split GPT-4) |
-| Tokens de entrenamiento | 590 M |
-| Tamaño del repo | 0,1 GB |
+| Formato de pesos | checkpoints PyTorch (`.pt`, fp16, pesos EMA) |
 
 ## Arquitectura y entrenamiento
 
-Ambos modelos comparten un backbone transformer decoder-only con dimensión oculta de 512, 10 capas, 8 cabezas de atención, RoPE, RMSNorm, SwiGLU y embeddings atados. El modelo AR es un GPT estándar entrenado con el objetivo de predicción del siguiente token. El modelo MDLM emplea difusión enmascarada con estado absorbente: los tokens se enmascaran de forma independiente y el modelo aprende a reconstruirlos, con un proceso de muestreo iterativo de 64 o 256 pasos que desenmascara progresivamente.
+La arquitectura es un transformer estándar de 10 capas, dimensión 512 y 8 cabezas de atención, reutilizado sin cambios entre el modelo de difusión y el autorregresivo de control. La diferencia está en el objetivo de entrenamiento: el modelo de difusión aplica un proceso de enmascaramiento progresivo sobre los tokens y aprende a reconstruir los tokens enmascarados, siguiendo la formulación MDLM, en lugar de predecir el siguiente token. El vocabulario lo define un tokenizer BPE propio de 8192 tokens.
 
-El entrenamiento se realizó sobre 590 M tokens de TinyStoriesV2 (split generado por GPT-4), con secuencia de 256 tokens, fp16, EMA, y un único seed por modelo. Ambos se entrenaron con lotes idénticos, el mismo optimizador y schedule, uno por GPU, en una configuración Kaggle T4 x2. El código completo (datos, modelo, entrenamiento difusión y AR, evaluación y demo) está en el notebook `mdlm.ipynb` del repositorio, escrito desde cero en PyTorch. Se incluyen los logs de pérdida de entrenamiento cada 100 pasos (`mdlm_log.json`, `ar_log.json`) y un `results.json` con todas las métricas de evaluación y muestras.
+El entrenamiento usó 590M tokens de TinyStoriesV2 con contexto de 256 tokens, una sola pasada por modelo y sin indicios de RLHF ni DPO en la información disponible. Los dos modelos se entrenaron simultáneamente, uno por GPU, en dos T4 de Kaggle durante unas 3 horas. Se guardaron pesos EMA en fp16 junto con la configuración, y el repositorio incluye los registros de pérdida de entrenamiento (`mdlm_log.json`, `ar_log.json`) y las métricas de evaluación (`results.json`).
 
 ## Capacidades
 
-- Generación de texto en inglés dentro del dominio de cuentos infantiles simples.
-- Dos modos de generación: autorregresiva (token a token) y difusión enmascarada (desenmascarado iterativo en 64 o 256 pasos).
-- Reproducción completa de entrenamiento y evaluación mediante notebook autocontenido.
-- Demo interactiva con Gradio ejecutable en CPU (modo `demo`).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No dispone de modo thinking, visión ni audio.
-- Multilingüismo limitado al inglés; no se ha entrenado en otros idiomas.
+- Generación de texto en inglés a partir de un inicio de historia, con calidad limitada por el tamaño del modelo y el dominio de TinyStories.
+- Relleno de texto en el medio (*infilling*): permite dar un inicio y un final y generar el contenido intermedio, algo que el modelo autorregresivo de control no puede hacer.
+- Generación con distinto número de pasos de difusión (64 y 256 evaluados), lo que permite intercambiar calidad por latencia.
+- Decodificación no secuencial: el número de pasos de muestreo es configurable e independiente de la longitud de la secuencia.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe no disponible: el modelo solo se entrenó y declara inglés.
 
 ## Casos de uso
 
-- Investigación en difusión de texto: sirve como banco de pruebas controlado para comparar difusión enmascarada frente a generación autorregresiva con idéntico presupuesto de entrenamiento, permitiendo aislar el efecto del paradigma generativo.
-- Docencia y formación: el notebook único con todo el pipeline (datos, modelo, entrenamiento, evaluación, demo) es adecuado para explicar paso a paso cómo se entrena un modelo de difusión de texto desde cero.
-- Reproducción de resultados académicos: los pesos EMA, los logs de pérdida y el `results.json` permiten verificar las cifras publicadas en la model card (perplejidad de validación, perplejidad generativa con GPT-2 Large, entropía unigrama).
-- Experimentación en CPU: la demo Gradio y los modelos de 31 M de parámetros caben en memoria de CPU, lo que facilita prototipado sin GPU.
-- Estudio de muestreo iterativo: permite analizar el efecto del número de pasos de desenmascarado (64 frente a 256) sobre la calidad y la diversidad del texto generado.
-- Generación de cuentos sintéticos simples en inglés para aumentar datasets de juguete o pruebas de pipelines de generación, siempre con revisión humana por la baja calidad esperable.
+- Docencia y divulgación sobre modelos de difusión para texto: el cuaderno `mdlm.ipynb` permite reproducir el entrenamiento completo y comparar directamente con un GPT del mismo tamaño, lo que lo hace útil en cursos y talleres.
+- Investigación comparativa de paradigmas de generación: sirve como línea base controlada para medir diferencias entre difusión y autorregresión con idéntico transformer, tokenizer y presupuesto de tokens.
+- Relleno de texto en el medio: edición de historias cortas donde se conoce el inicio y el final y se quiere generar el tramo intermedio, una tarea para la que el modelo autorregresivo equivalente no está diseñado.
+- Experimentación con presupuestos de latencia: al poder reducir el número de pasos de difusión, permite estudiar el compromiso entre calidad y coste computacional en un entorno pequeño.
+- Prototipado de demos interactivas: el repositorio incluye una demo Gradio que se ejecuta en CPU descargando los pesos, útil para demostraciones sin GPU.
+- Estudio de tokenizers pequeños: el tokenizer BPE de 8192 tokens y el dataset TinyStories facilitan analizar el efecto del vocabulario en modelos de menos de 50M de parámetros.
+- Generación de cuentos infantiles sintéticos a pequeña escala con fines de aumento de datos o pruebas de pipeline, asumiendo la baja calidad frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (una ejecución, un seed por modelo):
+Resultados publicados por el autor en la model card (perplejidad de validación, perplejidad GPT-2 Large de las muestras y entropía de unigramas):
 
-| Modelo / condición | Perplejidad de validación | Perplejidad generativa (GPT-2 Large) | Entropía unigrama |
+| Modelo | Perplejidad de validación | Perplejidad GPT-2 Large de muestras | Entropía de unigramas |
 |---|---|---|---|
-| Cuentos reales de validación | no disponible | 7,6 | 4,11 |
-| AR | 3,25 (exacta) | 10,6 | 4,14 |
-| MDLM, 64 pasos | ≤ 5,77 (cota) | 34,6 | 4,24 |
-| MDLM, 256 pasos | no disponible | 30,2 | 4,20 |
+| Historias reales | no disponible | 7.6 | 4.11 |
+| Modelo estilo GPT | 3.25 | 10.6 | 4.14 |
+| Difusión, 64 pasos | como máximo 5.77 | 34.6 | 4.24 |
+| Difusión, 256 pasos | no disponible | 30.2 | 4.20 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor señala que la perplejidad de validación del modelo de difusión es solo una cota superior, por lo que la brecha real podría ser menor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 31,1 M de parámetros no de embedding y pesos fp16, el modelo ocupa del orden de decenas de MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento original se realizó en Kaggle T4 x2 (una GPU por modelo).
-- Cabe en GPU consumer: sí, en cualquier RTX o equivalente; también funciona en CPU para la demo.
-- Opciones de despliegue: carga directa con PyTorch mediante la clase `Transformer` del notebook y `torch.load`; demo Gradio en CPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El muestreo MDLM requiere 64 o 256 pasos de desenmascarado, lo que implica múltiples pasadas por el modelo por cada secuencia generada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 para un modelo de ~31M de parámetros, aunque la cifra exacta no está publicada.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entrenó en T4 y la demo está pensada para ejecutarse en CPU.
+- Cabe holgadamente en GPU consumer: RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en CPU para la demo.
+- Opciones de despliegue: carga directa con PyTorch usando la clase `Transformer` del cuaderno y demo Gradio incluida; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numérica; el coste de inferencia escala con el número de pasos de difusión configurado (64 o 256 en la evaluación).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mdlm-tinystories (AR) | 31,1 M | 256 | Autorregresivo | no disponible | Hugging Face |
-| mdlm-tinystories (MDLM) | 31,1 M | 256 | Difusión enmascarada | no disponible | Hugging Face |
-| MDLM original (Sahoo et al., 2024) | no disponible en la información | no disponible | Difusión enmascarada | no disponible | no disponible |
-| GPT-2 Large (usado como evaluador) | no disponible en la información | no disponible | Autorregresivo | no disponible | no disponible |
+| mdlm-tinystories (difusión) | ~31M | 256 | Difusión enmascarada (MDLM) | no disponible | Hugging Face |
+| ar_ema.pt (control autorregresivo del mismo repo) | ~31M | 256 | GPT autorregresivo | no disponible | Incluido en el mismo repositorio |
+| MDLM original (Sahoo et al., 2024) | no disponible en la información | no disponible | Difusión enmascarada | no disponible | No disponible en la información |
 
-La comparación más directa es interna: el par AR/MDLM del propio repositorio, entrenado con idénticos recursos. No se dispone de datos de benchmarks frente a otros modelos de difusión de texto de tamaño comparable en la información proporcionada.
+La comparación más directa es con el modelo autorregresivo incluido en el propio repositorio, que obtiene mejor perplejidad de validación (3.25 frente a una cota superior de 5.77) y muestras de mayor calidad según la perplejidad GPT-2 Large. El modelo de difusión, en cambio, aporta infilling y flexibilidad en el número de pasos. No se dispone de datos para comparar con otras implementaciones de MDLM.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre TinyStoriesV2, un corpus sintético de cuentos infantiles generado por GPT-4; el dominio y el registro lingüístico son extremadamente estrechos.
-- Solo inglés; no hay evidencia de competencia en otros idiomas.
-- Contexto de 256 tokens, insuficiente para la mayoría de aplicaciones reales.
-- Resultados de una sola ejecución y un solo seed por modelo; la variabilidad entre semillas no se ha caracterizado.
-- La perplejidad de validación del MDLM es una cota superior (≤ 5,77), no una medida exacta.
-- Riesgo elevado de alucinación y de texto incoherente fuera del dominio de cuentos simples.
-- Licencia no especificada: no se puede asumir permiso para uso comercial; conviene contactar con el autor antes de cualquier despliegue en producción.
-- No hay información sobre sesgos demográficos o sociales más allá de los inherentes al corpus TinyStories.
-- No apto para producción: es un artefacto de investigación y docencia, no un modelo de propósito general.
+- Modelo experimental de ~31M de parámetros entrenado en un corpus sintético y sencillo (TinyStories); no es adecuado para producción ni para tareas generales.
+- Calidad inferior al modelo autorregresivo de control en generación libre, según los propios resultados del autor.
+- Ventana de contexto muy corta (256 tokens), insuficiente para documentos o conversaciones multi-turno.
+- Solo inglés; no hay evidencia de capacidades multilingües.
+- Riesgo alto de alucinación y de incoherencia en dominios distintos de las historias infantiles.
+- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor.
+- Entrenamiento de una sola pasada por modelo y sobre un único dataset, por lo que los números no deben extrapolarse.
+- No se documentan sesgos específicos, pero el corpus TinyStories condiciona el registro y el vocabulario del modelo.
+- Los checkpoints se cargan con código propio del cuaderno; no hay integración con librerías estándar de inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shantanu-das/mdlm-tinystories
+- Código y write-up: https://github.com/Shantanu-Das/masked-diffusion-vs-autoregressive
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
 - Paper MDLM (Sahoo et al., 2024): no disponible en la información proporcionada
-- Repositorio de código: incluido en el propio repo de Hugging Face (`mdlm.ipynb`)
-- Demo: aplicación Gradio incluida en el notebook (modo `demo`)
-- Blog o paper del autor: no disponible

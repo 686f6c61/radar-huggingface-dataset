@@ -60,21 +60,21 @@
   "benchmarks": [
     {
       "task": "HR Compliance QA",
-      "dataset": "MYHR-QA-2025",
+      "dataset": "MYHR-QA-2026",
       "metric": "Legal Provision Accuracy",
-      "value": 0.94
+      "value": 0.95
     },
     {
       "task": "HR Compliance QA",
-      "dataset": "MYHR-QA-2025",
+      "dataset": "MYHR-QA-2026",
       "metric": "Wage Disparity Detection",
-      "value": 0.89
+      "value": 0.9
     },
     {
       "task": "HR Compliance QA",
-      "dataset": "MYHR-QA-2025",
+      "dataset": "MYHR-QA-2026",
       "metric": "Multilingual Understanding",
-      "value": 0.91
+      "value": 0.92
     }
   ],
   "sources": []

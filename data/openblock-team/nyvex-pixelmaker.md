@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Nyvex-PixelMaker es un modelo publicado en Hugging Face por el usuario OpenBlock-Team bajo licencia CC BY 4.0. La model card asociada no incluye ninguna descripción técnica: unicamente los metadatos minimos de licencia, sin detallar arquitectura, datos de entrenamiento ni capacidades. El repositorio ocupa aproximadamente 0,1 GB, un tamano que sugiere un modelo de parametraje reducido, aunque el numero exacto de parametros no se especifica en la informacion disponible.
+Nyvex PixelMaker 1.0 es un modelo de generación de imágenes texto-a-imagen especializado en la creación de texturas de estilo Minecraft con resolución de 16x16 píxeles. Lo desarrolla el equipo OpenBlock-Team y está entrenado sobre el dataset NathMen12/16xModdedMinecraft-TextToImage, un conjunto de datos de texturas de Minecraft, incluidas las de modificaciones (mods). El modelo resuelve un problema muy concreto: generar assets gráficos coherentes con la estética pixel art de Minecraft a partir de una descripción textual, algo que los modelos de difusión generalistas abordan con dificultad por la baja resolución y el estilo tan particular del objetivo.
 
-En el momento de redactar esta ficha, el modelo registra 0 descargas y 1 like, con fecha de creacion y ultima actualizacion el 26 de septiembre de 2026. No hay informacion publicada sobre idiomas soportados, formatos de pesos ni resultados de evaluacion. El nombre "PixelMaker" apunta a una posible orientacion hacia la generacion de imagenes o pixel art, pero se trata de una inferencia basada unicamente en la nomenclatura y no confirmada por el autor.
+La información pública disponible es escasa: la model card se limita a indicar la especialización y a remitir a una versión 1.1 más reciente. No se detallan la arquitectura, el número de parámetros, la longitud de contexto ni el proceso de entrenamiento. El repositorio ocupa 0,5 GB, lo que sugiere un modelo compacto compatible con hardware de consumo, aunque este dato no es concluyente sobre el tamaño real de los pesos.
 
-Dada la ausencia de documentacion tecnica, esta ficha se limita a recoger los datos verificables y marca explicitamente como "no disponible" todo aquello que el autor no ha especificado. Cualquier evaluacion funcional requeriria descargar los pesos y realizar pruebas propias.
+Su relevancia actual radica en el nicho: la generación de texturas para mods y packs de recursos de Minecraft es una tarea repetitiva con demanda real en la comunidad de creadores, y un modelo especializado puede superar en coherencia estilística a soluciones generalistas. La licencia CC-BY-4.0 facilita su uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
@@ -14,43 +14,42 @@ Dada la ausencia de documentacion tecnica, esta ficha se limita a recoger los da
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY 4.0 |
+| Idiomas soportados | ingles (segun etiquetas de la model card) |
+| Licencia | CC-BY-4.0 |
 | Formato de pesos | no disponible |
-| Tamano del repositorio | ~0,1 GB |
-| Pipeline declarado | no disponible |
-| Descargas | 0 |
-| Likes | 1 |
-| Fecha de creacion | 2026-09-26 |
-| Ultima actualizacion | 2026-09-26 |
+| Resolucion de salida | 16x16 pixeles (texturas) |
+| Tamano del repositorio | 0,5 GB |
+| Dataset de entrenamiento | NathMen12/16xModdedMinecraft-TextToImage |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. La model card unicamente contiene el campo de licencia.
+No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. Por la tarea (texto-a-imagen) y el tamaño del repositorio, es plausible que se trate de un modelo de difusión compacto o de una variante ajustada de un modelo base, pero no hay confirmación oficial. Tampoco se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO.
 
-El unico dato estructural disponible es el tamano del repositorio, aproximadamente 0,1 GB. A modo de estimacion orientativa, y sin que pueda confirmarse sin conocer el formato y la precision de los pesos, ese volumen corresponderia a un modelo del orden de decenas de millones de parametros en fp16 (aproximadamente 50 millones) o de hasta un centenar de millones en cuantizacion int8. Esta cifra es una conjetura derivada del tamano del repo y no un dato declarado por el autor.
+El único dato verificable sobre el entrenamiento es el dataset utilizado: NathMen12/16xModdedMinecraft-TextToImage, orientado a pares texto-textura de Minecraft, incluyendo texturas de mods. La especialización en 16x16 píxeles es la innovación principal declarada: el modelo se centra en un dominio de muy baja resolución y estética pixel art, donde los modelos generalistas suelen producir artefactos o estilos inconsistentes.
 
 ## Capacidades
 
-No se han documentado capacidades en la informacion proporcionada. No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision. Tampoco hay evidencia publicada de tool calling, function calling, uso en agentes, razonamiento multi-paso ni capacidades multilingues.
-
-El unico indicio funcional, no confirmado, es el nombre del modelo ("PixelMaker"), que podria sugerir una orientacion hacia la generacion o manipulacion de imagenes a nivel de pixel. Cualquier afirmacion al respecto queda pendiente de verificacion por parte del autor o mediante pruebas directas sobre los pesos.
+- Generación de texturas de Minecraft de 16x16 píxeles a partir de descripciones en inglés.
+- Especialización en estética pixel art y paletas coherentes con Minecraft.
+- Generación orientada a texturas de mods, segun el dataset de entrenamiento.
+- Entrada en lenguaje natural en inglés.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotesis de trabajo derivadas exclusivamente del nombre del modelo y de su tamano reducido de repositorio. No estan confirmados por documentacion del autor y deben validarse antes de cualquier uso en produccion.
-
-- Generacion de sprites y pixel art para videojuegos: si el modelo cumple lo que sugiere su nombre, podria emplearse para producir assets graficos de resolucion reducida en pipelines de desarrollo indie, sujeto a verificacion previa.
-- Prototipado rapido de recursos visuales: por su tamano (~0,1 GB), en caso de ser un modelo de generacion de imagen, cabria desplegarlo localmente para iterar sobre bocetos de baja resolucion sin coste de API.
-- Aumento de datos para entrenamiento de clasificadores de imagen: pendiente de confirmar el tipo de salida del modelo.
-- Aplicaciones educativas de introduccion a la generacion de imagenes: util unicamente si el modelo genera salidas de calidad suficiente, algo no documentado.
-- Integracion en herramientas de edicion retro o pixel art: requiere conocer la interfaz de entrada (prompt de texto, imagen de referencia, etc.), dato no disponible.
-- Experimentacion academica sobre modelos pequenos: dado su tamano reducido, podria servir como caso de estudio de modelos ligeros, siempre que se documenten sus caracteristicas reales.
-
-No se recomienda planificar ningun caso de uso en produccion sin antes descargar el repositorio, inspeccionar los pesos y validar el comportamiento real del modelo.
+- Creación de packs de recursos: el modelo permite generar texturas base para bloques e ítems a partir de descripciones, acelerando el trabajo inicial de un artista que después retoca los resultados en un editor de píxeles.
+- Desarrollo de mods de Minecraft: los modders pueden generar texturas provisionales o definitivas para nuevos bloques e ítems sin depender de un artista, reduciendo el tiempo de iteración en prototipos.
+- Generación de variantes estilísticas: a partir de una misma descripción se pueden producir múltiples candidatos de textura y seleccionar el que mejor encaje con la paleta del pack.
+- Prototipado rápido en game jams: equipos pequeños pueden poblar un mundo con texturas coherentes en minutos, manteniendo la estética 16x16 exigida por el formato.
+- Contenido para servidores y comunidades: administradores de servidores pueden generar texturas personalizadas para eventos o temporadas sin encargar trabajo externo.
+- Docencia y experimentación: sirve como ejemplo práctico de ajuste de modelos texto-a-imagen a dominios de baja resolución y estilos muy restringidos, útil en cursos de generación de imágenes.
+- Automatización de pipelines de assets: integrado en un script, puede generar lotes de texturas a partir de una lista de descripciones y almacenarlas con nombres normalizados para su importación en el juego.
 
 ## Benchmarks y rendimiento
 
@@ -58,28 +57,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa y no confirmada, un modelo del orden de 50-100 millones de parametros suele requerir entre 1 y 3 GB de memoria en fp16, incluyendo overhead de runtime.
-- GPU recomendadas: no disponible. Para ese rango hipotetico de tamano, bastaria una GPU de gama media o incluso integrada (por ejemplo, una GTX 1650, RTX 3060 o similar), pero es una suposicion.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del repositorio, aunque no confirmado.
-- Opciones de despliegue: no disponible. No se ha confirmado si los pesos estan en safetensors, GGUF, PyTorch binario u otro formato, por lo que no puede determinarse si es compatible con vLLM, llama.cpp, Ollama, TGI o solo con la libreria original del autor.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,5 GB) sugiere que el modelo puede caber en GPUs de consumo, pero no se confirma el tamaño de los pesos ni el formato.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probable por el tamaño del repositorio, sin confirmación oficial. No se especifican modelos concretos.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser un modelo texto-a-imagen, lo habitual sería usar bibliotecas de difusión, pero no está confirmado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de informacion sobre arquitectura, tarea objetivo y parametraje impide identificar modelos comparables de la misma categoria.
+No se dispone de información sobre modelos comparables especializados en texturas de Minecraft. Como referencia cualitativa, los modelos texto-a-imagen generalistas (por ejemplo, Stable Diffusion o Flux) pueden generar pixel art, pero no están especializados en 16x16 ni en la estética de Minecraft; no se dispone de datos de rendimiento comparativo para este modelo.
+
+| Modelo | Especializacion | Resolucion | Licencia | Datos de rendimiento |
+|---|---|---|---|---|
+| Nyvex PixelMaker 1.0 | Texturas Minecraft | 16x16 | CC-BY-4.0 | no disponibles |
+| Modelos texto-a-imagen generalistas | Generico | Variable | Variable | no comparable |
+| Nyvex PixelMaker 1.1 | Texturas Minecraft | no disponible | no disponible | no disponibles |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, paper, blog ni repositorio de codigo enlazado.
-- Riesgo de alucinacion: indeterminable sin conocer la tarea y la arquitectura.
-- Sesgos conocidos: no documentados; cualquier modelo entrenado sin filtros declarados puede reproducir sesgos de sus datos de origen.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia CC BY 4.0: permite uso comercial y modificacion, pero obliga a atribuir la autoria y a indicar los cambios realizados. No incluye garantias ni responsabilidad por parte del autor.
-- Repositorio sin adopcion: 0 descargas y 1 like en el momento de redactar la ficha, lo que implica ausencia de validacion por parte de la comunidad.
-- Fecha de publicacion futura registrada (2026-09-26): conviene verificar la integridad de los metadatos antes de confiar en ellos.
-- No se recomienda su uso en produccion sin auditoria previa de pesos, comportamiento y licencia.
+- Información técnica muy limitada: no se publican arquitectura, parámetros, contexto ni proceso de entrenamiento, lo que dificulta evaluar su calidad antes de usarlo.
+- Dominio muy restringido: está diseñado exclusivamente para texturas de Minecraft de 16x16; no es adecuado para otras tareas de generación de imágenes.
+- Idioma: la model card solo declara inglés; las descripciones en castellano pueden degradar los resultados.
+- Riesgo de alucinación visual: como todo modelo generativo, puede producir texturas incoherentes, con paletas incorrectas o patrones no solicitados.
+- Sesgos: no documentados, pero el dataset de entrenamiento (texturas de Minecraft y mods) puede limitar la diversidad estilística a las convenciones de ese juego.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y conservar el aviso de licencia.
+- Versión obsoleta: el autor remite a Nyvex PixelMaker 1.1 como versión más reciente; conviene evaluar esa versión antes de desplegar la 1.0 en producción.
+- Sin garantías de soporte: el repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy baja y poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenBlock-Team/Nyvex-PixelMaker
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Versión 1.1: https://huggingface.co/OpenBlock-Team/Nyvex-PixelMaker-1.1
+- Dataset de entrenamiento: https://huggingface.co/datasets/NathMen12/16xModdedMinecraft-TextToImage

@@ -5,7 +5,7 @@
   "author": "DavidAU",
   "url": "https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF",
   "created_at": "2026-10-15T06:22:26.000Z",
-  "updated_at": "2026-12-08T23:35:44.000Z",
+  "updated_at": "2026-12-14T03:17:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -77,7 +77,7 @@
     "conversational"
   ],
   "likes": 256,
-  "downloads_30d": 209534,
+  "downloads_30d": 206828,
   "trending_score": 10.5,
   "parameters": 176943899520,
   "parameters_human": "176.94B",
@@ -94,8 +94,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-V2.0-50x-GSQ-RCO-GGUF",
+  "renamed_at": "2026-12-14T03:20:26.593Z",
   "benchmarks": [],
   "sources": []
 }

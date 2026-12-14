@@ -2,122 +2,110 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-Basalt-NVFP4-mx16b-48GB es un pack cuantizado no oficial, publicado por el usuario JRamirez-UAB, del modelo bottlecapai/ThinkingCap-Qwen4-35B-A3B, un fine-tune Apache-2.0 de Qwen/Qwen4-35B-A3B. El objetivo del pack es empaquetar un modelo MoE de 35B parametros totales (3B activos) con vision y decodificacion especulativa en un unico archivo de 26,9 GiB que quepa, junto con la cache KV, en una GPU Blackwell de 48 GB, en concreto la RTX 5000. El autor lo usa en produccion desde el 9 de diciembre de 2026 para un agente local de administracion de sistemas Linux en espanol.
+ThinkingCap-Qwen4-35B-A3B-Basalt-NVFP4-mx16b-48GB es un pack de cuantización experimental publicado por el usuario JRamirez-UAB sobre el modelo base bottlecapai/ThinkingCap-Qwen4-35B-A3B, un ajuste fino Apache-2.0 de Qwen/Qwen4-35B-A3B. El pack está pensado para ejecutarse con Basalt, un motor de inferencia exclusivo para GPUs Blackwell, y su objetivo declarado es servir un agente local de administración de sistemas Linux (opencode con tool calling) en castellano para un departamento de TI universitario.
 
-La innovacion del pack es la receta de cuantizacion mixta: los expertos enrutados van en NVFP4 salvo los de las capas 16-31, que se mantienen en MXFP8, mientras que las proyecciones densas y la cabeza van en INT8 y la hiper-conexion en FP8. Segun la ablacion del autor, esta seleccion de capas reduce el KLD frente al modelo BF16 de 0,0733 (todo NVFP4) a 0,0594, con un coste de tamano de 26,9 GiB frente a 22 GiB. El pack incluye un drafter DFlash2 embebido para decodificacion especulativa con MTP 8, pero no incluye la tabla n-gram PLE de 41 GB, que se sirve desde un repositorio companero.
+La particularidad técnica del pack es una receta de cuantización mixta: los expertos enrutados usan NVFP4, salvo los de las capas 16-31, que se guardan en MXFP8 tras redondear una sola vez desde BF16 (la ablación del autor mostró que esas capas concentran la mayor parte del error de cuantización). Las proyecciones densas y la cabeza van en INT8, la hiperconexión en fp8 y el drafter DFlash2 (RadixArk/Qwen4-35B-A3B-Dflash2) está embebido para decodificación especulativa MTP 8. El pack ocupa 26,9 GiB y no incluye la tabla n-gram PLE, que vive fuera y se sirve mediante service-ple o `ple_file`.
 
-El modelo esta pensado para sesiones de hasta 524.288 tokens con vision dinamica y KV en INT8, y se distribuye bajo licencia Apache-2.0 heredada del modelo base. Es un artefacto experimental, orientado a un caso de uso muy concreto (sysadmin con tool calling en espanol) y a un hardware muy concreto (Blackwell de 48 GB o mas), no un lanzamiento oficial de Qwen, BottleCap AI ni RadixArk.
+El resultado declarado es un KLD de 0,0594 frente al modelo BF16 sobre 417 conversaciones retenidas (204.170 tokens de respuesta, top-256) y un ratio de perplejidad de 1,034×. Con esas cifras, una única GPU Blackwell de 48 GB (clase RTX 5000) mantiene los expertos residentes y sirve sesiones de 524.288 tokens con visión y MTP 8. El autor advierte que el pack es experimental y que su servicio en producción migró posteriormente al pack NVFP4 plano sobre Basalt 0.7.3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision, hiper-conexiones, MTP y decodificacion especulativa DFlash2 |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (modelo base, MoE) |
-| Longitud de contexto | 524.288 tokens por sesion |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), MXFP8 (expertos de capas 16-31), INT8 (proyecciones densas y cabeza), FP8 (hiper-conexion), KV INT8 |
-| Idiomas soportados | Espanol (es), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Pack `.basalt` (28.904.408.350 bytes, 26,9 GiB); tabla PLE externa en BF16 |
-| Libreria / runtime | Basalt 0.7.2 (solo Blackwell) con parche de tabla externa |
-| Vision | Si, image-text-to-text con vision dinamica |
-| Decodificacion especulativa | DFlash2 MTP 8 embebido |
-| Tabla n-gram | No incluida; compartida via `service-ple` o `ple_file` (41 GB, repo companero) |
+| Arquitectura | MoE transformer (hereda la de Qwen4-35B-A3B), con hiperconexión fp8 y drafter DFlash2 embebido |
+| Parametros totales | 35B (según el nombre del modelo base; no se detalla en la model card) |
+| Parametros activos | A3B (aproximadamente 3B activos, según nomenclatura del modelo base) |
+| Longitud de contexto | 524.288 tokens por sesión |
+| Tipos de cuantizacion | Expertos NVFP4; capas 16-31 de expertos en MXFP8; proyecciones densas y cabeza en INT8; hiperconexión fp8; KV cache int8 |
+| Idiomas soportados | es, en |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | Pack propietario `.basalt` (28.904.408.350 bytes; 26,9 GiB), sin tabla n-gram incluida |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, al que BottleCap AI aplico un fine-tune ThinkingCap orientado a eficiencia de tokens (segun sus benchmarks, un 29 % menos de tokens de salida de media frente al modelo base, con la misma plantilla de chat y los mismos parametros de generacion). El pack anade capacidades de vision y un cabezal MTP con drafter DFlash2 (RadixArk/Qwen4-35B-A3B-Dflash2, Apache-2.0) para decodificacion especulativa.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) de 35B parámetros totales con aproximadamente 3B activos, según la nomenclatura A3B del nombre. Sobre esa base, el pack introduce una cuantización selectiva por capas: los expertos enrutados se almacenan en NVFP4, excepto los de las capas 16-31, que se redondean una sola vez desde BF16 a MXFP8 porque la ablación del autor indica que concentran el mayor error de cuantización. Las proyecciones densas y la cabeza de salida van en INT8 y la hiperconexión en fp8. El drafter DFlash2 (RadixArk/Qwen4-35B-A3B-Dflash2) está embebido en el pack para decodificación especulativa con MTP 8.
 
-El trabajo de JRamirez-UAB es exclusivamente de cuantizacion y empaquetado. Los expertos enrutados se cuantizan a NVFP4, con la excepcion de las capas 16-31, cuyos expertos se redondean una sola vez desde BF16 a MXFP8 porque la ablacion mostro que concentran la mayor parte del error de cuantizacion. Las proyecciones densas y la cabeza quedan en INT8 y la hiper-conexion en FP8. El autor no detalla el numero de tokens de entrenamiento ni la composicion del dataset del fine-tune original; lo que si indica es que sus trazas de calibracion incluyen conversaciones reales de sysadmin y agente en espanol, y que los numeros de calidad pueden diferir en otros dominios o idiomas.
-
-La tabla PLE (n-gram) de 41 GB en BF16 se mantiene fuera del pack y se comparte entre todos los packs Qwen4 y motores de la maquina, servida mediante `service-ple` o el parametro `ple_file` de Basalt. El pack requiere un parche de Basalt 0.7.2 (`basalt-ple.diff`) para soportar la tabla externa, con un PR pendiente de subir a upstream.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. El autor sí indica que sus trazas de calibración incluyen conversaciones reales de sysadmin y agente en castellano, y que el ajuste fino ThinkingCap reduce un 29 % los tokens de salida frente al modelo base manteniendo la misma plantilla de chat. La tabla n-gram PLE (41 GB en BF16) no forma parte del pack: se sirve externamente mediante service-ple o mediante `ple_file` de Basalt, con un parche (`basalt-073-ple.diff`) que añade la tabla externa, la ruta de visión con tabla externa y un `convert.py` sin tabla.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking (etiquetas think en la plantilla del modelo base).
-- Comprension de imagenes (pipeline image-text-to-text) con vision dinamica.
-- Tool calling y function calling, orientado a agentes de linea de comandos (opencode).
-- Razonamiento multi-paso para tareas de administracion de sistemas.
-- Generacion de codigo y comandos de shell en contexto Linux.
-- Capacidades multilingues limitadas a espanol e ingles, con foco declarado en espanol.
-- Decodificacion especulativa MTP 8 mediante el drafter DFlash2 embebido.
-- Sesiones largas de hasta 524.288 tokens con KV en INT8.
-- Eficiencia de tokens mejorada por el fine-tune ThinkingCap (menos tokens de salida que el base).
+- Generación de texto y razonamiento multi-turno con ventanas de hasta 524.288 tokens por sesión.
+- Tool calling y function calling, orientado a agentes de administración de sistemas (opencode).
+- Razonamiento multi-paso para tareas de agente (planificación, ejecución de comandos, iteración).
+- Capacidades de visión (pipeline image-text-to-text, visión dinámica).
+- Decodificación especulativa MTP 8 mediante el drafter DFlash2 embebido.
+- Soporte multilingüe limitado a castellano e inglés.
+- Modo de pensamiento heredado del ajuste ThinkingCap, con reducción del 29 % de tokens de salida según los benchmarks del autor del fine-tune.
+- Integración con la tabla n-gram PLE externa compartida entre packs Qwen4 en la misma máquina.
 
 ## Casos de uso
 
-- Agente local de administracion de sistemas Linux: el caso de uso declarado por el autor; el modelo gestiona conversaciones multi-turno con tool calling en opencode para diagnosticar y resolver incidencias en servidores, con contexto de hasta 524.288 tokens para arrastrar logs y estado del sistema.
-- Asistencia en terminal para equipos de TI universitarios: consultas en espanol sobre configuracion, permisos, systemd, redes o paquetes, con el modelo ejecutandose en una unica GPU de 48 GB dentro de la infraestructura del departamento y sin enviar datos a la nube.
-- Analisis de imagenes de pantalla o diagramas de infraestructura: la entrada image-text-to-text permite adjuntar capturas de paneles de monitorizacion o diagramas de red y pedir diagnosticos o pasos de remediacion.
-- Generacion y revision de scripts de automatizacion: el modelo puede producir scripts de shell y unidades de sistema, y revisar los existentes, apoyandose en el modo thinking para razonar sobre dependencias y efectos secundarios.
-- Documentacion tecnica interna en espanol: redaccion de runbooks y procedimientos a partir de transcripciones de incidencias o de logs largos, aprovechando la ventana de contexto extendida.
-- Despliegue de bajo coste en hardware de una sola GPU: al caber en 26,9 GiB mas KV en una RTX 5000 de 48 GB, permite servir hasta 8 sesiones concurrentes en una estacion de trabajo, sin cluster ni GPUs de datacenter.
-- Evaluacion de cuantizacion para otros equipos: el pack y su ablacion de capas sirven como referencia reproducible para quien quiera medir el impacto de NVFP4/MXFP8 en un MoE de 35B con vision.
+- Agente local de administración de sistemas Linux: el caso de uso declarado por el autor; el modelo se integra con opencode mediante tool calling para ejecutar comandos, leer logs y diagnosticar incidencias en un departamento de TI universitario, con sesiones largas gracias a los 524.288 tokens de contexto.
+- Automatización de tareas de sysadmin en castellano: la calibración incluye trazas reales de sysadmin en español, lo que reduce el sesgo de cuantización en ese dominio frente a recetas genéricas.
+- Asistencia técnica con capturas de pantalla: la ruta de visión dinámica permite adjuntar imágenes de terminales, paneles de monitorización o interfaces de error y razonar sobre ellas en la misma conversación.
+- Despliegue en una única GPU de 48 GB: al mantener los expertos residentes en 26,9 GiB, permite servir hasta 8 sesiones concurrentes con KV int8 en una RTX 5000 Blackwell, sin infraestructura multi-GPU.
+- Análisis de documentos largos y conversaciones extensas: la ventana de 524.288 tokens sirve para revisar manuales, configuraciones o hilos de incidencia completos sin truncar.
+- Evaluación de recetas de cuantización: el pack y sus parches permiten reproducir la ablación por capas (MXFP8 en 16-31 frente a NVFP4 plano) y medir KLD contra BF16 en dominios propios.
+- Prototipado de agentes con decodificación especulativa: el drafter DFlash2 embebido y MTP 8 permiten medir latencia y throughput en Basalt antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantizacion medida por el autor contra el modelo BF16 de referencia (417 conversaciones, 204.170 tokens de respuesta, top-256):
-
 | Metrica | Valor |
 |---|---|
-| KLD media | 0,059447 ± 0,003215 |
-| KLD mediana / p90 / p95 / p99 | 0,000337 / 0,138203 / 0,302488 / 0,980938 |
-| Mismo token top-1 | 94,09 % |
-| PPL cuantizado / PPL base | 1,2164 / 1,1760 (ratio 1,0343) |
+| KLD medio frente a BF16 (top-256, 417 conversaciones, 204.170 tokens) | 0,059447 ± 0,003215 |
+| KLD mediana | 0,0003 |
+| KLD p90 | 0,138 |
+| KLD p99 | 0,98 |
+| Posiciones que conservan el mismo token top-1 | 94,1 % |
+| Ratio de perplejidad frente al base | 1,034× |
+| Ablación: todo MXFP8 (36 GiB) | KLD 0,0459 |
+| Ablación: capas 16-31 en MXFP8 (26,9 GiB, este pack) | KLD 0,0594 |
+| Ablación: capas 24-31 en MXFP8 (30 GiB) | KLD 0,0557 |
+| Ablación: capas 16-23 en MXFP8 | KLD 0,0638 |
+| Ablación: NVFP4 en todas las capas | KLD 0,0733 |
+| KLD con Basalt 0.7.3 (parche recomendado) | 0,0595 |
+| Throughput de prefill (RTX PRO 6000 Server 96 GB a 300 W, Basalt 0.7.2) | aproximadamente 22k tok/s |
 
-Ablacion de capas en MXFP8 (misma receta, KLD media y tamano del pack):
-
-| Pack | Capas MXFP8 | KLD | Tamano |
-|---|---|---|---|
-| NVFP4 en todo | — | 0,0733 | 22 GiB |
-| Bloques g00-g32 | 0-7 / 8-15 / 16-23 / 24-31 / 32-39 | 0,0657-0,0695 | 24-30 GiB |
-| mx8 | 8 bloques | 0,0697 | 25 GiB |
-| mx16 | conjunto estilo 16-23 | 0,0638 | 27 GiB |
-| mx16b (este pack) | 16-31 | 0,0594 | 26,9 GiB |
-| mx24 | conjunto estilo 24-31 | 0,0557 | 30 GiB |
-| mxall | todas | 0,0459 | 36 GiB |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este pack ni para el modelo base. Los datos de velocidad del apartado 9 de la model card estan truncados en la informacion proporcionada, por lo que no se recogen cifras de throughput o latencia.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar para este pack.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 26,9 GiB para el pack, mas cache KV en INT8 para 524.288 tokens por sesion y hasta 8 sesiones, mas la tabla PLE de 41 GB que se sirve aparte (proxy `service-ple` o `ple_file`).
-- GPU probadas: NVIDIA RTX 5000 Blackwell 48 GB (produccion, desde 2026-12-09) y NVIDIA RTX PRO 6000 Blackwell Server 96 GB a 300 W (bench, 2026-12-10).
-- No cabe en GPUs de menos de 48 GB: el pack mas la KV no entra.
-- Solo arquitectura Blackwell; no hay soporte para Ampere, Ada ni anteriores.
-- Software: Basalt 0.7.2 con el parche `basalt-ple.diff` de este repositorio, CUDA 13.2.
-- Opciones de despliegue: motor Basalt (unico runtime soportado); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este pack.
-- Latencia y throughput: no disponibles en la informacion proporcionada (la seccion de velocidad de la model card esta truncada).
+- VRAM estimada: 26,9 GiB de pack más KV cache int8 para 524.288 tokens por sesión; el autor indica que no cabe en GPUs de menos de 48 GB.
+- GPU recomendadas: NVIDIA RTX 5000 Blackwell de 48 GB (configuración de producción) y NVIDIA RTX PRO 6000 Blackwell Server de 96 GB a 300 W (banco de pruebas).
+- Cabe en GPU de consumo de clase profesional Blackwell de 48 GB; no cabe en GPUs de consumo de 24 GB o menos.
+- Solo funciona en GPUs Blackwell; el motor Basalt no soporta otras generaciones.
+- Opciones de despliegue: Basalt 0.7.2 con el parche `basalt-ple.diff` o Basalt 0.7.3 con el parche recomendado `basalt-073-ple.diff`; la tabla PLE se sirve con service-ple o `ple_file`.
+- Latencia y throughput: prefill de aproximadamente 22k tok/s en RTX PRO 6000 Server a 300 W con Basalt 0.7.2; el autor no publica cifras de decodificación ni de latencia por token en producción.
+- Almacenamiento: el pack ocupa 28.904.408.350 bytes y la tabla PLE externa 41 GB adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B-Basalt-NVFP4-mx16b-48GB (este pack) | 35B totales, 3B activos | 524.288 | NVFP4 + MXFP8 + INT8, pack de 26,9 GiB | Apache-2.0 | Hugging Face, 0 descargas |
-| bottlecapai/ThinkingCap-Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo original) | 35B totales, 3B activos | no disponible | BF16 y variantes oficiales | Apache-2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
-
-La comparativa se limita a la familia Qwen4-35B-A3B porque la informacion proporcionada no incluye datos de modelos de otros fabricantes con los que contrastar rendimiento. No hay cifras de benchmarks comparables entre estas variantes mas alla del KLD y la perplejidad frente al BF16.
+| Modelo | Parametros | Contexto | KLD frente a BF16 | Tamano del pack | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este pack (NVFP4 + MXFP8 capas 16-31) | 35B totales / ~3B activos | 524.288 | 0,0594 | 26,9 GiB | Apache-2.0 | Hugging Face, 60 descargas |
+| ThinkingCap-Qwen4-35B-A3B-Basalt-NVFP4-48GB | 35B totales / ~3B activos | 524.288 | 0,0733 | no disponible | Apache-2.0 | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B-Basalt-EXL3-4.0bpw-48GB | 35B totales / ~3B activos | 524.288 | 0,0580 | 20,8 GiB | Apache-2.0 | Hugging Face |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B (BF16) | 35B totales / ~3B activos | no disponible | referencia | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Pack experimental y no oficial: no es un lanzamiento de Qwen, BottleCap AI ni RadixArk; el autor lo marca explicitamente como EXPERIMENTAL.
-- Solo funciona en GPUs Blackwell y con el motor Basalt 0.7.2 mas un parche no integrado en upstream; el soporte depende de un unico mantenedor.
-- La tabla PLE de 41 GB no esta incluida y debe servirse aparte; sin ella el pack no funciona segun lo descrito.
-- La calibracion se hizo con conversaciones de sysadmin en espanol; la calidad en otros dominios o idiomas puede degradarse y no esta medida.
-- Riesgo de alucinacion inherente al modelo base, agravado en tareas de administracion de sistemas donde un comando incorrecto puede tener efectos destructivos; requiere supervision humana.
-- KLD media de 0,0594 y un 5,9 % de posiciones que no conservan el token top-1 frente al BF16; la cola p99 llega a 0,98, lo que indica divergencias puntuales importantes.
-- Licencia Apache-2.0 heredada, permite uso comercial, pero el autor no ofrece garantias y el modelo base arrastra los sesgos de sus datos de entrenamiento, no documentados en esta ficha.
-- Idiomas limitados a espanol e ingles; el resto de idiomas no esta soportado de forma declarada.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion independiente de los resultados del autor.
+- Pack experimental y no oficial: no es un lanzamiento de Qwen, BottleCap AI ni RadixArk; el autor lo etiqueta explícitamente como EXPERIMENTAL.
+- Solo funciona en GPUs Blackwell y con el motor Basalt; no es portable a vLLM, llama.cpp, Ollama ni TGI.
+- Requiere la tabla PLE externa de 41 GB (repo complementario) y los parches de Basalt; sin ellos el pack no funciona correctamente.
+- El autor reporta que Basalt 0.7.2 abortó 3 veces en 21 horas con este pack en producción, motivo por el que migró al pack NVFP4 plano sobre 0.7.3.
+- Los números de calidad (KLD, PPL) se midieron sobre conversaciones de sysadmin en castellano; el rendimiento en otros dominios o idiomas puede diferir.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones específicas de fidelidad factual en la información disponible.
+- Idiomas soportados limitados a castellano e inglés; no se declaran capacidades en otras lenguas.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías y el estado experimental desaconseja producción sin validación propia.
+- La información disponible no incluye sesgos conocidos ni evaluaciones de seguridad del modelo base.
 
 ## Enlaces
 
 - Pack en Hugging Face: https://huggingface.co/JRamirez-UAB/ThinkingCap-Qwen4-35B-A3B-Basalt-NVFP4-mx16b-48GB
-- Modelo base del pack: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Repositorio de la tabla PLE: https://huggingface.co/datasets/JRamirez-UAB/Qwen4-35B-A3B-PLE-BF16
+- Pack alternativo EXL3 4.0 bpw: https://huggingface.co/JRamirez-UAB/ThinkingCap-Qwen4-35B-A3B-Basalt-EXL3-4.0bpw-48GB
+- Pack alternativo NVFP4 plano: https://huggingface.co/JRamirez-UAB/ThinkingCap-Qwen4-35B-A3B-Basalt-NVFP4-48GB
 - Motor Basalt: https://github.com/jesdga95/basalt

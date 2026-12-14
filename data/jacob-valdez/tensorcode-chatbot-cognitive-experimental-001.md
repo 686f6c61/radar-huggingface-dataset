@@ -2,120 +2,118 @@
 
 ## Resumen
 
-tensorcode-chatbot-cognitive-experimental-001 es un checkpoint experimental publicado por el usuario jacob-valdez dentro del marco TensorCode. No es un unico modelo neuronal, sino un sistema compuesto que integra cinco componentes propiedad del proyecto (generacion de hipotesis, verificacion de fuentes, recuperacion de frases y realizacion linguistica final) sobre modelos fundacionales preentrenados: google/flan-t5-small, google/flan-t5-base, cross-encoder/nli-deberta-v3-small, sentence-transformers/all-MiniLM-L6-v2 y un ranker Electra-small. El conjunto suma 517.246.628 parametros y ocupa 2,1 GB en el repositorio, con pesos en safetensors y soporte unicamente en ingles.
+El modelo `tensorcode-chatbot-cognitive-experimental-001`, desarrollado por el usuario jacob-valdez, es un sistema experimental de respuesta a preguntas condicionada por evidencia (evidence-conditioned question answering) construido sobre la librería propietaria TensorCode. No se trata de un modelo monolítico entrenado de extremo a extremo, sino de un pipeline cognitivo que integra varios componentes: un codificador/decodificador de lenguaje, un generador de hipótesis, un verificador de fuentes, operaciones de ranking, un espacio de trabajo (workspace) y un codificador de recuperación. El checkpoint completo contiene 517.246.628 parámetros y ocupa 4,1 GB en el repositorio.
 
-Su proposito declarado es responder preguntas ancladas en evidencia ("evidence-grounded"), generando propuestas de respuesta, recuperando pasajes de apoyo y verificando la consistencia mediante un cross-encoder NLI, con una politica de soporte que fuerza la abstencion cuando no se superan umbrales concretos (support >= 0,7; contradiction <= 0,2; unknown <= 0,3). La relevancia actual es metodologica: el propio autor lo describe como un artefacto de investigacion experimental y no como un asistente fiable.
+El sistema está diseñado para que el usuario proporcione explícitamente la evidencia documental; el modelo genera hipótesis, las contrasta contra las fuentes y puede abstenerse de responder. Esta revisión (`main`, publicada el 24 de septiembre de 2026) reentrena el generador de propuestas y el realizador de lenguaje sobre una arquitectura de workspace acotado (`memory_update="relative_rms_bounded"`), mientras reutiliza byte a byte el verificador SNLI, el ranker Electra y los embeddings de recuperación MiniLM.
 
-Los resultados publicados son deliberadamente pesimistas: sobre 32 preguntas fijas de HotpotQA con pasajes de apoyo oracle, el sistema devolvio 30 abstenciones, una respuesta correcta y una respuesta circular que no respondia a la pregunta pero supero el filtro NLI. El exact match literal de respuesta corta fue cero. Es, por tanto, un objeto de estudio sobre calibracion, abstencion y verificacion, mas que una herramienta de produccion.
+Su relevancia es principalmente metodológica: documenta con transparencia un enfoque de QA con abstención y verificación de fuentes, aunque sus resultados cuantitativos son muy limitados (2 respuestas correctas de 32 preguntas fijas) y el propio autor advierte que la competencia en QA documental no está establecida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema compuesto: T5 encoder-decoder (flan-t5-small y flan-t5-base), cross-encoder DeBERTa-v3-small, encoder MiniLM (Transformer), ranker Electra-small |
-| Parametros totales | 517.246.628 (suma de todos los componentes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Compuesta y no documentada como valor unico; el recuperador MiniLM esta limitado a 256 tokens, la memoria de sesion a 256 entradas, top-k 5 y la capacidad de registro cognitivo a 1024 |
-| Tipos de cuantizacion | safetensors en precision nativa; no se documentan GGUF, AWQ, GPTQ ni otras cuantizaciones |
-| Idiomas soportados | Ingles (en), segun los tags del repositorio |
-| Licencia | No declarada en el repositorio; la implementacion TensorCode es MIT, el material SQuAD es CC-BY-SA-4.0 y aplican las licencias de los modelos base |
+| Arquitectura | Pipeline cognitivo multi-componente sobre TensorCode (workspace acotado, generador flan-t5-small, realizador flan-t5-base, verificador SNLI, ranker Electra, embeddings MiniLM) |
+| Parametros totales | 517.246.628 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el workspace acota el diálogo previo a 128 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 2,1 GB |
-| Libreria | tensorcode (requiere commit 50f170e o posterior) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-21 |
+| Libreria | tensorcode (requiere TensorCode 0.4.0a4, commit `090ebc4`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un modelo unico, sino un pipeline cognitivo con cinco piezas. La generacion de hipotesis usa google/flan-t5-small (commit 0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab), adaptado durante 3 epocas sobre 1.024 declaraciones QA2D humanas; solo las preguntas originales y los parrafos de SQuAD entran en la entrada del generador, y los targets se excluyen. La coincidencia de declaracion en test article-disjoint mejora de 1/128 a 30/128, aunque persisten errores factuales. El ranking reutiliza el document ranker Electra-small de HotpotQA del propio TensorCode, cuyas etiquetas se refieren a relevancia de documento, no a calidad de propuesta. La verificacion emplea cross-encoder/nli-deberta-v3-small (commit fa2804872c3b4bd748f38c0185cc85775361e735), afinado sobre 1.024 pares SNLI, con 256 pares para ajuste de temperatura y 256 de test; temperatura ajustada 1.9768, exactitud 92,58% a 92,19%, NLL calibrado 0,2420 y ECE 0,0286. La recuperacion usa sentence-transformers/all-MiniLM-L6-v2 (commit 1110a243fdf4706b3f48f1d95db1a4f5529b4d41) con pesos preentrenados sin cambios, masked mean pooling, normalizacion L2 y limite de 256 tokens.
+El sistema no es un transformer único, sino una composición de módulos con responsabilidades separadas. El generador de propuestas (flan-t5-small) se reentrenó sobre objetivos declarativos humanos QA2D; el realizador de lenguaje (flan-t5-base) se entrenó para preservar un enunciado ya seleccionado, no para responder preguntas. El verificador SNLI se reutiliza con calibración de temperatura sobre datos retenidos (T=1,9768), y sus juicios a nivel de fuente se filtran mediante umbrales definidos manualmente. El ranker Electra comparte pesos con `jacob-valdez/tensorcode-investigator-hotpot-001`, y la recuperación usa embeddings MiniLM con media enmascarada y normalización L2.
 
-La realizacion linguistica corre a cargo de google/flan-t5-base (commit 7bcac572ce56db69c1ea7c8af255c5d7c9672fc2), adaptado 3 epocas sobre 256 declaraciones humanas seleccionadas donde la declaracion objetivo aparece intencionadamente en la entrada: es renderizado fiel, no QA a ciegas. La coincidencia de declaracion normalizada alcanza el 100% (96,875% verbatim) sobre 64 ejemplos de desarrollo article-disjoint. La politica de soporte (support >= 0,7; contradiction <= 0,2; unknown <= 0,3, con vetos por truncamiento) esta escrita a mano. El entrenamiento y la inferencia real de esta version se ejecutaron en una maquina GB10 (NVIDIA Grace Blackwell), no en el equipo de desarrollo. Las operaciones simbolicas de grafo permanecen sin implementar y no se demuestra beneficio consistente del espacio de trabajo recurrente.
+La revisión actual introduce un workspace con actualización acotada (`relative_rms_bounded`), que sustituye la actualización no acotada de la revisión anterior. Los pesos previos solo cargan con el commit `6607a8b` de TensorCode; los actuales requieren el commit `090ebc4` (o el wheel de PyPI con archivos idénticos). No se documentan en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a respuestas ancladas en evidencia aportada por el usuario.
-- Recuperacion de frases (sentence retrieval) sobre corpus de pasajes proporcionados, con embeddings MiniLM de 256 tokens.
-- Verificacion NLI de soporte/contradiccion mediante cross-encoder DeBERTa-v3-small, usado como filtro de la respuesta.
-- Abstencion explicita: el sistema puede negarse a responder cuando no supera la politica de soporte.
-- Generacion de hipotesis a partir de preguntas y parrafos fuente (flan-t5-small adaptado con QA2D).
-- Realizacion fiel de enunciados presentes en la entrada (flan-t5-base adaptado), con alta coincidencia normalizada.
-- Memoria de sesion con capacidad de 256 entradas, top-k 5 y capacidad de registro cognitivo de 1024.
-- Persistencia de sesion: la model card indica que evidencia de documentacion de desarrollador sobrevivio a episodios y a guardado/carga de sesion.
-- No soporta tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
-- Unicamente ingles.
+- Respuesta a preguntas condicionada por evidencia: el usuario debe aportar las fuentes explícitamente en la llamada.
+- Generación de hipótesis a partir de preguntas y evidencia, con verificación posterior contra las fuentes.
+- Abstención explícita cuando la evidencia no respalda una respuesta (29 de 32 abstenciones en la evaluación fija).
+- Recuperación de pasajes: MiniLM alcanza 100% top-1 y top-5 sobre los 64 pasajes de soporte oracle.
+- Preservación del enunciado seleccionado en todas las respuestas emitidas (3/3 en la evaluación).
+- Gestión de sesiones independientes con historial de evidencia separado.
+- Persistencia de sesiones (guardado y carga) y episodios nuevos (`new_episode`).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre abstencion y calibracion: el sistema abandona 30 de 32 preguntas con contexto oracle, lo que lo convierte en un banco de pruebas realista para estudiar tasas de abandono, umbrales de soporte y costes del falso negativo en pipelines anclados en evidencia.
-- Evaluacion de verificadores NLI en RAG: el componente nli-deberta-v3-small esta calibrado (ECE 0,0286, NLL 0,2420) y puede reutilizarse para medir como una verificacion NLI deja pasar respuestas circulares que no responden a la pregunta.
-- Recuperacion de pasajes en corpus pequenos y de dominio: el encoder MiniLM logro rank 1 en 32/32 consultas sobre un corpus oracle, con baseline lexica en 31/32, lo que sirve para comparar recuperacion densa frente a lexica en colecciones reducidas.
-- Reutilizacion del realizer para renderizado fiel: el flan-t5-base adaptado rinde el 100% de coincidencia normalizada sobre 64 ejemplos, util para tareas de parafrasis controlada donde el enunciado objetivo ya esta en la entrada.
-- Reproducibilidad de experimentos: evaluation.json, final-freeze.json y los hashes congelados de modelo, configuracion y componentes permiten reconstruir exactamente el protocolo y auditar decisiones antes y despues del congelado.
-- Estudio de arquitecturas cognitivas con estado de sesion: la separacion entre pesos y estado de sesion, la memoria de 256 entradas y el registro cognitivo de 1024 son un caso concreto para investigar memoria episodica en asistentes conversacionales.
-- Formacion e investigacion sobre "evidence grounding": el propio autor advierte que el soporte de una fuente no establece verdad, relevancia ni completitud, lo que lo hace apto como ejemplo docente de las limitaciones del grounding.
-- Analisis de politicas de soporte escritas a mano: sirve para estudiar como umbrales fijos de soporte, contradiccion y desconocimiento afectan al comportamiento en dominios distintos a los de calibracion.
+- Verificación documental con abstención: el sistema puede integrarse en flujos donde se prefiere no responder antes que emitir una afirmación sin respaldo; los controles de omisión y sustitución de fuente produjeron abstención en 16 de 16 casos.
+- Recuperación de pasajes relevantes: el codificador MiniLM incluido puede usarse para ranking top-k sobre corpus documentales, con 100% top-1 en la evaluación sobre pasajes oracle.
+- Auditoría de pipelines de QA: la separación entre generador, verificador y realizador permite inspeccionar en qué etapa falla una respuesta, útil para investigación sobre fiabilidad de sistemas generativos.
+- Prototipado de asistentes con fuentes citables: el esquema de entrada exige `source_id` y texto de origen, lo que facilita construir interfaces que muestren la procedencia de cada afirmación.
+- Experimentación académica sobre calibración: el verificador SNLI con temperatura calibrada y umbrales manuales sirve como banco de pruebas para estudiar la relación entre soporte estimado y corrección factual.
+- Evaluación de preservación de enunciados: el realizador flan-t5-base entrenado para conservar el enunciado seleccionado puede emplearse en tareas de reformulación fiel controlada.
+- Docencia y reproducción de experimentos: la fijación de hashes de configuración y componentes (`final-freeze.json`) permite reproducir ejecuciones concretas en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado |
-|---|---|
-| HotpotQA, 32 preguntas fijas con pasajes de apoyo oracle | 30 abstenciones, 1 respuesta correcta revisada, 1 respuesta circular no valida |
-| Exact match literal de respuesta corta | 0 |
-| Controles de omision de evidencia (8) | 8 abstenciones |
-| Controles de reemplazo de evidencia (8) | 8 abstenciones |
-| Recuperacion MiniLM, pasaje de apoyo en rank 1 | 32/32 |
-| Recuperacion baseline lexica, rank 1 | 31/32 |
-| Recuperacion MiniLM y baseline, rank 5 | 32/32 |
-| Generador: coincidencia de declaracion en test article-disjoint | 1/128 -> 30/128 |
-| Verificador: exactitud de fine-tuning SNLI | 92,58% -> 92,19% |
-| Verificador: NLL calibrado | 0,2420 |
-| Verificador: ECE | 0,0286 |
-| Verificador: temperatura ajustada | 1,9768 |
-| Realizador: coincidencia de declaracion normalizada (64 ejemplos dev) | 100% (verbatim 96,875%) |
+Evaluación sobre 32 preguntas fijas de HotpotQA distractor-validation (filas 272-303, revisión 1908d6af) con pasajes de soporte oracle. El autor advierte que son casos reutilizados, no un test retenido.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Metrica (32 preguntas fijas) | Revision anterior (8836ba5) | Revision actual |
+|---|---|---|
+| Respondidas (sin abstención) | 2 | 3 |
+| Correctas tras revisión de fuente | 1 | 2 |
+| Incorrectas o no respuesta | 1 no respuesta circular | 1 respuesta incorrecta |
+| Abstenciones | 30 (93,75%) | 29 (90,625%) |
+| Enunciado seleccionado preservado | sí | sí (3/3) |
+| Llamadas fallidas, truncamientos, violaciones de veto | 0 | 0 |
+
+Controles y recuperación:
+
+| Prueba | Resultado |
+|---|---|
+| Controles de omisión de fuente (8) | 8/8 abstención |
+| Controles de sustitución de fuente (8) | 8/8 abstención |
+| Fixture de conflicto de puerta | abstención |
+| Recuperación MiniLM top-1 / top-5 (64 pasajes) | 100% / 100% |
+| Solapamiento léxico top-1 / top-5 | 96,875% / 100% |
+| Generador, declaración exacta QA2D/SQuAD | 36/128 (anterior 30/128) |
+| Generador, token F1 | 0,84 |
+
+El smoke test sobre `docs/pretrained.md` respondió "The preferred model host for TensorCode is nugging Face .", corrompiendo "Hugging Face", y el verificador lo aceptó con 0,836 de soporte. Con el extracto anterior del documento, esta revisión sí se abstuvo.
 
 ## Requisitos de hardware
 
-- VRAM estimada (valores orientativos calculados a partir de 517 M de parametros, no documentados por el autor): aproximadamente 2,1 GB en fp32, 1,0 GB en fp16/bf16 y 0,5 GB en int8, mas overhead de runtime.
-- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores son mas que suficientes; tambien es viable en CPU.
-- Entorno de referencia: la model card indica que el entrenamiento y la inferencia real se ejecutaron en una maquina GB10 (NVIDIA Grace Blackwell).
-- Opciones de despliegue: la libreria TensorCode mediante `python -m pip install -e '.[tools]'` y `Chatbot.from_pretrained(...)`; no se documentan rutas de despliegue por vLLM, llama.cpp, Ollama ni TGI, ni pesos GGUF.
-- La carga requiere TensorCode en el commit 50f170e o posterior para corregir un error del loader que dejaba el indice de memoria vacio enlazado a los pesos iniciales.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 4,1 GB en safetensors, lo que sugiere que la inferencia en FP32 requiere aproximadamente 2 GB solo para pesos, más el overhead de los componentes auxiliares (flan-t5-small, flan-t5-base, Electra, MiniLM).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: probablemente sí por tamaño de pesos, pero no confirmado por el autor.
+- Opciones de despliegue: la única vía documentada es la librería TensorCode (`Chatbot.from_pretrained`), con la versión 0.4.0a4 y el commit `090ebc4`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se ha publicado un sistema comparable de extremo a extremo evaluado con el mismo protocolo. Se ofrecen como referencia los modelos base que componen el pipeline.
+No se dispone de datos de benchmarks comparables publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría. Las alternativas conceptuales serían sistemas de QA con recuperación y abstención (por ejemplo, pipelines RAG con verificación), pero no se aportan métricas de esos sistemas en la documentación disponible.
 
-| Sistema | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| tensorcode-chatbot-cognitive-experimental-001 | 517 M (compuesto) | Compuesta; recuperador de 256 tokens | No declarada; implementacion MIT | Hugging Face, 0 descargas |
-| google/flan-t5-base (componente realizer) | ~250 M | 512 tokens | no declarada en la ficha | Hugging Face |
-| google/flan-t5-small (componente generador) | ~60 M | 512 tokens | no declarada en la ficha | Hugging Face |
-| cross-encoder/nli-deberta-v3-small (componente verificador) | ~140 M | 512 tokens | no declarada en la ficha | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 (componente recuperador) | ~22 M | 256 tokens | no declarada en la ficha | Hugging Face |
+| tensorcode-chatbot-cognitive-experimental-001 | 517.246.628 | no disponible | no disponible | Hugging Face, 0 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion experimental, no un asistente de razonamiento fiable segun el propio autor.
-- Tasa de abstencion muy alta: 30 de 32 preguntas con pasajes oracle acabaron en abandono, lo que limita drasticamente su utilidad practica.
-- Exact match literal de respuesta corta igual a cero; la unica respuesta correcta se expreso como frase completa.
-- El verificador NLI puede dejar pasar respuestas circulares que no contestan a la pregunta pedida.
-- El soporte de una fuente no establece verdad, relevancia ni completitud de la respuesta.
-- La calibracion del verificador no se transfiere automaticamente a todos los dominios: la mayoria de declaraciones QA2D humanas fallan la politica de soporte incluso sin truncamiento.
-- La generacion y la verificacion heredan capacidades fundacionales falibles de los modelos base.
-- Las operaciones simbolicas de grafo permanecen sin implementar y no se demuestra beneficio consistente del espacio de trabajo recurrente.
-- Volumen de datos de adaptacion reducido: 1.024 declaraciones QA2D para el generador y 256 enunciados para el realizer.
-- Exposicion de preentrenamiento de los modelos base desconocida.
-- Soporte unicamente en ingles, lo que excluye uso multilingue.
-- Licencia del repositorio no declarada: el uso comercial queda en un terreno ambiguo; la implementacion TensorCode es MIT, pero el material SQuAD es CC-BY-SA-4.0 y exige atribucion y respeto de los terminos de la licencia de datos.
-- Requiere TensorCode en el commit 50f170e o posterior; versiones anteriores cargan pesos con el indice de memoria mal inicializado.
-- Los resultados de recuperacion provienen de un corpus oracle pequeno y no constituyen un benchmark de dominio abierto ni un fine-tuning de recuperacion.
-- Sin descargas ni likes registrados, lo que reduce la validacion externa y la comunidad de soporte.
+- Fiabilidad factual muy baja: solo 2 de 32 respuestas correctas, y el único error emitido es una afirmación factual incorrecta (fecha de nacimiento del primer oficial de EgyptAir 990 respondida con la fecha del accidente).
+- El verificador puede dar soporte falso a afirmaciones incorrectas (0,836 de soporte en el caso EgyptAir 990) y aceptó una corrupción textual en el smoke test (0,864 de soporte).
+- El smoke test de QA documental corrompió "Hugging Face" como "nugging Face"; la competencia en QA documental no está establecida según el propio autor.
+- La evaluación usa 32 casos reutilizados de revisiones anteriores, no un conjunto retenido; tres respuestas son muestra insuficiente para estimar fiabilidad.
+- La revisión de corrección es una revisión asistente, no anotación humana independiente.
+- La calibración SNLI no proporciona probabilidades de verdad calibradas para QA sobre evidencia.
+- El modelo solo soporta inglés y requiere que el usuario aporte la evidencia explícitamente; no recupera fuentes por sí mismo en el flujo principal.
+- Dependencia estricta de una versión concreta de TensorCode (0.4.0a4, commit `090ebc4`); los pesos anteriores solo cargan con el commit `6607a8b`.
+- Licencia no especificada: no se puede confirmar el uso comercial.
+- Riesgo de alucinación mitigado parcialmente por la abstención, pero no eliminado.
+- Sesgos conocidos: no documentados en la información disponible.
+- Cero descargas y cero likes: sin validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jacob-valdez/tensorcode-chatbot-cognitive-experimental-001
-- Codigo de evaluacion (TensorCode 0.3.0a1, commit b26785d): https://github.com/TensaCo/tensacode-py
-- Los resultados de busqueda web disponibles no contienen enlaces relevantes al modelo; devuelven paginas sobre la figura biblica Jacob y la empresa de sanitarios Jacob Delafon, sin relacion con este artefacto.
+- Repositorio relacionado (ranker Electra): https://huggingface.co/jacob-valdez/tensorcode-investigator-hotpot-001
+- Revisión anterior: https://huggingface.co/jacob-valdez/tensorcode-chatbot-cognitive-experimental-001/tree/8836ba59275dc6d8ceeb04462b4191beb9813452
+- Paper, blog, repositorio de código y demos: no disponible en la información proporcionada.

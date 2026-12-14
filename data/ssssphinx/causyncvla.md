@@ -2,76 +2,80 @@
 
 ## Resumen
 
-CauSyncVLA es un componente de investigación para robótica publicado por el usuario SSSSphinx en Hugging Face. No se trata de un modelo de lenguaje completo, sino de un *updater* de caché KV asociado al trabajo *CauSyncVLA: Causal Latent World Modeling for Asynchronous Robot Control*. Su función es acondicionar un experto congelado OpenPI π0.5-LIBERO a partir de la última caché visual publicada y del historial de estados y acciones ejecutadas, lo que permite control asíncrono en entornos simulados LIBERO.
+CauSyncVLA es un componente de actualizacion de cache KV para control robotico asincrono, publicado por el usuario SSSSphinx junto al articulo "CauSyncVLA: Causal Latent World Modeling for Asynchronous Robot Control" (arXiv:2611.25667). No se trata de un modelo de lenguaje autonomo, sino de un modulo entrenado que acompana a un experto congelado OpenPI π0.5-LIBERO: el actualizador condiciona ese experto sobre la cache visual mas reciente publicada y sobre el historial de estados y acciones ya ejecutados, de modo que el sistema pueda operar de forma asincrona sin recalcular toda la representacion en cada paso.
 
-El artefacto publicado es un único fichero `libero/updater.safetensors` (aproximadamente 0,1 GB) entrenado hasta el paso 12.000 con un historial de 48 pasos de simulador. Contiene los parámetros aprendidos y los búferes originales de normalización de KV y estado; sus metadatos registran la arquitectura y la identidad de normalización de acciones esperada.
+El repositorio contiene un unico fichero de pesos, `libero/updater.safetensors`, entrenado durante 12.000 pasos con un historial de 48 pasos de simulador. El artefacto incluye tanto los parametros aprendidos como los buffers originales de normalizacion de KV y estado, y sus metadatos registran la arquitectura y la identidad esperada de normalizacion de acciones.
 
-Es relevante para quienes investigan en visión-lenguaje-acción (VLA) y control robótico asíncrono, ya que propone desacoplar la actualización de la caché latente del experto de política, reduciendo la frecuencia de inferencia del modelo grande. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye model card con especificaciones técnicas detalladas ni licencia declarada.
+Su relevancia es acotada pero especifica: propone un mecanismo de sincronizacion causal para pipelines de vision-lenguaje-accion (VLA) en robotica, donde la latencia entre percepcion y actuacion es un cuello de botella real. El repo es pequeno (0,1 GB), no tiene descargas ni likes, y la model card no ofrece informacion sobre licencia, idiomas ni especificaciones completas del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (updater de caché KV para un experto OpenPI π0.5-LIBERO) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (historial de 48 pasos de simulador en el checkpoint publicado) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Actualizador de cache KV para un experto VLA congelado (OpenPI π0.5-LIBERO); detalles arquitectonicos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (historial de entrenamiento: 48 pasos de simulador) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`libero/updater.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un *updater* que condiciona un experto congelado (OpenPI π0.5-LIBERO) sobre la última caché visual publicada y el historial de estados y acciones ejecutadas. El mecanismo subyacente es una actualización de caché KV, lo que sugiere un esquema de inferencia asíncrona en el que el experto no se reevalúa en cada paso de control, sino que se reutilizan representaciones latentes actualizadas por este módulo. No se especifican la arquitectura interna del updater (número de capas, dimensión oculta, mecanismo de atención), el número de parámetros ni la composición del dataset de entrenamiento.
+La model card describe un modulo que condiciona un experto VLA congelado (OpenPI π0.5-LIBERO) sobre la cache visual mas reciente y el historial de estados y acciones ejecutados. El mecanismo se enmarca en el articulo como "modelado causal de mundo latente" para control robotico asincrono, es decir, un actualizador que mantiene coherente la cache KV del experto cuando la percepcion y la actuacion no estan sincronizadas paso a paso.
 
-El checkpoint publicado corresponde al paso de entrenamiento 12.000 y se entrenó con un historial de 48 pasos de simulador. El fichero safetensors incluye los parámetros aprendidos y los búferes originales de normalización de KV y estado, y sus metadatos registran la arquitectura y la identidad de normalización de acciones esperada. El autor indica que la exportación se verificó tensor a tensor contra el checkpoint de entrenamiento. No se documentan técnicas de RLHF, DPO ni detalles sobre el volumen de datos utilizado.
+El checkpoint publicado corresponde al paso de entrenamiento 12.000 con un historial de 48 pasos de simulador. El fichero safetensors contiene los parametros aprendidos y los buffers originales de normalizacion de KV y estado; sus metadatos registran la arquitectura y la identidad esperada de normalizacion de acciones, y el autor indica que la exportacion se verifico tensor a tensor contra el checkpoint de entrenamiento. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Acondicionamiento de un experto VLA congelado (OpenPI π0.5-LIBERO) mediante actualización de caché KV.
-- Integración de historial de estados y acciones ejecutadas para control asíncrono.
-- Soporte de control robótico en el benchmark simulado LIBERO.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes multi-paso ni multilingüismo.
-- No se documentan modos especiales (thinking, audio, visión de propósito general).
+- Actualizacion de cache KV para un experto VLA congelado en escenarios de control asincrono.
+- Condicionamiento sobre cache visual reciente e historial de estados y acciones ejecutados.
+- Integracion con el ecosistema OpenPI (experto π0.5-LIBERO) para tareas de manipulacion en simulacion LIBERO.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el modulo opera dentro de un bucle de control robotico.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales: sincronizacion causal latente para desacoplar percepcion y actuacion.
 
 ## Casos de uso
 
-- Evaluación de investigación en LIBERO: reproducción de los experimentos del paper mediante las instrucciones del repositorio de GitHub, usando el updater junto al experto congelado para medir tasas de éxito en tareas de manipulación simuladas.
-- Control robótico asíncrono en simulación: el updater permite reutilizar la caché KV del experto entre pasos de control, reduciendo la frecuencia de inferencia del modelo grande en bucles de política de alta frecuencia.
-- Conversión y despliegue de checkpoints: el fichero incluye búferes de normalización y metadatos de arquitectura, lo que facilita la conversión al pipeline de OpenPI para experimentos reproducibles.
-- Estudio de modelado de mundo latente causal: sirve como base para investigar cómo las representaciones latentes actualizadas afectan a la planificación en tareas de manipulación.
-- Benchmarking de esquemas de caché en VLA: permite comparar estrategias de actualización de caché KV frente a la reevaluación completa del experto en términos de latencia y éxito de tarea.
-- Base para extensión a otros entornos: al ser un componente desacoplado, puede adaptarse a otros simuladores o expertos, aunque requeriría reentrenamiento y no se documenta ese procedimiento.
+- Control robotico asincrono en simulacion LIBERO: el actualizador mantiene la cache KV del experto π0.5-LIBERO alineada con la ultima observacion disponible, permitiendo que el agente actue aunque la percepcion llegue con retraso.
+- Investigacion en modelado de mundo latente causal: sirve como pieza reproducible para estudiar como la sincronizacion de cache afecta al rendimiento en tareas de manipulacion.
+- Reproduccion de experimentos del articulo: junto con el codigo de CauSyncVLA y el experto congelado de OpenPI, permite replicar la evaluacion LIBERO descrita por los autores.
+- Prototipado de pipelines VLA con latencia variable: util para medir el impacto de historiales de 48 pasos en la coherencia de acciones cuando el entorno simulado introduce retardos.
+- Base para extension a otros expertos VLA: el formato safetensors con buffers de normalizacion documentados facilita adaptar el mecanismo a otros checkpoints, aunque requeriria trabajo de conversion no descrito.
+- Docencia y divulgacion sobre control robotico asincrono: el repositorio es pequeno (0,1 GB) y autocontenido, lo que simplifica su uso en entornos de laboratorio con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto ocupa aproximadamente 0,1 GB, pero requiere cargar en paralelo el experto congelado OpenPI π0.5-LIBERO, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el autor remite a OpenPI (https://github.com/Physical-Intelligence/openpi) para descargar el experto congelado correspondiente y a las instrucciones de CauSyncVLA para instalación y conversión de checkpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repo pesa 0,1 GB, pero el experto π0.5-LIBERO debe descargarse por separado y sus requisitos no se detallan.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: integracion via OpenPI (repositorio de Physical-Intelligence) y el codigo de CauSyncVLA; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (updaters de caché KV para VLA) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (actualizadores de cache KV para VLA) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican condiciones de uso comercial ni restricciones de redistribución.
-- Dependencia de un experto externo: el artefacto no es autónomo; requiere el checkpoint congelado OpenPI π0.5-LIBERO y el código de CauSyncVLA para funcionar.
-- Validación limitada al simulador LIBERO: no hay evidencia publicada de transferencia a robots reales ni a otros entornos.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin revisión comunitaria ni resultados de terceros.
-- Idiomas y sesgos: no documentados.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero no se documenta el comportamiento del sistema ante estados fuera de distribución.
-- Ausencia de benchmarks publicados: no es posible evaluar su rendimiento frente a alternativas sin reproducir los experimentos del paper.
+- No es un modelo de proposito general: solo funciona acoplado al experto OpenPI π0.5-LIBERO y al pipeline de CauSyncVLA.
+- Licencia no especificada: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
+- Idiomas no declarados: no hay informacion sobre cobertura linguistica.
+- Entrenado con 48 pasos de historial de simulador: su comportamiento fuera de ese regimen no esta documentado.
+- Riesgo de desalineacion si cambia la normalizacion de acciones: los metadatos registran una identidad esperada que debe respetarse.
+- Sin descargas ni validacion externa: no hay evidencia publica de terceros sobre su robustez.
+- Riesgo de alucinacion: no aplica en el sentido habitual de generacion de texto, pero si existe riesgo de acciones incoherentes si la cache se actualiza con observaciones corruptas o desincronizadas.
+- Repositorio muy reciente (noviembre de 2026) y de un unico autor: soporte y mantenimiento no garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SSSSphinx/CauSyncVLA
-- Repositorio de código y evaluación de CauSyncVLA: https://github.com/TwSphinx54/CauSyncVLA
-- OpenPI (experto congelado π0.5-LIBERO): https://github.com/Physical-Intelligence/openpi
+- Modelo en Hugging Face: https://huggingface.co/SSSSphinx/CauSyncVLA
+- Articulo: https://arxiv.org/abs/2611.25667
+- Codigo y evaluacion de CauSyncVLA: https://github.com/TwSphinx54/CauSyncVLA
+- OpenPI (experto congelado): https://github.com/Physical-Intelligence/openpi

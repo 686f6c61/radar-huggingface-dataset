@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-RR-QEngine es una cuantización INT4 del modelo Qwen4-35B-A3B-Unbound-RR, una variante del Qwen4-35B-A3B de Alibaba Cloud (arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos) modificada por el usuario nokeep para reducir la tendencia a entrar en bucles de repetición durante conversaciones agénticas largas. El autor de esta ficha de cuantización es el usuario de Hugging Face firelzrd, que publica el checkpoint en el formato propietario de QEngine, un servidor de inferencia CUDA con soporte de decodificación especulativa mediante el modelo borrador DFlash2.
+Qwen4-35B-A3B-Unbound-RR-QEngine es un checkpoint cuantizado del modelo Qwen4-35B-A3B-Unbound-RR, publicado por el usuario firelzrd en Hugging Face. Se trata de una variante del modelo Qwen4-35B-A3B de Alibaba Cloud, pasada por el ajuste Unbound del laboratorio nokeep y modificada con una reduccion de repeticiones (RR) que desactiva las cabezas de atencion 9 y 12 de la ultima capa para mitigar los bucles de repeticion durante el razonamiento. El checkpoint esta empaquetado en el formato A-KF del motor QEngine, con expertos enrutados cuantizados a 4 bits sobre una rejilla no uniforme de 16 niveles y pesos densos en BF16 que el motor redondea a INT8 al cargar.
 
-La relevancia de esta publicación no reside en una mejora de calidad medida, sino en el empaquetado: aplica GPTQ INT4 calibrado a los expertos enrutados y compartidos de las 40 capas, mantiene los pesos densos en BF16 (redondeados a INT8 en carga por QEngine) y conserva la edición "RR" del modelo base, que anula las columnas de entrada de `o_proj` en las cabezas de atención 9 y 12 de la capa 39 para mitigar bucles.
+La relevancia de esta publicacion es doble. Por un lado, demuestra un flujo de cuantizacion GPTQ capa por capa especifico para arquitecturas MoE con rejillas de cuantizacion no uniformes, midiendo la degradacion frente al modelo BF16 con metricas de KL y acuerdo top-1. Por otro, el autor la marca explicitamente como "candidate": el diseno de archivos carga y responde correctamente en QEngine 2.1.0, pero el efecto sobre los bucles, la velocidad y la precision en tareas no se han medido en este checkpoint concreto.
 
-El propio autor la marca explícitamente como **candidata**: solo se han medido el efecto anti-bucle y la velocidad de inferencia; no hay benchmarks de precisión ni divergencia KL frente al BF16. Es, por tanto, un artefacto para experimentación controlada en entornos con GPU CUDA y el servidor QEngine, no un modelo listo para producción sin validación adicional.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B (35 000 millones de parametros totales, aproximadamente 3 000 millones activos por token, segun la nomenclatura A3B), si bien el autor advierte que el recuento de parametros no esta verificado. El contexto maximo configurado en el ejemplo de despliegue es de 262 144 tokens. La licencia es Apache-2.0, con la obligacion adicional de atribucion a nokeep cuando se ofrezca como servicio alojado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), 40 capas, no looped-layer |
-| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | 3B (aproximado, segun nomenclatura del modelo base) |
-| Longitud de contexto | 262.144 tokens (configurado en el ejemplo de despliegue con `--max-ctx 262144`) |
-| Tipos de cuantizacion | GPTQ INT4 simetrico (group size 128, damping 0.01, sin act-order) en expertos enrutados y compartidos; pesos densos BF16 en disco, INT8 en carga |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con atribucion obligatoria a "Qwen4-35B-A3B-Unbound by nokeep" en servicios alojados) |
-| Formato de pesos | safetensors (layout QEngine: `base.safetensors`, `layer-00..39.safetensors`, `experts-00..39.safetensors`, `mtp.safetensors`, `mtp-int4.safetensors`) |
+| Arquitectura | Transformer MoE (qwen4_moe), checkpoint A-KF para QEngine; no es una arquitectura de capas en bucle |
+| Parametros totales | 35B (segun nomenclatura del nombre; no verificado por el autor) |
+| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B; no verificado) |
+| Longitud de contexto | Hasta 262 144 tokens en el ejemplo de despliegue (--max-ctx 262144) |
+| Tipos de cuantizacion | Expertos enrutados INT4 sobre rejilla "kf" de 16 niveles con una escala fp16 por grupo de 128; atencion, expertos compartidos y lm_head en BF16 (redondeados a INT8 por QEngine al cargar); tabla n-gram en INT8 |
+| Idiomas soportados | No disponible (la model card no los enumera; el calibrado incluye texto en ingles y japones) |
+| Licencia | Apache-2.0, con atribucion obligatoria a "Qwen4-35B-A3B-Unbound by nokeep" en servicios alojados |
+| Formato de pesos | safetensors (checkpoint A-KF de QEngine), con ngram_int8.safetensors, token_rank.bin, expert_prior.bin y config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) de 40 capas con expertos enrutados y compartidos, del que no se detallan en la información disponible el número exacto de expertos por capa ni la composición del dataset de preentrenamiento original. La variante "Unbound" de nokeep y la edición "RR" (Repetition-Reduced) son modificaciones posteriores: la edición RR anula las columnas de entrada de `o_proj` en las cabezas de atención 9 y 12 de la capa 39, un ajuste quirúrgico inspirado en la discusión #130 del repositorio de Qwen4-35B-A3B, sin reentrenamiento.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos de Alibaba Cloud con 35 000 millones de parametros totales y aproximadamente 3 000 millones activos por token. Sobre esa base, nokeep aplico su ajuste Unbound (variante nokeep), y firelzrd anadio la modificacion RR: las cabezas de atencion 9 y 12 de la ultima capa quedan desactivadas, con las columnas de entrada de su o_proj puestas a cero, para reducir los bucles de repeticion durante el modo de razonamiento. No se trata de una arquitectura de capas en bucle pese a la etiqueta "loops" del nombre.
 
-La cuantización se realizó capa por capa con GPTQ simétrico INT4 (group size 128, damping 0.01, sin act-order) sobre los expertos enrutados y compartidos de las 40 capas, propagando activaciones a través de las capas ya cuantizadas. La calibración usó 128 fragmentos de 2048 tokens con la siguiente composición por caracteres: 35% código fuente de la biblioteca estándar de Python, 20% `glaiveai/glaive-function-calling-v2`, 13% Wikipedia en inglés (20231101), 12% Wikipedia en japonés (20231101), 10% `openai/gsm8k` (train) y 10% `kunishou/databricks-dolly-15k-ja`. El error relativo de pesos por capa se sitúa en 0,13-0,15. La edición RR se aplicó al checkpoint convertido después de la calibración, sobre un tensor no cuantizado, por lo que no afecta a la cuantización del resto.
+La cuantizacion se realizo con GPTQ capa por capa, con tamano de grupo 128, damping 0,01, sin act-order, escala igual a absmax/8 multiplicada por el mejor de seis factores y nivel mas cercano en la rejilla kf de 16 niveles leida del checkpoint A-KF publicado. Las activaciones se propagaron a traves de las capas ya cuantizadas y los pesos densos se redondearon a INT8 como hace QEngine. El conjunto de calibracion fueron 128 fragmentos de 2048 tokens de fuentes publicas: codigo de la biblioteca estandar de Python (35 %), glaiveai/glaive-function-calling-v2 (20 %), Wikipedia en ingles 20231101 (13 %), Wikipedia en japones 20231101 (12 %), GSM8K de entrenamiento (10 %) y databricks-dolly-15k-ja (10 %). No se mencionan datos sobre RLHF, DPO ni el volumen total de tokens de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con ventana de contexto de hasta 262.144 tokens.
-- Razonamiento de varios pasos y modo "thinking" (el ejemplo de despliegue permite desactivarlo con `thinking off`).
-- Generación de código y matemáticas (la calibración incluye GSM8K y código Python, y las pruebas de velocidad cubren código, prosa y matemáticas).
-- Soporte de tool calling y function calling (la calibración incorpora un 20% de `glaive-function-calling-v2`).
-- Capacidades agénticas para conversaciones largas de coding agéntico, con mitigación de bucles de repetición.
-- Decodificación especulativa mediante el modelo borrador DFlash2 (aceptación media de longitud 3,20; aceptación de tokens borrador del 57,5%).
-- Capacidades multilingües: no disponible (la calibración incluye inglés y japonés, pero no se documenta el conjunto de idiomas soportados).
-- Visión: desactivada en el ejemplo de despliegue (`--vision 0`); no disponible su soporte real.
+- Generacion de texto conversacional y razonamiento con modo de pensamiento (etiquetas think), segun la herencia del modelo base Qwen4.
+- Capacidad multilingue por herencia del modelo base, aunque la model card no enumera idiomas concretos.
+- Soporte de function calling y tool calling, evidenciado por el uso de glaive-function-calling-v2 en el calibrado y por la etiqueta correspondiente.
+- Razonamiento matematico, con GSM8K presente en el conjunto de calibracion.
+- Generacion de codigo, con el 35 % del calibrado proveniente de la biblioteca estandar de Python.
+- Decodificacion especulativa mediante el modelo draft DFlash2 opcional (RadixArk/Qwen4-35B-A3B-Dflash2), que acelera la generacion.
+- Tabla n-gram integrada (ngram_int8.safetensors) para tecnicas de decodificacion asistida por n-gramas.
+- Vision desactivada en el despliegue de referencia (--vision 0); no se documenta soporte de audio.
 
 ## Casos de uso
 
-- **Asistentes de coding agéntico de sesión larga**: el modelo está específicamente ajustado para reducir bucles de repetición en conversaciones agénticas de coding reales (de 16/24 a 7/24 en el primer conjunto de prueba). Encaja en entornos donde el agente encadena muchas llamadas a herramientas y el contexto crece hasta decenas de miles de tokens.
-- **Generación de código en pipelines internos con GPU CUDA**: con 529-547 tokens/s en código sobre 2x RTX 3090 en TP2, es viable para tareas de completado y generación en lote dentro de un clúster con GPUs de 24 GB.
-- **Razonamiento matemático y resolución de problemas**: el rendimiento medido en matemáticas (720-722 tokens/s en greedy) y la inclusión de GSM8K en la calibración lo hacen adecuado para pipelines de verificación y resolución paso a paso, siempre que se valide la precisión.
-- **Atención al cliente con contexto largo**: la ventana de 262.144 tokens permite mantener historiales de conversación extensos y documentación de producto en contexto, con decodificación especulativa para reducir latencia.
-- **Procesamiento de documentación técnica multilingüe (inglés/japonés)**: la calibración cubre Wikipedia en ambos idiomas y dolly-15k en japonés, lo que sugiere un comportamiento razonable en tareas de resumen y extracción en esos idiomas, pendiente de validación.
-- **Despliegue de investigación en GPUs de consumo**: el checkpoint INT4 (25,1 GB en repo) cabe en configuraciones de 2x RTX 3090 con tensor parallelism 2 y unos 40 GiB de RAM de host residente, lo que permite experimentar con un MoE de 35B en hardware asequible.
-- **Evaluación de técnicas anti-bucle**: sirve como referencia para estudiar el efecto de la ablación de cabezas de atención en la estabilidad de generación de modelos MoE.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto largo gracias a su ventana de hasta 262 144 tokens, util para historiales extensos de tickets y documentacion de producto.
+- Generacion de codigo en produccion: el calibrado con codigo de la biblioteca estandar de Python y el soporte de function calling permiten integrarlo en pipelines de CI/CD para autocompletado, generacion de tests y revision de parches.
+- Razonamiento matematico asistido: la presencia de GSM8K en el calibrado sugiere utilidad en resolucion de problemas aritmeticos paso a paso, con el modo de pensamiento activado.
+- Agentes multi-paso con llamadas a herramientas: la tabla n-gram y el soporte de tool calling lo hacen adecuado para orquestacion de agentes que encadenan busquedas, calculos y escritura de archivos.
+- Procesamiento de documentos largos en ingles y japones: el contexto de 262 144 tokens y el calibrado bilingue permiten resumir o extraer informacion de contratos, manuales y articulos extensos.
+- Despliegue en infraestructura de dos GPUs de consumo: el ejemplo oficial con 2 x RTX 3090 en TP2 demuestra que el modelo cabe en hardware de gama alta de consumo, lo que facilita prototipado y entornos de investigacion con presupuesto limitado.
+- Servicio de inferencia self-hosted con QEngine: el contenedor Docker oficial (ghcr.io/bpx03/qengine:2.1.0) permite levantar una API compatible en un puerto local con un solo comando.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, KL frente a BF16) en la información disponible. El autor indica explícitamente que la calidad no se ha medido.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas de calidad de cuantizacion frente al modelo BF16, sobre 16 fragmentos reservados de 2048 tokens de una mezcla distinta de las mismas fuentes:
 
-Los únicos datos medidos son de velocidad y de reducción de bucles:
-
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Bucles de repetición, conjunto 1 (original Unbound -> este modelo) | 16/24 (67%) -> 7/24 (29%), p = 0,02 |
-| Bucles de repetición, conjunto 2 | 10/27 -> 2/27, p = 0,019 |
-| Bucles en prompts que no fallaban antes | 0/8 |
-| Velocidad, código (2x RTX 3090, TP2 + DFlash2, greedy, 256 tokens) | 529-547 tokens/s |
-| Velocidad, prosa (mismas condiciones) | 417-422 tokens/s |
-| Velocidad, matemáticas (mismas condiciones) | 720-722 tokens/s |
-| Velocidad con temperatura 1.0, código / prosa / matemáticas | 503-552 / 382-389 / 627-664 tokens/s |
-| Aceptación media de longitud DFlash2 | 3,20 (57,5% de tokens borrador aceptados) |
-| RAM de host residente | ~40 GiB |
+| KL de siguiente token | 0,0949 |
+| Acuerdo top-1 | 91,7 % |
+| NLL de los tokens verdaderos (BF16) | 1,7265 |
+| NLL de los tokens verdaderos (cuantizado) | 1,7262 |
+| Error relativo de pesos de expertos por capa | 0,11-0,13 |
+
+El autor advierte que estas cifras no son comparables con las de la model card del checkpoint A-KF, que usan otro texto y procedimiento. Tampoco se midieron el efecto sobre los bucles de repeticion, la velocidad ni la precision en tareas para este checkpoint.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repo ocupa 25,1 GB; con overhead de servidor QEngine y caché KV para contexto largo, se recomienda al menos 48 GB de VRAM en total (por ejemplo, 2x RTX 3090 de 24 GB en TP2, configuración medida por el autor).
-- **GPU recomendadas**: 2x RTX 3090 (configuración validada), A100 40/80 GB, H100; el servidor QEngine es solo CUDA.
-- **GPU de consumo**: sí, en 2x RTX 3090; no se documenta que quepa en una sola GPU de 24 GB.
-- **Despliegue**: exclusivamente mediante el servidor QEngine (build `f82b3ff`, QEngine 1.7.2) en Docker con `--gpus all`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Dependencias externas**: requiere descargar aparte `ngram_int8.safetensors` y `token_rank.bin` de `bpx03/Qwen4-35B-A3B-INT4-DenseINT8-QEngine`, y el modelo borrador `RadixArk/Qwen4-35B-A3B-Dflash2` en la subcarpeta `dflash2/`.
-- **Latencia y throughput**: 529-547 tokens/s en código, 417-422 en prosa y 720-722 en matemáticas con decodificación especulativa y thinking desactivado, sobre 2x RTX 3090.
-- **RAM de sistema**: unos 40 GiB residentes.
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 46,1 GB, y el autor advierte que no se debe inferir el tamano de pesos ni la VRAM a partir del recuento de parametros.
+- GPU recomendadas: el ejemplo oficial se probo con 2 x RTX 3090 en tensor parallel 2 (TP2) con DFlash2; es previsible que funcione en A100, H100 y otras GPUs con suficiente memoria, aunque no se documentan pruebas.
+- Cabe en GPU de consumo: si, segun el ejemplo del autor con dos RTX 3090 (24 GB cada una).
+- Opciones de despliegue: exclusivamente QEngine (version 1.7.3 o superior, probado en 2.1.0), solo CUDA, mediante la imagen Docker ghcr.io/bpx03/qengine:2.1.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad no se midio en este checkpoint. El modelo draft DFlash2 es opcional pero acelera la decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
 |---|---|---|---|---|---|
-| firelzrd/Qwen4-35B-A3B-Unbound-RR-QEngine | 35B totales / 3B activos | 262.144 | GPTQ INT4 + densos INT8 | Apache-2.0 (atribucion nokeep) | Edicion RR anti-bucle; sin benchmarks de calidad |
-| firelzrd/Qwen4-35B-A3B-Unbound-RR (BF16) | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 (atribucion nokeep) | Modelo base de esta cuantizacion; mismas mediciones de bucle |
-| bpx03/Qwen4-35B-A3B-INT4-DenseINT8-QEngine | 35B totales / 3B activos | no disponible | INT4 + densos INT8 | no disponible | Mismo layout QEngine, sin edicion RR; fuente de los assets n-gram |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 (original) | Apache-2.0 | Modelo base de Alibaba Cloud, sin modificaciones anti-bucle |
+| firelzrd/Qwen4-35B-A3B-Unbound-RR-QEngine | 35B totales / ~3B activos (no verificado) | 262 144 tokens | Expertos INT4 kf + densos BF16/INT8 | Apache-2.0 + atribucion nokeep | QEngine (CUDA) |
+| firelzrd/Qwen4-35B-A3B-Unbound-RR | 35B totales / ~3B activos (no verificado) | No disponible | BF16 (referencia de calidad) | Apache-2.0 + atribucion nokeep | Cualquiera compatible con safetensors |
+| bpx03/Qwen4-35B-A3B-KF4-DenseINT8-QEngine | 35B totales / ~3B activos (no verificado) | No disponible | Expertos INT4 kf + densos INT8 | Apache-2.0 | QEngine (CUDA) |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos (no verificado) | No disponible | BF16 original | Apache-2.0 | Multiples |
 
-No se dispone de datos de rendimiento comparativo (benchmarks de precisión) entre estos modelos en la información proporcionada.
+La comparativa se limita a la familia Qwen4-35B-A3B porque la informacion proporcionada no incluye datos de benchmarks ni de otros modelos de la misma categoria. No disponible para comparaciones de rendimiento con alternativas externas.
 
 ## Limitaciones y advertencias
 
-- **Estado candidato**: el autor declara que solo se midieron el efecto anti-bucle y la velocidad; no hay benchmarks de precisión ni KL frente al BF16, por lo que la degradación de calidad por la cuantización INT4 es desconocida.
-- **Muestras pequeñas**: las mediciones de bucles provienen de una única sesión de conversaciones agénticas de coding (24 y 27 casos), con tamaños muestrales reducidos.
-- **Dependencia de infraestructura propietaria**: requiere el servidor QEngine (solo CUDA) y assets externos (tabla n-gram, modelo borrador DFlash2); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- **Riesgo de alucinación**: no evaluado; la cuantización INT4 y la edición de cabezas de atención pueden alterar el comportamiento en tareas de precisión factual.
-- **Idiomas**: no se documenta el conjunto de idiomas soportados; la calibración solo cubre inglés y japonés además de código y function calling.
-- **Licencia**: Apache-2.0, pero el NOTICE del modelo base exige atribuir "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai a cualquiera que ofrezca el modelo o un derivado como servicio alojado, API o parte de un producto.
-- **Edición RR no validada de forma independiente**: la anulación de columnas en `o_proj` de la capa 39 se aplicó tras la calibración y no se ha medido su impacto en tareas distintas de la reducción de bucles.
-- **Visión desactivada**: el ejemplo de despliegue arranca con `--vision 0`; no se documenta el soporte multimodal real.
-- **Contexto de 262.144 tokens**: aunque configurado, no se aportan mediciones de calidad ni de latencia con contextos cercanos al máximo.
+- Estado "candidate": el autor no ha medido el efecto sobre los bucles de repeticion, la velocidad ni la precision en tareas de este checkpoint concreto.
+- La modificacion RR desactiva dos cabezas de atencion de la ultima capa; puede degradar capacidades no evaluadas, especialmente en tareas que dependian de esas cabezas.
+- El recuento de parametros (35B totales, ~3B activos) no esta verificado por el autor; no debe usarse para inferir VRAM ni tamano de pesos.
+- El archivo expert_prior.bin es una copia del checkpoint A-KF y no se remidio para este modelo; solo afecta a los modos de ahorro de memoria.
+- Dependencia exclusiva de QEngine (CUDA, version 1.7.3 o superior): no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- Riesgo de alucinacion y sesgos: no documentados en la model card; se heredan los del modelo base Qwen4-35B-A3B y el ajuste Unbound de nokeep.
+- Idiomas soportados no enumerados; el calibrado solo cubre ingles y japones, por lo que el rendimiento en castellano no esta verificado.
+- Restriccion de licencia: Apache-2.0 exige atribuir "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai cuando el modelo o un derivado se ofrezca como servicio alojado, API o parte de un producto.
+- La vision esta desactivada en el despliegue de referencia (--vision 0); no se documenta soporte multimodal activo.
+- El modelo draft DFlash2 no esta incluido en el repositorio y debe descargarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-QEngine
-- Modelo base (BF16, edición RR): https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
-- Servidor QEngine (MIT): https://github.com/bpx03/QEngine
-- Checkpoint de referencia del layout QEngine: https://huggingface.co/bpx03/Qwen4-35B-A3B-INT4-DenseINT8-QEngine
-- Modelo borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo original de Alibaba Cloud: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Discusión sobre ablación de cabezas (idea original): https://huggingface.co/Qwen/Qwen4-35B-A3B/discussions/130
+- Hugging Face: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-QEngine
+- Modelo base (BF16): https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
+- Checkpoint A-KF de referencia: https://huggingface.co/bpx03/Qwen4-35B-A3B-KF4-DenseINT8-QEngine
+- Motor QEngine: https://github.com/bpx03/QEngine
+- Modelo draft DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - nokeep: https://nokeep.ai
+- Discusion sobre la ablacion de cabezas: discussion #130 en Qwen/Qwen4-35B-A3B

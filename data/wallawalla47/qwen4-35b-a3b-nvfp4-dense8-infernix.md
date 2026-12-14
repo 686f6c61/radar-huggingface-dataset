@@ -2,120 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Dense8-Infernix es un artefacto de inferencia empaquetado por el usuario wallawalla47 para Infernix, un motor de inferencia en C++/CUDA desarrollado por el mismo autor. El modelo subyacente es Qwen4-35B-A3B, un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) de Qwen, en la cuantizacion NVFP4 publicada por RadixArk. El empaquetado permite ejecutar el modelo completo en una unica GPU consumer RTX 5090 de 32 GB, manteniendo todos los expertos enrutados residentes en VRAM.
+Qwen4-35B-A3B-NVFP4-Dense8-Infernix es un artefacto de inferencia empaquetado por el usuario wallawalla47 para Infernix, un motor de inferencia C++/CUDA desarrollado por el mismo autor. El modelo subyacente es Qwen4-35B-A3B de Qwen, una arquitectura MoE (mixture of experts) con 35.000 millones de parametros totales y 3.000 millones activos por token, cuantizada en NVFP4 por RadixArk y posteriormente reempaquetada por wallawalla47 para que quepa integra en una unica GPU RTX 5090 de 32 GB, incluyendo todos los expertos enrutados residentes en VRAM.
 
-El artefacto integra en un solo archivo el modelo de texto, la torre de vision, el borrador de decodificacion especulativa DFlash2 de RadixArk, la cabeza de propuesta para `--lm-head-draft`, las cabezas MTP (multi-token prediction) actualizadas por Qwen el 2026-12-07 y copias de 2 bits de las cabezas. La tabla n-gram de embeddings por capa (PLE) se distribuye como volumen separado en FP8, de 20,48 GB, y debe residir en una unidad NVMe.
+El problema que resuelve este artefacto es el de ejecutar un modelo MoE de 35B con capacidades multimodales (image-text-to-text) en hardware de consumo Blackwell, algo que ni las cuantizaciones estandar ni los motores convencionales permiten de forma directa. Para ello combina la cuantizacion NVFP4 de RadixArk (expertos enrutados a 4 bits `q4_g64_fp16`, proyecciones densas a 8 bits `q8_g32_fp16`), un drafter DFlash2 para decodificacion especulativa, las nuevas cabezas MTP (multi-token prediction) publicadas por Qwen el 2026-12-07, y una tabla n-gram de embeddings por capa (PLE) almacenada en un volumen separado de 20,48 GB que se lee desde disco NVMe.
 
-La relevancia del artefacto es practica: demuestra que un MoE de 35B parametros totales con 3B activos puede servirse en hardware de consumo a velocidades de decodificacion de 272 tok/s en modo plano y de 926-1.200 tok/s con decodificacion especulativa DFlash2, segun las mediciones del autor. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, por lo que admite entrada multimodal.
+Es relevante ahora porque demuestra la viabilidad de servir un MoE multimodal de esta escala en una sola GPU consumer con decodificacion especulativa que alcanza los 557-657 tok/s con MTP y 926-1.200 tok/s con DFlash2 en pruebas del autor, a costa de depender de un motor no publicado en release para Windows y de un flujo de despliegue muy especifico. El artefacto es trabajo de aficionado, hecho con asistencia de IA, y el propio autor advierte de que puede no estar completo ni ser exacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4MoeForCausalLM) con torre de vision, MTP y decodificacion especulativa DFlash2 |
-| Parametros totales | 35B (nombre del modelo; no confirmado en la informacion disponible) |
-| Parametros activos | 3B (nombre del modelo; no confirmado en la informacion disponible) |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con MTP, vision tower multimodal y PLE n-gram |
+| Parametros totales | 35.000 millones (aproximado, segun el nombre del modelo base) |
+| Parametros activos | 3.000 millones (aproximado, segun el nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados en 4 bits, `q4_g64_fp16`), proyecciones densas en 8 bits (`q8_g32_fp16`), tabla n-gram PLE en FP8, cabezas en 2 bits, MTP en 8/4 bits |
+| Tipos de cuantizacion | NVFP4: expertos enrutados `q4_g64_fp16`, proyecciones densas `q8_g32_fp16`, tabla n-gram FP8 (volumen separado); cabezas en 2 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.infernix` (formato propio del motor Infernix), volumen `.ngram` separado |
-| Tamano del artefacto | 24.018.005.248 bytes (~24 GB) |
-| Tamano del volumen n-gram | 20.480.462.848 bytes (~20,5 GB, FP8) |
-| Tamano total del repositorio | 68,6 GB |
-| Libreria requerida | Infernix, build de GitHub `main` en commit `d592f0fab` o posterior |
+| Formato de pesos | `.infernix` propietario (24,02 GB) + `.ngram` (20,48 GB) + `config.json` |
+| Tamano del repositorio | 68,6 GB |
+| Pipeline | image-text-to-text (multimodal) |
+| Libreria requerida | Infernix (build desde GitHub `main`, commit `d592f0fab` o posterior) |
+| Modelo base | RadixArk/Qwen4-35B-A3B-NVFP4 |
+| Descargas / likes | 393 / 3 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos por token, segun la nomenclatura del modelo. Incluye una torre de vision que habilita el pipeline image-text-to-text, un modulo MTP (multi-token prediction) que actua como borrador especulativo y una tabla de embeddings por capa (PLE) de 160.003.584 filas que el motor consulta en bloques aleatorios de 4 KiB. El checkpoint original mantiene las proyecciones densas en BF16 y los expertos enrutados en NVFP4; esta conversion preserva los expertos NVFP4 y la tabla n-gram FP8 de RadixArk de forma bit-exacta, y almacena las proyecciones densas en 8 bits.
+El modelo subyacente, Qwen4-35B-A3B, es un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, segun indica el nombre. Incluye un modulo MTP (multi-token prediction) que Qwen republico el 2026-12-07 para mejorar la velocidad de generacion, y una torre de vision que lo habilita para tareas image-text-to-text. Una innovacion destacable es el uso de PLE (per-layer embeddings) que leen de una tabla n-gram de 160.003.584 filas, almacenada fuera del artefacto principal y consultada en bloques aleatorios de 4 KiB desde un volumen NVMe. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable del empaquetado es la integracion de dos mecanismos de decodificacion especulativa: DFlash2 con cabeza de propuesta, que el autor mide como mas rapido (926-1.200 tok/s), y MTP actualizado por Qwen el 2026-12-07, que acepta 3,36-4,96 tokens por ronda y decodifica 557-657 tok/s. El modo `--spec auto` selecciona DFlash2 por defecto.
+El artefacto de wallawalla47 no reentrena ni modifica los pesos del modelo: reempaqueta la cuantizacion NVFP4 de RadixArk para el motor Infernix. Los expertos enrutados y la tabla n-gram FP8 se conservan bit a bit, mientras que las proyecciones densas que el checkpoint guarda en BF16 se almacenan en 8 bits, lo que constituye la unica perdida adicional de precision respecto a la cuantizacion original. El paquete incluye ademas el drafter DFlash2 de RadixArk, una cabeza de propuesta para `--lm-head-draft`, copias en 2 bits de las cabezas y un sidecar opcional de "refusal-cut" (ablacion de rechazos). La decodificacion especulativa se puede configurar con `--spec mtp`, `--spec auto` (que prioriza DFlash2) o `--spec dflash2`, con `--draft-tokens auto` para el numero de tokens propuestos por ronda.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
-- Razonamiento y resolucion de problemas, incluyendo problemas verbales de tipo matematico segun las pruebas del autor.
-- Generacion de codigo, con ejemplos de Python en las mediciones publicadas.
-- Decodificacion especulativa con dos borradores intercambiables (DFlash2 y MTP) para acelerar la generacion.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no confirmado en la informacion disponible.
-- Sidecar opcional de "refusal-cut" (`ablation/refusal-cut-v1-qwen4-35b-a3b/`) que modifica el comportamiento de rechazo del modelo.
-- Adaptador de bucle opcional (Looped Qwen4-35B-A3B, de Jason Titus, licencia MIT) para ejecucion iterativa por capas.
+- Razonamiento y resolucion de problemas (el autor cita pruebas con problemas verbales y ecuaciones cuadraticas).
+- Generacion de codigo (el autor cita pruebas con codigo Python).
+- Capacidades multimodales image-text-to-text mediante la torre de vision incluida en el artefacto.
+- Decodificacion especulativa con MTP (multi-token prediction) y con DFlash2, con aceptacion medida de 3,36-4,96 tokens por ronda con MTP.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Sidecar opcional de ablacion de rechazos (refusal-cut) para modificar el comportamiento de negativa del modelo.
 
 ## Casos de uso
 
-- Inferencia local en una unica GPU consumer: el artefacto esta disenado para ejecutarse en una RTX 5090 de 32 GB con todos los expertos residentes en VRAM, lo que permite desplegar un MoE de 35B en una estacion de trabajo sin servidores multi-GPU.
-- Prototipado de aplicaciones multimodales: al aceptar entrada image-text-to-text, sirve para construir demos de descripcion de imagenes, respuesta a preguntas sobre documentos visuales o asistentes que combinan texto e imagen.
-- Generacion de codigo interactiva: las mediciones del autor incluyen prompts de codigo Python con velocidades de 557-1.200 tok/s, adecuadas para autocompletado o generacion en bucles de desarrollo.
-- Evaluacion de decodificacion especulativa: el artefacto incluye dos borradores (DFlash2 y MTP) y permite comparar su impacto en velocidad y tasa de aceptacion, util para investigacion sobre tecnicas de aceleracion.
-- Investigacion sobre cuantizacion NVFP4: al preservar los expertos NVFP4 bit-exactos de RadixArk y cuantizar solo las proyecciones densas, permite estudiar el impacto de la cuantizacion mixta en calidad (perplejidad 4,7177 medida por el autor con KV BF16).
-- Experimentacion con el adaptador de bucle: el adaptador Looped Qwen4-35B-A3B permite ejecutar el modelo en modo iterativo por capas, util para estudiar tecnicas de profundidad recurrente.
-- Ajuste del comportamiento de rechazo: el sidecar refusal-cut permite modificar las respuestas de rechazo del modelo para casos de uso donde se requiere un comportamiento mas permisivo, con las advertencias eticas correspondientes.
+- Inferencia local de un MoE multimodal en una sola RTX 5090: el artefacto esta disenado para que los 35B de parametros (3B activos) quepan en 32 GB de VRAM con todos los expertos residentes, lo que permite desplegar un modelo de esta escala en una estacion de trabajo consumer sin multiples GPU.
+- Generacion de codigo asistida de baja latencia: con DFlash2 se miden 926-1.200 tok/s en las pruebas del autor, adecuado para autocompletado o generacion interactiva en IDE donde la latencia por token es critica.
+- Razonamiento matematico y problemas verbales: el autor valida el artefacto con problemas verbales y ecuaciones cuadraticas, escenario tipico de asistentes educativos o herramientas de resolucion paso a paso.
+- Procesamiento de documentos con imagen y texto: al ser un pipeline image-text-to-text, sirve para tareas de extraccion o descripcion sobre capturas, diagramas o documentos escaneados en local.
+- Experimentacion con decodificacion especulativa: el artefacto incluye dos drafters (MTP y DFlash2) y una cabeza de propuesta, lo que lo convierte en banco de pruebas para investigar tecnicas de speculative decoding sobre hardware Blackwell.
+- Servicio conversacional en entornos con requisitos de privacidad: al ejecutarse integramente en local sobre una GPU consumer, permite mantener conversaciones multi-turno sin enviar datos a APIs externas, siempre que se asuma la dependencia del motor Infernix.
+- Investigacion sobre alineacion y rechazos: el sidecar refusal-cut permite comparar el comportamiento del modelo con y sin ablacion de rechazos en el mismo artefacto.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de velocidad de decodificacion en una RTX 5090 con KV INT8, peticion unica, greedy, 512 tokens y tres prompts cortos (problema verbal, codigo Python y ecuacion cuadratica), ejecutados dos veces cada uno:
+Los unicos datos publicados en la informacion disponible son mediciones de velocidad de decodificacion del autor (una peticion, greedy, 512 tokens, KV en INT8, RTX 5090, tres prompts cortos ejecutados dos veces cada uno). No hay resultados de MMLU, HumanEval, GSM8K ni similares.
 
-| Modo | Tokens aceptados por ronda | Velocidad de decodificacion |
-|---|---|---|
-| Plano (sin especulacion) | no aplica | 272 tok/s |
-| MTP (borrador nuevo, 2026-12-07) | 3,36-4,96 | 557-657 tok/s |
-| MTP (borrador anterior, 2026-12-04) | 2,38-2,87 | 409-457 tok/s |
-| DFlash2 con cabeza de propuesta | no disponible | 926-1.200 tok/s |
+| Metrica | DFlash2 + proposal head (`--spec auto`) | MTP nuevo (2026-12-07) | MTP anterior | Sin especulacion |
+|---|---|---|---|---|
+| Tokens aceptados por ronda | no disponible | 3,36-4,96 | 2,38-2,87 | no aplica |
+| Velocidad de decodificacion (tok/s) | 926-1.200 | 557-657 | 409-457 | 272 |
+| Perplejidad (BF16 KV) | 4,7177 | no disponible | no disponible | no disponible |
 
-Comparativa con el artefacto bit-exacto del mismo autor (Qwen4-35B-A3B-NVFP4-Infernix), mismos prompts:
-
-| Metrica | Dense8 (este artefacto) | Bit-exacto |
-|---|---|---|
-| Decodificacion plana | 272 tok/s | 213 tok/s |
-| DFlash2 en problema verbal | 977-979 tok/s | 835-853 tok/s |
-| Perplejidad (KV BF16) | 4,7177 | 4,7195 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Comparativa con el artefacto bit-exacto alternativo (Qwen4-35B-A3B-NVFP4-Infernix) en los mismos prompts: 213 tok/s en modo plano frente a 272 de este artefacto, y 835-853 tok/s con drafting en el problema verbal frente a 977-979, con perplejidad practicamente identica (4,7195 frente a 4,7177 en BF16 KV).
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto de 24 GB mas el volumen n-gram de 20,5 GB no caben simultaneamente en 32 GB; el volumen n-gram se lee desde disco en bloques de 4 KiB, por lo que debe residir en una unidad NVMe.
-- GPU recomendada: RTX 5090 de 32 GB (arquitectura Blackwell), unica GPU soportada explicitamente en las mediciones del autor.
-- GPU consumer: si, en RTX 5090. No hay datos sobre otras GPU consumer.
-- GPU de datacenter (A100, H100): no hay datos publicados; el motor Infernix esta orientado a Blackwell y CUDA.
-- Despliegue: exclusivamente mediante el motor Infernix, compilado desde GitHub `main` en commit `d592f0fab` o posterior. No hay release de Windows que lo ejecute; builds anteriores rechazan el artefacto al no reconocer `Qwen4MoeForCausalLM`. El adaptador de bucle requiere `7faa18ab7` o posterior.
-- Almacenamiento: se recomienda descargar a un directorio en NVMe (`hf download ... --local-dir <nvme dir>`).
-- Latencia y throughput: 272 tok/s en modo plano, 557-657 tok/s con MTP y 926-1.200 tok/s con DFlash2, segun las mediciones del autor en RTX 5090.
+- VRAM: el artefacto principal ocupa 24,02 GB y esta disenado para caber con todos los expertos residentes en una RTX 5090 de 32 GB; queda margen para KV cache y buffers del motor.
+- Almacenamiento: se necesita un volumen NVMe para la tabla n-gram (20,48 GB en FP8 o 34,49 GB en BF16 P12), que Infernix lee en bloques aleatorios de 4 KiB; el autor recomienda explicitamente NVMe. El repositorio completo son 68,6 GB.
+- GPU: RTX 5090 (Blackwell) es el objetivo declarado y la unica GPU con mediciones publicadas. Otras GPU Blackwell con suficiente VRAM podrian funcionar, pero no hay datos. GPU Ampere o Ada no soportan NVFP4 de forma nativa.
+- GPU consumer: si, en RTX 5090. No se documenta compatibilidad con otras consumer.
+- Motor de despliegue: exclusivamente Infernix, compilado desde GitHub `main` en el commit `d592f0fab` o posterior; el adaptador de bucle requiere `7faa18ab7` o posterior. No hay release de Windows que lo ejecute y builds anteriores lo rechazan al no conocer `Qwen4MoeForCausalLM`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 557-657 tok/s con MTP y 926-1.200 tok/s con DFlash2 en las condiciones medidas por el autor; 272 tok/s sin especulacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-Dense8-Infernix (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, motor Infernix | 24 GB, 272 tok/s plano, 926-1.200 tok/s con DFlash2 |
-| Qwen4-35B-A3B-NVFP4-Infernix (bit-exacto) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, motor Infernix | Pesos identicos a RadixArk, 213 tok/s plano, 835-853 tok/s con DFlash2, perplejidad 4,7195 |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible | Apache 2.0 (presumiblemente) | Hugging Face | Checkpoint NVFP4 original, sin empaquetar para Infernix |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | Modelo base en BF16 de Qwen |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Velocidad medida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4-Dense8-Infernix (este) | 35B totales / 3B activos | no disponible | NVFP4 + densas 8-bit, formato `.infernix` | 272 tok/s plano; 557-657 MTP; 926-1.200 DFlash2 | Apache 2.0 | Solo motor Infernix (build desde `main`) |
+| Qwen4-35B-A3B-NVFP4-Infernix (bit-exacto) | 35B totales / 3B activos | no disponible | NVFP4 bit-exacto, formato `.infernix` | 213 tok/s plano; 835-853 DFlash2 | Apache 2.0 | Solo motor Infernix |
+| RadixArk/Qwen4-35B-A3B-NVFP4 (base de la cuantizacion) | 35B totales / 3B activos | no disponible | NVFP4 | no disponible | Apache 2.0 (heredada) | Hub de Hugging Face, motor no especificado |
+| Qwen/Qwen4-35B-A3B (original BF16) | 35B totales / 3B activos | no disponible | BF16 | no disponible | Apache 2.0 | Hub de Hugging Face, motores estandar |
 
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento de estos modelos frente a alternativas de otros desarrolladores.
+No se dispone de datos de benchmarks de calidad ni de contexto para establecer una comparativa de rendimiento frente a modelos de otras familias con el mismo tamano.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el artefacto, la receta de conversion, el motor y la mayor parte de la model card fueron generados con IA (principalmente Claude Opus 5.5), y que es trabajo de aficionado que probablemente no sea completo ni exacto.
-- Dependencia estricta del motor Infernix: no funciona con vLLM, llama.cpp, Ollama ni TGI. Requiere compilar desde GitHub `main` en un commit concreto y no hay release de Windows disponible.
-- El volumen n-gram PLE debe estar en NVMe; la lectura aleatoria de bloques de 4 KiB desde disco condiciona el rendimiento y la latencia.
-- El artefacto de 24 GB y el volumen de 20,5 GB no caben juntos en los 32 GB de la RTX 5090, por lo que el diseno depende de acceso a disco rapido.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento multilingue del modelo base en la informacion proporcionada.
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K), solo mediciones de velocidad y perplejidad.
-- El sidecar refusal-cut modifica el comportamiento de rechazo del modelo; su uso en produccion requiere evaluacion etica y legal.
-- La licencia Apache 2.0 se aplica al empaquetado; deben verificarse las condiciones del modelo base Qwen4-35B-A3B y del checkpoint NVFP4 de RadixArk para uso comercial.
-- El autor advierte que si se descargo el artefacto antes del 2026-12-07 debe descargarse de nuevo para obtener el borrador MTP actualizado (`artifact_id` `72a2ef967fdd4b38949b9355a78418b9`).
-- La informacion sobre idiomas soportados, longitud de contexto y capacidades de tool calling no esta disponible.
+- El propio autor declara que el artefacto, la receta de conversion, el motor y buena parte de la model card fueron hechos con IA (mayoritariamente Claude Opus 5.5), y que es trabajo de aficion que probablemente no este completo ni sea exacto.
+- Dependencia critica de un motor no publicado: no hay release de Windows que ejecute el artefacto y es necesario compilar Infernix desde GitHub `main`; builds anteriores lo rechazan en el arranque.
+- El formato `.infernix` es propietario y no es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers, lo que limita la portabilidad y el soporte de la comunidad.
+- La tabla n-gram PLE es un volumen separado de 20,48 GB que debe residir en NVMe; sin ella el modelo no funciona correctamente, y el rendimiento depende de la velocidad de acceso aleatorio a disco.
+- Solo hay mediciones en RTX 5090 con KV en INT8 y prompts cortos; no hay datos de contexto largo, concurrencia ni cargas de produccion.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que impide evaluar su idoneidad en dominios sensibles.
+- El sidecar refusal-cut modifica el comportamiento de rechazo del modelo; su uso en produccion puede tener implicaciones de seguridad y de cumplimiento que deben evaluarse.
+- La licencia Apache 2.0 permite uso comercial, pero el artefacto incorpora pesos derivados de Qwen4-35B-A3B y de la cuantizacion de RadixArk; conviene verificar las condiciones del modelo base y del checkpoint intermedio antes de un despliegue comercial.
+- La cuantizacion de las proyecciones densas a 8 bits introduce una perdida de precision adicional respecto al checkpoint de RadixArk (perplejidad 4,7177 frente a 4,7195 del artefacto bit-exacto, diferencia minima pero no nula).
 
 ## Enlaces
 
-- Hugging Face del artefacto: https://huggingface.co/wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
-- Artefacto bit-exacto del mismo autor: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
-- Checkpoint NVFP4 base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Borrador DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Infernix (GitHub): https://github.com/Wallawalla47/Infernix
+- Artefacto en Hugging Face: https://huggingface.co/wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
+- Modelo base de la cuantizacion: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Artefacto bit-exacto alternativo: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
+- Tabla n-gram BF16 P12: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix/blob/main/Qwen4-35B-A3B-BF16-P12.ngram
+- Motor Infernix: https://github.com/Wallawalla47/Infernix
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

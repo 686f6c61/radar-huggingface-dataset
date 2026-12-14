@@ -2,91 +2,96 @@
 
 ## Resumen
 
-`ipsilondev/depth-anything-v2-small-onnx` es un espejo (mirror) de los pesos ONNX del modelo Depth Anything V2 Small, publicado originalmente por el equipo de Depth Anything y convertido a ONNX por la organizacion `onnx-community`. El repositorio no introduce ninguna modificacion: los ficheros son byte-identicos a los del upstream, tal y como el propio autor documenta con hashes SHA-256. Se trata, por tanto, de un artefacto de distribucion orientado a despliegue en inferencia, no de un modelo entrenado desde cero.
+Depth-Anything-V2-Small en formato ONNX es una redistribucion de los pesos del modelo de estimacion de profundidad monocular Depth Anything V2 (variante Small) desarrollado por el equipo de DepthAnything. Este repositorio concreto, publicado por el usuario ipsilondev, no contiene una conversion propia: se limita a replicar dos ficheros (`model_fp16.onnx` y `model_int8.onnx`) del repositorio `onnx-community/depth-anything-v2-small`, verificados como byte-identicos al original.
 
-El modelo subyacente, Depth Anything V2 Small, es un estimador de profundidad monocular basado en un encoder DINOv2 de tamano Small con un decoder de profundidad ligero. Dado un fotograma RGB, produce un mapa de profundidad inversa relativa (valores mayores indican mayor cercania) a la resolucion de entrada redondeada a multiplos de 14. El contexto de esta ficha es la variante ONNX cuantizada, pensada para ejecucion en CPU y en entornos sin GPU.
+El modelo resuelve la tarea de estimacion de profundidad relativa a partir de una unica imagen RGB, devolviendo un mapa de profundidad inversa (valores mayores indican mayor cercania). La arquitectura subyacente es un encoder DINOv2 de tipo ViT-S combinado con un decodificador DPT, aunque la model card no detalla estos componentes de forma explicita.
 
-Su relevancia practica es doble: por un lado, ofrece dos variantes (fp16 e int8) con tamanos de 49,6 MB y 27,3 MB respectivamente, lo que permite inferencia en dispositivos modestos; por otro, la model card documenta un problema concreto de compatibilidad de la variante fp16 con el nivel de optimizacion por defecto de ONNX Runtime, un dato operativo relevante para quien vaya a desplegarlo en produccion.
+Su relevancia practica reside en el formato: al estar exportado a ONNX con variantes fp16 e int8, permite inferencia en CPU sin dependencias de PyTorch, con un peso de 27 MB (int8) o 49 MB (fp16), lo que lo hace adecuado para aplicaciones de escritorio o moviles con requisitos de tamano estrictos. La licencia Apache-2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DINOv2 Small + decoder de profundidad (Depth Anything V2) |
-| Parametros totales | no disponible (el repositorio no publica el recuento; el modelo base es la variante Small) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen, no secuencia de texto) |
-| Tipos de cuantizacion | fp16 e int8 (dos ficheros ONNX independientes) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Arquitectura | No disponible en la model card (modelo base: Depth Anything V2 Small, encoder ViT + decodificador DPT segun el paper de referencia) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | fp16 (49.642.442 bytes) e int8 (27.258.801 bytes) |
+| Idiomas soportados | No disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model_fp16.onnx`, `model_int8.onnx`) y `preprocessor_config.json` |
+| Formato de pesos | ONNX (entradas y salidas float32; los pesos fp16 se convierten internamente en el grafo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Depth Anything V2, presentado en el articulo de Yang et al. en NeurIPS 2024. La arquitectura combina un backbone transformer DINOv2 (en esta variante, el tamano Small) que actua como encoder de caracteristicas visuales, con un decoder especifico de estimacion de profundidad que produce un mapa denso de profundidad relativa inversa. La entrada es un tensor NCHW `pixel_values` de tipo float32 cuyas dimensiones de alto y ancho deben ser multiplos de 14; la salida es `predicted_depth`, de forma `[batch, 14*floor(height/14), 14*floor(width/14)]` y tambien float32.
+La model card de este repositorio no describe la arquitectura ni el proceso de entrenamiento; unicamente indica que es un espejo del modelo Depth Anything V2 Small y cita el paper "Depth Anything V2" (Yang et al., NeurIPS 2024). Por tanto, los detalles de composicion del dataset, numero de tokens o imagenes de entrenamiento, y uso de tecnicas de refinamiento no estan disponibles en la informacion proporcionada.
 
-El repositorio no contiene informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes, ni sobre si se aplicaron tecnicas de refinamiento posteriores (RLHF, DPO u otras), ya que se limita a replicar los pesos convertidos. La unica innovacion tecnica documentada en esta ficha es la conversion a ONNX y la cuantizacion: ambas variantes mantienen entradas y salidas en float32, de modo que la conversion de precision (fp16 o int8) ocurre dentro del grafo y no requiere manipulacion en el host. El autor verifica la equivalencia numerica entre ambas variantes con una correlacion de 0,997-0,998 sobre un tensor aleatorio.
+Lo que si documenta el repositorio es la interfaz de inferencia: la entrada `pixel_values` tiene forma `[batch, 3, height, width]` en formato NCHW, con altura y anchura multiplos de 14, y dtype float32. La salida `predicted_depth` tiene forma `[batch, 14*floor(height/14), 14*floor(width/14)]` y tambien float32. El preprocesado consiste en redimensionar la imagen RGB para que el lado largo sea aproximadamente 518 y ambos lados multiplos de 14 (bicubica), escalar a 0..1 y normalizar con media ImageNet `[0.485, 0.456, 0.406]` y desviacion `[0.229, 0.224, 0.225]`. La salida es profundidad inversa relativa (mayor = mas cerca), con rango medido de aproximadamente 1,7 a 3,8 sobre un tensor aleatorio, dependiente de la escena; se recomienda normalizar por imagen a [0, 1] antes de redimensionar al tamano original.
 
 ## Capacidades
 
-- Estimacion de profundidad monocular densa a partir de una unica imagen RGB.
-- Salida de profundidad inversa relativa (valores mayores indican mayor cercania), no profundidad metrica absoluta.
-- Procesamiento por lotes (dimension `batch` en la entrada y la salida).
-- Entrada de resolucion flexible, siempre que alto y ancho sean multiplos de 14; el preprocesado de referencia redimensiona el lado largo a unos 518 pixeles.
-- Ejecucion en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- Dos niveles de precision intercambiables (fp16 e int8) con alta correlacion entre sus salidas.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje natural.
+- Estimacion de profundidad monocular relativa a partir de una imagen RGB.
+- Salida de mapa de profundidad inversa con resolucion dependiente del tamano de entrada (multiplos de 14).
+- Inferencia en CPU mediante onnxruntime, sin necesidad de GPU ni de PyTorch.
+- Dos variantes de precision: fp16 (mayor fidelidad) e int8 (menor tamano y mayor robustez de carga).
+- No soporta tool calling, agentes, razonamiento multi-paso, texto ni audio.
+- No dispone de capacidades multilingues (no procesa lenguaje).
+- No incluye modo thinking ni funcionalidades especiales mas alla de la estimacion de profundidad.
 
 ## Casos de uso
 
-- Reconstruccion 3D y fotogrametria: el mapa de profundidad relativa por fotograma sirve como entrada para pipelines de estructura-a-movimiento o generacion de nubes de puntos, con la ventaja de que la variante int8 de 27 MB puede ejecutarse en el mismo equipo que captura las imagenes.
-- Segmentacion por profundidad en edicion de imagen: separar primer plano y fondo usando el mapa normalizado a [0, 1] como mascara de recorte, con preprocesado bicubico y normalizacion ImageNet ya documentados.
-- Robotica de bajo coste y prototipado: estimacion de distancia relativa en tiempo de ejecucion sobre CPU (1,5-2,2 s por fotograma con int8 en un escritorio de referencia), suficiente para tareas de avoidance o navegacion lenta sin GPU dedicada.
-- Realidad aumentada en navegador o aplicacion de escritorio: el formato ONNX permite integracion con ONNX Runtime Web o con runtimes nativos, y el tamano reducido del fichero int8 facilita su empaquetado dentro de la aplicacion (el autor menciona que InkTrial distribuye `model_int8.onnx`).
-- Generacion de mapas de profundidad para datasets de vision: procesar lotes de imagenes para anadir canales de profundidad a conjuntos de entrenamiento de otros modelos, aprovechando el soporte de batch.
-- Control de calidad en captura de video: detectar cambios bruscos en el mapa de profundidad entre fotogramas como senal de oclusion o movimiento de camara, usando la salida de baja latencia de la variante fp16 (0,9-1,4 s con optimizacion basica).
+- Efecto de desenfoque de fondo en aplicaciones de fotografia: el mapa de profundidad permite separar primer plano y fondo para aplicar bokeh sintetico en el navegador o en escritorio con onnxruntime, sin GPU.
+- Generacion de mapas de disparidad para vision estereo o reconstruccion 3D basica: la profundidad relativa normalizada sirve como entrada para pipelines de nubes de puntos o mallas.
+- Realidad aumentada en movil: con el fichero int8 de 27 MB, el modelo cabe en el paquete de una app y permite ocluir objetos virtuales detras de elementos reales usando la profundidad estimada.
+- Herramientas de edicion de imagen por capas: segmentacion asistida por profundidad para separar sujeto y fondo en flujos de trabajo de retoque.
+- Robotica de bajo coste y drones: estimacion de obstaculos a partir de una camara monocular en tiempo casi real en CPU (1,5-2,2 s por fotograma en escritorio con int8, segun las notas del autor).
+- Preprocesado en pipelines de datos de vision: generacion masiva de mapas de profundidad para datasets de entrenamiento de otros modelos, ejecutable en servidores sin GPU.
+- Aplicaciones de escaneo de documentos o fotografia computacional que requieran informacion de profundidad aproximada sin hardware especializado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye mediciones de tiempo de ejecucion en CPU (onnxruntime-python 1.24.1, escritorio, entrada 518x392):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta mediciones de tiempo de inferencia en CPU de escritorio (onnxruntime-python 1.24.1, entrada 518x392):
 
-| Variante | Tamano | Tiempo por ejecucion | Notas de carga |
-|---|---|---|---|
-| `model_int8.onnx` | 27.258.801 bytes | 1,5-2,2 s | Carga con todos los niveles de optimizacion |
-| `model_fp16.onnx` | 49.642.442 bytes | 0,9-1,4 s | Falla con el nivel de optimizacion por defecto; requiere `ORT_ENABLE_BASIC` o `ORT_DISABLE_ALL` |
+| Variante | Tiempo por ejecucion | Notas de carga |
+|---|---|---|
+| `model_int8.onnx` | 1,5-2,2 s | Carga con todos los niveles de optimizacion del grafo |
+| `model_fp16.onnx` | 0,9-1,4 s (escritorio inactivo) / 2,6 s (nivel EXTENDED) | Falla al cargar con `ORT_ENABLE_ALL`; funciona con `ORT_ENABLE_EXTENDED`, `ORT_ENABLE_BASIC` y `ORT_DISABLE_ALL` |
+
+La correlacion entre las salidas de ambas variantes es de 0,997-0,998 sobre un tensor aleatorio y de 0,9987 sobre una foto real (MAE de 0,014 del rango normalizado).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo esta pensado para inferencia en CPU y su tamano (27-50 MB) permite ejecucion en memoria RAM convencional.
-- GPU recomendadas: no disponibles en la informacion proporcionada; al ser un modelo ONNX de vision de pequeno tamano, cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT) seria tecnicamente viable, pero no hay datos de rendimiento en GPU.
-- Cabe en GPU de consumo: si, por el tamano de los pesos, aunque no se documentan pruebas.
-- Opciones de despliegue: ONNX Runtime (probado con onnxruntime-python 1.24.1 en CPU); el autor no menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
-- Latencia y throughput: 1,5-2,2 s por inferencia con int8 y 0,9-1,4 s con fp16 en un escritorio de referencia a 518x392; no se documenta throughput por lotes.
+- VRAM: no requiere GPU; la inferencia esta pensada para CPU con onnxruntime.
+- GPU recomendadas: no aplica para el caso de uso documentado; al ser ONNX, podria ejecutarse en GPU con los execution providers correspondientes, pero no se documenta.
+- Cabe en cualquier equipo de escritorio o portatil convencional: el fichero int8 ocupa 27 MB y el fp16 49 MB.
+- Opciones de despliegue: onnxruntime (Python, C++, C#, Java, JS/WASM), con niveles de optimizacion configurables por sesion.
+- Latencia: aproximadamente 1,5-2,2 s por imagen de 518x392 en CPU de escritorio con int8; 0,9-2,6 s con fp16 segun el nivel de optimizacion. No se documenta throughput por lotes.
+- Nota de despliegue: para fp16 es necesario usar `GraphOptimizationLevel.EXTENDED_OPT` (o inferior), ya que `ORT_ENABLE_ALL` provoca un fallo de carga por la fusion SimplifiedLayerNorm.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ipsilondev/depth-anything-v2-small-onnx` | no disponible (variante Small) | Imagen, multiplos de 14 | ONNX fp16/int8 | Apache-2.0 | Hugging Face (mirror) |
-| `depth-anything/Depth-Anything-V2-Small` | no disponible (variante Small) | Imagen | Safetensors (upstream) | Apache-2.0 | Hugging Face |
-| `onnx-community/depth-anything-v2-small` | no disponible (variante Small) | Imagen | ONNX (multiples variantes) | Apache-2.0 | Hugging Face |
+| Depth Anything V2 Small (este repositorio) | No disponible | No aplica (vision) | ONNX fp16/int8 | Apache-2.0 | Hugging Face |
+| `onnx-community/depth-anything-v2-small` | No disponible | No aplica (vision) | ONNX (varias variantes) | Apache-2.0 | Hugging Face |
+| `depth-anything/Depth-Anything-V2-Small` (upstream PyTorch) | No disponible | No aplica (vision) | safetensors/PyTorch | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de la correlacion de salidas (0,997-0,998) reportada por el autor entre fp16 e int8.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numerico frente a alternativas como MiDaS o modelos de profundidad de mayor tamano; la informacion proporcionada no los incluye.
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad inversa relativa, no metrica: el rango medido en un tensor aleatorio fue aproximadamente 1,7-3,8, dependiente de la escena; es necesario normalizar por imagen a [0, 1] antes de usarla.
-- La variante fp16 falla al cargar con el nivel de optimizacion por defecto de ONNX Runtime (`GetIndexFromName ... InsertedPrecisionFreeCast_/blocks.0/norm1/Constant_output_0`, fusion SimplifiedLayerNorm); hay que usar `ORT_ENABLE_BASIC` o `ORT_DISABLE_ALL`. La variante int8 no presenta este problema.
-- El repositorio es un mirror sin conversion propia: no se ejecuto ningun proceso de cuantizacion local, por lo que la calidad de la cuantizacion depende del upstream.
-- No hay informacion sobre sesgos del modelo base ni sobre su comportamiento en dominios especificos (imagenes medicas, nocturnas, submarinas).
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de mapas de profundidad incorrectos en escenas fuera de la distribucion de entrenamiento.
-- Licencia Apache-2.0: permite uso comercial, pero conviene conservar la atribucion al modelo base y al articulo original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia; es un artefacto reciente y sin validacion comunitaria.
+- La salida es profundidad inversa relativa, no metrica: no proporciona distancias absolutas en metros sin calibracion adicional.
+- El rango de salida depende de la escena (medido aproximadamente 1,7-3,8 sobre un tensor aleatorio); es imprescindible normalizar por imagen antes de usar el mapa.
+- La variante fp16 falla al cargar con `ORT_ENABLE_ALL`; en produccion hay que fijar el nivel de optimizacion a EXTENDED o inferior para ese fichero.
+- No se documentan sesgos especificos, pero al ser un modelo entrenado con datos no descritos en la model card, el comportamiento en escenas atipicas (interiores, climas extremos, dominios no fotograficos) no esta caracterizado.
+- Riesgo de alucinacion estructural: en regiones sin textura o con transparencias, el mapa de profundidad puede ser inconsistente.
+- No procesa texto ni lenguaje, por lo que las limitaciones multilingues no aplican, pero tampoco puede combinarse con instrucciones en lenguaje natural.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; no obstante, el repositorio es un espejo no oficial y no ofrece garantias de mantenimiento.
+- El autor advierte que la eleccion de int8 frente a fp16 en la app InkTrial se basa en tamano y robustez de carga, y que los tiempos en dispositivo estan pendientes de confirmar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ipsilondev/depth-anything-v2-small-onnx
-- Modelo base: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
-- Conversion ONNX upstream: https://huggingface.co/onnx-community/depth-anything-v2-small
+- Repositorio ONNX de origen: https://huggingface.co/onnx-community/depth-anything-v2-small
+- Modelo base en PyTorch: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
 - Codigo oficial: https://github.com/DepthAnything/Depth-Anything-V2
-- Paper: Yang et al., "Depth Anything V2", NeurIPS 2024
+- Paper: Yang et al., "Depth Anything V2", NeurIPS 2024.

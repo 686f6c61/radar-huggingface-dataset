@@ -1,84 +1,97 @@
 # Jundot/ERNIE-5.5-Flash-Preview-oQ2h-mtp
 
 ## Resumen
-ERNIE-5.5-Flash-Preview-oQ2h-mtp es una cuantizacion de precision mixta en formato oQh del modelo baidu/ERNIE-5.5-Flash-Preview, un transformer de tipo mezcla de expertos (MoE) con 280.000 millones de parametros totales y 14.000 millones activos por token, ventana de contexto de hasta 1M tokens y una cabeza borrador DSpark integrada para decodificacion especulativa. La publica el usuario Jundot bajo licencia Apache 2.0, empleando la herramienta oQ de oMLX para comprimir los pesos del modelo original.
 
-El checkpoint reduce el modelo a unos 2,858 bits por peso de media (2,746 en el modelo de lenguaje sin el borrador), con un peso total de aproximadamente 107 GB en disco. Para lograrlo aplica una transformacion de Hadamard a los pesos de los expertos enrutados antes de cuantizar, lo que permite una sola escala por fila en lugar de escala y offset cada 64 pesos, y dedica el espacio ahorrado a codigos de 3 bits en 62 de las 126 matrices de expertos enrutados.
+ERNIE-5.5-Flash-Preview-oQ2h-mtp es una cuantizacion de precision mixta del modelo Baidu ERNIE-5.5-Flash-Preview, un transformer de mezcla de expertos (MoE) con 280.000 millones de parametros totales y 14.000 millones activos, y una ventana de contexto de hasta 1 millon de tokens. La cuantizacion la publica el usuario Jundot mediante su herramienta oQ (oMLX), y esta pensada para ejecucion en hardware Apple Silicon a traves de la libreria MLX.
 
-Es relevante porque demuestra que un MoE de 280B puede ejecutarse en hardware Apple Silicon con MLX manteniendo una divergencia KL moderada respecto a la version FP4 de referencia, a costa de exigir oMLX 0.8.5.dev1 o superior. No es un modelo nuevo, sino un artefacto de despliegue optimizado para inferencia local de bajo bit.
+La ficha corresponde a un checkpoint en formato oQh (oQh v1, marcado como legacy), una variante de baja precision que aplica una transformacion de Hadamard a los pesos de los expertos enrutados antes de cuantizarlos. El resultado es una media efectiva de 2,746 bits por peso en el modelo de lenguaje (2,858 bits incluyendo el cabezal DSpark), con un tamano de repositorio de 107 GB.
+
+Su relevancia actual reside en que permite desplegar un modelo MoE de escala frontier con contexto de 1M tokens en un formato que cabe en equipos con memoria unificada de gama alta, incorporando ademas un cabezal de decodificacion especulativa (DSpark, MTP) que acelera la generacion. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con cabeza borrador DSpark (MTP) para decodificacion especulativa |
-| Parametros totales | 50.180.781.638 (safetensors del repo); 299.559B logicos segun model card (280B LM + 19.968B borrador) |
-| Parametros activos | 14B (modelo base ERNIE-5.5-Flash-Preview) |
-| Longitud de contexto | Hasta 1M tokens |
-| Tipos de cuantizacion | oQh 2-bit y 3-bit con escala por fila, MXFP4 grupo 32, MXFP8 grupo 32, BF16, FP32; media efectiva 2,858 bits/peso |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con cabezal MTP/DSpark para decodificacion especulativa |
+| Parametros totales | 279.592B en el modelo de lenguaje; 299.559B incluyendo el cabezal DSpark |
+| Parametros activos | 14B |
+| Longitud de contexto | Hasta 1.000.000 tokens |
+| Tipos de cuantizacion | oQh 2-bit (escala por fila), oQh 3-bit (escala por fila), MXFP4 grupo 32, MXFP8 grupo 32, BF16, FP32; media efectiva de 2,858 bits/peso |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), formato oQh; requiere oMLX 0.8.5.dev1 o superior |
+| Formato de pesos | safetensors (MLX), con codigo Python de chat incluido en el repositorio |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer MoE con 280B parametros totales y 14B activos, disenado por Baidu, con atencion estandar y ventana de contexto de hasta 1M tokens. Incluye una cabeza borrador DSpark (multi-token prediction) de 19.968B parametros logicos que actua como modelo draft para decodificacion especulativa mediante oMLX Lightning MTP. El checkpoint cuantizado conserva la atencion, el experto compartido y las proyecciones latentes en MXFP8, los expertos del borrador DSpark en MXFP4, y embeddings, cabeza de vocabulario, normalizaciones, routers y mapeos de hyper-connection en BF16 o FP32.
 
-La innovacion central de esta version es el formato oQh: rota los pesos de los expertos enrutados con una transformada de Hadamard antes de cuantizar, lo que permite usar una sola escala por fila en lugar de escala y offset cada 64 pesos. El espacio ahorrado se reinvierte en codigos de 3 bits para 62 de las 126 matrices de expertos enrutados (todas las 42 proyecciones down y las gate/up en 10 capas), mientras el resto mantiene 2 bits. Los expertos enrutados ocupan 78,75 GiB, el mismo espacio que el plan oQ2e de 2 bits afines del que parte. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens, ni si hubo RLHF o DPO.
+El modelo base es un transformer de mezcla de expertos con 280.000 millones de parametros totales y 14.000 millones activos por token, disenado por Baidu. La cuantizacion oQ2h parte del presupuesto oQ2, que asigna codigos afines de 2 bits a todos los expertos enrutados, y redistribuye el espacio: las 42 proyecciones down de los expertos enrutados usan codigos oQh de 3 bits, mientras que las proyecciones gate y up usan 3 bits en 10 capas y 2 bits en las otras 32. El resto de pesos conserva su formato original: atencion, experto compartido y proyecciones latentes en MXFP8; expertos del borrador DSpark en MXFP4; embeddings, cabezal de vocabulario, normas, routers y mapeos de hiperconexion en BF16 o FP32.
+
+La innovacion tecnica principal es la rotacion de Hadamard aplicada a los pesos de los expertos enrutados antes de cuantizar. Al rotar los pesos, cada fila necesita una sola escala en lugar de una escala y un offset por cada 64 pesos, lo que libera espacio que se reinvierte en codigos de 3 bits para 62 de los 126 tensores de expertos enrutados. Los expertos enrutados ocupan 78,75 GiB, el mismo espacio que los expertos afines de 2 bits del plan oQ2e del que parte. El checkpoint incluye el cabezal DSpark, que oMLX Lightning MTP emplea para decodificacion especulativa. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto y razonamiento general, heredadas del modelo base ERNIE-5.5-Flash-Preview.
-- Capacidad de contexto largo: hasta 1M tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Decodificacion especulativa mediante la cabeza DSpark integrada, que acelera la generacion con oMLX Lightning MTP.
-- Capacidades multilingues: la model card evalua con FLORES+ y Aya en 7 idiomas, lo que sugiere cobertura multilingue, aunque no se detalla la lista.
-- Generacion de codigo: se evalua con prompts de codigo Python y muestra la mayor fidelidad de cuantizacion en ese dominio (93,2% de acuerdo top-1 con FP4).
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+
+- Generacion de texto y razonamiento general, heredados del modelo base ERNIE-5.5-Flash-Preview.
+- Procesamiento de contexto largo de hasta 1.000.000 de tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Decodificacion especulativa mediante el cabezal DSpark (MTP), que acelera la generacion en oMLX Lightning MTP.
+- Capacidades de codigo: la evaluacion de calidad incluye un conjunto de codigo Python con un 93,2% de acuerdo top-1 con la version FP4.
+- Capacidades multilingues parciales: la evaluacion de calidad cubre 7 idiomas mediante los conjuntos FLORES+ y Aya.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Inferencia local en Apple Silicon: el checkpoint esta pensado para ejecutarse con oMLX en equipos Mac con memoria unificada alta, permitiendo usar un MoE de 280B sin GPU dedicada.
-- Generacion de codigo asistida en local: con 93,2% de acuerdo top-1 con la version FP4 en prompts Python, es adecuado para autocompletado y generacion de funciones en entornos de desarrollo sin conexion.
-- Procesamiento de documentos largos: la ventana de 1M tokens permite resumir o extraer informacion de contractos, informes y bases de codigo extensas en una sola pasada.
-- Traduccion y tareas multilingues: los conjuntos FLORES+ y Aya en 7 idiomas indican uso viable para traduccion y generacion multilingue, con la advertencia de mayor divergencia KL en Aya (0,47).
-- Prototipado de agentes con contexto largo: la decodificacion especulativa DSpark acelera la generacion iterativa, util en bucles de razonamiento multi-paso.
-- Investigacion sobre cuantizacion de bajo bit: sirve como referencia para estudiar el equilibrio entre tamano, divergencia KL y acuerdo top-1 en MoE de gran escala.
-- Despliegue en estaciones de trabajo con memoria unificada de 128 GB o superior, donde el modelo completo (99,658 GiB) cabe con margen ajustado.
+
+- Analisis de documentos extensos: el modelo puede procesar hasta 1M tokens de contexto, lo que permite cargar libros tecnicos, expedientes completos o bases de codigo enteras en una sola pasada sin fragmentacion.
+- Generacion de codigo en local sobre Apple Silicon: con un 93,2% de acuerdo top-1 con la version FP4 en codigo Python, es viable para autocompletado y generacion de funciones en entornos de desarrollo con hardware Apple de gama alta.
+- Traduccion y procesamiento multilingue: los conjuntos de evaluacion FLORES+ y Aya en 7 idiomas indican uso realista en tareas de traduccion y resumen multilingue, con la salvedad de la perdida de calidad frente a cuantizaciones mayores.
+- Asistentes conversacionales de contexto largo: la ventana de 1M tokens permite mantener historiales de conversacion muy extensos sin truncar, util en atencion al cliente especializada o soporte tecnico.
+- Prototipado e investigacion en Mac: al ejecutarse con MLX y oMLX, sirve para experimentar con un MoE de 280B en estaciones de trabajo Apple sin depender de GPUs NVIDIA.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint es un caso de estudio de cuantizacion de precision mixta con rotacion de Hadamard, util para investigadores que comparan perdida de calidad frente a tamano.
+- Generacion aumentada por recuperacion (RAG) sobre corpus grandes: el contexto de 1M tokens reduce la necesidad de recuperacion fina en corpus de tamano medio.
 
 ## Benchmarks y rendimiento
 
-| Build | Tamano | FLORES+ KL | Aya KL | Code KL | Top-1 FLORES+ | Top-1 Aya | Top-1 code |
+La model card proporciona divergencia KL frente a la version FP4 del modelo base (menor es mejor), junto con el acuerdo top-1. Los tamanos excluyen el borrador DSpark.
+
+| Build | Tamano | KL FLORES+ | KL Aya | KL codigo | Top-1 FLORES+ | Top-1 Aya | Top-1 codigo |
 |---|---|---|---|---|---|---|---|
 | oQ3e | 120,9 GiB | 0,076 | 0,18 | 0,022 | 88,7% | 88,0% | 95,7% |
 | oQ2h | 89,4 GiB | 0,20 | 0,47 | 0,065 | 82,2% | 80,7% | 93,2% |
 
-La divergencia KL se mide respecto a la release FP4 del modelo base; menor es mejor. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/memoria unificada: el checkpoint completo ocupa 99,658 GiB (107,007 GB), de los cuales 89,370 GiB corresponden al modelo de lenguaje y 10,289 GiB al borrador DSpark.
-- Se recomienda un Mac con memoria unificada de al menos 128 GB para cargar el modelo completo con margen para el contexto KV.
-- No cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB, RTX 3090 de 24 GB) ni en A100 de 40 GB; requeriria H100 de 80 GB en configuracion multi-GPU o hardware Apple de gama alta.
-- Despliegue: exclusivamente mediante oMLX 0.8.5.dev1 o superior, con Trust Remote Code activado para renderizar los chats con el codigo Python incluido en el repositorio. No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: no disponibles; la decodificacion especulativa DSpark esta disenada para mejorar el throughput, pero no se publican cifras.
+
+- El repositorio ocupa 107 GB; el modelo de lenguaje cuantizado ocupa 89,37 GiB y el borrador DSpark 10,29 GiB.
+- Requiere memoria unificada suficiente para cargar el checkpoint completo: en la practica, equipos Apple Silicon con 128 GB o mas de memoria unificada.
+- Requiere oMLX 0.8.5.dev1 o posterior; versiones anteriores no pueden cargar el formato oQh.
+- Es necesario activar Trust Remote Code en la configuracion del modelo en oMLX, ya que el chat se renderiza con codigo Python incluido en el repositorio.
+- No esta pensado para GPUs NVIDIA ni para vLLM, llama.cpp, Ollama o TGI: la libreria es MLX.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) por el tamano del checkpoint y por estar orientado a MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-oQ2h-mtp | 280B totales / 14B activos | 1M | oQh MLX | Apache 2.0 | Hugging Face |
-| baidu/ERNIE-5.5-Flash-Preview (FP4) | 280B totales / 14B activos | 1M | FP4 | Apache 2.0 | Hugging Face |
-| oQ3e (misma familia) | 280B totales / 14B activos | 1M | oQh 3-bit MLX | Apache 2.0 | Hugging Face |
+| ERNIE-5.5-Flash-Preview-oQ2h-mtp | 280B totales / 14B activos | 1M tokens | oQh 2/3-bit mixta (2,858 bits/peso) | Apache 2.0 | Hugging Face, MLX |
+| ERNIE-5.5-Flash-Preview (base) | 280B totales / 14B activos | 1M tokens | FP4 (referencia) | Apache 2.0 | Hugging Face |
+| oQ3e (misma familia) | 280B totales / 14B activos | 1M tokens | oQh 3-bit (120,9 GiB) | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de informacion sobre alternativas equivalentes de otros autores en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-- La cuantizacion a 2,858 bits/peso introduce degradacion medible: la divergencia KL es entre 2,6 y 3,0 veces mayor que en oQ3e en FLORES+, Aya y codigo, y el acuerdo top-1 cae al 82,2% en FLORES+ y 80,7% en Aya.
-- El dominio multilingue (Aya) es el mas afectado, con KL de 0,47 frente a 0,18 en oQ3e; no se recomienda para tareas de alta fidelidad en esos idiomas sin validacion previa.
-- Requiere oMLX 0.8.5.dev1 o superior; versiones anteriores no pueden cargarlo, lo que limita la portabilidad.
-- Exige Trust Remote Code para el renderizado de chats, lo que implica ejecutar codigo Python del repositorio y anade superficie de riesgo en produccion.
-- No es compatible con stacks de inferencia habituales (vLLM, llama.cpp, TGI), restringiendo su uso a MLX en Apple Silicon.
-- Riesgo de alucinacion inherente al modelo base y potencialmente amplificado por la cuantizacion agresiva; no se publican evaluaciones de sesgo ni de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar los terminos del repositorio original de Baidu.
-- El consumo de memoria (99,658 GiB) deja poco margen en equipos de 128 GB al sumar la cache KV para contextos largos.
+
+- La cuantizacion oQ2h presenta una divergencia KL de 2,6 a 3,0 veces mayor que oQ3e en FLORES+, Aya y codigo, con un acuerdo top-1 de solo 82,2% en FLORES+ y 80,7% en Aya; la perdida de calidad es significativa frente a la version FP4.
+- Es un checkpoint marcado como legacy (oQh v1); el autor anuncia una actualizacion al formato oQh trellis (oQh v2).
+- Requiere oMLX 0.8.5.dev1 o superior y Trust Remote Code activado, lo que implica ejecutar codigo Python del repositorio.
+- Solo es compatible con MLX; no se puede desplegar en ecosistemas CUDA, vLLM, llama.cpp, Ollama o TGI.
+- Los idiomas soportados no estan documentados de forma explicita; la evaluacion cubre 7 idiomas pero no se especifica la cobertura completa.
+- No hay datos publicados sobre sesgos, riesgo de alucinacion ni comportamiento en produccion del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene revisar el LICENSE del repositorio.
+- El modelo base no documenta en esta ficha el dataset de entrenamiento ni el proceso de alineacion, lo que dificulta evaluar riesgos de sesgo.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Jundot/ERNIE-5.5-Flash-Preview-oQ2h-mtp
+
+- Repositorio Hugging Face: https://huggingface.co/Jundot/ERNIE-5.5-Flash-Preview-oQ2h-mtp
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Repositorio oQ/oMLX: https://github.com/jundot/omlx
+- Herramienta oQ / oMLX: https://github.com/jundot/omlx

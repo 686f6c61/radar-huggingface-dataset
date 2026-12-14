@@ -2,128 +2,119 @@
 
 ## Resumen
 
-ChakraTS es un modelo fundacional de previsión de series temporales de tipo probabilístico desarrollado por YHat Labs. No se distribuye como pesos descargables: el repositorio de Hugging Face aloja únicamente la model card y el acceso se realiza a través de una API alojada (`https://api.yhatlabs.com/v1/series/forecast`) o mediante la librería Python `yhatlabs`. El modelo resuelve el problema de generar pronósticos con incertidumbre cuantificada (cuantiles por paso futuro) sobre series nuevas, sin necesidad de reentrenamiento específico.
+ChakraTS es un modelo fundacional de previsión de series temporales desarrollado por YHat Labs. Se distribuye exclusivamente como servicio a través de una API alojada: el repositorio de Hugging Face contiene únicamente la model card y no ofrece pesos descargables. El modelo genera previsiones probabilísticas (cuantiles por cada paso futuro) sobre series nuevas sin necesidad de entrenamiento previo, admite covariables pasadas y futuras conocidas, y trabaja con cualquier frecuencia regular, desde segundos hasta años.
 
-La propuesta técnica se apoya en tres ejes: previsión zero-shot sobre series no vistas durante el entrenamiento, soporte de covariables pasadas y futuras conocidas (numéricas o categóricas) y previsión conjunta de múltiples objetivos por serie. Admite frecuencias regulares desde segundos hasta años, contextos de hasta 32.768 puntos pasados y horizontes de hasta 2.048 pasos. La salida por defecto es un array `[horizon, 9]` de cuantiles (niveles 0,1 a 0,9), con la mediana como pronóstico puntual.
+La propuesta de valor es sustituir pilas clásicas de previsión (ARIMA, ETS, Prophet y pipelines de ML artesanales) por un único modelo cero-disparo con contexto de hasta 32.768 puntos por serie y horizonte de hasta 2.048 pasos. Según el autor, ocupa el primer puesto en fev-bench de Amazon y el primero entre modelos cero-disparo en GIFT-Eval de Salesforce y en TIME.
 
-Su relevancia actual radica en los resultados declarados por el autor en tres benchmarks de referencia del sector: primer puesto por win rate en fev-bench de Amazon, segundo entre modelos no agénticos en GIFT-Eval de Salesforce y primer puesto por rango MASE en TIME. Estos resultados, junto con la disponibilidad de presets `fast` y `pro`, lo sitúan como una alternativa gestionada frente a modelos fundacionales de series temporales de pesos abiertos.
+La relevancia actual radica en que combina previsión probabilística, soporte de covariables y multiobjetivo en una sola llamada de API, con presets de latencia (fast y pro) y ajuste opcional sobre datos propios. La información pública no detalla la arquitectura interna ni el número de parámetros del modelo servido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible (modelo fundacional de series temporales; detalles no publicados) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros totales | no disponible para el modelo servido por API (existe una variante abierta de 10M, ChakraTS-OS-10M) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | hasta 32.768 puntos pasados por serie |
-| Tipos de cuantizacion | no disponible (servicio alojado; no se distribuyen pesos) |
-| Idiomas soportados | no disponible (no aplica: entrada numérica de series temporales) |
-| Licencia | yhat-labs-api-terms (Other) |
-| Formato de pesos | no disponible (no hay pesos descargables; acceso vía API) |
-
-Otras especificaciones operativas declaradas por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Horizonte máximo | 2.048 pasos |
-| Objetivos por serie | uno o varios, previstos conjuntamente |
-| Covariables | pasadas y futuras conocidas, numéricas o categóricas |
-| Valores faltantes | permitidos, marcados como `null` |
+| Horizonte de prediccion | hasta 2.048 pasos |
+| Tipos de cuantizacion | no disponible (servicio alojado; sin pesos publicados) |
+| Idiomas soportados | no disponible (modelo numerico, no linguistico) |
+| Licencia | yhat-labs-api-terms (licencia propia, enlazada a https://yhatlabs.com/terms) |
+| Formato de pesos | no disponible (sin pesos en el repositorio; solo model card) |
+| Covariables | pasadas y futuras conocidas, numericas o categoricas |
 | Salida | cuantiles a cualquier nivel (por defecto 0,1 a 0,9) y trayectorias muestrales |
-| Batching | hasta 256 series por petición; la librería Python divide entradas mayores |
-| Presets | `fast` (por defecto) y `pro` (más preciso, más lento) |
-| Entrenamiento sobre datos del usuario | no necesario; ajuste opcional sobre histórico propio |
-| Frecuencias | cualquier frecuencia regular, de segundos a años |
+| Presets | fast (por defecto) y pro (mayor precision, mas lento) |
+| Batching | hasta 256 series por peticion (la libreria Python divide entradas mayores) |
+| Valores faltantes | admitidos, marcados como null |
 
 ## Arquitectura y entrenamiento
 
-El autor no publica detalles sobre la arquitectura interna (tipo de transformer, mecanismo de atención, diseño de la cabeza probabilística ni volumen o composición del corpus de entrenamiento). La información disponible se limita a las capacidades funcionales: previsión zero-shot sobre series no vistas, incorporación de covariables pasadas y futuras conocidas, previsión multiobjetivo conjunta y emisión de cuantiles por paso. Tampoco se documenta si hubo fases de ajuste por refuerzo, preferencias o calibración posterior.
+La informacion publica no especifica la arquitectura interna del modelo servido por API: no se detalla si es un transformer, un modelo basado en parches, un modelo de mezcla de expertos o una arquitectura hibrida, ni se indica el numero de parametros, la composicion del corpus de entrenamiento o el volumen de tokens o series utilizadas. Tampoco se documenta si hubo ajuste por refuerzo o preferencias, algo poco habitual en prevision de series temporales.
 
-La innovación destacable, según la model card, es la combinación de contexto largo (32.768 puntos), horizonte largo (2.048 pasos) y covariables en un único modelo servido por API, con dos presets que permiten intercambiar latencia por precisión. El ajuste opcional sobre el histórico del usuario se ofrece como mecanismo de adaptación sin reentrenamiento obligatorio.
+Lo que si se describe es el comportamiento funcional: el modelo opera en regimen cero-disparo sobre series no vistas, procesa contexto de hasta 32.768 puntos, genera cuantiles para cada paso del horizonte y acepta covariables pasadas y futuras conocidas de tipo numerico o categorico. Permite predecir varios objetivos de una misma serie de forma conjunta y ofrece ajuste opcional sobre el historial propio del usuario mediante la funcion `yh.tune` de la API. Existe una variante abierta de 10 millones de parametros (ChakraTS-OS-10M) para ejecucion local, pero sus caracteristicas tecnicas no se detallan en la informacion disponible.
 
 ## Capacidades
 
-- Previsión probabilística de series temporales con cuantiles por paso futuro (niveles configurables; por defecto 0,1 a 0,9) y trayectorias muestrales.
-- Previsión zero-shot sobre series nuevas, sin entrenamiento específico.
-- Soporte de covariables pasadas y futuras conocidas, tanto numéricas como categóricas (promociones, precios, calendario, previsiones publicadas).
-- Previsión conjunta de varios objetivos dentro de una misma serie.
-- Manejo de valores faltantes marcados como `null`.
-- Frecuencias regulares arbitrarias, desde segundos hasta años.
-- Procesamiento por lotes de hasta 256 series por petición.
-- Ajuste opcional sobre el histórico propio del usuario.
-- Dos presets de servicio: `fast` (por defecto) y `pro` (mayor precisión, mayor latencia).
-- No incluye visión, audio, generación de texto, tool calling ni razonamiento multi-paso: el alcance es exclusivamente numérico y de series temporales.
+- Prevision probabilistica: devuelve un array de cuantiles por paso (por defecto niveles 0,1 a 0,9), con la mediana como prediccion puntual.
+- Prevision cero-disparo: predice series nuevas sin entrenamiento previo.
+- Covariables: incorpora variables pasadas y futuras conocidas, numericas o categoricas (por ejemplo, previsiones meteorologicas, promociones o festivos).
+- Multiobjetivo: pronostica varios objetivos de una serie de forma conjunta.
+- Frecuencias flexibles: funciona con cualquier frecuencia regular, desde segundos hasta anos.
+- Valores faltantes: admite huecos marcados como null en la serie de entrada.
+- Trayectorias muestrales: ademas de cuantiles, puede generar muestras de trayectorias futuras.
+- Ajuste opcional: permite afinar el modelo sobre el historial propio del usuario a traves de la API.
+- Procesamiento por lotes: hasta 256 series por peticion, con division automatica en la libreria Python.
 
 ## Casos de uso
 
-- Previsión de carga eléctrica y precios: el modelo acepta previsiones publicadas de generación renovable como covariables futuras conocidas y devuelve intervalos de predicción por hora, lo que permite dimensionar reservas y coberturas con una medida explícita de riesgo.
-- Demanda minorista por producto y localización: con contexto de hasta 32.768 puntos y covariables de promociones, precios y calendario, se pueden generar pronósticos por SKU y tienda en una sola petición por lotes de hasta 256 series.
-- Planificación de capacidad e infraestructura: previsión de tráfico, volumen de llamadas o métricas de nube y sensores, usando el preset `fast` para ciclos de refresco frecuentes y `pro` para planificación a más largo plazo.
-- Proyección financiera con intervalos: ingresos, flujo de caja y KPI con cuantiles explícitos, útiles para escenarios presupuestarios y análisis de sensibilidad.
-- Análisis de escenarios y backtesting: evaluación con origen móvil (rolling-origin) sobre el histórico propio y reejecución de la misma serie bajo trayectorias alternativas de covariables.
-- Ajuste fino sobre histórico propio: cuando el dominio lo justifica, el ajuste opcional sobre datos del cliente permite adaptar el modelo sin construir un pipeline de entrenamiento desde cero.
-- Operaciones de inventario y cadena de suministro: previsión multiobjetivo conjunta (por ejemplo, demanda y devoluciones) para una misma serie, con valores faltantes admitidos en el histórico.
+- Prevision de demanda energetica: introducir la carga historica de la red y las previsiones meteorologicas como covariables futuras para obtener cuantiles de carga horaria; el contexto de 32.768 puntos permite capturar estacionalidades anuales e intradia.
+- Demanda minorista por producto y tienda: enviar en lote hasta 256 series con promociones, precios y efectos de calendario como covariables para planificar reposicion y aprovisionamiento con intervalos de incertidumbre.
+- Planificacion de capacidad en la nube: pronosticar metricas de uso y trafico con horizonte de hasta 2.048 pasos para dimensionar recursos y anticipar picos.
+- Prevision de ingresos y flujos de caja: modelar KPIs financieros y macroindicadores con bandas de cuantiles que alimenten escenarios presupuestarios y analisis de riesgo.
+- Salud publica y epidemiologia: prever admisiones hospitalarias o propagacion de enfermedades incorporando calendarios y variables exogenas conocidas, con intervalos que reflejen la incertidumbre.
+- Backtesting y evaluacion de escenarios: generar trayectorias muestrales y cuantiles sobre periodos historicos para validar estrategias de decision antes de desplegarlas en produccion.
+- Monitorizacion de sensores e IoT: detectar desviaciones comparando lecturas reales con las bandas de cuantiles previstas por el modelo en series de alta frecuencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente en la información disponible), con el preset `pro`:
+Resultados declarados por el autor (no verificados de forma independiente), obtenidos con el preset `pro`:
 
-| Benchmark | Métrica | Valor | Posición declarada |
+| Benchmark | Metrica | Resultado | Posicion declarada |
 |---|---|---|---|
-| fev-bench (Amazon) | Win rate (100 tareas) | 0,893 | 1.º por win rate |
-| fev-bench (Amazon) | Scaled quantile loss skill score (100 tareas) | 51,3 | — |
-| GIFT-Eval (Salesforce) | MASE (media geométrica, relativa a seasonal naive) | 0,644 | 2.º entre modelos no agénticos |
-| GIFT-Eval (Salesforce) | CRPS (media geométrica, relativa a seasonal naive) | 0,438 | — |
-| TIME | MASE (media geométrica, relativa a seasonal naive, 98 tareas) | 0,624 | 1.º por rango MASE |
-| TIME | CRPS (media geométrica, relativa a seasonal naive, 98 tareas) | 0,523 | — |
+| fev-bench (Amazon), 100 tareas | Win rate | 0,901 | 1.º entre todos los modelos |
+| fev-bench (Amazon), 100 tareas | Skill score (scaled quantile loss) | 51,4 | 1.º entre todos los modelos |
+| GIFT-Eval (Salesforce) | MASE (media geometrica, relativa a seasonal naive) | 0,640 | 1.º entre modelos cero-disparo |
+| GIFT-Eval (Salesforce) | CRPS (media geometrica, relativa a seasonal naive) | 0,436 | 1.º entre modelos cero-disparo |
+| TIME, 98 tareas | MASE (media geometrica, relativa a seasonal naive) | 0,623 | 1.º entre modelos cero-disparo |
+| TIME, 98 tareas | CRPS (media geometrica, relativa a seasonal naive) | 0,522 | 1.º entre modelos cero-disparo |
 
-En GIFT-Eval y TIME las puntuaciones están normalizadas por seasonal naive (menor es mejor). Los ficheros de resultados y el código de reproducción están en el repositorio `yhatlabs-cookbook`.
+En GIFT-Eval y TIME las metricas estan normalizadas respecto a seasonal naive, de modo que valores inferiores a 1 indican mejora sobre la referencia. Los ficheros de resultados y el codigo de reproduccion estan en el repositorio yhatlabs-cookbook.
 
 ## Requisitos de hardware
 
-- No aplica VRAM local para el modelo: ChakraTS se sirve exclusivamente por API y no se distribuyen pesos.
-- El cliente solo requiere un entorno Python con la librería `yhatlabs` (`pip install yhatlabs`) y una clave `YHAT_API_KEY`; el coste computacional recae en la infraestructura de YHat Labs.
-- No se especifican GPU recomendadas, opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI) ni requisitos de memoria, al no existir artefactos de pesos.
-- Latencia y throughput: no disponibles. El autor solo indica que el preset `pro` es más lento que `fast`, sin cifras.
-- Límite operativo relevante: 256 series por petición; la librería Python divide automáticamente entradas mayores.
+- Inferencia del modelo servido: no requiere hardware propio; se ejecuta en la infraestructura de YHat Labs mediante API.
+- VRAM estimada: no disponible para el modelo servido por API.
+- GPU recomendadas: no aplicable al servicio alojado; no disponible para la variante abierta.
+- Ejecucion en GPU de consumo: no disponible; existe la variante ChakraTS-OS-10M orientada a ejecucion en maquina propia, pero sin requisitos publicados en la informacion disponible.
+- Opciones de despliegue: API REST (endpoint https://api.yhatlabs.com/v1/series/forecast) y libreria Python `yhatlabs` (`pip install yhatlabs`).
+- Latencia y throughput: no se publican cifras; el preset `fast` es el mas rapido y `pro` el mas preciso pero mas lento. El limite de 256 series por peticion acota el rendimiento por llamada.
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye comparaciones directas con modelos concretos. La model card cita el posicionamiento relativo en tres leaderboards (fev-bench, GIFT-Eval y TIME), pero no ofrece cifras de modelos competidores. Los datos comparativos disponibles se limitan a las posiciones declaradas:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChakraTS | no disponible (API); 10M en variante abierta | 32.768 puntos | Fundacional probabilistico con covariables | yhat-labs-api-terms | API alojada |
+| Chronos (Amazon) | ~20M a ~710M segun variante | limitado por ventana de parches | Fundacional probabilistico basado en tokenizacion | Apache 2.0 | Pesos abiertos |
+| TimesFM (Google) | ~200M | ~512 puntos | Fundacional de prediccion puntual | Apache 2.0 | Pesos abiertos |
+| Moirai (Salesforce) | ~14M a ~311M | variable | Fundacional multimodal con covariables | Apache 2.0 | Pesos abiertos |
 
-| Criterio | ChakraTS | Alternativas de la misma categoría |
-|---|---|---|
-| Tipo de acceso | API alojada, sin pesos | no disponible |
-| Contexto | 32.768 puntos | no disponible |
-| Horizonte | 2.048 pasos | no disponible |
-| Covariables | pasadas y futuras, numéricas y categóricas | no disponible |
-| Licencia | yhat-labs-api-terms | no disponible |
-| Posición en fev-bench | 1.º por win rate (0,893) | no disponible |
-| Posición en GIFT-Eval | 2.º entre no agénticos (MASE 0,644) | no disponible |
-| Posición en TIME | 1.º por rango MASE (0,624) | no disponible |
+La comparacion de rendimiento con estas alternativas no puede establecerse con los datos disponibles: la model card solo declara posiciones en los leaderboards de fev-bench, GIFT-Eval y TIME, sin cifras desglosadas por modelo competidor. La diferencia principal de ChakraTS frente a Chronos, TimesFM y Moirai es la disponibilidad exclusiva via API y una licencia propia en lugar de una licencia abierta.
 
 ## Limitaciones y advertencias
 
-- No hay pesos descargables: el modelo no puede ejecutarse en local ni auditarse internamente; toda inferencia pasa por la API de YHat Labs.
-- Licencia `yhat-labs-api-terms`: el uso comercial y el tratamiento de los datos de las peticiones se rigen por los términos de YHat Labs, que deben revisarse antes de integrar el servicio en producción.
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados; conviene reproducirlos con el cookbook antes de tomar decisiones críticas.
-- No está pensado para series sin índice temporal regular.
-- Con historiales muy cortos devuelve pronósticos, pero con intervalos amplios; la fiabilidad en series de pocos puntos es limitada.
-- No realiza clasificación ni etiquetado de anomalías; para predicción sobre datos tabulares el autor remite a ChakraTab.
-- No se documentan sesgos, tasas de alucinación ni comportamiento por idioma, al no ser un modelo de lenguaje.
-- Dependencia de un proveedor externo: latencia, disponibilidad, límites de uso y política de retención de datos vienen impuestos por el servicio.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que refleja una adopción pública aún incipiente pese a los resultados declarados.
+- Sin pesos descargables: el repositorio no contiene el modelo; el uso exige la API de YHat Labs y una clave (`YHAT_API_KEY`).
+- Licencia restrictiva: la licencia yhat-labs-api-terms condiciona el uso comercial; es imprescindible revisar los terminos antes de integrar el modelo en produccion.
+- Resultados no verificados: todos los benchmarks estan marcados como no verificados y proceden del propio autor.
+- Opacidad tecnica: no se publican arquitectura, numero de parametros, datos de entrenamiento ni proceso de ajuste, lo que dificulta la auditoria y la reproducibilidad.
+- Dependencia de servicio: la latencia, la disponibilidad y los costes dependen de un proveedor externo; no hay opcion de despliegue on-premise para el modelo completo.
+- Limites operativos: 32.768 puntos de contexto, 2.048 pasos de horizonte y 256 series por peticion; entradas mayores requieren division o troceado.
+- Ambito numerico: el modelo no procesa lenguaje ni textos; las capacidades multilingues no aplican.
+- Riesgo de extrapolacion: como todo modelo cero-disparo, puede degradarse ante regimenes no vistos (cambios estructurales, shocks) y sus cuantiles no deben interpretarse como garantias.
+- Idiomas soportados: no disponible, al no tratarse de un modelo linguistico.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/yhatlabs/ChakraTS
 - Sitio web de YHat Labs: https://yhatlabs.com
-- Acceso a la API: https://yhatlabs.com/models/access
-- Términos de uso: https://yhatlabs.com/terms
-- Librería Python (GitHub): https://github.com/yhatlabs/yhatlabs-python
-- Cookbook con recetas y ficheros de benchmark: https://github.com/yhatlabs/yhatlabs-cookbook
-- Resultados de benchmarks reproducibles: https://github.com/yhatlabs/yhatlabs-cookbook/tree/main/benchmarks
+- Registro y acceso a la API: https://yhatlabs.com/models/signup
+- Documentacion: https://yhatlabs.com/models/docs
+- Terminos de licencia: https://yhatlabs.com/terms
+- Notebook de inicio en Colab: https://colab.research.google.com/github/yhatlabs/yhatlabs-cookbook/blob/main/getting-started/chakrats.ipynb
+- Libreria Python en GitHub: https://github.com/yhatlabs/yhatlabs-python
+- Repositorio de recetas y benchmarks: https://github.com/yhatlabs/yhatlabs-cookbook
+- Resultados de benchmarks: https://github.com/yhatlabs/yhatlabs-cookbook/tree/main/benchmarks
+- Variante abierta de 10M: https://huggingface.co/yhatlabs/ChakraTS-OS-10M
+- Modelo tabular relacionado: https://huggingface.co/yhatlabs/ChakraTab
 - Leaderboard fev-bench: https://huggingface.co/spaces/autogluon/fev-leaderboard
 - Leaderboard GIFT-Eval: https://huggingface.co/spaces/Salesforce/GIFT-Eval
 - Leaderboard TIME: https://huggingface.co/spaces/Real-TSF/TIME-leaderboard
-- Modelo tabular relacionado (ChakraTab): https://huggingface.co/yhatlabs/ChakraTab

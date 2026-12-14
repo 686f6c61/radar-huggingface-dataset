@@ -2,87 +2,96 @@
 
 ## Resumen
 
-`crvscience-neurospace-lab` (denominado internamente `neurospace-lab` v1.6.0) es una aplicacion de escritorio nativa escrita en Rust cuyo objetivo es la visualizacion y simulacion de topologia de redes neuronales en 3D, plasticidad estructural y citoarquitectura de la corteza cerebral. No se trata de un modelo de lenguaje ni de un modelo generativo de pesos: es una herramienta de software publicada en Hugging Face bajo el identificador `crvscience/crvscience-neurospace-lab`, con cero descargas y cero likes en el momento de redactar esta ficha.
+NeuroSpace Lab (`neurospace-lab` v1.6.0) es una estación de trabajo nativa escrita en Rust seguro (`#![forbid(unsafe_code)]`) para la simulación, visualización y evaluación de topologías de redes neuronales en 3D, plasticidad estructural y modelos de materia gris cortical. No es un modelo de lenguaje: es una aplicación de escritorio construida con `eframe`/`egui` 0.31, `glam` 0.29, `rusqlite` 0.32 y `clap` 4.5, acompañada de un observatorio web sincronizado en Three.js r128. La desarrolla crvscience y se publica bajo licencia GPL-3.0-or-later.
 
-La aplicacion se construye con el framework `eframe`/`egui` 0.31 para la interfaz nativa, `glam` 0.29 para matematicas de grafos y `rusqlite` 0.32 en modo WAL para persistencia, e incorpora un observatorio 3D sincronizado en el navegador mediante Three.js r128 (`web/neurospace_lab_preview.html`). La version 1.6.0 introduce dos novedades: un muestreo de flujo macroscopico disperso y suave (en lugar de rafagas densas por sinapsis) y el nivel Tier V (`M13`), que modela una columna neocortical de seis capas (`L1`-`L6`) con mallas neuronales 3D anatomicas.
+El proyecto implementa 15 arquitecturas (`M0`–`M14`) organizadas en cinco niveles evolutivos, evaluadas sobre 7 benchmarks sintéticos deterministas (`D1`–`D7`) que cubren clasificación, regresión, control cinemático y QSAR multi-propiedad. Incluye plasticidad estructural en tiempo real (poda, brotación axonal, neurogénesis, bypass peri-infarto compensatorio), clampeo optogenético causal (`ChR2`/`NpHR`), tractotomía y evaluación de robustez FGSM/PGD con norma `L∞`.
 
-Por su naturaleza, la relevancia de este repositorio es la de una herramienta de investigacion y visualizacion neurociencia computacional, no la de un modelo de IA entrenado. No hay informacion sobre parametros, contexto, licencia, idiomas ni pipeline en los metadatos disponibles.
+Su relevancia actual radica en que integra en una sola herramienta la simulación de dinámicas biológicas (LIF, STDP, LTC, reservoirs caóticos) con arquitecturas modernas (transformers con atención dispersa, LLM autorregresivo con MoE disperso Top-2), permitiendo comparar empíricamente paradigmas dispares bajo un mismo motor de evaluación. El repositorio de Hugging Face no contiene pesos de modelo, sino el proyecto de software.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion nativa en Rust (no es un modelo neuronal entrenado); topologia de red neuronal 3D, plasticidad estructural y citoarquitectura cortical |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
+| Arquitectura | Aplicación de escritorio en Rust con motor de simulación de 15 arquitecturas neuronales (`M0`–`M14`) |
+| Parametros totales | no disponible (no es un modelo con pesos publicados; el número depende de la arquitectura seleccionada) |
+| Parametros activos | no disponible (la arquitectura `M14` usa MoE disperso Top-2 sobre 4 expertos SwiGLU, sin recuento publicado) |
+| Longitud de contexto | no disponible (no aplica; `M14` incluye KV-Cache sin dimensión publicada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene codigo fuente Rust, no pesos) |
-| Version | `neurospace-lab` v1.6.0 |
-| Dependencias principales | `eframe`/`egui` 0.31, `glam` 0.29, `rusqlite` 0.32 (WAL), `clap` 4.5, Three.js r128 |
-| Garantia de seguridad | `#![forbid(unsafe_code)]` (Rust seguro) |
-| Persistencia | SQLite en modo WAL mediante `rusqlite` |
-| Interfaz | Nativa (`eframe`/`egui`) mas observatorio 3D web sincronizado |
+| Licencia | GPL-3.0-or-later |
+| Formato de pesos | no disponible (el repositorio distribuye código fuente Rust; snapshots en `.neuroworkset.json` con SHA-256 y SQLite WAL) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado, sino una aplicacion de escritorio escrita en Rust con la directiva `#![forbid(unsafe_code)]`, lo que garantiza que todo el codigo del crate es Rust seguro. La interfaz nativa se construye sobre `eframe`/`egui` 0.31, las operaciones matematicas y de grafos sobre `glam` 0.29, la persistencia sobre `rusqlite` 0.32 con registro de escritura anticipada (WAL) y el parseo de argumentos de linea de comandos sobre `clap` 4.5. El observatorio web se sirve como un fichero HTML con Three.js r128 (`web/neurospace_lab_preview.html`) sincronizado con la vista nativa.
+El proyecto no es un modelo entrenado único, sino un motor de simulación que instancia 15 arquitecturas en cinco niveles. El nivel I incluye perceptrón simple (`M0`), MLP profundo (`M1`), CNN volumétrica 3D (`M2`) y transformer con atención dispersa multi-cabeza (`M3`). El nivel II incorpora un LLM autorregresivo frontera (`M14`) con atención causal GQA, KV-Cache y MoE disperso Top-2 sobre 4 expertos SwiGLU por cuadrante, junto a GAN minimax (`M4`), red robusta adversarial con PGD-AT (`M5`) y GANN/NEAT (`M6`). El nivel III cubre modelos de spiking LIF (`M7`) con STDP asimétrico y ley de Dale, ODE de constante de tiempo líquida (`M8`) y reservoir caótico echo-state (`M9`). El nivel IV alberga algoritmos biológicos y corticales (`M10`–`M13`), incluido `M13` con integración apical/basal de `Ca²⁺` en dos compartimentos.
 
-En cuanto al contenido simulado, la version 1.6.0 incorpora el nivel Tier V (`M13`), que modela una columna neocortical canonica de seis capas desde la pia madre (`+Y`) hasta la sustancia blanca subcortical (`-Y`): entrada talamica, granulos espinosos estrellados de `L4`, piramidales de asociacion de `L2/3`, piramidales de penacho grueso de `L5`, fusiformes corticotalamicos de `L6` y salida a sustancia blanca, ademas del plexo horizontal molecular de `L1`, interneuronas GABAergicas de cesto y Martinotti, y astrocitos protoplasmicos. Las mallas neuronales son 3D anatomicas (cuerpos piramidales conicos/redondeados, troncos dendriticos apicales 3D, penachos apicales en capa I, faldones dendriticos basales, monticulos axonales y arborizaciones estrelladas multipolares de `L4`). El muestreo de flujo se ha redisenado para usar ondas sinusoidales desvanecidas sobre aproximadamente el 10% de las vias representativas (por defecto), con un maximo de 16-22 ondas escalonadas y pausas refractarias. No hay informacion sobre entrenamiento, dataset o tecnicas de RLHF/DPO porque no aplica.
+El entrenamiento se realiza mediante retropropagación síncrona por frente de onda (`1 - a²`), fuga LIF exponencial (`exp(-dt / τ)`) y STDP asimétrico (`A+ x_pre s_post - A- x_post s_pre`). Los benchmarks `D1`–`D7` son cohortes sintéticas deterministas con 240 muestras de entrenamiento más partición de validación. La evaluación de robustez emplea ataques FGSM y PGD con norma `L∞`. No se documentan volúmenes de tokens, composición de dataset real ni fases de RLHF/DPO, ya que el entrenamiento es sobre datos sintéticos generados internamente.
 
 ## Capacidades
 
-- Visualizacion 3D interactiva de topologia de redes neuronales y plasticidad estructural en una aplicacion nativa.
-- Modelado de citoarquitectura cortical de seis capas (`L1`-`L6`) en el nivel Tier V (`M13`).
-- Renderizado de mallas neuronales 3D anatomicas (piramidales, estrelladas, fusiformes, interneuronas y astrocitos).
-- Muestreo de flujo macroscopico suave y disperso con ondas sinusoidales desvanecidas y pausas refractarias.
-- Observatorio 3D web sincronizado mediante Three.js r128.
-- Ejecucion de benchmarks headless por linea de comandos: `bench-dataset` (barrer los 15 modelos sobre el dataset bloqueado D4 de especies vegetales) y `bench-model` (barrer los 7 datasets sobre el modelo M13 de corteza cerebral).
-- Persistencia de estado en SQLite con WAL.
-- Suite de tests unitarios e de integracion ejecutable con `cargo test`.
+- Simulación de 15 arquitecturas neuronales dispares bajo un mismo motor y taxonomía (`ModelTier` I–V).
+- Plasticidad estructural en tiempo real: poda, brotación axonal, neurogénesis y bypass peri-infarto compensatorio.
+- Clampeo optogenético causal con `ChR2` (excitación) y `NpHR` (silenciamiento) sobre somas seleccionados.
+- Tractotomía y ablación focal de lesiones mediante `Shift + Click` sobre somas.
+- Evaluación de robustez adversarial con FGSM y PGD (`L∞`).
+- Benchmarks deterministas `D1`–`D7` de clasificación, regresión, control cinemático y QSAR multi-propiedad.
+- Renderizado 3D en Rust seguro con recorte de frustum, clipping de plano cercano homogéneo 4D, wisps Bézier cúbicos y niebla de profundidad.
+- Persistencia con SQLite WAL (ranuras `save_slots` y `comparison_runs`) y snapshots `.neuroworkset.json` verificados con SHA-256.
+- CLI sin interfaz para barridos de benchmarks (`bench-dataset`, `bench-model`) y capturas PNG offscreen vía `wgpu`.
+- Observatorio web sincronizado en Three.js r128.
+- No dispone de tool calling, capacidades multilingües ni generación de texto en el sentido de un LLM desplegable.
 
 ## Casos de uso
 
-- Investigacion en neurociencia computacional: el modelo `M13` permite explorar la citoarquitectura de una columna cortical de seis capas con tipos celulares diferenciados, util para comparar hipotesis sobre conectividad laminar.
-- Docencia y divulgacion: la visualizacion 3D nativa mas el observatorio web permiten mostrar la anatomia de una columna neocortical a estudiantes sin necesidad de infraestructura de simulacion pesada.
-- Barrido comparativo de datasets: el comando `bench-dataset --dataset D4 --steps 80` ejecuta los 15 modelos sobre el dataset bloqueado de especies vegetales, lo que facilita comparaciones reproducibles en un entorno headless.
-- Barrido comparativo de modelos: `bench-model --model M13 --steps 80` recorre los 7 datasets sobre el modelo cortical, util para caracterizar el comportamiento de `M13` en distintos dominios.
-- Desarrollo de herramientas de visualizacion cientifica: el codigo Rust seguro y las dependencias acotadas (`egui`, `glam`, `rusqlite`, `clap`) sirven de base para extender visores 3D de redes biologicas.
-- Integracion en pipelines de CI: la suite `cargo test` y los comandos headless permiten validar de forma automatizada cambios en la topologia o en los modelos simulados.
-- Analisis de flujo de senal: el muestreo de flujo disperso con ondas escalonadas y pausas refractarias facilita estudiar direccionalidad de senal sin saturacion visual.
+- Investigación en neurociencia computacional: el motor permite comparar 15 arquitecturas sobre los mismos 7 benchmarks deterministas, facilitando estudios de ablación controlados sin variabilidad de datos.
+- Estudio de plasticidad estructural: los investigadores pueden inducir lesiones focales y observar mecanismos compensatorios (brotación axonal, neurogénesis, bypass peri-infarto) en tiempo real sobre la topología 3D.
+- Docencia en dinámica neuronal: las arquitecturas LIF (`M7`), LTC (`M8`) y reservoir (`M9`) permiten demostrar STDP, ley de Dale y dinámicas caóticas con visualización interactiva y control paso a paso (`N` o `.`).
+- Evaluación de robustez adversarial: `M5` con PGD-AT y la infraestructura FGSM/PGD permiten medir la resistencia de arquitecturas bajo perturbaciones `L∞` de forma reproducible.
+- Optogenética simulada: el clampeo `ChR2`/`NpHR` sobre somas concretos sirve para modelar experimentos de excitación y silenciamiento neuronal sin coste de laboratorio.
+- Automatización de barridos experimentales: los subcomandos `bench-dataset` y `bench-model` permiten lanzar barridos completos (15 arquitecturas o 7 datasets) en modo headless, aptos para pipelines de CI o clústeres.
+- Generación de material gráfico científico: la captura offscreen a 1600x1000 vía `wgpu` con presets (`M13`, `M11`, `M14`) produce figuras listas para publicación.
+- Reproducibilidad de experimentos: los snapshots `.neuroworkset.json` con verificación SHA-256 y las ranuras SQLite WAL permiten guardar y restaurar estados exactos de simulación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta los comandos para ejecutar barridos (`bench-dataset` y `bench-model`) con `--steps 80`, pero no incluye cifras de rendimiento, precision ni latencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card describe la infraestructura de evaluación (`bench-dataset`, `bench-model`) y los 7 datasets sintéticos, pero no incluye cifras de precisión, pérdida ni comparativas numéricas entre arquitecturas.
 
 ## Requisitos de hardware
 
-- No es un modelo de pesos: no requiere VRAM para inferencia ni GPU dedicada en el sentido habitual de despliegue de LLM.
-- La aplicacion nativa se compila con `cargo run --release`; el requisito principal es una toolchain de Rust y dependencias del sistema para `eframe`/`egui` (ventana y contexto grafico).
-- El observatorio web requiere un navegador con soporte de WebGL para Three.js r128.
-- GPU recomendadas: no disponible. Al ser una aplicacion de escritorio con renderizado 3D, se beneficia de cualquier GPU con aceleracion grafica estandar, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Opciones de despliegue: ejecucion local como binario nativo (`cargo run --release`), modo headless por CLI para benchmarks y servido del fichero HTML `web/neurospace_lab_preview.html` en un navegador.
+- No aplica VRAM de inferencia de un LLM: es una aplicación de escritorio con renderizado 3D vía `wgpu`.
+- GPU: requiere un adaptador compatible con `wgpu` (Vulkan, Metal o DirectX 12). No se especifican modelos concretos recomendados.
+- La captura offscreen a 1600x1000 se realiza por GPU; sin GPU compatible, el renderizado puede degradarse o no estar disponible.
+- Para compilación y tests: la model card sugiere `CARGO_BUILD_JOBS=4 cargo test --all-targets` en hosts con RAM modesta, lo que indica que el proyecto compila en máquinas de gama media.
+- Despliegue: binario nativo compilado con `cargo run --release`; no se contemplan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos o herramientas comparables de la misma categoria (visualizacion y simulacion de topologia neuronal 3D en Rust).
+| Herramienta | Tipo | Arquitecturas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NeuroSpace Lab | Estación de trabajo de simulación neuronal en Rust | 15 (`M0`–`M14`) | GPL-3.0-or-later | Hugging Face (código) |
+| Brian2 | Simulador de redes de spiking en Python | Modelos de spiking configurables | CeCILL (GPL-compatible) | PyPI |
+| NEST | Simulador de redes neuronales de spiking | Modelos de spiking configurables | GPL-2.0 | Distribuciones Linux |
+| NEURON | Simulador de neuronas compartimentales | Modelos biofísicos multi-compartimento | BSD-3-Clause | neuron.yale.edu |
+
+NeuroSpace Lab se diferencia por combinar simulación biológica con arquitecturas de aprendizaje profundo modernas (transformer, MoE, GAN) y por su interfaz 3D interactiva; Brian2, NEST y NEURON están más centrados en fidelidad biofísica y carecen de la taxonomía mixta y del renderizado 3D nativo. Los datos de rendimiento comparativo no están disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo: no debe evaluarse con criterios de MMLU, HumanEval, GSM8K ni similares.
-- La licencia no esta declarada en los metadatos ni en la model card, por lo que el uso comercial queda sin marco legal explicito hasta que el autor lo aclare.
-- Los idiomas soportados no estan declarados.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- No se han publicado benchmarks ni resultados de validacion cientifica de los modelos simulados (`M13`, `D4`, etc.).
-- El proyecto depende de versiones concretas de crates (`eframe`/`egui` 0.31, `glam` 0.29, `rusqlite` 0.32, `clap` 4.5) y de Three.js r128; actualizaciones de esas dependencias pueden romper la compilacion.
-- La fecha de creacion y actualizacion del repositorio (2026-11-20) es posterior a la fecha habitual de referencia, lo que conviene verificar antes de tratarlo como estable.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no aplica a una herramienta de visualizacion.
+- No es un modelo de lenguaje desplegable: no genera texto, no soporta tool calling ni dispone de pesos publicados para inferencia.
+- Los benchmarks `D1`–`D7` son sintéticos y deterministas; los resultados no son extrapolables a datos reales sin validación adicional.
+- La model card está truncada en la descripción del nivel IV (`M10`–`M13`), por lo que faltan detalles de las arquitecturas corticales.
+- No se documentan sesgos, tasas de alucinación ni comportamiento en dominios fuera de los sintéticos.
+- Licencia GPL-3.0-or-later: cualquier uso comercial o integración en producto propietario obliga a liberar el código derivado bajo la misma licencia.
+- Dependencia de un adaptador `wgpu` funcional; entornos sin GPU compatible pueden no ejecutar el renderizado 3D ni las capturas offscreen.
+- El proyecto está en versión 1.6.0 con 0 descargas y 0 likes en Hugging Face, sin comunidad ni validación externa documentada.
+- La fecha de creación (2026-11-20) y actualización (2026-11-23) indican un proyecto muy reciente y sin historial de mantenimiento prolongado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/crvscience/crvscience-neurospace-lab
-- Observatorio web incluido en el repositorio: `web/neurospace_lab_preview.html` (ruta relativa dentro del propio repositorio)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/crvscience/crvscience-neurospace-lab
+- Sitio web: https://crvscience.com
+- Aplicaciones públicas: https://crvscience.com/apps
+- Guía de usuario: docs/USER_GUIDE.md (en el repositorio)
+- Métodos científicos: docs/SCIENTIFIC_METHODS.md (en el repositorio)
+- Licencia: LICENSE (GPL-3.0-or-later, en el repositorio)

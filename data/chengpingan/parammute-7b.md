@@ -2,92 +2,91 @@
 
 ## Resumen
 
-ParamMute-7B es un checkpoint histórico publicado originalmente como PIP-KAG-7B, asociado a la primera versión del preprint arXiv 2502.15543 y posteriormente publicado en NeurIPS 2025 bajo el nombre ParamMute. Lo desarrolla un equipo de investigación encabezado por Pengcheng Huang (con autores de Tsinghua University, Northeastern University y OpenBMB, entre otras instituciones) y se distribuye bajo licencia MIT. El modelo parte de meta-llama/Meta-Llama-3-8B, aunque el identificador del repositorio lo etiqueta como "7B".
+ParamMute-7B es un checkpoint histórico publicado originalmente como PIP-KAG-7B, resultado del trabajo de investigación "ParamMute: Suppressing Knowledge-Critical FFNs for Faithful Retrieval-Augmented Generation", presentado en NeurIPS 2025 por autores de la Universidad de Northeastern (China), Tsinghua University y OpenBMB, entre otros. El modelo parte de Meta-Llama-3-8B-Instruct y se afina para mitigar un problema concreto de los sistemas RAG: cuando el contexto recuperado contradice el conocimiento paramétrico del modelo, este tiende a ignorar el contexto y responder con información desactualizada o incorrecta.
 
-El problema que aborda es la infidelidad en generación aumentada por recuperación (RAG): los LLM tienden a ignorar o contradecir el contexto recuperado y a responder desde su conocimiento paramétrico. ParamMute propone suprimir las capas FFN de profundidad media a profunda que se sobreactivan ante conocimiento crítico, de modo que el modelo pase a apoyarse en la evidencia recuperada. Este checkpoint corresponde a la configuración temprana del trabajo; la versión final del proyecto publica checkpoints separados de SFT y KTO sobre una base de 8B.
+La innovación central es la supresión selectiva de las capas feed-forward (FFN) que contienen conocimiento crítico, de modo que el modelo dependa más del contexto recuperado que de su memoria paramétrica. Esto mejora la fidelidad a las fuentes en tareas de generación aumentada por recuperación, a costa de cierto rendimiento en conocimiento cerrado.
 
-Es relevante para investigadores que trabajan en fidelidad de RAG, edición de conocimiento y análisis de circuitos internos de transformers, más que como modelo de propósito general para producción, dado que se trata de un artefacto de investigación con un pipeline no especificado y sin datos de benchmarks publicados en la información disponible.
+Este checkpoint corresponde a la primera versión del arXiv (v1) y ha sido sustituido por las versiones finales ParamMute-8B-SFT y ParamMute-8B-KTO. Se distribuye con licencia MIT, en inglés, y con un tamaño de repositorio de 0,6 GB (pesos en safetensors, probablemente en cuantización de 8 bits o similar).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Meta-Llama-3-8B, con supresión selectiva de capas FFN) |
-| Parametros totales | no disponible (el identificador indica 7B; el modelo base es Meta-Llama-3-8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer decoder-only (derivada de Llama 3) con supresión selectiva de FFN |
+| Parametros totales | 8B (etiquetado como 7B en el nombre del checkpoint) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Llama 3-8B-Instruct, 8.192 tokens según el modelo base) |
+| Tipos de cuantizacion | no disponible (repo de 0,6 GB, compatible con transformers y safetensors) |
+| Idiomas soportados | inglés |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Meta-Llama-3-8B, un transformer decoder-only con atención causal estándar. La innovación de ParamMute no está en la arquitectura base sino en la intervención sobre ella: se identifican y suprimen (muten) las capas FFN de profundidad media a profunda que se sobreactivan cuando el modelo recurre a conocimiento paramétrico crítico, con el objetivo de forzar que la generación se apoye en el contexto recuperado en lugar de en la memoria interna. El repositorio GitHub del proyecto (OpenBMB/ParamMute) describe este mecanismo como supresión de FFNs críticas para el conocimiento.
+El modelo se construye sobre Meta-Llama-3-8B-Instruct, un transformer decoder-only con 32 capas, atención multi-cabeza con GQA y 8.192 tokens de contexto. La contribución de ParamMute consiste en identificar y suprimir (mutear) las capas feed-forward que codifican conocimiento crítico, de forma que el modelo reduzca su dependencia del conocimiento paramétrico y aumente la fidelidad al contexto recuperado en pipelines RAG.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni la presencia de fases de RLHF o DPO en este checkpoint concreto. La model card indica que este es el checkpoint histórico de la primera versión de arXiv y que la documentación actual del proyecto describe la release posterior, que incluye checkpoints de SFT y KTO sobre una base de 8B, junto con datos de entrenamiento publicados (ParamMute-Training-Data) y un benchmark de evaluación propio (CoFaithfulQA).
+El ajuste se realiza mediante fine-tuning supervisado (SFT) sobre datos de entrenamiento publicados en el dataset ParamMute-Training-Data, orientados a tareas de question answering con contexto contradictorio. La evaluación se realiza sobre el benchmark CoFaithfulQA, diseñado específicamente para medir la fidelidad a las fuentes frente a conflictos de conocimiento. Las versiones finales del trabajo incorporan además KTO (Kahneman-Tversky Optimization) como alternativa a SFT.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada de la base Llama-3-8B.
-- Generación aumentada por recuperación (RAG) con fidelidad reforzada al contexto recuperado, que es el objetivo central del método.
-- Mitigación de respuestas basadas en conocimiento paramétrico cuando contradice la evidencia recuperada.
-- Razonamiento y conocimiento general en la medida en que lo conserva la base Llama-3-8B tras la intervención.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generación de texto y respuesta a preguntas en inglés.
+- Generación aumentada por recuperación (RAG) con mayor fidelidad al contexto recuperado.
+- Manejo de conflictos entre conocimiento paramétrico y contexto externo.
+- Razonamiento multi-turno básico heredado de Llama 3-8B-Instruct.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente en este checkpoint).
+- Capacidades multilingües limitadas al inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- Investigación en fidelidad de RAG: el modelo sirve como sujeto de experimentación para medir hasta qué punto la supresión de FFNs reduce las alucinaciones frente a evidencia recuperada, usando el benchmark CoFaithfulQA del propio proyecto.
-- Evaluación comparativa de métodos de atribución: útil para contrastar ParamMute con técnicas alternativas (por ejemplo, prompting de "responde solo con el contexto" o fine-tuning sobre datos de fidelidad) en pipelines de QA sobre documentos.
-- Análisis de circuitos internos: permite estudiar qué capas FFN concentran el conocimiento paramétrico crítico y cómo afecta su supresión a la perplejidad y a la calidad de la generación.
-- Reproducción de resultados académicos: adecuado para replicar los experimentos de la primera versión de arXiv 2502.15543 con el checkpoint exacto empleado entonces.
-- Sistemas de QA documental en inglés con requisito de trazabilidad: en escenarios donde la respuesta debe ceñirse a los pasajes recuperados (normativa interna, documentación técnica), el modelo reduce la tendencia a responder desde memoria.
-- Generación de resúmenes anclados a fuentes: para tareas de síntesis sobre corpus recuperados donde se penaliza la introducción de datos no presentes en las fuentes.
+- Sistemas RAG sobre documentación corporativa: el modelo prioriza el contenido recuperado frente a conocimiento obsoleto del entrenamiento, reduciendo respuestas desactualizadas en bases de conocimiento que cambian con frecuencia.
+- Atención al cliente con base de conocimiento dinámica: útil cuando las políticas o precios cambian y el modelo debe responder según el contexto actualizado en lugar de su memoria paramétrica.
+- Asistentes sobre normativa o legislación: adecuado para dominios donde el conocimiento del modelo base está desfasado y la fidelidad a la fuente es crítica.
+- Verificación de hechos en pipelines de generación: al suprimir FFNs críticas, el modelo es más propenso a citar y respetar el contexto, lo que facilita la trazabilidad de respuestas.
+- Investigación en fidelidad de RAG: sirve como checkpoint de referencia para reproducir los experimentos de la primera versión del paper.
+- Evaluación comparativa de métodos anti-alucinación: útil como baseline en estudios sobre conflictos conocimiento-contexto.
+- Generación de resúmenes sobre documentos recuperados: reduce la contaminación con información no presente en las fuentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al paper de NeurIPS 2025 y al arXiv para los resultados completos, pero no incluye tablas numéricas en el README.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB para un modelo de 8B de parámetros; en cuantización de 8 bits, en torno a 8-9 GB; en 4 bits, alrededor de 5-6 GB (estimaciones genéricas para el tamaño de la base, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB o H100 para evaluación a gran escala y lotes amplios; RTX 4090 (24 GB) suficiente para inferencia en BF16 de un modelo de 8B.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090/4090 (24 GB) en BF16 y en GPUs de 8-12 GB con cuantización, aunque no se distribuyen pesos cuantizados en el repositorio.
-- Opciones de despliegue: transformers (formato nativo del repositorio); vLLM, TGI, llama.cpp u Ollama no están documentados para este checkpoint y requerirían conversión previa.
+- VRAM estimada para inferencia: aproximadamente 16 GB en FP16 para los 8B parámetros; el repositorio de 0,6 GB sugiere pesos cuantizados (probablemente 8 bits), lo que reduciría el requisito a unos 8-9 GB.
+- GPU recomendadas: A100 40GB, H100, L40S para producción; RTX 4090 (24 GB) o RTX 3090 para FP16.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en FP16 y en GPUs de 8-12 GB con cuantización de 8 o 4 bits (sujeto a conversión a GGUF/AWQ, no incluida en el repo).
+- Opciones de despliegue: transformers (nativo), vLLM y TGI para serving; llama.cpp/Ollama requerirían conversión a GGUF no publicada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ParamMute-7B | no disponible (base 8B) | no disponible | Supresión de FFN para fidelidad en RAG | MIT | Hugging Face (chengpingan/ParamMute-7B) |
-| meta-llama/Meta-Llama-3-8B | 8B | 8.192 tokens | LLM base de propósito general | Llama 3 Community License | Hugging Face |
-| ParamMute-8B-SFT | no disponible | no disponible | Checkpoint final con SFT del mismo proyecto | no disponible en la información | Hugging Face (chengpingan/ParamMute-8B-SFT) |
-| ParamMute-8B-KTO | no disponible | no disponible | Checkpoint final con KTO del mismo proyecto | no disponible en la información | Hugging Face (chengpingan/ParamMute-8B-KTO) |
+| ParamMute-7B | 8B | 8.192 (heredado) | RAG fiel, supresión FFN | MIT | Hugging Face |
+| Meta-Llama-3-8B-Instruct | 8B | 8.192 | Instrucción general | Llama 3 Community | Hugging Face |
+| ParamMute-8B-SFT | 8B | no disponible | RAG fiel, versión final | MIT | Hugging Face |
+| ParamMute-8B-KTO | 8B | no disponible | RAG fiel, KTO | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint histórico de investigación: la model card remite a la documentación actual del proyecto para la release final, por lo que puede no reproducir los resultados de la versión publicada en NeurIPS 2025.
-- Solo soporta inglés según la model card; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación: aunque el método busca reducirla en contextos RAG, la supresión de FFNs puede degradar el conocimiento paramétrico y producir respuestas incompletas o menos precisas fuera de tareas con contexto recuperado.
-- La intervención sobre capas FFN puede afectar negativamente a tareas que dependen fuertemente de conocimiento memorizado (trivia, QA cerrado), no evaluado en la información disponible.
-- Sesgos: no documentados, pero hereda los sesgos de Meta-Llama-3-8B y de sus datos de entrenamiento.
-- Licencia MIT declarada en el repositorio, lo que en principio permite uso comercial; sin embargo, al derivar de Meta-Llama-3-8B conviene verificar la compatibilidad con los términos de la Llama 3 Community License antes de un despliegue comercial.
-- Sin datos publicados de benchmarks, contexto máximo ni cuantizaciones oficiales: no recomendable para producción sin una evaluación propia previa.
-- El repositorio registra 0 descargas, lo que sugiere escasa validación por parte de la comunidad.
+- Checkpoint histórico: corresponde al arXiv v1 y ha sido sustituido por ParamMute-8B-SFT y ParamMute-8B-KTO; no se recomienda para producción.
+- Solo inglés: no soporta castellano ni otros idiomas.
+- La supresión de FFNs puede degradar el conocimiento cerrado del modelo; su rendimiento en tareas sin contexto recuperado probablemente sea inferior al de Llama 3-8B-Instruct.
+- Riesgo de alucinación persiste, especialmente cuando el contexto recuperado es irrelevante o de baja calidad.
+- Licencia MIT permite uso comercial, pero el modelo base Llama 3-8B-Instruct está sujeto a la Llama 3 Community License, cuyos términos deben respetarse.
+- Sin datos publicados de benchmarks en la model card; la validación requiere consultar el paper.
+- Sin pipeline declarado ni métricas de throughput/latencia; despliegue en producción requiere evaluación propia.
+- Repositorio con 0 descargas y 2 likes: ecosistema mínimo, sin soporte comunitario verificado.
 
 ## Enlaces
 
-- [Hugging Face: chengpingan/ParamMute-7B](https://huggingface.co/chengpingan/ParamMute-7B)
-- [arXiv 2502.15543](https://arxiv.org/abs/2502.15543)
-- [NeurIPS 2025 proceedings (DOI)](https://doi.org/10.52202/085713-3356)
-- [GitHub: OpenBMB/ParamMute](https://github.com/OpenBMB/ParamMute)
-- [Página del proyecto](https://passionate11.github.io/ParamMute-project-page/)
-- [Dataset de entrenamiento: ParamMute-Training-Data](https://huggingface.co/datasets/chengpingan/ParamMute-Training-Data)
-- [Benchmark CoFaithfulQA](https://huggingface.co/datasets/chengpingan/CoFaithfulQA)
-- [Checkpoint SFT: chengpingan/ParamMute-8B-SFT](https://huggingface.co/chengpingan/ParamMute-8B-SFT)
-- [Checkpoint KTO: chengpingan/ParamMute-8B-KTO](https://huggingface.co/chengpingan/ParamMute-8B-KTO)
-- [Modelo base: meta-llama/Meta-Llama-3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B)
+- Hugging Face: https://huggingface.co/chengpingan/ParamMute-7B
+- Paper NeurIPS 2025: https://doi.org/10.52202/085713-3356
+- arXiv: https://arxiv.org/abs/2502.15543
+- Código y evaluación: https://github.com/OpenBMB/ParamMute
+- Página del proyecto: https://passionate11.github.io/ParamMute-project-page/
+- Dataset de entrenamiento: https://huggingface.co/datasets/chengpingan/ParamMute-Training-Data
+- Benchmark CoFaithfulQA: https://huggingface.co/datasets/chengpingan/CoFaithfulQA
+- Checkpoint SFT final: https://huggingface.co/chengpingan/ParamMute-8B-SFT
+- Checkpoint KTO final: https://huggingface.co/chengpingan/ParamMute-8B-KTO

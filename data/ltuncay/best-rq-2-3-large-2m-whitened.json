@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "ltuncay/BEST-RQ-2.3-large-2M-whitened",
+  "slug": "ltuncay-best-rq-2-3-large-2m-whitened",
+  "author": "ltuncay",
+  "url": "https://huggingface.co/ltuncay/BEST-RQ-2.3-large-2M-whitened",
+  "created_at": "2026-12-13T21:43:55.000Z",
+  "updated_at": "2026-12-13T21:46:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "audio_embeddings",
+    "feature-extraction",
+    "audio",
+    "self-supervised-learning",
+    "best-rq",
+    "custom_code",
+    "arxiv:2606.30700",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 305291168,
+  "parameters_human": "305.3M",
+  "storage_bytes": 1221202608,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Meet Stream Buddy - A Twitch Clip Downloader and Player!",
+      "url": "https://www.reddit.com/r/Twitch/comments/sit472/meet_stream_buddy_a_twitch_clip_downloader_and/",
+      "snippet": "Feb 2, 2022 · Stream buddy is a a Twitch and YT Live streamer's best friend that plays clips automatically. Fully Python Powered! …"
+    },
+    {
+      "title": "Best Way to Download VODs (with Chat)? : r/Twitch - Reddit",
+      "url": "https://www.reddit.com/r/Twitch/comments/19eq1u7/best_way_to_download_vods_with_chat/",
+      "snippet": "Jan 24, 2024 · /r/Twitch is an unofficial place for discussions surrounding the streaming website Twitch.tv. If you want to provide …"
+    }
+  ]
+}

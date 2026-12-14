@@ -2,89 +2,116 @@
 
 ## Resumen
 
-Ergo EXL3 3.08bpw v2 es una cuantización de precisión mixta del modelo Ergo de Amazon, publicada por el usuario independiente HawkBearPig. Se distribuye en formato EXL3 (ExLlamaV3) a 3,08 bits por peso, con un tamaño aproximado de 435 GB, lo que reduce de forma sustancial el espacio necesario frente a los pesos originales en bf16. El modelo base, Amazon-FMR/Ergo-bf16, es un transformer de tipo mezcla de expertos (MoE) orientado a generación de texto en inglés.
+Ergo-EXL3-3.08bpw-v2 es una cuantización de precisión mixta en formato EXL3 del modelo Amazon Ergo, un transformer disperso (MoE) de aproximadamente 1,1 billones de parametros con 64 capas y 256 expertos enrutados por capa, de los cuales se seleccionan 8 por token. Lo publica el usuario independiente HawkBearPig sobre los pesos BF16 originales de Amazon-FMR/Ergo-bf16, y su objetivo es reducir el peso en disco y los requisitos de memoria de un modelo de escala frontera manteniendo una divergencia KL baja respecto al modelo de referencia en BF16.
 
-La relevancia de esta ficha radica en que se trata de un empaquetado comunitario, no oficial, de un modelo de pesos abiertos de Amazon. La model card advierte explícitamente de que el repositorio está incompleto en el momento de su publicación: los ficheros de capa llegan de forma incremental durante la ejecución de la cuantización, y el autor recomienda esperar a que aparezca el fichero `SHA256SUMS` antes de usar los pesos.
+La relevancia de esta ficha es doble. Por un lado, documenta una técnica de cuantización mixta que asigna 2, 3 o 4 bits por peso a cada proyección up y down de los expertos enrutados, 5 o 6 bits a atención y proyecciones densas, y conserva en FP32 el embedding de entrada y la normalización final. Por otro, evidencia las limitaciones prácticas de este tipo de packs: el layout ergoq-2 requiere un lector de referencia propio y no se puede cargar con un `from_pretrained` estándar de Transformers, y el repositorio ocupa 1.479,7 GB, lo que lo aleja de cualquier escenario de consumo.
 
-La licencia aplicada es la Amazon Ergo Open-Weights License con su política de uso aceptable, y el autor aclara que Amazon no produjo ni respalda este paquete. La información técnica disponible sobre el modelo base (número de parámetros, contexto, datos de entrenamiento) no está detallada en la información proporcionada.
+La versión v2 mejora la pack original de 3,08 bpw con una reducción media de KL del 18,43% en la evaluación histórica de 154 filas, del 23,10% en una comparación separada de 825 filas y del 30,19% en un holdout de 88 sesiones con 8.192 tokens por sesión. El modelo está pensado para generación de texto y conversación en inglés, con soporte de tool calling y razonamiento, y se distribuye bajo la Amazon Ergo Open-Weights License.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), según etiquetas del repositorio |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 a 3,08 bits por peso; expertos enrutados con anchos de bit propios en pasos de medio bit entre 2 y 4; matrices de atención y de experto compartido a 6 bits en todas las capas |
-| Idiomas soportados | inglés (en) |
-| Licencia | Amazon Ergo Open-Weights License (con política de uso aceptable) |
-| Formato de pesos | EXL3 (ExLlamaV3), ficheros por capa de `layer-000` a `layer-063` |
-| Tamaño del repositorio | 10,7 GB (repositorio incompleto; el paquete completo se estima en unos 435 GB) |
-| Modelo base | Amazon-FMR/Ergo-bf16 |
-| Pipeline | text-generation |
+| Arquitectura | Transformer disperso (MoE), 64 capas, 256 expertos enrutados por capa, 8 seleccionados por token |
+| Parametros totales | Aproximadamente 1,1 billones (1,1 T) |
+| Parametros activos | No disponible (8 de 256 expertos enrutados por token, sin cifra oficial de parametros activos) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la calibracion usa sesiones de hasta 8.192 tokens) |
+| Tipos de cuantizacion | EXL3 de precisión mixta: 2, 3 o 4 bits por peso en proyecciones up/down de expertos enrutados; 6 bits en capas 0-6 y 5 bits en el resto para atención y proyecciones densas/compartidas; embedding de entrada FP32, normalización final FP32 y matriz de salida BF16 sin atar |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Amazon Ergo Open-Weights License |
+| Formato de pesos | EXL3 con layout `ergoq-2` (65 archivos de pesos, 437.035.776.355 bytes); requiere lector de referencia, no compatible con carga estándar de Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos según las etiquetas del repositorio, aunque la información proporcionada no detalla el número de parámetros, el número de expertos, la dimensión oculta ni la longitud de contexto. Tampoco se especifican los datos de entrenamiento, el volumen de tokens, la composición del dataset ni si hubo etapas de ajuste por refuerzo (RLHF o DPO).
+El modelo base es un transformer disperso de tipo mixture-of-experts con 64 capas y 256 expertos enrutados por capa, de los cuales se activan 8 por token. Esta cuantización no reentrena el modelo: parte de los pesos BF16 de Amazon-FMR/Ergo-bf16 y aplica una asignación de precisión por tensor. Las proyecciones up y down de cada experto enrutado reciben 2, 3 o 4 bits por peso de forma independiente; atención y proyecciones densas o compartidas usan 6 bits en las capas 0-6 y 5 bits en el resto; el embedding de entrada, la normalización final y la matriz de salida se mantienen en FP32 o BF16 sin cuantizar y sin atar.
 
-La innovación técnica de este paquete concreto es la estrategia de cuantización de precisión mixta: cada experto enrutado recibe un ancho de bit asignado individualmente, en pasos de medio bit entre 2 y 4 bits, mientras que las matrices de atención y del experto compartido se mantienen a 6 bits en todas las capas. El resultado es una media de 3,08 bits por peso, que el autor presenta como un hermano "más preciso" del paquete Ergo-EXL3-3.08bpw al mismo tamaño. El formato EXL3 corresponde al motor de inferencia ExLlamaV3.
+La calibración empleó 1.440 secuencias de 2.048 tokens y 360 secuencias de 8.192 tokens, un total de 5.898.240 posiciones. El pack resultante declara 3,1158 bits por peso contando las anchuras nominales de las proyecciones enrutadas, densas, de atención y de salida, o 3,1056 bpw si se cuenta el payload de salida almacenado; ambas cifras excluyen embedding, tensores sin cuantizar, escalas y cabeceras. La innovación técnica principal es el layout `ergoq-2`, que admite anchuras por experto y codifica sin pérdida el embedding de entrada y la cabeza de salida, a costa de necesitar un lector de referencia específico (tools/v2/README.md) y de no poder cargarse con un `from_pretrained` convencional.
 
 ## Capacidades
 
-- Generación de texto en inglés, según la etiqueta de idioma del repositorio.
-- Razonamiento y generación condicionada por prompt, propia de un modelo de pipeline text-generation.
-- Al ser una cuantización del modelo base, hereda las capacidades de este, si bien la información proporcionada no detalla cuáles son.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto en inglés con foco en conversación multi-turno y respuesta a preguntas.
+- Razonamiento en modo extendido: la evaluación separa posiciones de razonamiento (10.772 predicciones en el panel histórico) de las respuestas ordinarias del asistente.
+- Generación y edición de código: el pack incluye evaluaciones específicas sobre código fuente y peticiones de programación.
+- Tool calling y sesiones de herramientas: el modelo soporta sesiones sintéticas y coherentes con llamadas a funciones, con posiciones dentro del cuerpo de la llamada evaluadas de forma separada.
+- Matemáticas: el panel de 825 filas incluye una categoría específica de matemáticas (8.615 predicciones).
+- Escritura técnica y prosa literaria: categorías evaluadas de forma explícita en el panel histórico.
 - Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- No se documentan capacidades de visión, audio ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware con memoria limitada: la cuantización a 3,08 bits por peso reduce el espacio frente a bf16, lo que permite servir un modelo MoE grande en entornos donde los pesos originales no caben, usando ExLlamaV3 como motor de inferencia.
-- Inferencia de texto en inglés en producción: adecuado para tareas de generación y transformación de texto en inglés cuando se dispone de GPU con suficiente VRAM para los aproximadamente 435 GB del paquete completo.
-- Evaluación comparativa de cuantizaciones: sirve para medir la pérdida de calidad frente al modelo base bf16 y frente al paquete Ergo-EXL3-3.08bpw previo, al compartir tamaño pero distinta asignación de bits.
-- Investigación sobre precisión mixta: el esquema de anchos de bit por experto en pasos de medio bit es un caso de estudio para analizar el impacto de la asignación de bits en modelos MoE.
-- Experimentación con ExLlamaV3: útil para probar el rendimiento del formato EXL3 en pipelines de inferencia locales o en servidores dedicados.
-- Réplica de entornos de laboratorio: para investigadores que necesiten reproducir resultados con una huella de memoria concreta y controlada.
+- Asistencia conversacional en inglés: el modelo puede mantener diálogos multi-turno con contexto largo, apoyándose en la ventana de sesiones de hasta 8.192 tokens usada en la calibración y en la baja divergencia KL observada en conversación abierta (0,005580 en v2 frente a 0,006476 en el pack original).
+- Agentes con tool calling: las sesiones de herramientas coherentes muestran una reducción de KL del 21,27% en v2, lo que lo hace adecuado para pipelines de agentes que encadenan llamadas a funciones y razonamiento intermedio.
+- Generación de código en producción: con 98,04% de acuerdo en el top-1 frente a BF16 en peticiones de programación, puede integrarse en asistentes de código y revisión automatizada, aunque conviene validar la salida en CI/CD por el riesgo de divergencia en generación libre.
+- Razonamiento matemático asistido: la categoría de matemáticas del panel de 825 filas muestra una mejora de KL del 9,66% frente al pack original, útil para tutores y verificadores de problemas.
+- Redacción técnica y documentación: la mayor mejora relativa del pack v2 se da en escritura técnica (-45,96% de KL en el panel histórico), lo que lo hace idóneo para generar documentación y textos explicativos.
+- Investigación en cuantización: el repositorio incluye evaluation.json, SHA256SUMS y un lector de referencia, lo que permite reproducir mediciones de KL y acuerdo top-1 para estudiar técnicas de precisión mixta en modelos MoE de gran escala.
+- Despliegue en clústeres con memoria agregada: con 437 GB de pesos, encaja en nodos multi-GPU de gama alta (por ejemplo, 8×H100 de 80 GB) para servir el modelo con el lector de referencia o un runtime compatible con EXL3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los datos disponibles son métricas de fidelidad de cuantización (divergencia KL y acuerdo top-1 frente a BF16), no benchmarks de tarea como MMLU o HumanEval.
+
+Panel histórico de 154 filas (197.781 predicciones):
+
+| Texto | KL original | KL v2 | Cambio KL | Acuerdo original | Acuerdo v2 |
+|---|---:|---:|---:|---:|---:|
+| Chat | 0,011265 | 0,010847 | -3,71% | 97,62% | 97,76% |
+| Sesiones sintéticas de herramientas | 0,111077 | 0,086087 | -22,50% | 91,82% | 92,82% |
+| Código fuente | 0,013091 | 0,010802 | -17,49% | 98,64% | 98,81% |
+| Escritura técnica | 0,015510 | 0,008381 | -45,96% | 98,59% | 99,02% |
+| Prosa literaria | 0,006134 | 0,004544 | -25,92% | 99,39% | 99,56% |
+| Todas las filas históricas | 0,023693 | 0,019326 | -18,43% | 97,34% | 97,62% |
+
+Panel separado de 825 filas (excluido de calibración):
+
+| Texto | KL original | KL v2 | Cambio KL | Acuerdo original | Acuerdo v2 |
+|---|---:|---:|---:|---:|---:|
+| Conversación abierta | 0,006476 | 0,005580 | -13,85% | 97,58% | 97,83% |
+| Respuesta a preguntas | 0,034974 | 0,032123 | -8,15% | 94,44% | 94,88% |
+| Peticiones de código | 0,012868 | 0,012906 | +0,29% | 98,06% | 98,04% |
+| Matemáticas | 0,029740 | 0,026868 | -9,66% | 96,33% | 96,51% |
+| Sesiones coherentes de herramientas | 0,004896 | 0,003855 | -21,27% | 99,03% | 99,20% |
+
+Holdout de 88 sesiones con 8.192 tokens por sesión: reducción media de KL del 30,19% frente al pack original. En el panel de 825 filas, los desacuerdos en la predicción top-1 frente a BF16 bajaron de 6.177 a 5.417 sobre 348.847 posiciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el paquete completo ocupa aproximadamente 435 GB, por lo que se necesita un conjunto de GPUs cuya memoria agregada supere esa cifra, con margen para el contexto y el estado de inferencia.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del paquete, se requiere un despliegue multi-GPU de gama profesional o de centro de datos.
-- ¿Cabe en GPU de consumo? No, el tamaño del paquete completo excede con holgura la VRAM de cualquier GPU de consumo individual.
-- Opciones de despliegue: ExLlamaV3 es el motor asociado al formato EXL3; otros motores (vLLM, llama.cpp, Ollama, TGI) no están confirmados en la información proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el pack ocupa 437,04 GB en disco (407,02 GiB) repartidos en 65 archivos; la memoria necesaria para cargarlo es del orden de esa cifra más overhead de runtime, sin margen para una sola GPU comercial actual.
+- GPU recomendadas: nodos multi-GPU de gama alta, por ejemplo 8×H100 de 80 GB (640 GB agregados) o configuraciones equivalentes con A100 de 80 GB; no cabe en una RTX 4090 (24 GB) ni en GPUs de consumo.
+- Cabe en consumer GPU: no.
+- Opciones de despliegue: el layout `ergoq-2` exige el lector de referencia incluido en tools/v2/README.md; no es cargable con `from_pretrained` estándar de Transformers. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. Al ser un MoE de 1,1 T con 8 expertos activos por token, el coste por token depende fuertemente del ancho de banda de memoria y del número de GPUs; no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ergo EXL3 3.08bpw v2 (este) | no disponible | no disponible | EXL3, 3,08 bpw, ~435 GB | Amazon Ergo Open-Weights License | Repositorio comunitario incompleto |
-| HawkBearPig/Ergo-EXL3-3.08bpw | no disponible | no disponible | EXL3, 3,08 bpw | Amazon Ergo Open-Weights License | Repositorio comunitario |
-| Amazon-FMR/Ergo-bf16 | no disponible | no disponible | bf16 | Amazon Ergo Open-Weights License | Repositorio oficial de Amazon |
+| Ergo-EXL3-3.08bpw-v2 (este) | ~1,1 T (MoE, 8/256 expertos) | No disponible | Amazon Ergo Open-Weights License | EXL3 `ergoq-2`, 437 GB | Cuantización mixta 2-4 bits en expertos; requiere lector propio |
+| Ergo-EXL3-3.08bpw (pack original) | ~1,1 T (MoE, 8/256 expertos) | No disponible | Amazon Ergo Open-Weights License | EXL3, 435 GB aprox. | Baseline de v2; KL media 18,43% superior en el panel histórico |
+| Amazon-FMR/Ergo-bf16 (modelo base) | ~1,1 T (MoE, 8/256 expertos) | No disponible | Amazon Ergo Open-Weights License | BF16 (safetensors) | Referencia de fidelidad; mayor peso en disco y memoria |
 
-La información proporcionada no incluye datos de rendimiento que permitan comparar la calidad entre estas variantes.
+No se dispone de datos de benchmarks de tarea para comparar con otros modelos de la misma categoría (por ejemplo, otros MoE de escala billón de parámetros) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio incompleto: la model card indica que los ficheros de capa se suben de forma incremental y recomienda esperar a `SHA256SUMS` antes de usar los pesos.
-- Paquete no oficial: Amazon no produjo ni respalda esta cuantización; los pesos derivan del modelo base y están sujetos a su licencia.
-- Licencia restrictiva: la Amazon Ergo Open-Weights License incluye una política de uso aceptable que condiciona el uso comercial; es necesario revisar `LICENSE.md` antes de desplegar.
-- Idioma: solo inglés según la model card, lo que limita su uso en aplicaciones en castellano u otros idiomas.
-- Pérdida de precisión por cuantización: el esquema de 3,08 bits por peso puede degradar la calidad frente al modelo base en bf16; no se han publicado evaluaciones que cuantifiquen esa pérdida.
-- Riesgo de alucinación: no disponible en la información proporcionada, aunque es un riesgo inherente a los modelos generativos de texto.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Sin datos de benchmarks ni de requisitos de hardware detallados, lo que dificulta planificar un despliegue en producción.
+- El layout `ergoq-2` no se puede cargar con un `from_pretrained` estándar de Transformers; es obligatorio usar el lector de referencia y verificar SHA256SUMS antes de cargar.
+- Las mediciones de KL y acuerdo top-1 usan teacher forcing y no garantizan un comportamiento correcto en generación libre ni en la ejecución real de herramientas; la propia model card lo advierte.
+- En el cuerpo de las llamadas a herramientas (905 posiciones) el KL solo baja un 5,55% con un intervalo del -18,34% al +2,72%, y los desacuerdos top-1 aumentan de 51 a 61 frente a BF16: el soporte de tool calling es el punto más frágil del pack.
+- En peticiones de código del panel de 825 filas el KL empeora ligeramente (+0,29%) y el acuerdo top-1 baja de 98,06% a 98,04%; conviene validar el código generado.
+- El modelo solo declara inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Riesgo de alucinación inherente a un modelo generativo de esta escala; no se documentan mitigaciones específicas en la información disponible.
+- La licencia Amazon Ergo Open-Weights License es de tipo "other": es imprescindible revisar LICENSE.md antes de cualquier uso comercial, ya que puede imponer restricciones de redistribución o de uso.
+- El tamaño del repositorio (1.479,7 GB en total, 437 GB de pesos) y la necesidad de hardware multi-GPU limitan su uso a entornos de investigación o despliegues con presupuesto elevado.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.08bpw-v2
-- Paquete previo del mismo autor: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.08bpw
-- Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Licencia del modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16/blob/main/LICENSE.md
+- Modelo en Hugging Face: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.08bpw-v2
+- Modelo base (Amazon Ergo BF16): https://huggingface.co/Amazon-FMR/Ergo-bf16
+- Revisión del modelo base citada: https://huggingface.co/Amazon-FMR/Ergo-bf16/tree/173c7520f36aca27fd694aeb5835c42b1a182827
+- Pack original de 3,08 bpw: https://huggingface.co/HawkBearPig/Ergo-EXL3-3.08bpw
+- Lector de referencia del layout v2: tools/v2/README.md (dentro del repositorio)
+- Sumas de verificación: SHA256SUMS (dentro del repositorio)
+- Datos de evaluación: evaluation.json (dentro del repositorio)
+- Licencia: LICENSE.md (dentro del repositorio)

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-FahadPrimeX-HexaQwen4-28B-A3B-GGUF es una cuantizacion estatica en formato GGUF del modelo FahadPrimeX-HexaQwen4-28B-A3B, publicada por el usuario mradermacher. El repositorio contiene unicamente los pesos cuantizados derivados del modelo original; no incluye informacion adicional sobre el entrenamiento, la arquitectura interna ni el proceso de desarrollo del modelo base. El nombre sugiere una arquitectura de mezcla de expertos (MoE) con 28B parametros totales y 3B activos, aunque los datos verificables del repositorio no confirman esa interpretacion.
+FahadPrimeX-HexaQwen4-28B-A3B-GGUF es la distribucion en formato GGUF del modelo FahadPrimeX-HexaQwen4-28B-A3B, un modelo de lenguaje de arquitectura MoE (mezcla de expertos) construido sobre la base de Qwen4 y sometido a un proceso de poda (pruning) con reajuste por ridge y destilacion KL. El autor original es FahadPrimeX y la cuantizacion corre a cargo de mradermacher, un conocido publicador de cuantizaciones GGUF. El modelo declara 28B de parametros nominales en su nombre y aproximadamente 3B activos por token (sufijo A3B), aunque los metadatos del Hub reportan 48.467.047.552 parametros totales en los pesos completos, lo que sugiere que el nombre comercial no refleja el conteo real de parametros.
 
-El dato objetivo disponible es el recuento de parametros en safetensors: 446.571.248 parametros, muy alejado de los 28B que sugiere el nombre del modelo. Esta discrepancia impide validar las caracteristicas tecnicas del modelo a partir de la informacion proporcionada. El repositorio tiene un tamano de 1,5 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo esta orientado a tareas de codigo y conversacion, con soporte declarado para cinco idiomas (ingles, arabe, frances, espanol y chino) y licencia Apache 2.0, lo que lo hace atractivo para uso comercial. La relevancia actual radica en que combina una arquitectura MoE eficiente en inferencia con cuantizaciones GGUF listas para desplegar en hardware de consumo, algo poco habitual en modelos con capacidades declaradas de codigo y multilingues.
 
-La relevancia de esta ficha es limitada: se trata de una publicacion reciente (diciembre de 2026) sin documentacion, sin licencia declarada y sin resultados de evaluacion. Se recomienda tratar cualquier dato no verificado como no disponible y consultar el modelo base antes de considerar su uso.
+El repositorio incluye tanto pesos cuantizados de solo texto como suplementos multimodales (mmproj), lo que indica capacidades de vision en el modelo base. El tamano total del repositorio es de 359 GB, reflejando la presencia de multiples variantes de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 446.571.248 (segun safetensors); el nombre indica 28B, no verificado |
-| Parametros activos | no disponible (el nombre indica A3B, sin confirmar) |
+| Arquitectura | MoE (mezcla de expertos) basada en Qwen4, con pruning y ridge-refit |
+| Parametros totales | 48.467.047.552 (metadatos del Hub); nombre comercial indica 28B |
+| Parametros activos | aproximadamente 3B (sufijo A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en, ar, fr, es, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. El nombre "HexaQwen4-28B-A3B" sugiere una variante derivada de la familia Qwen con posible estructura de mezcla de expertos y 3B parametros activos, pero esta interpretacion no esta respaldada por la model card ni por los metadatos del repositorio. El recuento de parametros en safetensors (446 millones) contradice abiertamente la cifra de 28B indicada en el nombre, lo que impide confirmar la arquitectura real.
+El modelo emplea una arquitectura transformer con mezcla de expertos (MoE), derivada de Qwen4. El proceso de construccion incluye poda de expertos (pruning) seguida de un reajuste por ridge (ridge-refit) para recuperar capacidad tras la eliminacion de parametros, y destilacion KL desde el modelo original. Los tags del repositorio mencionan tambien aprendizaje por refuerzo (reinforcement-learning) como parte del pipeline, aunque no se detalla la fase concreta ni el algoritmo empleado.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card solo documenta el proceso de cuantizacion estatica (convert_type: hf, quantize_version: 2) y la lista de variantes GGUF generadas a partir del modelo base FahadPrimeX/FahadPrimeX-HexaQwen4-28B-A3B.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del proceso de RLHF o DPO. La presencia de suplementos mmproj confirma que el modelo base incorpora un codificador visual, pero no se especifica su arquitectura ni el volumen de datos multimodales utilizados. La innovacion principal declarada es la combinacion de pruning con ridge-refit y destilacion KL para reducir el coste de inferencia manteniendo capacidades de codigo y multilingues.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion del autor.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-La unica capacidad verificable es la de ejecucion en formato GGUF mediante herramientas compatibles con llama.cpp y derivados.
+- Generacion de texto conversacional multi-turno.
+- Generacion y asistencia en codigo (tag explicito "coding").
+- Razonamiento y aprendizaje por refuerzo declarado en el pipeline.
+- Capacidades multimodales (vision) a traves de los suplementos mmproj incluidos en el repositorio.
+- Soporte multilingue: ingles, arabe, frances, espanol y chino.
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- No se ha confirmado soporte explicito de tool calling o function calling en la informacion disponible.
+- No se ha confirmado modo de razonamiento extendido ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en CPU o GPU de gama baja: las cuantizaciones Q2_K y Q3_K_S permiten ejecutar el modelo en equipos con recursos limitados, siempre que se valide previamente su calidad.
-- Pruebas de concepto con llama.cpp: el formato GGUF es directamente compatible con llama.cpp, Ollama y otros runners, lo que facilita experimentar con el modelo en entornos de desarrollo.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece hasta doce variantes (desde Q2_K hasta x-f16), lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
-- Despliegue en entornos con restricciones de memoria: las variantes de 4 y 5 bits (Q4_K_M, Q5_K_M) ofrecen un equilibrio habitual entre tamano y fidelidad para prototipos.
-- Investigacion sobre modelos derivados: util para estudiar el ecosistema de fine-tunes y cuantizaciones de la familia Qwen, comparando comportamiento entre variantes.
-- Integracion en pipelines de generacion de texto offline: al no requerir conexion a servicios en la nube, puede emplearse en entornos aislados, previa validacion de la licencia.
-
-En todos los casos, la ausencia de documentacion y de evaluacion publica obliga a realizar una validacion propia antes de cualquier uso en produccion.
+- Asistente de codigo en IDE: el modelo puede autocompletar y explicar fragmentos de codigo en varios lenguajes, aprovechando su entrenamiento orientado a coding y su bajo numero de parametros activos para mantener latencia reducida en estaciones de trabajo.
+- Atencion al cliente multilingue: con soporte para cinco idiomas, puede gestionar conversaciones en espanol, ingles, frances, arabe y chino desde un unico despliegue, simplificando la infraestructura de soporte.
+- Generacion de documentacion tecnica: puede redactar y traducir documentacion entre los idiomas soportados, util en equipos distribuidos.
+- Procesamiento de imagenes con texto (vision): gracias a los suplementos mmproj, puede describir capturas, diagramas o interfaces y responder preguntas sobre ellos en pipelines de accesibilidad o soporte.
+- Prototipado rapido en hardware de consumo: las cuantizaciones Q4_K_M (31,8 GB) y Q3_K_M (25,8 GB) permiten ejecutar el modelo en GPUs de gama alta para consumo o en configuraciones multi-GPU modestas.
+- Analisis de codigo en CI/CD: puede integrarse en pipelines para revisar diffs, sugerir correcciones o generar tests, aunque la ausencia confirmada de tool calling limita la automatizacion completa.
+- Traduccion asistida: util para traduccion entre los cinco idiomas declarados en entornos con requisitos de soberania de datos, al poder ejecutarse en local.
 
 ## Benchmarks y rendimiento
 
@@ -56,28 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. El tamano del repo (1,5 GB) sugiere que las cuantizaciones de menor bit podrian caber en GPUs consumer con 4-6 GB de VRAM, pero no hay confirmacion oficial.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probable para las variantes de 2 a 4 bits, sin confirmar.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K 22,8 GB; Q3_K_S 24,5 GB; Q3_K_M 25,8 GB; Q3_K_L 26,9 GB; IQ4_XS 27,5 GB; Q4_K_S 30,8 GB; Q4_K_M 31,8 GB; Q5_K_S 35,3 GB; Q5_K_M 35,9 GB; Q6_K 45,3 GB; Q8_0 52,0 GB. Los suplementos mmproj anaden 0,7 GB (Q8_0) o 1,0 GB (f16).
+- GPU recomendadas: para Q8_0 o Q6_K se requiere una A100 80 GB o H100; para Q4_K_M cabe en una RTX 4090 (24 GB) solo si se acepta offloading parcial a RAM, o en configuraciones multi-GPU como 2x RTX 4090.
+- Cabe en GPU de consumo: Q2_K y Q3_K_S caben en GPUs de 24 GB con margen limitado; Q4_K_M requiere 32 GB o reparto entre GPU y CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI si el soporte de la arquitectura MoE podada esta disponible.
+- Latencia y throughput: no disponibles. El bajo numero de parametros activos (aproximadamente 3B) sugiere throughput alto en comparacion con modelos densos del mismo tamano total, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables dentro de la misma categoria para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| FahadPrimeX-HexaQwen4-28B-A3B | 48,5B totales / ~3B activos | no disponible | Apache 2.0 | GGUF, safetensors | MoE podada con ridge-refit y destilacion KL |
+| Qwen2.5-Coder-32B | 32B densos | 128K (tipico en la familia Qwen2.5) | Apache 2.0 | safetensors, GGUF | Referencia en codigo, denso, mas costoso por token |
+| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | safetensors, GGUF | MoE clasica, mas parametros activos |
+| DeepSeek-Coder-V2-Lite | 15,7B totales / 2,4B activos | 128K | DeepSeek License | safetensors, GGUF | MoE de codigo con menos parametros totales |
+
+La comparativa con Qwen2.5-Coder-32B y Mixtral 8x7B es orientativa: no se dispone de benchmarks del modelo evaluado que permitan una comparacion cuantitativa real.
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica entre el nombre del modelo (28B) y el recuento real de parametros en safetensors (446M): debe verificarse antes de cualquier uso.
-- Ausencia total de model card descriptiva: no hay informacion sobre entrenamiento, datos, alineacion ni evaluacion.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribucion.
-- Idiomas soportados no documentados: riesgo de comportamiento deficiente fuera del idioma de entrenamiento, que se desconoce.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluacion publica.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad respecto al modelo original.
-- No se debe asumir que las etiquetas del nombre (HexaQwen4, 28B, A3B) describan fielmente la arquitectura real.
+- No se han publicado evaluaciones de sesgo, toxicidad ni alineacion en la informacion disponible.
+- Riesgo de alucinacion no cuantificado; como modelo conversacional y de codigo, puede generar APIs o funciones inexistentes.
+- La longitud de contexto no esta documentada, lo que impide planificar casos de uso con ventanas largas.
+- El conteo real de parametros (48,5B) difiere del nombre comercial (28B), lo que puede llevar a estimaciones erroneas de VRAM.
+- El proceso de pruning puede degradar capacidades respecto al modelo base original; no hay datos que cuantifiquen esa perdida.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4 del que deriva, por si impone restricciones adicionales.
+- El soporte de tool calling y agentes no esta confirmado, lo que limita su uso en pipelines automatizados complejos.
+- La cuantizacion Q3_K_M se marca explicitamente como "lower quality" en la model card; para produccion se recomienda Q4_K_M o superior.
+- El repositorio ocupa 359 GB; la descarga selectiva de una sola variante es imprescindible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/FahadPrimeX-HexaQwen4-28B-A3B-GGUF
 - Modelo base: https://huggingface.co/FahadPrimeX/FahadPrimeX-HexaQwen4-28B-A3B
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/FahadPrimeX-HexaQwen4-28B-A3B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#FahadPrimeX-HexaQwen4-28B-A3B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,83 +2,87 @@
 
 ## Resumen
 
-El modelo `asparius/qwen-coder-7B-lorasdf__123` es un fine-tuning del modelo base `Qwen/Qwen2.5-Coder-7B`, desarrollado por el usuario de Hugging Face `asparius`. Se trata de un ajuste mediante aprendizaje supervisado (SFT) utilizando la librería TRL de Hugging Face. El nombre del repositorio sugiere que se empleó una adaptación de bajo rango (LoRA), aunque no se confirma explícitamente en la documentación pública. El tamaño del repositorio (0,2 GB) es consistente con un adaptador LoRA en lugar de los pesos completos del modelo base, que ocupan varios gigabytes.
+`asparius/qwen-coder-7B-lorasdf__123` es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-7B de Alibaba, publicado por el usuario asparius en Hugging Face. Se trata de un modelo derivado entrenado mediante SFT (supervised fine-tuning) con la librería TRL, y no de un modelo preentrenado desde cero. El repositorio tiene 1,5 GB de pesos en formato safetensors y está etiquetado como `generated_from_trainer`, lo que indica que procede directamente de un pipeline de entrenamiento automatizado.
 
-Este modelo se publica sin información detallada sobre el dataset de entrenamiento, los hiperparámetros o los objetivos específicos del fine-tuning. No se han proporcionado métricas de rendimiento ni ejemplos de uso más allá del fragmento de código de la model card. Su relevancia actual es limitada: representa un experimento de fine-tuning sobre un modelo de código de última generación, pero carece de documentación suficiente para evaluar su utilidad práctica. El modelo base Qwen2.5-Coder-7B, por su parte, es conocido por sus capacidades en generación de código y razonamiento, con una ventana de contexto de 32 768 tokens y soporte para 92 lenguajes de programación.
+La relevancia de este modelo es limitada y muy específica: se publica como artefacto de un experimento de ajuste supervisado, sin model card sustantiva, sin datos de evaluación ni documentación sobre el dataset utilizado. El nombre del repositorio (`lorasdf__123`) sugiere un identificador de ejecución o prueba más que un modelo destinado a producción. Su interés principal es como ejemplo de fine-tuning sobre Qwen2.5-Coder-7B y como base para quien quiera reproducir o inspeccionar el proceso.
+
+Al heredar la arquitectura del modelo base, se trata de un transformer decoder-only de 7.000 millones de parámetros aproximadamente, con soporte de contexto largo y capacidades de generación de código. Sin embargo, el autor no documenta ninguna de estas características en la model card, por lo que los datos que se presentan a continuación proceden del modelo base y deben tratarse como herencia no verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen2.5-Coder-7B) |
-| Parametros totales | no disponible (el modelo base tiene 7,6 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base soporta 32 768 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base soporta 92 lenguajes de programacion y multiples idiomas naturales) |
-| Licencia | no disponible (el modelo base usa Apache 2.0, pero este repositorio no especifica) |
-| Formato de pesos | safetensors (segun los tags de Hugging Face) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B) |
+| Parametros totales | ~7.000 millones (modelo base; no verificado en el fine-tune) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el base Qwen2.5-Coder-7B soporta hasta 131.072 tokens) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; el base admite GGUF/AWQ/GPTQ mediante conversión) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card indica `licence: license`, sin especificar) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Transformer de Qwen2.5-Coder-7B, un modelo de lenguaje de 7,6 mil millones de parametros entrenado con un contexto de 32 768 tokens. El fine-tuning se realizo mediante SFT (supervised fine-tuning) utilizando la libreria TRL (Transformers Reinforcement Learning) en su version 1.10.0, con Transformers 5.3.0.dev0 y PyTorch 2.9.1. El nombre del repositorio y el tamano del archivo (0,2 GB) indican que probablemente se aplico una tecnica de adaptacion de bajo rango (LoRA), aunque no se confirma en la documentacion. No se proporcionan detalles sobre el dataset utilizado, el numero de pasos de entrenamiento, la tasa de aprendizaje ni otros hiperparametros. El unico enlace a un experimento de Weights & Biases sugiere que se realizo un seguimiento del entrenamiento, pero el contenido no es accesible desde la informacion disponible.
+El modelo es un fine-tune del Qwen2.5-Coder-7B, un transformer decoder-only con atención causal, RoPE y normalización RMSNorm, típico de la familia Qwen2.5. El entrenamiento se realizó con SFT (supervised fine-tuning) usando TRL 1.6.0, Transformers 5.3.0.dev0, PyTorch 2.9.1, Datasets 4.8.4 y Tokenizers 0.22.2. La model card enlaza una ejecución de Weights & Biases bajo el proyecto `ais-em-midtrain`, lo que sugiere un experimento de mid-training o ajuste intermedio, aunque no se detalla la composición del dataset, el número de tokens ni la existencia de fases de RLHF o DPO.
+
+No se documenta ninguna innovación técnica adicional: no hay mención de decodificación especulativa, atención lineal, mezcla de expertos ni técnicas de alineación posteriores al SFT. El nombre del repositorio incluye `lorasdf`, lo que podría indicar el uso de LoRA (Low-Rank Adaptation) durante el entrenamiento, pero no se confirma en la model card ni se indica si los adaptadores se han fusionado con los pesos base. El tamaño del repositorio (1,5 GB) es compatible con pesos en precisión reducida o con adaptadores fusionados, pero no permite determinarlo con certeza.
 
 ## Capacidades
 
-- Generacion de texto y codigo: al ser un fine-tuning de Qwen2.5-Coder-7B, hereda las capacidades del modelo base, que incluyen generacion de codigo en 92 lenguajes, completado de codigo, explicacion de codigo y generacion de documentacion.
-- Razonamiento y matematicas: el modelo base tiene buen rendimiento en tareas de razonamiento logico y matematicas, aunque no se han medido estas capacidades en este fine-tuning especifico.
-- Soporte de tool calling: el modelo base Qwen2.5-Coder-7B soporta function calling, por lo que este fine-tuning podria heredar esa capacidad, pero no esta confirmado.
-- Capacidades multilingues: el modelo base soporta multiples idiomas naturales ademas de lenguajes de programacion, pero no se ha verificado el comportamiento de este fine-tuning en dichos idiomas.
-- No se ha documentado ninguna capacidad especial adicional (vision, audio, thinking mode) en la informacion disponible.
+- Generación de texto y código: al derivar de Qwen2.5-Coder-7B, se espera que mantenga la capacidad de completar código, generar funciones y responder preguntas técnicas, aunque el fine-tune puede haber alterado o degradado estas capacidades.
+- Razonamiento y matemáticas: no documentado en la model card; se desconoce si el SFT preserva o mejora estas habilidades del base.
+- Tool calling / function calling: no documentado; el base Qwen2.5-Coder lo soporta, pero no hay confirmación en este fine-tune.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; el base soporta decenas de idiomas, pero el fine-tune podría haber reducido ese soporte.
+- Capacidades especiales (modo thinking, visión, audio): no disponible; el base es solo texto.
 
 ## Casos de uso
 
-Dado que no se ha publicado informacion sobre el proposito especifico del fine-tuning, los casos de uso son especulativos y se basan en las capacidades heredadas del modelo base. Se recomienda validar el comportamiento antes de usarlo en produccion.
-
-- Generacion de codigo en entornos de desarrollo: el modelo puede asistir a programadores generando fragmentos de codigo, completando funciones o sugiriendo implementaciones, gracias a su base Qwen2.5-Coder-7B. Sin embargo, al ser un fine-tuning no documentado, su calidad puede variar.
-- Explicacion y documentacion de codigo: puede utilizarse para generar comentarios o explicaciones de codigo existente, aunque no hay garantias de precision.
-- Prototipado rapido: en un entorno de investigacion, podria servir para experimentar con tecnicas de fine-tuning sobre modelos de codigo, aunque su utilidad practica es limitada sin metricas.
-- Integracion en pipelines de CI/CD para revision de codigo: si el fine-tuning hubiera sido entrenado para detectar errores o mejorar estilos, podria usarse en automatizaciones, pero no hay evidencia de ello.
-- Asistente de programacion en entornos educativos: podria emplearse como herramienta de aprendizaje para estudiantes, aunque su fiabilidad no esta demostrada.
-- Investigacion sobre adaptacion de bajo rango: el repositorio puede servir como ejemplo de como aplicar LoRA a Qwen2.5-Coder-7B, aunque no se proporcionan los detalles del adaptador.
+- Evaluación de fine-tunes sobre Qwen2.5-Coder-7B: el modelo sirve como referencia para comparar el efecto del SFT frente al base en tareas de código, midiendo degradación o mejora con un conjunto de pruebas propio.
+- Reproducción de experimentos de SFT con TRL: dado que la model card documenta versiones exactas de TRL, Transformers y PyTorch, puede usarse como punto de partida para replicar el pipeline de entrenamiento.
+- Generación de código en entornos controlados: si el fine-tune preserva las capacidades del base, podría emplearse para autocompletar código en IDE o generar tests unitarios, siempre con revisión humana y sin asumir calidad de producción.
+- Prototipado de asistentes de programación: integrable mediante `transformers.pipeline` con `device="cuda"` para experimentos locales de generación de código en conversaciones de un solo turno.
+- Investigación sobre datasets de instrucciones: el enlace a Weights & Biases permite inspeccionar la curva de entrenamiento y analizar cómo afecta el dataset de SFT al comportamiento del modelo.
+- Base para nuevos fine-tunes: al estar publicado en safetensors y ser compatible con Transformers, puede servir como punto de partida para ajustes posteriores con LoRA o QLoRA en tareas específicas de código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona metricas de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion. Dado que se trata de un fine-tuning no documentado, no es posible comparar su rendimiento con el modelo base ni con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Al no conocer si el repositorio contiene los pesos completos o solo un adaptador LoRA, los requisitos se estiman para el modelo base Qwen2.5-Coder-7B, que es la referencia.
-
-- VRAM estimada para inferencia: el modelo base en precision FP16 requiere aproximadamente 15 GB de VRAM. Con cuantizacion de 4 bits (por ejemplo, GPTQ o AWQ) puede reducirse a unos 5-6 GB.
-- GPU recomendadas: para el modelo base completo, se recomienda una GPU con al menos 16 GB de VRAM, como NVIDIA RTX 4090, A100 40 GB o H100. Si se usa cuantizacion, una RTX 3060 de 12 GB podria ser suficiente.
-- Si el repositorio contiene solo un adaptador LoRA, la VRAM adicional seria minima (menos de 1 GB), pero se necesitaria cargar el modelo base de todas formas.
-- Opciones de despliegue: el modelo base es compatible con vLLM, llama.cpp, Ollama y TGI. Para el adaptador LoRA, se puede cargar con la API de Transformers o con PEFT.
-- Latencia y throughput: no se dispone de datos especificos para este fine-tuning. El modelo base Qwen2.5-Coder-7B en una A100 puede generar alrededor de 30-50 tokens por segundo con vLLM, pero esto depende de la configuracion.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia del base de 7B, en fp16 se requieren aproximadamente 14-16 GB de VRAM; en cuantización 8-bit, unos 8-9 GB; en 4-bit, unos 5-6 GB.
+- GPU recomendadas: no documentadas por el autor. Para el base de 7B en fp16 se recomienda A100 40GB, H100 o RTX 4090 (24 GB); para cuantización 4-bit, RTX 3090/4090 o incluso GPUs de 8 GB con offloading.
+- ¿Cabe en consumer GPU? Probablemente sí en cuantización 4-bit u 8-bit, pero no hay confirmación ni pesos GGUF publicados en el repositorio.
+- Opciones de despliegue: `transformers` con `pipeline` (único método documentado en la model card). vLLM, llama.cpp, Ollama o TGI no están documentados para este fine-tune; requerirían conversión previa de los pesos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa directa con otros fine-tunings de Qwen2.5-Coder-7B. Como referencia, se compara con el modelo base y con otros modelos de codigo de tamano similar, pero sin datos de rendimiento de este adaptador.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| asparius/qwen-coder-7B-lorasdf__123 | ~7B (heredado) | no disponible | no disponible | Hugging Face, 0 descargas | Fine-tune SFT sin documentación |
+| Qwen/Qwen2.5-Coder-7B | ~7B | 131.072 tokens | Apache 2.0 (según el base) | Hugging Face, ampliamente usado | Modelo base, con benchmarks publicados |
+| Qwen/Qwen2.5-Coder-1.5B | ~1,5B | 131.072 tokens | Apache 2.0 | Hugging Face | Alternativa más ligera de la misma familia |
+| deepseek-ai/DeepSeek-Coder-V2-Lite | ~16B (MoE, 2,4B activos) | 128.000 tokens | DeepSeek License | Hugging Face | Alternativa MoE para código |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| asparius/qwen-coder-7B-lorasdf__123 | no disponible (base: 7,6B) | no disponible (base: 32k) | no disponible | Hugging Face |
-| Qwen/Qwen2.5-Coder-7B | 7,6B | 32k | Apache 2.0 | Hugging Face |
-| CodeLlama-7B | 7B | 16k | Llama 2 license | Hugging Face |
-| DeepSeek-Coder-6.7B | 6,7B | 16k | MIT | Hugging Face |
+La comparación con el modelo base es la más relevante: este fine-tune no aporta documentación que justifique su uso frente a Qwen2.5-Coder-7B, que cuenta con benchmarks, licencia clara y soporte de la comunidad.
 
 ## Limitaciones y advertencias
 
-- No hay informacion sobre el dataset de entrenamiento, por lo que se desconocen posibles sesgos o comportamientos indeseados introducidos durante el fine-tuning.
-- El riesgo de alucinacion es inherente al modelo base y puede verse amplificado si el dataset de fine-tuning era de baja calidad o no representativo.
-- La licencia no esta especificada en el repositorio, lo que genera incertidumbre sobre su uso comercial. El modelo base usa Apache 2.0, pero el adaptador podria tener restricciones adicionales.
-- No se han publicado evaluaciones de seguridad ni pruebas de robustez. No se recomienda su uso en entornos de produccion sin una validacion exhaustiva.
-- El nombre del repositorio sugiere un experimento (lorasdf), probablemente no destinado a un despliegue serio.
-- La falta de documentacion sobre el proceso de entrenamiento impide reproducir o entender las decisiones de diseno.
+- Ausencia total de documentación: no hay información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni los objetivos del ajuste.
+- Licencia no especificada: la model card indica `licence: license` sin detallar términos, lo que impide evaluar el uso comercial. El modelo base es Apache 2.0, pero el fine-tune no confirma que herede esa licencia.
+- Riesgo de degradación: el SFT puede haber reducido capacidades del base (código, multilingüismo, tool calling) sin que existan evaluaciones que lo confirmen.
+- Riesgo de alucinación: no evaluado; sin benchmarks no puede descartarse un aumento de respuestas inventadas.
+- Idiomas no documentados: se desconoce si el fine-tune mantiene el soporte multilingüe del base.
+- Sin datos de seguridad ni alineación: no se mencionan filtros, RLHF ni evaluaciones de sesgo.
+- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validación externa.
+- Nombre del repositorio (`lorasdf__123`) sugiere un artefacto de prueba, no un modelo mantenido.
+- No hay pesos cuantizados publicados, lo que limita el despliegue en hardware modesto sin conversión manual.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/asparius/qwen-coder-7B-lorasdf__123
+- Modelo en Hugging Face: https://huggingface.co/asparius/qwen-coder-7B-lorasdf__123
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
-- Libreria TRL: https://github.com/huggingface/trl
-- Enlace a Weights & Biases (sin contenido accesible): https://wandb.ai/ocagatankuisai-ko-university/ais-em-midtrain/runs/x4mghkma
+- Ejecución de entrenamiento en Weights & Biases: https://wandb.ai/ocagatankuisai-ko-university/ais-em-midtrain/runs/md1w9cdj
+- Repositorio TRL: https://github.com/huggingface/trl

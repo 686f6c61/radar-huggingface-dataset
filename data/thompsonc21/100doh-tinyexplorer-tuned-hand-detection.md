@@ -2,69 +2,82 @@
 
 ## Resumen
 
-El modelo `ThompsonC21/100DOH-TinyExplorer-Tuned-hand-detection` es un ajuste fino orientado a la detección de manos, presumiblemente entrenado sobre el dataset 100DOH de la Universidad de Michigan. Este dataset se centra en inferir el estado de las manos (posición, orientación, contacto, izquierda/derecha) a partir de imágenes y vídeos, con el objetivo de facilitar sistemas que aprendan de grandes volúmenes de datos visuales. El nombre sugiere que parte de una arquitectura base denominada "Tiny Explorer", aunque no se ha podido confirmar su naturaleza exacta.
+ThompsonC21/100DOH-TinyExplorer-Tuned-hand-detection es un modelo de detección de objetos especializado en la detección de manos, publicado en Hugging Face por el usuario ThompsonC21. El modelo parte de la arquitectura TinyExplorer y ha sido afinado (fine-tuning) sobre el conjunto de datos 100DOH (100 Days of Hands), un corpus de referencia para la detección de manos en imágenes y vídeo en contextos de interacción objeto-mano. Su pipeline declarado es `object-detection`, con salida orientada a cajas delimitadoras de manos.
 
-El modelo está alojado en Hugging Face con acceso restringido (gated), lo que implica que los usuarios deben aceptar condiciones adicionales antes de poder descargarlo. No se dispone de información pública sobre su arquitectura, tamaño, licencia o rendimiento, y el repositorio no incluye documentación técnica ni resultados de evaluación. A pesar de su escasa difusión (cero descargas y una única valoración), su especialización en detección de manos podría resultar relevante para aplicaciones de interacción persona-ordenador, realidad aumentada o análisis de vídeo, aunque su utilidad práctica queda limitada por la falta de datos verificables.
+El modelo es relevante para tareas de visión por computador que requieren localizar manos humanas en imágenes, como el análisis de gestos, la comprensión de interacción mano-objeto o el preprocesado para modelos de pose. Su tamaño de repositorio es de 0,4 GB, lo que sugiere un modelo compacto, apto para despliegue en entornos con recursos limitados, aunque no se dispone de datos sobre el número de parámetros, la longitud de contexto (no aplicable en detección) ni la composición exacta del entrenamiento.
+
+La información pública disponible es escasa: el repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face, no se declara licencia ni idiomas soportados, y el modelo acumula 0 descargas y 6 likes en el momento de la consulta. Esta ficha se limita a los datos verificables y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | TinyExplorer (detector de objetos; familia y detalles internos no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no textual) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplicable a deteccion de objetos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo visual, sin procesamiento de lenguaje) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (tamano de repo 0,4 GB; formato concreto no publicado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. Dado que el nombre incluye "hand-detection" y referencia el dataset 100DOH, es razonable suponer que se trata de un modelo de detección de objetos o de estimación de puntos clave, posiblemente basado en una red neuronal convolucional (CNN) o en un detector moderno tipo YOLO, pero no hay confirmación oficial. Tampoco se conocen los datos de entrenamiento más allá de la posible utilización del dataset 100DOH, que contiene anotaciones de manos en vídeos de Internet, incluyendo información sobre si la mano está en contacto con un objeto, su lateralidad (izquierda/derecha) y su posición. No se dispone de detalles sobre el proceso de ajuste fino, el número de épocas, la función de pérdida o si se emplearon técnicas de aumento de datos.
+El modelo se presenta como un afinamiento de TinyExplorer para detección de manos. TinyExplorer es una arquitectura de detección de objetos de tipo transformer, pero la model card accesible no detalla la configuración exacta (número de capas, dimensión oculta, mecanismo de atención, resolución de entrada) ni el número de parámetros. El pipeline declarado es `object-detection`, lo que implica una cabeza de predicción de cajas y clases sobre las características extraídas por el backbone.
+
+El entrenamiento se ha realizado sobre 100DOH (100 Days of Hands), un dataset orientado a la detección de manos y a la interacción mano-objeto en vídeo e imágenes. No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, el uso de RLHF/DPO (no aplicable en un detector) ni innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documentan aumentos de datos, estrategia de fine-tuning (congelación de capas, learning rate, épocas) ni métricas de validación.
 
 ## Capacidades
 
-- Detección de manos en imágenes o vídeos, presumiblemente basada en el dataset 100DOH.
-- Posible estimación del estado de la mano: contacto con objetos, orientación y lateralidad (izquierda/derecha), según las anotaciones del dataset.
-- No se ha confirmado ninguna capacidad adicional como generación de texto, razonamiento o tool calling, al tratarse de un modelo visual especializado.
-- No se dispone de información sobre capacidades multilingües ni sobre soporte de agentes.
+- Detección de manos en imágenes: el pipeline `object-detection` produce cajas delimitadoras sobre las manos presentes en la entrada.
+- Especialización en escenas de interacción mano-objeto, derivada del entrenamiento sobre 100DOH.
+- Integración en pipelines de visión por computador como etapa de preprocesado (por ejemplo, recorte de regiones de mano antes de un modelo de pose o de reconocimiento de gestos).
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: no aplicable (modelo de visión) y no documentadas.
+- No se documentan capacidades especiales como modo thinking, visión adicional, audio o segmentación.
 
 ## Casos de uso
 
-- Interacción persona-ordenador: el modelo podría integrarse en sistemas de control por gestos, permitiendo a los usuarios manipular interfaces mediante movimientos de mano, aunque se requiere validación previa de su precisión.
-- Realidad aumentada y virtual: detección de manos para superponer objetos virtuales sobre las manos del usuario en tiempo real, siempre que el modelo ofrezca latencias adecuadas.
-- Análisis de vídeo para investigación: etiquetado automático de manos en secuencias de vídeo, útil para estudios de comportamiento humano o análisis de actividad física.
-- Robótica asistencial: guiar a un robot para que interactúe con objetos manipulados por humanos, basándose en la detección de contacto y posición de la mano.
-- Accesibilidad: permitir a personas con movilidad reducida controlar dispositivos mediante gestos manuales, si el modelo funciona correctamente en entornos variados.
-- Vigilancia y seguridad: detección de manos en cámaras de seguridad para identificar interacciones sospechosas o comportamientos anómalos, aunque las limitaciones de sesgo y precisión deben evaluarse.
+- Análisis de gestos en interfaces humano-máquina: el detector localiza las manos en cada fotograma y permite alimentar un clasificador de gestos posterior; su tamaño compacto (repo de 0,4 GB) facilita el despliegue en tiempo real.
+- Preprocesado para estimación de pose de manos: recortar las regiones detectadas antes de pasarlas a un modelo de keypoints reduce el coste computacional y mejora la precisión al centrar la entrada.
+- Comprensión de interacción mano-objeto en vídeo: al estar afinado sobre 100DOH, es adecuado para localizar manos que manipulan objetos en escenas de actividad cotidiana, útil en investigación de affordances.
+- Accesibilidad y control por gestos: detección de manos como primer módulo de un sistema que interpreta comandos gestuales para usuarios con movilidad reducida.
+- Análisis de vídeo deportivo o de manualidades: localización de manos para estudiar técnicas, ergonomía o movimientos repetitivos en grabaciones.
+- Filtrado y anotación de datasets: uso del detector para preetiquetar manos en grandes colecciones de imágenes y acelerar la revisión humana en pipelines de anotación.
+- Teleoperación y robótica: detección de manos del operador en la señal de cámara como entrada para sistemas de imitación o control remoto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas como precisión, recall, mAP o comparaciones con otros modelos de detección de manos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de información sobre requisitos de hardware específicos para este modelo.
-- Al ser un modelo de detección de manos, es probable que pueda ejecutarse en GPUs de consumo medio (por ejemplo, NVIDIA GTX 1660 o RTX 3060) si su tamaño es reducido, pero no hay datos que lo confirmen.
-- No se conocen opciones de despliegue recomendadas (vLLM, llama.cpp, etc.) al no tratarse de un modelo de lenguaje.
-- No se dispone de estimaciones de latencia o throughput.
+- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (0,4 GB) sugiere que el modelo cabe holgadamente en GPUs de consumo, pero no se confirma el número de parámetros ni el formato de pesos.
+- GPU recomendadas: no disponibles; por tamaño, es plausible su ejecución en GPUs de gama media, pero no hay datos oficiales.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repo, aunque no está confirmado.
+- Opciones de despliegue: no documentadas; al ser un modelo de detección de objetos, sería compatible con frameworks de inferencia de visión (por ejemplo, los del ecosistema transformers), pero no se especifica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa. Existen alternativas conocidas en el ámbito de detección de manos, como MediaPipe Hands de Google, que ofrece detección de 21 puntos clave en tiempo real, o modelos basados en el dataset 100DOH publicados por el grupo de la Universidad de Michigan. Sin embargo, al carecer de datos sobre el rendimiento de este modelo, no es posible comparar parámetros, contexto, precisión o licencia de manera objetiva.
+No disponible. No se han identificado en la información proporcionada modelos comparables de detección de manos con datos verificables de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El acceso al modelo está restringido (gated), lo que puede dificultar su uso directo y su evaluación independiente.
-- No se ha publicado información sobre sesgos, pero los modelos entrenados con datos de Internet pueden presentar sesgos de género, etnia o contexto (por ejemplo, peor rendimiento en manos de personas con tonos de piel oscuros o en entornos poco representados).
-- Riesgo de alucinación o falsos positivos: el propio dataset 100DOH advierte de falsos positivos ocasionales cuando no hay personas presentes, y de dificultades para interpretar escenas con muchas manos.
-- No se conoce la licencia, por lo que su uso comercial podría estar sujeto a restricciones no especificadas.
-- La falta de documentación técnica y de benchmarks hace que su fiabilidad en producción sea incierta.
-- No se ha confirmado si el modelo maneja vídeo en tiempo real o solo imágenes estáticas.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia no declarada: no se puede confirmar el uso comercial; es imprescindible verificar las condiciones del repositorio antes de utilizarlo en producción.
+- Sin datos de rendimiento: no hay métricas publicadas (mAP, precisión/recall) que permitan evaluar su calidad frente a alternativas.
+- Sesgos desconocidos: al entrenarse sobre 100DOH, puede heredar sesgos de ese dataset en cuanto a iluminación, resolución, demografía o tipos de escena.
+- Riesgo de falsos positivos y negativos: no documentado; en detección de manos son frecuentes las confusiones con objetos similares o manos parcialmente ocluidas.
+- Especialización estrecha: está diseñado para detección de manos, no para tareas generales de visión ni para texto.
+- Idiomas: no aplicable ni documentado.
+- Sin garantías de mantenimiento: 0 descargas y escasa documentación sugieren un proyecto personal sin soporte.
 
 ## Enlaces
 
-- [Hugging Face - ThompsonC21/100DOH-TinyExplorer-Tuned-hand-detection](https://huggingface.co/ThompsonC21/100DOH-TinyExplorer-Tuned-hand-detection)
-- [Página del dataset 100DOH - Universidad de Michigan](https://fouheylab.eecs.umich.edu/~dandans/projects/100DOH/)
-- [Descarga del dataset 100DOH](https://fouheylab.eecs.umich.edu/~dandans/projects/100DOH/download.html)
+- Modelo en Hugging Face: https://huggingface.co/ThompsonC21/100DOH-TinyExplorer-Tuned-hand-detection
+- Dataset 100DOH (referencia del entrenamiento): no se proporciona enlace en la información disponible.
+- Paper o blog del modelo: no disponible.
+- Repositorio de código: no disponible.
+- Demo: no disponible.

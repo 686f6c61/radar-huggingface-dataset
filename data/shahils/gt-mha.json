@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "shahils (Shahil Shaik) - Hugging Face",
-      "url": "https://huggingface.co/shahils/models",
-      "snippet": "User profile of Shahil Shaik on Hugging Face"
-    },
-    {
-      "title": "shahils-ai (Shahil S) · GitHub",
-      "url": "https://github.com/shahils-ai",
-      "snippet": "Prevent this user from interacting with your repositories and sending you notifications. Learn more about blocking users."
-    },
-    {
-      "title": "CottonNet-MHA: a multi-head attention-based deep learning ... - Frontiers",
-      "url": "https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2025.1664242/full",
-      "snippet": "To address this issue, we developed CottonNet-MHA a novel deep learning framework to identify pathological symptoms in cotton leaves. The model employs multi-head attention mechanisms to strengthen feature learning and highlight the diseased-affected regions."
-    },
-    {
-      "title": "Melissa Shield - mha - SeaArt AI Model",
-      "url": "https://www.seaart.ai/models/detail/ba64ac46cb4e726c166e0da518362eea",
-      "snippet": "Explore Melissa Shield - mha model on SeaArt AI. Transform your idea into professional-quality AI-generated images and videos with our free, easy-to-use platform."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civitaiarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    }
-  ]
+  "sources": []
 }

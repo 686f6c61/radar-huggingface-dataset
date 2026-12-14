@@ -2,90 +2,94 @@
 
 ## Resumen
 
-MedicalRSI · MedAgentBench · Qwen3.5-9B es un adaptador LoRA (PEFT) publicado por REAL-LAB-NU que convierte el modelo base Qwen/Qwen3.5-9B en un agente clinico capaz de resolver tareas sobre MedAgentBench, un benchmark de agentes medicos que opera contra un servidor FHIR. El adaptador desempena dos roles simultaneos: Solver (ejecuta la tarea siguiendo una skill almacenada) e Improver (genera nuevos harnesses de actuacion cuando se enfrenta a un flujo de trabajo no visto). Acompana al adaptador una memoria de flujos de trabajo que cubre 21 workflows de entrenamiento.
+MedicalRSI-MedAgentBench-Qwen3.5-9B es un adaptador LoRA publicado por REAL-LAB-NU sobre el modelo base Qwen/Qwen3.5-9B, entrenado para resolver tareas de agente clinico en el benchmark MedAgentBench. No se trata de un modelo de pesos completos, sino de un adaptador PEFT (0,7 GB en el repositorio) que se aplica sobre el modelo base y se complementa con una memoria de flujos de trabajo (workflow memory) que almacena una habilidad o skill por cada uno de los 21 flujos de entrenamiento.
 
-El modelo es la materializacion del paper *MedicalRSI: Medical Recursive Self-Improving Agents via Clinical Model-Harness Co-Evolution* (Wang, Palangi, Zhao y Ding, 2026), que propone un bucle de co-evolucion entre el modelo clinico y su harness de herramientas tras diez rondas de auto-mejora recursiva. La relevancia actual reside en que demuestra que un adaptador de bajo rango sobre un modelo de 9B puede alcanzar un 85,1 % de tareas resueltas en el conjunto completo del benchmark, con un 89,5 % en flujos vistos y un 66,1 % en flujos no vistos.
+El modelo acompana al articulo *MedicalRSI: Medical Recursive Self-Improving Agents via Clinical Model-Harness Co-Evolution* (arXiv:2611.26806), que propone un bucle de auto-mejora recursiva en el que el mismo adaptador actua como Solver (ejecutor) y como Improver (generador de nuevos harnesses). Tras diez rondas de co-evolucion modelo-harness, el sistema alcanza un 85,1 % de tareas resueltas en el conjunto completo de MedAgentBench, con un 89,5 % en flujos vistos y un 66,1 % en flujos no vistos.
 
-El repositorio pesa 0,7 GB y contiene unicamente el adaptador y los ficheros de memoria, no los pesos completos del modelo base. La licencia es MIT, lo que facilita su reutilizacion comercial, aunque el modelo base Qwen3.5-9B tiene sus propias condiciones que deben respetarse por separado.
+Es relevante para investigadores que trabajen en agentes sanitarios sobre FHIR y en tecnicas de auto-mejora con memoria externa, porque demuestra que un modelo de 9B parametros con un adaptador LoRA y una memoria estructurada de skills puede competir en tareas de agente clinico sin reentrenar los pesos completos. La ficha se basa exclusivamente en la informacion disponible en Hugging Face y en la model card; muchos datos tecnicos del modelo base no se detallan en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-9B |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 9B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-9B; el sistema completo anade un bucle Solver/Improver con memoria de workflows |
+| Parametros totales | No disponible para el adaptador; el modelo base es Qwen3.5-9B (9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT); memoria en JSON (`memory.json` y un fichero por workflow) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.5-9B mediante PEFT/LoRA y se entrena con el procedimiento MedicalRSI, un bucle de co-evolucion modelo-harness en el que el mismo adaptador actua como Solver y como Improver. En cada ronda, el Solver intenta resolver tareas de MedAgentBench contra un servidor FHIR y el Improver sintetiza hasta 16 harnesses candidatos a partir de los intentos del Solver y de la memoria de los tres workflows mas similares. Tras diez rondas de este proceso se consolidan las skills almacenadas en `memory/`, una por cada uno de los 21 workflows de entrenamiento.
+El adaptador se entrena mediante PEFT/LoRA sobre Qwen/Qwen3.5-9B y se usa dentro de un pipeline de agente con dos roles: un Solver que sigue la skill almacenada en memoria para los flujos conocidos y un Improver que, ante un flujo no visto, genera 16 harnesses candidatos a partir de los intentos del Solver y de la memoria de los tres flujos mas similares. El proceso de "Clinical Model-Harness Co-Evolution" se ejecuta durante diez rondas, en las que el modelo y el harness se refinan mutuamente.
 
-La innovacion tecnica principal es la auto-mejora recursiva aplicada al harness de herramientas (no solo a los pesos): el modelo aprende a reescribir su propio procedimiento de actuacion clinica. El repositorio incluye `memory.json` y un fichero por workflow, de modo que en inferencia el Solver sigue la skill memorizada para flujos conocidos y delega en el Improver para flujos desconocidos. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+La memoria de workflows contiene 21 skills de entrenamiento, cada una con su fichero asociado y un `memory.json` global. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el bucle de auto-mejora recursiva con memoria externa y generacion de harnesses, no una modificacion arquitectonica del transformer subyacente.
 
 ## Capacidades
 
-- Resolucion de tareas de agente clinico sobre MedAgentBench contra un servidor FHIR.
-- Doble rol Solver/Improver dentro del mismo adaptador LoRA.
-- Recuperacion y aplicacion de skills memorizadas por workflow (21 workflows en memoria).
-- Generacion de harnesses candidatos (hasta 16) para flujos de trabajo no vistos.
-- Razonamiento multi-paso con uso de herramientas contra APIs FHIR.
-- Auto-mejora recursiva mediante co-evolucion modelo-harness.
-- No se documentan capacidades de vision, audio, tool calling generico ni modo thinking en la informacion disponible.
+- Razonamiento de agente multi-paso sobre tareas clinicas estructuradas en MedAgentBench.
+- Interaccion con un servidor FHIR para consultar y manipular recursos de historia clinica.
+- Recuperacion y aplicacion de skills almacenadas en memoria para flujos de trabajo conocidos.
+- Generacion de harnesses candidatos (16 por flujo no visto) para resolver tareas fuera de la distribucion de entrenamiento.
+- Auto-mejora recursiva: el mismo adaptador actua como Solver e Improver.
+- Soporte de ejecucion mediante el paquete `medicalrsi` con configuracion YAML.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: implicito en el uso con FHIR, aunque no se detalla el formato exacto.
+- Vision, audio o thinking mode: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de agentes clinicos: ejecutar el adaptador contra el servidor FHIR de MedAgentBench con el comando `python -m medicalrsi evaluate` para reproducir los resultados del paper (85,1 % global).
-- Investigacion en auto-mejora recursiva: usar el par Solver/Improver como banco de pruebas para estudiar co-evolucion modelo-harness en dominios regulados.
-- Prototipado de asistentes FHIR: integrar el adaptador en un pipeline que consulte recursos FHIR (pacientes, observaciones, medicaciones) para tareas acotadas de recuperacion y sintesis.
-- Generalizacion a flujos no vistos: desplegar el Improver para generar harnesses sobre workflows nuevos y medir la caida de rendimiento (66,1 % en no vistos frente a 89,5 % en vistos).
-- Baseline para comparativas de agentes medicos: emplear los resultados publicados como referencia al evaluar otros adaptadores o modelos sobre MedAgentBench.
-- Reproducibilidad academica: descargar adaptador y memoria para replicar el paper con la configuracion `configs/medagentbench_qwen3.5-9b.yaml`.
+- Evaluacion de agentes clinicos en MedAgentBench: el adaptador permite reproducir el resultado del paper (85,1 % de tareas resueltas) levantando el servidor FHIR y ejecutando `medicalrsi evaluate` con la configuracion proporcionada.
+- Investigacion en auto-mejora de agentes: sirve como punto de partida para estudiar el bucle Solver/Improver y la generacion de harnesses candidatos en dominios distintos del clinico.
+- Automatizacion de consultas FHIR: el agente puede resolver tareas de recuperacion y actualizacion de recursos clinicos siguiendo las skills almacenadas en memoria.
+- Prototipado de asistentes clinicos con contexto estructurado: util para validar flujos de trabajo sobre registros electronicos de salud antes de escalar a modelos mayores.
+- Benchmarking de adaptadores LoRA en dominios especializados: permite comparar el rendimiento de un adaptador de 0,7 GB frente a fine-tuning completo sobre el mismo modelo base.
+- Docencia y reproduccion de experimentos: el repositorio incluye codigo, configuracion y memoria, lo que facilita replicar el articulo en entornos academicos.
+- Extension a nuevos dominios mediante memoria: el mecanismo de skills y harnesses puede adaptarse a otros benchmarks de agentes con herramientas externas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Flujos vistos | Flujos no vistos | Todos |
+| Metrica | Flujos vistos | Flujos no vistos | Total |
 |---|---|---|---|
 | Tareas resueltas (%) | 89,5 | 66,1 | 85,1 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numericas con modelos alternativos.
+No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- El repositorio solo contiene el adaptador (0,7 GB); para inferencia se requiere ademas el modelo base Qwen3.5-9B.
-- VRAM estimada para el modelo base en FP16: aproximadamente 18 GB; en cuantizacion de 8 bits, en torno a 9-10 GB; en 4 bits, alrededor de 5-6 GB (estimaciones orientativas, no confirmadas en la informacion disponible).
-- GPU recomendadas: A100 40/80 GB o H100 para FP16 sin cuantizar; RTX 4090 (24 GB) suficiente para FP16 del base de 9B.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) en FP16 y en GPUs de 12-16 GB con cuantizacion.
-- Opciones de despliegue: el flujo documentado usa el paquete `medicalrsi` con `python -m medicalrsi evaluate`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- El adaptador ocupa 0,7 GB; requiere cargar ademas el modelo base Qwen3.5-9B completo para inferencia.
+- VRAM estimada: no disponible de forma explicita; para un modelo de 9B en precision completa se necesitan del orden de 18-20 GB, y menos con cuantizacion (no se detallan los tipos soportados).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del modelo base, encaja en A100, H100 o RTX 4090 con cuantizacion.
+- Cabe en GPU de consumo: probable con cuantizacion, aunque no se confirma en la model card.
+- Opciones de despliegue: el repositorio indica el uso del paquete `medicalrsi` junto con un servidor FHIR; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en MedAgentBench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedicalRSI-MedAgentBench-Qwen3.5-9B | 9B (base) + LoRA | no disponible | 85,1 % (todos) | MIT | Hugging Face (adaptador) |
-| Qwen3.5-9B base | 9B | no disponible | no disponible | condiciones de Qwen | Hugging Face |
-| Otros adaptadores MedAgentBench | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MedicalRSI-MedAgentBench-Qwen3.5-9B | Adaptador sobre 9B | No disponible | 85,1 % en MedAgentBench | MIT | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
+| Alternativas de agente clinico | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de resultados de modelos comparables sobre MedAgentBench para establecer una comparativa cuantitativa fiable.
+No se dispone de datos comparativos con otros adaptadores o modelos de agente clinico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta especializado en MedAgentBench y en los 21 workflows de memoria; su rendimiento cae del 89,5 % al 66,1 % en flujos no vistos.
-- Requiere un servidor FHIR de MedAgentBench en ejecucion; no es un modelo de proposito general desplegable de forma autonoma.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni evaluaciones de seguridad clinica en la informacion disponible.
-- Uso clinico real: se trata de un artefacto de investigacion; no hay evidencia de validacion regulatoria ni de uso en produccion sanitaria.
-- La licencia MIT cubre el adaptador, pero el uso del modelo base Qwen3.5-9B queda sujeto a las condiciones de su autor.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingue mas alla del modelo base.
-- No se especifican requisitos de cuantizacion ni compatibilidad con runtimes de inferencia alternativos.
+- El adaptador esta especializado en MedAgentBench y en los 21 flujos de entrenamiento; el rendimiento cae del 89,5 % al 66,1 % en flujos no vistos.
+- No es un modelo de pesos completos: requiere descargar y cargar Qwen3.5-9B, ademas de la memoria de workflows.
+- Depende de un servidor FHIR en ejecucion y del paquete `medicalrsi`; no funciona como un modelo de chat generico.
+- No se detallan sesgos conocidos, riesgo de alucinacion ni evaluaciones de seguridad clinica.
+- Uso en produccion sanitaria: el propio benchmark es una simulacion; no hay validacion regulatoria ni clinica indicada.
+- La licencia MIT permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-9B antes de desplegarlo.
+- Idiomas soportados y contexto maximo no estan documentados en el repositorio.
+- El repositorio no incluye informacion sobre cuantizaciones ni formatos de despliegue alternativos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/REAL-LAB-NU/MedicalRSI-MedAgentBench-Qwen3.5-9B
-- Repositorio de codigo MedicalRSI: https://github.com/REAL-Lab-NU/MedicalRSI
+- Paper: https://arxiv.org/abs/2611.26806
+- Codigo: https://github.com/REAL-Lab-NU/MedicalRSI
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paper (referencia en la model card): Wang, Palangi, Zhao y Ding, *MedicalRSI: Medical Recursive Self-Improving Agents via Clinical Model-Harness Co-Evolution*, arXiv preprint, 2026 (sin URL directa en la informacion disponible).

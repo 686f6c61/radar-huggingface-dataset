@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Sihyeon02/qwen3-4b-tool-necessity-e1",
+  "slug": "sihyeon02-qwen3-4b-tool-necessity-e1",
+  "author": "Sihyeon02",
+  "url": "https://huggingface.co/Sihyeon02/qwen3-4b-tool-necessity-e1",
+  "created_at": "2026-12-13T23:54:29.000Z",
+  "updated_at": "2026-12-14T01:43:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "dataset:Sihyeon02/tool-necessity-e1-data",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404650,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Canva: Visual Suite for Everyone",
+      "url": "https://www.canva.com/?msockid=060728b3ab436b01168c309caa056a6d",
+      "snippet": "Canva is a free-to-use online graphic design tool. Use it to create social media posts, presentations, posters, videos, logos and more."
+    },
+    {
+      "title": "Canva: Visual Suite & Free Online Design Tool",
+      "url": "https://www.canva.cn/en/",
+      "snippet": "Create beautiful designs with your team. Use Canva's drag-and-drop feature and layouts to design, share and print business cards, …"
+    },
+    {
+      "title": "Apps Marketplace - Canva",
+      "url": "https://apps.canva.com/",
+      "snippet": "Want to work faster with your team? Power up your design toolkit with new AI design tools and simplify your workflow with Canva …"
+    },
+    {
+      "title": "Canva India: Visual Suite for Everyone",
+      "url": "https://www.canva.in/",
+      "snippet": "Canva is a free to use online graphic design tool. Use it to create designs for Indian festivals, social media posts, presentations, …"
+    }
+  ]
+}

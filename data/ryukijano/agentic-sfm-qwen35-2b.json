@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ИКТ в медицине: современные технологии и их применение",
-      "url": "https://begemot.ai/projects/1060009-ikt-v-medicine-sovremennye-texnologii-i-ix-primenenie",
-      "snippet": "Доклад посвящен использованию информационно-коммуникационных технологий (ИКТ) в медицине ..."
-    },
-    {
-      "title": "Информационные технологии в медицине | Примеры применения",
-      "url": "https://md.school/blog/informacionnye-tekhnologii-v-medicine",
-      "snippet": "Apr 25, 2024 · Информационные технологии в здравоохранении. Узнайте, как информационные технологии трансформируют …"
-    },
-    {
-      "title": "ИКТ-решения для инноваций в сфере медицинских технологий и …",
-      "url": "https://ru.ttconsultants.com/ict-solutions-for-health-tech-and-telemedicine/",
-      "snippet": "Jan 9, 2025 · В этом блоге рассматривается преобразующая роль ИКТ в медицинских технологиях и телемедицине, а также …"
-    },
-    {
-      "title": "ИКТ в медицине - Сибирьска википедья",
-      "url": "https://sibwiki.org/wiki/%D0%98%D0%9A%D0%A2_%D0%B2_%D0%BC%D0%B5%D0%B4%D0%B8%D1%86%D0%B8%D0%BD%D0%B5",
-      "snippet": ""
-    },
-    {
-      "title": "ИНФОРМАЦИОННО-КОММУНИКАЦИОННЫЕ ТЕХНОЛОГИИ В …",
-      "url": "https://science-education.ru/article/view?id=24473",
-      "snippet": "May 12, 2016 · Бесспорно, использование ИКТ в повседневной практике требует подготовки медицинского персонала, …"
-    }
-  ]
+  "sources": []
 }

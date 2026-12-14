@@ -2,105 +2,104 @@
 
 ## Resumen
 
-`Physicsru/compgen-checkpoints` es un repositorio que contiene 15 checkpoints de `Qwen/Qwen3-4B-Base` de un estudio controlado sobre generalizacion composicional. El objetivo es determinar si un modelo puede componer habilidades que solo ha visto de forma aislada, sin haberlas visto nunca combinadas durante el entrenamiento. Cada subcarpeta es un checkpoint completo, con sus pesos en `safetensors` (fp32, ~16 GB por modelo), tokenizador y plantilla de chat.
+Physicsru/compgen-checkpoints no es un modelo único, sino una colección de 15 checkpoints derivados de Qwen3-4B-Base que documentan un estudio controlado sobre generalización composicional. La pregunta central es si un modelo puede componer habilidades que solo ha visto de forma aislada: se entrenan 25 operadores de cadena con nombres opacos (`func_0` a `func_24`) y se prueba la composición de 12 operadores retenidos que nunca aparecen compuestos en los datos de entrenamiento. Cada checkpoint es una celda del estudio; los pares de carpetas aíslan un único efecto (datos de co-ocurrencia, demos de composición, profundidad, RL).
 
-El estudio entrena el modelo sobre una biblioteca de 25 operadores de cadenas con nombres opacos (`func_0` a `func_24`). Primero aprende cada operador como habilidad atomica y luego se entrena en composiciones construidas únicamente con 13 operadores de entrenamiento. Los 12 operadores `held-out` nunca aparecen combinados en los datos de entrenamiento. Se evalúa la capacidad del modelo para componer esos operadores no vistos, usando un formato de respuesta específico llamado "recall-then-assemble" (RA). Los checkpoints varían en una única variable de entrenamiento cada vez, lo que permite aislar efectos concretos (presencia de datos de co-ocurrencia, demos de composición, profundidad de las demos, uso de RL con GRPO, semilla, o número de pasos de RL).
+El modelo base es Qwen3-4B-Base (4.000 millones de parámetros, transformer denso), sobre el que se aplica una cadena de etapas: RFT sobre ejecución de código, una etapa "closed-book" con 20.000 tareas atómicas y 12.000 composiciones de operadores de entrenamiento, y desde ahí celdas de SFT con formato recall-then-assemble y ejecuciones GRPO. El repositorio ocupa 314,3 GB porque almacena 15 directorios completos de modelo en fp32 (unos 16 GB cada uno).
 
-Este trabajo es relevante para la comunidad científica por su contribución a la interpretabilidad y a la comprensión de los mecanismos de generalización composicional en modelos lingüísticos. Es un recurso de investigación, no un modelo de propósito general. El repositorio es de gran tamaño (241.4 GB) y no tiene descargas aún, lo que indica que es un recurso reciente y especializado.
+Su relevancia es metodológica e interpretativa: los resultados cuantifican cómo la co-ocurrencia de habilidades atómicas en una misma respuesta y las demos de composición disparan la precisión en composiciones retenidas (de 0,65/0,16 a 0,93/0,47 en el contraste más limpio), y cómo el RL puede derivar hacia errores de aridad que se detectan con una métrica específica. No está pensado como modelo de producción, sino como material reproducible para investigación en generalización composicional e interpretabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basada en Qwen3-4B-Base) |
-| Parametros totales | 4B (aprox., heredados del modelo base) |
-| Parametros activos | no aplicable (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (Qwen3-4B-Base) |
+| Parametros totales | 4.000 millones (heredados del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (pesos originales en `safetensors`); no se indican otras cuantizaciones |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | pesos publicados en fp32; no se documentan cuantizaciones GGUF/AWQ/GPTQ |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (fp32) |
+| Formato de pesos | safetensors (fp32, `model.safetensors` ≈ 16 GB por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de `Qwen3-4B-Base`, un modelo denso basado en transformer decoder-only. El entrenamiento se divide en dos grandes etapas. La primera etapa ("stage 1") consiste en un refinamiento por ejecución de código ("RFT on code execution") en el que el modelo aprende las 25 habilidades atómicas con los cuerpos de las funciones a la vista. Le sigue una etapa intermedia ("stage 1.5") de 20k tareas atómicas de profundidad 1 sobre los 25 operadores y 12k composiciones de profundidad 2-4 con operadores de entrenamiento, en formato prosa más bloque de código. Este checkpoint intermedio se denomina `stage15b-init`.
+La arquitectura es la de Qwen3-4B-Base sin modificaciones estructurales: transformer denso con atención estándar. La innovación no está en el modelo sino en el protocolo de entrenamiento. La tarea define 25 operadores de cadena con nombres opacos, entre ellos `func_3` (ordenar caracteres) y `func_24` (transformación de palíndromo con backtracking y un parámetro `depth` semánticamente no usado). El modelo aprende primero cada operador como habilidad atómica en modo closed-book: dado `def main_solution(x): return func_3(x)` y una entrada, debe recordar el cuerpo del operador y escribir un programa. Después se entrena sobre composiciones construidas solo con 13 operadores de entrenamiento; los 12 restantes nunca se componen en los datos de entrenamiento y se reservan para evaluar.
 
-A partir de ahí, se aplica SFT en varias configuraciones (carpetas `sft-*`). Todas las configuraciones SFT comparten las mismas 10,000 tareas atómicas (400 por operador, los 25 operadores), y difieren en cómo se empaquetan esas tareas en las respuestas (una por respuesta o grupos de co-ocurrencia) y en qué filas de composición se añaden. Las cuatro celdas principales forman un diseño 2×2: `sft-d1-s1` (sin co-ocurrencia, sin demos), `sft-v1-s1` (sin co-ocurrencia, con demos), `sft-c1-s1` (con co-ocurrencia, sin demos) y `sft-eco-s1` (con co-ocurrencia y demos). Posteriormente, se aplica RL (GRPO) partiendo de `sft-eco-s1`, con KL 0.01 al modelo inicial y 100 pasos de entrenamiento, generando los checkpoints `rl-*`.
-
-El formato de respuesta "recall-then-assemble" es clave: primero se pide recordar la definición de cada operador (`Recall func_N: <gloss>`) y después ensamblarla junto con la solución principal (`Assemble:`). El modelo debe recuperar la definición de cada operador y componerla para resolver un programa. La evaluación se centra en la precisión de programas sobre operadores no vistos, con profundidad de expresión 4 y 8, así como en cadenas de anidamiento de profundidad 20. También se mide un error de aridad en `func_24`, que es un operador de retroceso ("backtracking palindrome transform") con un parámetro `depth` no utilizado semánticamente.
+La cadena de linaje parte de Qwen3-4B-Base, pasa por una etapa 1 de RFT sobre ejecución de código, una etapa 1.5 closed-book (20.000 tareas atómicas de profundidad 1 sobre los 25 operadores más 12.000 composiciones de profundidad 2-4 con operadores de entrenamiento, en prosa y un bloque de código) que produce `stage15b-init`, y desde ahí las celdas SFT (2 épocas, batch 128, LR 2e-5, semilla 1) y las ejecuciones GRPO (KL 0,01 respecto al init, 100 pasos). Todas las celdas SFT comparten las mismas 10.000 tareas atómicas (400 por operador, los 25 operadores) y difieren en cómo se empaquetan esas tareas en las respuestas y qué filas de composición se añaden. El formato de respuesta recall-then-assemble incluye un bloque `Recall func_N: <gloss>` con la definición por operador y un bloque `Assemble:` con todas las definiciones más `main_solution`. Las cuatro celdas `sft-d1-s1`, `sft-v1-s1`, `sft-c1-s1` y `sft-eco-s1` forman un diseño 2x2 (co-ocurrencia sí/no x demos sí/no).
 
 ## Capacidades
 
-- Generación de programas en un formato estructurado "recall-then-assemble" para composiciones de operadores de cadenas.
-- Recuperación de definiciones de operadores individuales a partir de un corpus cerrado de 25 funciones con nombres opacos.
-- Composición de habilidades aprendidas de forma aislada, incluyendo operadores no vistos en composiciones durante el entrenamiento.
-- Capacidad de resolver cadenas de anidamiento de hasta profundidad 20 en los checkpoints con RL exitoso (por ejemplo, `rl-mdb-step100` alcanza 0.95 de precisión).
-- Soporte de razonamiento en múltiples pasos, ya que debe recuperar y ensamblar definiciones antes de emitir la solución final.
-- No se indican capacidades de tool calling, visión, audio ni soporte de agentes en la información disponible.
+- Recuperación de definiciones de operadores de cadena a partir de su nombre opaco (habilidad atómica closed-book).
+- Composición de operadores en programas anidados de profundidad 4 y 8, incluidos operadores retenidos no vistos en composición durante el entrenamiento.
+- Generación de código Python ejecutable en el formato recall-then-assemble.
+- Razonamiento multi-paso sobre cadenas de anidamiento puras de hasta profundidad 20 (`f1(f2(...f20(x)))`).
+- Capacidad de generalización composicional medida con métricas específicas (precisión d4/d8, cadenas d20, tasa de error de aridad).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking.
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Investigación en generalización composicional: permite estudiar cómo un modelo denso de 4B adquiere la capacidad de componer habilidades nunca vistas juntas. Los 15 checkpoints permiten aislar variables de entrenamiento individuales, lo que facilita experimentos ablativos.
-- Interpretabilidad de mecanismos internos: los autores destacan la etiqueta "interpretability". Los checkpoints sirven para analizar qué representaciones internas se activan al recuperar definiciones y al ensamblar programas, y cómo cambian según el método de entrenamiento (SFT vs RL).
-- Comparación de técnicas de alineación (SFT vs RL): los pares de checkpoints (por ejemplo, `sft-eco-s1` frente a `rl-mdb-step100` o `rl-r1a-step100`) permiten evaluar el efecto de GRPO sobre la capacidad de generalización, incluyendo deriva y recuperación de rendimiento.
-- Estudio de la "co-ocurrencia" en datos de entrenamiento: comparar `sft-v1-s1` con `sft-eco-s1` aísla el efecto de agrupar varias tareas atómicas independientes en una misma respuesta, frente a presentarlas una a una.
-- Evaluación de la profundidad de las demos de composición: los checkpoints `sft-c4-s1` y `sft-c4b-s1` comparan si mostrar demos solo de profundidad 2 o de profundidad 2-4 (mismo número de filas) mejora la generalización a profundidades mayores.
-- Análisis de la estabilidad del entrenamiento con RL: los checkpoints `rl-mda-step5`, `rl-mda-step50` y `rl-mda-step100` muestran cómo la drifta (cambio de comportamiento no deseado) aparece y desaparece a lo largo de los pasos, lo que es útil para estudiar la dinámica de optimización en RL.
+- Investigación en generalización composicional: usar los pares de checkpoints (`sft-matched-isolated-s1` frente a `sft-matched-grouped-s1`, o `sft-d1-s1` frente a `sft-v1-s1`) para reproducir los contrastes del estudio con flujo de tareas y pasos idénticos.
+- Estudio de formatos de elicitación: comparar `stage15b-init` con cualquier celda `sft-*` para medir el efecto del formato recall-then-assemble sobre la precisión en composiciones retenidas (de 0,03/0,00 a valores superiores).
+- Análisis de deriva en RL: usar `rl-mda-step5`, `rl-mda-step50` y `rl-mda-step100` para observar cómo la tasa de error de aridad de `func_24` pasa de 6% a 44% y a 0,3% a lo largo del entrenamiento.
+- Diagnóstico de errores de aridad: la métrica de aridad sobre `Recall func_24` permite aislar un fallo concreto (pérdida del segundo parámetro) y estudiar su relación con la precisión en cadenas d20.
+- Reproducibilidad de semillas en RL: comparar `rl-r1a-step100` y `rl-r1b-step100`, con el mismo pool e init, para cuantificar la varianza entre semillas (d20 0,61 frente a 0,89; error de aridad 25% frente a 1%).
+- Evaluación de currículos de profundidad: contrastar `sft-c4-s1` (demos de profundidad 2) con `sft-c4b-s1` (profundidad 2-4, mismo número de filas) para medir el efecto de la profundidad de las demos (0,70/0,12 frente a 0,90/0,62).
+- Docencia y divulgación: los checkpoints y los conjuntos de evaluación (`eval/heldout_trees_d1-8.parquet`, `eval/heldout_chains_d1-20.parquet`) sirven como ejemplo reproducible de diseño experimental controlado en IA.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye métricas de precisión sobre tareas de composición con operadores no vistos. No se presentan benchmarks estándar como MMLU o HumanEval. La tabla siguiente resume los resultados mencionados en el README.
+Los datos publicados son resultados internos del estudio, no benchmarks estándar. Precisión en composiciones con operadores retenidos (d4 / d8 salvo indicación):
 
-| Checkpoint | precisión held-out d4 | precisión held-out d8 | cadenas d20 | error de aridad (func_24) |
-|---|---|---|---|---|
-| `stage15b-init` | 0.03 | 0.00 | no disponible | no disponible |
-| `sft-d1-s1` | 0.00 | 0.00 | no disponible | no disponible |
-| `sft-v1-s1` | 0.53 ±0.15 | 0.09 ±0.05 | no disponible | no disponible |
-| `sft-c1-s1` | 0.66 ±0.14 | 0.08 ±0.04 | no disponible | no disponible |
-| `sft-eco-s1` | 0.97 ±0.02 | 0.73 ±0.15 | 0.50 | no disponible |
-| `sft-c4-s1` | 0.70 ±0.03 | 0.12 ±0.05 | no disponible | no disponible |
-| `sft-c4b-s1` | 0.90 | 0.62 | no disponible | no disponible |
-| `rl-mdb-step100` | no disponible | no disponible | 0.95 | no disponible |
-| `rl-r1a-step100` | no disponible | no disponible | 0.61 | 25% |
-| `rl-r1b-step100` | no disponible | no disponible | 0.89 | 1% |
-| `rl-mda-step5` | no disponible | no disponible | 0.82 | 6% |
-| `rl-mda-step50` | no disponible | no disponible | 0.57 | 44% |
-| `rl-mda-step100` | no disponible | no disponible | 0.93 | 0.3% |
+| Contraste | Sin | Con | Efecto |
+|---|---|---|---|
+| Co-ocurrencia atómica (flujo y pasos idénticos) | `sft-matched-isolated-s1`: 0,65 / 0,16 | `sft-matched-grouped-s1`: 0,93 / 0,47 | +0,28 / +0,31 |
+| Co-ocurrencia atómica (modelos del paper) | `sft-v1-s1`: 0,53 / 0,09 | `sft-eco-s1`: 0,97 / 0,73 | +0,44 / +0,64 |
+| Demos de composición (atómicas single-task) | `sft-d1-s1`: 0,00 / 0,00 | `sft-v1-s1`: 0,53 / 0,09 | +0,53 / +0,09 |
+| Demos de composición (atómicas en grupos) | `sft-c1-s1`: 0,66 / 0,08 | `sft-eco-s1`: 0,97 / 0,73 | +0,31 / +0,65 |
+| Profundidad de las demos | `sft-c4-s1`: 0,70 / 0,12 | `sft-c4b-s1`: 0,90 / 0,62 | +0,20 / +0,50 |
+| RL con buen resultado (cadenas d20) | `sft-eco-s1`: 0,50 | `rl-mdb-step100`: 0,95 | +0,45 |
+| RL con deriva (cadenas d20) | `sft-eco-s1`: 0,50 | `rl-r1a-step100`: 0,61 | +0,11; error de aridad en `func_24` 25% |
+| Solo semilla (cadenas d20) | `rl-r1a-step100`: 0,61 | `rl-r1b-step100`: 0,89 | error de aridad 25% frente a 1% |
+| Misma ejecución RL en el tiempo (cadenas d20) | `rl-mda-step5`: 0,82 | `rl-mda-step50`: 0,57; `rl-mda-step100`: 0,93 | error de aridad 6% → 44% → 0,3% |
+| El formato recall-then-assemble | `stage15b-init`: 0,03 / 0,00 | cualquier `sft-*` | efecto positivo |
 
-Los valores con ± indican la desviación estándar de varias semillas, aunque cada carpeta del repositorio contiene una semilla concreta. En la tabla de contrastes del README se citan valores concretos para algunas semillas (por ejemplo, `sft-v1-s1` con 0.75 / 0.15 y `sft-eco-s1` con 0.98 / 0.83). No se han publicado resultados de benchmarks externos ni comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Cada checkpoint individual en fp32 ocupa aproximadamente 16 GB. Para cargarlo en memoria de GPU, se necesita como mínimo una GPU con 16 GB de VRAM (por ejemplo, una RTX 4080 o A10G), aunque es recomendable disponer de margen adicional.
-- Para entrenamiento o ajuste fino sobre estos checkpoints, se recomienda una GPU de la serie A100 (40 GB o 80 GB) o H100.
-- El repositorio completo ocupa 241.4 GB en disco, por lo que si se desean descargar todos los checkpoints es necesario contar con suficiente espacio de almacenamiento y ancho de banda.
-- Para inferencia con menor consumo de memoria, se puede aplicar cuantización posterior (por ejemplo, 4-bit o 8-bit) con librerías como `bitsandbytes` o convertir los pesos a formato GGUF para su uso con `llama.cpp`. No se proporcionan configuraciones de cuantización precalculadas.
-- El despliegue se puede realizar con el framework `transformers` de Hugging Face, tal como se muestra en el ejemplo del README. Para bajo consumo, `llama.cpp` o `Ollama` son opciones viables tras la conversión a GGUF. No se indican datos de latencia ni throughput.
+- VRAM estimada: en fp32 cada checkpoint ocupa unos 16 GB de pesos, por lo que la inferencia requiere aproximadamente 16-18 GB de VRAM según el framework y la longitud de secuencia.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para fp32; una RTX 3090 (24 GB) también debería acomodar un checkpoint fp32.
+- Cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) en fp32; en GPUs de 16 GB haría falta conversión a fp16/bf16 o cuantización, no documentada en el repositorio.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM.from_pretrained(repo, subfolder=...)` y `torch_dtype=torch.float32`; no se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La evaluación usa decodificación greedy con 3.072 tokens nuevos, lo que implica generaciones largas y costosas en fp32.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables en el contexto específico de este estudio. Los checkpoints no son modelos de propósito general, sino puntos intermedios de un experimento controlado. La comparación más directa sería con el modelo base `Qwen/Qwen3-4B-Base` sin entrenamiento adicional, pero no se publican métricas de referencia en la información disponible. Por tanto, la comparativa con modelos similares se limita a la siguiente tabla orientativa:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Qwen/Qwen3-4B-Base` | 4B | no disponible | Apache 2.0 | Hugging Face | Modelo base original |
-| `Physicsru/compgen-checkpoints` | 4B | no disponible | Apache 2.0 | Hugging Face | 15 checkpoints de investigación para estudio de composición |
+| Physicsru/compgen-checkpoints | 4.000 M | no disponible | Estudio de generalización composicional (15 checkpoints) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Base | 4.000 M | no disponible en la información | Modelo base generalista | Apache 2.0 | Hugging Face |
+| Modelos de investigación en composicionalidad de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se encuentran otros modelos de investigación con el mismo enfoque de "recall-then-assemble" y estudio de co-ocurrencia en la información disponible.
+La comparación directa con alternativas de la misma categoría (estudios de generalización composicional con checkpoints públicos) no está disponible en la información proporcionada. El único punto de referencia claro es el propio modelo base Qwen3-4B-Base, del que estos checkpoints heredan arquitectura y tamaño.
 
 ## Limitaciones y advertencias
 
-- Es un recurso de investigación, no un modelo de propósito general. No está diseñado para tareas de chat, generación de código general, ni interacción con usuarios finales.
-- Las capacidades están restringidas al dominio de los 25 operadores de cadenas definidos en el estudio. Fuera de ese dominio, el modelo no tiene utilidad práctica.
-- Los sesgos y riesgos de alucinación no están documentados. En un entorno de composición, el modelo puede producir definiciones incorrectas o programas sintácticamente válidos pero semánticamente erróneos, especialmente en los checkpoints con menor precisión.
-- La longitud de contexto y el comportamiento en contextos largos no se han evaluado ni publicado para estos checkpoints.
-- No se indican restricciones de licencia para uso comercial más allá de Apache 2.0, que lo permite. Sin embargo, el uso comercial de estos checkpoints carece de sentido práctico dado su carácter experimental.
-- Algunos checkpoints de RL muestran deriva ("drift") en el comportamiento. Por ejemplo, `rl-r1a-step100` pierde un parámetro en `func_24` el 25% de las veces, lo que puede considerarse una forma de alucinación aritmética (o de aridad). Esto debe tenerse en cuenta al analizar los resultados.
-- Los únicos idiomas soportados son el inglés. No se ha evaluado el comportamiento en otros idiomas, por lo que es muy probable que falle fuera de este ámbito.
+- No es un modelo de propósito general: está especializado en la tarea de 25 operadores de cadena y su vocabulario efectivo de habilidades es limitado.
+- El idioma declarado es únicamente inglés; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Riesgo de alucinación en la recuperación de definiciones de operadores: el fallo de aridad en `func_24` (pérdida del segundo parámetro) aparece en hasta el 44% de los bloques en algunos checkpoints RL, lo que evidencia inconsistencias en el recall.
+- Alta varianza entre semillas en RL: con el mismo pool e init, la precisión en cadenas d20 varía entre 0,61 y 0,89 y el error de aridad entre 1% y 25%.
+- El repositorio pesa 314,3 GB por almacenar 15 copias fp32; la descarga completa es costosa y conviene usar `subfolder` para bajar solo el checkpoint necesario.
+- No se documentan cuantizaciones, por lo que el despliegue en GPUs de menos de 16 GB requiere conversión manual no validada por el autor.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no está diseñado ni evaluado para producción; los resultados del estudio no garantizan comportamiento fuera del dominio de los operadores de cadena.
+- No hay soporte documentado de tool calling, agentes, visión ni modo thinking; no debe asumirse ninguna de estas capacidades.
+- Los resultados de benchmarks estándar no están publicados, lo que impide comparar su calidad general frente a otros modelos de 4.000 millones de parámetros.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Physicsru/compgen-checkpoints
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-
-No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible. Las búsquedas web no arrojaron resultados relevantes relacionados con este repositorio.
+- Conjunto de evaluación de árboles retenidos: `eval/heldout_trees_d1-8.parquet` (incluido en el repositorio)
+- Conjunto de evaluación de cadenas retenidas: `eval/heldout_chains_d1-20.parquet` (incluido en el repositorio)
+- Paper, blog, repositorio de código y demos: no disponibles en la información proporcionada.

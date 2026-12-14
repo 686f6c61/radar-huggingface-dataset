@@ -2,99 +2,108 @@
 
 ## Resumen
 
-APTOS retinopathy grader es un modelo de clasificación de imágenes médicas desarrollado por el usuario senanurcetin. Se trata de un ensemble de cinco pliegues (five-fold) de EfficientNet-B0 que asigna un grado de retinopatía diabética según la escala ICDRSS (0 a 4) a partir de fotografías de fondo de ojo en color, y emite además una decisión binaria de derivación (referable / no referable). El modelo se entrenó sobre el conjunto público APTOS-2019 y se exportó a formato ONNX para su servicio en CPU.
+APTOS retinopathy grader es un modelo de clasificación de imágenes médicas desarrollado por senanurcetin que asigna un grado de retinopatía diabética (escala ICDRSS de 0 a 4) a fotografías de fondo de ojo en color y emite una decisión de derivación clínica. Se trata de un ensemble de cinco pliegues de EfficientNet-B0 entrenado sobre el conjunto público APTOS-2019 y exportado a ONNX para servir en CPU sin dependencias de PyTorch. El repositorio ocupa 0,1 GB y la licencia es MIT.
 
-Su relevancia es doble. Por un lado, ofrece una validación externa poco habitual en modelos de este tipo: sin reentrenamiento ni reajuste de umbrales, mantiene un ROC AUC de derivación de 0,984 sobre IDRiD, un conjunto con cámara, país y equipo de gradación distintos. Por otro, la propia model card documenta con detalle los fallos del modelo (atajos en los datos, ruido de etiquetas, deriva del grado en poblaciones nuevas), lo que lo convierte en un caso útil para estudiar evaluación honesta en imagen médica.
+El modelo resuelve un problema concreto de cribado: priorizar qué pacientes requieren revisión por un especialista. Su interés técnico no reside en la arquitectura, relativamente convencional, sino en la documentación exhaustiva de su validación externa y de sus fallos, algo poco habitual en modelos publicados en Hugging Face. El autor reporta métricas sobre tres conjuntos (APTOS, IDRiD y Messidor-2) y describe explícitamente los atajos aprendidos y la deriva de calibración entre poblaciones.
 
-No es un dispositivo médico: no tiene validación clínica ni autorización regulatoria, y el autor prohíbe explícitamente su uso en la atención de pacientes. Debe entenderse como modelo de referencia para investigación y análisis metodológico.
+La relevancia actual es doble: por un lado, como referencia metodológica de cómo reportar validación externa en imagen médica; por otro, como ejemplo de modelo que no debe desplegarse clínicamente. El propio autor declara que no es un dispositivo médico, no tiene validación clínica ni aprobación regulatoria, y recomienda no usarlo para la atención de ningún paciente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 5 modelos EfficientNet-B0 (clasificacion de imagenes) |
-| Parametros totales | no disponible |
-| Longitud de contexto | no disponible (clasificacion de imagen; la model card no especifica resolucion de entrada) |
-| Tipos de cuantizacion | no disponible (exportacion a ONNX para servicio en CPU) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | EfficientNet-B0, ensemble de 5 pliegues |
+| Parametros totales | no disponible (EfficientNet-B0 base: ~5,3 M por pliegue) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen) |
+| Tipos de cuantizacion | no disponible (exportación ONNX en precisión original) |
+| Idiomas soportados | no aplica (clasificación de imagen, sin salida de texto) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,1 GB |
-| Modalidad | Imagen (fotografia de fondo de ojo en color) |
-| Tarea | Clasificacion multietiqueta (grados 0-4 ICDRSS) mas decision de derivacion |
+| Tarea | Clasificación de imagen (5 clases, ICDRSS 0-4) más flag de derivación |
+| Entrada | Fotografía de fondo de ojo en color |
 | Dataset de entrenamiento | APTOS-2019 |
-| Pipeline declarado | image-classification |
-| Descargas / likes | 0 / 0 |
+| Salida | Grado, flag de derivable, puntuación bruta y dispersión entre pliegues |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ensemble de cinco clasificadores EfficientNet-B0 entrenados de forma independiente mediante validacion cruzada de cinco pliegues sobre APTOS-2019. La prediccion final agrega las puntuaciones de los cinco modelos; el sistema expone ademas el parametro `fold_spread`, la desviacion estandar de las puntuaciones de los cinco pliegues para una imagen dada, de modo que un valor alto indica desacuerdo entre pliegues y una prediccion menos fiable. Los pesos se exportaron a ONNX y la exportacion se verifico contra los modelos originales de PyTorch: diferencia maxima de puntuacion bruta de 3,1e-05 sobre 40 imagenes reservadas y cero discrepancias de grado. El archivo `export.json` registra esa comprobacion junto con los umbrales y la configuracion de preprocesado esperada.
+El modelo es un ensemble de cinco clasificadores EfficientNet-B0, uno por pliegue de validación cruzada, entrenados sobre APTOS-2019 para predecir cinco grados de retinopatía diabética según la escala ICDRSS. EfficientNet-B0 es una CNN con escalado compuesto de profundidad, anchura y resolución, de aproximadamente 5,3 millones de parámetros por instancia. La exportación a ONNX se verificó contra los modelos originales de PyTorch: diferencia máxima de puntuación bruta de 3,1e-05 sobre 40 imágenes reservadas y cero discrepancias de grado. El fichero `export.json` del repositorio registra esa comprobación junto con los umbrales y la configuración de preprocesamiento esperada.
 
-La model card no documenta el numero de tokens ni un proceso de RLHF o DPO, propios de modelos de lenguaje. Si detalla caracteristicas relevantes del entrenamiento y sus datos: existe un atajo en el conjunto de entrenamiento (un clasificador que solo usa metadatos de archivo, como resolucion, relacion de aspecto, brillo y tamano de archivo, alcanza un QWK de 0,652 en APTOS sin mirar la retina, porque la camara correlaciona con la prevalencia de la enfermedad), y las etiquetas son ruidosas (las imagenes duplicadas presentan grados contradictorios en el 29 por ciento de los casos, lo que situa la precision de una etiqueta individual en torno al 84 por ciento).
+No se detalla en la información disponible el número de tokens ni la composición completa del dataset más allá de APTOS-2019, ni si hubo ajuste fino con RLHF o DPO (no aplicable en un clasificador de imagen). La innovación destacable no es arquitectónica sino de proceso: la publicación de la dispersión entre pliegues (`fold_spread`, desviación estándar de las puntuaciones de los cinco modelos) como señal de incertidumbre, y la documentación de un clasificador de control entrenado solo con metadatos de fichero (resolución, relación de aspecto, brillo, tamaño) que alcanza QWK 0,652 en APTOS, demostrando un atajo de adquisición en los datos.
 
 ## Capacidades
 
-- Clasificacion de retinopatia diabetica en cinco grados (ICDRSS 0-4) a partir de fotografias de fondo de ojo en color.
-- Decision binaria de derivacion (referable / no referable) con umbrales registrados en `export.json`.
-- Salida de puntuacion bruta y de `fold_spread` (desviacion estandar entre los cinco pliegues) como medida de acuerdo interno.
-- Servicio mediante API HTTP con los endpoints `POST /predict` (multipart de archivo a grado, referable, puntuacion bruta y dispersion entre pliegues), `GET /model-card` (limitaciones en JSON) y `GET /health`.
-- Inferencia en CPU gracias a la exportacion ONNX.
-- No dispone de generacion de texto, tool calling, soporte de agentes ni razonamiento multi-paso.
-- No ofrece mapas de atencion: se implemento y midio Grad-CAM, y cinco pliegues entrenados de forma identica discrepan sobre donde mira el modelo tanto como pesos entrenados y no entrenados, por lo que no se proporciona heatmap.
+- Clasificación de retinopatía diabética en cinco grados (ICDRSS 0-4) a partir de fotografías de fondo de ojo en color.
+- Emisión de una decisión binaria de derivación clínica (referable / no referable) con puntuación bruta y umbral configurable.
+- Cuantificación de incertidumbre mediante la dispersión entre los cinco pliegues del ensemble.
+- Servicio en CPU sin GPU, gracias a la exportación ONNX.
+- API HTTP con endpoints `POST /predict`, `GET /model-card` y `GET /health`.
+- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, código ni matemáticas: es un clasificador de imagen puro.
+- No soporta múltiples idiomas ni modalidades adicionales (audio, vídeo, texto).
 
 ## Casos de uso
 
-- Investigacion en cribado de retinopatia diabetica: usar la salida de derivacion y el `fold_spread` como linea base reproducible para comparar tecnicas de clasificacion sobre fondos de ojo, dado que la model card publica QWK, AUC, sensibilidad y especificidad tanto en APTOS como en el conjunto externo IDRiD.
-- Estudio de atajos y sesgos en datasets medicos: el modelo documenta un atajo por metadatos de archivo (QWK 0,652 solo con resolucion, aspecto, brillo y tamano), lo que lo convierte en material didactico para analizar fuga de informacion en conjuntos publicos.
-- Analisis de calibracion y transporte de umbrales: permite reproducir el hallazgo de que el error de calibracion pasa de 0,03 en APTOS a 0,12 en IDRiD, y que un umbral ajustado para sensibilidad 0,90 en APTOS rinde 0,82 en IDRiD.
-- Auditoria de ruido de etiquetas: el dato de que los duplicados presentan grados contradictorios en el 29 por ciento de los casos sirve para cuantificar el techo de precision de un etiquetado imperfecto en un problema de clasificacion medica.
-- Prototipado de servicios de inferencia en CPU: el artefacto ONNX y la API HTTP incluida permiten montar un servicio de demostracion sin GPU, util para validar arquitecturas de despliegue en entornos con recursos limitados.
-- Docencia y formacion en IA medica: la model card integra las limitaciones como JSON consultable (`GET /model-card`), lo que facilita usarlo como ejemplo de documentacion responsable y de comunicacion de caveats en modelos de salud.
+- Cribado poblacional en investigación: el modelo permite procesar lotes de retinografías y priorizar casos derivables para revisión especializada, con la advertencia de que solo debe emplearse en contextos de estudio y nunca en atención real.
+- Evaluación de pipelines de imagen médica: sirve como referencia reproducible para comparar preprocesamiento, calibración y umbrales en un clasificador de fondo de ojo ya entrenado.
+- Docencia y formación en validación externa: el repositorio documenta métricas en tres conjuntos y el análisis de atajos, lo que lo convierte en material didáctico sobre deriva de dominio y calibración.
+- Despliegue en entornos sin GPU: al ser ONNX y funcionar en CPU, puede integrarse en servicios ligeros o en el navegador mediante el Space de demostración, donde la imagen no sale del dispositivo.
+- Investigación sobre incertidumbre: la dispersión entre pliegues permite estudiar estrategias de rechazo o de derivación a revisión humana cuando los pliegues discrepan.
+- Prototipado de interfaces clínicas: la API sencilla (grado, flag, puntuación, dispersión) facilita construir demos de triaje sin infraestructura de inferencia compleja.
+- Auditoría de sesgos de adquisición: el clasificador de metadatos descrito en la model card puede reutilizarse para detectar atajos de cámara o resolución en otros conjuntos de retinografía.
 
 ## Benchmarks y rendimiento
 
-| Metrica | APTOS test | IDRiD (externo) |
-|---|---|---|
-| QWK | 0,9091 | 0,8045 |
-| ROC AUC de derivacion | 0,983 | 0,984 |
-| Sensibilidad de derivacion | 0,956 | 0,885 |
-| Especificidad de derivacion | 0,917 | 0,987 |
+Resultados reportados por el autor en la model card:
 
-Notas de la model card sobre estos resultados: IDRiD procede de otra camara, otro pais y otro equipo de gradacion, y todas sus imagenes comparten una unica resolucion, de modo que el atajo de adquisicion descrito no esta disponible alli. No hubo fine-tuning y los umbrales de APTOS no se reajustaron; la discriminacion se transfirio esencialmente intacta. En IDRiD el modelo emitio 8 predicciones de grado 4 donde habia 64, es decir, comprime la parte alta de la escala, aunque solo 2 de 148 casos graves se clasificaron como no derivables. La calibracion empeoro (error de 0,03 a 0,12) y un umbral fijado para sensibilidad 0,90 en APTOS entrego 0,82 en IDRiD.
+| Métrica | APTOS test | IDRiD (externo) | Messidor-2 (externo) |
+|---|---|---|---|
+| QWK | 0,9091 | 0,8045 | 0,4928 |
+| ROC AUC (derivable) | 0,983 | 0,984 | 0,819 |
+| Sensibilidad (derivable) | 0,956 | 0,885 | 0,328 |
+| Especificidad (derivable) | 0,917 | 0,987 | 0,990 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de texto, por no ser aplicables a este modelo.
 
 ## Requisitos de hardware
 
-- El autor exporto el modelo a ONNX para servicio en CPU, de modo que la inferencia no depende de GPU.
-- El repositorio ocupa 0,1 GB, lo que corresponde a los pesos ONNX de los cinco pliegues de EfficientNet-B0.
-- VRAM estimada para inferencia: no disponible de forma numerica en la informacion proporcionada; por diseno, el modelo esta pensado para ejecutarse sin GPU.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU de consumo actual puede alojar un ensemble de EfficientNet-B0, pero no hay cifras publicadas que lo confirmen.
-- Cabe en GPU de consumo: previsiblemente si, al tratarse de una arquitectura compacta exportada a ONNX, aunque la model card no lo declara.
-- Opciones de despliegue: ONNX Runtime sobre el endpoint HTTP incluido (`POST /predict`, `GET /model-card`, `GET /health`). vLLM, llama.cpp, Ollama o TGI no son aplicables, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no aplica; el modelo se sirve en CPU. El repositorio completo ocupa 0,1 GB, por lo que la inferencia cabe holgadamente en memoria RAM convencional.
+- GPU recomendadas: no necesarias. Cualquier GPU serviría para acelerar el preprocesamiento, pero el diseño está orientado a CPU.
+- Cabe en GPU de consumo: sí, aunque no es el objetivo; también en CPU de instancias gratuitas (el autor sirve una demo en una instancia CPU gratuita de Render).
+- Opciones de despliegue: ONNX Runtime en servidor propio, el servidor HTTP incluido en el repositorio, y un Space de Hugging Face que ejecuta la inferencia en el navegador.
+- Latencia y throughput: no disponible. El autor advierte que la instancia de demostración en Render duerme cuando está inactiva y la primera petición tras una pausa tarda aproximadamente un minuto.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks de modelos comparables en la informacion disponible, por lo que no es posible establecer una comparativa numerica fiable. Como referencia de categoria, este modelo se situa en el grupo de clasificadores de retinopatia diabetica entrenados sobre APTOS-2019 y evaluados con QWK y ROC AUC de derivacion, y su rasgo diferencial documentado es la validacion externa sobre IDRiD sin reajuste de umbrales y la publicacion explicita de sus modos de fallo.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Cualitativamente, este modelo se distingue de otros clasificadores de retinopatía publicados por su documentación explícita de validación externa en dos conjuntos independientes (IDRiD y Messidor-2), por la publicación de la dispersión entre pliegues como medida de incertidumbre y por el análisis del atajo de metadatos de adquisición. Frente a modelos con licencias restrictivas, aquí la licencia MIT facilita la reutilización, aunque la ausencia de validación clínica limita su uso a investigación.
 
-| Modelo | Parametros | Contexto / entrada | QWK (APTOS) | AUC derivacion (IDRiD) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| APTOS retinopathy grader (senanurcetin) | no disponible | imagen de fondo de ojo; ensemble de 5 pliegues | 0,9091 | 0,984 | MIT | Hugging Face, ONNX |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Criterio | APTOS retinopathy grader | Alternativas comparables |
+|---|---|---|
+| Arquitectura | EfficientNet-B0 x5 (ensemble) | no disponible |
+| Parámetros | ~5,3 M por pliegue | no disponible |
+| Contexto | no aplica (imagen) | no disponible |
+| Validación externa | IDRiD y Messidor-2 documentadas | no disponible |
+| Licencia | MIT | no disponible |
+| Disponibilidad | ONNX en Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: modelo de referencia entrenado con un unico conjunto publico, sin validacion clinica ni autorizacion regulatoria. El autor indica expresamente que no debe usarse para la atencion de ninguna persona.
-- Existe un atajo en los datos de entrenamiento: un clasificador que solo ve metadatos de archivo (resolucion, relacion de aspecto, brillo, tamano) alcanza QWK 0,652 en APTOS sin observar la retina, porque la camara correlaciona con la prevalencia de la enfermedad.
-- Las etiquetas son ruidosas: las imagenes duplicadas presentan grados contradictorios en el 29 por ciento de los casos, lo que situa la precision de una etiqueta individual cerca del 84 por ciento; el modelo no puede ser mas correcto que sus etiquetas.
-- El grado se degrada en poblaciones nuevas: en IDRiD se emitieron 8 predicciones de grado 4 frente a 64 reales, comprimiendo el tramo alto de la escala. La salida de cinco grados no deberia confiarse fuera de la distribucion de entrenamiento; la bandera de derivacion es la salida que se mantuvo robusta.
-- Las probabilidades estan subconfiadas fuera de APTOS: el error de calibracion sube de 0,03 a 0,12 y un umbral ajustado para sensibilidad 0,90 en APTOS rinde 0,82 en IDRiD.
-- No hay mapas de atencion: se implemento y midio Grad-CAM, y los pliegues discrepan sobre las regiones atendidas tanto como pesos entrenados frente a no entrenados, por lo que no se ofrece heatmap para evitar una interpretabilidad aparente pero no valida.
-- Diferencia de preprocesado: las cargas se preprocesan desde el origen, mientras que el entrenamiento leyo imagenes cacheadas en JPEG; las puntuaciones brutas pueden diferir ligeramente de la evaluacion offline, si bien en seis imagenes reservadas coincidio el grado predicho.
-- La licencia MIT permite uso comercial del artefacto, pero no cubre ni sustituye las autorizaciones regulatorias necesarias para cualquier aplicacion clinica.
-- Con 0 descargas y 0 likes en el momento de la consulta, el modelo carece de validacion independiente por parte de terceros.
+- No es un dispositivo médico: no tiene validación clínica ni aprobación regulatoria; el autor prohíbe explícitamente su uso en la atención de pacientes.
+- Enfermedad moderada sin exudados duros se infravalora: en Messidor-2, el 83% de los ojos moderados se clasificaron por debajo del grado 2. El flag de derivación debe leerse como "enfermedad de nivel exudativo o peor".
+- Existe un atajo en los datos de entrenamiento: un clasificador basado solo en metadatos de fichero alcanza QWK 0,652 en APTOS sin ver la retina, porque la cámara correlaciona con la prevalencia de enfermedad.
+- Las etiquetas son ruidosas: imágenes duplicadas presentan grados contradictorios el 29% de las veces, lo que sitúa la exactitud de una etiqueta individual cerca del 84%.
+- El grado deriva en poblaciones nuevas: en IDRiD emitió 8 predicciones de grado 4 donde había 64, comprimiendo la parte alta de la escala; el grado de cinco clases no debe confiarse fuera de la distribución de entrenamiento.
+- Calibración deficiente fuera de APTOS: el error de calibración sube de 0,03 en APTOS a 0,12 en IDRiD y 0,15 en Messidor-2; un umbral fijado para sensibilidad 0,90 en APTOS dio 0,82 en IDRiD, y un umbral reajustado en un conjunto externo no transfirió al otro.
+- No se ofrece mapa de atención: Grad-CAM se implementó y midió, pero los pliegues discrepan sobre dónde mira el modelo tanto como pesos entrenados y no entrenados, por lo que un mapa de calor resultaría engañoso.
+- Diferencia de preprocesamiento: las subidas se preprocesan desde el origen mientras el entrenamiento leyó imágenes cacheadas en JPEG, lo que puede alterar ligeramente las puntuaciones brutas.
+- Restricciones de licencia: MIT permite uso comercial, pero las limitaciones clínicas y de validación hacen desaconsejable cualquier aplicación en producción sanitaria.
+- Idiomas: no aplica, pero la ausencia de metadatos de idioma refleja que el modelo no produce texto ni interactúa en lenguaje natural.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/senanurcetin/aptos-retinopathy-grader
-- Codigo fuente, analisis y resultados del autor: https://github.com/senanurcetin/APTOS-2019-diabetic-retinopathy
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo; todos los enlaces obtenidos eran contenido no relacionado y se han descartado.
+- Repositorio de código y análisis: https://github.com/senanurcetin/APTOS-2019-diabetic-retinopathy
+- Demo en navegador (Space): https://huggingface.co/spaces/senanurcetin/aptos-retinopathy-referral
+- Demo en servidor (Render): https://aptos-2019-diabetic-retinopathy.onrender.com
+- Actualización de investigación de octubre: https://github.com/senanurcetin/APTOS-2019-diabetic-retinopathy/tree/8f1a26f472b9b0f5547e89f220d1ad5c808a703d
+- Cuaderno de investigación en Kaggle: https://www.kaggle.com/code/senanuretin/aptos-three-predictions-i-wrote-before-the-data

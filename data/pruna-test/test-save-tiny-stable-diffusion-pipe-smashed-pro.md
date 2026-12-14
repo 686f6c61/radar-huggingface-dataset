@@ -2,82 +2,89 @@
 
 ## Resumen
 
-`pruna-test/test-save-tiny-stable-diffusion-pipe-smashed-pro` es un artefacto de prueba publicado por el usuario `pruna-test` en Hugging Face, generado con la librería de optimización de modelos [pruna](https://github.com/PrunaAI/pruna) de Pruna AI. Se trata de un pipeline de difusión texto-a-imagen (`StableDiffusionPipeline` de diffusers) de tamano "tiny", es decir, un modelo de dimensiones reducidas pensado para validar el flujo de guardado y carga de la herramienta, no para generación de imágenes de calidad.
+`pruna-test/test-save-tiny-stable-diffusion-pipe-smashed-pro` es un artefacto de prueba publicado por la organizacion `pruna-test` dentro del ecosistema de la libreria Pruna, un framework de optimizacion de modelos orientado a desarrolladores. El identificador indica que se trata de un pipeline de difusion de tipo Stable Diffusion en version "tiny" (reducida, presumiblemente para pruebas) que ha pasado por el proceso de "smash" de Pruna Pro, es decir, por una configuracion de compresion y optimizacion gestionada por dicha herramienta.
 
-El modelo pesa practicamente nada (el repo ocupa 0.0 GB y el recuento de parametros en safetensors es de 18.464, es decir, unas dieciocho mil variables, varios ordenes de magnitud por debajo de cualquier modelo de difusión real). Por tanto, su interes es exclusivamente tecnico y de infraestructura: sirve para comprobar que la integración entre `pruna_pro` y diffusers funciona correctamente en un entorno de pruebas.
+El modelo resuelve la tarea de generacion de imagenes a partir de texto (pipeline `text-to-image`) y se distribuye en formato `safetensors` con integracion nativa en `diffusers` (`StableDiffusionPipeline`). Su interes es fundamentalmente practico para el desarrollo: sirve como ejemplo verificable de como Pruna serializa un modelo comprimido y de como se recarga posteriormente mediante `PrunaProModel.from_pretrained`.
 
-No debe confundirse con un modelo de produccion. La model card es una plantilla autogenerada por pruna y la configuracion de compresion (`smash_config.json`) tiene todas las optimizaciones desactivadas, con `device: "cpu"` y `batch_size: 1`. Es relevante ahora unicamente como referencia de como Pruna serializa sus modelos optimizados y como se cargan con `PrunaProModel.from_pretrained`.
+No obstante, conviene subrayar que el repositorio pesa 0.0 GB, lo que apunta a un artefacto vacio o casi vacio, y que la configuracion de "smash" registrada tiene todos los metodos de optimizacion desactivados (`false`), con `device: cpu` y `batch_size: 1`. Se trata, por tanto, de un modelo de test y no de un checkpoint destinado a produccion. La informacion disponible sobre arquitectura interna, parametros y datos de entrenamiento es practicamente nula.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion pipeline (diffusers), variante "tiny" de prueba |
-| Parametros totales | 18.464 (segun safetensors) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-imagen) |
-| Tipos de cuantizacion | no disponible (todas las opciones del `smash_config` estan a `false`) |
+| Arquitectura | pipeline de difusion text-to-image (clase `diffusers.StableDiffusionPipeline`); arquitectura interna no disponible |
+| Parametros totales | no disponible (el recuento figura como no verificado y no debe inferirse del tamano de pesos) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica a un pipeline de difusion en el sentido de LLM) |
+| Tipos de cuantizacion | no disponible; la configuracion de smash no activa ninguna cuantizacion (awq, gptq, hqq, fp8, fp4, int8, quanto, torchao, todos en `false`) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (via diffusers) |
+| Formato de pesos | safetensors |
+| Libreria | diffusers |
+| Pipeline | text-to-image |
+| Tamano del repositorio | 0.0 GB |
+| Descargas | 520 |
+| Likes | 1 |
+| Fecha de creacion | 2025-10-02 |
+| Ultima actualizacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un `StableDiffusionPipeline` de la libreria diffusers, pero en una configuracion "tiny" (dimensiones reducidas de UNet, VAE y text encoder) empleada como fixture de pruebas. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO; la model card no los menciona y el tamano del modelo descarta un entrenamiento real a escala.
+La unica informacion estructural disponible es que el artefacto se carga mediante la clase `StableDiffusionPipeline` de `diffusers`, lo que implica un pipeline de difusion latente con un text encoder, un UNet y un VAE decoder como componentes tipicos. El sufijo "tiny" sugiere una variante de dimensiones reducidas empleada para pruebas, pero no se especifica el numero de canales, capas ni resolucion de entrenamiento.
 
-La innovacion tecnica relevante no esta en el modelo sino en el envoltorio: Pruna AI aplica un pipeline de "smashing" (compresion y optimizacion) cuyas opciones se registran en `smash_config.json`. En este caso todas las tecnicas estan desactivadas (`awq`, `gptq`, `fp8`, `torch_compile`, `deepcache`, `sage_attn`, `stable_fast`, etc.), lo que sugiere que el artefacto se genero sin aplicar ninguna optimizacion, probablemente para validar el guardado/carga (`save_fns: []`, `load_fns: ["diffusers"]`).
+El modelo se ha generado con la libreria Pruna (`pruna_pro`), cuyo fichero `smash_config.json` describe los metodos de optimizacion aplicados. En este caso, todos los flags de compresion y aceleracion estan desactivados: no hay cuantizacion (awq, gptq, hqq, fp8, fp4), no hay destilacion (`text_to_image_distillation_*`), no hay caching (`deepcache`, `fastercache`, `pab`), no hay atencion eficiente (`flash_attn3`, `sage_attn`, `ring_attn`) ni compilacion (`torch_compile`, `torchao`). La configuracion declara `device: cpu`, `batch_size: 1` y `load_fns: ["diffusers"]`. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, algo esperable en un pipeline de difusion y, en cualquier caso, ausente en la model card.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline texto-a-imagen de diffusers).
-- Carga mediante `PrunaProModel.from_pretrained` de la libreria `pruna_pro`.
-- Compatible con el cargador estandar de diffusers (`DiffusionPipeline.from_pretrained`).
-- Etiquetado como `endpoints_compatible`, lo que indica que puede desplegarse en Hugging Face Inference Endpoints.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se documentan modos especiales (thinking, vision, audio).
+- Generacion de imagenes a partir de descripciones textuales (text-to-image) mediante el pipeline `diffusers`.
+- Carga y ejecucion a traves de `PrunaProModel.from_pretrained`, que aplica la configuracion de optimizacion almacenada en `smash_config.json`.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que permite su despliegue en infraestructura de inferencia gestionada.
+- Serializacion y recarga de configuraciones de compresion de Pruna, util para validar flujos de guardado y carga.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento; se trata de un modelo generativo de imagen, no de un LLM.
 
 ## Casos de uso
 
-- Pruebas de integracion de la libreria pruna: validar que `PrunaProModel.from_pretrained` carga correctamente un pipeline guardado antes de aplicarlo a modelos reales.
-- CI/CD de pipelines de difusion: usar este artefacto como fixture ligero (18.464 parametros) en tests automatizados sin consumir GPU ni ancho de banda.
-- Desarrollo de la capa de serializacion de Pruna: comprobar el comportamiento de `smash_config.json` y de las funciones `save_fns`/`load_fns` en escenarios controlados.
-- Validacion de compatibilidad con diffusers: verificar que un modelo guardado por pruna se puede recargar con la API estandar de diffusers.
-- Pruebas de despliegue en Inference Endpoints: al estar marcado como `endpoints_compatible`, sirve para ensayar el flujo de despliegue sin coste de inferencia significativo.
-- Formacion y demos internas: mostrar el flujo completo de "smash y guardado" de Pruna sin necesidad de descargar un checkpoint de varios GB.
+- Validacion de pipelines de compresion: el artefacto permite comprobar que una configuracion de Pruna se serializa correctamente en `smash_config.json` y se recarga con `PrunaProModel.from_pretrained`, dentro de tests de integracion de la propia libreria.
+- Pruebas de extremo a extremo en CI: al ser un modelo "tiny" con repo de 0.0 GB, encaja en suites automatizadas que necesitan ejercitar el ciclo completo de carga e inferencia sin coste de almacenamiento ni de GPU.
+- Demostracion de integracion con `diffusers`: sirve para verificar que un `StableDiffusionPipeline` empaquetado por Pruna sigue siendo consumible por las APIs estandar de Hugging Face.
+- Prototipado de endpoints: gracias al tag `endpoints_compatible`, puede desplegarse en un endpoint de prueba para validar el enrutamiento y el contrato de la API antes de sustituirlo por un checkpoint real.
+- Formacion interna: util como ejemplo didactico de como se estructura un artefacto de Pruna Pro y que campos contiene su configuracion de smash.
+- Verificacion de compatibilidad de versiones: permite comprobar que una version concreta de `pruna_pro` y de `diffusers` cargan el artefacto sin errores tras actualizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de imagen (FID, CLIP score), latencia ni throughput, y el tamano del repositorio (0.0 GB) impide cualquier evaluacion de rendimiento real.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB; con 18.464 parametros el modelo cabe en CPU sin problemas.
-- GPU recomendadas: ninguna en particular; funciona en CPU. Cualquier GPU consumer (incluso integradas) es suficiente.
-- Cabe en cualquier GPU consumer y en CPU.
-- Opciones de despliegue: `pruna_pro` (`PrunaProModel`), diffusers (`DiffusionPipeline`), Hugging Face Inference Endpoints (tag `endpoints_compatible`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline de difusion).
-- Latencia y throughput: no disponibles; al ser un modelo de prueba, los numeros no serian representativos.
+- VRAM estimada: no disponible. El tamano del repositorio es 0.0 GB y el recuento de parametros figura como no verificado, por lo que no es posible estimar requisitos de memoria.
+- GPU recomendadas: no disponibles. La configuracion de smash declara `device: cpu`, lo que sugiere que el artefacto esta pensado para ejecutarse en CPU en su estado actual.
+- Compatibilidad con GPU de consumo: no confirmada; al no conocerse el tamano real de los pesos no puede afirmarse que quepa en una RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: carga mediante `pruna_pro` (`PrunaProModel.from_pretrained`) o mediante `diffusers` (`StableDiffusionPipeline`); el tag `endpoints_compatible` indica soporte para endpoints gestionados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a LLM y no a pipelines de difusion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (artefactos de prueba de frameworks de optimizacion). Como referencia cualitativa, un `StableDiffusionPipeline` real (p. ej. SD 1.5) tiene del orden de 10^9 parametros, mientras que este artefacto tiene 18.464, por lo que la comparacion cuantitativa carece de sentido.
+No disponible. No se han proporcionado datos de otros pipelines de difusion comparables (por ejemplo, variantes tiny de Stable Diffusion, SDXL-Turbo o modelos de la familia SD) en la informacion suministrada, y las diferencias de tamano y naturaleza del artefacto impiden una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo funcional para generacion de imagenes: el tamano (18.464 parametros) y el nombre "tiny" indican que es un artefacto de prueba.
-- La model card es una plantilla autogenerada; no aporta informacion sobre sesgos, datos ni evaluacion.
-- Todas las optimizaciones de pruna estan desactivadas en `smash_config.json`; no representa el rendimiento de un modelo "smashed" real.
-- Configurado con `device: "cpu"` y `batch_size: 1`; no hay indicios de soporte GPU en esta configuracion concreta.
-- Licencia apache-2.0 permite uso comercial del artefacto, pero al no ser un modelo utilizable en produccion el punto es irrelevante en la practica.
-- Riesgo de alucinacion: no aplica en el sentido habitual (no es un LLM), pero la salida de imagenes no tendra calidad ni coherencia.
-- No usar como sustituto de un checkpoint de Stable Diffusion en entornos reales.
+- Artefacto de prueba: el prefijo `pruna-test` y el tamano de repositorio de 0.0 GB indican que no es un modelo destinado a uso real ni a produccion.
+- Configuracion de smash vacia: todos los metodos de optimizacion estan desactivados, por lo que el supuesto "pro" del nombre no se traduce en ninguna compresion efectiva en este checkpoint.
+- Ausencia de datos de entrenamiento: no se documenta dataset, numero de pasos ni procedencia de los pesos, lo que impide evaluar sesgos o calidad.
+- Riesgo de alucinacion visual: como cualquier modelo generativo de imagen, puede producir contenido incoherente o no fiel al prompt; no hay evaluaciones publicadas que lo cuantifiquen.
+- Idiomas no declarados: se desconoce que lenguas comprende el text encoder, por lo que el soporte multilingue no esta garantizado.
+- Licencia apache-2.0: permite uso comercial y modificacion con atribucion, pero al tratarse de un artefacto de test no se recomienda su despliegue en productos.
+- Ejecucion en CPU por defecto: la configuracion declara `device: cpu`, lo que implica latencias altas si se usa tal cual.
+- Sin garantias de mantenimiento: al ser un repositorio de pruebas, puede eliminarse o quedar obsoleto sin aviso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-stable-diffusion-pipe-smashed-pro
-- Repositorio de Pruna: https://github.com/PrunaAI/pruna
+- Modelo en Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-stable-diffusion-pipe-smashed-pro
+- Repositorio de Pruna en GitHub: https://github.com/PrunaAI/pruna
 - Documentacion de Pruna: https://docs.pruna.ai/en/stable/
 - Twitter de Pruna AI: https://twitter.com/PrunaAI
 - GitHub de Pruna AI: https://github.com/PrunaAI
-- LinkedIn de Pruna AI: https://www.linkedin.com/company/93832878/
+- LinkedIn de Pruna AI: https://www.linkedin.com/company/93832878/admin/feed/posts/?feedType=following
 - Discord de Pruna AI: https://discord.gg/JFQmtFKCjd
 - Reddit de Pruna AI: https://www.reddit.com/r/PrunaAI/

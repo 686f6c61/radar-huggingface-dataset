@@ -2,109 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-SiOQ-7.6bpw-sm12x es una cuantización mixta del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario unigilby. No se trata de un modelo nuevo, sino de un empaquetado optimizado para hardware concreto: emplea el formato propietario SIOQ0001 (Silicon-Optimized Quantization) del runtime TensorFold, diseñado para maximizar el ancho de banda de memoria en GPUs Blackwell (sm_12x), en particular la NVIDIA DGX Spark GB10 con 128 GiB de memoria unificada.
+Qwen4-35B-A3B-SiOQ-7.6bpw-sm12x es una distribucion cuantizada del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario unigilby. No se trata de un modelo nuevo entrenado desde cero, sino de un reempaquetado en formato SiOQ (Silicon-Optimized Quantization) que combina precision mixta FP6 E2M3 y NVFP4 para maximizar el rendimiento en memoria y la fidelidad numerica sobre hardware NVIDIA Blackwell. El checkpoint mantiene la arquitectura MoE original de 35,9B parametros totales con 3B activos por token, ademas de un codificador de vision en BF16 sin perdida.
 
-El modelo base es un transformer MoE de Qwen con aproximadamente 35.900 millones de parámetros totales, de los cuales unos 3.000 millones estarían activos por token (la nomenclatura A3B lo indica), e incluye una tabla de embeddings por capa (PLE) de 10.700 millones de parámetros almacenada en formato mmap de copia cero, además de un codificador visual para tareas image-text-to-text.
+La relevancia de esta ficha reside en que el formato SiOQ no emplea safetensors ni GGUF, sino shards propietarios `SIOQ0001` de mmap zero-copy, lo que reduce el tiempo de carga en frio a 28,6 s y permite servir streams de 128K tokens con KV cache en FP4. El modelo esta afinado especificamente para DGX Spark GB10 (`sm_121a`) y GPUs Blackwell `sm_12x`, por lo que no es portable a arquitecturas anteriores sin recompilar los kernels.
 
-La relevancia de esta ficha radica en que documenta una receta de cuantización de precisión mixta (FP6 E2M3 a 6,25 bpw en tensores densos y NVFP4 con group_size=16 en las capas de expertos enrutados), con métricas de rendimiento medidas sobre hardware específico y con verificación de fidelidad numérica frente al modelo sin cuantizar. Es un artefacto de despliegue, no un modelo entrenado desde cero, y su utilidad está condicionada al stack TensorFold y a las GPUs objetivo.
+El checkpoint incluye un drafter especulativo MTP cuantizado a NVFP4 dentro del propio peso, eliminando la necesidad de descargar un modelo auxiliar. La licencia es Apache 2.0 y el repo pesa 34,1 GB, con 31,71 GiB de pesos efectivos a 7,6 bits por parametro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con tabla PLE, MTP integrado y codificador de visión BF16 |
-| Parametros totales | 35,9B (incluye 10,7B de tabla PLE n-gram) |
-| Parametros activos | ~3B por token (nomenclatura A3B; cifra exacta no disponible) |
-| Longitud de contexto | 131.072 tokens (128K) verificados en el checkpoint; 113K–115K verificados en pruebas |
-| Tipos de cuantizacion | FP6 E2M3 (6,25 bpw) en densos, mixer, hyper-connection y lm_head; NVFP4 (group_size=16) en 41 capas de expertos MoE y MTP; BF16 sin pérdida en codificador visual; media efectiva 7,6 bpw |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con MTP integrado |
+| Parametros totales | 35,9B (incluye 10,7B de tabla de embeddings n-grama PLE) |
+| Parametros activos | 3B por token (MoE) |
+| Longitud de contexto | 131.072 tokens (128K) verificados |
+| Tipos de cuantizacion | FP6 E2M3 (6,25 bpw) en densos/mixer/lm_head; NVFP4 (group_size=16) en 41 capas expertas MoE y PLE; BF16 en vision encoder; KV cache FP4 E4M3 block16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SIOQ0001 v0.8.0 (3 shards page-aligned de 4 KiB); 0 ficheros .safetensors; 31,71 GiB de pesos, 31,77 GiB totales en 27 ficheros con hash |
+| Formato de pesos | Shards `SIOQ0001` v0.8.0 (3 ficheros, 31,71 GiB), 0 ficheros `.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidades multimodales: procesa imagen y texto y genera texto, con un codificador visual que en esta cuantización se conserva en BF16 sin pérdida. La nomenclatura A3B indica que, pese a los 35,9B parámetros totales, solo una fracción reducida (del orden de 3B) se activa por token, lo que reduce el coste computacional por paso de decodificación. El checkpoint incorpora además pesos MTP (multi-token prediction) cuantizados a NVFP4 que actúan como drafter especulativo integrado, sin necesidad de descargar un drafter separado.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35,9B parametros totales y 3B activos por token, complementada con un codificador de vision para tareas image-text-to-text. Incluye un modulo MTP (Multi-Token Prediction) que actua como drafter especulativo para decodificacion acelerada. La innovacion principal de esta distribucion es el formato SiOQ: un contenedor de pesos con mmap zero-copy, cabeceras CRC32C embebidas y empaquetado de precision mixta por tipo de tensor (FP6 E2M3 para densos, NVFP4 para expertos MoE y tablas PLE, BF16 para vision).
 
-La receta de cuantización es el elemento diferencial: los tensores densos, de mixer, de hyper-connection y el lm_head se preempaquetan en FP6 E2M3 nativo (6,25 bpw), mientras que las 41 capas de expertos enrutados, los expertos integrados del MTP y las tablas PLE se cuantizan a NVFP4 con group_size=16. La caché KV usa un formato bf16x2 con bloques fp4_e4m3_block16 (1,52 GiB por flujo de 128K, 2,31 veces menor que una KV en BF16). El runtime TensorFold implementa kernels fusionados shared-expert-in-MoE, CUDA decode graphs y streaming mmap de la tabla PLE. No se dispone de información sobre el volumen o composición del dataset de entrenamiento del modelo base, ni sobre si se aplicaron RLHF o DPO; esos datos corresponden a la model card de Qwen/Qwen4-35B-A3B, no incluida en la información disponible.
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF/DPO) en la documentacion proporcionada. La cuantizacion SiOQ no reentrena pesos: empaqueta los originales con verificacion de divergencia KL (0,0000192 frente a BF16 en `lm_head`, con 100% de acuerdo Top-1 y 38,52 dB SQNR). El checkpoint incluye kernels fusionados shared-expert-in-MoE, CUDA decode graphs y streaming mmap de la tabla PLE.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno con ventana de contexto de 128K tokens, verificada con pruebas needle-in-a-haystack a 10K y con contexto de 113K–115K.
-- Comprensión de imagen y texto (pipeline image-text-to-text) mediante codificador visual BF16 conservado sin cuantizar; la configuración de producción habilita `--vision`.
-- Razonamiento matemático: la suite de calidad interna obtiene 97/100 en gsm8k.
-- Conocimiento general y evaluación tipo MMLU: 77/100 en la suite interna del autor.
-- Seguimiento de instrucciones: 20/20 en el conjunto de instrucciones de la suite de calidad.
-- Contexto largo: 8/8 en el conjunto long_context de la suite.
-- Decodificación especulativa integrada mediante MTP cuantizado a NVFP4, con paridad greedy verificada entre modo plano y MTP.
-- Modo thinking conmutable (las pruebas de rendimiento se ejecutan con `thinking=off`); el modelo base soporta etiquetas think según la nomenclatura de Qwen, aunque la model card no detalla su comportamiento.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno con hasta 128K tokens de contexto.
+- Razonamiento y matematicas (suite interna: 97/100 en GSM8K).
+- Comprension de conocimiento general (77/100 en MMLU en la suite del autor).
+- Capacidades multimodales image-text-to-text con encoder de vision BF16 sin cuantizar.
+- Decodificacion especulativa MTP integrada (drafter NVFP4 embebido, sin descarga adicional).
+- Seguimiento de instrucciones (20/20 en la suite interna de instructions).
+- Long-context retrieval (8/8 en long_context; needle-in-a-haystack PASS a 10K y contexto verificado a 113K–115K).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en DGX Spark GB10 para inferencia local de un modelo multimodal de 35,9B: el checkpoint está empaquetado específicamente para sm_121a con 128 GiB de memoria unificada, con carga en frío de 28,6 s y decodificación de ~104 tok/s en modo T=1.0, lo que permite servir un asistente multimodal en una única máquina de escritorio-sobremesa.
-- Análisis de documentos largos con imágenes: la ventana de 128K tokens y el codificador visual habilitado permiten procesar informes, contratos o papers con figuras en una sola pasada, manteniendo el contexto completo sin truncamiento.
-- Generación de código asistida con decodificación especulativa: el MTP integrado eleva la decodificación greedy a 127,08 tok/s en código, adecuado para autocompletado interactivo en IDE o revisión de parches en pipelines de CI/CD.
-- Servicio conversacional multi-usuario: la configuración verificada usa `--parallel 4`, de modo que cuatro flujos concurrentes comparten el mismo checkpoint con caché KV fp4 de 1,52 GiB por flujo de 128K, lo que encaja en un servidor de atención al cliente interno con contexto largo.
-- Reanudación rápida de sesiones largas: la recarga de prefijo KV desde NVMe en frío tarda 10,60 ms para 4K y 1,48 s para 115K, lo que permite reanudar conversaciones o análisis de contexto largo tras un reinicio sin recomputar el prefill.
-- Evaluación de fidelidad de cuantización: investigadores que comparan recetas de cuantización pueden usar este checkpoint como referencia, ya que publica KL de 0,0000192 y 100,0% de acuerdo Top-1 frente a BF16 en el lm_head, con suite de calidad reproducible (digest cb6d38c977a7).
-- Prototipado de aplicaciones image-text-to-text en estaciones Blackwell: al no requerir drafter separado ni ficheros safetensors, simplifica el despliegue en entornos con TensorFold ya compilado para sm_121a.
+- Servicio de chat multimodal en DGX Spark GB10: el modelo puede atender conversaciones con imagenes y texto simultaneamente gracias al encoder de vision BF16 y a los 131K tokens de contexto, con throughput medido de ~104 tok/s en decodificacion a temperatura 1.0.
+- Analisis de documentos largos con imagenes: la ventana de 128K y el KV cache FP4 (1,52 GiB por stream de 128K) permiten procesar informes extensos con figuras en una sola pasada, verificado con needle-in-a-haystack a 10K y contexto de 113K–115K.
+- Inferencia de baja latencia en workstations Blackwell: con decodificacion especulativa MTP activada se alcanzan 127,08 tok/s en codigo y 98,09 tok/s en chat en modo greedy, adecuado para asistentes interactivos.
+- Despliegue con multiples sesiones concurrentes: `--parallel 4` con 128K de contexto permite servir cuatro conversaciones simultaneas en los 128 GiB de memoria unificada del GB10.
+- Recarga rapida de prefijos en produccion: el formato `.sioq-kv` permite recargar prefijos de 4K en 10,60 ms y de 115K en 1,48 s desde NVMe con O_DIRECT, util para cachear system prompts largos entre peticiones.
+- Razonamiento matematico asistido: con 97/100 en GSM8K de la suite interna, es adecuado para tutoria o resolucion de problemas paso a paso en entornos educativos o de analisis financiero.
+- Generacion de codigo en pipelines: el modelo alcanza 104,05 tok/s en decodificacion de codigo y 127,08 tok/s con MTP greedy, lo que lo hace viable para autocompletado y generacion en IDE sobre hardware Blackwell.
 
 ## Benchmarks y rendimiento
 
-Medidos por el autor en NVIDIA DGX Spark GB10 (sm_121a, 128 GiB) con `--context 131072 --parallel 4 --vision`:
+Resultados medidos por el autor en NVIDIA DGX Spark GB10 (`sm_121a`, 128 GiB) con `--context 131072 --parallel 4 --vision`:
 
-| Metrica | Resultado | Protocolo |
-|---|---:|---|
-| Decode T=1.0 c=1 (código / chat) | 104,05 / 104,34 tok/s | 3 semillas (101, 202, 303), top_p=0.95, top_k=20, thinking=off |
-| Decode e2e T=1.0 (código / chat) | 101,98 / 102,41 tok/s | misma configuración |
-| Decode greedy T=0 con MTP (código / chat) | 127,08 / 98,09 tok/s | E2M3 + NVFP4 + shared-in-MoE fusionado |
-| Prefill en frío pp2K / pp8K | 3.516 / 3.588 tok/s | needle-in-a-haystack 10K PASS |
-| Contexto 113K–115K | 3.177,4 tok/s prefill / 120,4 tok/s decode | verificado |
-| Carga en frío del modelo | 28,6 s | -23,9% frente a carga con empaquetado E2M3 desde safetensors |
-| Recarga KV desde NVMe (4K / 115K) | 10,60 ms / 1,48 s | O_DIRECT + H2D, paridad resumed == fresh |
-| Suite de calidad 228 ítems | 202/228 (88,6%) | T=0, thinking=off, 148,4 s |
-| — gsm8k / mmlu / instructions / long_context | 97/100 / 77/100 / 20/20 / 8/8 | 100% en instrucciones y contexto largo |
-| KL divergence lm_head (FP64) | 0,0000192 | E2M3 6,25 bpw vs BF16, V=248.320, SQNR 38,52 dB |
-| Acuerdo Top-1 lm_head | 100,0% | mismo ámbito que la KL |
+| Metrica | Resultado |
+|---|---|
+| Decodificacion T=1.0 c=1 (codigo / chat) | 104,05 / 104,34 tok/s |
+| Decodificacion greedy T=0 con MTP (codigo / chat) | 127,08 / 98,09 tok/s |
+| Prefill en frio pp2K / pp8K | 3.516 / 3.588 tok/s |
+| Prefill a contexto 113K–115K | 3.177,4 tok/s (decodificacion 120,4 tok/s) |
+| Carga en frio del modelo | 28,6 s (-23,9% vs safetensors) |
+| Recarga `.sioq-kv` desde NVMe (4K / 115K) | 10,60 ms / 1,48 s |
+| Suite `quality_suite.py` (228 items) | 202/228 (88,6%) |
+| — gsm8k / mmlu / instructions / long_context | 97/100 / 77/100 / 20/20 / 8/8 |
+| KL divergence / acuerdo Top-1 (lm_head) | 0,0000192 / 100,0% |
+| SQNR lm_head | 38,52 dB |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU estándar, HumanEval, GSM8K oficial) más allá de la suite interna del autor.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible; los datos anteriores son mediciones internas del autor sobre la suite propia.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 31,77 GiB de pesos en disco; en DGX Spark GB10 se sirve con 128 GiB de memoria unificada y caché KV fp4 de 1,52 GiB por flujo de 128K. Con `--parallel 4` y contexto completo se requiere holgadamente más de 40 GiB de memoria disponible.
-- GPU objetivo: NVIDIA DGX Spark GB10 (sm_121a) y GPUs Blackwell workstation sm_12x. No compatible con arquitecturas anteriores (Ampere, Hopper, Ada) según la información del autor, que compila para `-Dsm=121`.
-- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090, 24 GiB) por tamaño de pesos y por requerir sm_12x; no hay indicación de que funcione en RTX 5090 u otras Blackwell de consumo.
-- Despliegue: exclusivamente mediante el runtime TensorFold (rama sioq), compilado con Zig 0.17.0 y CUDA 13.0+. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI, dado el formato SIOQ0001 propietario.
-- Throughput y latencia: ~104 tok/s en decodificación T=1.0 c=1, ~127 tok/s greedy con MTP en código, prefill de ~3.500 tok/s, carga en frío de 28,6 s. Cifras medidas únicamente en DGX Spark GB10.
+- VRAM/memoria: 31,71 GiB de pesos en disco; en GB10 con memoria unificada de 128 GiB se sirve con contexto 128K y paralelismo 4. En GPUs discretas Blackwell se requiere al menos ~40 GiB de VRAM para pesos mas overhead de runtime y KV cache.
+- GPU objetivo: NVIDIA DGX Spark GB10 (`sm_121a`) y GPUs Blackwell `sm_12x` (workstation). No compatible con Ampere, Ada ni Hopper sin recompilar kernels.
+- GPU de consumo: no cabe en RTX 4090 (24 GiB) ni en RTX 5090 (32 GiB) por el tamano de pesos mas KV cache; requiere hardware Blackwell de gama profesional o superior.
+- Despliegue: exclusivamente mediante `tensorfold-native` (rama `sioq` de gilby/TensorFold), compilado con Zig 0.17.0 y CUDA 13.0+. No soporta vLLM, llama.cpp, Ollama ni TGI por el formato propietario `SIOQ0001`.
+- Latencia y throughput: ver tabla de benchmarks; ~104 tok/s en decodificacion c=1 y ~3.500 tok/s de prefill en GB10.
+- Almacenamiento: 34,1 GB de repo; se recomienda NVMe para aprovechar la recarga `.sioq-kv` con O_DIRECT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-SiOQ-7.6bpw-sm12x (este) | 35,9B totales, ~3B activos | 128K | Apache 2.0 | SIOQ0001, solo TensorFold, solo sm_12x | Cuantización mixta E2M3 + NVFP4, MTP integrado |
-| Qwen/Qwen4-35B-A3B (base) | 35,9B totales, ~3B activos | no disponible | Apache 2.0 | safetensors, ecosistema estándar | Sin cuantizar; referencia de fidelidad para este checkpoint |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | derivado del mismo base | no disponible | no disponible | drafter especulativo separado | Opcional; no requerido para servir con MTP |
+| Qwen4-35B-A3B-SiOQ-7.6bpw (este) | 35,9B totales / 3B activos | 128K | SIOQ0001 | Apache 2.0 | Blackwell sm_12x |
+| Qwen/Qwen4-35B-A3B (base) | 35,9B totales / 3B activos | no disponible | safetensors | Apache 2.0 | Ampere/Ada/Hopper/Blackwell |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de tamaño o categoría similares (por ejemplo, otras familias MoE multimodales) ni de sus cifras de rendimiento.
+La comparativa con modelos de otros fabricantes (Llama, Mistral, DeepSeek) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime TensorFold: el formato SIOQ0001 no es legible por safetensors, transformers, vLLM ni llama.cpp; sin TensorFold compilado para sm_121a el checkpoint es inutilizable.
-- Restricción de hardware: solo funciona en GPUs Blackwell sm_12x; no hay soporte para Ampere, Hopper ni Ada, lo que excluye la mayoría de GPUs de consumo y de centro de datos actuales.
-- Licencia Apache 2.0 en el empaquetado, pero conviene verificar la licencia y condiciones del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial, ya que la información disponible no detalla restricciones adicionales.
-- Sesgos conocidos: no disponible en la información proporcionada; al ser una cuantización del base, hereda los sesgos del modelo original, no documentados aquí.
-- Riesgo de alucinación: no cuantificado en la información disponible; la suite interna de 228 ítems no mide alucinación de forma específica.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe ni calidad por idioma.
-- La suite de calidad obtiene 202/228 (88,6%), con 77/100 en mmlu y 97/100 en gsm8k; son cifras de una suite interna del autor, no benchmarks estándar, y no son directamente comparables con resultados publicados de otros modelos.
-- Las métricas de rendimiento proceden de un único hardware (DGX Spark GB10) y de un único autor; no hay replicación independiente en la información disponible.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de uso en producción por terceros.
-- El uso de decodificación especulativa MTP y de caché KV fp4 puede alterar ligeramente las salidas frente al modelo base; el autor reporta paridad greedy y 100% de acuerdo Top-1 solo en el ámbito del lm_head.
+- Portabilidad limitada: los kernels estan compilados para `sm_121a` y `sm_12x`; no funciona en Ampere, Ada ni Hopper sin recompilacion y posiblemente sin ajustes adicionales.
+- Ecosistema cerrado: requiere el runtime `tensorfold-native` de la rama `sioq` de TensorFold, con dependencia de Zig 0.17.0 y CUDA 13.0+; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Madurez del formato: `SIOQ0001` v0.8.0 es un formato propietario y reciente, con un unico autor y 35 descargas; riesgo de cambios incompatibles en versiones futuras.
+- Idiomas soportados no documentados: no se especifica la cobertura linguistica del modelo base en esta ficha.
+- Riesgo de alucinacion: inherente a los modelos generativos; la suite interna reporta 77/100 en MMLU, lo que indica margen de error en conocimiento factual.
+- Sesgos: no documentados en la informacion proporcionada; se heredan los del modelo base Qwen4-35B-A3B.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime TensorFold (rama `sioq`) debe verificarse por separado en cuanto a su licencia y estabilidad.
+- El drafter MTP esta cuantizado a NVFP4 dentro del checkpoint; el drafter DFlash2 opcional del autor RadixArk no es necesario para servir con MTP, pero su calidad puede diferir.
+- Verificacion de integridad: los checksums SHA256 excluyen `README.md` y `SHA256SUMS` por diseno, de modo que actualizaciones de documentacion no invalidan la verificacion de pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/unigilby/Qwen4-35B-A3B-SiOQ-7.6bpw-sm12x
+- Modelo en Hugging Face: https://huggingface.co/unigilby/Qwen4-35B-A3B-SiOQ-7.6bpw-sm12x
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime TensorFold: https://github.com/gilby/TensorFold
-- Drafter especulativo opcional: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Drafter DFlash2 opcional: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

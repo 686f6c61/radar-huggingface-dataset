@@ -2,74 +2,80 @@
 
 ## Resumen
 
-El modelo `nicolasitmeet/image2biomass-checkpoints` es un checkpoint de redes neuronales desarrollado por Nicolás Alayo para la tarea de estimación de biomasa de pastos a partir de imágenes RGB. Se enmarca en el desafío Image2Biomass del CSIRO, que busca predecir cinco variables de biomasa (Dry_Green_g, Dry_Dead_g, Dry_Clover_g, GDM_g y Dry_Total_g) desde fotografías de campo, una tarea crítica para el monitoreo de pastos y la gestión ganadera sostenible.
+`image2biomass-checkpoints` es un repositorio de pesos publicados por el usuario nicolasitmeet en Hugging Face. Por el identificador y el contenido disponible, se trata de un conjunto de checkpoints (no de un modelo base documentado) orientado a la estimacion de biomasa a partir de imagenes, una tarea tipica de vision por computador aplicada a agricultura, silvicultura o teledeteccion.
 
-El repositorio contiene pesos de un modelo de visión por computador, con un tamaño total de 0.2 GB, y está publicado bajo licencia MIT. La model card es extremadamente escueta y no incluye detalles de arquitectura ni de entrenamiento; no obstante, la literatura asociada a la tarea CSIRO Image2Biomass propone arquitecturas basadas en ConvNeXt-Tiny como referencia, por lo que es plausible que este checkpoint siga una línea similar, aunque no se puede confirmar sin acceso a los pesos o a documentación adicional.
+La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT. No se especifican arquitectura, numero de parametros, datos de entrenamiento, resolucion de entrada, ni el procedimiento de inferencia. El repositorio ocupa aproximadamente 0,6 GB, lo que sugiere pesos de una red de tamano pequeno o medio (compatible con un backbone tipo CNN o ViT ligero), pero este dato es una inferencia a partir del tamano del repo y no una especificacion confirmada.
 
-La relevancia actual del modelo radica en la creciente demanda de herramientas de IA aplicadas a la sostenibilidad agrícola, donde la estimación automática de biomasa desde imágenes puede reducir el trabajo de campo manual y permitir decisiones de pastoreo más informadas.
+Su relevancia actual es limitada como modelo de proposito general, pero puede ser util como referencia para quien necesite un punto de partida en regresion de biomasa sobre imagen, siempre que se valide su procedencia y su rendimiento antes de cualquier uso en produccion. Al no haber pipeline declarado ni documentacion tecnica, la evaluacion rigurosa queda enteramente en manos de quien lo descargue.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (posiblemente ConvNeXt-Tiny u otra CNN) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no aplicable (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo orientado a imagen, no a texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (probablemente safetensors o similar) |
+| Formato de pesos | no disponible (repo de 0,6 GB; formato concreto no documentado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura concreta del checkpoint. La tarea Image2Biomass se plantea como un problema de regresión de cinco objetivos a partir de imágenes RGB de pastos. El paper de referencia del IEEE (documento 11546888) describe una baseline con un backbone ConvNeXt-Tiny preentrenado, seguido de una cabeza de regresión totalmente conectada. Es posible que este checkpoint utilice una estructura similar, pero no hay confirmación oficial en la model card.
+No hay informacion publicada sobre la arquitectura. El nombre del repositorio y la etiqueta de tarea implicita (estimacion de biomasa desde imagen) apuntan a un modelo de vision con cabeza de regresion, pero no se especifica si se trata de una CNN, un transformer visual (ViT, Swin) o un hibrido, ni si incorpora componentes de segmentacion.
 
-En cuanto al entrenamiento, no se han publicado detalles sobre el número de épocas, el tamaño del dataset o si se aplicaron técnicas como aumentación de datos o regularización. La competición de Kaggle de CSIRO proporciona un conjunto de datos público con imágenes y etiquetas de biomasa, que es la fuente más probable de datos de entrenamiento, pero no se confirma.
+Tampoco se documentan los datos de entrenamiento: no se indica el numero de imagenes, la composicion del dataset, las fuentes (drones, satelite, camara de campo), el rango espectral (RGB, multiespectral), el tipo de anotacion (biomasa medida en campo, peso seco, etc.) ni si hubo aumentacion de datos o ajuste fino supervisado. No consta ninguna innovacion tecnica declarada.
 
 ## Capacidades
 
-- Predicción de biomasa de pastos a partir de imágenes RGB de vista superior, mediante regresión multi-target.
-- Procesamiento de imágenes de campo con variabilidad de luz, vegetación y suelo.
-- Potencial capacidad de distinguir entre componentes de biomasa (verde, seco, trébol, etc.) si el modelo ha sido entrenado con las etiquetas de la competición CSIRO.
-- No es un modelo de lenguaje ni de razonamiento general; está especializado exclusivamente en la tarea de visión para agricultura.
+- Estimacion de biomasa a partir de imagenes: capacidad inferida del nombre del repositorio; no confirmada en la documentacion.
+- Vision por computador: presumiblemente entrada de imagen y salida escalar o por region, sin especificar.
+- Generacion de texto: no disponible.
+- Razonamiento y matematicas: no disponible.
+- Tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision multimodal con texto, audio: no disponible.
 
 ## Casos de uso
 
-- Monitorización de pastos en explotaciones ganaderas: el modelo puede analizar fotografías de campo para estimar la cantidad de forraje disponible, ayudando a decidir cuándo rotar el ganado o suplementar la alimentación.
-- Agricultura de precisión: integrado en drones o aplicaciones móviles, permite generar mapas de biomasa de forma rápida y económica, reduciendo la necesidad de muestreos destructivos en campo.
-- Investigación agronómica: como herramienta de baseline para comparar nuevos métodos de estimación de biomasa o para estudiar la relación entre imágenes RGB y variables de pastos.
-- Sistemas de apoyo a la decisión para seguros agrícolas: las estimaciones de biomas pueden usarse para evaluar daños en pastos y calcular compensaciones.
-- Gestión de pastos en regiones áridas o semiáridas: ayuda a detectar zonas con sobrepastoreo o déficit de forraje mediante imágenes de drones o satélites.
-- Educación y demostración: el checkpoint puede servir como ejemplo didáctico de regresión con imágenes en cursos de visión por computador o machine learning aplicado a agricultura.
+- Estimacion de biomasa en parcelas agricolas: se podria usar el modelo para predecir biomasa aerea a partir de fotografias de cultivo, siempre que se valide contra mediciones de campo y se conozca el dominio de entrenamiento.
+- Seguimiento de crecimiento de cultivos: integrado en una rutina de captura periodica con dron o camara fija, permitiria obtener una serie temporal de estimaciones y detectar desviaciones respecto a la curva esperada.
+- Inventario forestal asistido: aplicable a estimacion de biomasa en rodales a partir de imagenes aereas, con la cautela de que no se documenta el rango de escalas ni la resolucion de entrenamiento.
+- Investigacion agronomica: util como punto de partida para experimentos de regresion visual, comparando su salida con metodos clasicos o con modelos preentrenados ajustados al mismo dataset.
+- Prototipado rapido en teledeteccion: al ser un repo pequeno (0,6 GB) y con licencia MIT, se puede desplegar en entornos de laboratorio para pruebas de concepto sin coste de licencia.
+- Docencia y reproduccion de experimentos: sirve como ejemplo de publicacion de checkpoints para quienes estudien flujos de trabajo de vision aplicada a agro.
+- Filtro previo en pipelines de monitorizacion: como estimador aproximado que dispare una revision manual cuando la prediccion se aleje de umbrales definidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para este checkpoint específico. El paper del IEEE (documento 11546888) reporta resultados de su baseline ConvNeXt-Tiny en la tarea Image2Biomass, pero no se puede afirmar que este modelo sea idéntico a esa baseline. Por tanto, no se incluyen cifras concretas para evitar atribuir datos no verificados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 0.2 GB, lo que sugiere un modelo de visión relativamente pequeño, con decenas de millones de parámetros.
-- VRAM estimada para inferencia: probablemente inferior a 2 GB en FP32, por lo que puede ejecutarse en GPUs de consumo como una GTX 1060 o RTX 3050, y también en CPU con tiempos razonables.
-- No se ha confirmado compatibilidad con frameworks de despliegue como vLLM u Ollama, ya que no es un modelo de lenguaje; para inferencia se usarían bibliotecas estándar de visión como PyTorch o TensorFlow.
-- En el caso de una GPU profesional, cualquier A100 o H100 funcionaría sin problemas, pero no es necesario para este tamaño de modelo.
+- VRAM estimada para inferencia: no disponible. Con un repo de 0,6 GB, la inferencia en FP32 requeriria del orden de 1-2 GB de VRAM incluyendo overhead, pero es una estimacion no confirmada.
+- GPU recomendadas: no disponible. Por el tamano del repo, cualquier GPU consumer reciente (RTX 3060 o superior) deberia ser suficiente para inferencia, sin datos oficiales que lo respalden.
+- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio; no confirmado.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a un modelo de vision).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para la tarea de estimación de biomasa a partir de imágenes. El paper de arXiv (2510.22916) presenta un dataset y métodos para estimación de biomas con imágenes top-view, pero no se han publicado resultados de este checkpoint frente a otras implementaciones. Por tanto, no se incluye una tabla comparativa para no inventar datos.
+No disponible. No se conocen modelos comparables identificados en la informacion proporcionada, y sin datos de arquitectura o rendimiento no es posible establecer una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene documentación técnica, lo que dificulta la reproducibilidad y la comprensión de sus limitaciones.
-- No se han reportado evaluaciones de sesgos o robustez ante condiciones de iluminación, clima o tipos de pasto diferentes a los del dataset de entrenamiento.
-- Es un modelo de visión especializado: no puede utilizarse para tareas de lenguaje, razonamiento o generación de texto.
-- La licencia MIT permite uso comercial y modificación, pero no se incluyen garantías de rendimiento ni soporte.
-- Riesgo de alucinación no aplica (no es generativo), pero sí existe riesgo de errores de predicción en imágenes fuera del dominio de entrenamiento.
+- Documentacion practicamente inexistente: la model card solo declara la licencia MIT, sin instrucciones de uso, formato de entrada ni rango de salida.
+- Procedencia y validacion desconocidas: no hay informacion sobre el dataset de entrenamiento, por lo que no se puede evaluar el sesgo de dominio ni la generalizacion a nuevas condiciones de captura.
+- Riesgo de extrapolacion: un modelo de regresion visual entrenado en un dominio concreto puede dar predicciones erroneas fuera de ese dominio sin avisar.
+- Sin benchmarks ni metricas publicadas: no hay forma de conocer el error esperado (MAE, RMSE) antes de probarlo.
+- Idiomas y contexto: no aplica al tratarse de un modelo de imagen, pero la ausencia de documentacion impide saber si admite entradas de texto o metadatos.
+- Licencia MIT: permite uso comercial y modificacion, pero no implica ninguna garantia por parte del autor; la responsabilidad legal y tecnica recae en el usuario.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de la comunidad.
+- No apto para produccion sin una evaluacion propia contra datos de referencia y sin definir un mecanismo de monitorizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nicolasitmeet/image2biomass-checkpoints
-- Paper de referencia (IEEE): https://ieeexplore.ieee.org/abstract/document/11546888
-- Competición de Kaggle CSIRO Image2Biomass: https://www.kaggle.com/competitions/csiro-biomass
-- Paper de arXiv sobre estimación de biomas con imágenes top: https://arxiv.org/html/2510.22916v1
-- Perfil del autor en Hugging Face: https://huggingface.co/nicolasitmeet/models
+- Repositorio en Hugging Face: https://huggingface.co/nicolasitmeet/image2biomass-checkpoints
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -2,118 +2,100 @@
 
 ## Resumen
 
-Este repositorio no es un modelo completo, sino un paquete de adaptadores PEFT/LoRA (`opsd/` y `stage2-final/`) que se aplican sobre el modelo base público `Qwen/Qwen2.5-7B-Instruct`. Lo publica el usuario `miyuki17` como cierre del tramo histórico de 7B del proyecto OpenEVO Ceiling-1.0, un experimento de ajuste incremental de largo recorrido. El paquete se distribuye bajo licencia Apache-2.0 y ocupa 2,9 GB en el repositorio, con dos ficheros `adapter_model.safetensors` de 20.214.760 bytes y 2.886.498.904 bytes respectivamente.
+OpenEVO Ceiling-1.0 · Qwen2.5-7B historical final adapters es un paquete de adaptadores LoRA publicado por el usuario miyuki17 bajo el paraguas del proyecto OpenEVO. No se trata de un modelo completo, sino de dos adaptadores PEFT que deben aplicarse secuencialmente sobre el modelo base Qwen/Qwen2.5-7B-Instruct: primero el adaptador OPSD (20,2 MB) y después el adaptador Stage2 final (2,89 GB). El paquete procede de una ejecución histórica de entrenamiento de larga duración sobre Qwen2.5-7B y representa el estado terminal de esa línea experimental, no la línea principal actual del proyecto (Q17 / Bounded 1.7B).
 
-El interés técnico reside en que documenta un pipeline de adaptación en dos fases: primero se fusiona el adaptador OPSD sobre el modelo base y, sobre ese base ya fusionado, se carga el adaptador terminal de Stage2. El autor reporta 149 rondas completadas de Stage2 (0..148), 19.072 rollouts aceptados y una puntuación de tarea de 49,33 sobre 100 en un panel congelado de 128 tareas, con una tasa de éxito exacto del 45,31 % (58 de 128).
+El modelo base es un transformer decoder-only de 7 mil millones de parámetros desarrollado por Alibaba Qwen, con licencia Apache-2.0 y una ventana de contexto nativa de 128K tokens (según la documentación pública de Qwen2.5). Los adaptadores añaden entrenamiento adicional derivado de un proceso de evolución automática (OpenEVO) con 149 rondas completadas y 19.072 rollouts aceptados.
 
-Es relevante como artefacto de investigación reproducible: fija revisiones y hashes SHA256 de los ficheros, pero deliberadamente excluye el almacén histórico de checkpoints de 69,9 GB, los corpus de replay, el optimizer y los diagnósticos internos. No es la línea principal Q17 / Bounded 1.7B del proyecto. Con 0 descargas y 0 likes en el momento de redactar esta ficha, se trata de un release recién publicado y sin validación externa conocida.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, cuya reproducibilidad exige respetar un orden estricto de fusión de adaptadores. El autor documenta con precisión la identidad binaria (SHA256 de cada safetensors) y advierte explícitamente de que no se publican los checkpoints históricos completos (69,9 GB), los corpus de replay ni los datos del panel de evaluación final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA/PEFT sobre un transformer decoder-only (Qwen2.5-7B-Instruct); rango y modulos objetivo de LoRA: no disponibles |
-| Parametros totales | 7,61 mil millones en el modelo base; numero de parametros entrenables de los adaptadores: no disponible (ficheros de 20,2 MB y 2,89 GB) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | 131.072 tokens heredados del modelo base Qwen2.5-7B-Instruct; no verificado en la model card del adaptador |
-| Tipos de cuantizacion | No se distribuyen pesos cuantizados; los adaptadores se publican en safetensors y la model card no especifica la precision de entrenamiento. La fusion sobre el base da unas weights de ~14 GB, compatible con bf16/fp16 |
-| Idiomas soportados | No disponible (la model card no documenta idiomas ni el conjunto de entrenamiento) |
-| Licencia | Apache-2.0 para el paquete de adaptadores; el modelo base se distribuye por separado bajo su propia licencia |
-| Formato de pesos | safetensors (`opsd/adapter_model.safetensors`, `stage2-final/adapter_model.safetensors`) mas ficheros `adapter_config.json` |
-| Tipo de artefacto | Paquete de adaptadores PEFT, no un modelo completo |
-| Modelo base | `Qwen/Qwen2.5-7B-Instruct`, revision fijada a `a09a35458c702b33eeacc393d103063234e8bc28` |
-| Biblioteca declarada | peft |
-| Tamano del repositorio | 2,9 GB |
-| Fecha de creacion | 2026-09-21 |
-| Ultima actualizacion | 2026-09-21 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B-Instruct); adaptadores LoRA sobre atención y proyecciones |
+| Parametros totales | 7B en el modelo base; adaptadores: OPSD 20.214.760 bytes + Stage2 2.886.498.904 bytes (pesos en safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128K tokens en el modelo base Qwen2.5-7B-Instruct (no verificado específicamente tras la fusión de adaptadores) |
+| Tipos de cuantizacion | No disponible en la model card; el modelo base admite cuantización estándar (GGUF, AWQ, GPTQ) mediante herramientas externas |
+| Idiomas soportados | No disponible en la model card; el base Qwen2.5-7B-Instruct soporta multilingüismo (chino, inglés y otros) |
+| Licencia | Apache-2.0 (adaptadores); modelo base Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA); requiere fusión con el base para uso en inferencia |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura efectiva es la del modelo base: un transformer decoder-only de la familia Qwen2.5 en su variante Instruct de 7B, sobre el que se aplican dos adaptadores de bajo rango gestionados con la libreria PEFT. La model card identifica dos componentes: `opsd/`, descrito como adaptador OPSD final de 7B, y `stage2-final/`, el adaptador terminal de Stage2 correspondiente a la ronda 148, generacion 142, con 143 componentes. El rango de LoRA, los modulos objetivo, el optimizador, la tasa de aprendizaje y la composicion del dataset no se detallan en la informacion disponible.
+El paquete no define una arquitectura propia: son adaptadores LoRA (PEFT) que se aplican sobre Qwen2.5-7B-Instruct en la revisión `a09a35458c702b33eeacc393d103063234e8bc28`. La reconstrucción es en dos etapas obligatorias: (1) cargar y fusionar el adaptador OPSD en el modelo base, y (2) cargar el adaptador Stage2 final sobre el base ya fusionado. El autor indica que Stage2 no partió del Qwen2.5-7B original, sino del base con OPSD ya integrado, por lo que invertir el orden produce un modelo distinto e incorrecto. El base fusionado pesa aproximadamente 14 GB y no se redistribuye en este repositorio.
 
-El punto critico del entrenamiento es su naturaleza secuencial en dos fases. Stage2 no partio del Qwen2.5-7B original, sino de un base intermedio que ya tenia fusionado el adaptador OPSD, y sobre el se acumulo el adaptador de Stage2. Por eso la reproducibilidad exige respetar el orden: cargar y fusionar OPSD sobre `Qwen2.5-7B-Instruct`, y despues cargar `stage2-final` sobre ese base fusionado. Invertir u omitir un paso invalida la reproducibilidad.
-
-En cuanto a la escala del proceso, la model card declara 149 rondas completadas de Stage2 (0..148), 19.072 rollouts aceptados y un identificador de estado final (`0f1a3f3a...a7b63`). No se menciona RLHF ni DPO, ni se publican los datos de replay, trayectorias o diagnostico de entrenamiento. La referencia a SEED (89,7 / 78,1 %) se etiqueta explicitamente como valor reportado en paper y no como resultado reproducido localmente, por lo que el autor advierte que no debe interpretarse como una comparacion causal emparejada.
+El entrenamiento documentado corresponde a una ejecución histórica de OpenEVO con 149 rondas Stage2 completadas (0..148), 19.072 rollouts aceptados y un identificador de estado final `0f1a3f3ad5dc8a50c2156f6416944b951ccb17c87439b9505b9233847f5a7b63`. No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO; el proceso OpenEVO sugiere un bucle de evolución con aceptación de rollouts, pero los detalles algorítmicos no se publican. El autor menciona valores de referencia de "SEED" (89,7 / 78,1%) solo como dato reportado en un paper, sin reproducción local, y advierte explícitamente de que la diferencia numérica no debe interpretarse como comparación causal pareada.
 
 ## Capacidades
 
-- Generacion de texto instructiva: hereda del base Qwen2.5-7B-Instruct la capacidad de seguir instrucciones y mantener conversaciones multi-turno.
-- Contexto largo: el modelo base soporta hasta 131.072 tokens, util para documentos extensos y dialogos con historial amplio.
-- Razonamiento y matematicas: capacidades propias del base de la familia Qwen2.5; el ajuste de adaptadores no las documenta de forma especifica.
-- Generacion de codigo: no documentada expresamente en la model card del adaptador; en el base Qwen2.5-7B-Instruct es una capacidad conocida.
-- Tool calling / function calling: soportado por el modelo base; no se documenta si el ajuste lo preserva o lo degrada.
-- Soporte de agentes y razonamiento multi-paso: no documentado para este paquete de adaptadores.
-- Capacidades multilingues: no documentadas; el base cubre un conjunto amplio de idiomas, pero la model card no especifica cuales se conservan.
-- Modo thinking, vision o audio: no disponible; no hay evidencia de capacidades multimodales.
-- Rendimiento en tarea especifica: el unico dato declarado es una puntuacion de 49,33 sobre 100 en un panel congelado de 128 tareas (45,31 % de exito exacto).
-
-Advertencia relevante: la model card documenta el empaquetado y la procedencia, no una evaluacion funcional de capacidades. Cualquier uso en produccion exige una evaluacion propia del modelo fusionado.
+- Generación de texto y razonamiento conversacional heredados de Qwen2.5-7B-Instruct.
+- Generación de código y matemáticas (capacidades del base, no verificadas específicamente tras la fusión de adaptadores).
+- Soporte de tool calling / function calling heredado del base Instruct.
+- Capacidades multilingües heredadas del base (chino, inglés y otros), aunque la model card no las declara explícitamente para el paquete fusionado.
+- Modo "thinking" o razonamiento extendido: no documentado en la model card.
+- Visión y audio: no disponibles (el base es solo texto).
+- Capacidad de agente multi-paso: no documentada específicamente para este paquete.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de ajuste incremental: cargar y fusionar el adaptador OPSD sobre `Qwen2.5-7B-Instruct` en la revision fijada, cargar despues `stage2-final` y verificar los SHA256 publicados para comprobar que el entorno reproduce exactamente el artefacto descrito.
-- Investigacion sobre adaptacion de largo recorrido: el paquete documenta 149 rondas y 19.072 rollouts aceptados, lo que lo convierte en un caso de estudio util para analizar como se comportan adaptadores acumulados en varias fases frente a un unico ajuste.
-- Validacion de pipelines de fusion de LoRA: sirve como banco de pruebas para verificar que una herramienta de despliegue (vLLM, TGI, PEFT) aplica correctamente dos adaptadores en el orden correcto y no sobrescribe pesos.
-- Evaluacion comparativa metodologica: el panel congelado de 128 tareas y la distincion explicita entre resultados propios y cifras reportadas en paper permiten estudiar buenas practicas de reporte y evitar comparaciones pareadas invalidas.
-- Docencia y formacion en PEFT: el repositorio ilustra con ficheros reales la diferencia entre un adaptador pequeno (20 MB) y uno grande (2,9 GB), y las implicaciones de empaquetado que ello tiene.
-- Base para pruebas de inferencia en castellano o multilingue: al no estar documentados los idiomas, es un candidato para medir empiricamente si el ajuste ha degradado la cobertura linguistica del base antes de plantear cualquier uso real.
-- Analisis de seguridad y auditoria de artefactos: permite estudiar el caso de un paquete con el campo de seguridad del proveedor en estado `unscanned` y con escaneo de rutas internas acotado, util como ejemplo en politicas de admision de modelos.
+- Reproducción de experimentos de investigación: el paquete permite reconstruir el estado terminal de la línea histórica OpenEVO Qwen2.5-7B siguiendo el orden de fusión documentado, útil para auditar resultados publicados o comparar con la línea actual Q17 / Bounded 1.7B.
+- Estudio de dinámicas de evolución automática: los metadatos (149 rondas, 19.072 rollouts, state id) permiten analizar cómo evoluciona un adaptador LoRA sobre un base fijo en un bucle de aceptación de rollouts.
+- Evaluación de robustez de adaptadores apilados: permite medir el efecto de fusionar dos adaptadores secuencialmente frente a uno solo, con identidad binaria verificable por SHA256.
+- Base para fine-tuning posterior: al ser un adaptador PEFT sobre Qwen2.5-7B, puede servir como punto de partida para entrenamientos adicionales con PEFT, siempre que se respete la cadena de fusión.
+- Despliegue experimental en entornos de investigación: una vez fusionado, el modelo resultante (~14 GB en fp16) puede servirse con vLLM o TGI en una GPU de 24 GB o superior, aunque sin garantías de rendimiento documentadas.
+- Auditoría de seguridad y procedencia: los SHA256 y el escaneo de secretos/rutas internas documentado permiten verificar la integridad del artefacto antes de usarlo en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Contexto |
-|---|---|---|
-| Task Score (panel congelado de 128 tareas) | 49,33 / 100 | Resultado propio declarado por el autor |
-| Exact success | 58 / 128 = 45,31 % | Mismo panel congelado |
-| Rondas completadas de Stage2 | 149 (0..148) | Metrica de entrenamiento, no de calidad |
-| Rollouts aceptados de Stage2 | 19.072 | Metrica de entrenamiento |
-| Referencia SEED (paper-reported) | 89,7 / 78,1 % | No reproducido localmente; el autor prohibe tratarlo como comparacion causal emparejada |
+El autor reporta únicamente métricas del panel final congelado de 128 tareas:
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. No se deben extrapolar los valores del panel interno a capacidades generales: el panel no esta descrito en composicion ni en metodologia de evaluacion.
+| Metrica | Valor |
+|---|---|
+| Tareas en el panel final | 128 |
+| Task Score | 49,33 / 100 |
+| Exact success | 58 / 128 = 45,31% |
+| Referencia SEED (paper-reported) | 89,7 / 78,1% (no reproducido localmente) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte de que la comparación con SEED no es una comparación causal pareada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16/fp16: aproximadamente 15-16 GB solo para las weights del base de 7,61 mil millones de parametros, mas cache KV (el autor cifra el base fusionado en unos 14 GB). En la practica, 18-24 GB para contextos largos.
-- VRAM en cuantizacion de 8 bits: del orden de 8-9 GB.
-- VRAM en cuantizacion de 4 bits: del orden de 5-6 GB, lo que lo hace viable en GPU de consumo.
-- GPU de consumo: cabe en una RTX 3090 o RTX 4090 (24 GB) sin cuantizar y con margen; en tarjetas de 12 GB exige cuantizacion de 4 bits. No cabe sin cuantizar en GPU de 8 GB.
-- GPU de centro de datos: A100 40/80 GB o H100 para servir con lotes grandes y contexto de 131.072 tokens, donde la cache KV pasa a ser el cuello de botella.
-- Almacenamiento: el paquete de adaptadores ocupa 2,9 GB; ademas hay que disponer del base (unos 15 GB en bf16) y, si se materializa la fusion, de una copia adicional del modelo fusionado.
-- Espacio en RAM/VRAM para la fusion: fusionar PEFT exige cargar el base completo en precision de entrenamiento, por lo que el proceso necesita mas memoria que la inferencia cuantizada.
-- Opciones de despliegue: transformers + PEFT para cargar los adaptadores sin fusionar; vLLM con soporte de LoRA para servir; TGI; llama.cpp u Ollama tras fusionar y convertir a GGUF; conversiones adicionales a AWQ o GPTQ para cuantizacion.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de latencia en la informacion proporcionada.
+- VRAM estimada para inferencia: el base fusionado en fp16 ocupa ~14 GB de pesos; con overhead de KV cache y activaciones, se recomienda al menos 24 GB de VRAM para contexto moderado.
+- Cuantización: al no publicarse versiones cuantizadas, habría que generarlas a partir del base fusionado; en 4 bits (GGUF Q4) el modelo podría caber en ~6-8 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para producción; RTX 4090 (24 GB) para fp16 con contexto limitado; RTX 3090/4080 para cuantizado.
+- Cabe en GPU de consumo: sí, en RTX 4090 con fp16 y contexto moderado, o en GPUs de 12-16 GB con cuantización 4-8 bits.
+- Opciones de despliegue: tras fusionar los adaptadores, el modelo resultante es un transformer estándar y puede servirse con vLLM, TGI, llama.cpp (previa conversión a GGUF) u Ollama.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Naturaleza | Rendimiento comparado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este paquete (adaptadores OpenEVO Ceiling-1.0 sobre Qwen2.5-7B) | 7,61 mil millones en el base; adaptadores de 20 MB y 2,9 GB | 131.072 tokens (heredado del base) | Apache-2.0 (adaptadores) | Adaptadores PEFT, no modelo completo | Task Score 49,33 / 100 en panel propio de 128 tareas; sin benchmarks estandar |
-| Qwen/Qwen2.5-7B-Instruct | 7,61 mil millones | 131.072 tokens | La del repositorio del base | Modelo completo instructivo | Punto de partida del ajuste; cifras oficiales no incluidas en esta ficha |
-| Mistral-7B-Instruct-v0.3 | 7,25 mil millones | 32.768 tokens segun documentacion del fabricante | Apache-2.0 segun el fabricante | Modelo completo instructivo | No comparable: no hay evaluacion comun entre ambos artefactos |
-| Meta Llama-3.1-8B-Instruct | 8,03 mil millones | 131.072 tokens segun documentacion del fabricante | Licencia comunitaria de Meta | Modelo completo instructivo | No comparable: no hay evaluacion comun entre ambos artefactos |
+| OpenEVO Ceiling-1.0 Qwen2.5-7B adapters (este) | 7B + LoRA | 128K (base) | Apache-2.0 | Hugging Face, 0 descargas | Artefacto de investigación, requiere fusión en dos etapas |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 128K | Apache-2.0 | Hugging Face, ampliamente usado | Modelo base oficial, listo para usar |
+| Mistral-7B-Instruct-v0.3 | 7B | 32K | Apache-2.0 | Hugging Face | Alternativa 7B con contexto menor |
+| Llama-3.1-8B-Instruct | 8B | 128K | Llama 3.1 Community License | Hugging Face | Contexto comparable, licencia con restricciones |
 
-Los datos de los modelos alternativos corresponden a documentacion publica de sus fabricantes y no se han verificado contra este repositorio. No existe una evaluacion comun que permita afirmar superioridad o inferioridad de este paquete frente a ninguno de ellos; el panel de 128 tareas es propio del proyecto y no es replicable con la informacion publicada.
+La comparación de rendimiento con estos modelos no está disponible: el único dato publicado es el Task Score de 49,33/100 sobre un panel propio de 128 tareas, no comparable con benchmarks estándar.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental sin validacion externa: 0 descargas y 0 likes en el momento de redactar la ficha, y una unica fuente (el propio autor) para todos los resultados declarados.
-- No es un modelo autonomo: requiere descargar el base `Qwen/Qwen2.5-7B-Instruct` en la revision exacta `a09a35458c702b33eeacc393d103063234e8bc28` y aplicar una fusion en dos pasos. Saltarse el orden OPSD -> Stage2 rompe la reproducibilidad.
-- Estado de seguridad sin verificar: el campo de seguridad del proveedor estaba en `unscanned` cuando se publico la model card, y el autor no afirma que el escaneo de malware de la plataforma haya pasado. El escaneo mencionado es un analisis acotado de rutas internas y secretos en configs y cabeceras safetensors.
-- Idiomas no documentados: no hay lista de idiomas soportados ni composicion del dataset, por lo que no puede garantizarse el comportamiento en castellano ni en ningun otro idioma concreto.
-- Rendimiento modesto en la unica metrica publicada: 49,33 sobre 100 y un 45,31 % de exito exacto implican que mas de la mitad de las tareas del panel no se resuelven exactamente.
-- Comparacion con SEED invalida por diseno: el propio autor advierte que las cifras 89,7 / 78,1 % son una referencia reportada en paper y no una comparacion causal emparejada, porque ni el checkpoint ni el denominador se reprodujeron localmente.
-- Opacidad del entrenamiento: no se publican datos de replay, trayectorias, optimizer, diagnostico interno ni el almacen de 69,9 GB de checkpoints historicos, de modo que el ajuste no es reproducible de extremo a extremo, solo la inferencia.
-- Riesgo de alucinacion: inherente a un modelo de 7B ajustado con datos no documentados; no hay evaluacion de factualidad ni de tasas de alucinacion.
-- Degradacion potencial de capacidades generales: al no existir evaluacion del modelo fusionado, no puede descartarse que el ajuste haya afectado a codigo, matematicas, tool calling o multilingue.
-- Restricciones de licencia: los adaptadores son Apache-2.0, pero el modelo base se distribuye por separado bajo su propia licencia y no se redistribuye en este repositorio. Cualquier uso comercial debe revisar tambien la licencia del base y el fichero `NOTICE` del paquete.
-- Documentacion unicamente en chino: la model card no ofrece version en castellano ni en ingles, lo que dificulta la auditoria por parte de equipos que no lean ese idioma.
-- Trazabilidad de configuracion: el `adapter_config.json` de OPSD normaliza `base_model_name_or_path` al identificador publico, mientras que la config historica original conserva rutas internas que no se publican; las diferencias exactas entre ambas no son verificables desde fuera.
+- No es un modelo autónomo: requiere el base Qwen2.5-7B-Instruct en una revisión concreta y una fusión en dos etapas; un orden incorrecto produce un modelo distinto.
+- No se publican datos de entrenamiento, composición del dataset ni detalles del algoritmo OpenEVO, lo que impide auditar sesgos o comportamientos.
+- Riesgo de alucinación: heredado del base Qwen2.5-7B-Instruct, sin mitigaciones específicas documentadas.
+- Idiomas soportados no declarados explícitamente para el paquete fusionado; el multilingüismo es una inferencia a partir del base.
+- El autor advierte de que el campo de seguridad de Hugging Face estaba como `unscanned` en el momento de la publicación, por lo que no se puede afirmar que haya pasado un escaneo de malware de la plataforma.
+- No se incluyen los checkpoints históricos completos, corpus de replay ni datos del panel final, lo que limita la reproducibilidad completa del experimento.
+- La comparación con SEED (89,7 / 78,1%) no es una comparación causal pareada; no debe usarse para afirmar superioridad o inferioridad.
+- Licencia Apache-2.0 permite uso comercial, pero al ser un artefacto de investigación sin benchmarks estándar ni garantías de calidad, no se recomienda para producción sin evaluación propia.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face del paquete: https://huggingface.co/miyuki17/openevo-ceiling1-qwen25-7b-historical-final-adapters
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct (revision `a09a35458c702b33eeacc393d103063234e8bc28`)
-- Ficheros de licencia y atribucion referenciados en la model card: `LICENSE` y `NOTICE` dentro del propio repositorio
-- Paper, blog, repositorio de codigo o demo del proyecto OpenEVO Ceiling-1.0: no disponible
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo: los enlaces recuperados corresponden a consultas sin relacion (articulos en chino sobre tipografia francesa, simbolos de verificacion, conversiones de unidades de almacenamiento y simbolos de tilde), por lo que no se incluyen como fuentes.
+- Hugging Face: https://huggingface.co/miyuki17/openevo-ceiling1-qwen25-7b-historical-final-adapters
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Revisión del base referenciada: `a09a35458c702b33eeacc393d103063234e8bc28`
+- Paper o blog de OpenEVO: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

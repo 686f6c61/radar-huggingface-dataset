@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Haute fréquence — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Haute_fr%C3%A9quence",
-      "snippet": "En électronique, les signaux de haute fréquence dits « HF » ou « radiofréquence » exploitent une fréquence supérieure à …"
-    },
-    {
-      "title": "HF — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/HF",
-      "snippet": "Symbole HF est la formule du fluorure d'hydrogène ou de l' acide fluorhydrique. Hf est le symbole de l' hafnium, un élément chimique."
-    },
-    {
-      "title": "Hugging Face – The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Walking Holidays | Trekking & Rambling Trips - HF Holidays",
-      "url": "https://www.hfholidays.co.uk/",
-      "snippet": "3 days ago · Experienced volunteer HF Leaders guide every walk at our UK country houses, offering up to three daily options. Making …"
-    },
-    {
-      "title": "HF Outlet : Prêt à porter féminin, vêtements femme pas cher et tendance",
-      "url": "https://hfoutlet.com/",
-      "snippet": "HF Outlet les vêtements pour vous Découvrez notre sélection de prêt-à-porter féminin, des vêtements tendance et à prix abordables …"
-    }
-  ]
+  "sources": []
 }

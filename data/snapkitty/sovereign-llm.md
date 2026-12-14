@@ -2,67 +2,78 @@
 
 ## Resumen
 
-Snapkitty/sovereign-llm es un modelo publicado por el colectivo Snapkitty, una organización que se presenta como dedicada a la construcción de infraestructura de IA soberana. La model card oficial no contiene información técnica alguna: el README se limita a la frase "Content coming soon" (contenido próximamente). Los metadatos de Hugging Face indican que se trata de una librería personalizada ("custom"), con licencia "other" y sin pipeline asociado.
+sovereign-llm es un repositorio de modelo publicado por el autor Snapkitty bajo el identificador Snapkitty/sovereign-llm. En el momento de la consulta, la model card no contiene descripción técnica alguna: el único contenido sustantivo es la línea "Content coming soon", junto con metadatos de licencia y etiquetas. No se especifica arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni idiomas soportados.
 
-La relevancia de este modelo es, por ahora, puramente especulativa. Los repositorios vinculados al colectivo mencionan conceptos como "agentes con semilla cuántica", "razonamiento sellado WORM" y "LLMs descompuestos en NAND", pero no se ha publicado ninguna especificación verificable. A fecha de la última actualización (septiembre de 2026), el modelo no tiene descargas ni valoraciones, y no existe documentación técnica que permita evaluar su arquitectura, tamaño o capacidades.
+El modelo se distribuye con la etiqueta "sovereign-compute" y la librería declarada es "custom", lo que indica que no se apoya en una librería estándar de Hugging Face (transformers, diffusers, etc.) y que su carga requeriría código propio del autor, no incluido en la información disponible. El repositorio registra cero descargas y cero likes, y no tiene pipeline asignado.
 
-## Especificaciones tecnicas
+La relevancia actual de esta ficha es limitada: se trata de un artefacto sin documentación técnica publicada y sin evidencia de uso. Cualquier evaluación práctica del modelo requeriría inspeccionar los archivos de pesos del repositorio, que no se detallan en la información proporcionada. La licencia AGPL-3.0 con opción de licencia comercial es el único dato operativo relevante para quien considere integrarlo.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin especificar términos) |
+| Licencia | AGPL-3.0, con licencia comercial propietaria alternativa de Snapkitty Collective LLC |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. Los metadatos indican que la librería es "custom", lo que sugiere que no se basa en los formatos estándar de Hugging Face (transformers, safetensors, etc.), pero no hay detalles sobre la implementación. Tampoco se conocen los datos de entrenamiento, el número de tokens procesados, ni si se aplicaron técnicas de alineación como RLHF o DPO. Las menciones a "NAND-decomposed LLMs" en los repositorios del colectivo podrían indicar un enfoque no convencional de representación de pesos, pero no existe documentación técnica que lo respalde.
+No se ha publicado información sobre la arquitectura del modelo en la model card. La etiqueta de librería "custom" sugiere una implementación no estándar, pero no se detalla si se trata de un transformer, un modelo de mezcla de expertos, una arquitectura híbrida o cualquier otra variante.
+
+Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card se limita a indicar "Content coming soon", por lo que no es posible verificar ninguna innovación técnica.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del modelo.
-- No hay evidencia de generación de texto, razonamiento, código, matemáticas o visión.
-- No se ha confirmado soporte de tool calling, function calling o capacidades de agente.
-- No se ha especificado ningún modo de pensamiento (thinking mode) ni capacidades multimodales.
-- El estado del modelo es esencialmente desconocido: no hay demos, ejemplos de uso ni documentación funcional.
+- No se documenta ninguna capacidad específica en la información disponible.
+- No hay mención a generación de texto, razonamiento, código, matemáticas o visión.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se detallan capacidades multilingües ni modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos para un modelo sin especificaciones publicadas. Cualquier aplicación práctica requeriría, como mínimo, conocer la arquitectura, el tamaño, la licencia y el formato de pesos. Hasta que el autor publique documentación técnica, el modelo no es utilizable en entornos de producción ni de investigación. Se recomienda a los desarrolladores que esperen a la publicación de la model card completa antes de considerar su adopción.
+No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades, el tamaño o el contexto del modelo. Los únicos escenarios que pueden describirse con rigor son de carácter organizativo, no técnico:
+
+- Evaluación interna de licencias: el equipo legal puede analizar la compatibilidad de la AGPL-3.0 con el producto previsto y, en su caso, contactar con Snapkitty Collective LLC para una licencia comercial.
+- Auditoría de repositorio: un ingeniero puede inspeccionar los archivos del repositorio de Hugging Face para determinar qué pesos y código contiene realmente, dado que la model card no lo especifica.
+- Seguimiento de proyecto: dado que el repositorio se actualizó por última vez en octubre de 2026 y la model card indica contenido pendiente, un interesado puede monitorizar futuras actualizaciones antes de comprometer recursos.
+- Prueba de concepto condicionada: solo tras verificar la existencia de pesos utilizables y documentación técnica tendría sentido plantear una integración en un pipeline.
+- Estudio de licencias AGPL en modelos: el caso puede servir como ejemplo de modelo publicado con doble licenciamiento (open source y comercial) para análisis comparativos.
+- Verificación de procedencia: comprobar la identidad del autor y la autenticidad del repositorio antes de cualquier uso en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estándar. Tampoco hay comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de información sobre requisitos de VRAM, GPU recomendadas o capacidad de ejecución en hardware de consumo.
-- No se conocen opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.).
-- No hay datos de latencia ni throughput.
-- Dado que no se ha publicado el formato de pesos, no es posible determinar si el modelo es ejecutable con las herramientas habituales de inferencia.
+- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es "custom", por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no existir especificaciones técnicas, no es posible comparar este modelo con alternativas de la misma categoría. No se puede determinar su tamaño, contexto ni rendimiento relativo.
+No disponible. No se puede establecer una comparativa con alternativas de la misma categoría porque se desconoce el tamaño, la arquitectura y las capacidades del modelo. La ausencia de pipeline y de documentación impide además identificar modelos comparables por tarea.
 
 ## Limitaciones y advertencias
 
-- El modelo no tiene documentación técnica publicada: la model card está vacía y no hay papers, informes técnicos ni guías de uso.
-- No se ha especificado la licencia concreta: el campo "other" no permite determinar si el uso comercial está permitido, si hay restricciones de atribución o si se requiere una autorización especial.
-- No hay evidencia de que el modelo funcione: no se han publicado pesos, demos ni ejemplos de inferencia.
-- Los repositorios asociados al colectivo Snapkitty contienen afirmaciones no verificables (como "agentes con semilla cuántica" o "razonamiento sellado WORM") que no están respaldadas por documentación técnica.
-- Cualquier uso en producción sería arriesgado: no se puede evaluar la calidad de las salidas, los sesgos ni el riesgo de alucinación.
-- El modelo no tiene descargas ni valoraciones, lo que sugiere que no ha sido probado por la comunidad.
+- La model card no contiene documentación técnica: no hay información sobre arquitectura, entrenamiento, datos ni evaluación.
+- Cero descargas y cero likes: no hay evidencia de uso ni de validación por parte de la comunidad.
+- Librería "custom": la carga del modelo probablemente requiera código específico del autor no incluido en la información disponible.
+- Licencia AGPL-3.0: impone obligaciones de compartición de código fuente y de uso en red; para uso comercial propietario es necesario adquirir una licencia separada de Snapkitty Collective LLC.
+- Riesgo de alucinación y sesgos: no evaluable sin datos de entrenamiento ni benchmarks.
+- Idiomas soportados: no declarados, por lo que no se puede garantizar calidad en castellano ni en ningún otro idioma.
+- Fecha de creación y actualización en 2026 con contenido pendiente: el proyecto puede estar en estado embrionario o abandonado; conviene verificar antes de cualquier dependencia en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Snapkitty/sovereign-llm
-- Perfil del colectivo en Hugging Face: https://huggingface.co/Snapkitty
-- Repositorio GitHub (versión SNAPKITTYWEST): https://github.com/SNAPKITTYWEST/sovereign-llm
-- Repositorio GitHub del colectivo: https://github.com/SNAPKITTYAGENT9NOVA/snapkitty-collective
-- Página de descargas del ecosistema: https://collectivekitty.com/downloads
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/sovereign-llm
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk
+- Texto completo de la licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

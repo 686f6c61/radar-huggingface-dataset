@@ -32,7 +32,7 @@
   "base_model": "Qwen/Qwen3-VL-Embedding-2B",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

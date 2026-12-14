@@ -2,76 +2,83 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/apple-ii-universal-machine` no corresponde a un modelo de inteligencia artificial, sino a un proyecto de software descrito como una "máquina universal Apple II" que se ejecuta en el navegador. Según la model card, fue construido en 2,5 horas por el agente Mimo 2.5 y el autor Ahmad Ali Parr, tras un fallo del entorno de desarrollo. El proyecto incluye componentes como un "Woz Vault" (memoria de auditoría SHA-256), un "Trust Deed" (reglas de gobernanza), un evaluador Lisp, una máquina virtual con Prolog y Brainfuck, un agente Ollama local, y un "monorepo invertido" donde el repositorio actúa como runtime.
+El repositorio `Snapkitty/apple-ii-universal-machine` no es un modelo de lenguaje: es un proyecto de software publicado en Hugging Face que contiene un entorno de emulacion y compilacion para Apple II, escrito principalmente en JavaScript y ensamblador 6502. La model card lo describe como un "monorepo invertido" que actua como runtime en el navegador, con capas como Woz Vault (memoria de auditoria con SHA-256 sobre localStorage), Trust Deed (reglas de gobernanza), un evaluador Lisp, una VM con Prolog, Brainfuck y bytecode, y un agente Ollama local.
 
-No se proporciona ninguna especificación técnica de un modelo de IA: no hay arquitectura, número de parámetros, contexto, cuantización, idiomas, licencia ni formato de pesos. La ficha que sigue refleja esta ausencia de datos, indicando "no disponible" en todos los campos técnicos. El proyecto parece ser una demostración de desarrollo agéntico y compresión de producto, más que un modelo de lenguaje o de otro tipo.
+El autor, Snapkitty, atribuye la generacion del codigo a Mimo 2.5 en una sesion de 2,5 horas que produjo 153 archivos y 9.480 lineas, segun la propia model card. No se declara ningun peso neuronal, tokenizador, configuracion de transformer ni dataset de entrenamiento. El repositorio se distribuye bajo la Sovereign Source License, una licencia personalizada distinta de las licencias estandar de codigo abierto.
+
+Por tanto, esta ficha documenta un artefacto de software y no un modelo fundacional. Los campos de especificaciones propias de un modelo (parametros, contexto, cuantizacion) no son aplicables y se marcan como no disponibles. La relevancia actual del artefacto es marginal para la evaluacion de modelos, pero puede interesar como ejemplo de generacion de codigo asistida por IA y de emulacion retro en el navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Arquitectura | No aplicable: proyecto de software (emulador/compilador), no red neuronal |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No aplicable |
+| Longitud de contexto | No disponible (no es un modelo) |
+| Tipos de cuantizacion | No disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | No disponible; el codigo y la documentacion estan en ingles |
+| Licencia | Sovereign Source License (licencia personalizada, `license: other`) |
+| Formato de pesos | No disponible; el repositorio contiene codigo fuente JavaScript y ensamblador 6502 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura, datos de entrenamiento o innovaciones técnicas de un modelo de IA. El repositorio describe un conjunto de herramientas de software (evaluador Lisp, VM con Prolog, etc.) que se ejecutan en el navegador, pero no se especifica ningún modelo subyacente ni proceso de entrenamiento. La model card menciona que fue "construido por Mimo 2.5", lo que sugiere que se generó mediante un agente de IA, pero no se detalla qué modelo se usó ni cómo se entrenó.
+No hay arquitectura de red neuronal ni proceso de entrenamiento asociado al repositorio. La model card describe una arquitectura de aplicacion web nativa de navegador sin backend: el repositorio actua como manifiesto de runtime, GitHub Pages como ROM, Woz Vault como memoria persistente mediante localStorage con auditoria SHA-256, y las "capsulas" como programas. Incluye un evaluador Lisp, una VM con soporte de Prolog, Brainfuck, bytecode y macros, y un agente que invoca un modelo local via Ollama.
+
+El autor afirma que el codigo fue generado por Mimo 2.5 en 2,5 horas con 153 archivos y 9.480 lineas, y que el IDE fallo durante la sesion. No se documentan datos de entrenamiento, tokens, composicion de dataset ni tecnicas de alineacion como RLHF o DPO, porque el artefacto no es un modelo entrenado. La unica innovacion tecnica descrita es organizativa: el patron de "monorepo invertido" y el flujo de trabajo denominado SnapKitty Method, con diez pasos que van de la constitucion al arranque en frio reproducible.
 
 ## Capacidades
 
-No se documentan capacidades de un modelo de IA. El repositorio incluye funcionalidades de software como:
-
-- Evaluador Lisp completo en el navegador.
-- Máquina virtual con Prolog, Brainfuck, bytecode y macros.
-- Agente Ollama local (integración con modelos locales, pero sin especificar cuáles).
-- Diseñador de personas ("Digital Twin").
-- Modo de conmutación entre Apple, Linux, Windows, HolyC, VM y Agent.
-- Auditoría SHA-256 mediante localStorage ("Woz Vault").
-- Gobernanza mediante "Trust Deed" (8 reglas).
-
-Estas son características de una aplicación, no de un modelo de IA. No hay evidencia de generación de texto, razonamiento, código, tool calling, agentes multi-step, capacidades multilingües ni modos de pensamiento.
+- Emulacion y compilacion orientada a Apple II, con soporte declarado de ensamblador 6502.
+- Evaluador Lisp completo ejecutandose en el navegador.
+- VM con interpretes de Prolog y Brainfuck, bytecode y macros.
+- Memoria de auditoria persistente (Woz Vault) con hashes SHA-256 en localStorage.
+- Sistema de gobernanza previa a la ejecucion (Trust Deed) con ocho reglas de covenant.
+- Integracion con un modelo local mediante Ollama, descrito como "agente local en una caja".
+- Diseno de personas sinteticas ("digital twin") mediante un editor de persona.
+- Conmutador de modos entre Apple, Linux, Windows, HolyC, VM y agente.
+- Ejecucion integramente en navegador, sin backend ni APIs de pago.
+- No se declaran capacidades de generacion de texto, vision, audio ni tool calling propias de un LLM.
 
 ## Casos de uso
 
-Dado que no se trata de un modelo de IA, no se pueden proponer casos de uso de inferencia. El repositorio podría utilizarse como:
-
-- Demostración de desarrollo agéntico: muestra cómo un agente de IA puede construir un proyecto completo en horas.
-- Ejemplo de "monorepo invertido": el repositorio actúa como runtime, no solo como almacenamiento.
-- Entorno educativo para ejecutar Lisp, Prolog o Brainfuck en el navegador.
-- Base para experimentos con agentes locales (Ollama) y diseño de personas.
-- Referencia de metodología de desarrollo con "constitución primero" y "trust deed".
-
-Sin embargo, estos usos no son de un modelo de IA, sino de un proyecto de software. No se recomienda su uso como modelo de lenguaje o de otro tipo.
+- Emulacion retro educativa: el proyecto permite ejecutar y experimentar con un entorno tipo Apple II directamente en el navegador, util para docencia de arquitecturas de 8 bits sin instalar software.
+- Prototipado de interpretes: el evaluador Lisp y la VM con Prolog y Brainfuck sirven como banco de pruebas para experimentar con lenguajes y bytecode en JavaScript.
+- Auditoria de artefactos generados por IA: el Woz Vault con hashes SHA-256 permite registrar y verificar la integridad de los archivos generados durante una sesion, un caso practico para trazabilidad de codigo asistido.
+- Gobernanza de agentes: el Trust Deed impone reglas antes de ejecutar codigo, lo que puede adaptarse como capa de validacion en pipelines de agentes que generan y ejecutan codigo.
+- Demostracion de agentes locales: la integracion con Ollama permite montar una demo de agente que opera sin APIs de pago, adecuada para entornos con requisitos de privacidad.
+- Publicacion de demos sin backend: el patron de GitHub Pages como ROM y repositorio como runtime es replicable para desplegar aplicaciones estaticas con estado persistente en el cliente.
+- Archivo y reproducibilidad: el arranque en frio documentado y el "repo staple" como prueba pueden servir de plantilla para reproducir experimentos de generacion de codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni ninguna otra métrica de rendimiento de modelos de IA.
+No se han publicado resultados de benchmarks en la informacion disponible. El artefacto no es un modelo evaluable con MMLU, HumanEval, GSM8K ni metricas equivalentes, y la model card no incluye mediciones de latencia, throughput ni calidad.
 
 ## Requisitos de hardware
 
-No aplicable, ya que no es un modelo de IA. El proyecto se ejecuta en el navegador, por lo que los requisitos serían los de un navegador moderno (Chrome, Firefox, etc.) y posiblemente acceso a un modelo local vía Ollama si se usa esa función. No se especifican requisitos de VRAM, GPU ni opciones de despliegue para inferencia.
+- No requiere GPU: la ejecucion es nativa de navegador (JavaScript y WebAssembly).
+- Requiere un navegador moderno con soporte de WebAssembly y localStorage.
+- El agente Ollama opcional requiere ejecutar un modelo local aparte; el modelo concreto y sus requisitos de VRAM no se especifican en la informacion disponible.
+- No aplican opciones de despliegue como vLLM, llama.cpp o TGI para el repositorio en si; el despliegue previsto es GitHub Pages.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe información sobre modelos comparables, ya que este repositorio no es un modelo de IA.
+No disponible. No existen modelos comparables en la misma categoria porque el artefacto no es un modelo de lenguaje. Como referencias de software podrian citarse emuladores de Apple II en JavaScript, pero la informacion proporcionada no incluye ninguno con el que comparar parametros, contexto ni rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no se puede utilizar para generación de texto, razonamiento, código u otras tareas de IA.
-- La model card contiene lenguaje críptico y referencias a "WORM SEALED", "RIP MIMO 2.5" y símbolos esotéricos, lo que sugiere un proyecto experimental o artístico, no un producto técnico formal.
-- No se especifica licencia, por lo que el uso comercial y la redistribución son inciertos.
-- No hay documentación técnica sobre el funcionamiento interno, seguridad o mantenimiento.
-- El proyecto se describe como construido en 2,5 horas, lo que puede implicar una calidad no probada en entornos de producción.
-- No se garantiza soporte ni actualizaciones.
+- No es un modelo de IA: no genera texto, no razona y no dispone de pesos, tokenizador ni ventana de contexto.
+- La licencia Sovereign Source License es personalizada y no equivale a una licencia de codigo abierto aprobada por la OSI; es necesario revisar el texto completo antes de cualquier uso comercial.
+- La model card contiene afirmaciones no verificables (generacion en 2,5 horas, IDE caido, "WORM SEALED") y elementos decorativos, sin datos tecnicos medibles.
+- El proyecto depende de localStorage para la memoria, lo que limita la persistencia y la portabilidad entre navegadores y dispositivos.
+- La integracion con Ollama implica ejecutar un modelo local cuya identidad, licencia y requisitos no se documentan.
+- Riesgo de alucinacion: no aplica al repositorio, pero el codigo generado por IA que contiene no ha sido validado con pruebas publicadas en la informacion disponible.
+- Ausencia de tests, benchmarks y documentacion de seguridad en la informacion proporcionada; no se recomienda su uso en produccion sin auditoria previa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/apple-ii-universal-machine
-- Sitio web del proyecto (mencionado en la model card): https://snapkittywest.github.io/apple-ii-universal-machine/
-- Canal de YouTube Brasil (resultado de búsqueda no relacionado): https://www.youtube.com/channel/UCUN9lhwfMJRxMVuet7Shg0w
+- Codigo fuente en GitHub: https://github.com/SNAPKITTYWEST/apple-ii-universal-machine
+- Demo en vivo: https://snapkittywest.github.io/apple-ii-universal-machine/
+- Licencia: https://huggingface.co/Snapkitty/apple-ii-universal-machine/blob/main/LICENSE

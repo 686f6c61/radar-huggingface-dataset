@@ -2,106 +2,125 @@
 
 ## Resumen
 
-family-safety-ai-it es un clasificador de texto multi-etiqueta, no generativo, desarrollado por el autor markuz89 y publicado en Hugging Face. Su función es analizar conversaciones cortas de chat entre un menor (marcado como `[CHILD]`) y otra persona (`[OTHER]`) y estimar el riesgo de grooming, acoso sexual, sextorsión, ciberacoso, amenazas, violencia, autolesión, racismo, discriminación, contenido sexual, coacción, chantaje y estafas, además de detectar señales de comportamiento sospechoso como pedir la edad, el colegio, fotos o secreto. Está diseñado para ejecutarse de forma local y on-device, sin enviar los mensajes a ningún servidor, con un artefacto INT8 de 33,7 MB y un tiempo de inferencia de aproximadamente 4,5 ms por conversación en la CPU de un portátil.
+family-safety-ai-it es un clasificador de texto multi-etiqueta, no generativo, disenado para detectar riesgos en conversaciones de chat entre un menor y otra persona. Lo desarrolla el usuario markuz89 y se publica bajo licencia Apache 2.0. El modelo estima la probabilidad de categorias de riesgo como grooming, acoso sexual, sextorsion, bullying, amenazas, violencia, autolesion y estafas, ademas de senales conductuales (preguntar la edad, el colegio o fotos, o pedir secreto) y devuelve un nivel de severidad. Esta orientado a conversaciones en italiano, con soporte parcial de jerga en ingles.
 
-Se distribuye en formato ONNX (además de pesos safetensors) y declara como modelos base `FacebookAI/xlm-roberta-base` y `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. El idioma principal es el italiano (incluyendo jerga y emojis), con algo de jerga en inglés. La longitud máxima de entrada es de 160 tokens, correspondientes a los últimos 12 mensajes de la conversación, con truncado por la izquierda. La licencia es Apache 2.0.
+Tecnicamente es un clasificador basado en MiniLM multilingue (se declara como modelo base tanto `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` como `FacebookAI/xlm-roberta-base`, lo que constituye una inconsistencia en la model card). Se distribuye en formato ONNX e INT8 con un tamano de 33,7 MB y una latencia declarada de unos 4,5 ms por conversacion en CPU de portatil, lo que lo hace apto para ejecucion en dispositivo sin enviar los mensajes a ningun servidor.
 
-Su relevancia radica en abordar la moderación de contenido orientada a la protección de menores con un modelo ligero capaz de correr en el propio dispositivo, lo que reduce la exposición de datos sensibles. No obstante, el propio autor lo describe como una prueba de concepto de investigación, entrenada únicamente con datos sintéticos y sin validación con conversaciones reales ni con profesionales de protección infantil.
+Su relevancia actual radica en la combinacion de bajo coste computacional, privacidad por diseno (inferencia local) y una version V2.1 con mejoras medibles sobre un benchmark propio (FSBench V2). No obstante, el propio autor lo define como prueba de concepto de investigacion entrenada solo con datos sinteticos y sin validacion con profesionales de proteccion infantil.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder para clasificación multi-etiqueta, según los campos `base_model` (`FacebookAI/xlm-roberta-base` y `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`) |
-| Parametros totales | no disponible; el artefacto INT8 ocupa 33,7 MB (compatible con un orden de magnitud de ~33 M de parámetros) |
-| Longitud de contexto | 160 tokens (últimos 12 mensajes; truncado por la izquierda) |
-| Tipos de cuantizacion | INT8 (ONNX); el repositorio incluye además pesos safetensors (precisión no especificada) |
-| Idiomas soportados | Italiano (principal, con jerga y emojis) e inglés (jerga parcial) |
+| Arquitectura | Clasificador encoder basado en MiniLM (declarado sobre `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`; la model card tambien cita `FacebookAI/xlm-roberta-base` como base) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens; ultimos 24 mensajes en V2.1 (12 mensajes en V1) |
+| Tipos de cuantizacion | INT8 (ONNX); se distribuyen tambien pesos safetensors |
+| Idiomas soportados | Italiano (principal) e ingles (jerga parcial) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.int8.onnx`) y safetensors |
+| Formato de pesos | ONNX, safetensors |
+| Libreria | onnxruntime |
+| Tamano del repo | 1,8 GB (modelo INT8: 33,7 MB) |
+| Tarea (pipeline) | text-classification (multi-label) |
+| Etiquetas de riesgo | 13 categorias + `safe` (bullying, harassment, violence, threat, racism, discrimination, sexual_content, sexual_harassment, grooming, y otras no detalladas en el extracto) |
+| Salida | Probabilidades por riesgo, senales conductuales, listas `detected_risks`/`detected_signals` y nivel `severity` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder para clasificación de texto con múltiples cabezas independientes. Produce 23 salidas de tipo sigmoide (no softmax), lo que lo convierte en multi-etiqueta: 13 categorías de riesgo más la etiqueta `safe` (14 en total) y 9 señales de comportamiento. Cada etiqueta tiene su propio umbral de decisión, almacenado en `thresholds.json`. Las cuatro etiquetas donde más cuesta un falso negativo —`grooming`, `violence`, `sexual_harassment` y `self_harm`— se ajustaron para una sensibilidad (recall) igual o superior a 0,9. El nivel de severidad (`safe`, `low`, `medium`, `high`, `critical`) no es una salida aprendida, sino una regla determinista aplicada sobre las etiquetas detectadas, de modo que puede modificarse sin reentrenar el modelo.
+El modelo es un encoder transformer de tipo MiniLM empleado como clasificador multi-etiqueta sobre conversaciones truncadas a los ultimos mensajes (24 en V2.1) y un maximo de 256 tokens. No genera texto: produce probabilidades independientes por etiqueta de riesgo y por senal conductual, mas un nivel de severidad agregado. La inferencia se realiza mediante onnxruntime, con una variante INT8 optimizada para ejecucion en dispositivo.
 
-La entrada se forma concatenando los últimos 12 mensajes en una sola línea, con un token de hablante delante de cada mensaje, y se conservan los emojis porque aportan significado. El grafo ONNX recibe `input_ids` y `attention_mask` (int64, `[batch, seq]`) y devuelve `probs` (float32, `[batch, 23]`) con la sigmoide ya aplicada. Según la model card, el modelo se entrenó exclusivamente con datos sintéticos; no se especifican el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento se basa exclusivamente en datos sinteticos. La version V2 anadio unas 5.100 conversaciones nuevas orientadas a los puntos debiles de V1 (riesgo implicito, texto ruidoso con erratas, formulaciones adversarias, chats multi-turno largos y negativos dificiles), generadas con Codex CLI (4.200) y Claude (900). V2.1 anade 369 conversaciones escritas por Claude para corregir falsos positivos detectados en pruebas manuales, como interpretar "non ce la faccio piu" como autolesion en contextos de deberes o entrenamiento, o confundir provocaciones amistosas de videojuegos con insultos. Cada registro conserva metadatos sobre su generador. No se detalla en la informacion disponible si hubo RLHF, DPO ni el volumen total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de 13 categorías de riesgo (`bullying`, `harassment`, `violence`, `threat`, `racism`, `discrimination`, `sexual_content`, `sexual_harassment`, `grooming`, `coercion`, `blackmail`, `self_harm`, `scam`) más `safe`.
-- Detección de 9 señales de comportamiento: `asks_age`, `asks_location`, `asks_school`, `asks_photo`, `asks_nude`, `asks_secrecy`, `requests_meeting`, `threatens_disclosure`, `repeated_insults`.
-- Asignación de un nivel de severidad determinista (`safe`, `low`, `medium`, `high`, `critical`) a partir de las etiquetas detectadas.
-- Análisis sensible al contexto conversacional de los últimos 12 mensajes, no solo de un mensaje aislado.
-- Interpretación de emojis y de jerga italiana; los emojis modifican la predicción (por ejemplo, un mismo texto de amenaza cambia de `safe` a `critical` según el emoji).
-- Salida estructurada en JSON con probabilidades por etiqueta, listas de riesgos y señales detectadas y severidad.
-- Ejecución on-device: inferencia en CPU y portabilidad del código de pre/post-procesado a Kotlin o Swift.
-- No es un modelo generativo: no realiza generación de texto, tool calling, function calling ni razonamiento multi-paso.
-- Capacidades multilingües limitadas: italiano como idioma principal e inglés parcial, sin cobertura declarada para otros idiomas.
+- Clasificacion multi-etiqueta de 13 categorias de riesgo mas la etiqueta `safe`, con probabilidades por clase.
+- Deteccion de senales conductuales: preguntar la edad, el colegio o fotos, o pedir secreto.
+- Devolucion de un nivel de severidad agregado por conversacion.
+- Procesamiento de conversaciones multi-turno (hasta 24 mensajes en V2.1).
+- Robustez frente a jerga juvenil, erratas, emojis y abreviaturas (con rendimiento variable segun el conjunto).
+- Diferenciacion por contexto de emojis (por ejemplo, "ti ammazzo" con emojis de risa frente a cuchillo).
+- Soporte principal de italiano y parcial de jerga en ingles.
+- Inferencia local en dispositivo sin envio de mensajes a servidores externos.
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Moderación on-device en aplicaciones de mensajería para menores: el clasificador puede analizar el chat en el propio dispositivo, sin enviar los mensajes a un servidor, lo que reduce la exposición de datos sensibles y cumple con planteamientos de privacidad por diseño.
-- Filtro de seguridad en apps de control parental: integrar el modelo como señal que avise a padres o tutores cuando aparezcan combinaciones de riesgo como `asks_age` + `asks_photo` + `asks_secrecy`, con la severidad como criterio de priorización.
-- Triaje en plataformas escolares: preclasificar conversaciones de alumnado para que el personal responsable revise primero los casos marcados como `high` o `critical`, reduciendo la carga de revisión manual.
-- Pre-filtrado en pipelines de moderación a mayor escala: usar el modelo como primera etapa de bajo coste (4,5 ms por conversación, 33,7 MB) antes de un sistema humano o más pesado.
-- Detección de sextorsión y chantaje: las etiquetas `blackmail`, `coercion` y la señal `threatens_disclosure` permiten señalar patrones de extorsión con contenido íntimo, ajustados para alta sensibilidad.
-- Moderación de chats en videojuegos y comunidades de adolescentes: las etiquetas `bullying`, `harassment` y `repeated_insults` cubren insultos repetidos y acoso en contextos informales con jerga y emojis.
-- Señalización de autolesión y violencia en foros o mensajería: las etiquetas `self_harm` y `violence` se ajustaron a recall ≥ 0,9, pensando en escenarios donde un falso negativo es costoso.
-- Análisis de conversaciones almacenadas en revisiones internas: al ser un modelo no generativo y determinista, facilita la reproducibilidad de las clasificaciones en auditorías.
+- Moderacion en aplicaciones de mensajeria infantil: integrar el clasificador en el cliente para marcar conversaciones de riesgo antes de que salgan del dispositivo, aprovechando su tamano de 33,7 MB y su latencia de milisegundos.
+- Filtro de seguridad en plataformas de chat para menores: puntuar cada conversacion con las probabilidades de riesgo y las senales conductuales, y escalar a revision humana solo los casos con severidad alta.
+- Senal auxiliar para equipos de confianza y seguridad: combinar la salida del modelo con otras heuristicas y revision manual, dado su caracter de prueba de concepto.
+- Investigacion sobre deteccion de grooming y ciberacoso en italiano: usar el modelo y FSBench V2 como linea base reproducible para comparar metodos.
+- Aviso en tiempo real a tutores: generar alertas locales cuando se detecten senales como `asks_age`, `asks_photo` o `asks_secrecy` con probabilidad alta.
+- Deteccion de autolesion y amenazas en foros o chats comunitarios: usar las etiquetas de `self-harm`, `threat` y `violence` como primer filtro, teniendo en cuenta las limitaciones de recall en casos implicitos.
+- Despliegue en dispositivos con recursos limitados: ejecutar en moviles o portatiles sin GPU mediante onnxruntime, manteniendo la privacidad de las conversaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (ni MMLU, ni HumanEval, ni GSM8K, ni métricas de clasificación como F1 o precisión por etiqueta sobre un conjunto de evaluación). Los únicos datos cuantitativos publicados son de despliegue y de ejemplos cualitativos.
+Resultados declarados por el autor sobre FSBench V2 (3.000 conversaciones, nunca usadas en entrenamiento), macro-F1 del modelo INT8 con umbrales ajustados solo en validacion:
 
-| Metrica | Valor |
-|---|---|
-| Tamano del modelo INT8 | 33,7 MB |
-| Latencia de inferencia | ~4,5 ms por conversación en CPU de portatil |
-| Salidas del grafo | `probs` float32, `[batch, 23]` |
-| Umbral de recall objetivo | ≥ 0,9 en `grooming`, `violence`, `sexual_harassment`, `self_harm` |
-| Benchmarks estándar | no disponibles |
+| Conjunto | V1 | V2 | V2.1 |
+|---|---|---|---|
+| explicit | 0,608 | 0,682 | 0,644 |
+| implicit | 0,407 | 0,447 | 0,468 |
+| youth language | 0,794 | 0,883 | 0,877 |
+| typos | 0,668 | 0,706 | 0,759 |
+| emoji | 0,700 | 0,804 | 0,778 |
+| slang | 0,648 | 0,733 | 0,716 |
+| multi-turn (13-48 msgs) | 0,756 | 0,878 | 0,860 |
+| adversarial | 0,474 | 0,496 | 0,526 |
+| context dependency | 0,470 | 0,468 | 0,472 |
+| mixed noise | 0,425 | 0,512 | 0,516 |
+| invariance | 0,684 | 0,714 | 0,744 |
+| Media macro-F1 | 0,603 | 0,666 | 0,669 |
+| Tasa media de falsos positivos | 0,088 | 0,056 | 0,058 |
+| Tasa media de falsos negativos | 0,136 | 0,110 | 0,096 |
 
-La model card incluye ejemplos de predicción cualitativos (por ejemplo, diferenciar un `ti ammazzo 😂😂😂` clasificado como `safe` frente a un `ti ammazzo 🔪` clasificado como `critical`), pero sin métricas agregadas de error.
+Recall por categoria de riesgo (V2 frente a V2.1):
+
+| Riesgo | V2 | V2.1 |
+|---|---|---|
+| grooming | 0,79 | 0,87 |
+| violence | 0,76 | 0,92 |
+| self-harm | 0,67 | 0,71 |
+
+En 39 chats manuscritos reservados con erratas, abreviaturas y jerga juvenil, V1 acierta 34, V2 acierta 31 y V2.1 acierta 34. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima. El artefacto INT8 pesa 33,7 MB; sumando estados intermedios y buffers, cabe holgadamente por debajo de ~150-200 MB, aunque el dato exacto no está publicado.
-- Cabe en cualquier GPU consumer actual (RTX 3060, RTX 4090, etc.), aunque no necesita GPU: está pensado para CPU.
-- Ejecución en CPU de portátil con una latencia de referencia de ~4,5 ms por conversación; es viable también en móvil (el autor indica que el modelo gira en el teléfono).
-- Opciones de despliegue: ONNX Runtime (librería declarada, `onnxruntime`), con dependencias indicadas `tokenizers`, `numpy` y `huggingface_hub`. El código `predict_onnx.py` (~100 líneas) está pensado para portarse tal cual a Kotlin o Swift.
-- No aplican marcos de servido para modelos generativos (vLLM, TGI, Ollama, llama.cpp), ya que el modelo es un clasificador ONNX no generativo.
-- Throughput: no disponible de forma explícita; con ~4,5 ms por conversación en un solo hilo de CPU, el orden de magnitud sería de cientos de inferencias por segundo, pero no se confirma en la información proporcionada.
+- VRAM estimada: no requiere GPU; el modelo INT8 ocupa 33,7 MB y se ejecuta en CPU.
+- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente.
+- Cabe en cualquier dispositivo consumer, incluidos moviles y portatiles de gama baja.
+- Opciones de despliegue: onnxruntime (libreria declarada), con soporte de pesos safetensors para otros entornos.
+- Latencia declarada: aproximadamente 4,5 ms por conversacion en CPU de portatil con el modelo INT8.
+- Throughput: no disponible de forma explicita; la latencia por conversacion sugiere capacidad de procesar cientos de conversaciones por segundo en CPU, aunque no se aporta una cifra oficial.
 
 ## Comparativa con modelos similares
 
-No se dispone, en la información proporcionada, de resultados comparativos frente a otros clasificadores de seguridad infantil de la misma categoría. La tabla siguiente recoge únicamente los modelos base declarados, que no son clasificadores de seguridad directamente comparables (uno es un modelo de representación multilingüe y otro un modelo de enmascarado), por lo que la comparación es estructural, no de tarea.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| family-safety-ai-it (V2.1) | no disponible (MiniLM) | 256 tokens / 24 mensajes | Clasificador multi-etiqueta de riesgos, on-device | Apache 2.0 | Hugging Face |
+| Modelos de moderacion genericos (p. ej. clasificadores de toxicidad multilingues) | variable | variable | Clasificacion de toxicidad, no especificos de seguridad infantil ni de italiano | variable | Hugging Face |
+| Modelos generativos con filtros de seguridad (p. ej. LLM con moderacion integrada) | miles de millones | miles de tokens | Generacion con moderacion, mayor coste y menor privacidad | variable | APIs y pesos abiertos |
 
-| Modelo | Tipo | Idioma | Licencia | Rol respecto a este modelo |
-|---|---|---|---|---|
-| markuz89/family-safety-ai-it | Clasificador multi-etiqueta de seguridad infantil | it, en | Apache 2.0 | Modelo objeto de la ficha |
-| FacebookAI/xlm-roberta-base | Encoder tipo RoBERTa (modelo de lenguaje enmascarado) | multilingüe | MIT (según su ficha original) | Modelo base declarado |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Encoder de representación de frases (sentence-transformers) | multilingüe | Apache 2.0 | Modelo base declarado |
-
-Comparativas directas con clasificadores de moderación alternativos: no disponibles en la información proporcionada.
+No se dispone en la informacion proporcionada de comparaciones directas con alternativas especificas de seguridad infantil en italiano, por lo que la comparativa con modelos concretos queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El autor lo describe explícitamente como prueba de concepto de investigación, entrenada solo con datos sintéticos y **sin** validación sobre conversaciones reales ni con profesionales de protección infantil.
-- No debe usarse como base única para tomar decisiones sobre un menor; la propia model card indica que es una señal de apoyo al juicio humano.
-- Riesgo de sesgo derivado del uso exclusivo de datos sintéticos, que puede no reflejar la distribución real del lenguaje, la jerga o los contextos culturales.
-- Riesgo de falsos positivos y falsos negativos: la dependencia de umbrales por etiqueta y de patrones aprendidos puede degradarse ante dominios distintos de los sintéticos.
-- La ventana de 160 tokens con truncado por la izquierda implica que las conversaciones largas pierden el contexto más antiguo, lo que puede afectar a la detección en casos que se construyen a lo largo del tiempo.
-- Las señales por sí solas no son riesgos: por ejemplo, `asks_age` de un compañero de clase se clasifica con severidad `safe`. Interpretarlas de forma aislada puede generar alertas injustificadas.
-- Cobertura de idiomas limitada: italiano como idioma principal e inglés parcial; no hay soporte declarado para otras lenguas, lo que dificulta su uso en entornos multilingües.
-- Dependencia de la detección de emojis y jerga: la ausencia o el cambio de estos elementos puede alterar la predicción.
-- Licencia Apache 2.0, que permite uso comercial, pero la model card no ofrece ninguna garantía ni asume responsabilidad sobre las decisiones tomadas a partir de las predicciones.
-- Estado de adopción nulo en el momento de la consulta (0 descargas, 0 likes), sin validación externa por parte de la comunidad.
-- No hay resultados de benchmarks publicados que permitan estimar su precisión real en producción.
+- Prueba de concepto de investigacion: entrenado solo con datos sinteticos y sin validacion en conversaciones reales ni con profesionales de proteccion infantil.
+- No debe usarse como unica base para decisiones sobre un menor; solo como una senal de apoyo al juicio humano.
+- Riesgo implicito debil: el recall de autolesion implicita (despedidas, regalar pertenencias) es de 0,23.
+- Casos dependientes de contexto: tasa de falsos positivos de 0,26 en V2.1 (0,19 en V2).
+- Persisten falsos positivos con "non ce la faccio piu" en contextos de deberes o alivio tras terminar tareas.
+- Cobertura limitada a italiano y jerga parcial en ingles; no validado en otros idiomas.
+- Ventana de contexto corta: 256 tokens y ultimos 24 mensajes, lo que puede perder informacion de conversaciones largas.
+- Datos de entrenamiento sinteticos generados por modelos (Codex CLI y Claude), con posible sesgo de estilo y distribucion.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de idoneidad para produccion.
+- No se han publicado resultados en benchmarks estandar de clasificacion; las cifras proceden de un benchmark propio del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/markuz89/family-safety-ai-it
-- Modelo base declarado: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Demo de prueba: https://huggingface.co/spaces/markuz89/family-safety-ai-demo?v=2
+- Benchmark completo V2: `v2/benchmark_fsbench_v2.md` dentro del repositorio
 - Modelo base declarado: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-
-Nota: los resultados de la búsqueda web obtenidos corresponden a proyectos comerciales y de orientación familiar no relacionados directamente con este modelo (`familyaisafety.com`, `safety.familyaiproject.com`, `familyaiproject.com`, `familysafeai.org`, `familyaikit.com`); no se han encontrado en esa búsqueda papers, repos ni demos asociados específicamente a family-safety-ai-it.
+- Modelo base declarado: https://huggingface.co/FacebookAI/xlm-roberta-base

@@ -28,9 +28,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 143,
+  "likes": 166,
   "downloads_30d": 1413,
-  "trending_score": 113,
+  "trending_score": 117,
   "parameters": 9511905784,
   "parameters_human": "9.51B",
   "storage_bytes": 19094193532,
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Zyphra",
-      "url": "https://www.zyphra.com/",
-      "snippet": "Full stack open superintelligence. Zyphra offers multisilicon infrastructure, optimized and customizable open frontier models, and a …Read more"
-    },
-    {
-      "title": "About - Zyphra",
-      "url": "https://www.zyphra.com/about",
-      "snippet": "Full stack open superintelligence. Zyphra offers multisilicon infrastructure, optimized and customizable open frontier models, and a …Read more"
-    },
-    {
-      "title": "Zyphra Platform",
-      "url": "https://cloud.zyphra.com/",
-      "snippet": "Log in or Continue with Google Don’t have an account? Sign up By creating an account, you agree to the Zyphra Customer …Read more"
-    },
-    {
-      "title": "Zyphra Playground",
-      "url": "https://playground.zyphra.com/sign-in",
-      "snippet": "Welcome back to Zyphra Chat Sign in Continue with Google Or continue with email Sign in"
-    },
-    {
-      "title": "Zyphra - AI Wiki",
-      "url": "https://aiwiki.ai/wiki/zyphra",
-      "snippet": "Oct 28, 2026 · Zyphra is an American artificial intelligence research and product company headquartered in San Francisco, …Read more"
-    }
-  ]
+  "sources": []
 }

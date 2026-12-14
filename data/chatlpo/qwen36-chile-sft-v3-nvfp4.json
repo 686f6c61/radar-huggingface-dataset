@@ -50,7 +50,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 144,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": 35951822704,
   "parameters_human": "35.95B",
@@ -75,6 +75,12 @@
       "dataset": "MINEDUC-Chile-Golden-Eval-v2 (310 items across 32 unseen offerings & 269 unseen OAs)",
       "metric": "Overall Held-Out Mean Score (%)",
       "value": 95.62
+    },
+    {
+      "task": "Chilean MINEDUC Zero-Leakage Held-Out Curriculum Evaluation (es-CL)",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 (310 items across 32 unseen offerings & 269 unseen OAs)",
+      "metric": "Strict Binary Pass Rate (%)",
+      "value": 90.97
     },
     {
       "task": "Chilean MINEDUC Zero-Leakage Held-Out Curriculum Evaluation (es-CL)",
@@ -107,16 +113,16 @@
       "value": 100
     },
     {
-      "task": "Post-Quantization BF16 to ModelOpt NVFP4 Fidelity",
-      "dataset": "ClassMind-Paired-Parity-Suite (47 matched non-tool items)",
-      "metric": "NVFP4 Mean Score vs 94.72% BF16 (%)",
+      "task": "Coarse Post-Quantization Non-Inferiority Smoke Check (BF16 vs ModelOpt NVFP4, 1/47 = 2.13 pp step)",
+      "dataset": "ClassMind-Paired-NonInferiority-Suite (47 matched non-tool items; coarse non-inferiority, not sub-point equivalence)",
+      "metric": "NVFP4 Mean Score vs 94.72% BF16 (-0.38 pp inside 2.13 pp single-item step) (%)",
       "value": 94.34
     },
     {
-      "task": "General Reasoning, Multitask Knowledge, Strict JSON & Adversarial Retention",
-      "dataset": "Canonical-ML-Gate (GSM8K, MMLU-Pro, GPQA Diamond, IFEval, Strict JSON, AdvGuard — 31 items)",
-      "metric": "Aggregate Pass Rate (%)",
-      "value": 100
+      "task": "Diagnostic General-Capability Anti-Collapse Smoke Probe (34/35)",
+      "dataset": "Canonical-ML-Smoke-Probe (GSM8K 6, MMLU-Pro 6, GPQA 4, IFEval 5, Strict JSON 4, AdvGuard 6, HumanEval 4 — 35 items)",
+      "metric": "Aggregate Smoke Pass Rate (34/35, Wilson 95% CI 85.5%-99.5%) (%)",
+      "value": 97.14
     }
   ],
   "sources": []

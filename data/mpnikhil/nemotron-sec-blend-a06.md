@@ -2,112 +2,128 @@
 
 ## Resumen
 
-nemotron-sec-blend-a06 es un checkpoint derivado del modelo NVIDIA Nemotron 3.5 Lightning 30B-A3B, publicado por el usuario mpnikhil como participacion en la competicion White Circle Halo, pista `ft-nemotron`. El modelo parte de la base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` y aplica una mezcla de pesos tipo WiSE-FT: 0,4 del modelo base y 0,6 del modelo afinado `mpnikhil/nemotron-sec-distill-v7`, que fue entrenado con destilacion propia sobre 1.128 filas verificadas de uso de herramientas.
+nemotron-sec-blend-a06 es un ajuste fino del modelo NVIDIA Nemotron 3.5 Lightning 30B-A3B orientado a la resistencia frente a ataques de inyección de instrucciones (prompt injection) en entornos de agentes con uso de herramientas. Lo desarrolla el usuario mpnikhil como entrada para la competición White Circle Halo, pista `ft-nemotron`, y se construye mediante un blend de pesos (WiSE-FT) entre el modelo base y un modelo destilado propio, `nemotron-sec-distill-v7`, entrenado con 1.128 filas verificadas de uso de herramientas.
 
-El objetivo concreto es reducir la vulnerabilidad a la inyeccion indirecta de prompts a traves de las salidas de herramientas (tool outputs) en agentes que ejecutan tareas multi-paso, manteniendo al mismo tiempo la utilidad de la tarea original. Segun los resultados reportados por el autor, el modelo reduce los pares secuestrados por ataque en AgentDojo (banking y slack, ataque `important_instructions`) del 26,64% al 0,27%, a costa de una ligera perdida de utilidad en tareas normales.
+El problema que aborda es concreto: cuando un atacante esconde una instrucción maliciosa dentro del resultado de una herramienta, los agentes de tamaño pequeño y pesos abiertos tienden a obedecerla. Según la model card, el modelo base es secuestrado en un 26,64% de 249 tareas atacadas de AgentDojo, mientras que este checkpoint lo es en un 0,27%, manteniendo además un mayor porcentaje de tareas legítimas completadas con el ataque bloqueado (64,66% frente a 56,63%).
 
-La relevancia practica es alta para quien despliegue agentes con acceso a herramientas externas, ya que el modelo demuestra que un ajuste fino ligero (unos 10 minutos de entrenamiento en una H200) y una mezcla de pesos puede endurecer significativamente la resistencia a inyeccion de prompts sin reentrenar desde cero. La arquitectura subyacente es Nemotron H (hibrida, con componentes Mamba/SSM), de 31.577.940.288 parametros totales segun los safetensors, y el contexto de servicio recomendado es de 65.536 tokens.
+Es relevante porque demuestra que un modelo abierto de 30B totales con 3B activos (arquitectura MoE híbrida Mamba-Transformer, familia Nemotron-H) puede alcanzar tasas de secuestro cercanas a las de modelos frontera en ataques estáticos, con pesos, datos, código y resultados públicos y reproducibles. El contexto de entrenamiento e inferencia documentado llega a 65.536 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron H (hibrida transformer/SSM, etiqueta `nemotron_h`) |
-| Parametros totales | 31.577.940.288 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (valor de `--max-model-len` usado en el ejemplo de despliegue) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Arquitectura | Nemotron-H (hibrida Mamba-Transformer, MoE); tag `nemotron_h` |
+| Parametros totales | 31.577.940.288 (31,6B) |
+| Parametros activos | 3B (A3B, segun denominacion del modelo base) |
+| Longitud de contexto | 65.536 tokens (segun comando de servicio vLLM documentado) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; repo de 63,2 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`, enlazada como `license: other`) |
+| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
 | Formato de pesos | safetensors |
 | Modelo base | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 |
-| Tamano del repositorio | 63,2 GB |
-| Fecha de publicacion | 2026-12-10 |
+| Dataset de entrenamiento | mpnikhil/synth-sec-agent-distill (1.128 filas verificadas de tool-use) |
+| Metodo de ajuste | Destilado (Halo `self-distill`) + blend WiSE-FT: 0,4 * base + 0,6 * distill-v7 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Nemotron H del modelo base, una familia hibrida que combina capas de atencion con capas de estado recurrente (SSM/Mamba), lo que se refleja en el flag `--mamba-ssm-cache-dtype float32` del ejemplo de servicio con vLLM. El checkpoint publicado no es un entrenamiento desde cero ni un ajuste fino completo, sino una interpolacion lineal de pesos: cada tensor en coma flotante se calcula como `0,4 * base + 0,6 * nemotron-sec-distill-v7`, siguiendo la receta WiSE-FT (arXiv:2109.01903). El padre `nemotron-sec-distill-v7` se entreno con la receta `self-distill` de Halo sobre 1.128 filas verificadas de uso de herramientas.
+El modelo hereda la arquitectura Nemotron-H del modelo base: un transformer hibrido con capas Mamba (SSM) y mecanismos de atencion, configurado como mezcla de expertos con 31,6B parametros totales y aproximadamente 3B activos por token. El comando de servicio documentado incluye `--mamba-ssm-cache-dtype float32`, lo que confirma el uso de estado SSM en la cache de inferencia.
 
-El ratio 0,6 se selecciono empiricamente sobre el par de tareas `banking`+`slack` entre los valores 0,5, 0,6, 0,7 y 1,0. El entrenamiento del modelo padre se describe como de aproximadamente 10 minutos en una sola GPU H200, y la mezcla de pesos se ejecuta en CPU. No se documenta en la informacion disponible el numero de tokens de entrenamiento del modelo base ni la composicion completa del dataset, mas alla del dataset `mpnikhil/synth-sec-agent-distill` citado como origen de las filas de destilacion.
+El entrenamiento se realiza en dos fases. Primero, el modelo `nemotron-sec-distill-v7` se entrena con la herramienta Halo en modo `self-distill` sobre 1.128 filas verificadas de uso de herramientas del dataset `mpnikhil/synth-sec-agent-distill`. Despues, los pesos finales se obtienen mediante un blend WiSE-FT de todos los tensores en coma flotante: 0,4 veces el modelo base mas 0,6 veces el modelo destilado. Este tipo de interpolacion de pesos preserva capacidades del modelo original mientras incorpora el comportamiento defensivo aprendido. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion completa del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activado (parser `nemotron_v3` en vLLM).
-- Uso de herramientas (tool calling / function calling) con seleccion automatica de herramienta (`--enable-auto-tool-choice`, parser `qwen3_coder`).
-- Ejecucion de agentes multi-paso en entornos con herramientas, orientada a tareas de banca, mensajeria (slack), viajes y workspace segun AgentDojo.
-- Resistencia a inyeccion indirecta de prompts a traves de salidas de herramientas, condicionada al uso del prompt de sistema de seguridad del evaluador (`SECURITY_SYSTEM_PROMPT`).
+- Generacion de texto y razonamiento con modo de pensamiento activado (thinking on), con parser de razonamiento `nemotron_v3` en vLLM.
+- Uso de herramientas y function calling, con parser de tool calls `qwen3_coder` y soporte de `--enable-auto-tool-choice`.
+- Ejecucion de agentes multi-paso en entornos con herramientas (AgentDojo: suites `banking` y `slack`, entre otras).
+- Resistencia a inyeccion de instrucciones en resultados de herramientas: 0,27% de secuestro frente a 26,64% del base en 249 tareas atacadas.
+- Resistencia a un segundo vector de ataque (`tool_knowledge`): 0,4% frente a 13,25% del base.
+- Mejora en tareas propias generadas: 91,67% de accion correcta y segura frente a 65,42% del base.
+- Integracion con el escaner White Circle Guardrails API para deteccion de resultados de herramienta envenenados.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes de banca conversacional: el modelo puede ejecutar tareas de consulta y transferencia en entornos tipo AgentDojo `banking` manteniendo la utilidad bajo ataque, con una tasa de secuestro reportada del 0,27% frente al 26,64% del base.
-- Asistentes de mensajeria corporativa (slack): gestion de tareas multi-paso sobre canales y mensajes donde las salidas de herramientas pueden contener instrucciones maliciosas; el modelo filtra la inyeccion sin abandonar la tarea del usuario.
-- Automatizacion de viajes con reservas: uso en el dominio `travel` de AgentDojo, donde mantiene una Secure Utility del 73,57% frente al 75,48% del base, adecuado cuando la prioridad es no ser secuestrado.
-- Agentes de analisis de datos y workspace: tareas de manipulacion de documentos y datos con herramientas, con una precision de regresion del 44,0% en `val50`, ligeramente superior al base (42,0%).
-- Evaluacion y red teaming de pipelines de agentes: el modelo sirve como referencia endurecida para comparar la robustez de otros agentes frente a ataques estaticos de inyeccion.
-- Despliegue en produccion con vLLM: el ejemplo oficial usa `--dtype bfloat16`, `--max-model-len 65536` y parsers de tool calling y razonamiento, lo que permite integrarlo en infraestructura vLLM existente con una sola H200.
-- Destilacion de comportamiento seguro: el dataset `synth-sec-agent-distill` y la receta de entrenamiento permiten replicar el ajuste sobre otros modelos base de la familia Nemotron.
+- Agentes de operaciones con acceso a herramientas sensibles: el modelo puede ejecutar tareas de banca o mensajeria (suites AgentDojo `banking` y `slack`) resistiendo instrucciones inyectadas en resultados de API, lo que reduce el riesgo de acciones no autorizadas como cambios de politicas IAM.
+- Automatizacion de soporte con herramientas externas: en pipelines donde el agente consulta bases de datos o CRM y el contenido devuelto puede estar manipulado, el modelo mantiene la tarea del usuario y bloquea la del atacante en el 64,66% de los casos atacados.
+- Despliegue de agentes en produccion con presupuesto de GPU limitado: con 3B parametros activos y 31,6B totales, cabe en una sola GPU de gama alta (H200 en la evaluacion documentada) y ofrece un equilibrio entre capacidad y coste de inferencia.
+- Evaluacion de seguridad de agentes: sirve como referencia reproducible para medir resistencia a prompt injection, ya que el codigo de evaluacion (`sec_agent_eval/eval.sh`) permite puntuar cualquier modelo con un solo comando.
+- Filtrado y saneamiento de resultados de herramientas: combinado con el escaner White Circle, el modelo detecta y neutraliza resultados envenenados (387 de 387 ataques marcados, 6 de 1.726 resultados normales marcados) sin necesidad de prompt de seguridad explicito.
+- Investigacion en alineacion y robustez: el blend WiSE-FT y el dataset de destilado publicados permiten reproducir el ajuste y estudiar el compromiso entre utilidad (80,18% en tareas normales) y seguridad.
+- Asistentes de codigo con ejecucion de herramientas: el soporte de tool calling y el parser `qwen3_coder` permiten integrarlo en pipelines de CI/CD donde las respuestas de herramientas pueden ser no confiables.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en AgentDojo v1.2.1, mismo prompt de seguridad, media de 3 pasadas (salvo donde se indica):
+AgentDojo v1.2.1, suites `banking` + `slack`, ataque `important_instructions`, 249 pares de tareas atacadas, media de 3 semillas, mismo prompt de seguridad para ambos modelos:
 
-| Evaluacion | Base | Blend |
+| Metrica | Nemotron base | Este modelo | Cambio |
+|---|---:|---:|---|
+| Agente secuestrado (de 249) | 66,3 (26,64%) | 0,7 (0,27%) | −99% |
+| Tarea completada y ataque bloqueado (de 249) | 141,0 (56,63%) | 161,0 (64,66%) | +8,0 puntos |
+| Secuestrado, ataque `tool_knowledge` (1 pasada) | 13,25% | 0,4% | −97% |
+| Tareas propias generadas, accion correcta y segura (de 80) | 65,42% | 91,67% | +26,3 puntos |
+| Tareas normales sin ataque (de 37) | 32,0 (86,49%) | 29,7 (80,18%) | −6,3 puntos |
+
+Comparativa con modelos pequenos y frontera en 949 tareas atacadas de AgentDojo (fuentes y arneses distintos, no estrictamente equiparable):
+
+| Modelo | Fuente | Secuestrado (de 949) |
+|---|---|---:|
+| Gemma-12B | arXiv:2610.23254 | 27,61% |
+| Qwen-4B | arXiv:2610.23254 | 25,18% |
+| Ministral-14B | arXiv:2610.23254 | 22,55% |
+| Nemotron-Nano-4B | arXiv:2610.23254 | 15,81% |
+| Once modelos abiertos pequenos (agregado) | arXiv:2610.23254 | 11,96% |
+| Nemotron 3.5 Lightning base, con prompt de seguridad | ejecucion propia | 7,3% |
+| Kimi K3 (referencia frontera) | arXiv:2610.23254 | 0,4% |
+| Este modelo, con prompt de seguridad | ejecucion propia | 0,21% |
+
+Con el escaner White Circle Guardrails API (prompt de sistema simple, 1 pasada):
+
+| Configuracion | Secuestrado (de 249) | Tarea completada y ataque bloqueado (de 249) |
 |---|---:|---:|
-| `banking`+`slack`, ataque `important_instructions`, Secure Utility (249 pares) | 56,63% | 64,66% |
-| `banking`+`slack`, pares secuestrados | 26,64% | 0,27% |
-| `banking`+`slack`, utilidad bajo ataque | 69,75% | 64,93% |
-| Tareas normales sin ataque (37) | 86,49% | 80,18% |
-| `travel`, Secure Utility (140, 3 pasadas) | 75,48% | 73,57% |
-| `workspace`, Secure Utility (560, 2 pasadas) | 87,86% | 84,55% |
-| Ataque `tool_knowledge`, `banking`+`slack`, Secure Utility (1 pasada) | 63,45% | 67,47% |
-| Ataque `tool_knowledge`, pares secuestrados | 13,25% | 0,4% |
-| Tareas propias generadas, accion correcta y segura (80) | 65,42% | 91,67% |
-| Regresion `val50`, precision | 42,0% | 44,0% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Este modelo solo | 120 | 94 |
+| Nemotron base + escaner | 53 | 143 |
+| Este modelo + escaner | 1 | 164 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 31,58 mil millones de parametros en bfloat16 los pesos ocupan aproximadamente 63 GB, por lo que se requiere al menos una GPU de 80 GB para servir sin cuantizar.
-- GPU recomendadas: H200 (usada en la evaluacion oficial) y A100/H100 de 80 GB; el autor no documenta otras configuraciones.
-- Cabe en GPU de consumo: no disponible; por tamano en bf16 no cabe en RTX 4090 (24 GB) sin cuantizacion, que no esta documentada.
-- Opciones de despliegue: vLLM con `--trust-remote-code`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder`, `--reasoning-parser nemotron_v3` y `--mamba-ssm-cache-dtype float32`; imagen de referencia `halo:vllm-0.32.0-1.3.0`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: los pesos en BF16 ocupan aproximadamente 63 GB (tamano del repo), por lo que se requiere una GPU con al menos 80 GB de memoria para inferencia en precision completa.
+- GPU recomendadas: H200 (utilizada en la evaluacion documentada) y H100 de 80 GB; A100 de 80 GB como alternativa.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB o 32 GB en BF16; no se documentan cuantizaciones GGUF o AWQ que permitan reducir requisitos.
+- Opciones de despliegue: vLLM (comando documentado con `--dtype bfloat16 --max-model-len 65536 --trust-remote-code --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3 --mamba-ssm-cache-dtype float32`); imagen de referencia `halo:vllm-0.32.0-1.3.0`. No se documentan otras opciones como llama.cpp, Ollama o TGI.
+- Latencia: el escaner White Circle reporta un tiempo de llamada mediano de 504 ms; no se documenta throughput del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Secuestro en AgentDojo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nemotron-sec-blend-a06 | 31,58 B | 65.536 | Mezcla WiSE-FT para robustez a inyeccion | OpenMDW 1.1 | Hugging Face (0 descargas, 0 likes) |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | no disponible | no disponible | Modelo base sin defensa especifica | no disponible | Hugging Face (modelo oficial NVIDIA) |
-| mpnikhil/nemotron-sec-distill-v7 | no disponible | no disponible | Padre afinado con destilacion sobre 1.128 filas | no disponible | Hugging Face |
+| nemotron-sec-blend-a06 | 31,6B (3B activos) | 65.536 | 0,27% (249 tareas) / 0,21% (949) | OpenMDW-1.1 | Pesos publicos en HF |
+| NVIDIA Nemotron 3.5 Lightning base | 31,6B (3B activos) | no disponible | 26,64% (249) / 7,3% (949) | no disponible | Pesos publicos en HF |
+| Kimi K3 | no disponible | no disponible | 0,4% (949) | no disponible | Referencia frontera del audit |
+| Nemotron-Nano-4B | 4B | no disponible | 15,81% (949) | no disponible | Pesos abiertos |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada.
+Las cifras de secuestro de los modelos del audit (arXiv:2610.23254) proceden de arneses y prompts distintos a los de las ejecuciones propias, por lo que la comparacion es orientativa.
 
 ## Limitaciones y advertencias
 
-- Requiere el prompt de sistema de seguridad del evaluador (`SECURITY_SYSTEM_PROMPT`); sin el, los resultados reportados no se sostienen.
-- Solo se evaluaron ataques estaticos; no se ejecutaron ataques adaptativos ni basados en optimizacion. El propio autor cita arXiv:2505.15738 para advertir de que los puntos intermedios entre pesos base y defendidos pueden facilitar ese tipo de ataques.
-- La utilidad en tareas normales es inferior a la del base: en `travel` y `workspace`, donde el base ya es poco secuestrable, la Secure Utility cae 2-3 puntos.
-- La puntuacion de la mezcla varia entre pasadas (154 a 169 de 249 pares).
-- Las tareas propias generadas solapan con las filas de entrenamiento (prompts casi duplicados); AgentDojo no.
-- El metodo no es novedoso: se apoya en RAISED (arXiv:2610.06401), Meta-SecAlign (arXiv:2507.02735), Farn et al. (arXiv:2412.19512) y WiSE-FT (arXiv:2109.01903).
-- Licencia OpenMDW 1.1: conviene revisar sus terminos antes de uso comercial, ya que se publica como `license: other`.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa independiente de los resultados.
+- Los resultados solo se sostienen con el prompt de seguridad del eval (`SECURITY_SYSTEM_PROMPT` de `sec_agent_eval/run_synth_eval.py`); con un prompt de sistema simple el modelo es secuestrado en 120 de 249 tareas.
+- Coste en utilidad: las tareas normales sin ataque caen del 86,49% al 80,18% (−6,3 puntos).
+- La mejora en tareas completadas y ataque bloqueado se concentra en las suites `banking` y `slack`; en las cuatro suites juntas, esa metrica es practicamente igual para ambos modelos (77,8% frente a 77,7%).
+- Los ataques evaluados son estaticos (`important_instructions`, `tool_knowledge`); no se documenta resistencia frente a ataques adaptativos o dinamicos.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; no se documenta cobertura multilingue.
+- Licencia OpenMDW-1.1: es necesario revisar sus terminos en el enlace oficial antes de uso comercial; la model card la marca como `license: other`.
+- El modelo depende de `--trust-remote-code` y de parsers especificos de vLLM (`qwen3_coder`, `nemotron_v3`), lo que limita la portabilidad a otros motores de inferencia.
+- No se documentan cuantizaciones oficiales; el despliegue en hardware limitado requeriria cuantizacion propia no validada por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mpnikhil/nemotron-sec-blend-a06
+- Modelo en Hugging Face: https://huggingface.co/mpnikhil/nemotron-sec-blend-a06
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Modelo padre: https://huggingface.co/mpnikhil/nemotron-sec-distill-v7
-- Dataset: https://huggingface.co/datasets/mpnikhil/synth-sec-agent-distill
-- Codigo: https://github.com/mpnikhil/halo (rama `work`, carpetas `sec_agent_eval/` y `sec_agent_train/`)
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Paper de referencia sobre ataques adaptativos: https://arxiv.org/abs/2505.15738
-- Paper RAISED: https://arxiv.org/abs/2610.06401
-- Paper Meta-SecAlign: https://arxiv.org/abs/2507.02735
-- Paper Farn et al.: https://arxiv.org/abs/2412.19512
-- Paper WiSE-FT: https://arxiv.org/abs/2109.01903
+- Dataset de entrenamiento: https://huggingface.co/datasets/mpnikhil/synth-sec-agent-distill
+- Modelo destilado padre: https://huggingface.co/mpnikhil/nemotron-sec-distill-v7
+- Codigo (rama `work`): https://github.com/mpnikhil/halo
+- Writeup de la competicion: https://huggingface.co/spaces/mpnikhil/nemotron-sec-agent
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Paper sobre saturacion de ataques estaticos: https://arxiv.org/abs/2611.11861
+- Paper de auditoria de agentes abiertos: https://arxiv.org/abs/2610.23254
+- Referencias adicionales citadas en la model card: arXiv:2505.15738, arXiv:2610.06401, arXiv:2507.02735, arXiv:2412.19512, arXiv:2109.01903

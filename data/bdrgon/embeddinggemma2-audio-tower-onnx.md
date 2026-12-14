@@ -2,106 +2,86 @@
 
 ## Resumen
 
-`bdrgon/embeddinggemma2-audio-tower-onnx` es una exportación a ONNX de la torre de audio del modelo `google/embeddinggemma-2`, publicada por el usuario bdrgon. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos del modelo base de Google a formato ONNX, orientada a la inferencia de embeddings de audio en entornos de producción que no utilizan PyTorch de forma nativa.
+EmbeddingGemma 2 audio tower ONNX es una exportación a formato ONNX del codificador de audio del modelo multimodal google/embeddinggemma-2, publicada por el usuario bdrgon. El repositorio contiene seis grafos ONNX que cubren dos niveles de abstracción (la torre de audio cruda y el embedding final de 512 dimensiones) en tres precisiones (FP32, INT8 dinámico e INT4 weight-only), con un sidecar de pesos FP32 de 2,31 GB. El objetivo es permitir la extracción de embeddings de audio en entornos de inferencia nativa sin depender de PyTorch.
 
-El artefacto resuelve un problema de despliegue: permite obtener representaciones vectoriales (embeddings) de audio normalizadas L2 de dimensión 512 mediante ONNX Runtime, con variantes en FP32, INT8 dinámico e INT4 weight-only. El repositorio ocupa 5,4 GB e incluye tanto la salida final de embedding como la salida de estados intermedios de la torre de audio, lo que facilita tareas de extracción de características por capas.
+La relevancia del artefacto es doble: por un lado, expone la parte de audio de un modelo de embeddings de Google en un formato portable (Opset 18, ONNX Runtime); por otro, documenta un proceso de validación numérica reproducible contra la implementación upstream de Transformers, incluyendo comparación de vecinos coseno y pruebas de continuidad sintéticas. El autor marca explícitamente todos los artefactos como experimentales.
 
-La relevancia actual es limitada pero específica: la licencia Apache 2.0 y la disponibilidad de cuantizaciones agresivas (INT4 de 164,5 MB para la torre) lo hacen utilizable en pipelines de búsqueda semántica por audio, indexación multimodal o sistemas de recomendación donde se quiera evitar una dependencia pesada de frameworks de deep learning. El repositorio no registra descargas ni valoraciones en el momento de la consulta.
+El repositorio no debe confundirse con un modelo entrenado de forma independiente: es una conversión de pesos del modelo base google/embeddinggemma-2, fijado al commit 914f7f89142e33e77833254d9c9b90c3cef7303b. No se publican datos sobre arquitectura interna del modelo original, número de parámetros totales ni longitud de contexto, por lo que esos campos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (torre de audio de `google/embeddinggemma-2`, exportada a ONNX) |
+| Arquitectura | Exportación ONNX del codificador de audio de google/embeddinggemma-2 (arquitectura interna del modelo base no detallada en la información disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la entrada de audio se define por `feature_frames`, sin ventana de texto declarada) |
-| Tipos de cuantizacion | FP32, INT8 dynamic, INT4 weight-only |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | no disponible (audio limitado a los primeros 30 segundos en la validación) |
+| Tipos de cuantizacion | FP32, INT8 dinámico, INT4 weight-only |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 18); `audio_embedding.onnx` + `audio_embedding.data`; INT4 requiere soporte de `com.microsoft::MatMulNBits` en ONNX Runtime |
-| Dimension de salida | 512 (embedding L2-normalizado, float32) |
-| Entradas | `input_ids` y `attention_mask` int64 `[1, text_tokens]`; `input_features` float32 `[1, feature_frames, 128]`; `input_features_mask` bool `[1, feature_frames]` |
-| Preprocesado | externo; usar el `AutoProcessor` fijado del modelo base para audio mono a 16 kHz |
-| Tamano del repositorio | 5,4 GB |
-
-### Archivos publicados
-
-| Fichero | Cuantizacion | Tamano | Salida |
-|---|---|---:|---|
-| `audio_embedding.onnx` + `audio_embedding.data` | FP32 | 2,31 GB | Embedding final |
-| `audio_embedding_int8.onnx` | INT8 dynamic | 583,1 MB | Embedding final |
-| `audio_embedding_int4.onnx` | INT4 weight-only | 777,1 MB | Embedding final |
-| `audio_tower.onnx` | FP32 | 1,22 GB | Estados intermedios |
-| `audio_tower_int8.onnx` | INT8 dynamic | 307,7 MB | Estados intermedios |
-| `audio_tower_int4.onnx` | INT4 weight-only | 164,5 MB | Estados intermedios |
+| Formato de pesos | ONNX (Opset 18) con sidecar de datos externo en FP32; INT4 requiere soporte de `com.microsoft::MatMulNBits` en ONNX Runtime |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente la exportación de la torre de audio del modelo `google/embeddinggemma-2` a formato ONNX, con opset 18. No se documenta en la model card la arquitectura interna de esa torre (número de capas, dimensión oculta, mecanismo de atención ni configuración del encoder), por lo que esos detalles quedan como no disponibles. La salida del modelo de embedding es un vector float32 de dimensión 512 normalizado en norma L2, lo que lo hace directamente compatible con índices vectoriales que usan similitud coseno o producto escalar.
+El repositorio no entrena ningún modelo: exporta a ONNX el codificador de audio de google/embeddinggemma-2. Se ofrecen dos puntos de salida. El primero, `audio_tower*.onnx`, devuelve estados intermedios sin pooling con forma `[1, audio_tokens, 1536]` junto a una máscara booleana `[1, audio_tokens]`, donde el número de tokens varía con la duración del audio. El segundo, `audio_embedding*.onnx`, integra el codificador de texto y el pooling para producir un embedding final L2-normalizado de forma `[1, 512]`, y acepta tanto `input_ids`/`attention_mask` como `input_features`/`input_features_mask`.
 
-No se aporta información sobre el entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo fases de RLHF o DPO. Al ser una exportación del modelo base de Google, el entrenamiento correspondería al trabajo original de Google, no al autor de esta conversión. La innovación técnica de este repositorio es puramente de despliegue: separación de pesos FP32 entre un fichero `.onnx` y un `.data` externo, y provisión de variantes cuantizadas en INT8 dinámico e INT4 weight-only para reducir el consumo de memoria y almacenamiento.
-
-La model card incluye hashes SHA-256 para cada fichero, lo que permite verificar la integridad de las descargas en entornos automatizados. El preprocesado de audio (decodificación y conversión a espectrograma de 128 bandas mel) no está incluido y debe realizarse externamente con el procesador del modelo base.
+La exportación se realiza con dos scripts independientes, `export_tower.py` y `export_embedding.py`, que comparten primitivas en `export_common.py`. El entorno de referencia fijado es Python 3.13, torch 2.8.0 y Transformers 5.19.0. Los parches de atención específicos de ONNX se limitan al trazado y se restauran incluso si este falla, de modo que un exportador no contamina la referencia del otro. El preprocesado es externo: decodificación con SoundFile, mezcla a mono en float32, recorte a los primeros 30 segundos y remuestreo a 16 kHz con SciPy. No se documentan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Extraccion de embeddings de audio: genera un vector L2-normalizado de dimension 512 a partir de caracteristicas de audio (`input_features`).
-- Extraccion de estados intermedios: los ficheros `audio_tower*.onnx` devuelven representaciones por capas, utiles para tareas de analisis o fine-tuning posterior.
-- Procesamiento de audio mono a 16 kHz mediante el `AutoProcessor` asociado al modelo base.
-- Entrada multimodal declarada: el modelo acepta simultaneamente `input_ids`/`attention_mask` (texto) e `input_features` (audio), lo que sugiere un diseno de encoder compartido entre texto y audio.
-- Inferencia via ONNX Runtime, sin dependencia de PyTorch en tiempo de ejecucion.
-- Cuantizaciones listas para desplegar en FP32, INT8 e INT4.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni thinking mode; la pipeline declarada es `feature-extraction`.
+- Extracción de embeddings de audio: genera un vector L2-normalizado de 512 dimensiones a partir de audio mono a 16 kHz.
+- Extracción de características intermedias: la torre devuelve estados no agrupados de 1536 dimensiones por token de audio, útiles para tareas que requieren representaciones por frame.
+- Procesamiento multimodal de entrada: el grafo de embedding final combina entradas de texto (`input_ids`, `attention_mask`) y de audio (`input_features`, `input_features_mask`).
+- Búsqueda y recuperación por similitud: la salida normalizada permite comparación directa mediante producto escalar o distancia coseno.
+- Cuantización para despliegue ligero: variantes INT8 e INT4 reducen el tamaño de 2,31 GB a 583,1 MB y 777,1 MB respectivamente en el grafo de embedding final.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- Busqueda semantica por audio: indexar fragmentos de audio como vectores de 512 dimensiones y recuperar los mas similares ante una consulta, usando un indice vectorial tipo FAISS o Qdrant con similitud coseno.
-- Sistemas de recomendacion musical o de podcasts: generar embeddings de pistas y calcular vecinos cercanos para sugerir contenido con similitud acustica, aprovechando la variante INT8 de 583 MB para reducir coste de memoria.
-- Deduplicacion y deteccion de contenido repetido: comparar embeddings de un catalogo de audios para identificar duplicados o versiones casi identicas mediante umbral de similitud.
-- Clasificacion y etiquetado automatico: usar los embeddings como caracteristicas de entrada para un clasificador ligero (regresion logistica, SVM, MLP pequeno) en tareas de genero musical, deteccion de voz o eventos sonoros.
-- Analisis por capas para investigacion: emplear `audio_tower*.onnx` para extraer estados intermedios y estudiar que representaciones capturan informacion acustica concreta, sin necesidad de cargar PyTorch.
-- Despliegue en entornos edge o servidores sin GPU: la variante `audio_tower_int4.onnx` (164,5 MB) permite ejecutar la torre en CPU con ONNX Runtime en dispositivos con recursos limitados.
-- Preprocesado de pipelines multimodales: alimentar un sistema de recuperacion aumentada que combine transcripciones (texto) y embeddings de audio para enrutado o filtrado previo.
+- Búsqueda de audio por similitud: indexar un catálogo de clips con el grafo `audio_embedding_int8.onnx` y recuperar los más próximos mediante coseno; el tamaño de 583,1 MB permite mantener el índice y el modelo en el mismo nodo.
+- Clasificación de samples musicales: la validación del autor usa el split `train` de yojul/one-shot-hip-hop-drums con siete categorías de percusión, un escenario directamente replicable para etiquetado automático de one-shots.
+- Deduplicación de librerías de audio: comparar embeddings de 512 dimensiones para detectar clips repetidos o casi idénticos antes de publicar un banco de sonidos.
+- Extracción de características para modelos downstream: usar `audio_tower_int8.onnx` (307,7 MB) para alimentar un clasificador propio con representaciones por token de 1536 dimensiones, sin reentrenar el codificador.
+- Despliegue en entornos sin PyTorch: integrar el grafo ONNX en servicios con ONNX Runtime en CPU, útil cuando el stack de producción no admite torch.
+- Filtrado previo en pipelines de datos: procesar lotes de audio a 16 kHz y descartar clips irrelevantes por similitud con un conjunto de referencia antes de un etiquetado manual costoso.
+- Prototipado de sistemas de recomendación musical: combinar el embedding de audio con metadatos para generar candidatos por vecindad en un espacio de 512 dimensiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye tamanos de fichero, hashes SHA-256, especificaciones de entrada/salida y el requisito de opset 18. No hay cifras de latencia, throughput ni metricas de calidad de recuperacion (por ejemplo, recall@k o precision en tareas de audio).
+No se han publicado resultados de benchmarks en la información disponible. El autor incluye únicamente validaciones de paridad numérica (similitud coseno, error absoluto máximo, RMSE y acuerdo de vecinos coseno entre FP32, INT8 e INT4), sin métricas de calidad de recuperación. El propio README advierte que la paridad numérica en entradas de prueba no establece calidad de retrieval ni idoneidad para producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo de embedding final: aproximadamente 2,4 GB en FP32, 0,6 GB en INT8 y 0,8 GB en INT4 (incluyendo pesos y activaciones basicas).
-- VRAM estimada para la torre de audio: aproximadamente 1,3 GB en FP32, 0,3 GB en INT8 y 0,17 GB en INT4.
-- Cabe en GPU de consumo: si. Las variantes INT8 e INT4 caben con holgura en tarjetas con 4-6 GB de VRAM (GTX 1650, RTX 3050, RTX 4060). La variante FP32 de embedding (2,31 GB de pesos) entra en GPU de 6 GB o superiores.
-- GPU recomendadas: cualquier GPU compatible con ONNX Runtime (CUDA o TensorRT). Para cargas altas se recomienda A100, H100, L40S o RTX 4090; para cargas ligeras, RTX 3060 o superior.
-- Alternativa en CPU: viable con las variantes INT8 e INT4, dado su tamano reducido.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT), Triton Inference Server con backend ONNX, o integracion en servicios propios. Para INT4 es obligatorio que el runtime soporte `com.microsoft::MatMulNBits`.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones en la model card.
+- VRAM estimada: el grafo de embedding final FP32 ocupa 2,31 GB en disco (4,88 MB de grafo más 2,31 GB de sidecar); INT8 baja a 583,1 MB e INT4 a 777,1 MB. La torre cruda ocupa 1,22 GB en FP32, 307,7 MB en INT8 y 164,5 MB en INT4. El consumo en memoria supera ligeramente el tamaño de los pesos por las activaciones.
+- GPU recomendadas: no especificadas en la información disponible. Por tamaño, las variantes INT8 e INT4 caben en GPUs de consumo con 8 GB o más; la FP32 requiere al menos 4 GB solo para pesos.
+- Cabe en GPU de consumo: sí, especialmente las variantes cuantizadas; la torre INT4 de 164,5 MB es la opción más ligera.
+- Opciones de despliegue: ONNX Runtime (obligatorio para INT4, que necesita `com.microsoft::MatMulNBits`); los scripts de validación admiten ejecución en CPU con `--workers N` y `--threads N`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La validación se ejecuta en CPU con workers independientes, cada uno cargando sus propias copias del modelo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables, ni datos de rendimiento que permitan situar esta exportacion frente a alternativas como CLAP, Wav2Vec2 o el propio `google/embeddinggemma-2` en su formato original.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Formato | Salida | Tamano | Licencia | Estado |
 |---|---|---|---|---|---|
-| `bdrgon/embeddinggemma2-audio-tower-onnx` | no disponible | no disponible | Apache 2.0 | ONNX | Hugging Face |
-| `google/embeddinggemma-2` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de embedding de audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bdrgon/embeddinggemma2-audio-tower-onnx | ONNX (FP32/INT8/INT4) | Embedding 512-d y estados 1536-d | 164,5 MB - 2,31 GB | Apache 2.0 | Experimental |
+| google/embeddinggemma-2 (upstream) | PyTorch | Embedding y estados intermedios | no disponible | no disponible en la información | Modelo base de referencia |
+| Otras exportaciones ONNX de codificadores de audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo original: es una exportacion a ONNX de la torre de audio de `google/embeddinggemma-2`. La calidad final depende integramente del modelo base, sobre el que esta ficha no aporta datos de evaluacion.
-- Ausencia total de benchmarks: no se ha verificado la fidelidad numerica de las versiones cuantizadas (INT8/INT4) respecto al FP32. La cuantizacion INT4 weight-only puede degradar la similitud de los embeddings, por lo que conviene validar con un conjunto propio antes de usarla en produccion.
-- Preprocesado externo obligatorio: el repositorio no incluye decodificacion de audio ni conversion a las 128 bandas mel. Un preprocesado incorrecto (frecuencia de muestreo distinta de 16 kHz, estereo en lugar de mono) producira embeddings invalidos.
-- Dependencia de version del runtime: los modelos INT4 requieren soporte de `com.microsoft::MatMulNBits` en ONNX Runtime; en runtimes antiguos fallaran al cargar.
-- Idioma y dominio: no se declaran idiomas soportados ni dominios de audio cubiertos, por lo que no puede asumirse un comportamiento multilingue o multiclase sin pruebas previas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor de la conversion no ofrece ninguna garantia. Conviene revisar tambien las condiciones del modelo base de Google, que puede tener terminos adicionales.
-- Repositorio sin traccion: cero descargas y cero valoraciones en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion: no aplica en el sentido generativo, ya que el modelo produce embeddings y no texto; el riesgo equivalente es la baja discriminacion entre audios acusticamente parecidos.
-- Sin informacion sobre entrenamiento, sesgos ni composicion del dataset: no es posible evaluar sesgos de genero, idioma o tipo de audio.
+- Todos los artefactos, incluidos FP32, INT8, INT4 y el sidecar de pesos, están marcados como experimentales por el autor; la paridad numérica no garantiza calidad de recuperación.
+- El audio se limita a los primeros 30 segundos y se remuestrea a 16 kHz; clips más largos pierden información sin aviso.
+- La decodificación y el preprocesado son externos al grafo: hay que replicar exactamente el pipeline (SoundFile, mono float32, recorte, SciPy) para obtener resultados comparables.
+- INT4 exige soporte de `com.microsoft::MatMulNBits` en el runtime; no funcionará en todos los backends ONNX.
+- La validación se ejecuta en Python y el propio autor indica que no implica paridad en runtime nativo; la comparación Python frente a nativo queda diferida.
+- No se documentan sesgos, cobertura idiomática ni comportamiento ante audio ruidoso o de dominios distintos al corpus de validación (percusión de hip-hop).
+- La licencia Apache 2.0 del repositorio no aclara las condiciones del modelo base google/embeddinggemma-2, que no se detallan en la información disponible; conviene verificar antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en producción por terceros.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bdrgon/embeddinggemma2-audio-tower-onnx
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- No se han encontrado en la busqueda web enlaces relevantes (papers, blogs, repos o demos) relacionados con este modelo o con la exportacion a ONNX de la torre de audio de EmbeddingGemma 2.
+- Dataset de validación: https://huggingface.co/datasets/yojul/one-shot-hip-hop-drums/tree/07be604e729fcf8f7904bca5328d6b09b1ceed7b
+- Metadatos de artefactos: artifacts.json (incluido en el repositorio)

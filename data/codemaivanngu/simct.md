@@ -2,84 +2,95 @@
 
 ## Resumen
 
-El repositorio `codemaivanngu/simct` no contiene un modelo de lenguaje con pesos, sino una distribucion de codigo fuente del proyecto SimCT / KDFlow, orientado a experimentos de destilacion de conocimiento (etiqueta `knowledge-distillation`). El artefacto principal es un Git bundle (`simct-b200-portable.bundle`) acompanado de un manifiesto (`source-manifest.json`) que conserva el commit original y el historial completo de Git, excluyendo expresamente runtime, checkpoints, datasets y artefactos remotos no versionados.
+SimCT no es un modelo de lenguaje entrenado, sino una distribución de código fuente publicada en Hugging Face bajo el identificador `codemaivanngu/simct`. El repositorio contiene un *Git bundle* del proyecto SimCT / KDFlow, orientado a experimentos de destilación de conocimiento (*knowledge distillation*), junto con un manifiesto de verificación SHA-256. El autor lo publica como transporte de solo lectura para preservar el historial completo de commits, ya que el servidor Git de Hugging Face rechaza determinados blobs históricos de imágenes.
 
-Segun la model card, el bundle corresponde a la rama `vdt/ops/b200-portable`, en el commit `4b9d70a58df4aa77d2bc35228207b959fdf6bee5`, y procede del repositorio de origen `github.com/sontungkieu/SimCT`. El repositorio de Hugging Face se usa como transporte de solo lectura porque el servidor Git de HF rechaza blobs historicos de imagenes; por eso se publica un bundle en lugar de un espejo de rama convencional. El tamano del repositorio es de 0,6 GB.
+El contenido corresponde a la rama `vdt/ops/b200-portable`, en el commit `4b9d70a58df4aa77d2bc35228207b959fdf6bee5`, con el repositorio origen en GitHub (`sontungkieu/SimCT`). La model card indica explícitamente que se excluyen el runtime, los checkpoints, los datasets y los artefactos remotos no versionados, por lo que el repositorio no permite por sí solo ejecutar inferencia ni reproducir resultados de entrenamiento.
 
-Su relevancia es acotada y muy especifica: sirve para reproducir, auditar o continuar el trabajo de SimCT en un entorno controlado (incluida la portabilidad a NVIDIA B200 y el uso de lanzadores RunAI), no para inferencia directa. Los metadatos publicos indican 0 descargas y 0 likes, licencia no declarada y ausencia de pipeline de Hugging Face.
+Por tanto, esta ficha documenta un artefacto de ingeniería y no un modelo con pesos. No hay parámetros, contexto, tokenizador ni licencia declarada; cualquier evaluación de capacidades, benchmarks o requisitos de hardware queda fuera del alcance de la información disponible. Es relevante para equipos que necesiten auditar o reproducir el pipeline de destilación de SimCT/KDFlow en infraestructura propia, no para desplegar un modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo, sino una distribucion de codigo fuente) |
+| Arquitectura | no disponible (el repositorio contiene código de experimentos de destilación de conocimiento, no pesos de modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el artefacto publicado es un Git bundle, no pesos de modelo) |
+| Formato de pesos | no disponible (el artefacto es un Git bundle: `simct-b200-portable.bundle` más `source-manifest.json`) |
+| Tamano del repositorio | 1,1 GB |
+| Rama publicada | `vdt/ops/b200-portable` |
+| Commit | `4b9d70a58df4aa77d2bc35228207b959fdf6bee5` |
+| Repositorio origen | https://github.com/sontungkieu/SimCT |
+| Fecha de creacion | 2026-09-09 |
+| Ultima actualizacion | 2026-12-01 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre arquitectura de red, numero de parametros ni regimen de entrenamiento en la informacion proporcionada. La model card describe un repositorio de codigo fuente para experimentos de SimCT / KDFlow, con la etiqueta `knowledge-distillation`, lo que situa el proyecto en el ambito de la destilacion de conocimiento, pero sin especificar el metodo, el profesor, el alumno ni los datos empleados.
+No se describe ninguna arquitectura de red neuronal en la información proporcionada. El contenido es una instantánea del código de SimCT / KDFlow, un marco de experimentos de destilación de conocimiento, con la rama orientada a un *port* para hardware B200 (`vdt/ops/b200-portable`). El bundle conserva el commit original y el historial Git completo, pero excluye checkpoints, datasets y artefactos remotos, de modo que no es posible reconstruir el entrenamiento a partir de este repositorio.
 
-Los unicos detalles tecnicos documentados se refieren al flujo de trabajo de ingenieria: lanzador MP-OPD con microbatch 4; un runner de evaluacion con perfiles explicitos de codigo de autor y de especificacion de paper; un archivo independiente de evaluacion (`simct-eval-94114c1.zip`) que debe extraerse en un directorio nuevo y no actualizar el checkout de entrenamiento activo; y un descargador fijado de LCB-v6 (`download_lcb_v6-323216b.py`) cuya descarga de datos se ejecuta sobre almacenamiento corporativo. El proyecto MP-OPD A/B/C incluye adaptador de datos reales y controles, con 38 tests de CPU superados y 1 omitido. No se ha ejecutado ninguna evaluacion en GPU.
+La documentación menciona varios componentes del pipeline: un lanzador MP-OPD con microbatch 4, un ejecutor de evaluación con perfiles explícitos de código de autor y de especificación de paper, un descargador fijado de LCB-v6 (`download_lcb_v6-323216b.py`) y archivos de evaluación independientes (`simct-eval-94114c1.zip`, con instrucciones en `scripts/evaluation/CONTRACT_README.md`). También se indica que los lanzadores de servidor y las correcciones de puerto están integrados en `experiments/runai`, y que existe una corrección de conflictos de referencia que excluye grupos de prompts ambiguos en la preparación de mecánica.
+
+El estado de validación declarado es parcial: 38 tests de CPU superados y 1 omitido en el conjunto MP-OPD A/B/C, con adaptador de datos reales y controles, pero sin diagnóstico en GPU real; el *canary* combinado de GPU queda pendiente; la evaluación con GPU no se ha ejecutado; y la verificación matemática del paper requiere `math-verify`, además de comprobaciones de *preflight* de empresa y de dataset aún pendientes.
 
 ## Capacidades
 
-- El repositorio no contiene ningun modelo entrenado, por lo que no tiene capacidades de inferencia (generacion de texto, codigo, matematicas, vision u otras).
-- Distribucion de codigo fuente: permite clonar o actualizar el historial de Git mediante bundle, con verificacion de integridad por SHA-256 contra `source-manifest.json`.
-- Reproducibilidad de experimentos de destilacion de conocimiento: el bundle conserva el commit original y el historial completo.
-- Portabilidad de plataforma: la rama `vdt/ops/b200-portable` y los lanzadores bajo `experiments/runai` apuntan a despliegue en infraestructura RunAI y a NVVIDIA B200, aunque la canary combinada de GPU queda pendiente segun la model card.
-- Herramientas de evaluacion: runner con perfiles de codigo de autor y de especificacion de paper, mas un archivo de evaluacion independiente con contrato documentado en `scripts/evaluation/CONTRACT_README.md`.
-- Preparacion de datos: descargador fijado de LCB-v6 y utilidades de preparacion de mecanica con exclusion explicita de grupos de prompts ambiguos.
-- Soporte de tool calling, agentes, modo thinking, multimodalidad o multilingueismo: no disponible (no aplica, al no existir modelo).
+- Distribución de código fuente reproducible mediante Git bundle con historial completo y verificación SHA-256 contra manifiesto.
+- Checkout y actualización con `git clone --branch` y `git pull --ff-only` sobre el bundle.
+- Inclusión de lanzadores de servidor y correcciones de puerto para el *port* a B200 en `experiments/runai`.
+- Pipeline MP-OPD con microbatch 4 y perfiles de evaluación separados (código de autor frente a especificación de paper).
+- Utilidades de descarga de datasets fijadas por revisión (LCB-v6) para ejecución en almacenamiento corporativo.
+- Conjunto de pruebas de CPU para el adaptador de datos reales y controles (38 superados, 1 omitido).
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo, porque no hay modelo con pesos en el repositorio.
 
 ## Casos de uso
 
-- Auditoria de codigo de investigacion: descargar el bundle, verificar el SHA-256 contra el manifiesto y revisar el commit `4b9d70a...` para auditar exactamente la version usada en los experimentos de SimCT / KDFlow.
-- Reproduccion de experimentos de destilacion: reconstruir el checkout con `git clone --branch vdt/ops/b200-portable` sobre el bundle y ejecutar los lanzadores documentados, teniendo en cuenta que los checkpoints y datasets estan excluidos del repositorio.
-- Portabilidad a hardware B200: reutilizar la rama especifica de portabilidad y los lanzadores RunAI para adaptar el pipeline a nodos con GPU B200, asumiendo que la canary combinada de GPU sigue pendiente.
-- Arranque de evaluacion independiente: extraer `simct-eval-94114c1.zip` en un directorio separado y ejecutar el runner de evaluacion con el perfil de especificacion de paper, sin tocar el checkout de entrenamiento activo.
-- Validacion en integracion continua ligera: aprovechar los 38 tests de CPU del proyecto MP-OPD A/B/C para comprobar regresiones antes de solicitar recursos de GPU.
-- Preparacion de pipelines de datos a escala: usar el descargador fijado de LCB-v6 en almacenamiento corporativo para generar conjuntos de evaluacion versionados y reproducibles.
-- Actualizacion incremental del bundle: aplicar `git pull --ff-only` desde el bundle sobre un checkout limpio en la misma rama, para sincronizar cambios sin reescribir historia.
+- Auditoría de código de investigación: clonar el bundle en un directorio nuevo y verificar el commit `4b9d70a5` frente al manifiesto para certificar la procedencia del código antes de integrarlo en un pipeline interno.
+- Reproducción de experimentos de destilación: usar los perfiles de evaluación de `scripts/evaluation` para distinguir resultados obtenidos con el código del autor de los que siguen la especificación del paper.
+- Portabilidad a hardware B200: desplegar los lanzadores de `experiments/runai` para adaptar el entorno de ejecución al nuevo acelerador, con las correcciones de puerto ya integradas.
+- Preparación de datos de evaluación: emplear el descargador fijado de LCB-v6 en almacenamiento corporativo para garantizar que las revisiones del dataset coinciden entre ejecuciones.
+- Integración en CI de investigación: ejecutar los tests de CPU del conjunto MP-OPD A/B/C como comprobación de regresión antes de lanzar trabajos en GPU.
+- Archivado a largo plazo: conservar el bundle y el manifiesto como instantánea inmutable del estado del proyecto, útil cuando el repositorio Git original cambie o desaparezca.
+- Revisión de paridad de resultados: usar el perfil de importación MB4 protegido, que mantiene los nombres de ejecución originales y separa la paridad corregida del *bypass* heredado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ejecuto ninguna evaluacion en GPU, que la matematica del paper requiere `math-verify` y que quedan pendientes la preflight corporativa y la verificacion de datasets. Los unicos resultados cuantitativos declarados son de pruebas de software: 38 tests de CPU superados y 1 omitido en el proyecto MP-OPD A/B/C.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta estado de pruebas: 38 tests de CPU superados y 1 omitido en MP-OPD A/B/C, sin evaluación en GPU y con el *canary* combinado de GPU pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay modelo ni pesos en el repositorio).
-- GPU objetivo: la rama `vdt/ops/b200-portable` y la documentacion de `experiments/runai` apuntan a NVIDIA B200; no se detallan otras GPU recomendadas.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible para inferencia. Para el codigo, el mecanismo previsto es Git sobre un bundle (`git clone --branch ... /ruta/simct-b200-portable.bundle`), con lanzadores bajo `experiments/runai`.
-- Latencia y throughput: no disponible. Solo se documenta un parametro de ejecucion, microbatch 4 en el lanzador MP-OPD, sin cifras de rendimiento asociadas.
-- Almacenamiento: el repositorio ocupa 0,6 GB; el codigo clonado, mas los datasets y checkpoints excluidos, requeriran espacio adicional no cuantificado en la informacion disponible.
+- No aplica VRAM de inferencia: el repositorio no contiene pesos de modelo.
+- Espacio en disco: aproximadamente 1,1 GB para el repositorio completo, más el espacio del checkout y de los datasets descargados por separado.
+- GPU: el código apunta a un *port* para B200, pero no se ha ejecutado ningún diagnóstico en GPU real ni *canary* combinado, según la propia documentación.
+- Despliegue: Git estándar para el bundle; los lanzadores de servidor se encuentran en `experiments/runai` dentro del checkout.
+- Frameworks de inferencia (vLLM, llama.cpp, Ollama, TGI): no aplicables, al no existir artefacto de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no publica un modelo con parametros, contexto o licencia comparables, y la informacion proporcionada no identifica alternativas de la misma categoria (distribuciones de codigo para destilacion de conocimiento) con las que establecer una comparacion con datos verificables.
+No disponible. El artefacto es una distribución de código de investigación, no un modelo de lenguaje, por lo que no existe una categoría de modelos comparables en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no se pueden realizar inferencias, evaluaciones de calidad ni despliegues de servicio a partir de este repositorio.
-- Ausencia de licencia declarada: sin licencia explicita no hay autorizacion clara para uso comercial ni para redistribucion, lo que bloquea su adopcion en produccion.
-- Artefactos incompletos por diseno: runtime, checkpoints, datasets y `remote_artifacts` estan excluidos, por lo que la reproduccion completa exige fuentes externas.
-- Verificacion obligatoria de integridad: la propia model card exige comprobar el SHA-256 contra `source-manifest.json` antes de cualquier operacion Git.
-- Estado de validacion parcial: la canary combinada de GPU esta pendiente, no se ejecuto evaluacion en GPU, la matematica del paper requiere `math-verify` y la preflight corporativa y la verificacion de datasets siguen sin cerrarse.
-- Compatibilidad de proxy y descarga del servidor: la model card indica que no ha sido verificada por la subida local.
-- Flujo de publicacion restringido: el bundle es un transporte de solo lectura; cualquier edicion desde el servidor requiere un flujo de publicacion autorizado por separado.
-- Anomalia en metadatos: las fechas de creacion y actualizacion indicadas (2026-09-09 y 2026-10-06) son posteriores a la fecha de consulta habitual, conviene tratarlas con cautela.
-- Sin senal de adopcion: 0 descargas y 0 likes, sin pipeline declarado ni idiomas soportados.
+- El repositorio no contiene pesos, tokenizador ni configuración de inferencia: no se puede usar como modelo.
+- Excluye runtime, checkpoints, datasets y artefactos remotos no versionados, lo que impide reproducir resultados de entrenamiento solo con este bundle.
+- La licencia no está declarada en la información disponible; debe consultarse el repositorio origen antes de cualquier uso comercial o redistribución.
+- El bundle es un transporte de solo lectura; cualquier edición desde el servidor requiere un flujo de publicación autorizado por separado.
+- La compatibilidad de proxy y descarga del servidor no ha sido verificada por la carga local, según la model card.
+- El estado de validación es incompleto: sin evaluación en GPU, sin *canary* combinado y con verificaciones de matemáticas, *preflight* corporativo y dataset pendientes.
+- El bundle conserva blobs históricos que el servidor Git de Hugging Face rechaza; no debe intentarse un *mirror* directo de ramas.
+- La evaluación independiente debe extraerse en un directorio nuevo y no actualizar el checkout de entrenamiento activo, para evitar contaminar el entorno.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/codemaivanngu/simct
-- Repositorio de origen del codigo: https://github.com/sontungkieu/SimCT
-- Artefactos citados en la model card (dentro del repositorio de Hugging Face, revision fijada): `simct-b200-portable.bundle`, `source-manifest.json`, `simct-eval-94114c1.zip`, `download_lcb_v6-323216b.py`, `MP-OPD-ABC-HUONG-DAN.md`, `pull-mp-opd-abc.sh`
-- Documentacion en el checkout: `experiments/runai/README.md`, `scripts/evaluation/CONTRACT_README.md`
-- Papers, blogs o demos adicionales: no disponible
+- Repositorio origen en GitHub: https://github.com/sontungkieu/SimCT
+- Artefacto principal: `simct-b200-portable.bundle` (misma revisión fijada en Hugging Face)
+- Manifiesto de verificación: `source-manifest.json`
+- Archivo de evaluación independiente: `simct-eval-94114c1.zip`
+- Contrato de evaluación: `scripts/evaluation/CONTRACT_README.md` (dentro del checkout)
+- Instrucciones de lanzadores: `experiments/runai/README.md` (dentro del checkout)
+- Descargador fijado de LCB-v6: `download_lcb_v6-323216b.py`
+- Guía y script de MP-OPD A/B/C: `MP-OPD-ABC-HUONG-DAN.md` y `pull-mp-opd-abc.sh`

@@ -2,86 +2,88 @@
 
 ## Resumen
 
-`smartypantsnet/sp-cpu-images` no es un modelo de inteligencia artificial, sino un repositorio de artefactos binarios (imágenes de kernel e imágenes de código) que la aplicación de escritorio Smarty Pants para macOS utiliza para ejecutar tareas en una máquina virtual sellada sobre CPU. El contenido está formado por ficheros nombrados según su hash SHA-256, cuyo propósito es que la aplicación y su helper de VM verifiquen la integridad de los bytes antes de arrancar el entorno aislado. El autor del repositorio es el usuario `smartypantsnet` y el código de la aplicación se aloja en `github.com/Howcanio/smarty-pants`, en el directorio `scripts/cpu-sandbox`.
+`smartypantsnet/sp-cpu-images` no es un modelo de inteligencia artificial, sino un repositorio de imagenes de disco y kernel empaquetadas para su uso en una maquina virtual sellada. Lo publica el autor `smartypantsnet` como parte de la aplicacion de escritorio Smarty Pants para macOS, que delega en estas imagenes la ejecucion de tareas en CPU dentro de un entorno aislado. El repositorio ocupa 7,0 GB y contiene artefactos nombrados por su hash SHA-256, no pesos de red neuronal.
 
-El repositorio ocupa aproximadamente 0,5 GB e incluye, según la model card, un kernel correspondiente a la `Image` arm64 de Alpine Linux 3.23.6 (variante `linux-virt`, licencia GPL-2.0) extraída de `alpine-netboot-3.23.6-aarch64.tar.gz`, y una imagen de código construida por `scripts/cpu-sandbox/build_code_image.py` a partir del initramfs de netboot de Alpine y de los paquetes de `main` de Alpine v3.23 listados en el fichero de pins asociado.
+Cada fichero corresponde a una imagen de arranque de Alpine Linux 3.23.8 para arquitectura arm64, junto con capas incrementales (imagen de codigo, imagen de desarrollo e imagen de navegador) construidas a partir de paquetes de los repositorios main y community de Alpine. La aplicacion y su ayudante de VM verifican que los bytes de cada fichero coincidan con los hashes fijados en el repositorio GitHub del proyecto, de modo que el contenido es reproducible y auditable.
 
-Es relevante no por capacidades de inferencia, sino como ejemplo de empaquetado reproducible y verificable de un sandbox de ejecución: los artefactos se identifican por hash y se rechazan si no coinciden con los pins, lo que convierte al repositorio en una cadena de suministro auditable para un entorno de ejecución aislado. No contiene pesos, tokenizador, configuración de modelo ni pipeline de Hugging Face.
+Su relevancia es de infraestructura, no de modelado: sirve como sandbox de ejecucion para tareas de CPU (compilacion, scripts, navegacion automatizada) dentro de una aplicacion de escritorio. No hay arquitectura transformer, parametros, contexto ni capacidades de generacion de lenguaje que evaluar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplicable (repositorio de artefactos de VM: kernel arm64 y rootfs de Alpine Linux, no es un modelo neuronal) |
-| Parametros totales | no disponible (no es un modelo) |
-| Parametros activos | no disponible (no es un modelo) |
-| Longitud de contexto | no disponible (no es un modelo) |
-| Tipos de cuantizacion | no disponible (no aplica) |
+| Arquitectura | no disponible (no es un modelo de IA; son imagenes de disco y kernel para VM) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (los componentes incluidos tienen sus propias licencias: kernel `linux-virt` GPL-2.0; paquetes de Alpine v3.23 `main` bajo su licencia respectiva) |
-| Formato de pesos | no aplica; los ficheros son imágenes de kernel (`Image` arm64) y de código, nombradas por su SHA-256 |
-| Tamano del repositorio | 0,5 GB |
-| Pipeline de Hugging Face | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-11-09T08:06:50Z |
-| Ultima actualizacion | 2026-11-09T08:07:05Z |
+| Licencia | other (cada componente bajo su propia licencia: kernel linux-virt GPL-2.0, Chromium BSD-3-Clause y otras, paquetes Alpine bajo sus licencias respectivas) |
+| Formato de pesos | no disponible (artefactos de imagen de disco y kernel, nombrados por SHA-256) |
+| Tamano del repositorio | 7,0 GB |
+| Plataforma | arm64 (aarch64) |
+| Base del sistema | Alpine Linux 3.23.8, kernel `acb635444e1e736363865c903225e739010ad79e1db51caa17b8f6aa363124a6` (linux-virt) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento. El repositorio contiene dos artefactos principales descritos en la model card. El primero es el kernel `8dfe2ce7e5bfe4d0efcf2fed0a01a692b5a5d5217e9a55587a17d92203ab7b0d`, que corresponde a la `Image` arm64 de Alpine Linux 3.23.6, variante `linux-virt`, obtenida de `alpine-netboot-3.23.6-aarch64.tar.gz`; su código fuente procede del árbol aports de Alpine 3.23 y de `dl-cdn.alpinelinux.org`. El segundo es la imagen de código `b0c5928b0acead2a2846ee5b74ed8fc7e4f0d7f85abd606e62ec5537dad75408`, generada por `scripts/cpu-sandbox/build_code_image.py` a partir del initramfs de netboot de Alpine y de los paquetes de `main` de Alpine v3.23 enumerados en `b0c5928b0acead2a2846ee5b74ed8fc7e4f0d7f85abd606e62ec5537dad75408.pins.json`.
+No aplica: no existe entrenamiento ni arquitectura de red neuronal. El contenido son imagenes de arranque de Alpine Linux 3.23.8 para arm64, derivadas del tarball `alpine-netboot-3.23.8-aarch64.tar.gz`. Sobre esa base se publican tres imagenes incrementales:
 
-La innovación técnica, en la medida en que existe, es de integridad y reproducibilidad: cada fichero se nombra por su SHA-256 y tanto la aplicación como el helper de la VM rechazan cualquier fichero cuyos bytes no coincidan con los pins publicados en el repositorio de GitHub. Esto permite reconstruir y verificar la cadena de suministro del sandbox sin depender de la confianza en el servidor de descarga. No se documentan datos de entrenamiento, RLHF, DPO ni técnicas de inferencia porque no aplican.
+- Imagen de codigo (`5506603a439c1e226d394948864e95a6c162ae0b0080b6d38dfa5b476da60247`), construida por `scripts/cpu-sandbox/build_code_image.py` a partir del initramfs netboot de Alpine y los paquetes de main de Alpine v3.23 listados en su fichero `.pins.json`.
+- Imagen de desarrollo (`81ea269541ebec38cd9ef616921b2fefaefa96cfa67335ace887efc368ac78e7`), que anade git, pip, npm, certificados CA, los modulos vsock del kernel fijado y el shim de internet del invitado.
+- Imagen de navegador (`1fa8daca3df3d59953a1d1520b7ee0d0a552786412fef7c5d2ab2d48183d8cf6`), que anade Chromium, una fuente y el verificador de paginas.
+
+La innovacion tecnica es el modelo de integridad: cada fichero se nombra por su SHA-256 y la aplicacion rechaza cualquier artefacto cuyos bytes no coincidan con los pines del repositorio `github.com/Howcanio/smarty-pants` (carpeta `scripts/cpu-sandbox`). Los paquetes incluidos quedan documentados en ficheros `.pins.json` con sus fuentes en el arbol aports de Alpine.
 
 ## Capacidades
 
-- Distribución de artefactos de arranque para una VM sellada sobre CPU (kernel arm64 y rootfs de Alpine Linux).
-- Verificación de integridad por hash SHA-256: los ficheros se nombran por su digest y se rechazan si no coinciden con los pins de `scripts/cpu-sandbox`.
-- Trazabilidad de la cadena de suministro: la model card identifica el origen exacto del kernel y de los paquetes incluidos en la imagen de código.
-- Base para ejecución aislada de tareas en CPU dentro de la aplicación de escritorio Smarty Pants para macOS.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües, al no ser un modelo.
-- No incluye modo de pensamiento, audio ni ninguna capacidad de inferencia.
+- Ejecucion de trabajos de CPU en una VM sellada y aislada del sistema anfitrion.
+- Entorno de compilacion y ejecucion de scripts (imagen de codigo).
+- Entorno de desarrollo con git, pip y npm (imagen de desarrollo).
+- Navegacion automatizada con Chromium y verificacion de paginas (imagen de navegador).
+- Comunicacion con el anfitrion mediante modulos vsock del kernel y un shim de internet del invitado.
+- Verificacion criptografica de integridad de cada artefacto por SHA-256.
+- No dispone de generacion de texto, razonamiento, codigo generativo, vision, tool calling ni capacidades multilingues propias de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Auditoría de cadena de suministro: un equipo de seguridad puede descargar los artefactos y comprobar que el SHA-256 de cada fichero coincide con los pins publicados en `scripts/cpu-sandbox`, verificando que el binario desplegado es el que el autor declara.
-- Reconstrucción del entorno de ejecución: partiendo del árbol aports de Alpine 3.23 y del script `build_code_image.py`, se puede reproducir la imagen de código y comparar el hash resultante con `b0c5928b...`, lo que permite validar la reproducibilidad de la build.
-- Distribución de sandboxes de CPU en macOS: la aplicación Smarty Pants usa estos artefactos para arrancar una VM arm64 sellada en la que ejecutar trabajos de CPU sin acceso al sistema anfitrión.
-- Referencia para empaquetado verificable: sirve como patrón de diseño para proyectos que necesiten publicar binarios de arranque con verificación criptográfica obligatoria en el cliente.
-- Análisis de licencias de una imagen de sistema: permite inventariar las licencias de los paquetes de Alpine v3.23 `main` incluidos, cada uno bajo su propia licencia, antes de redistribuir el entorno.
-- Base para entornos de CI aislados: el par kernel + rootfs puede emplearse como imagen de arranque de una VM ligera en pipelines que requieran aislamiento fuerte en CPU sobre hosts arm64.
+- Sandbox de ejecucion de codigo no confiable: la imagen de codigo permite ejecutar scripts de usuario dentro de una VM arm64 aislada, con el kernel y los paquetes fijados por hash, reduciendo el riesgo de escape al anfitrion.
+- Entorno de desarrollo reproducible: la imagen de desarrollo incluye git, pip y npm con versiones fijadas, util para que la aplicacion compile o instale dependencias sin depender del estado del sistema del usuario.
+- Automatizacion de navegacion web: la imagen de navegador con Chromium y verificador de paginas sirve para tareas de scraping controlado o comprobacion de paginas dentro del sandbox.
+- Auditoria de cadena de suministro: al nombrar cada fichero por su SHA-256 y publicar los `.pins.json`, un tercero puede verificar que los paquetes instalados coinciden con los declarados.
+- Reproduccion de entornos en CI: los artefactos pueden descargarse y arrancarse en hosts arm64 para reproducir fallos reportados por usuarios de la aplicacion Smarty Pants.
+- Distribucion controlada de dependencias: el repositorio actua como espejo de imagenes base de Alpine 3.23.8 para arm64, evitando dependencias de CDN externas en el momento del arranque.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable y la model card no incluye métricas de latencia, throughput ni consumo de recursos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Arquitectura objetivo: arm64 (la `Image` del kernel procede de `alpine-netboot-3.23.6-aarch64.tar.gz`), por lo que el entorno está pensado para hosts Apple Silicon y, en general, máquinas arm64.
-- VRAM: no aplica; la carga se ejecuta en CPU dentro de una VM.
-- GPU recomendadas: ninguna; el repositorio está etiquetado explícitamente como `cpu-images`.
-- Encaje en GPU de consumo: no aplica.
-- Almacenamiento: el repositorio ocupa 0,5 GB, cantidad que debe preverse en disco para los artefactos de kernel e imagen de código.
-- Opciones de despliegue: la aplicación Smarty Pants para macOS y su helper de VM, que verifican los hashes contra los pins de `github.com/Howcanio/smarty-pants` (`scripts/cpu-sandbox`). No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI porque no procede.
+- Plataforma obligatoria: arm64/aarch64 (kernel e imagenes compilados para esa arquitectura); no arrancan en x86-64 sin emulacion.
+- Almacenamiento: 7,0 GB para el repositorio completo; cada imagen individual requiere su espacio correspondiente, no detallado en la informacion disponible.
+- Memoria y CPU: no disponibles; dependen de la carga (compilacion, Chromium) y no se especifican en la model card.
+- Virtualizacion: requiere un hipervisor o el ayudante de VM de Smarty Pants con soporte de vsock; no se detalla el hipervisor concreto.
+- GPU: no aplica; el propio nombre del repositorio indica trabajos de CPU.
+- Opciones de despliegue: integracion en la aplicacion Smarty Pants para macOS mediante su VM helper; no se documenta uso con vLLM, llama.cpp, Ollama ni TGI, que no aplican.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en el sentido habitual, ya que el repositorio no contiene un modelo de IA. Como referencia de categoría, podría contrastarse con otras distribuciones de imágenes de arranque verificables (por ejemplo, imágenes de VM firmadas de distribuciones Linux), pero la información proporcionada no incluye datos de rendimiento, parámetros ni contexto que permitan una comparación cuantitativa.
+No disponible. No existen modelos comparables en el sentido habitual, ya que el artefacto es un conjunto de imagenes de VM y no un modelo de aprendizaje automatico. Como referencias de infraestructura cabria citar las imagenes oficiales de Alpine Linux 3.23.8 para aarch64 (misma base, sin las capas de codigo, desarrollo y navegador ni los pines de integridad del proyecto), pero no se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni multimodal: no puede usarse para generación de texto, código, razonamiento ni ninguna tarea de inferencia.
-- La licencia declarada es `other`; los componentes incluidos tienen licencias individuales (kernel `linux-virt` bajo GPL-2.0 y paquetes de Alpine v3.23 `main` cada uno bajo su propia licencia), por lo que la redistribución exige revisar caso por caso y cumplir la GPL-2.0 en lo que afecte al kernel.
-- Dependencia de la aplicación Smarty Pants y de su helper de VM: los artefactos están pensados para ese cliente y su verificación de pins; fuera de ese contexto su utilidad es limitada.
-- Restricción de plataforma: el kernel es arm64, de modo que no es utilizable en hosts x86-64 sin sustituir los artefactos.
-- Sin documentación de idiomas, sesgos, alucinación ni rendimiento, porque no aplican a un repositorio de binarios.
-- Riesgo de cadena de suministro si se descargan los ficheros sin verificar el SHA-256 contra los pins del repositorio de GitHub.
-- Repositorio sin descargas ni likes y con una única revisión (creado y actualizado con 15 segundos de diferencia), lo que indica ausencia de validación por parte de la comunidad.
+- No es un modelo de IA: no genera texto, no razona y no puede evaluarse con benchmarks de lenguaje.
+- Solo funciona en arm64; en x86-64 requeriria emulacion, con la penalizacion de rendimiento correspondiente.
+- La licencia es `other` y cada componente mantiene su propia licencia (GPL-2.0 para linux-virt, BSD-3-Clause y otras para Chromium, licencias individuales de los paquetes Alpine); es necesario revisar cada una antes de redistribuir o usar comercialmente.
+- El uso esta ligado al ecosistema Smarty Pants: la aplicacion y su VM helper rechazan ficheros que no coincidan con los pines de `github.com/Howcanio/smarty-pants`, lo que limita su reutilizacion fuera de ese proyecto.
+- El repositorio acumula imagenes de ejecuciones anteriores, lo que incrementa el tamano y exige seleccionar el hash correcto.
+- No se documentan politicas de sesgo, alucinacion ni limites de contexto porque no aplican; el riesgo relevante es de cadena de suministro (paquetes de terceros) y de aislamiento de la VM.
+- No se especifican requisitos minimos de memoria ni CPU, ni garantias de soporte a largo plazo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/smartypantsnet/sp-cpu-images
-- Repositorio de la aplicación y pins de verificación: https://github.com/Howcanio/smarty-pants (directorio `scripts/cpu-sandbox`)
-- Origen del kernel (Alpine 3.23.6, aarch64): https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/
-- Árbol de paquetes de Alpine (aports): no se proporciona URL directa en la información disponible
-- Paper, blog o demo: no disponibles
+- Repositorio GitHub del proyecto (pines y scripts de construccion): https://github.com/Howcanio/smarty-pants
+- Origen del kernel y netboot de Alpine 3.23.8: https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/aarch64/
+- Arbol de paquetes aports de Alpine: https://gitlab.alpinelinux.org/alpine/aports

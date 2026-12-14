@@ -44,29 +44,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-narrow",
-      "snippet": "mulligan/sim-square-narrow-c03-auto-iql-n32-policy-rollouts Viewer •Updated 3 days ago•21.7k• 57"
-    },
-    {
-      "title": "Websim",
-      "url": "https://websim.com/",
-      "snippet": "Create, share, and explore interactive games and web pages using WebSim&#x27;s AI-powered simulation platform."
-    },
-    {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-broad",
-      "snippet": "mulligan/sim-square-broad-c03-auto-iql-success-bc-n32-policy-rollouts Viewer •Updated 3 days ago•29.2k• 49"
-    },
-    {
-      "title": "AI Detector: Free AI Checker for ChatGPT, Claude & GPT-6 - QuillBot",
-      "url": "https://quillbot.com/ai-content-detector",
-      "snippet": "Quillbot&#x27;s free AI Detector checks text from ChatGPT, GPT-6, Claude and others. Get an AI score, sentence-level highlights, and refined AI detection insights."
-    },
-    {
-      "title": "AI Detector - Free AI Checker for ChatGPT, GPT-6 & Gemini",
-      "url": "https://gptzero.me/",
-      "snippet": "GPTZero detects AI content from Claude, ChatGPT, GPT-5, GPT-6, Gemini, and checks writing quality to make every word worth reading."
+      "title": "Magasins Lidl autour de moi : 1 648 adresses en France",
+      "url": "https://autour-de-moi.com/enseigne/lidl/",
+      "snippet": "Les 1 648 magasins Lidl dans 1 461 villes : adresse, horaires d'ouverture, téléphone et itinéraire. Trouvez le magasin Lidl le plus …Read more"
     }
   ]
 }

@@ -2,92 +2,80 @@
 
 ## Resumen
 
-Gasformer es una arquitectura basada en transformer disenada especificamente para la segmentacion de emisiones de metano en imagenes de gas optico (optical gas imaging, OGI). El modelo lo desarrolla un equipo academico encabezado por Toqi Tahamid Sarker y presentado en el workshop CVPR 2024 (arXiv 2404.10841). No se trata de un modelo de lenguaje, sino de un modelo de vision por computador orientado a una tarea muy concreta: detectar y delimitar, pixel a pixel, las plumas de metano emitidas por el ganado en imagenes capturadas con camaras infrarrojas de gas.
+Gasformer es un modelo de segmentación de imágenes diseñado especificamente para la deteccion de fugas de metano mediante imagen optica de gas (optical gas imaging, OGI). Lo desarrolla el usuario toqi y se distribuye a traves de Hugging Face bajo la libreria mmsegmentation, el framework de segmentacion semantica de OpenMMLab. El modelo resuelve un problema concreto y de alto valor industrial: identificar automaticamente la presencia y extension de una pluma de gas en imagenes capturadas con camaras infrarrojas especializadas, tarea que tradicionalmente depende de la inspeccion visual humana y resulta lenta y propensa a errores.
 
-El problema que resuelve es relevante en el contexto de monitorizacion medioambiental y ganaderia: la deteccion manual de fugas de metano en imagenes OGI requiere personal especializado y es lenta. Gasformer automatiza esa segmentacion semantica, lo que permite cuantificar emisiones de forma escalable. El repositorio de Hugging Face publica dos checkpoints entrenados con MMSegmentation a 512x512 durante 160.000 iteraciones: uno para el dataset binario de rumen de vaca lechera (CR) y otro para el dataset multiclase de liberacion controlada de metano (MR).
+La relevancia del modelo radica en su aplicacion directa a la monitorizacion medioambiental y a la deteccion temprana de emisiones en instalaciones industriales, plantas de petroleo y gas o redes de distribucion. A diferencia de los modelos de lenguaje, Gasformer es un modelo puramente de vision por computador orientado a una unica tarea de segmentacion binaria o multietiqueta sobre imagenes OGI.
 
-Se distribuye como pesos `.pth` de PyTorch dentro del ecosistema MMSegmentation, con un tamano de repositorio de 0,1 GB. Es un modelo de nicho, con cero descargas en el momento de la consulta, orientado a investigadores y equipos que trabajen en vision infrarroja y monitorizacion de gases.
+El repositorio tiene un tamano de 0,1 GB y un acceso restringido que exige aceptar condiciones en Hugging Face antes de la descarga. No se dispone de informacion publica sobre arquitectura, numero de parametros ni longitud de contexto en la informacion proporcionada, por lo que varios campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer para segmentacion semantica de imagenes (Gasformer), implementado sobre MMSegmentation |
+| Arquitectura | no disponible (modelo de segmentacion de imagenes integrado en mmsegmentation) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 512x512) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `.pth` (checkpoints de PyTorch para MMSegmentation) |
-| Tarea | Segmentacion de imagenes (image-segmentation) |
-| Resolucion de entrada | 512x512 |
-| Checkpoints incluidos | `CR_best_mIoU_iter_160000.pth` (binario), `MR_best_mIoU_iter_160000.pth` (multiclase) |
-| Iteraciones de entrenamiento | 160.000 por checkpoint |
-| Libreria | mmsegmentation |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | cc-by-nc-4.0 (Creative Commons Attribution-NonCommercial 4.0) |
+| Formato de pesos | no disponible (compatible con el ecosistema mmsegmentation) |
 
 ## Arquitectura y entrenamiento
 
-Gasformer es una arquitectura basada en transformer concebida para la segmentacion semantica de plumas de metano en imagenes de gas optico. El modelo se entrena sobre el framework MMSegmentation y produce mapas de segmentacion por pixel. Se publican dos variantes de checkpoint: una para el dataset de rumen de vaca lechera (clasificacion binaria gas/no gas) y otra para el dataset de liberacion controlada de metano (segmentacion multiclase). Ambos checkpoints corresponden a la mejor iteracion por mIoU de una ejecucion de 160.000 iteraciones con entradas de 512x512.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Por el contexto de uso (segmentacion de imagenes con mmsegmentation) y la referencia al paper arXiv:2404.10841, se trata de un modelo de segmentacion semantica basado en redes neuronales convolucionales o transformers de vision, entrenado sobre el dataset toqi/Gasformer. El nombre "Gasformer" sugiere una posible inspiracion en arquitecturas tipo transformer adaptadas a la deteccion de gas, aunque este extremo no puede confirmarse con los datos disponibles.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens o imagenes de entrenamiento, la composicion exacta de los datasets, el uso de tecnicas de aumento de datos, ni si se aplicaron estrategias de ajuste fino especificas mas alla del entrenamiento supervisado estandar de segmentacion. Tampoco se detalla el numero de parametros ni innovaciones como decodificacion especulativa o atencion lineal; estos datos figuran en el paper (arXiv 2404.10841) y en el repositorio de codigo, pero no en la model card.
+Tampoco se especifican el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de ajuste fino supervisado, aumento de datos o aprendizaje contrastivo. El paper asociado (arXiv:2404.10841) es la fuente indicada para obtener estos detalles. No se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal, ya que no aplican a un modelo de segmentacion de imagenes.
 
 ## Capacidades
 
-- Segmentacion semantica de imagenes de gas optico (OGI) para delimitar plumas de metano a nivel de pixel.
-- Deteccion binaria de presencia de gas en el dataset CR (rumen de vaca lechera).
-- Segmentacion multiclase en el dataset MR (liberacion controlada de metano).
-- Procesamiento de imagenes a resolucion fija de 512x512.
-- Integracion con el ecosistema MMSegmentation para evaluacion y despliegue.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No es un modelo multilingue ni generativo: no produce texto.
-- No dispone de modo thinking, vision general, audio ni capacidades multimodales fuera de la imagen infrarroja de gas.
+- Segmentacion de imagenes opticas de gas (OGI) para detectar y delimitar plumas de metano.
+- Clasificacion pixel a pixel de regiones con presencia de gas frente a fondo.
+- Procesamiento de imagenes infrarrojas capturadas con camaras OGI.
+- Integracion con el ecosistema mmsegmentation para entrenamiento, evaluacion e inferencia.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales mas alla de la segmentacion de imagen especifica.
 
 ## Casos de uso
 
-- Monitorizacion de emisiones en explotaciones ganaderas: el modelo segmenta las plumas de metano en imagenes OGI capturadas por camaras infrarrojas, permitiendo estimar la extension de las emisiones del ganado de forma automatica y repetible.
-- Auditoria medioambiental y reporting de emisiones: integrado en un pipeline de captura de imagenes, Gasformer genera mascaras de gas que pueden servir como evidencia cuantificable para inventarios de emisiones y cumplimiento normativo.
-- Investigacion en ganaderia y nutricion animal: el checkpoint CR permite comparar la emision de metano entre dietas o razas a partir de imagenes de rumen, facilitando estudios comparativos a escala.
-- Deteccion de fugas en instalaciones de gas: con el checkpoint MR (liberacion controlada), el modelo puede adaptarse a la deteccion de plumas en entornos industriales donde se realizan pruebas de fuga controladas.
-- Validacion de camaras OGI: las mascaras predichas permiten evaluar la sensibilidad y la calidad de calibracion de camaras de gas optico frente a un modelo de referencia.
-- Automatizacion de anotacion de datasets: las segmentaciones del modelo pueden usarse como preetiquetado para acelerar la creacion de nuevos datasets de imagenes OGI, reduciendo el coste de anotacion manual.
-- Docencia y prototipado en vision infrarroja: al estar construido sobre MMSegmentation, sirve como punto de partida reproducible para experimentos academicos con segmentacion en imagenes no visibles.
+- Monitorizacion de emisiones en plantas de petroleo y gas: el modelo analiza imagenes OGI de camaras fijas o drones y segmenta las plumas de metano, permitiendo alertas tempranas y cuantificacion de la extension de la fuga sin inspeccion visual continua.
+- Inspeccion de redes de distribucion de gas natural: se procesan imagenes de recorridos con camara infrarroja para localizar puntos de fuga en tuberias y uniones, reduciendo el tiempo de diagnostico en campo.
+- Auditoria medioambiental y cumplimiento normativo: la segmentacion automatica genera registros objetivos de emisiones que pueden incorporarse a informes regulatorios de emisiones de metano.
+- Investigacion climatica y estudios de emisiones: el modelo permite procesar grandes volumenes de imagenes OGI de campanas de medicion para estimar tasas de emision y comparar instalaciones.
+- Mantenimiento predictivo industrial: la deteccion temprana de fugas a partir de imagenes periodicas permite programar reparaciones antes de que la emision se agrave.
+- Formacion y asistencia a tecnicos: el modelo puede servir como herramienta de apoyo que resalta regiones sospechosas en imagenes OGI, ayudando a operarios menos experimentados a interpretar las capturas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que los checkpoints corresponden a la mejor iteracion por mIoU de una ejecucion de 160.000 iteraciones, sin aportar cifras concretas de mIoU, precision o recall, ni comparaciones con otros modelos. Los resultados numericos deben consultarse en el paper (arXiv 2404.10841) o en el repositorio de codigo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo de segmentacion de 512x512 con pesos de 0,1 GB de repositorio, es previsible que quepa en GPUs de consumo, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable por el tamano del repositorio, pero no confirmada oficialmente.
-- Opciones de despliegue: MMSegmentation (via `tools/test.py` del repositorio de codigo); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que ademas no aplican a un modelo de vision de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (depende de la arquitectura concreta, que no se especifica; el repo ocupa 0,1 GB, lo que sugiere un modelo relativamente ligero).
+- GPU recomendadas: no disponible; por el tamano del repositorio, es probable que quepa en GPU consumer, pero este extremo no puede confirmarse.
+- Compatibilidad con GPU consumer: no confirmada.
+- Opciones de despliegue: mmsegmentation (inferencia y evaluacion), con posibilidad de exportacion a otros runtimes segun el soporte de OpenMMLab; no se documentan opciones como vLLM, llama.cpp u Ollama, que no aplican a modelos de vision de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de parametros en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con otras arquitecturas de segmentacion de gas optico. Como referencia cualitativa, la tarea se encuadra en el ambito de la segmentacion semantica de imagenes infrarrojas, donde existen arquitecturas genericas como U-Net, DeepLabv3+ o SegFormer implementadas en MMSegmentation, pero no se aportan resultados comparativos en la model card.
-
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gasformer (CR/MR) | no disponible | 512x512 | no disponible | Hugging Face + GitHub |
-| Alternativas de segmentacion generica (U-Net, DeepLabv3+, SegFormer) | no disponible | variable | no disponible | amplia en MMSegmentation |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de segmentacion de metano en imagenes OGI con los que establecer una comparativa de parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de vision especializado en imagenes OGI; no es un modelo de lenguaje ni un asistente conversacional.
-- No se especifica la licencia, lo que impide confirmar si el uso comercial esta permitido; debe consultarse con los autores antes de cualquier despliegue productivo.
-- Entrenado exclusivamente para segmentacion de metano en imagenes de gas optico; no generaliza a otras tareas de vision sin reentrenamiento.
-- La resolucion de entrada esta fijada en 512x512, lo que puede limitar la deteccion de plumas muy pequenas o muy grandes sin tecnicas de mosaico.
-- Riesgo de falsos positivos y negativos en condiciones de imagen no representadas en el entrenamiento (iluminacion, fondo, tipo de camara); no se documentan sesgos concretos.
-- No se detallan los datasets de entrenamiento, por lo que no puede evaluarse su cobertura geografica, de razas o de condiciones ambientales.
-- Repositorio con cero descargas y sin metadatos de idioma: no hay evidencia de validacion por parte de la comunidad.
-- No se documentan umbrales de confianza ni calibracion, aspectos criticos para uso en produccion.
+- Licencia cc-by-nc-4.0: prohibe el uso comercial del modelo sin autorizacion expresa, lo que limita su aplicacion directa en productos o servicios de pago.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a la integracion en pipelines automatizados.
+- Especializacion estrecha: el modelo solo aborda segmentacion de gas en imagenes OGI; no es utilizable para otras tareas de vision o texto.
+- Dependencia de la calidad de la imagen OGI: el rendimiento puede degradarse con imagenes de baja resolucion, condiciones de iluminacion adversas o camaras no calibradas.
+- Riesgo de falsos positivos y negativos: no se documentan metricas de precision o recall, por lo que no puede evaluarse su fiabilidad en produccion.
+- Sin informacion sobre sesgos: no se dispone de datos sobre la composicion del dataset de entrenamiento ni sobre posibles sesgos hacia determinados tipos de instalaciones o condiciones ambientales.
+- Sin soporte linguistico ni de texto: no puede emplearse en tareas de generacion, razonamiento o dialogo.
+- Documentacion limitada: la informacion publica es escasa y varios parametros tecnicos clave no estan disponibles, lo que dificulta la evaluacion previa a su adopcion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/toqi/Gasformer
-- Paper (arXiv): https://arxiv.org/abs/2404.10841
-- Repositorio de codigo: https://github.com/toqitahamid/Gasformer
-- Publicacion CVPR Workshops 2024: Sarker et al., "Gasformer: A Transformer-based Architecture for Segmenting Methane Emissions from Livestock in Optical Gas Imaging", Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Workshops, junio de 2024, pp. 5489-5497.
+- Modelo en Hugging Face: https://huggingface.co/toqi/Gasformer
+- Paper asociado: https://arxiv.org/abs/2404.10841
+- Dataset: https://huggingface.co/datasets/toqi/Gasformer

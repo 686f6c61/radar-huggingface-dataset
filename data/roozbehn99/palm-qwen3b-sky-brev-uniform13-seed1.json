@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kopitiam - Lowyat.NET",
-      "url": "https://forum.lowyat.net/Kopitiam",
-      "snippet": "While Kopitiam is a place to hang out and chat, annoying threads which make no sense at all will be deleted and offenders warned. …"
-    },
-    {
-      "title": "Is Whatsapp web down? - Lowyat.NET",
-      "url": "https://forum.lowyat.net/topic/5538738",
-      "snippet": "Sep 8, 2025 · Cannot link my device now."
-    },
-    {
-      "title": "Microsoft Community",
-      "url": "https://answers.microsoft.com/en-us/windows/forum/all/intermittent-stutter-security-event/9ac9ba31-8d8a-4a48-a04e-408175bf2ba1",
-      "snippet": ""
-    },
-    {
-      "title": "Microsoft Community",
-      "url": "https://answers.microsoft.com/en-us/msoffice/forum/all/i-have-a-perpetual-license-to-microsoft-office-for/731db2fe-4318-4681-bcbf-9488cb540115",
-      "snippet": ""
-    },
-    {
-      "title": "Lowyat.NET - Insanely Addictive Malaysia Forum",
-      "url": "https://forum.lowyat.net/",
-      "snippet": "Sep 9, 2026 · Lowyat.NET Malaysia's Tech Enthusiast Resource Community. Forums, Buy, Sell, Second Hand, Notebook, Laptop, …"
-    }
-  ]
+  "sources": []
 }

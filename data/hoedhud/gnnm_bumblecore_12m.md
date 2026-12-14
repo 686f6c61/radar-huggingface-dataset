@@ -2,106 +2,105 @@
 
 ## Resumen
 
-GNNM-BumbleCore-12M (también identificado como `BumbleCore-12M-GK-v1.1` o `GNNM-01-12M`) es un transformer decoder-only bilingüe (indonesio e inglés) de 11,24 millones de parámetros, desarrollado por Hoedhud desde cero para el stack propietario GajahMada AI. Emplea una arquitectura `GNNMTransformer` con pre-normalización RMSNorm, RoPE, atención causal multi-cabeza y SwiGLU, junto con un tokenizador BPE a nivel de byte propio (`GNNMBPETokenizer`) de 1.619 tokens de vocabulario.
+GNNM-BumbleCore-12M es un modelo de lenguaje de tipo decoder-only desarrollado por Hoedhud dentro del ecosistema GajahMada AI. Se trata de un checkpoint experimental de muy pequeño tamano (11,24 millones de parametros) entrenado desde cero con una arquitectura transformer personalizada implementada en PyTorch, que combina Pre-Norm RMSNorm, RoPE, atencion multi-cabeza causal y SwiGLU. El modelo es bilingue indonesio-ingles y esta disenado para generacion de texto sobre conocimiento general.
 
-El modelo se entrenó sobre un corpus de conocimiento general de 25.294 registros (70,3% indonesio, 29,7% inglés) derivado mayoritariamente de Wikipedia, con un total de 19,36 millones de tokens procesados en una única Tesla T4. Es un checkpoint experimental, no un oráculo factual autónomo: según el autor, está diseñado para operar detrás del motor de arbitraje de respuestas y del sistema de RAG híbrido de GajahMada AI, no como modelo de generación directa.
+El modelo no pretende ser un oraculo factual autonomo: segun su propia model card, en produccion se despliega detras del motor de arbitraje de respuestas (U-UAAE) y de un sistema de RAG hibrido con inteligencia web automatica de GajahMada AI. Su relevancia radica en ser un ejemplo de entrenamiento desde cero de un transformer muy compacto con tokenizador BPE a nivel de byte propio, util para experimentacion, investigacion de arquitecturas y despliegue en entornos con recursos extremadamente limitados.
 
-Su relevancia radica en ser un ejemplo de entrenamiento reproducible de un modelo compacto desde cero con stack propio, licencia Apache 2.0 y ventana de contexto de 512 tokens. Los resultados publicados muestran mejoras sustanciales respecto al checkpoint base en perplejidad (de 1.792,5 a 28,66 en el benchmark interno), aunque la precisión de generación real sigue siendo muy baja (4,76%).
+El checkpoint activo (BumbleCore-12M-GK-v1.1) acumula 10.000 pasos de entrenamiento (4.000 de preentrenamiento continuado y 6.000 de ajuste supervisado) sobre 4.793.037 tokens, con una ventana de contexto de solo 512 tokens y pesos en FP32 de aproximadamente 45 MB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `GNNMTransformer` decoder-only (pre-norm RMSNorm, RoPE, MHA causal, SwiGLU, embeddings atados) |
-| Parámetros totales | 11.243.520 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantización | no disponible (pesos publicados en FP32) |
-| Idiomas soportados | indonesio (id), inglés (en) |
+| Arquitectura | Transformer decoder-only personalizado (`GNNMTransformer`: Pre-Norm RMSNorm, RoPE, MHA causal, SwiGLU, embeddings atados) |
+| Parametros totales | 11.243.520 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_seq_len`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP32; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | Indonesio (id), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`model.pt`, FP32, ~45 MB) |
+| Formato de pesos | PyTorch (`model.pt`, FP32, ~45 MB); no compatible con `AutoModelForCausalLM` |
 
-Otras especificaciones: `d_model` = 384, 6 capas, 6 cabezas de atención (6 cabezas KV, `head_dim` = 64), `d_ff` = 1.024, vocabulario de 1.619 tokens. Tamaño del repositorio: 0,3 GB. SHA-256 del modelo: `013e19a1badfe2599d3820e75442d50fd149e1ea6503640b212faea6f7f89e3d`.
+Otros datos tecnicos: `d_model` = 384, 6 capas, 6 cabezas de atencion (6 cabezas KV, `head_dim` = 64), `d_ff` = 1.024, tokenizador BPE a nivel de byte nativo (`GNNMBPETokenizer`, vocabulario de 1.619 tokens). SHA-256 del modelo: `624934579943aba1b366789f784542cb712594419218571d1509e1fb3e6ba939`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 6 capas con normalización previa RMSNorm, embeddings rotatorios (RoPE) para la codificación posicional, atención causal multi-cabeza estándar (sin GQA, ya que `n_heads` = `n_kv_heads` = 6) y capa feed-forward SwiGLU de dimensión 1.024. Los embeddings de entrada y salida están atados. No incorpora innovaciones como decodificación especulativa, atención lineal o arquitecturas híbridas SSM.
+La arquitectura es un transformer decoder-only implementado en PyTorch con nombres de tensor propios, lo que obliga a cargarlo mediante el runtime `BumbleCoreInferenceRuntime` del paquete `gajahmada-ai` y no a traves de las clases estandar de Hugging Face. Incorpora Pre-Norm con RMSNorm, embeddings rotatorios (RoPE) para la codificacion posicional, atencion multi-cabeza causal con 6 cabezas y 6 cabezas KV, capa feed-forward SwiGLU con dimension intermedia de 1.024 y embeddings atados entre entrada y salida.
 
-El entrenamiento se realizó en dos fases sobre una Tesla T4 (14,56 GB VRAM, Google Colab). La fase 1 (continued pretraining) ejecutó 4.000 pasos con `lr` = 5e-4 (cosine), `batch_size` = 12, `seq_len` = 512, `weight_decay` = 0,02 y `grad_clip` = 1,0, reduciendo la pérdida de entrenamiento de 7,44451 a 2,00987 (val_loss = 2,40291). La fase 2 (SFT) ejecutó 800 pasos con `lr` = 2e-4, alcanzando una pérdida de validación de 2,04544 (mejor perplejidad de validación: 7,733). En total se procesaron 19.362.806 tokens a 21.769,5 tokens/s durante 889,45 s. El corpus (25.294 registros, splits 90/5/5 group-aware) proviene de `wikimedia/wikipedia` (25.000 registros, CC-BY-SA-4.0) y `gajahmada_curated_gk_v1` (294 registros, Apache-2.0), con auditoría de fugas y contradicciones sin incidencias.
+El entrenamiento se realizo en dos fases sobre el corpus Shared Knowledge Corpus v1.1, compuesto por 25.294 registros validados en 12 dominios de conocimiento general, con un 70,3% en indonesio y un 29,7% en ingles. Las fuentes son `wikimedia/wikipedia` (25.000 registros, CC-BY-SA-4.0) y un conjunto curado propio (294 registros, Apache-2.0). La fase 1 de preentrenamiento continuado duro 4.000 pasos (lr 5e-4, batch 2, acumulacion de gradiente 4, seq_len 256) y la fase 2 de ajuste supervisado 6.000 pasos (lr 2e-4), alcanzando una perdida de validacion de 3,78485 y una perplejidad de validacion de 44,029. Existe ademas una ejecucion anterior en una Tesla T4 con 19.362.806 tokens procesados y una perplejidad de validacion de 7,733. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto bilingüe indonesio-inglés con vocabulario BPE a nivel de byte.
-- Conocimiento general estático y temporal limitado a los 12 dominios del corpus de entrenamiento.
-- Razonamiento básico de un solo paso dentro de la ventana de 512 tokens.
-- Resistencia parcial a alucinaciones (tasa reportada del 95,24%, es decir, todavía alucina en la mayoría de casos).
-- Capacidad de abstención: no demostrada (0,00% de precisión de abstención en el benchmark).
-- No soporta tool calling ni function calling de forma nativa.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Integración con el runtime propietario `BumbleCoreInferenceRuntime` y con el gateway HTTP de GajahMada AI (`POST /v1/chat/completions`).
+- Generacion de texto autoregresiva bilingue (indonesio e ingles) sobre conocimiento general.
+- Respuesta a preguntas factuales simples dentro de 12 dominios de conocimiento general.
+- Cierta capacidad de resistencia a la alucinacion en el conjunto de evaluacion (20,0% en la suite especifica).
+- Capacidad de abstenerse teoricamente ante preguntas sin respuesta (aunque la precision medida es del 0,0%).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de vision, audio ni modo de razonamiento extendido.
+- No se documenta capacidad de generacion de codigo ni de matematicas.
 
 ## Casos de uso
 
-- **Prototipado e investigación de arquitecturas compactas**: sirve como referencia reproducible de un transformer de ~11M parámetros entrenado desde cero con stack propio, útil para estudiar dinámicas de entrenamiento en GPUs de gama media como la T4.
-- **Generación de texto en indonesio para dominios acotados**: puede emplearse en tareas de continuación de texto o respuesta breve sobre temas del corpus Wikipedia en indonesio, siempre con validación humana posterior.
-- **Componente de un pipeline RAG**: el autor lo diseña explícitamente para operar detrás de un motor de arbitraje y RAG híbrido, donde el modelo genera borradores que se contrastan con fuentes externas.
-- **Pruebas de integración del runtime GajahMada**: útil para validar el funcionamiento de `BumbleCoreInferenceRuntime`, el gateway de inferencia y la API alojada antes de desplegar modelos mayores del mismo stack.
-- **Generación de texto en entornos con recursos mínimos**: al ocupar ~45 MB en FP32, puede ejecutarse en CPU o en GPUs de gama baja para tareas de generación de baja latencia y calidad moderada.
-- **Evaluación de sistemas de abstención y detección de alucinaciones**: su tasa de alucinación del 95,24% lo convierte en un caso de prueba útil para calibrar capas de verificación posteriores (U-UAAE, RAG) en pipelines de producción.
-- **Educación y docencia**: ejemplo práctico para explicar tokenización BPE, RoPE, SwiGLU y el ciclo completo de preentrenamiento y SFT en un modelo pequeño.
+- Experimentacion academica con arquitecturas transformer minimas: el modelo sirve como banco de pruebas para estudiar el efecto de RMSNorm, RoPE y SwiGLU en modelos de menos de 12 millones de parametros, con un coste computacional minimo.
+- Prototipado rapido de pipelines de generacion de texto en indonesio: permite validar flujos de inferencia y tokenizacion BPE a nivel de byte antes de escalar a modelos mayores.
+- Despliegue en entornos con recursos extremadamente limitados: con ~45 MB en FP32 y 512 tokens de contexto, cabe en CPU y en GPUs de gama muy baja, lo que facilita pruebas en dispositivos embebidos o contenedores sin GPU.
+- Componente de un sistema RAG hibrido: tal como indica su model card, esta pensado para operar detras del motor U-UAAE con recuperacion web automatica, donde el modelo genera respuestas a partir de contexto recuperado y no de memoria parametrica.
+- Generacion de texto de relleno o sintetico para tareas de aumento de datos en indonesio e ingles dentro de dominios acotados.
+- Evaluacion comparativa de tecnicas de ajuste supervisado: su historial de perdidas y perplejidades entre checkpoints permite reproducir curvas de entrenamiento en dos fases (CPT + SFT) con hardware de consumo.
+- Docencia y demostraciones de entrenamiento desde cero: el repositorio fuente y el runtime nativo permiten ilustrar el ciclo completo de tokenizacion, preentrenamiento y ajuste en un modelo pequeno.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el benchmark interno `GNNM-GK-Benchmark-v1.1` (1.000 preguntas retenidas, sin solapamiento con entrenamiento):
+Resultados sobre el conjunto independiente GNNM GK Benchmark v1.1 (1.000 preguntas, 7 suites, sin solapamiento con entrenamiento):
 
-| Métrica | Baseline (`gnnm-01-12m`) | `BumbleCore-12M-GK-v1.1` | Delta |
+| Metrica | Baseline (`gnnm-01-12m`) | BumbleCore-12M-GK-v1.1 | Delta |
 |---|---|---|---|
-| Pérdida CE / PPL de validación | 7,52295 / 1.850,0 | 2,04544 / 7,733 | -5,478 |
-| Pérdida CE en benchmark (1.000 preguntas) | 7,49138 | 3,35551 | -4,136 |
-| Perplejidad en benchmark | 1.792,524 | 28,66 | 62,5× mejor |
-| Precisión de generación real (105 preguntas) | 0,00% | 4,76% (estático 13,33%, resistencia a alucinación 20,0%) | +4,76 pp |
-| Tasa de alucinación | 100,0% | 95,24% | -4,76 pp |
-| Precisión de abstención | 0,00% | 0,00% | 0,00 pp |
+| Perdida de validacion / perplejidad | 7,52295 / 1850,0 | 2,04544 / 7,733 | -5,478 |
+| Perdida CE en benchmark (1.000 preguntas) | 7,49138 | 3,35551 | -4,136 |
+| Perplejidad en benchmark | 1792,524 | 28,66 | 62,5x mejor |
+| Precision de generacion real (105 preguntas) | 0,00% | 4,76% (estatico 13,33%, resistencia a alucinacion 20,0%) | +4,76 pp |
+| Tasa de alucinacion | 100,0% | 95,24% | -4,76 pp |
+| Precision de abstencion | 0,00% | 0,00% | 0,00 pp |
 
-No se han publicado resultados en benchmarks estándar de la industria (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores proceden exclusivamente del benchmark propietario del autor y no son directamente comparables con evaluaciones externas.
+No se han publicado resultados en benchmarks estandar de la industria (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: inferior a 1 GB en FP32 (~45 MB de pesos más overhead de activaciones y contexto de 512 tokens); en la práctica cabe en cualquier GPU consumer.
-- **GPU recomendadas**: cualquier GPU con al menos 1-2 GB de VRAM; el entrenamiento se realizó en una NVIDIA Tesla T4 (14,56 GB). Funciona también en CPU.
-- **GPU consumer**: sí, cabe en cualquier RTX (2060 o superior), GTX 1060 o incluso en Raspberry Pi con suficiente RAM.
-- **Opciones de despliegue**: runtime propietario `BumbleCoreInferenceRuntime` (PyTorch), gateway `run_bumblecore_inference_server.py` (HTTP), y API alojada de GajahMada AI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos usan nombres de tensor personalizados y no son compatibles con `AutoModelForCausalLM` de Hugging Face.
-- **Latencia y throughput**: el autor reporta 21.769,5 tokens/s durante el entrenamiento en T4; no se publican cifras de latencia o throughput en inferencia.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 (~45 MB de pesos mas activaciones y buffers para 512 tokens de contexto).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento de referencia se realizo en una NVIDIA Tesla T4 de 14,56 GB en Google Colab.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 2060, RTX 3050 y superiores, asi como en CPU.
+- Opciones de despliegue: runtime nativo `gajahmada_ai.gnnm.inference.BumbleCoreInferenceRuntime` (instalable con `pip install torch git+https://github.com/hoed/gajahmada-ai.git`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en la ejecucion de referencia en Tesla T4 se alcanzaron 21.769,5 tokens/segundo durante el entrenamiento; no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| GNNM-BumbleCore-12M | 11,24M | 512 | Apache 2.0 | Hugging Face + API propietaria | Stack propio, no compatible con HF Transformers |
-| GPT-2 small | 124M | 1.024 | MIT | Hugging Face, ampliamente soportado | ~11× más parámetros, ecosistema maduro |
-| TinyLlama-1.1B | 1,1B | 2.048 | Apache 2.0 | Hugging Face, vLLM, llama.cpp | ~100× más parámetros, mucho mayor calidad |
-| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Hugging Face, llama.cpp, Ollama | ~12× más parámetros, soporte de tooling estándar |
+No se dispone de datos de benchmarks estandar que permitan una comparacion rigurosa con alternativas. A modo orientativo por tamano y categoria:
 
-No se dispone de benchmarks comparables publicados entre estos modelos y BumbleCore-12M en la información proporcionada. La comparación se limita a parámetros, contexto, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GNNM-BumbleCore-12M | 11,24 M | 512 | Apache 2.0 | Hugging Face, runtime propio |
+| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Hugging Face, transformers |
+| GPT-2 small | 124 M | 1.024 | MIT | Hugging Face, transformers |
+| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | Hugging Face, transformers |
+
+La comparacion de rendimiento con estos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Calidad de generación muy baja**: precisión de generación real del 4,76% en el benchmark interno; no es apto como modelo de producción para respuestas factuales.
-- **Tasa de alucinación del 95,24%**: la gran mayoría de respuestas generadas contienen información incorrecta o inventada.
-- **Abstención nula**: no sabe decir "no lo sé"; siempre genera una respuesta.
-- **Contexto muy limitado**: 512 tokens restringen las conversaciones multi-turno y el razonamiento con documentos largos.
-- **Cobertura lingüística restringida**: solo indonesio e inglés; no soporta castellano ni otros idiomas.
-- **Ecosistema cerrado**: no es compatible con `AutoModelForCausalLM`, vLLM, llama.cpp, Ollama ni TGI; requiere el runtime propietario GajahMada AI.
-- **Sesgos del corpus**: entrenado sobre Wikipedia (CC-BY-SA-4.0) y un conjunto curado propio, por lo que hereda los sesgos de esas fuentes y la sobrerrepresentación del indonesio (70,3%).
-- **Licencia Apache 2.0**: permite uso comercial, pero el corpus Wikipedia subyacente está bajo CC-BY-SA-4.0, lo que puede imponer obligaciones de atribución y compartir-igual sobre obras derivadas del texto.
-- **Checkpoint experimental**: el propio autor lo etiqueta como "experimental" y lo diseña para operar detrás de sistemas de arbitraje y RAG, no de forma autónoma.
-- **Fecha de creación futura**: el repositorio figura creado el 2026-12-03, lo que sugiere metadatos inconsistentes o un entorno de pruebas; conviene verificar la integridad del checkpoint antes de usarlo.
+- El propio autor lo describe como checkpoint experimental y no como un oraculo factual autonomo; su uso en produccion requiere sistemas externos de arbitraje y RAG.
+- Tasa de alucinacion del 95,24% en el benchmark propio, lo que desaconseja su uso para respuestas factuales sin verificacion externa.
+- Precision de generacion real del 4,76% y precision de abstencion del 0,0%: el modelo practicamente nunca se abstiene correctamente.
+- Ventana de contexto muy limitada (512 tokens), insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Solo soporta indonesio e ingles; no hay evidencia de capacidades en castellano ni en otros idiomas.
+- Requiere un runtime propietario (`gajahmada-ai`) y no es compatible con las clases estandar de Hugging Face, lo que limita la portabilidad del despliegue.
+- No se documentan variantes cuantizadas, lo que dificulta su integracion en stacks de inferencia habituales.
+- El corpus de entrenamiento incluye material de Wikipedia bajo CC-BY-SA-4.0; aunque los pesos se distribuyen con Apache 2.0, conviene revisar las obligaciones de atribucion derivadas de la fuente.
+- Riesgo de sesgos heredados de Wikipedia en indonesio e ingles, sin documentacion de mitigacion.
+- La fecha de creacion del repositorio (diciembre de 2026) es posterior a la fecha actual, lo que sugiere metadatos inconsistentes en el repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hoedhud/GNNM_bumblecore_12m
 - Repositorio fuente: https://github.com/hoed/gajahmada-ai
-- Space de gateway de inferencia: https://huggingface.co/spaces/Hoedhud/gajahmada-bumblecore-12m-gateway
-- Dataset de entrenamiento (Wikipedia indonesio): https://huggingface.co/datasets/wikimedia/wikipedia
-- Paper, blog o demo adicional: no disponible en la información proporcionada.
+- Dataset de referencia: https://huggingface.co/datasets/wikimedia/wikipedia

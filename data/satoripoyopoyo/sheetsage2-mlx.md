@@ -2,105 +2,106 @@
 
 ## Resumen
 
-SheetSage2-MLX es un port nativo para Apple Silicon del modelo SheetSage2, una arquitectura de transcripcion automatica de musica que convierte audio (MP3, WAV, M4A, FLAC) en partituras. El desarrollo corre a cargo del usuario satoripoyopoyo, que ha reimplementado el modelo original del equipo m-a-p sobre Apple MLX, el framework de aprendizaje automatico de Apple optimizado para chips M1/M2/M3/M4. El modelo original procede de la publicacion arXiv 2609.33757, "SheetSage2: Advancing Music Transcription with Foundation Audio Models".
+SheetSage2-MLX es una implementación nativa para Apple Silicon del modelo SheetSage2, un sistema de transcripción musical automática (audio-to-score) desarrollado por el grupo multimodal-art-projection (m-a-p) y presentado en el artículo YuE2: Unifying Symbolic and Audio Music Generation at Frontier Quality (arXiv:2609.33757). El modelo toma una señal de audio (MP3, WAV, M4A, FLAC) y la convierte en partitura simbólica, detectando altura, ritmo, compás, tonalidad, acordes y melodía, con salidas en MIDI, notación ABC, HTML interactivo y JSON estructurado.
 
-El sistema combina un encoder de audio MERT2 (24 capas Conformer con Rotary Position Embeddings) con un decoder BART de 6 capas y cross-attention, y anade decodificacion restringida por gramatica mediante una maquina de estados finitos que garantiza tokens musicales sintacticamente validos. La salida incluye MIDI multitrack, notacion ABC, partituras HTML interactivas y eventos estructurados en JSON con informacion de notas, acordes, compas y tonalidad.
+El port MLX, publicado por el usuario satoripoyopoyo, reescribe la inferencia sobre el framework MLX de Apple para aprovechar la memoria unificada de los chips M1/M2/M3/M4. Según la model card, alcanza entre 6,7x y 14,8x tiempo real en un M2 Pro de 32 GB, transcribiendo una canción completa de 174,4 segundos en unos 26 segundos con un consumo de memoria de aproximadamente 3,2 GB.
 
-Su relevancia reside en el rendimiento: segun los datos del autor, transcribe una cancion completa de 174 segundos en 26 segundos sobre un M2 Pro (6,7x tiempo real), frente a las alternativas PyTorch MPS y audio.cpp, que se quedan por debajo del tiempo real en la misma maquina. El repositorio ocupa 2,7 GB y no registra descargas ni likes en el momento de la consulta.
+La arquitectura combina un codificador de audio MERT2 (Conformer de 24 capas con RoPE) con un decodificador BART de 6 capas y decodificación restringida por gramática (FSM), lo que garantiza tokens musicales sintácticamente válidos. El modelo se distribuye bajo licencia CC-BY-NC-4.0, por lo que su uso comercial está restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Conformer MERT2 de 24 capas (RoPE) + decoder BART de 6 capas con KV-cache y cross-attention; decodificacion restringida por gramatica (FSM) |
+| Arquitectura | Encoder-decoder: Conformer (MERT2, 24 capas, RoPE) + decoder BART (6 capas, KV-cache y cross-attention) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesa audio, no texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de transcripcion musical, no de texto) |
-| Licencia | CC BY-NC 4.0 (Creative Commons Attribution-NonCommercial 4.0 International) |
-| Formato de pesos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio; benchmark con clips de 30 s y canciones completas de 174,4 s) |
+| Tipos de cuantizacion | no disponible (pesos en el repo de 2,7 GB; el benchmark usa FP32 en Metal para la comparativa audio.cpp) |
+| Idiomas soportados | no disponible (modelo de audio musical, no lingüístico) |
+| Licencia | CC-BY-NC-4.0 (hereda la del modelo original SheetSage2) |
+| Formato de pesos | no disponible (repo de 2,7 GB; librería MLX, presumiblemente safetensors/npz nativos de MLX, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline parte de audio mono a 24 kHz. La etapa de frontend aplica una STFT de 2048 muestras con salto de 240 y un banco de filtros Mel de 128 bandas. A continuacion, tres bloques de subsampling basados en ConvNeXt reducen la resolucion un factor 4 hasta 25 Hz. Sobre esa secuencia actua el encoder MERT2, un Conformer de 24 capas que combina atencion multi-cabeza con Rotary Position Embeddings y un modulo convolucional. Una capa de mezcla aprende pesos softmax por capa para producir la memoria de audio, de forma 1 x T x 512. El decoder es un BART de 6 capas con KV-cache en self-attention y claves/valores de cross-attention precalculados, lo que permite velocidades de generacion de 340 a 560 tokens por segundo. Finalmente, el enmascaramiento gramatical (PromptGrammarState) restringe la decodificacion a tokens musicales validos.
+El pipeline de inferencia parte de audio mono a 24 kHz. Un frontend STFT (ventana 2048, hop 240) con banco de filtros Mel de 128 bins alimenta tres bloques de subsampling ConvNeXt que reducen la secuencia 4x hasta 25 Hz. El codificador es un Conformer de 24 capas con Rotary Position Embeddings, atención multi-cabeza y módulo convolucional, seguido de una mezcla de capas con pesos softmax aprendibles que produce una memoria de audio de dimensión 1 x T x 512. El decodificador BART de 6 capas emplea KV-cache en self-attention y claves/valores de cross-attention precalculados, alcanzando 340–560 tokens por segundo.
 
-Sobre los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no hay informacion en la model card. El autor indica que el port MLX hereda los pesos, la arquitectura y el entrenamiento del modelo original m-a-p/SheetSage2, por lo que las innovaciones propias de esta version son de implementacion y optimizacion, no de entrenamiento. Destacan la reescritura del encoder MERT2 (0,40 s para codificar 30 s de audio, aproximadamente 82x mas rapido que implementaciones previas) y la decodificacion restringida por gramatica.
+La generación está restringida por una gramática implementada como autómata de estados finitos (PromptGrammarState), que garantiza el 100 % de tokens musicales sintácticamente válidos. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esa información correspondería al artículo YuE2 y no se incluye en la información proporcionada. La innovación principal del port es de ingeniería: codificación de 30 s de audio en 0,40 s (unas 82x más rápida que implementaciones previas) y decodificación con caché agresivo sobre MLX.
 
 ## Capacidades
 
-- Transcripcion de audio a partitura: detecta pitch, ritmo, compas, tonalidad, acordes y melodia a partir de ficheros MP3, WAV, M4A y FLAC.
-- Generacion de MIDI multitrack: produce transcription.mid, melody.mid, melody_vocal.mid y melody_instrumental.mid.
-- Salida en notacion ABC (score.abc) y partituras HTML interactivas renderizadas con abcjs, con exportacion a PDF e impresion.
-- Salida de eventos estructurados en JSON (events.json, stats.json) con metadatos de notas, acordes y tonalidad alineados temporalmente.
-- Decodificacion restringida por gramatica: la FSM garantiza que el 100% de los tokens musicales generados son sintacticamente validos.
-- Separacion de melodia vocal e instrumental en pistas MIDI distintas.
-- Control de duracion: opcion CLI para transcribir solo un fragmento (por ejemplo, los primeros 30 segundos).
-- Inferencia acelerada en Apple Silicon con velocidades de 6,7x a 14,8x tiempo real segun la duracion del audio.
-- No dispone de tool calling, soporte de agentes, capacidades multilingues ni modo de razonamiento, por tratarse de un modelo especializado de transcripcion musical y no de un modelo de lenguaje.
+- Transcripción de audio musical a partitura simbólica: altura, ritmo, compás, tonalidad, acordes y melodía.
+- Detección y separación de melodía vocal e instrumental (salidas melody_vocal.mid y melody_instrumental.mid).
+- Generación de MIDI multipista (transcription.mid, melody.mid).
+- Exportación a notación ABC portable (score.abc) y a partitura HTML interactiva con abcjs, con impresión y exportación a PDF.
+- Salida de eventos estructurados alineados temporalmente en JSON (events.json, stats.json).
+- Decodificación restringida por gramática que evita secuencias de tokens inválidas.
+- Procesamiento de ficheros MP3, WAV, M4A y FLAC mediante ffmpeg.
+- API de Python (transcribe) y CLI (sheetsage-mlx) con opción de limitar la duración (-t).
+- No dispone de tool calling, capacidades de agente, visión ni audio general; es un modelo especializado de transcripción musical.
 
 ## Casos de uso
 
-- Transcripcion de canciones completas para musicos y arreglistas: una pieza de 174 segundos se transcribe en unos 26 segundos sobre un M2 Pro, lo que permite obtener MIDI y partitura en el mismo flujo de trabajo sin esperas largas.
-- Extraccion de melodia para produccion de karaoke o remixes: las pistas melody_vocal.mid y melody_instrumental.mid separan la linea vocal del acompanamiento, facilitando reutilizar la melodia en un DAW.
-- Educacion musical y transcripcion de ejercicios: un profesor puede convertir una grabacion de clase o un solo de instrumento en partitura ABC o HTML imprimible para distribuirla a los alumnos.
-- Analisis armonico para produccion y DJ: el fichero events.json aporta tonalidad y acordes alineados en el tiempo, util para harmonic mixing o para estudiar la estructura armonica de una pista.
-- Digitalizacion de archivo musical: digitalizar grabaciones historicas o maquetas a MIDI permite reeditarlas, reorquestarlas o conservarlas en un formato simbolico editable.
-- Integracion en herramientas de musica en macOS: al ejecutarse nativamente sobre MLX en Apple Silicon y exponer una API de Python y una CLI, puede embeberse en aplicaciones de escritorio o scripts de automatizacion sin GPU dedicada.
-- Practica y aprendizaje de instrumentos: generar MIDI y partituras a partir de una grabacion de referencia permite al estudiante ralentizar, visualizar o tocar junto al material.
-- Preprocesado de datasets musicales: la salida JSON estructurada facilita construir corpus de notas y acordes etiquetados con alineacion temporal para tareas posteriores de investigacion.
+- Digitalización de archivos musicales: convertir grabaciones históricas o demos en MIDI y ABC para su edición en software de notación, aprovechando la detección automática de tonalidad y compás.
+- Producción musical asistida: extraer la línea melódica vocal e instrumental de una mezcla para rearmonizar o crear versiones, usando las pistas melody_vocal.mid y melody_instrumental.mid.
+- Educación musical: generar partituras HTML interactivas a partir de grabaciones de alumnos para su reproducción, impresión y análisis de acordes en el navegador.
+- Análisis musicológico a escala: procesar lotes de canciones en un Mac y explotar events.json y stats.json para estudios de tonalidad, tempo y estructura armónica.
+- Prototipado rápido en estudio: transcribir ideas tarareadas o grabadas con el móvil en segundos (14,8x tiempo real en clips de 30 s) para pasarlas al DAW como MIDI.
+- Herramientas de karaoke y partituras sincronizadas: usar los eventos alineados temporalmente para sincronizar letra, melodía y acordes en aplicaciones web.
+- Investigación en MIR (music information retrieval): servir como baseline reproducible en Apple Silicon para tareas de transcripción automática, con latencias de 2,03 s para 30 s de audio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos sobre un Apple M2 Pro (Mac mini, 32 GB de memoria unificada):
+Resultados publicados en la model card, medidos en Apple M2 Pro (Mac mini, 32 GB de memoria unificada):
 
-| Motor | Duracion de audio | Tiempo de inferencia | Velocidad (tiempo real) | Memoria |
+| Motor | Duración de audio | Tiempo de inferencia | Velocidad en tiempo real | Memoria |
 |---|---|---|---|---|
-| SheetSage2-MLX (este modelo) | 30,0 s | 2,03 s | 14,8x | ~2,8 GB |
-| SheetSage2-MLX (este modelo) | 174,4 s (completa) | 26,0 s | 6,7x | ~3,2 GB |
+| SheetSage2-MLX | 30,0 s | 2,03 s | 14,8x | ~2,8 GB |
+| SheetSage2-MLX | 174,4 s (completa) | 26,0 s | 6,7x | ~3,2 GB |
 | audio.cpp (Metal FP32) | 30,0 s | 60,4 s | 0,5x | ~2,5 GB |
 | PyTorch (MPS) | 30,0 s | 45,2 s | 0,7x | ~4,0 GB |
 
-Datos adicionales de rendimiento aportados por el autor: el encoder MERT2 tarda 0,40 s en codificar 30 s de audio (aproximadamente 82x mas rapido que implementaciones previas) y el decoder BART alcanza entre 340 y 560 tokens por segundo. No se han publicado resultados de benchmarks estandar de transcripcion musical (como metricas de nota o de acordes) en la informacion disponible.
+Datos adicionales de la model card: codificación de 30 s de audio en 0,40 s con el encoder MERT2 y velocidad de generación del decoder BART de 340–560 tokens por segundo. No se han publicado resultados de benchmarks de calidad de transcripción (por ejemplo, métricas tipo note F1 sobre datasets estándar) en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente macOS sobre Apple Silicon (M1/M2/M3/M4). No hay soporte para GPU NVIDIA ni para CPU x86 en la informacion disponible.
-- Memoria unificada estimada: ~2,8 GB para 30 s de audio y ~3,2 GB para una cancion completa de 174 s, segun las mediciones sobre M2 Pro de 32 GB.
-- No cabe en GPU de consumo NVIDIA (RTX 4090, etc.) porque el modelo esta implementado sobre MLX, que no se ejecuta en CUDA.
-- Despliegue: libreria Python (pip install -e .) y CLI (sheetsage-mlx). No se documentan opciones de servido como vLLM, TGI, llama.cpp ni Ollama.
-- Dependencias: Python 3.10 o superior y ffmpeg instalados en el sistema.
-- Latencia y throughput: 14,8x tiempo real para clips de 30 s y 6,7x para canciones completas en M2 Pro; 340-560 tokens/s en el decoder BART.
+- Plataforma: exclusivamente macOS sobre Apple Silicon (M1, M2, M3, M4); requiere Python 3.10 o superior y ffmpeg instalado.
+- Memoria: aproximadamente 2,8 GB para clips de 30 s y 3,2 GB para canciones completas de casi 3 minutos, según el benchmark en M2 Pro de 32 GB.
+- Cabe en cualquier Mac con memoria unificada de 8 GB o más, aunque no se han publicado mediciones en configuraciones de 8 o 16 GB.
+- No hay soporte para GPU NVIDIA, CUDA ni ROCm: el modelo depende de MLX y no se puede desplegar en vLLM, TGI, llama.cpp ni Ollama.
+- Despliegue mediante la librería Python sheetsage_mlx (pip install -e .) o la CLI sheetsage-mlx.
+- Throughput de referencia: 14,8x tiempo real en clips de 30 s y 6,7x en canciones completas en M2 Pro; no hay datos de latencia en otros chips.
 
 ## Comparativa con modelos similares
 
-| Modelo | Plataforma | Audio 30 s | Velocidad | Memoria | Licencia |
-|---|---|---|---|---|---|
-| SheetSage2-MLX | Apple MLX (Apple Silicon) | 2,03 s | 14,8x | ~2,8 GB | CC BY-NC 4.0 |
-| audio.cpp (Metal FP32) | Metal | 60,4 s | 0,5x | ~2,5 GB | no disponible |
-| PyTorch (MPS) | PyTorch sobre Metal | 45,2 s | 0,7x | ~4,0 GB | no disponible |
-| SheetSage2 original (m-a-p) | PyTorch | no disponible | no disponible | no disponible | CC BY-NC 4.0 |
+| Modelo | Framework / plataforma | Velocidad (30 s de audio) | Memoria | Licencia |
+|---|---|---|---|---|
+| SheetSage2-MLX | MLX / Apple Silicon | 2,03 s (14,8x) | ~2,8 GB | CC-BY-NC-4.0 |
+| SheetSage2 (original, m-a-p) | PyTorch | no disponible en la información | no disponible | CC-BY-NC-4.0 |
+| audio.cpp (Metal FP32) | C++ / Metal | 60,4 s (0,5x) | ~2,5 GB | no disponible |
+| PyTorch (MPS) | PyTorch / Metal | 45,2 s (0,7x) | ~4,0 GB | no disponible |
 
-Los unicos terminos de comparacion con datos medidos son las implementaciones audio.cpp y PyTorch (MPS) incluidas en la propia model card. Frente al modelo original m-a-p/SheetSage2 no se aportan cifras de rendimiento ni de precision, mas alla de que este port hereda sus pesos y arquitectura. No se dispone de comparacion cuantitativa con otras herramientas de transcripcion musical (por ejemplo, basic-pitch o MT3) en la informacion proporcionada.
+La comparativa se limita a los motores de inferencia recogidos en la model card. No se dispone de datos de otros sistemas de transcripción musical (por ejemplo, Basic Pitch o MT3) en la información proporcionada, por lo que no se incluyen.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: prohibido el uso comercial. Cualquier producto, servicio o flujo de trabajo con fines comerciales requiere autorizacion aparte.
-- Plataforma cerrada: solo funciona en macOS con Apple Silicon. No hay rutas de despliegue en Linux, Windows ni GPU NVIDIA documentadas.
-- Modelo de nicho y sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta, por lo que la fiabilidad en produccion no esta contrastada por terceros.
-- Ausencia de datos tecnicos clave: no se publican recuento de parametros, tipos de cuantizacion, formato de pesos ni requisitos minimos exactos de memoria.
-- Riesgo de errores de transcripcion: aunque el enmascaramiento gramatical garantiza tokens musicales sintacticamente validos, esto no implica que la transcripcion sea musicalmente correcta; pueden aparecer notas, acordes o compases erroneos.
-- Dependencia de ffmpeg: la instalacion y el funcionamiento requieren ffmpeg presente en el sistema.
-- Sin capacidades de texto ni multilingues: no es un modelo de lenguaje, por lo que no admite tool calling, agentes ni razonamiento en lenguaje natural.
-- Rendimiento dependiente del hardware: las cifras de velocidad y memoria proceden de un unico equipo (M2 Pro, 32 GB) y pueden variar en otros chips de la familia M.
-- Hereda las limitaciones del modelo original SheetSage2, no detalladas en la informacion disponible.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorización; cualquier producto derivado hereda esta restricción.
+- Dependencia exclusiva de Apple Silicon y MLX: no es desplegable en servidores Linux con GPU NVIDIA, lo que limita su uso en producción a gran escala.
+- La model card no documenta sesgos del dataset de entrenamiento ni su composición, por lo que se desconoce el comportamiento en géneros poco representados (música no occidental, microtonal, percusiva sin altura definida).
+- Riesgo de errores de transcripción en pasajes polifónicos densos, con percusión fuerte o con mezclas muy comprimidas; no se han publicado métricas de calidad (F1 de notas) que permitan cuantificarlo.
+- El rendimiento medido corresponde a un único hardware (M2 Pro, 32 GB); en chips de gama baja o con menos memoria unificada la velocidad y el consumo pueden degradarse.
+- La longitud máxima de audio procesable no está documentada; el benchmark más largo es de 174,4 s.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-paso.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente del port.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/satoripoyopoyo/SheetSage2-MLX
-- Modelo original SheetSage2 (m-a-p): https://huggingface.co/m-a-p/SheetSage2
+- Modelo original SheetSage2: https://huggingface.co/m-a-p/SheetSage2
+- Artículo YuE2 (arXiv:2609.33757): https://arxiv.org/abs/2609.33757
+- Página del artículo en Hugging Face: https://huggingface.co/papers/2609.33757
+- Project page de YuE2: https://map-yue2.github.io/
+- Código del proyecto YuE: https://github.com/multimodal-art-projection/YuE
 - Repositorio del port MLX: https://github.com/RINkir64/sheetsage-mlx
-- Framework Apple MLX: https://github.com/ml-explore/mlx
-- Renderizado de partituras abcjs: https://paulrosen.github.io/abcjs/
-- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
-- Paper de referencia (segun la model card): arXiv 2609.33757, "SheetSage2: Advancing Music Transcription with Foundation Audio Models"
+- Framework MLX de Apple: https://github.com/ml-explore/mlx
+- Licencia CC-BY-NC-4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- abcjs (renderizado de partituras HTML): https://paulrosen.github.io/abcjs/

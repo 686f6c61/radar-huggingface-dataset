@@ -1,109 +1,103 @@
 # florian862-art/Qwen4-35B-A3B-STQ-Basalt
 
 ## Resumen
+Qwen4-35B-A3B-STQ-Basalt es una cuantizacion de terceros del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario florian862-art bajo licencia Apache 2.0. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, disenado para generacion de texto e imagen-texto. Esta version STQ (Structured Trellis Quantization) aplica una tecnica de compresion con codificacion trellis sobre tiles de pesos rotados con Hadamard, asignacion de bitrate mixto por experto y compensacion de error de activacion, con el objetivo de reducir el peso del modelo manteniendo la calidad cerca de BF16.
 
-Qwen4-35B-A3B-STQ-Basalt es un empaquetado cuantizado de tipo comunitario del modelo Qwen4-35B-A3B, publicado por el usuario florian862-art en Hugging Face. El modelo base es un transformer de mezcla de expertos (MoE) de 35 mil millones de parametros totales con unos 3 mil millones activos, 40 capas, 256 expertos con top-8 y una ventana de contexto nativa de 1 millon de tokens. Sobre esa base, el autor aplica una cuantizacion mixta por experto denominada STQ-Trellis PAIR1 (v8) y la injerta en el tronco Basalt, preservando componentes como dense_i8, head_i8, hc_fp8, la tabla PLE en IQ4_NL, el drafter DFlash 2, MTP, Vision y el tokenizador nativo qwen4.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 35B en GPUs de consumo de 8, 12 y 16 GB de VRAM, algo inviable con los pesos originales en BF16 (que ocupan aproximadamente 70 GB). El autor reporta que la version de 3.000 bpw alcanza el 91,22% del Top-1 de BF16 y mantiene entre el 97,8% y el 100% de los expertos residentes en VRAM en una RTX 5070 Ti de 16 GB, con velocidades de decodificacion de 333,8 a 789,2 tok/s segun el tipo de tarea. La libreria necesaria es Basalt v0.7.3 o superior, con soporte nativo para el formato STQ-Trellis.
 
-El objetivo declarado es llevar un modelo de 35B con vision y contexto de 1M a GPUs de consumo con 16, 12 y 8 GB de VRAM y 32 GB de RAM de sistema, mediante tres packs con medias de 3.000, 2.750 y 2.500 bits por peso (bpw). El autor reporta que en una RTX 5070 Ti de 16 GB los packs mantienen entre el 97,8% y el 100% de los expertos en VRAM y superan en velocidad de decodificacion al empaquetado oficial NVFP4, a costa de una perdida de calidad medida en KLD y Top-1 frente a BF16.
-
-La relevancia actual reside en la combinacion de tres factores: el contexto de 1M tokens, la modalidad image-text-to-text y un formato de despliegue (Basalt) pensado para hardware asequible. El soporte del formato STQ-Trellis PAIR1 se ha fusionado en la rama main del motor Basalt (PR #1887), aunque no existe todavia binario oficial de release, por lo que es necesario compilar desde el codigo fuente.
+El modelo esta pensado para desarrolladores que quieren desplegar un MoE multimodal en hardware de consumo, con contexto largo (hasta 262.144 tokens segun los comandos de benchmark) y soporte para tool calling y razonamiento multi-paso, aunque la informacion proporcionada no detalla todas las capacidades del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 40 capas, 256 expertos, top-8 |
-| Parametros totales | 35B |
-| Parametros activos | ~3B |
-| Longitud de contexto | 1M tokens (nativa) |
-| Tipos de cuantizacion | STQ-Trellis PAIR1 (v8), cuantizacion mixta por experto a 3.000 / 2.750 / 2.500 bpw; componentes auxiliares en dense_i8, head_i8, hc_fp8, IQ4_NL (PLE), Q8_0 (host embedding) |
-| Idiomas soportados | Ingles, aleman, chino, multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | .basalt (packs propietarios del motor Basalt); pesos base en BF16 en el modelo original |
-| Tamano del repo | 132,0 GB |
-| Modalidad | Image-text-to-text (vision integrada) |
-| Motor de inferencia | Basalt (libreria basalt), requiere compilacion desde main |
-| Descargas / likes | 6.535 descargas, 1 like |
+| Arquitectura | Transformer Mixture of Experts (MoE) con cuantizacion STQ (Structured Trellis Quantization) |
+| Parametros totales | 35.000 millones (modelo base) |
+| Parametros activos | 3.000 millones (modelo base) |
+| Longitud de contexto | Hasta 262.144 tokens (segun comando de benchmark `--max-context 262144`) |
+| Tipos de cuantizacion | STQ `PAIR1` v8 en tres variantes: 3.000 bpw, 2.750 bpw y una tercera no especificada en el extracto |
+| Idiomas soportados | Ingles, aleman, chino y multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (formato propietario de la libreria Basalt) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos por token. La cuantizacion STQ aplicada por florian862-art parte de los pesos oficiales en BF16 puro y utiliza un pipeline de cuantizacion calibrado con Hessian, con asignacion de bitrate mixto por experto (los expertos de mayor impacto reciben mayor precision) y compensacion de error de activacion de extremo a extremo. Segun el autor, no hay perdida por recuantizacion intermedia a GGUF. La codificacion trellis estructurada opera sobre tiles de pesos rotados con Hadamard, lo que permite acercarse al limite teorico de compresion de Shannon. El autor afirma que los kernels de decodificacion CUDA y AVX2 estan optimizados a mano e integrados en Basalt (PRs #1793, #1887, #2215, #2422).
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas, 256 expertos y enrutamiento top-8, lo que da 35B parametros totales pero solo unos 3B activos por token. Incorpora atencion con contexto nativo de 1M tokens, un modulo de vision para entrada image-text-to-text y un tokenizador nativo qwen4. Sobre esta arquitectura, el tronco Basalt anade componentes especializados: capas densas en int8 (dense_i8), cabeza de salida en int8 (head_i8), hc_fp8, una tabla PLE (probablemente positional/lookup embedding) en IQ4_NL de 10,73 GiB, un drafter de decodificacion especulativa DFlash 2 y MTP (multi-token prediction).
-
-La cuantizacion STQ-Trellis PAIR1 (v8) se aplica directamente desde los pesos BF16 puros del modelo original, sin pasar por un checkpoint intermedio. El autor describe el proceso con Full-LDLQ, compensacion secuencial SwiGLU centrada en Ridge sobre W (cw) y shrinkage bayesiano de expertos frios dependiente de la dimension. Los tres packs asignan a cada experto una de tres clases de tasa de bits (por ejemplo, n46/48, n54/56 y n64/64 para el pack de 16 GB), de ahi la media de bpw. Los componentes no expertos del tronco Basalt se preservan bit a bit. No se detalla en la informacion disponible el volumen de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si el modelo base incorpora innovaciones como decodificacion especulativa o atencion lineal; el autor menciona `DFlash 2` como parte de la configuracion de benchmark, pero no se explica en que consiste.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multilingue en ingles, aleman y chino, con soporte declarado multilingue.
-- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text), con modulo de vision integrado en el tronco Basalt.
-- Contexto largo de hasta 1M tokens nativos, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Decodificacion especulativa mediante el drafter DFlash 2, que acelera la generacion token a token.
-- Prediccion multi-token (MTP) como alternativa de drafter para reducir el overhead de VRAM.
-- Capacidad de mezcla de expertos con 256 expertos y top-8, que permite activar solo ~3B parametros por token.
-- Despliegue en GPUs de consumo de 16, 12 y 8 GB de VRAM con 32 GB de RAM de sistema.
-- No se dispone de informacion sobre soporte explicito de tool calling, function calling o razonamiento agente multi-paso en la model card proporcionada.
+- Generacion de texto e imagen-texto (pipeline `image-text-to-text`), lo que implica capacidades multimodales de entrada de imagen y texto.
+- Razonamiento y generacion de codigo, segun los benchmarks de codificacion ejecutable mencionados (suite de 76 tareas de deep-coding).
+- Soporte multilingue: ingles, aleman, chino y otros idiomas no especificados.
+- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- No se menciona explicitamente soporte de tool calling o function calling en la informacion proporcionada; no disponible.
+- No se menciona explicitamente soporte de agentes o razonamiento multi-paso; no disponible.
+- No se menciona modo thinking, audio ni otras capacidades especiales; no disponible.
 
 ## Casos de uso
-
-- Analisis de documentos extensos: con 1M tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de codigo y responder preguntas sobre ellos sin fragmentacion, algo inviable en modelos de contexto corto.
-- Asistencia multimodal en local: al ser image-text-to-text, permite describir capturas, extraer datos de formularios escaneados o responder sobre graficos en un equipo de sobremesa con GPU de 16 GB, sin depender de APIs externas.
-- Prototipado de investigación en hardware de consumo: los tres packs permiten a investigadores sin acceso a A100/H100 experimentar con un MoE de 35B y vision, comparando la perdida de calidad entre 2.500 y 3.000 bpw.
-- Atencion al cliente multilingue: el soporte de ingles, aleman y chino encaja en escenarios de soporte con usuarios de esos idiomas, y el contexto largo permite mantener historiales de conversacion completos.
-- Generacion y resumen de contenido en produccion editorial: el modelo puede redactar y resumir textos largos en varios idiomas, con la ventaja de ejecutarse en infraestructura propia y licencia Apache-2.0.
-- Despliegue en estaciones de trabajo con VRAM limitada: el pack de 2.500 bpw cabe en 8 GB de VRAM con 32 GB de RAM, lo que habilita inferencia local en portatiles con GPU de gama media o en servidores pequenos.
-- Evaluacion comparativa de tecnicas de cuantizacion: los packs incluyen metricas de KLD, Top-1 y PPL frente a BF16, utiles como referencia para quien investigue cuantizacion mixta por experto.
+- Despliegue local en GPU de consumo: el pack de 8 GB o 12 GB permite ejecutar un MoE de 35B en tarjetas como RTX 3060, RTX 4060 Ti o RTX 5070, manteniendo la mayor parte de los expertos en VRAM gracias a la compresion STQ y a los kernels de decodificacion optimizados.
+- Generacion de codigo en produccion: la suite de deep-coding de 76 tareas y el rendimiento reportado en decodificacion `struct` (740,6 a 789,2 tok/s) lo hacen adecuado para autocompletado y generacion de codigo en entornos con una sola GPU de 16 GB.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto, se puede usar para resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo extensas sin truncar el contenido.
+- Atencion al cliente automatizada: el soporte multilingue (ingles, aleman, chino) y el contexto largo permiten gestionar conversaciones multi-turno con historial extenso en una GPU de 12 o 16 GB.
+- Analisis de imagenes y texto: el pipeline `image-text-to-text` habilita tareas de descripcion de imagenes, respuesta a preguntas visuales o extraccion de datos de capturas y documentos escaneados.
+- Investigacion y experimentacion con MoE cuantizados: util para estudiar el impacto de la cuantizacion STQ frente a GGUF IQ/Q_K en terminos de KLD, Top-1 y velocidad de decodificacion, con puntos de comparacion publicados (NVFP4, BF16).
+- Inferencia en estaciones de trabajo con 32 GB de RAM: los tres packs caben en 32 GB de RAM del sistema con `--ple-io direct`, lo que permite ejecutar el modelo en equipos sin GPU de gran capacidad, aunque con menor throughput.
 
 ## Benchmarks y rendimiento
+Los datos disponibles proceden del autor y se midieron en una RTX 5070 Ti de 16 GB con Linux, Basalt v0.7.2+, KV cache int8 de 256K y `DFlash 2`.
 
-Los datos publicados por el autor comparan los tres packs STQ con el empaquetado oficial NVFP4 sobre el mismo modelo base. Las metricas de calidad se miden frente a BF16 (KLD, Top-1, ratio de PPL) y las de velocidad en una unica RTX 5070 Ti de 16 GB con Basalt v0.7.2.
+| Metrica | STQ 3.000 bpw (16 GB) | STQ 2.750 bpw (12 GB) | NVFP4 oficial (~4,5 bpw) | BF16 |
+|---|---|---|---|---|
+| KLD mediana vs BF16 | 0,1330 (0,0009) | 0,1707 (no se detalla mediana) | no disponible | 0 (referencia) |
+| Top-1 vs BF16 | 91,22% | no disponible | 93,71% | 100% |
+| Suite deep-coding (76 tareas) | 62/76, 0 bucles | no disponible | 62/76, 0 bucles | no disponible |
+| Expertos en VRAM (16 GB) | 97,8% | 100% en 16 GB | 65% (35% en RAM) | no aplica |
+| Prefill pp16384 | 10.656 tok/s | no disponible | no disponible | no disponible |
+| Decode conv | 333,8 tok/s | no disponible | 335,4 tok/s | no disponible |
+| Decode struct | 740,6 tok/s | no disponible | 725,6 tok/s | no disponible |
+| Decode prose | 262,8 tok/s | no disponible | no disponible | no disponible |
 
-| Pack | bpw medio | KLD BF16 (mediana) | Top-1 BF16 | Ratio PPL BF16 | Prefill pp16384 | Decode conv / struct / prose |
-|---|---:|---:|---:|---:|---:|---:|
-| STQ 3.000bpw 16GB | 2,9990 | 0,1330 ± 0,0065 (0,0009) | 91,22 ± 0,33% | 1,1190 ± 0,0064 | 10.656 tok/s | 333,8 / 740,6 / 262,8 tok/s |
-| STQ 2.750bpw 12GB | 2,7500 | 0,1707 ± 0,0084 (0,0014) | 90,00 ± 0,38% | 1,1656 ± 0,0088 | 9.786 tok/s | 327,5 / 772,9 / 267,6 tok/s |
-| STQ 2.500bpw 8GB | 2,5000 | 0,2118 ± 0,0103 (0,0018) | 88,78 ± 0,42% | 1,2210 ± 0,0119 | 9.746 tok/s | 388,5 / 789,2 / 271,9 tok/s |
-| NVFP4 oficial (referencia) | ~4,5 | 0,0721 ± 0,0037 | 93,71 ± 0,25% | 1,0473 | 15.702 tok/s | 335,4 / 725,6 / 262,5 tok/s |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores miden fidelidad respecto a BF16 y velocidad, no capacidad absoluta del modelo.
+El autor reporta que los packs STQ son entre un 2,1% y un 8,8% mas rapidos que NVFP4 en la misma GPU de 16 GB. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el pack de 16 GB ocupa el 97,8% de 10.240 MiB medidos; el de 12 GB y el de 8 GB ocupan el 100% de esa misma GPU de 16 GB con 1.494 y 2.464 MiB libres respectivamente. El overhead fijo no experto es de ~4,5 GiB con DFlash 2 o ~4,0 GiB con drafter MTP, antes de la cache KV.
-- RAM de sistema: 32 GB recomendados. El arena de expertos en RAM del host ocupa 11,9 / 10,8 / 9,8 GiB segun el pack, con `--ple-io direct` (tabla PLE de 10,73 GiB en NVMe, 0 GiB de VRAM y 0 GiB de RAM) o con `--ple-io ram`.
-- GPU recomendadas: RTX 5070 Ti de 16 GB validada por el autor para los tres packs. Cualquier GPU de 16, 12 u 8 GB de VRAM con 32 GB de RAM de sistema es objetivo declarado; no se especifican modelos concretos de 12 y 8 GB.
-- Cabe en GPU de consumo: si, en las tres configuraciones (16, 12 y 8 GB), siempre con 32 GB de RAM de sistema.
-- Opciones de despliegue: exclusivamente el motor Basalt, compilado desde la rama main (PR #1887) hasta que se publique un binario oficial. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 9.746 a 10.656 tok/s en pp16384 y decodificacion de 327,5 a 388,5 tok/s en modo conversacional, 725,6 a 789,2 tok/s en estructurado y 262,8 a 271,9 tok/s en prosa, medidos en una RTX 5070 Ti de 16 GB.
+- VRAM estimada: 8 GB, 12 GB y 16 GB segun el pack elegido (tres variantes de cuantizacion).
+- RAM del sistema: 32 GB recomendados; los tres packs caben con `--ple-io direct` segun el autor.
+- GPU recomendadas: RTX 5070 Ti 16 GB (medida por el autor), RTX 4090, RTX 4080, RTX 3090, A100, H100. Cabe en GPUs de consumo de 8, 12 y 16 GB.
+- Opciones de despliegue: unicamente la libreria Basalt v0.7.3 o superior (formato `.basalt`). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- Throughput estimado: 333,8 a 388,5 tok/s en tareas conversacionales, 740,6 a 789,2 tok/s en tareas estructuradas y 262,8 tok/s en prosa, medidos en una RTX 5070 Ti de 16 GB.
+- Prefill: 10.656 tok/s para pp16384 en la misma GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad relativa a BF16 (Top-1) | VRAM objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-STQ 3.000bpw | 35B totales / ~3B activos | 1M | 91,22% | 16 GB | Apache-2.0 | Hugging Face (comunidad) |
-| Qwen4-35B-A3B-STQ 2.500bpw | 35B totales / ~3B activos | 1M | 88,78% | 8 GB | Apache-2.0 | Hugging Face (comunidad) |
-| Qwen4-35B-A3B NVFP4 oficial | 35B totales / ~3B activos | 1M | 93,71% | 24-32 GB | Apache-2.0 | Hugging Face (oficial) |
-| Qwen4-35B-A3B BF16 (base) | 35B totales / ~3B activos | 1M | 100% (referencia) | no disponible | Apache-2.0 | Hugging Face (oficial) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-STQ-Basalt (este) | 35B totales / 3B activos | 262.144 | Apache 2.0 | `.basalt` (STQ) | Requiere Basalt v0.7.3+; 3 packs para 8/12/16 GB |
+| Qwen4-35B-A3B (BF16 oficial) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Referencia de calidad; requiere ~70 GB de VRAM |
+| Qwen4-35B-A3B NVFP4 oficial | 35B totales / 3B activos | no disponible | Apache 2.0 | no disponible | ~4,5 bpw; 93,71% Top-1 vs BF16; 35% de expertos en RAM en 16 GB |
+| Qwen4-35B-A3B-STQ 2.750 bpw | 35B totales / 3B activos | 262.144 | Apache 2.0 | `.basalt` | 100% de expertos en 16 GB; KLD 0,1707 |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos alternativos de otros fabricantes. Frente a NVFP4, los packs STQ sacrifican entre 2,49 y 4,93 puntos porcentuales de Top-1 a cambio de reducir el tamano de expertos un 32,5% y eliminar el spill a RAM del host en GPUs de 16 GB.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Cuantizacion agresiva: a 2.500 bpw el Top-1 cae al 88,78% y el ratio de PPL sube a 1,2210, lo que implica degradacion medible en tareas sensibles a la precision.
-- Empaquetado no oficial: el autor declara explicitamente que no esta afiliado ni respaldado por Alibaba Cloud / Qwen, RadixArk, Basalt ni beamivalice / Sushi.
-- Dependencia de un motor no publicado: el soporte STQ-Trellis PAIR1 solo existe en la rama main de Basalt (PR #1887); sin binario oficial, el usuario debe compilar desde fuente.
-- Dependencia de almacenamiento NVMe: con `--ple-io direct`, la tabla PLE de 10,73 GiB se transmite desde disco, lo que puede afectar la latencia si el almacenamiento es lento.
-- Idiomas limitados: solo ingles, aleman y chino declarados; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de sesgos en la informacion disponible.
-- Sin datos de benchmarks estandar: no hay resultados de MMLU, HumanEval, GSM8G ni similares, por lo que la capacidad absoluta del modelo no puede contrastarse con alternativas.
-- Metrica de calidad relativa: KLD y Top-1 se miden contra BF16 del mismo modelo, no contra verdad de referencia, de modo que no capturan errores propios del modelo base.
-- Soporte de tool calling y agentes no confirmado en la model card; conviene validarlo antes de usarlo en pipelines automatizados.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre los packs cuantizados ni sobre el motor Basalt.
+- La cuantizacion STQ introduce perdida de calidad respecto a BF16: el pack de 3.000 bpw alcanza el 91,22% de Top-1 y un KLD de 0,1330, lo que puede afectar a tareas de alta precision.
+- El pack de 2.750 bpw tiene un KLD de 0,1707, superior al de 3.000 bpw; se desconoce su Top-1 y su rendimiento en la suite de codificacion.
+- Requiere Basalt v0.7.3 o superior; versiones anteriores (<= v0.7.2) no pueden cargar estos ficheros. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- El formato `.basalt` es propietario de la libreria Basalt, lo que limita la portabilidad a otros ecosistemas.
+- El modelo base puede presentar sesgos conocidos de los modelos Qwen y riesgo de alucinacion; no se detallan en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad de la cuantizacion ni sobre el rendimiento en produccion.
+- Los benchmarks publicados proceden del autor y se midieron en una unica GPU (RTX 5070 Ti 16 GB); el rendimiento en otras GPU puede variar.
+- No se especifican limitaciones de idioma mas alla de los idiomas declarados (ingles, aleman, chino, multilingue); el rendimiento en castellano no esta documentado.
+- El repositorio ocupa 132 GB, lo que requiere espacio de almacenamiento considerable aunque se descargue un solo pack.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tronco Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Pull request de soporte STQ-Trellis PAIR1: https://github.com/jesdga95/basalt/pull/1887
-- Licencia Apache-2.0 del pack: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Basalt: https://github.com/jesdga95/basalt
+- Release Basalt v0.7.3: https://github.com/jesdga95/basalt/releases/tag/v0.7.3
+- PR #1887 (soporte STQ-Trellis): https://github.com/jesdga95/basalt/pull/1887
+- PR #1793 (integracion del motor STQ): https://github.com/jesdga95/basalt/pull/1793
+- PR #2215 (multi-GPU peer mode): https://github.com/jesdga95/basalt/pull/2215
+- PR #2422 (kernels AVX2 y gestion de VRAM): https://github.com/jesdga95/basalt/pull/2422
+- Contribuciones del autor: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
+- Licencia: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt/blob/main/LICENSE
+- Ko-fi del autor: https://ko-fi.com/florian862art

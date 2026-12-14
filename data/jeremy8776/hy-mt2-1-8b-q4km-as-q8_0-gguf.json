@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Jeremy8776/Hy-MT2-1.8B-Q4KM-as-Q8_0-GGUF",
+  "slug": "jeremy8776-hy-mt2-1-8b-q4km-as-q8_0-gguf",
+  "author": "Jeremy8776",
+  "url": "https://huggingface.co/Jeremy8776/Hy-MT2-1.8B-Q4KM-as-Q8_0-GGUF",
+  "created_at": "2026-12-13T21:17:05.000Z",
+  "updated_at": "2026-12-13T21:20:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "translation",
+    "llama.cpp",
+    "zh",
+    "en",
+    "base_model:tencent/Hy-MT2-1.8B-GGUF",
+    "base_model:quantized:tencent/Hy-MT2-1.8B-GGUF",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1791080448,
+  "parameters_human": "1.79B",
+  "storage_bytes": 1908528224,
+  "storage_human": "1.9 GB",
+  "context_length": 262144,
+  "base_model": "tencent/Hy-MT2-1.8B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

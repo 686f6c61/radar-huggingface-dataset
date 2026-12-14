@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Korean es un ajuste fino en coreano del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por ZETIC-ai y publicado como un modelo único ya fusionado (merged) en BF16, sin necesidad de adaptadores PEFT/LoRA. El modelo base es una arquitectura MoE de tipo Qwen4 con 35B parámetros totales y 3B activos, más una tabla de embeddings N-gram PLE de 20B, y pipeline image-text-to-text (visión y lenguaje). El ajuste se realizó mediante SFT con rsLoRA 3D-MoE sobre NVIDIA B200 y una segunda etapa de DPO con anclaje RPO, combinados en un model soup al 35 % (65 % SFT + 35 % DPO).
+Qwen4-35B-A3B-Korean es un ajuste fino en coreano del modelo multimodal Qwen4-35B-A3B de Alibaba, desarrollado por ZETIC-ai. El modelo parte de la arquitectura MoE de Qwen4 (35B parametros totales, 3B activos) y aplica un proceso de ajuste supervisado (SFT), optimizacion por preferencias (DPO) y RPO sobre pesos rsLoRA en 3D-MoE, fusionados posteriormente en un unico checkpoint BF16 standalone sin necesidad de adaptadores PEFT.
 
-El objetivo declarado es corregir el comportamiento lingüístico del modelo base en coreano: eliminar la mezcla de caracteres chinos simplificados en las respuestas (del 25 % al 0 %), lograr un 100 % de pureza en el idioma de las etiquetas think (frente al 0 % del base) y mejorar el rendimiento en evaluaciones específicas de coreano como KMMLU-Pro-2026 (+4,41 puntos) y HAE_RAE 1.1 (+2,27 puntos). Es relevante para equipos que necesitan un modelo multimodal con razonamiento en coreano que pueda desplegarse con transformers, vLLM, SGLang o llama.cpp sin capas adicionales de adaptadores.
+El objetivo principal del ajuste es corregir el sesgo hacia el chino en el razonamiento y las respuestas del modelo base, mejorando la pureza del razonamiento en coreano y eliminando las fugas de texto chino en las respuestas. Segun la model card, el modelo pasa de un 0% a un 100% de razonamiento interno en coreano y reduce la tasa de fuga de chino del 25% al 0%.
 
-El repositorio ocupa 113,7 GB, los pesos están en safetensors y el modelo conserva íntegra la estructura original Qwen4MoeForConditionalGeneration (visión, MTP, tokenizer y processor), por lo que se ejecuta igual que el modelo base. La licencia no está indicada en la información disponible.
+El modelo conserva la estructura completa de Qwen4MoeForConditionalGeneration, incluyendo la torre de vision, el modulo MTP (multi-token prediction), el tokenizador y el procesador, por lo que puede desplegarse con transformers, vLLM, SGLang y llama.cpp de forma identica al modelo upstream. Esta pensado para aplicaciones de chat, generacion de codigo y razonamiento en coreano con soporte secundario de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con tabla de embeddings N-gram PLE; multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (según safetensors); el autor lo describe como 35B MoE + 20B PLE N-gram Embedding |
-| Parametros activos | 3B (según descripción del autor: 35B MoE / 3B active) |
-| Longitud de contexto | no disponible (el ejemplo de vLLM usa --max-model-len 32768, pero no se confirma como contexto máximo oficial) |
-| Tipos de cuantizacion | no disponible (el modelo se publica en BF16; no se listan cuantizaciones oficiales) |
-| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Arquitectura | Transformer MoE (qwen4_moe) con atencion lineal hibrida, torre de vision y modulo MTP; incluye tabla de embeddings N-gram PLE |
+| Parametros totales | 56.823.261.843 (~56,8B segun metadatos del Hub; 35B MoE + 20B PLE N-gram Embedding) |
+| Parametros activos | 3B |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con vLLM; no se confirma un maximo oficial distinto) |
+| Tipos de cuantizacion | BF16 (checkpoint publicado); no se documentan otras cuantizaciones oficiales |
+| Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (BF16) |
-| Otros datos | Modelo base: Qwen/Qwen4-35B-A3B; pipeline: image-text-to-text; librería: transformers (>=5.27.0 recomendado por el autor); repo: 113,7 GB |
+| Formato de pesos | safetensors (33 shards, repo de 113,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, una arquitectura MoE con 35B parámetros totales y 3B activos, complementada con una tabla de embeddings N-gram PLE de 20B parámetros (38,15 GiB en BF16) que el autor describe como parte del diseño del modelo base. La estructura completa Qwen4MoeForConditionalGeneration se preserva al 100 %, incluyendo módulos de visión, MTP, tokenizer y processor, de modo que el modelo fusionado es equivalente al original en términos de arquitectura y puede cargarse con Qwen4MoeForCausalLM (solo texto) o Qwen4MoeForConditionalGeneration (multimodal).
+El modelo es un transformer MoE con 35B parametros totales y 3B activos por token, al que se anade una tabla de embeddings N-gram PLE (N-gram Embedding) de 20B parametros y 38,15 GiB en BF16. Incorpora una torre de vision para entradas image-text-to-text, un modulo MTP (multi-token prediction) y atencion con implementacion SDPA; la model card menciona la dependencia flash-linear-attention, lo que sugiere componentes de atencion lineal en la arquitectura. El checkpoint fusiona bit-exactamente los pesos rsLoRA de un "Model Soup 35%" (0,65 SFT + 0,35 DPO) en las 33 shards del modelo base Qwen/Qwen4-35B-A3B.
 
-El entrenamiento se realizó en dos etapas sobre NVIDIA B200. La etapa 1 consistió en SFT con rsLoRA 3D-MoE en BF16: 147,3 minutos, 433 pasos, 29,89 millones de tokens y 27.880 ejemplos, con un modo dual que combina 10.063 ejemplos con etiquetas think en coreano (effort=high) y 17.817 ejemplos de respuesta directa (effort=off); la pérdida de validación bajó de 1,2449 a 0,8181 (PPL -34,6 %). La etapa 2 aplicó DPO con referencias precalculadas y anclaje RPO: 53,7 minutos, 224 pasos y 7,4 (dato truncado en la model card) de algún volumen de tokens o ejemplos no especificado completamente. Los adaptadores resultantes se fusionaron mediante un model soup al 35 % (0,65 SFT + 0,35 DPO) con precisión bit-exacta. El autor indica que la evaluación se hizo con semilla 42, mismos prompts y verificación de contaminación de datos del 0 % sobre 7.911 elementos hash.
+El entrenamiento combina SFT, DPO y RPO sobre datos en coreano, con el objetivo declarado de eliminar el razonamiento y las respuestas en chino del modelo base. La evaluacion se realizo con semillas fijas (seed=42), prompts y plantillas identicas, y una verificacion de contaminacion por hash del 0% sobre 7.911 items de benchmark. El modelo soporta un parametro `reasoning_effort` en la plantilla de chat ("high" activa razonamiento interno en coreano con etiquetas think; "off" da respuestas directas) y requiere al menos 1.536 tokens nuevos cuando el razonamiento esta activado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en coreano e inglés, con modo de razonamiento explícito controlado mediante el parámetro reasoning_effort ("high" para etiquetas think en coreano, "off" para respuesta directa).
-- Comprensión multimodal image-text-to-text: el pipeline declarado es image-text-to-text y se conservan los módulos de visión del modelo base.
-- Razonamiento multi-paso y resolución de problemas (el ejemplo de la model card es un problema de lógica de disposición circular).
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada (los tags no lo confirman).
-- Capacidades de agente: no disponible explícitamente; el modo de razonamiento y el soporte de plantillas de chat permiten integraciones, pero no se documenta un framework de agentes.
-- Multilingüismo limitado a coreano e inglés según los metadatos de idioma.
-- Pureza lingüística mejorada: 100 % de etiquetas think en coreano y 0 % de mezcla de caracteres chinos simplificados en respuestas (frente al 25 % del base).
-- Compatibilidad con transformers, vLLM, SGLang y llama.cpp sin adaptadores LoRA/PEFT.
-- Soporte de decodificación con plantilla de chat (apply_chat_template) con control de preservación de etiquetas think.
+- Generacion de texto y razonamiento multi-paso en coreano e ingles, con modo de razonamiento explicito controlable mediante `reasoning_effort`.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante Qwen4MoeForConditionalGeneration y AutoProcessor.
+- Generacion de codigo y matematicas heredada del modelo base Qwen4.
+- Prediccion multi-token (MTP) integrada en la arquitectura.
+- Soporte de plantilla de chat con control de preservacion del razonamiento (`preserve_thinking`).
+- Capacidades multilingues limitadas a coreano e ingles; el ajuste elimina deliberadamente la salida en chino.
+- Compatibilidad con tool calling y function calling a traves del servidor OpenAI-compatible de vLLM/SGLang (no se detalla esquema especifico en la model card).
 
 ## Casos de uso
 
-- Atención al cliente en coreano: el modelo puede gestionar conversaciones multi-turno con respuestas en coreano puro, sin mezcla de caracteres chinos, lo que reduce errores de tono y mejora la percepción de calidad en mercados coreanos.
-- Generación de correos y comunicaciones comerciales: con reasoning_effort="off" produce respuestas directas y rápidas, adecuadas para borradores de emails de atención al cliente, avisos de retraso de entrega o comunicaciones internas, como se muestra en el ejemplo de la model card.
-- Razonamiento lógico y resolución de acertijos en coreano: el modo effort="high" genera cadenas de pensamiento en coreano con hasta 1.536 tokens nuevos recomendados, útil para problemas de lógica, planificación y análisis estructurado.
-- Asistentes multimodales con imágenes: al conservar los módulos de visión, puede emplearse en aplicaciones que combinan texto e imagen (descripción de documentos, extracción de información de capturas o gráficos) con salida en coreano.
-- Evaluación académica y benchmarking en coreano: los resultados en KMMLU-Pro-2026 (62,65 %) y HAE_RAE 1.1 (65,91 %) lo hacen adecuado como modelo de referencia para experimentos de evaluación lingüística en coreano.
-- Despliegue en backend de aplicaciones vía API compatible con OpenAI: con vLLM o SGLang se puede servir como endpoint /v1/chat/completions y consumirlo desde SDK de Python, Node o móvil, facilitando la integración en productos existentes.
-- Investigación en ajuste fino eficiente: la publicación separada de adaptadores LoRA (SFT/DPO) y la receta de model soup permiten reproducir o extender el entrenamiento en entornos con GPUs B200.
+- Atencion al cliente en coreano: el modelo gestiona conversaciones multi-turno con hasta 32.768 tokens de contexto y respuestas sin fugas de chino, adecuado para chatbots de soporte en empresas coreanas.
+- Generacion de correos y documentos comerciales: la model card incluye un ejemplo de redaccion de un correo de disculpa por retraso en una entrega, un caso realista para backends de aplicaciones via API OpenAI-compatible.
+- Razonamiento logico y acertijos en coreano: el ejemplo de la model card (problema de asientos en una mesa redonda) muestra el uso del modo `reasoning_effort="high"` para tareas de deduccion con respuesta razonada.
+- Evaluacion academica y profesional en coreano: los benchmarks KMMLU-Pro-2026 (68 asignaturas) y HAE_RAE 1.1 indican utilidad para preguntas tipo examen y tareas de conocimiento especializado.
+- Asistente multimodal con imagenes: al conservar la torre de vision, puede responder preguntas sobre imagenes con texto en coreano o ingles en aplicaciones moviles o web.
+- Backend de aplicaciones via API OpenAI-compatible: el despliegue con vLLM o SGLang permite integrar el modelo en stacks existentes (Python, Node, movil) sin cambiar el SDK del cliente.
+- Generacion de codigo asistida en entornos coreanos: el modelo base Qwen4 aporta capacidad de codigo, y el ajuste mantiene el soporte de ingles tecnico para documentacion y comentarios.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor comparan el modelo base con el ajuste coreano bajo las mismas condiciones (semilla 42, mismos prompts, 7.911 elementos hash, 0 % de contaminación de datos).
-
-| Métrica | Baseline Qwen4-35B-A3B | Qwen4-35B-A3B-Korean | Cambio |
+| Metrica | Baseline Qwen4-35B-A3B | Qwen4-35B-A3B-Korean | Delta |
 |---|---:|---:|---:|
-| KMMLU-Pro-2026 (340 preguntas, 68 materias) | 58,24 % (198) | 62,65 % (213) | +4,41 pp |
-| HAE_RAE_BENCH 1.1 (220 preguntas) | 63,64 % (140) | 65,91 % (145) | +2,27 pp |
-| Fluency Suite: pureza de etiquetas think en coreano | 0,00 % | 100,00 % | +100,00 pp |
-| Fluency Suite: tasa de mezcla de chino simplificado en respuestas | 25,00 % | 0,00 % | -25,00 pp |
-| Media de proporción de hangul en 4 diagnósticos clave | 73,70 % | 97,8 % | +24,1 pp |
+| KMMLU-Pro-2026 (340 items, 68 asignaturas) | 58,24% (198) | 62,65% (213) | +4,41 pts |
+| HAE_RAE_BENCH 1.1 | 63,64% (segun delta +2,27) | 65,91% | +2,27 pts |
+| Pureza de razonamiento en coreano (etiquetas think) | 0% | 100% | +100 pts |
+| Tasa de fuga de chino en respuestas | 25% | 0% | -25 pts |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K para este modelo.
+Los datos de HAE_RAE 1.1 se derivan del delta indicado en la model card; el valor absoluto del baseline no aparece explicito en la informacion disponible. La evaluacion se realizo con seed=42, prompts y plantillas identicas y 0% de contaminacion por hash sobre 7.911 items.
 
 ## Requisitos de hardware
 
-- Inferencia en BF16 completa: aproximadamente 103,4 GiB para el módulo de texto (Qwen4MoeForCausalLM), lo que requiere GPU de 120 GB o más (B200, H200) o tensor parallelism con TP=2.
-- Ejecución en una única GPU de 80 GB (H100/A100): es posible manteniendo la tabla PLE N-gram de 38,15 GiB en RAM de host y cargando solo 65,26 GiB en GPU, sin pérdida por cuantización. Se recomienda al menos 128 GiB de RAM de host.
-- Cabe en GPU de consumo: no disponible; el tamaño en BF16 (más de 100 GiB) impide su uso en GPUs consumer convencionales (RTX 4090 de 24 GB, etc.) sin cuantización, y no se documentan cuantizaciones oficiales.
-- Opciones de despliegue: transformers (>=5.27.0), vLLM (dtype bfloat16, trust-remote-code, TP=2 o GPU de 120 GB+), SGLang y llama.cpp según el autor.
-- Dependencias recomendadas: accelerate>=1.16.0, safetensors>=0.8.0, tiktoken>=0.14.0, xgrammar>=0.2.9, flash-linear-attention>=0.6.1.
-- Configuración de generación sugerida: max_new_tokens >= 1.536 para razonamiento en coreano, temperatura 0,8, top_p 0,95, top_k 20.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor reporta tiempos de entrenamiento (147,3 min para SFT y 53,7 min para DPO) pero no métricas de inferencia.
+- Inferencia en BF16 completa: aproximadamente 103,4 GiB para la torre de texto (Qwen4MoeForCausalLM); el checkpoint completo con vision ocupa mas.
+- GPU de 120 GB o superior para BF16 sin offload (por ejemplo, H100 141 GB o A100 80 GB en configuracion TP=2).
+- En una GPU de 80 GB: es posible ejecutar BF16 completo dejando la tabla PLE de 38,15 GiB en RAM de host y moviendo los 65,26 GiB restantes a GPU; se recomienda al menos 128 GiB de RAM de host.
+- No se documenta despliegue en GPUs de consumo (RTX 4090 de 24 GB) en BF16; no hay cuantizaciones oficiales publicadas que lo permitan.
+- Opciones de despliegue: transformers (>=5.27.0), vLLM, SGLang y llama.cpp; aceleracion con flash-linear-attention >=0.6.1 y xgrammar >=0.2.9.
+- vLLM con `--max-model-len 32768` en una GPU de 120 GB+ o TP=2 en BF16; se puede exponer un endpoint OpenAI-compatible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| ZETIC-ai/Qwen4-35B-A3B-Korean | 56,8B totales (3B activos) | no disponible | ko, en | no disponible | Ajuste coreano con DPO/RPO y model soup; multimodal |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE + 20B PLE (3B activos) | no disponible | no disponible en la información | no disponible | Base sin ajuste coreano; 58,24 % en KMMLU-Pro-2026 y 0 % de pureza think en coreano |
-| ZETIC-ai/Qwen4-35B-A3B-Korean-LoRA | no disponible | no disponible | ko, en | no disponible | Adaptadores SFT/DPO separados, misma receta; requiere PEFT |
+| ZETIC-ai/Qwen4-35B-A3B-Korean | ~56,8B (35B MoE + 20B PLE) | 3B | 32.768 | no disponible | Ajuste coreano, vision, MTP |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE | 3B | no disponible | no disponible | Modelo upstream sin ajuste coreano; 58,24% en KMMLU-Pro-2026 |
+| ZETIC-ai/Qwen4-35B-A3B-Korean-LoRA | 35B MoE | 3B | no disponible | no disponible | Adaptadores LoRA con variantes dpo-best y sft-best para elegir |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE multimodal con especialización en coreano) en los datos proporcionados.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen4-35B-A3B, hereda los sesgos del modelo base, no evaluados aquí.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasa de alucinación para este ajuste.
-- Limitaciones de idioma: solo se declaran coreano e inglés; el rendimiento en otros idiomas no está evaluado y podría degradarse respecto al base.
-- Restricciones de licencia: la licencia no está indicada, por lo que no se puede confirmar el uso comercial; es imprescindible verificar la licencia del modelo base Qwen/Qwen4-35B-A3B y del repositorio antes de producción.
-- Requisitos de hardware elevados: más de 100 GiB en BF16 y dependencia de GPUs de 80-120 GB o configuraciones con offload de la tabla PLE a CPU; no hay cuantizaciones oficiales publicadas.
-- Dependencia de versiones concretas: el autor exige transformers>=5.27.0 y otras dependencias específicas; versiones anteriores pueden fallar al cargar el modelo.
-- Configuración delicada: el modo de razonamiento requiere max_new_tokens >= 1.536 y parámetros de muestreo concretos; valores distintos pueden degradar la calidad o truncar las etiquetas think.
-- Evaluación limitada: los benchmarks publicados son propios (KMMLU-Pro-2026, HAE_RAE 1.1, Fluency Suite) y no incluyen métricas estándar ampliamente comparables; la reproducibilidad externa no está verificada.
-- Datos de entrenamiento parcialmente truncados en la model card (etapa DPO), lo que impide auditar completamente la receta.
+- El ajuste esta orientado a coreano e ingles; el rendimiento en otros idiomas, incluido el espanol, no esta documentado y probablemente sea deficiente tras eliminar la salida en chino.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks academicos no garantizan fiabilidad factual en produccion.
+- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial; es imprescindible verificar los terminos antes de desplegar.
+- El checkpoint requiere code personalizado (`trust_remote_code=True`) y versiones especificas de transformers, accelerate, safetensors, tiktoken, xgrammar y flash-linear-attention; la model card advierte de posibles incompatibilidades de ABI entre PyTorch local y las librerias mamba-ssm del Hub.
+- El modo de razonamiento con etiquetas think requiere al menos 1.536 tokens nuevos; con limites menores se pueden truncar las respuestas.
+- El despliegue en BF16 exige hardware de gama alta (120 GB+ de VRAM o estrategias de offload de la tabla PLE), lo que limita su uso a infraestructura especializada.
+- No se publican cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que restringe las opciones de despliegue en hardware modesto.
+- El modelo conserva la torre de vision del base, pero no se detallan limitaciones especificas de rendimiento multimodal en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZETIC-ai/Qwen4-35B-A3B-Korean
-- Adaptadores LoRA (SFT/DPO): https://huggingface.co/ZETIC-ai/Qwen4-35B-A3B-Korean-LoRA
+- Adaptadores LoRA (dpo-best / sft-best): https://huggingface.co/ZETIC-ai/Qwen4-35B-A3B-Korean-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

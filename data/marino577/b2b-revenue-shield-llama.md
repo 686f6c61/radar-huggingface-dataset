@@ -2,89 +2,95 @@
 
 ## Resumen
 
-El modelo `Marino577/b2b-revenue-shield-llama` es un repositorio publicado en Hugging Face por el usuario Marino577 bajo la librería `transformers`. El identificador sugiere una adaptación o ajuste fino orientado a ingresos en entornos B2B, pero esta interpretación procede únicamente del nombre del repositorio y no está confirmada por ninguna documentación técnica del autor.
+Marino577/b2b-revenue-shield-llama es un modelo publicado en Hugging Face por el usuario Marino577 bajo la librería transformers. El nombre sugiere un ajuste fino orientado a un dominio de negocio B2B (protección de ingresos o "revenue shield"), y el sufijo "llama" apunta a una base de la familia Llama, aunque ninguna de estas inferencias está confirmada por la documentación disponible. El repositorio tiene un tamaño de 0,3 GB, lo que es coherente con un modelo pequeño o con pesos cuantizados, pero no permite determinar con precisión el número de parámetros.
 
-La model card publicada es la plantilla automática de Hugging Face sin rellenar: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, procedimiento de ajuste, evaluaciones) aparecen como `[More Information Needed]`. No se dispone, por tanto, de información verificable sobre arquitectura, número de parámetros, longitud de contexto ni proceso de entrenamiento.
+La model card es la plantilla automática de Hugging Face y no ha sido completada por el autor: todos los campos de descripción, entrenamiento, evaluación y uso previsto aparecen como "[More Information Needed]". No se declara licencia, idiomas, pipeline ni procedencia del ajuste fino. El modelo registra 0 descargas y 0 likes en el momento de la consulta.
 
-Se trata de un repositorio sin tracción comunitaria: cero descargas, cero "likes" y un tamaño de aproximadamente 0,1 GB. La fecha de creación registrada es el 11 de septiembre de 2026, posterior a la fecha de redacción habitual de estas fichas, lo que apunta a un artefacto de metadatos o a una subida con marca temporal errónea. En su estado actual no es un modelo evaluable ni recomendable para uso en producción.
+Por tanto, esta ficha documenta lo que puede verificarse a partir de los metadatos del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Se recomienda tratarlo como un artefacto experimental sin garantías de calidad, licencia ni reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere una base Llama, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no hay indicios de que sea MoE) |
+| Arquitectura | no disponible (el nombre sugiere base Llama; no confirmado) |
+| Parametros totales | no disponible (repo de 0,3 GB, compatible con un modelo pequeño o cuantizado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se listan pesos safetensors en el repo) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria declarada | transformers |
-| Tamano del repositorio | 0,1 GB (aproximado) |
-| Pipeline declarado | no disponible |
+| Libreria | transformers |
+| Tags del repositorio | transformers, safetensors, arxiv:1910.09700, endpoints_compatible, region:us |
+| Tamano del repositorio | 0,3 GB |
 | Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-09-11 |
+| Ultima actualizacion | 2026-09-25 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El repositorio declara la librería `transformers` y pesos en formato `safetensors`, lo que indica compatibilidad esperada con el ecosistema Hugging Face Transformers, pero no permite inferir si se trata de un transformer denso, un MoE, un modelo híbrido o una arquitectura basada en espacio de estados. El tamaño del repositorio (aproximadamente 0,1 GB) es compatible con pesos de un modelo pequeño o con un conjunto parcial de tensores, aunque no hay confirmación al respecto.
+No hay información publicada sobre la arquitectura interna, el número de capas, la dimensión de los embeddings ni el mecanismo de atención. El tag "transformers" y la presencia de pesos en safetensors confirman únicamente que el artefacto es cargable con la librería transformers de Hugging Face. El sufijo "llama" del identificador sugiere una base de la familia Llama, pero el autor no lo declara y no puede confirmarse.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni la existencia de fases de ajuste alineadas (RLHF, DPO, SFT). El único tag relacionado con investigación presente en el repositorio es `arxiv:1910.09700`, que corresponde al artículo de Lacoste et al. (2019) sobre estimación de impacto ambiental en aprendizaje automático, citado en la plantilla estándar de model cards. No es el paper del modelo ni aporta información sobre su construcción.
+Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset, la existencia de RLHF, DPO o SFT, ni los hiperparámetros utilizados. La model card incluye la plantilla estándar con secciones de datos, procedimiento e hiperparámetros, pero todas ellas están sin rellenar. El tag "arxiv:1910.09700" corresponde a la referencia del calculador de impacto de Machine Learning (Lacoste et al., 2019) que aparece en la plantilla por defecto, no a un paper del modelo.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica del modelo.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de soporte para agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües ni sobre los idiomas cubiertos.
-- No hay información sobre modos especiales (modo de razonamiento, visión, audio, decodificación especulativa).
-- No hay información sobre longitud de contexto soportada, lo que impide valorar tareas de contexto largo.
-- El nombre del repositorio sugiere un enfoque hacia ingresos en B2B, pero se trata de una inferencia no verificada.
+- No se declara ninguna capacidad específica en la model card.
+- Al ser un modelo de la librería transformers, se espera generación de texto autoregresiva, pero no está verificado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- El tag "endpoints_compatible" indica que el repositorio podría desplegarse mediante Hugging Face Inference Endpoints, pero no aporta información sobre las capacidades del modelo.
 
 ## Casos de uso
 
-Dado que no existe documentación técnica ni métricas publicadas, los siguientes escenarios son hipotéticos y deben validarse empíricamente antes de cualquier despliegue:
+Dado que el autor no documenta el propósito, el dominio ni las capacidades del modelo, no es posible recomendar casos de uso concretos con garantías. Los siguientes escenarios son hipótesis derivadas del nombre del repositorio y deben validarse empíricamente antes de cualquier uso:
 
-- Clasificación y enrutado de leads B2B: si el ajuste fino estuviera orientado a dominio comercial, podría emplearse para puntuar oportunidades entrantes y derivarlas al equipo adecuado. Requiere validación previa de calidad de salida.
-- Análisis de transcripciones de llamadas de venta: extracción de objeciones, señales de compra y siguientes pasos. La viabilidad depende de una ventana de contexto suficiente, actualmente no documentada.
-- Generación de respuestas a licitaciones y propuestas: borradores asistidos sobre plantillas corporativas. Sin licencia declarada, no puede determinarse si el uso comercial está permitido.
-- Detección de riesgo de churn en cuentas estratégicas: resumen de interacciones y generación de alertas a partir de notas de CRM. Exigiría integración con herramientas externas, capacidad no confirmada.
-- Asistencia a equipos de customer success en conversaciones multi-turno: si el modelo conserva contexto largo, podría mantener hilos extensos con historial de cuenta. No hay datos de contexto máximo.
-- Generación de contenido comercial multilingüe: solo sería aplicable si se confirmase cobertura de idiomas, dato que no está disponible.
-- Extracción estructurada de datos de contratos y facturas: requiere salida en formato fiable y validación, sin garantías documentadas.
-- Prototipado e investigación interna: el repositorio puede servir como artefacto de prueba para reproducir un pipeline de publicación en Hugging Face, no como modelo de producción.
+- Clasificación o priorización de cuentas B2B: si el ajuste fino se orientó a datos de ventas empresariales, podría emplearse para etiquetar riesgo de churn o salud de la cuenta, pero no hay evidencia de ello.
+- Asistencia en redacción comercial: generación de correos o resúmenes de reuniones con clientes, condicionada a una evaluación previa de calidad y sesgos.
+- Extracción de entidades en contratos o propuestas: solo si el modelo demuestra competencia en tareas de extracción, algo no documentado.
+- Prototipado interno: serviría como banco de pruebas en un entorno controlado para comparar con modelos base conocidos.
+- Investigación sobre ajuste fino de dominio: útil como ejemplo de artefacto publicado sin documentación para estudiar prácticas de publicación en el Hub.
+- Evaluación de riesgos de cadena de suministro de modelos: caso de estudio sobre modelos sin licencia declarada ni procedencia verificable.
+
+En ningún caso se recomienda su uso en producción sin una auditoría previa de licencia, calidad y seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye sección de evaluación con datos, y no se ha localizado ningún informe externo, paper o entrada de blog con métricas de MMLU, HumanEval, GSM8K u otras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el número de parámetros ni la arquitectura, no es posible calcular requisitos de memoria.
-- GPU recomendadas: no disponible. La elección depende enteramente del tamaño real del modelo, que no está documentado.
-- Compatibilidad con GPU de consumo: indeterminada. El tamaño del repositorio (0,1 GB) es reducido y, en principio, podría alojarse en GPU de gama consumer con 8-24 GB de VRAM si los pesos fuesen completos, pero esta afirmación es una inferencia no confirmada y podría corresponder a un checkpoint parcial o cuantizado.
-- Opciones de despliegue: al declarar `transformers` y pesos `safetensors`, el modelo sería técnicamente cargable con la librería Transformers y potencialmente servible con vLLM o TGI. No hay confirmación de compatibilidad con llama.cpp, GGUF u Ollama, ya que no se publican artefactos en ese formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precisión. El repositorio ocupa 0,3 GB, lo que sugiere que los pesos caben en GPUs de consumo, pero se desconoce el número de parámetros y si los pesos están cuantizados.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probable por el tamaño del repo, pero no confirmada.
+- Opciones de despliegue: transformers (confirmado por la librería declarada); vLLM, llama.cpp, Ollama o TGI no están verificados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer comparativas fiables porque se desconocen el número de parámetros, la arquitectura, el contexto, el dominio de ajuste y la licencia. Cualquier comparación con modelos de la familia Llama, Mistral, Qwen u otros sería especulativa. Como referencia de contexto, el identificador del repositorio apunta a la familia Llama, pero no se ha confirmado la versión base ni el tamaño.
+No es posible establecer una comparativa fiable porque se desconocen los parámetros, el contexto, la licencia y el rendimiento del modelo. Como referencia de la categoría "ajuste fino de dominio sobre base Llama", podrían considerarse modelos como Llama 3.2 o Mistral fine-tunes publicados con documentación completa, pero la comparación sería especulativa.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|
+| Marino577/b2b-revenue-shield-llama | no disponible | no disponible | no disponible | plantilla vacia |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla automática sin contenido sustantivo, lo que impide evaluar el modelo con criterios técnicos.
-- Licencia no declarada: sin licencia explícita, el uso comercial es jurídicamente indeterminado y potencialmente restringido. No debe desplegarse en entornos productivos sin aclarar este punto con el autor.
-- Sesgos desconocidos: no se ha publicado información sobre datos de entrenamiento, filtrado, composición demográfica ni evaluaciones de sesgo.
-- Riesgo de alucinación: no evaluado. Al no existir benchmarks ni pruebas de robustez, la tasa de fabricación de información es desconocida.
-- Cobertura de idiomas y contexto indeterminada: no se puede garantizar funcionamiento correcto en castellano ni en ningún otro idioma.
-- Trazabilidad limitada: el único tag de investigación apunta al artículo de impacto ambiental de Lacoste et al. (2019), citado por la plantilla, y no a un paper del modelo.
-- Fecha de creación anómala (11 de septiembre de 2026): sugiere metadatos inconsistentes o generados automáticamente, lo que refuerza la cautela sobre la fiabilidad del repositorio.
-- Cero descargas y cero interacciones: no existe validación por parte de la comunidad ni reportes de uso independientes.
-- Recomendación: tratar este repositorio como un artefacto no verificado. Antes de cualquier uso, contactar con el autor para obtener licencia, especificaciones, datos de entrenamiento y evaluaciones.
+- La model card está sin completar: no hay información sobre entrenamiento, datos, evaluación ni uso previsto.
+- Licencia no declarada: no puede asumirse permiso para uso comercial, modificación o redistribución. El uso en producción conlleva riesgo legal.
+- Procedencia desconocida: no se confirma la base sobre la que se hizo el ajuste fino ni si se respetan las licencias de modelos previos.
+- Riesgo de alucinación y sesgos: no evaluado por el autor; cualquier despliegue requiere pruebas propias.
+- Idiomas y contexto: no documentados; no debe asumirse soporte multilingüe ni ventanas largas.
+- Reputación del repositorio: 0 descargas y 0 likes, sin historial de validación por la comunidad.
+- El tag "arxiv:1910.09700" no implica respaldo científico del modelo; es parte de la plantilla automática.
+- No apto para decisiones automatizadas de negocio sin supervisión humana y auditoría previa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Marino577/b2b-revenue-shield-llama
-- Paper citado en la plantilla de la model card (impacto ambiental, no del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de aprendizaje automático referenciada en la plantilla: https://mlco2.github.io/impact#compute
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales asociados a este modelo en la busqueda web realizada.
+- Modelo en Hugging Face: https://huggingface.co/Marino577/b2b-revenue-shield-llama
+- Referencia de la plantilla (calculador de impacto, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculador de impacto de ML: https://mlco2.github.io/impact
+- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados al modelo en la información disponible.

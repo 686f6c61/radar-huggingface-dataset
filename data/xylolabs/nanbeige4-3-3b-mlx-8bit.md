@@ -2,107 +2,109 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-MLX-8bit es una compilación cuantizada a 8 bits para MLX (el framework de Apple para silicio propio) del modelo Nanbeige4.3-3B, desarrollado por Nanbeige y empaquetado por Xylolabs. El modelo base es un transformer compacto de tipo "Looped Transformer" con 3B de parámetros no-embedding (4.169.800.704 parámetros totales según safetensors) orientado a tareas agénticas: uso de herramientas, coding, trabajo de oficina profesional, investigación profunda y razonamiento. Su relevancia radica en que, según el autor, supera a todas las baselines de ≤4B y lidera modelos de 9B–15B en tareas agénticas, manteniendo un modo "Non-Thinking" rápido para flujos locales.
+Nanbeige4.3-3B-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo Nanbeige4.3-3B, publicada por Xylolabs. El modelo original, desarrollado por Nanbeige, es un modelo compacto orientado a tareas agenticas construido sobre Nanbeige4.2-3B mediante una arquitectura Looped Transformer con 3B parametros no de embedding. Cubre codigo, uso de herramientas, trabajo de oficina profesional, investigacion profunda y razonamiento, y segun su model card supera a todas las baselines de hasta 4B parametros y lidera el conjunto frente a modelos de 9B y 15B.
 
-Esta versión concreta es una cuantización afín MLX de 8 bits (8.441 bits por peso de media) construida a partir de un inicializador de 8 bits y refinada con Full-Hessian block OBS y reconstrucción por bloques. El autor reporta una KL media de 0.005864 en tres textos y una pérdida de 0 de las 30 respuestas que el modelo en BF16 acierta, lo que la convierte en una opción de alta fidelidad para ejecución local en Mac con Apple Silicon.
+Esta version concreta es una conversion a formato MLX cuantizada con OBS (segun la model card), pensada para ejecutarse con `mlx-lm` en hardware Apple Silicon y, segun las pruebas del autor, tambien con MLX CUDA. El repositorio ocupa 4,4 GB y contiene un unico `model.safetensors` de 4.399.463.360 bytes con 8,441 bits por peso, lo que ofrece una fidelidad muy alta respecto a BF16 (KL media de 0,005864 y top-1 del 97,12% en held-out).
 
-La ficha se centra en esta build MLX 8-bit, pero incluye datos del modelo base cuando resultan relevantes para evaluar su idoneidad en producción. El repo ocupa 4.4 GB y se distribuye bajo licencia Apache 2.0.
+La relevancia de esta ficha radica en que combina un modelo base pequeno pero con capacidades agenticas declaradas, una licencia permisiva Apache 2.0 y una cuantizacion de 8 bits que preserva casi intacta la distribucion del modelo original, lo que la hace atractiva para despliegues locales en Mac con requisitos de calidad altos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Looped Transformer (transformer con capas recorridas dos veces por token) |
-| Parámetros totales | 4.169.800.704 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Looped Transformer (segun model card del modelo base) |
+| Parametros totales | 3B no de embedding (dato del modelo base; el recuento del repo no esta verificado) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8-bit afín MLX (8.441 bits/peso); existen builds 6-bit y 4-bit del mismo autor |
+| Tipos de cuantizacion | 8 bits (MLX); el autor ofrece tambien 6 bits, 4 bits, GGUF y NVFP4 en repos separados |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), un único `model.safetensors` de 4.399.463.360 bytes; también hay GGUF |
-| Modelo base | Nanbeige/Nanbeige4.3-3B (revisión 3c941ac5) |
-| Librería | mlx-lm |
-| Tamaño del repo | 4.4 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), un unico archivo de 4,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Looped Transformer: las 22 capas se ejecutan dos veces por token, de modo que la profundidad efectiva de cómputo es mayor que la de un transformer de 3B convencional. Esta particularidad condiciona la cuantización: el autor de la build MLX indica que las Hessianas cubren ambas pasadas por las 22 capas. El modelo se entrenó con On-Policy Distillation (OPD) desde Nanbeige4.3-33B, situada entre las fases de SFT y RL, combinando alineamiento denso a nivel de token con ponderación de recompensa a nivel de respuesta y centrando la curación de datos en turnos críticos y propensos a error donde el profesor destaca y el alumno aún falla.
+El modelo base Nanbeige4.3-3B emplea una arquitectura Looped Transformer con 3B parametros no de embedding, construida sobre Nanbeige4.2-3B. Segun la model card, el entrenamiento introduce On-Policy Distillation (OPD) desde el modelo mayor Nanbeige4.3-33B, aplicada entre la fase de SFT y la de RL. Esta destilacion combina alineamiento denso a nivel de token con ponderacion de recompensa a nivel de respuesta, y centra la curacion de datos en turnos criticos y propensos a error donde el profesor destaca y el estudiante aun falla, con el objetivo de cerrar la brecha de capacidad entre escalas antes del refinamiento por RL.
 
-La build MLX 8-bit usa cuantización afín con distintos tamaños de grupo según la parte: atención en 8-bit g32 y g64, MLP mayoritariamente en 8-bit g128 (con 4 tensores en g32), embedding en 8-bit g128 y LM head en 8-bit g32. El refinamiento se hizo con Full-Hessian block OBS y reconstrucción por bloques. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni detalles de RLHF/DPO más allá de la mención a OPD y RL.
+La model card menciona tambien un modo Non-Thinking rapido para flujos de trabajo locales con baja latencia. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del proceso de RLHF/DPO mas alla de la mencion a RL.
+
+En cuanto a esta cuantizacion, Xylolabs convierte los pesos a MLX y los cuantiza con OBS. La model card indica que los pesos, tokenizer y config del modelo upstream (revision 3c941ac5) son identicos byte a byte a la revision e46ac262 usada para la calibracion. El archivo unico almacena 8,441 bits por peso, lo que refleja metadatos y escalas de cuantizacion junto a los pesos de 8 bits.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo "Thinking" (etiquetas think) y modo "Non-Thinking" rápido para flujos locales.
-- Coding: el modelo base está orientado a tareas de programación y se evalúa en ese dominio.
-- Uso de herramientas (tool use / function calling) como capacidad central del modelo.
-- Trabajo de oficina profesional (documentos, hojas de cálculo, tareas administrativas).
-- Investigación profunda (deep research) y razonamiento multi-paso.
-- Comportamiento agéntico generalizable a distintos "agent harnesses" según el autor.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento general, incluyendo un modo Non-Thinking rapido y, presumiblemente, un modo de razonamiento extendido (la model card menciona etiquetas think en el contexto del modelo base).
+- Codigo: el modelo base declara cobertura de tareas de programacion y se evalua en benchmarks de coding.
+- Uso de herramientas (tool calling / function calling): capacidad central del modelo, que se presenta como "agentic model".
+- Trabajo de oficina profesional y tareas de productividad.
+- Investigacion profunda (deep research) y razonamiento multi-paso.
+- Generalizacion entre distintos "agent harnesses" (entornos de agente), segun la model card.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistentes de coding en local: el modelo soporta tool use y está orientado a programación, por lo que puede integrarse en editores o CLIs que ejecuten funciones y consulten repositorios en un Mac con Apple Silicon.
-- Automatización de tareas de oficina: generación y edición de documentos, resúmenes de correos y hojas de cálculo, aprovechando el modo Non-Thinking para respuestas rápidas en flujos interactivos.
-- Agentes de investigación profunda: pipelines multi-paso que combinan búsqueda, lectura de fuentes y síntesis, con razonamiento extendido en modo Thinking.
-- Atención al cliente automatizada en local: conversaciones multi-turno con tool calling para consultar pedidos o bases de datos, sin enviar datos a la nube (relevante por privacidad).
-- Prototipado de agentes en estaciones de trabajo Mac: al ser una build MLX 8-bit de 4.4 GB, permite iterar sobre harnesses agénticos sin GPU dedicada.
-- Evaluación de cuantizaciones: útil para comparar fidelidad 8-bit frente a 6-bit y 4-bit del mismo autor en tareas de razonamiento con etiquetas think.
-- Despliegue en entornos con requisitos de licencia permisiva: Apache 2.0 facilita su incorporación en productos comerciales.
+- Agentes de codigo en local: el modelo puede integrarse en un harness de agente que ejecute herramientas (lectura de archivos, ejecucion de tests, parches) gracias a su soporte declarado de tool calling y su entrenamiento agentico, con la ventaja de correr en un Mac con MLX.
+- Asistente de oficina y productividad: redaccion de correos, resumenes de documentos y generacion de informes estructurados, aprovechando el enfasis del modelo base en "professional office work".
+- Automatizacion de flujos de investigacion: busqueda iterativa, sintesis de fuentes y generacion de informes multi-paso en pipelines de deep research, donde el razonamiento multi-turno y el uso de herramientas son necesarios.
+- Prototipado rapido en Apple Silicon: desarrolladores que quieran validar un agente o un chatbot sin GPU dedicada pueden usar `mlx-lm` con este checkpoint de 8 bits, que ocupa 4,4 GB y preserva el 97,12% de top-1 frente a BF16.
+- Evaluacion de calidad de cuantizaciones: equipos que comparan 4, 6 y 8 bits pueden usar los repositorios del autor (con metricas KL y top-1 publicadas) para decidir el equilibrio entre tamano y fidelidad en sus propios pipelines.
+- Despliegue en entornos con MLX CUDA: la model card reporta pruebas en H200 con MLX CUDA, por lo que el checkpoint puede servir para inferencia en servidores NVIDIA mediante esa ruta, aunque con menor madurez que vLLM o TGI.
+- Chat local con baja latencia: el modo Non-Thinking del modelo base lo hace adecuado para asistentes conversacionales que priorizan tiempo de respuesta sobre razonamiento profundo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor de la build MLX sí publica métricas de fidelidad de cuantización frente a BF16:
+La model card de esta cuantizacion publica metricas de fidelidad frente a BF16 medidas en NVIDIA H200 con MLX CUDA (mlx 0.32.5, mlx-lm), no benchmarks de capacidad del modelo. Se reproducen a continuacion:
 
-| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | KL media | Respuestas |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | KL media | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| MLX 8-bit | 4.40 GB | 0.008645 | 97.07% | 0.002017 | 97.74% | 0.006929 | 97.12% | 0.005864 | 25/33 + 6/7 |
-| MLX 6-bit | 3.39 GB | 0.027166 | 94.32% | 0.012319 | 96.18% | 0.030699 | 93.68% | 0.023394 | 24/33 + 5/7 |
-| MLX 4-bit | 2.49 GB | 0.178019 | 84.17% | 0.106447 | 87.32% | 0.204412 | 82.04% | 0.162959 | 26/33 + 6/7 |
+| MLX 8-bit (este repo) | 4,40 GB | 0,008645 | 97,07% | 0,002017 | 97,74% | 0,006929 | 97,12% | 0,005864 | 25/33 + 6/7 |
+| MLX 6-bit | 3,39 GB | 0,027166 | 94,32% | 0,012319 | 96,18% | 0,030699 | 93,68% | 0,023394 | 24/33 + 5/7 |
+| MLX 4-bit | 2,49 GB | 0,178019 | 84,17% | 0,106447 | 87,32% | 0,204412 | 82,04% | 0,162959 | 26/33 + 6/7 |
 
-Medido contra el mismo checkpoint en BF16 bajo CUDA MLX (mlx 0.32.5, mlx-lm 0.32.2), con 33 prompts normales y 7 de razonamiento con thinking activado, decodificación greedy.
+La model card del modelo base menciona que supera a todas las baselines de hasta 4B en 41 benchmarks y lidera frente a modelos de 9B y 15B, pero no se incluyen en la informacion proporcionada los resultados numericos por benchmark (MMLU, HumanEval, GSM8K, etc.). Por tanto, no se presentan cifras de capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: ~4.4 GB de pesos en 8-bit; con overhead de MLX y caché KV, prever al menos 6–8 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) por ser build MLX; no está pensada para CUDA ni ROCm.
-- Cabe en consumer GPU: sí en Mac con 8 GB o más de memoria unificada; en GPUs NVIDIA habría que usar la build GGUF o los pesos originales.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), con builds alternativas GGUF para llama.cpp/Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint de 8 bits ocupa 4,4 GB en disco; en memoria se necesita espacio para pesos, KV cache y overhead de MLX. Como referencia practica, un equipo con 8-16 GB de memoria unificada deberia poder cargarlo, aunque la cifra exacta no esta publicada.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 en sus variantes con suficiente memoria unificada) para la ruta MLX nativa; la model card reporta pruebas en NVIDIA H200 mediante MLX CUDA.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente; en GPUs NVIDIA consumer la ruta MLX CUDA es menos habitual y no hay datos publicados de compatibilidad.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`), y los formatos alternativos del autor (GGUF para llama.cpp/Ollama, NVFP4 para NVIDIA) en repos separados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-MLX-8bit | 4.17B totales (3B no-embedding) | no disponible | Apache 2.0 | MLX, GGUF | Build cuantizada; foco agéntico |
-| Nanbeige4.3-3B (base) | 4.17B totales | no disponible | Apache 2.0 | safetensors BF16 | Referencia de fidelidad |
-| Nanbeige4.3-33B | 33B (aprox.) | no disponible | no disponible | safetensors | Modelo profesor de la destilación |
-| Nanbeige4.2-3B | 3B (aprox.) | no disponible | no disponible | safetensors | Generación anterior del base |
+| Nanbeige4.3-3B-MLX-8bit (este) | 3B no de embedding | no disponible | apache-2.0 | MLX safetensors, 4,4 GB | Cuantizacion 8-bit con KL media 0,005864 frente a BF16 |
+| Nanbeige4.3-3B-MLX-6bit | 3B no de embedding | no disponible | apache-2.0 | MLX safetensors, 3,39 GB | Menor tamano, top-1 en held-out 93,68% |
+| Nanbeige4.3-3B-MLX-4bit | 3B no de embedding | no disponible | apache-2.0 | MLX safetensors, 2,49 GB | Mayor compresion, top-1 en held-out 82,04% |
+| Nanbeige4.3-33B (profesor) | 33B | no disponible | no disponible en la informacion | no disponible | Modelo mayor usado para On-Policy Distillation |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias (p. ej. Qwen o Llama de tamaño similar) en la información proporcionada.
+No se dispone de datos de benchmarks de capacidad que permitan comparar de forma cuantitativa con modelos de otras familias (por ejemplo, Qwen o Llama de tamano similar); la informacion proporcionada solo permite comparar entre las distintas cuantizaciones del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Solo ejecutable en Apple Silicon vía MLX; no es portable a CUDA sin reconvertir o usar la build GGUF.
-- La cuantización 8-bit introduce una KL media de 0.005864 frente a BF16; aunque el autor reporta 0 respuestas perdidas en su set, no es matemáticamente idéntica al modelo original.
-- Riesgo de alucinación inherente a modelos de 3B, especialmente en tareas de investigación profunda o datos factuales.
-- Idiomas soportados no documentados; el rendimiento en castellano no está verificado.
-- Longitud de contexto no disponible; conviene validarla empíricamente antes de usarla en conversaciones largas.
-- El modelo base se entrenó con OPD desde un profesor de 33B; puede heredar sesgos y errores del profesor.
-- Aunque la licencia es Apache 2.0, conviene revisar `LICENSE` y `NOTICE` del repo por las modificaciones de Xylolabs.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: poca validación comunitaria.
+- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano del modelo ni la VRAM a partir de el.
+- No se han publicado datos de sesgos, toxicidad ni evaluaciones de seguridad en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones especificas publicadas para este checkpoint.
+- La longitud de contexto e idiomas soportados no estan documentados en la informacion proporcionada, lo que limita la planificacion de despliegues con ventanas largas o requisitos multilingues.
+- La licencia Apache 2.0 permite uso comercial, pero debe revisarse el archivo LICENSE y NOTICE del repositorio, ya que la cuantizacion es un trabajo derivado de Xylolabs.
+- La ruta MLX CUDA esta menos madura que otros runtimes (vLLM, TGI, llama.cpp); para produccion en NVIDIA conviene valorar el formato NVFP4 o GGUF del mismo autor.
+- Las metricas de fidelidad publicadas se midieron en H200 con una version concreta de MLX; el comportamiento en Apple Silicon puede diferir.
+- El modelo base se presenta como agentico y su rendimiento depende en gran medida del harness de agente utilizado; no hay garantias de generalizacion a todos los entornos.
 
 ## Enlaces
 
-- Hugging Face (build MLX 8-bit): https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
-- Build MLX 6-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
-- Build MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
-- Build GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
+- Repositorio de esta cuantizacion: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Revision upstream usada: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/3c941ac514081ebd081626c3cdb8b5c8b89eb6ac
+- Modelo predecesor: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
 - Modelo profesor: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Generación anterior: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Organización Nanbeige en Hugging Face: https://huggingface.co/Nanbeige
-- Organización Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige
+- Cuantizacion MLX 6-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
+- Cuantizacion MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
+- Cuantizacion GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
+- Cuantizacion NVFP4: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-NVFP4
+- Organizacion Nanbeige en Hugging Face: https://huggingface.co/Nanbeige
+- Organizacion Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige
 - GitHub de Nanbeige: https://github.com/Nanbeige/
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Discord de Nanbeige: https://discord.gg/H6pNjbt8Ad
+- Twitter/X de Nanbeige: https://x.com/nanbeige

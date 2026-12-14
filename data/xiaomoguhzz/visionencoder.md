@@ -2,72 +2,89 @@
 
 ## Resumen
 
-VisionEncoder es un repositorio de Hugging Face que aloja los artefactos derivados y los checkpoints entrenados del proyecto de investigación homónimo, desarrollado por el autor xiaomoguhzz. El proyecto se centra en la construcción de un codificador visual (vision encoder) orientado a tareas de vídeo y lenguaje, con un enfoque explícito en destilación de conocimiento (distillation) y auto-supervisión. El repositorio no contiene un modelo único listo para usar, sino una colección de datos procesados, checkpoints intermedios y pesos finales de un modelo multimodal de lenguaje (MLLM) de 4.000 millones de parámetros, basado en el ViT de Qwen3.5 y en el modelo de vídeo V-JEPA 2.1.
+VisionEncoder es un repositorio de artefactos de investigación publicado por el usuario xiaomoguhzz en Hugging Face. No se trata de un modelo único listo para usar, sino de un contenedor de datos derivados, checkpoints entrenados y activos históricos asociados al proyecto de investigación VisionEncoder, cuyo código y guía de reproducción están en GitHub. El proyecto se centra en la destilación de encoders de visión para modelos de lenguaje y visión (MLLM) y en tareas de video-lenguaje, combinando componentes SigLIP2 y DINOv3.
 
-La relevancia de este proyecto radica en su exploración de técnicas de destilación para codificadores visuales, combinando arquitecturas como SigLIP2 y DINOv3, y en su integración con modelos de lenguaje multimodal para vídeo. Aunque el repositorio está etiquetado como compatible con `transformers` y con licencia Apache 2.0, su naturaleza es principalmente investigadora: no se publican métricas de rendimiento ni documentación de uso final. El tamaño total del repositorio es de 413,9 GB, lo que indica una gran cantidad de datos y pesos almacenados.
+El repositorio incluye dos checkpoints de inferencia MLLM de 4B parámetros listos para evaluación: una línea base con el ViT original de Qwen3.5 y una variante V9.1 con autodestilación de vídeo basada en V-JEPA 2.1. También contiene datos de reproducción de la versión V9.x (en torno a 6,5 GB) y un directorio legacy de aproximadamente 368 GB con activos históricos de líneas anteriores del proyecto.
+
+Es relevante para investigadores que trabajan en eficiencia de encoders visuales, destilación multimodal y reproducción de pipelines de entrenamiento MLLM, no tanto para desarrolladores que buscan un modelo de producción con API estable. La licencia es Apache 2.0 y el tamaño total del repositorio es de 615,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el proyecto usa ViT de Qwen3.5 y V-JEPA 2.1 como base, pero no se especifica la arquitectura final del encoder) |
-| Parametros totales | No disponible (el MLLM asociado tiene 4.000 millones de parámetros, pero el encoder en sí no se cuantifica) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Encoder de visión para MLLM; componentes SigLIP2 y DINOv3; checkpoints MLLM de 4B basados en el ViT de Qwen3.5 con destilación (V-JEPA 2.1 en la variante V9.1) |
+| Parametros totales | 4B en los checkpoints MLLM incluidos (`ckpts/4b_stock` y `ckpts/4b_v9_1`); el resto de artefactos son datos y checkpoints históricos sin especificar |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (según las etiquetas del repositorio) |
+| Formato de pesos | safetensors (según tags del repositorio); datos en formato Arrow (`cached_dataset`) y JSONL (sharegpt) |
 
 ## Arquitectura y entrenamiento
 
-La información pública es limitada. El repositorio indica que el proyecto emplea destilación de conocimiento para entrenar un codificador visual, con referencias explícitas a SigLIP2 y DINOv3 como modelos base o guías. En la versión actual (V9.1), se utiliza V-JEPA 2.1 para una auto-destilación en el dominio de vídeo, lo que sugiere un entrenamiento en dos etapas: una primera etapa de alineación espacial (declip) y una segunda etapa de ajuste fino con datos de imagen y vídeo. Los checkpoints disponibles corresponden a un MLLM de 4B que integra el codificador visual con un modelo de lenguaje, probablemente Qwen3.5. No se proporcionan detalles sobre el volumen de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO.
+El proyecto se estructura en torno a un pipeline de destilación para encoders de visión dentro de modelos multimodales. La línea actual (V9.x) parte del ViT original de Qwen3.5 como línea base (`4b_stock`, checkpoint-505) y aplica una etapa de autodestilación de vídeo basada en V-JEPA 2.1 para producir la variante `4b_v9_1`, también en checkpoint-505. Los tags del repositorio mencionan SigLIP2 y DINOv3, que corresponden a componentes de las líneas de trabajo del proyecto, incluyendo el módulo `declip_siglip2/spatial_align` en el directorio legacy.
+
+El repositorio organiza los datos de reproducción en `data/vmllm_cached/qwen3vit/` (dataset Arrow cacheado con imágenes y vídeo, en versiones al 10 % y completa), `data/ms-swift-data/` (JSONL en formato sharegpt muestreado) y `data/llava_video/` (manifiesto de vídeo validado para la ruta de vídeo de V9). No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Codificación visual para imágenes y vídeo, orientada a tareas de video-language.
-- Destilación de conocimiento desde modelos como SigLIP2 y DINOv3.
-- Auto-destilación en vídeo mediante V-JEPA 2.1 (versión V9.1).
-- Integración con un modelo de lenguaje multimodal (MLLM) de 4B para inferencia directa.
-- Compatibilidad con la librería `transformers` de Hugging Face.
-- No se documentan capacidades específicas como tool calling, razonamiento multi-paso o soporte de agentes.
+- Generación multimodal de imagen y vídeo a texto a través de los checkpoints MLLM de 4B incluidos, orientados a evaluación.
+- Procesamiento de entrada de vídeo, con una ruta específica validada mediante manifiesto (`llava_video/good_manifest`).
+- Destilación de conocimiento desde un encoder de referencia hacia un encoder visual objetivo (el proyecto se centra en esta técnica).
+- Autodestilación de vídeo mediante V-JEPA 2.1 en la variante V9.1.
+- Alineamiento espacial con SigLIP2 en las líneas históricas del proyecto.
+- Reproducción completa del pipeline de entrenamiento en dos etapas (S1 y S2) documentada en el repositorio de GitHub.
+- No se documentan en la información disponible capacidades de tool calling, agentes, modo de razonamiento explícito ni soporte multilingüe declarado.
 
 ## Casos de uso
 
-- Investigación en codificadores visuales: el repositorio sirve como base para estudiar técnicas de destilación y auto-supervisión en el dominio visual, especialmente para vídeo. Un investigador puede descargar los checkpoints y compararlos con otros encoders como SigLIP2 o DINOv3 en tareas de retrieval o clasificación de vídeo.
-- Desarrollo de modelos multimodales de lenguaje (MLLM): los checkpoints de 4B permiten integrar un codificador visual entrenado con un LLM para construir prototipos de asistentes de vídeo, por ejemplo, para responder preguntas sobre contenido de vídeo.
-- Evaluación de la transferencia de conocimiento: al disponer de una línea base (ckpt 4b_stock) y una versión con auto-destilación (4b_v9_1), se puede medir el impacto de la técnica V-JEPA 2.1 en tareas downstream.
-- Reproducción de experimentos: el repositorio incluye datos cacheados y manifiestos de decodificación, lo que facilita reproducir el pipeline de entrenamiento y evaluación descrito en el GitHub del proyecto.
-- Exploración de arquitecturas híbridas: el uso de Qwen3.5 ViT y V-JEPA 2.1 sugiere una combinación de arquitecturas que puede servir como referencia para diseños futuros de encoders de vídeo.
-- Docencia y formación: como material de ejemplo para cursos de aprendizaje profundo sobre destilación, modelos multimodales y gestión de grandes repositorios de artefactos.
+- Investigación en destilación de encoders visuales: el repositorio proporciona checkpoints de línea base y destilados junto con los datos cacheados, lo que permite comparar el efecto de la destilación sobre el rendimiento del MLLM sin reentrenar desde cero.
+- Evaluación de MLLM de 4B en tareas de imagen: descargando `ckpts/4b_stock` o `ckpts/4b_v9_1` se puede alimentar directamente la sección de evaluación del README de GitHub y obtener métricas comparables entre ambas variantes.
+- Reproducción de experimentos de video-lenguaje: el manifiesto `llava_video/good_manifest` y los datos cacheados de vídeo permiten reconstruir la ruta de vídeo de la versión V9 con las mismas muestras.
+- Estudio de alineamiento espacial SigLIP2: el módulo legacy `declip_siglip2/spatial_align` sirve como referencia para investigar técnicas de alineamiento entre encoders visuales.
+- Formación y docencia: el repositorio, junto con la guía de reproducción, constituye un material didáctico para entender un pipeline completo de destilación multimodal en dos etapas.
+- Reutilización de datasets procesados: los datos en formato Arrow y JSONL (sharegpt) pueden emplearse en otros proyectos de entrenamiento MLLM que requieran muestras preprocesadas de imagen y vídeo.
+- Auditoría de artefactos históricos: el directorio legacy permite analizar la evolución de las líneas SigLIP2 y de los checkpoints antiguos de imagen para estudios de ablación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de rendimiento ni comparativas con otros modelos. Tampoco se mencionan métricas como MMLU, HumanEval o similares en la documentación accesible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos oficiales de hardware en la documentación.
-- Los checkpoints de 4B ocupan aproximadamente 9,5 GB cada uno (en formato safetensors, presumiblemente en FP16). Para inferencia en FP16, se estima una VRAM mínima de 10-12 GB, lo que permitiría ejecutarlos en GPUs de consumo como una RTX 3090 o RTX 4090.
-- El repositorio completo pesa 413,9 GB, por lo que su descarga requiere almacenamiento considerable. Para entrenamiento o fine-tuning, se necesitarían GPUs con al menos 24 GB de VRAM (A100, RTX 4090) o múltiples GPUs.
-- No se indican opciones de despliegue específicas (vLLM, llama.cpp, etc.). Al ser compatible con `transformers`, se podría usar la API estándar de Hugging Face para carga de modelos, aunque no hay garantía de que los checkpoints sean directamente cargables sin adaptaciones.
-- No se dispone de datos de latencia o throughput.
+- VRAM estimada para inferencia: los checkpoints MLLM de 4B ocupan 9,5 GB en disco cada uno; en precisión de 16 bits se estima un consumo de VRAM en torno a 8-10 GB para los pesos, más el coste del encoder visual y del contexto. No se dispone de cifras oficiales.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, un modelo de 4B en 16 bits es viable en GPUs de 16-24 GB como RTX 4090, A10G o L4; para el pipeline completo de entrenamiento y destilación se requerirían GPUs de mayor capacidad (A100/H100), aunque esto no está confirmado por el autor.
+- Cabe en GPU de consumo: probablemente sí en el rango de 16-24 GB para inferencia de los checkpoints de 4B, sujeto a verificación empírica.
+- Opciones de despliegue: la librería declarada es transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 615,2 GB; la descarga parcial de `data/*` ronda 6,5 GB y cada checkpoint de 4B ocupa 9,5 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos. El proyecto no publica métricas ni detalles de arquitectura que permitan contrastarlo con alternativas como SigLIP2, DINOv3 o CLIP. Tampoco se conocen modelos de la misma categoría (vision encoders para vídeo) con los que se pueda comparar directamente en términos de rendimiento o parámetros.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VisionEncoder (este repo) | 4B (checkpoints MLLM) | no disponible | Destilación de encoder visual, video-lenguaje | Apache 2.0 | Hugging Face + GitHub |
+| Qwen2.5-VL-3B | 3B | 32k (aprox., según familia) | MLLM generalista de imagen y vídeo | Apache 2.0 | Hugging Face |
+| SigLIP2 (encoder) | variable (base/large/so400m) | no aplica (encoder) | Encoder visión-lenguaje | Apache 2.0 | Hugging Face |
+| DINOv3 (encoder) | variable | no aplica (encoder) | Encoder visual autosupervisado | no disponible | Hugging Face |
+
+La comparación con Qwen2.5-VL-3B es aproximada: este repositorio no publica métricas propias, por lo que no puede establecerse una comparación de rendimiento. SigLIP2 y DINOv3 se incluyen como referencia de los componentes citados en el proyecto, no como alternativas funcionales equivalentes.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un contenedor de artefactos de investigación, no un modelo final listo para producción. No se garantiza su estabilidad ni su rendimiento en aplicaciones reales.
-- No se documentan sesgos conocidos ni riesgos de alucinación. Al tratarse de un encoder visual, los riesgos principales provienen del modelo de lenguaje asociado, que no está descrito.
-- El tamaño del repositorio (413,9 GB) puede suponer una barrera de descarga y almacenamiento. Los checkpoints individuales pesan ~9,5 GB, lo que limita su uso en entornos con pocos recursos.
-- No se especifican los idiomas soportados, aunque al estar orientado a vídeo y lenguaje, es probable que herede las capacidades del modelo de lenguaje base (Qwen3.5), pero esto no está confirmado.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un proyecto de investigación sin documentación completa, el usuario debe asumir la responsabilidad de validar su comportamiento antes de integrarlo en productos.
-- No hay información sobre el pipeline de entrenamiento (datos exactos, hiperparámetros, tiempo de cómputo), lo que dificulta la reproducibilidad fuera del entorno del autor.
+- No es un modelo listo para producción: el repositorio es un contenedor de artefactos de investigación con datos, checkpoints y activos históricos mezclados.
+- El tamaño total de 615,2 GB y la presencia de un directorio legacy de 368 GB hacen inviable una descarga indiscriminada en entornos con almacenamiento limitado; deben usarse los filtros `--include` documentados.
+- El pipeline de reproducción depende del código externo de GitHub; sin él, los checkpoints no son directamente utilizables de forma estándar.
+- No se documentan idiomas soportados, sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad.
+- No se especifican la longitud de contexto ni los formatos de cuantización, lo que dificulta planificar el despliegue.
+- Los checkpoints están anclados a un checkpoint-505 concreto; su comportamiento fuera de ese punto de entrenamiento no está garantizado.
+- La licencia Apache 2.0 permite uso comercial de los artefactos, pero la ausencia de benchmarks y de documentación de sesgos traslada al usuario la responsabilidad de evaluar el modelo antes de cualquier uso en producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/xiaomoguhzz/VisionEncoder
-- Código y guía de reproducción (GitHub): https://github.com/xiaomoguhzz/VisionEncoder
-- Perfil del autor en GitHub: https://github.com/xiaomoguhzz
+- Repositorio en Hugging Face: https://huggingface.co/xiaomoguhzz/VisionEncoder
+- Código y guía de reproducción: https://github.com/xiaomoguhz/VisionEncoder
+- Paper: no disponible
+- Blog o demo: no disponible

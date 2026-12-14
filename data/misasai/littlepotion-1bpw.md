@@ -2,103 +2,95 @@
 
 ## Resumen
 
-LittlePotion-1BPW es una versión comprimida del modelo de embeddings estáticos potion-base-8M de MinishLab, reducido de 15 MB a 931 KB mediante cuantización a 1 bit por peso con el método LittleBit de Samsung Research. Lo publica MisasAI como artefacto independiente y no oficial, manteniendo la licencia MIT del original. No es un modelo generativo: es una tabla de embeddings estáticos que transforma texto en vectores densos para tareas de similitud semántica y recuperación.
+LittlePotion-1BPW es una versión comprimida a 1 bit por peso del modelo de embeddings estáticos potion-base-8M, desarrollado originalmente por MinishLab. La compresión la firma MisasAI como versión no oficial, aplicando la técnica LittleBit de Samsung Research (NeurIPS 2025) para reducir el modelo de 15 MB a 931 KB, es decir, un factor de 16x. No es un modelo generativo: es un modelo de embeddings estáticos que produce vectores de frase mediante una simple tabla de búsqueda, sin transformer ni atención.
 
-El modelo parte de la arquitectura Model2Vec, que destila un transformer de sentence-transformers en una única matriz de embeddings por token. LittlePotion aplica factorización latente de bajo rango con pesos binarios (+1/-1) y escalares de ajuste, seguida de un reentrenamiento sobre texto de Wikipedia para recuperar parte de la calidad perdida. El resultado es un artefacto de menos de 1 MB que conserva entre el 90 % y el 98 % del rendimiento del original en las métricas publicadas.
+El modelo resuelve el problema de desplegar búsqueda semántica y similitud de frases en entornos con restricciones extremas de memoria, como dispositivos embebidos, navegadores o funciones serverless con arranque en frío. Su relevancia actual radica en que demuestra que la cuantización a 1 bit por peso es viable en modelos de embeddings, manteniendo entre el 90% y el 98% del rendimiento del original según la tarea.
 
-Su relevancia radica en el nicho: entornos con restricciones extremas de almacenamiento o memoria (dispositivos embebidos, extensiones de navegador, aplicaciones móviles, filtros previos en pipelines de búsqueda) donde 15 MB ya son un coste inasumible y 4 MB de cuantización estándar siguen siendo demasiado. Es una pieza de infraestructura, no un modelo de propósito general.
+La arquitectura subyacente es Model2Vec, que destila un transformer en una tabla estática de embeddings por token. LittlePotion-1BPW conserva el tokenizador de potion y requiere un cargador específico (`littlepotion.py`) incluido en el repositorio. Está pensado como prueba de concepto y el propio autor recomienda la versión de 4 bits (unos 4 MB) si no se necesita un tamaño tan reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Model2Vec (embeddings estáticos destilados), cuantización LittleBit 1 bit/peso |
-| Parametros totales | no disponible (modelo base potion-base-8M: 8M) |
+| Arquitectura | Model2Vec (embeddings estaticos, tabla de busqueda por token, sin transformer) |
+| Parametros totales | no disponible (modelo base potion-base-8M; el autor no publica el recuento exacto de pesos) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (embeddings estáticos por token; sin ventana de atención) |
-| Tipos de cuantizacion | 1 bit por peso (formato propietario `.lbit`); el script permite cualquier bit rate |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | no disponible (los embeddings estaticos no tienen ventana de contexto; se codifica cada texto de forma independiente) |
+| Tipos de cuantizacion | 1 bit por peso (LittleBit, factorizacion latente en dos tablas de +1/-1 con escalares); el modelo base admite cuantizacion a 4 bits (~4 MB) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `.lbit` (931 KB) + `tokenizer.json`; no safetensors ni GGUF |
-| Dimension de embedding | no disponible |
-| Tamano del repositorio | 0.0 GB (931 KB de pesos) |
-| Libreria | model2vec |
+| Formato de pesos | `.lbit` (formato propio de LittleBit), tokenizer en `tokenizer.json`; requiere torch, safetensors y tokenizers |
 
 ## Arquitectura y entrenamiento
 
-potion-base-8M es un modelo de embeddings estáticos: cada token del vocabulario tiene asociado un vector y la representación de una frase se obtiene agregando (media o pooling similar) los vectores de sus tokens, sin atención ni capas transformer en inferencia. LittleBit reescribe la matriz de embeddings como producto de dos matrices binarias de bajo rango con escalares de escala por fila/columna, lo que permite almacenar cada peso en un bit.
+El modelo base potion-base-8M pertenece a la familia Model2Vec, que sustituye el transformer por una tabla estática: cada token del vocabulario tiene asociado un vector y el embedding de una frase se obtiene promediando (o combinando) los vectores de sus tokens. Esto elimina el coste de atención y hace que la inferencia sea prácticamente una operación de búsqueda en memoria, con latencia muy baja y sin necesidad de GPU.
 
-El proceso de compresión degrada inicialmente la calidad, por lo que el autor reentrena el modelo cuantizado sobre texto de Wikipedia (dataset `Salesforce/wikitext`) optimizando la coincidencia de similitudes entre pares de frases respecto al modelo original. El reentrenamiento se centró en similitud semántica, no en recuperación, lo que explica que las métricas de búsqueda caigan más que las de similitud. El script `scripts/potion_lb.py` permite reproducir el proceso con `--bpw` y `--steps` configurables.
+LittleBit, la técnica aplicada, reescribe esa tabla grande como dos tablas mucho más pequeñas compuestas únicamente por +1 y -1 (un bit por peso) más un conjunto reducido de escalares de escalado, de forma análoga a la compresión JPEG. La cuantización rompe inicialmente el modelo, por lo que se reentrena después sobre texto de Wikipedia (dataset Salesforce/wikitext) optimizando la similitud entre frases hasta recuperar casi las mismas respuestas que el original. El autor indica que el reentrenamiento se centró en similitud de frases, no en recuperación, lo que explica la mayor caída en tareas de búsqueda. No se documentan fases de RLHF ni DPO, ya que no es un modelo generativo.
 
 ## Capacidades
 
-- Generación de embeddings de frases y tokens para similitud semántica (cosine similarity).
-- Feature extraction para pipelines de clasificación, clustering y deduplicación.
-- Sentence similarity: comparación de pares de frases (STS).
-- Recuperación de información básica (search), con degradación notable frente al original.
-- Inferencia en CPU sin GPU, con coste por consulta muy bajo (una suma de vectores).
-- No soporta tool calling, agentes, generación de texto, visión ni audio.
-- Multilingüe: no; solo inglés.
+- Generación de embeddings de frase y de texto para similitud semántica (pipeline sentence-similarity).
+- Extracción de características (feature-extraction) para pipelines de búsqueda vectorial y clustering.
+- Codificación estática sin atención: cada texto se procesa de forma independiente y determinista.
+- Similitud entre frases mediante producto escalar de los vectores resultantes.
+- Uso en recuperación de información y búsqueda semántica, con rendimiento inferior al original en esta tarea (nDCG@10 de 0.453 frente a 0.505 en SciFact).
+- Capacidades multilingües: no disponibles; solo inglés.
+- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking, al no ser un modelo generativo.
+- No soporta visión ni audio.
 
 ## Casos de uso
 
-- Filtro previo en pipelines de búsqueda: usar LittlePotion como primera etapa de recuperación en dispositivos con poca memoria para descartar candidatos obvios antes de un reranker más pesado, aprovechando su tamaño de 931 KB y su baja latencia.
-- Deduplicación de registros en aplicaciones móviles: calcular similitud entre textos de usuario en el propio dispositivo sin enviar datos a un servidor, gracias a la inferencia puramente CPU y al reducido footprint.
-- Extensiones de navegador: clasificar o agrupar pestañas, historial o notas por temática con un modelo que cabe en el paquete de la extensión sin superar límites de tamaño.
-- Búsqueda semántica en documentación técnica embebida: indexar fragmentos cortos en firmware o dispositivos IoT con almacenamiento limitado, aceptando la pérdida de calidad en recuperación (90 % del nDCG del original en SciFact).
-- Clustering de tickets de soporte en backend ligero: agrupar mensajes de usuarios por similitud para enrutamiento, con un modelo que se carga en memoria en milisegundos.
-- Prototipado y tests de pipelines de embeddings: sustituir el modelo de producción por LittlePotion en tests unitarios para reducir tiempos de carga y dependencias, validando la lógica del pipeline sin coste de GPU.
-- Sistemas de recomendación de contenido textual a pequeña escala: comparar descripciones de artículos o productos con un modelo que cabe en caché de CPU.
+- Búsqueda semántica en dispositivos embebidos: con 931 KB, el modelo cabe en microcontroladores con memoria limitada o en firmware, permitiendo similitud de frases local sin conexión.
+- Funciones serverless con arranque en frío: el tamaño reducido minimiza el tiempo de carga y el consumo de memoria en AWS Lambda, Cloudflare Workers o similares, donde cargar un modelo de 15 MB sería costoso.
+- Deduplicación de textos en pipelines de datos: calcular similitud entre registros para eliminar duplicados o near-duplicates en lotes grandes, aprovechando el bajo coste de cómputo de los embeddings estáticos.
+- Clasificación y clustering de documentos: agrupar tickets, reseñas o artículos por temática usando los vectores como características de entrada a un clasificador ligero.
+- Filtrado previo en un sistema RAG de dos etapas: usar LittlePotion como recuperador rápido de candidatos y refinar después con un cross-encoder más pesado, reduciendo el coste total.
+- Aplicaciones de navegador o extensiones: ejecutar similitud semántica en el cliente mediante WebAssembly o JavaScript, sin enviar datos a un servidor.
+- Prototipado y docencia: demostrar cuantización extrema a 1 bit con un modelo de menos de 1 MB y scripts reproducibles incluidos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (Spearman para STS-B y SICK-R; nDCG@10 para SciFact):
-
-| Modelo | Tamano | STS-B | SICK-R | SciFact |
+| Modelo | Tamano | STS-B (Spearman) | SICK-R (Spearman) | SciFact (nDCG@10) |
 |---|---|---|---|---|
-| potion-base-8M (original) | 15 MB | 0.754 | 0.647 | 0.505 |
+| potion-base-8M original | 15 MB | 0.754 | 0.647 | 0.505 |
 | LittlePotion-1BPW | 931 KB | 0.737 | 0.625 | 0.453 |
-| Retenido | 16x menor | 98 % | 97 % | 90 % |
+| Rendimiento conservado | 16x mas pequeno | 98% | 97% | 90% |
 
-No se han publicado resultados de latencia o throughput en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo ocupa 931 KB en disco y una fracción de MB en RAM al cargarse.
-- GPU recomendadas: ninguna; inferencia en CPU es el caso de uso previsto.
-- Cabe en cualquier GPU consumer, e incluso en microcontroladores con suficiente RAM y almacenamiento.
-- Despliegue: carga mediante el loader incluido (`littlepotion.py`) con dependencias `torch`, `safetensors` y `tokenizers`; si `model2vec` está instalado devuelve un `StaticModel` estándar. No es compatible con vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo ni usa formato GGUF).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: inferior a 1 MB para los pesos (931 KB), más el tokenizador y el runtime de torch; en la práctica, unos pocos cientos de MB de RAM por el intérprete de Python y las dependencias.
+- GPU recomendadas: no necesita GPU; funciona en CPU. Cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en dispositivos de muy baja memoria.
+- Opciones de despliegue: carga mediante el script `littlepotion.py` incluido; devuelve un `StaticModel` de model2vec si la librería está instalada, o un sustituto con el mismo método `encode()`. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo ni usar formato GGUF.
+- Latencia y throughput: no disponibles de forma oficial; por la naturaleza estática del modelo, la codificación es una operación de búsqueda en tabla y el coste dominante suele ser el tokenizador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | STS-B | Licencia | Tamano |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LittlePotion-1BPW | 8M (base) | no aplica | 0.737 | MIT | 931 KB |
-| potion-base-8M | 8M | no aplica | 0.754 | MIT | 15 MB |
-| potion-base-8M 4-bit | 8M | no aplica | prácticamente sin pérdida (segun el autor) | MIT | ~4 MB |
-| LittleLittlePotion-164kb | 8M (base) | no aplica | no disponible | MIT | 164 KB |
-
-La comparativa natural es con el propio modelo base y sus variantes de cuantización del mismo autor; no se dispone de datos de otros modelos de embeddings estáticos de tamaño comparable en la informacion proporcionada.
+| LittlePotion-1BPW | 931 KB (1 bit por peso) | no aplica | STS-B 0.737, SICK-R 0.625, SciFact 0.453 | MIT | Hugging Face |
+| potion-base-8M (original) | 15 MB | no aplica | STS-B 0.754, SICK-R 0.647, SciFact 0.505 | MIT | Hugging Face |
+| LittleLittlePotion-164kb | 164 KB | no aplica | no disponible | MIT | Hugging Face |
+| potion-base-8M en 4 bits | ~4 MB | no aplica | practicamente sin perdida segun el autor | MIT | no disponible como artefacto publicado |
 
 ## Limitaciones y advertencias
 
-- Solo inglés; no soporta otros idiomas.
-- No es un modelo generativo: no produce texto, no hace razonamiento ni tool calling.
-- Pérdida de calidad medible: 10 % en recuperación (SciFact) y 2-3 % en similitud frente al original.
-- El reentrenamiento se optimizó para similitud, no para búsqueda; el uso en recuperación degrada más de lo que sugieren las métricas de STS.
-- Formato propietario `.lbit` con loader propio; no es interoperable con ecosistemas estándar (safetensors, GGUF) sin el código incluido.
-- Es una versión no oficial; el autor original (MinishLab) no la mantiene ni la respalda.
-- Posibles sesgos heredados de Wikipedia y del corpus de destilación de potion-base-8M; no documentados en la model card.
-- Riesgo de alucinación no aplica (no genera texto), pero sí de falsos positivos en similitud por la agresiva cuantización.
-- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base y del método LittleBit en despliegues de producción.
-- Para la mayoría de casos, la cuantización 4-bit de potion (~4 MB) es prácticamente sin pérdida y más sencilla; LittlePotion solo tiene sentido cuando cada kilobyte cuenta.
+- Es una prueba de concepto: el propio autor recomienda la versión de 4 bits si no se necesita un tamaño tan extremo, por ser prácticamente sin pérdida y más sencilla.
+- Solo inglés; no hay soporte multilingüe.
+- La recuperación de información se degrada más que la similitud de frases (90% conservado en SciFact frente a 97-98% en STS-B y SICK-R), porque el reentrenamiento se centró en similitud.
+- Los embeddings estáticos no modelan el orden de las palabras ni el contexto de la frase; son adecuados para similitud aproximada, no para tareas que requieran comprensión sintáctica.
+- Riesgo de alucinación no aplica directamente al no generar texto, pero los vectores pueden producir similitudes engañosas en dominios alejados de Wikipedia.
+- No es un modelo de Samsung ni de MinishLab: es una implementación independiente de LittleBit y una versión no oficial de potion; el crédito del modelo base es de MinishLab.
+- El formato `.lbit` es propio y requiere el cargador incluido; no hay soporte nativo en las librerías estándar de embeddings.
+- Licencia MIT, que permite uso comercial, pero conviene verificar la licencia del modelo base y citar tanto a MinishLab como a los autores de LittleBit.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MisasAI/LittlePotion-1BPW
 - Modelo base: https://huggingface.co/minishlab/potion-base-8M
-- Variante más pequeña: https://huggingface.co/MisasAI/LittleLittlePotion-164kb
-- Paper LittleBit (Samsung Research, NeurIPS 2025): https://arxiv.org/abs/2506.13771
-- Repositorio Model2Vec: https://github.com/MinishLab/model2vec
-- DOI Model2Vec: https://doi.org/10.5281/zenodo.17270888
+- Version aun mas pequena: https://huggingface.co/MisasAI/LittleLittlePotion-164kb
+- Explicacion del proceso: https://discuss.huggingface.co/t/littlebit-miniturising-models-past-known-limits-the-steps-involved-in-getting-an-embedding-tool-30x-and-200x-smaller-than-the-base-a-better-way-to-compress-llms-slms-and-embedding-tools/192239
+- Paper de LittleBit: https://arxiv.org/abs/2506.13771
+- Repositorio de Model2Vec: https://github.com/MinishLab/model2vec

@@ -2,52 +2,50 @@
 
 ## Resumen
 
-SILMA TTS v1 es un modelo de síntesis de voz (text-to-speech) bilingüe árabe/inglés desarrollado por SILMA AI. Con 150 millones de parámetros, está construido sobre la arquitectura de difusión F5-TTS y fue preentrenado desde cero con decenas de miles de horas de datos públicos y propietarios. El repositorio analizado es una recopia de los pesos originales publicada por EXCLUSIVE MOVIES LTD, que declara no haber entrenado, ajustado ni modificado el modelo; los ficheros de pesos son idénticos byte a byte a los del repositorio fuente.
+Silma-tts es un modelo de síntesis de voz (text-to-speech) publicado en Hugging Face por el usuario ExclusiveMoviesOfficial bajo licencia Apache 2.0. El modelo está diseñado para generar habla a partir de texto y declara soporte para clonación de voz, según las etiquetas de su repositorio. Cubre dos idiomas: inglés (en) y árabe (ar), una combinación poco habitual en modelos TTS abiertos, lo que lo hace potencialmente interesante para aplicaciones bilingües en mercados de Oriente Medio o para contenido dirigido a comunidades árabes.
 
-El modelo resuelve la síntesis de voz de alta fidelidad con clonación instantánea de voz a partir de menos de 8 segundos de audio de referencia, y destaca por su soporte nativo de árabe con diacritización completa (tashkeel), lo que permite un control preciso de la pronunciación. Su tamaño reducido y su baja latencia (RTF aproximado de 0,12 en una RTX 4090) lo hacen adecuado para aplicaciones en tiempo real y entornos con recursos limitados.
+El repositorio tiene un tamaño de 2,6 GB y el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. Esta restricción de acceso, junto con la licencia Apache 2.0 declarada, es un dato relevante para equipos que quieran integrarlo en producción. El número de descargas (37) y de likes (0) indica que se trata de un modelo muy reciente y con escasa adopción pública en el momento de redactar esta ficha.
 
-La relevancia actual del modelo radica en su licencia Apache 2.0 para los pesos y MIT para el código, que permite uso comercial sin restricciones, y en su compatibilidad total con el ecosistema F5-TTS v1.1.7, lo que facilita el ajuste fino y la integración con herramientas comunitarias existentes.
+No se dispone de información publicada sobre la arquitectura interna, el número de parámetros, la longitud de contexto ni los datos de entrenamiento. La ficha se ha elaborado a partir exclusivamente de los metadatos del repositorio, por lo que muchos campos técnicos se marcan como "no disponible". Se recomienda consultar la model card completa una vez aceptado el acceso para completar los detalles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | F5-TTS v1 (modelo de difusión para TTS), compatible con F5-TTS v1.1.7 |
-| Parametros totales | 150 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés y árabe (árabe fusha/MSA con soporte de tashkeel) |
-| Licencia | Apache 2.0 (pesos) y MIT (código) |
-| Formato de pesos | No disponible (repo de 2,6 GB; el autor menciona shards de pesos y vocabulario vocab.txt, sin detallar formato) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en), arabe (ar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repo de 2,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-SILMA TTS v1 se basa en la arquitectura de difusión de F5-TTS, un enfoque de generación de voz que modela la síntesis como un proceso de eliminación de ruido iterativo. El modelo fue preentrenado desde cero (no es un ajuste fino de un modelo previo) utilizando decenas de miles de horas de datos de audio públicos y propietarios de alta calidad. La model card no detalla el número exacto de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se ha publicado información sobre la arquitectura del modelo en los metadatos disponibles. Las etiquetas del repositorio indican que se trata de un sistema de text-to-speech con capacidad de clonación de voz, pero no se especifica si emplea un transformer, un modelo difusor, un enfoque de flow matching, un codec neural o una combinación de estos. Tampoco se detalla el número de parámetros ni la composición del dataset de entrenamiento.
 
-Una innovación destacable es la inclusión de normalización de texto mediante NeMo Text Processing y el soporte completo de diacritización árabe (tashkeel), que permite generar pronunciaciones precisas según el contexto. El modelo es 100% compatible con F5-TTS v1.1.7, lo que significa que se puede reutilizar el ecosistema de herramientas de entrenamiento y ajuste fino de ese proyecto, incluyendo un script de ajuste fino parcheado que sobrescribe la configuración base de F5TTS_v1_Base.
+El tamaño del repositorio (2,6 GB) sugiere un modelo de tamaño moderado, posiblemente con pesos en precisión completa o media, pero no es posible inferir la arquitectura ni el número de parámetros a partir de este dato con fiabilidad. No hay información sobre si se aplicaron técnicas de RLHF, DPO, fine-tuning supervisado o entrenamiento multi-etapa. Se desconoce igualmente si el modelo incorpora decodificación especulativa u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de voz de alta fidelidad a partir de texto en inglés y árabe.
-- Clonación instantánea de voz con menos de 8 segundos de audio de referencia.
-- Soporte de árabe fusha/MSA con diacritización completa (tashkeel) para control preciso de la pronunciación.
-- Normalización de texto integrada mediante NeMo Text Processing.
-- Baja latencia optimizada para aplicaciones en tiempo real (RTF aproximado de 0,12 en RTX 4090).
-- Inferencia con o sin transcripción del audio de referencia (transcripción automática si se omite).
-- Control de velocidad de habla mediante el parámetro `speed`.
-- Interfaz Gradio para uso interactivo y API de Python para integración.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de voz.
+- Generación de voz a partir de texto (text-to-speech) en inglés y árabe.
+- Clonación de voz, según la etiqueta `voice-cloning` del repositorio.
+- Generación de audio orientada a pipeline `text-to-speech` de Hugging Face.
+- Soporte bilingüe declarado: inglés y árabe.
+- No se ha confirmado soporte de tool calling, function calling ni capacidades de agente.
+- No se ha confirmado soporte de control de emoción, prosodia o estilo.
+- No se ha confirmado capacidad de transcripción (ASR), traducción o diálogo hablado.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada en árabe e inglés**: el modelo puede generar respuestas de voz naturales en ambos idiomas con clonación de la voz corporativa a partir de una muestra corta, adecuado para sistemas de IVR y asistentes telefónicos gracias a su baja latencia.
-- **Locución y doblaje de contenido multimedia**: con clonación instantánea de voz y soporte de tashkeel, se puede generar narración en árabe fusha para vídeos, audiolibros o cursos, manteniendo la voz del locutor original.
-- **Accesibilidad y lectura de textos**: integración en aplicaciones de lectura en voz alta para personas con discapacidad visual, con la ventaja de un modelo ligero de 150M parámetros que puede ejecutarse en hardware modesto.
-- **Generación de audio para asistentes de voz embebidos**: el tamaño reducido y el RTF bajo permiten desplegar el modelo en dispositivos con GPU de gama media o incluso en entornos con recursos limitados, generando respuestas de voz en tiempo real.
-- **Prototipado rápido de interfaces de voz**: gracias a la compatibilidad con F5-TTS v1.1.7 y a la interfaz Gradio incluida, los equipos pueden iterar rápidamente en el diseño de experiencias de voz sin necesidad de infraestructura pesada.
-- **Investigación en síntesis de voz árabe**: el modelo sirve como base para experimentos de ajuste fino en dialectos árabes o estilos de habla específicos, aprovechando el ecosistema de entrenamiento de F5-TTS y la licencia permisiva.
-- **Localización de contenido educativo**: generación de material audio en árabe e inglés con pronunciación controlada mediante diacríticos, útil para plataformas de aprendizaje de idiomas.
+- Locución bilingüe para contenido audiovisual: el modelo puede generar narraciones en inglés y árabe a partir de guiones de texto, lo que resulta útil para productoras que necesiten doblar o localizar contenido en ambos idiomas sin contratar dos sistemas TTS distintos.
+- Clonación de voz para preservar identidad de marca: la etiqueta `voice-cloning` sugiere que se puede adaptar la voz generada a un timbre concreto, útil para asistentes de marca o locuciones corporativas consistentes.
+- Accesibilidad web y aplicaciones móviles: lectura en voz alta de artículos, notificaciones o contenido de interfaz en inglés y árabe, aprovechando la licencia Apache 2.0 para integrarlo en productos comerciales.
+- Generación de audiolibros y pódcasts: síntesis de textos largos en voz natural para producción de contenido editorial, con la ventaja de cubrir dos mercados lingüísticos con un solo modelo.
+- Sistemas de atención al cliente con respuesta hablada: integración en IVR o asistentes telefónicos que necesiten responder en árabe o inglés, siempre que se valide la latencia y la calidad en producción.
+- Prototipado de interfaces conversacionales: equipos que desarrollen asistentes de voz pueden usar el modelo para generar respuestas de prueba en ambos idiomas sin depender de servicios TTS propietarios.
+- Investigación en TTS multilingüe: el modelo puede servir como referencia para estudiar la calidad de síntesis en árabe, un idioma con menos recursos que el inglés en el ecosistema TTS abierto.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible de forma explícita; con 150M parámetros, el modelo es ligero y probablemente quepa en GPUs de consumo con 4-8 GB de VRAM, pero no se confirma en la model card.
-- **GPU recomendadas**: RTX 4090 (el autor reporta RTF aproximado de 0,12 en esta GPU). No se detallan otras GPU.
-- **¿Cabe en GPU de consumo?**: sí, por su tamaño de 150M parámetros y su orientación a entornos de bajos recursos, aunque no se especifican modelos concretos.
-- **Opciones de despliegue**: API de Python (`silma_tts.api.SilmaTTS`), interfaz Gradio (`silma-tts-app`), instalación vía pip (`pip install silma-tts`) o desde el repositorio de GitHub. Compatible con el ecosistema F5-TTS v1.1.7.
-- **Latencia y throughput**: RTF aproximado de 0,12 en RTX 4090, lo que indica que genera audio unas 8 veces más rápido que tiempo real en ese hardware. No se proporcionan cifras de throughput adicionales.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (2,6 GB) sugiere que los pesos podrían caber en GPUs de consumo con 8 GB o más, pero no se puede confirmar sin conocer la arquitectura y el formato de pesos.
+- GPU recomendadas: no disponible. No hay información sobre requisitos oficiales de VRAM ni sobre GPUs validadas por el autor.
+- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas con 8-12 GB de VRAM si los pesos están en fp16 y el modelo es de tamaño moderado, pero es una estimación no confirmada.
+- Opciones de despliegue: no disponible. No se especifica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con librerías TTS como Coqui, Bark o similares.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas directas en la información proporcionada. Como referencia cualitativa, el modelo se posiciona frente a otros TTS ligeros bilingües, pero no se han publicado métricas comparativas en la model card.
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Acceso |
 |---|---|---|---|---|---|
-| SILMA TTS v1 | 150M | No disponible | Árabe, inglés | Apache 2.0 (pesos), MIT (código) | Hugging Face, GitHub, pip |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Silma-tts | no disponible | en, ar | no disponible | Apache 2.0 | Gated |
+| XTTS-v2 (Coqui) | no disponible | multilingue (16 idiomas) | no disponible | Coqui Public Model License | Abierto |
+| Bark (Suno) | no disponible | multilingue | no disponible | MIT | Abierto |
+| VITS / MMS-TTS (Meta) | variable | multilingue (1000+) | no disponible | MIT / CC-BY-NC | Abierto |
+
+La comparación es limitada porque no se dispone de parámetros ni benchmarks de Silma-tts. Frente a XTTS-v2, que cubre 16 idiomas y tiene una comunidad amplia, Silma-tts se limita a inglés y árabe pero ofrece licencia Apache 2.0, más permisiva que la Coqui Public Model License. Frente a Bark, que es MIT y multilingüe, la ventaja de Silma-tts podría estar en la calidad específica en árabe, algo que no se puede verificar sin benchmarks. Frente a MMS-TTS de Meta, que cubre más de 1000 idiomas pero con licencia CC-BY-NC en algunos casos, Silma-tts ofrece Apache 2.0 pero con solo dos idiomas.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no se documentan sesgos específicos en la model card; al entrenarse con datos públicos y propietarios, puede heredar sesgos de pronunciación o estilo presentes en esos corpus.
-- **Riesgo de alucinación**: como modelo generativo de audio, puede producir artefactos o pronunciaciones incorrectas, especialmente en textos con diacríticos ambiguos o en palabras fuera del dominio de entrenamiento.
-- **Limitaciones de contexto o idioma**: solo soporta inglés y árabe; no se especifica la longitud máxima de texto de entrada. El rendimiento en dialectos árabes distintos del fusha/MSA no está documentado.
-- **Restricciones de licencia**: los pesos son Apache 2.0 y el código MIT, lo que permite uso comercial, pero el repositorio analizado es una copia no oficial; se recomienda consultar el repositorio fuente para la atribución y los términos exactos.
-- **Caveat para producción**: el repositorio de ExclusiveMoviesOfficial no ha sido entrenado ni evaluado por esa organización; las afirmaciones de rendimiento son de los autores originales. La fecha de creación del repositorio (2026-12-06) y la actualización (2026-12-09) indican que es una copia reciente, pero se desconoce si el modelo fuente sigue mantenido.
-- **Formato de pesos no especificado**: no se detalla si los pesos están en safetensors, GGUF u otro formato, lo que puede afectar a la integración con herramientas de despliegue.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede retrasar la integración en pipelines automatizados.
+- Falta de documentación técnica: no se han publicado arquitectura, número de parámetros, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad antes de invertir en su integración.
+- Adopción muy baja: 37 descargas y 0 likes en el momento de redactar la ficha, lo que implica ausencia de validación comunitaria y de reportes de errores.
+- Cobertura lingüística limitada: solo inglés y árabe; no sirve para otros idiomas sin entrenamiento adicional.
+- Riesgo de alucinación y artefactos de audio: como todo modelo TTS, puede generar pronunciaciones incorrectas, entonación artificial o artefactos en textos con nombres propios, siglas o puntuación atípica.
+- Sesgos potenciales: no se ha documentado la composición del dataset, por lo que pueden existir sesgos de acento, género o dialecto en las voces generadas.
+- Clonación de voz: la capacidad de clonación conlleva riesgos de uso indebido (suplantación de identidad, deepfakes); es responsabilidad del integrador implementar controles de consentimiento y detección.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que los pesos y datos subyacentes no tengan restricciones adicionales no reflejadas en la etiqueta.
+- Sin garantías de soporte: al ser un repositorio de un autor individual, no hay compromiso de mantenimiento ni de corrección de errores.
 
 ## Enlaces
 
-- Repositorio en Hugging Face (copia): https://huggingface.co/ExclusiveMoviesOfficial/silma-tts
-- Repositorio fuente original: https://huggingface.co/silma-ai/silma-tts
-- Repositorio GitHub: https://github.com/SILMA-AI/silma-tts
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/silma-ai/silma-tts-v1-demo
-- Página comercial de SILMA AI: https://silma.ai/arabic-text-to-speech
-- Repositorio F5-TTS (v1.1.7): https://github.com/SWivid/F5-TTS/releases/tag/1.1.7
-- Documento de procedencia de la copia: https://huggingface.co/ExclusiveMoviesOfficial/silma-tts/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/silma-tts
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

@@ -2,75 +2,94 @@
 
 ## Resumen
 
-`iokaio/munarium-lens-models` es un repositorio publicado en Hugging Face por el usuario iokaio bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica, arquitectónica ni de uso: únicamente incluye el bloque de metadatos con la licencia. No hay información sobre el propósito del modelo, su arquitectura, su tamaño o los datos con los que fue entrenado.
+Munarium Lens model bundles es un repositorio de artefactos de inferencia publicado por el usuario iokaio para el servicio Munarium Lens, una infraestructura de embeddings y reranking. No se trata de un modelo entrenado desde cero, sino de un empaquetado reproducible de dos modelos de la familia Qwen3: Qwen/Qwen3-Embedding-0.6B, usado como generador de embeddings de 1.024 dimensiones, y Qwen/Qwen3-Reranker-0.6B, usado como reranker. Ambos se distribuyen sin modificar respecto a sus revisiones upstream fijadas.
 
-El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y fue creado y actualizado en la misma fecha (20 de noviembre de 2026), lo que sugiere una publicación inicial sin documentación asociada. El pipeline no está declarado, por lo que no es posible confirmar si se trata de un modelo de generación de texto, de visión, de embeddings o de otro tipo.
+El repositorio resuelve un problema de cadena de suministro y reproducibilidad: cada directorio es un bundle autocontenido con exactamente los ficheros que carga una etapa de Lens, un `lens-manifest.json` con tamanos y digests SHA-256, la licencia y una ficha de bundle. Lens convierte los pesos BF16 a FP32 al cargarlos y verifica cada fichero contra el manifiesto antes de inicializar nada.
 
-Dado que no existe información técnica publicada, esta ficha se limita a reflejar los datos disponibles en Hugging Face e indica explícitamente "no disponible" en todos aquellos parámetros que no pueden verificarse. Cualquier evaluación de idoneidad para producción requeriría inspeccionar directamente los archivos del repositorio.
+Es relevante para equipos que despliegan pipelines RAG o de busqueda semantica y necesitan fijar artefactos por commit completo y digest en lugar de depender de `main`. Los pesos subyacentes son transformer encoder de 0,6 mil millones de parametros con licencia Apache-2.0, tamano de repo de 2,4 GB y solo safetensors, sin ficheros pickle.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer encoder (Qwen3-Embedding-0.6B y Qwen3-Reranker-0.6B) |
+| Parametros totales | 0,6 mil millones por modelo (embedding y reranker) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | FP32 en carga (conversion desde BF16 upstream); no se documentan otras precisiones |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache-2.0 (pesos upstream); el codigo de Lens es Apache-2.0 independiente |
+| Formato de pesos | safetensors exclusivamente (sin pickle) |
+| Dimension de embedding | 1.024 (bundle `qwen3-embedding-0.6b-f32-1024d`) |
+| Libreria | munarium-lens |
+| Tamano del repo | 2,4 GB |
+| Revisiones upstream | Embedding: `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`; Reranker: `e61197ed45024b0ed8a2d74b80b4d909f1255473` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. La model card no incluye ninguna sección descriptiva más allá del bloque de metadatos de licencia.
+Los bundles no introducen entrenamiento propio: contienen los ficheros upstream sin cambios. Qwen3-Embedding-0.6B actua como encoder que proyecta texto a un espacio vectorial de 1.024 dimensiones, apto para busqueda densa y recuperacion semantica. Qwen3-Reranker-0.6B opera como segunda etapa de ordenacion sobre los candidatos recuperados, puntuando pares consulta-documento. Ambos son transformers de 0,6 mil millones de parametros, lo que los situa en el rango de modelos ligeros desplegables en una sola GPU.
 
-Tampoco se documentan innovaciones técnicas, mecanismos de atención, estrategias de decodificación ni detalles sobre el proceso de entrenamiento. Cualquier afirmación al respecto sería especulativa y no se recoge en esta ficha.
+La innovacion tecnica del repositorio no esta en el entrenamiento sino en el empaquetado: nombres de bundle permanentes e inmutables, verificacion criptografica por SHA-256 del manifiesto y de cada fichero, y fijacion obligatoria de tres valores (nombre del bundle, commit de 40 caracteres y digest del manifiesto). Los bundles tambien se publican como releases adjuntos en el repositorio de GitHub de Munarium Lens, usados solo como respaldo si falla este repositorio de Hugging Face. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica del modelo en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking mode, visión, audio, etc.).
-- No se ha declarado el pipeline de Hugging Face, por lo que se desconoce la tarea principal del modelo.
+- Generacion de embeddings de texto de 1.024 dimensiones para busqueda densa y recuperacion semantica.
+- Reranking de pares consulta-documento para reordenar candidatos de una primera etapa.
+- Verificacion de integridad de artefactos mediante manifiesto con tamanos y digests SHA-256.
+- Carga determinista por commit completo y digest fijados, sin depender de la rama `main`.
+- Conversion automatica de pesos BF16 a FP32 en el momento de la carga.
+- Empaquetado reproducible con nombres de bundle permanentes e inmutables.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación interna de repositorios experimentales: dado que no hay documentación, el único uso razonable inmediato sería la inspección de los archivos del repositorio para determinar su naturaleza antes de plantear cualquier aplicación.
-- No es posible recomendar casos de uso concretos (atención al cliente, generación de código, análisis documental, etc.) sin conocer la tarea, el tamaño y el contexto del modelo.
-- Cualquier despliegue en producción requeriría primero una caracterización técnica completa del modelo, que actualmente no está disponible.
-- No se puede valorar su idoneidad para fine-tuning, RAG, clasificación, generación aumentada ni otras aplicaciones sin datos de arquitectura y entrenamiento.
-- No se puede evaluar su encaje en pipelines de CI/CD, asistentes conversacionales o sistemas de extracción de información.
-- Se recomienda tratar el repositorio como no evaluado hasta que el autor publique una model card completa.
+- Pipeline RAG con recuperacion en dos etapas: el bundle de embedding indexa el corpus en 1.024 dimensiones y el de reranking reordena los candidatos antes de pasarlos al generador, reduciendo ruido en el contexto.
+- Busqueda semantica en documentacion interna: se indexan manuales y wikis con el encoder y se sirven consultas en lenguaje natural con verificacion de integridad de los pesos en cada arranque.
+- Deduplicacion y agrupamiento de registros: los embeddings permiten calcular similitud coseno para detectar duplicados en catalogos o tickets de soporte.
+- Clasificacion zero-shot por similitud: se comparan embeddings de texto contra embeddings de etiquetas descriptivas para asignar categorias sin entrenamiento adicional.
+- Moderacion o filtrado de contenido por similitud: se puntuan mensajes frente a un conjunto de referencia de casos conocidos usando el encoder y el reranker.
+- Despliegue con cadena de suministro verificada: entornos regulados que exigen fijar artefactos por commit y digest pueden usar `munarium-lens fetch` con revision y `manifest-sha256` para garantizar que solo se cargan bytes auditados.
+- Evaluacion comparativa de recuperadores: al conservar los pesos upstream intactos, sirve como referencia reproducible para medir el impacto del reranking frente a la recuperacion densa sola.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: cada modelo de 0,6 mil millones de parametros en FP32 ocupa aproximadamente 2,4 GB de pesos; el repo completo son 2,4 GB, por lo que cargar ambas etapas a la vez requiere del orden de 5 GB de VRAM mas overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para ejecutar embedding y reranking en la misma maquina; A100, H100 o L40S para despliegues con alta concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, dado el reducido tamano de los modelos.
+- Opciones de despliegue: el repositorio esta disenado para el runtime propietario Munarium Lens mediante `munarium-lens fetch`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la arquitectura, el tamaño y la tarea del modelo, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Munarium Lens bundles (Qwen3-Embedding/Reranker 0.6B) | 0,6 B por etapa | no disponible | 1.024 | Apache-2.0 | Hugging Face y releases de GitHub |
+| Qwen/Qwen3-Embedding-0.6B (upstream) | 0,6 B | no disponible | configurable en origen | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-Reranker-0.6B (upstream) | 0,6 B | no disponible | no aplica (scoring) | Apache-2.0 | Hugging Face |
+
+La comparativa relevante es contra los propios modelos upstream: los bundles no alteran pesos ni tokenizador, por lo que el rendimiento del modelo es identico al de las revisiones fijadas. La diferencia esta en el empaquetado, la verificacion criptografica y el runtime de carga. No se dispone de datos de benchmarks para comparar con otras familias de embeddings o rerankers.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo contiene la licencia, sin descripción, arquitectura ni instrucciones de uso.
-- Imposibilidad de verificar sesgos, riesgos de alucinación o limitaciones idiomáticas sin información sobre los datos de entrenamiento.
-- Se desconoce el pipeline declarado, por lo que no puede confirmarse la tarea para la que fue diseñado el modelo.
-- El repositorio no registra descargas ni interacciones, lo que impide inferir validación por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero la falta de documentación impide evaluar obligaciones adicionales derivadas de los datos de entrenamiento.
-- No se recomienda su uso en producción sin una auditoría previa de los archivos del repositorio y una caracterización técnica completa.
+- El repositorio no contiene pesos entrenados por el autor; cualquier limitacion de Qwen3-Embedding-0.6B y Qwen3-Reranker-0.6B aplica integramente.
+- No se documentan sesgos conocidos ni evaluaciones de robustez en la informacion proporcionada.
+- Riesgo de alucinacion no aplica directamente a embeddings y reranking, pero el reranker puede ordenar mal candidatos ambiguos o fuera de dominio.
+- La longitud de contexto y los idiomas soportados no estan documentados en la ficha; conviene consultar las model cards upstream antes de usarlo en produccion.
+- La licencia Apache-2.0 cubre los pesos upstream; la licencia Apache-2.0 de Munarium Lens cubre solo su codigo, no estos pesos.
+- Los nombres de bundle son permanentes: cualquier cambio de pesos, tokenizador, precision, plantilla o dimension exige un bundle nuevo con nombre nuevo.
+- El uso esta ligado al runtime Munarium Lens; no se garantiza compatibilidad con otras librerias de inferencia.
+- Fijar siempre el commit completo de 40 caracteres y el SHA-256 del manifiesto; usar `main` rompe la garantia de reproducibilidad.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iokaio/munarium-lens-models
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Repositorio de Munarium Lens en GitHub: https://github.com/iokaio/munarium-lens
+- Releases de bundles: https://github.com/iokaio/munarium-lens/releases
+- Documento de decision del runtime: https://github.com/iokaio/munarium-lens/blob/main/docs/design/model-runtime.md
+- Modelo upstream de embedding: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Modelo upstream de reranking: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B

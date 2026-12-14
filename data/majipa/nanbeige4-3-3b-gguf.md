@@ -2,107 +2,115 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo Nanbeige4.3-3B, publicado por el usuario Majipa. El modelo base lo desarrolla Nanbeige, y este repositorio ofrece los pesos convertidos a 31 variantes de cuantizacion (desde 1 bit hasta 8 bits) para su ejecucion local con llama.cpp. Su relevancia radica en que permite desplegar un modelo de aproximadamente 4.170 millones de parametros en hardware de consumo, incluida una GPU GTX 1650 con 4 GiB de VRAM mediante offload parcial a CPU.
+Nanbeige4.3-3B-GGUF es la colección de cuantizaciones en formato GGUF del modelo Nanbeige4.3-3B, publicada por el usuario Majipa para su ejecución local con llama.cpp. El modelo base lo desarrolla Nanbeige, y esta ficha describe específicamente el repositorio de cuantizaciones, que cubre desde 1 bit hasta 8 bits con distintos esquemas (K-quants, I-quants, TQ y Q). El repositorio acumula 8360 descargas y está publicado bajo licencia Apache 2.0.
 
-El repositorio incluye una bateria de benchmarks propia medida sobre un equipo modesto (Intel i5-9300H, 7,6 GiB de RAM, GTX 1650), lo que aporta datos concretos de latencia y throughput para cada cuantizacion. La cuantizacion recomendada para empezar es Q4_K_M, con un peso en disco de 2,40 GiB. Las cuantizaciones de baja precision emplean matrices de importancia (imatrix) derivadas de WikiText-2, mientras que las variantes K-quant y Q se generan de forma plana.
+El modelo base es un transformer de 4.169.800.704 parámetros según los metadatos del Hub (etiquetado comercialmente como 3B). El repositorio incluye 30 archivos GGUF más los datos de benchmarks y calidad, con un tamaño total de 66,7 GB. La model card del cuantizador documenta mediciones propias de velocidad (tokens por segundo) y de calidad (entropía cruzada y divergencia KL frente a BF16) sobre WikiText-2, lo que permite elegir el nivel de cuantización con criterio cuantitativo.
 
-El modelo base esta orientado a generacion de texto conversacional, con capacidades declaradas de codigo, uso de herramientas y razonamiento. La licencia del repositorio y del modelo base es Apache 2.0, lo que facilita su uso comercial. No se dispone de informacion sobre la longitud de contexto nativa ni sobre los idiomas soportados en la informacion proporcionada.
+La relevancia de este repositorio es práctica: permite ejecutar un modelo de ~4,2B en hardware de consumo (la card reporta pruebas en una GTX 1650 de 4 GiB con offload Vulkan) y ofrece una tabla de compromiso entre tamaño en disco, velocidad de generación y degradación de calidad. La cuantización Q4_K_M (2,40 GiB) se presenta como punto de partida recomendado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, no confirmado en la informacion) |
-| Parametros totales | 4.169.800.704 (dato real de safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (los benchmarks usan 2048 tokens) |
-| Tipos de cuantizacion | 31 variantes: IQ1_M, IQ1_S, Q1_0, TQ1_0, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, Q2_0, Q2_K, Q2_K_S, TQ2_0, IQ3_M, IQ3_S, IQ3_XS, IQ3_XXS, Q3_K_L, Q3_K_M, Q3_K_S, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_M, Q4_K_S, Q5_0, Q5_1, Q5_K_M, Q5_K_S, Q6_K, Q8_0 |
+| Arquitectura | Transformer (detalle de la arquitectura del modelo base no disponible) |
+| Parametros totales | 4.169.800.704 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de la card usa `-c 2048`) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, Q1_0, TQ1_0, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_0, Q2_K, Q2_K_S, TQ2_0, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_0, Q5_1, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Nanbeige4.3-3B en los datos proporcionados. El repositorio es exclusivamente de cuantizacion: parte del GGUF oficial en BF16 (revision `fe50591c889c2beeb957f0bc39a9bec23783846f`) y genera las variantes con llama.cpp (commit `dee6fc6a418d9083927f0d525787213f535c8971`). Las cuantizaciones IQ de baja precision usan una importance matrix calculada sobre WikiText-2 train (20 fragmentos de 512 tokens, SHA-256 `6707892fa3788b5ab9ed78ab5ff37d9fe825f6011a2ad4fcd6a6d467f0e7da57`).
+La informacion proporcionada no detalla la arquitectura interna del modelo base Nanbeige4.3-3B (tipo de atención, composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO). Lo que sí está documentado es el proceso de cuantización: los archivos se generaron a partir de pesos BF16 y se emplearon dos variantes de construcción, cuantizaciones "plain" y cuantizaciones con matriz de importancia (imatrix) calculada sobre el conjunto de entrenamiento de WikiText-2. Las variantes IQ (IQ1, IQ2, IQ3) y algunas K-quants (Q2_K_S, Q4_K_M, Q5_K_M, etc.) usan esta imatrix, mientras que Q1_0, Q2_0, Q3_K_*, Q4_0, Q4_1 y Q5_0/1 se construyeron sin ella.
 
-No se detallan en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del dataset) ni si el modelo base aplico RLHF, DPO u otras tecnicas de alineacion. Tampoco se confirman innovaciones como decodificacion especulativa o atencion lineal. La model card menciona que existen artefactos oficiales QAD/QAT de menor precision separados de estas cuantizaciones independientes.
+La innovación técnica relevante de este repositorio no está en el modelo sino en la documentación de calidad: la model card publica entropía cruzada y divergencia KL frente a BF16 para cada cuantización, medidas sobre 1020 tokens puntuados de WikiText-2 (cuatro fragmentos idénticos de 512 tokens). Esto permite distinguir, por ejemplo, que IQ3_M (3,3344 de entropía cruzada) supera ligeramente a Q4_K_M (3,5138) en calidad pese a ocupar menos espacio, y que las cuantizaciones de 1 y 2 bits "plain" (Q1_0, TQ1_0, Q2_0, TQ2_0) degradan gravemente la perplejidad (entropía cruzada entre 15,6 y 20,6).
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational` en el repositorio).
-- Razonamiento: la model card del editor incluye una comparativa de benchmarks de razonamiento, aunque los valores no se transcriben en la informacion disponible.
-- Generacion de codigo: se cita una comparativa del editor sobre coding.
-- Uso de herramientas (tool use): la comparativa del editor incluye resultados de tool use.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con infraestructura de inferencia estandar.
-- Ejecucion local en CPU y GPU via llama.cpp, con offload automatico de capas a Vulkan.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional: la card etiqueta el repositorio como "conversational" y `text-generation`.
+- Ejecución local con llama.cpp: todos los archivos son GGUF y se cargan con `llama-cli`, `llama-server` o interfaces compatibles.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante API compatible con el ecosistema de endpoints.
+- Razonamiento, código y uso de herramientas: la model card del publicador incluye una figura de benchmark comparando "coding, tool use, and reasoning", lo que sugiere que el modelo base está orientado a esas tareas (resultados no disponibles en detalle).
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (visión, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos sin GPU dedicada: con la cuantizacion Q4_K_M (2,40 GiB) el modelo cabe en RAM de un portatil modesto y ofrece unas 24 tok/s de generacion en el hardware de referencia, suficiente para chat interactivo.
-- Prototipado rapido en portatiles con GPU de gama baja: en una GTX 1650 de 4 GiB, llama.cpp reparte capas entre VRAM y CPU, permitiendo probar el modelo sin infraestructura cloud.
-- Evaluacion de calidad frente a tamano: las 31 variantes permiten medir el degradado de calidad desde Q8_0 (4,13 GiB) hasta Q1_0 (0,87 GiB) para decidir el punto de equilibrio en un despliegue concreto.
-- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse localmente con licencia Apache 2.0, el modelo puede integrarse en flujos de autocompletado o revision de codigo sin enviar datos a terceros.
-- Tareas de razonamiento y uso de herramientas en agentes ligeros: el modelo base declara capacidades de tool use, y la cuantizacion Q4_K_M ofrece latencia de decodificacion adecuada para bucles de agente con contexto moderado (2048 tokens en los benchmarks).
-- Despliegue en entornos embebidos o contenedores con poca memoria: las variantes IQ2 e IQ3 (1,3-2,0 GiB) permiten ejecutar el modelo en espacios de memoria reducidos, a costa de mayor perdida de calidad.
-- Pruebas de regresion en CI para pipelines de IA: la disponibilidad de checksums (SHA256SUMS) y de un CSV de benchmarks permite reproducir mediciones de rendimiento de forma automatizada.
+- Prototipado local en portátiles modestos: con Q4_K_M (2,40 GiB) el modelo cabe en una GTX 1650 de 4 GiB con offload Vulkan, como demuestra la propia card, lo que permite desarrollar y probar prompts sin depender de la nube.
+- Asistentes conversacionales de escritorio: el formato GGUF y la etiqueta "conversational" facilitan integrar el modelo en aplicaciones de chat locales mediante `llama-server`.
+- Evaluación de compromiso calidad/tamaño: las tablas de entropía cruzada y KL permiten seleccionar la cuantización adecuada para un presupuesto de disco y RAM concreto (por ejemplo, IQ3_M frente a Q4_K_M).
+- Servicio de inferencia ligero en CPU: la card reporta 24,33 tok/s de generación con Q4_K_M en un i5-9300H, suficiente para tareas de baja concurrencia.
+- Generación de código y uso de herramientas en pipelines locales: si se confirman las capacidades del modelo base, puede emplearse para autocompletado y llamadas a funciones en entornos sin conectividad.
+- Pruebas de regresión de cuantizaciones: los CSV de benchmarks y calidad permiten reproducir y comparar el efecto de cada esquema sobre un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-Benchmarks de cuantizacion medidos por el autor del repositorio (Intel i5-9300H, 4 hilos de CPU, GTX 1650 4 GiB, contexto 2048, 32 tokens de prompt y 16 generados):
+Rendimiento de inferencia medido por el autor del repositorio (i5-9300H, 4 hilos, GTX 1650 4 GiB con offload Vulkan, contexto de 2048, 32 tokens de prompt y 16 generados):
 
 | Formato | Tamano (GiB) | Prompt (tok/s) | Generacion (tok/s) | Generacion vs Q8_0 |
 |---|---:|---:|---:|---:|
-| Q1_0 | 0,87 | 182,11 | 34,27 | 9,81x |
-| IQ1_S | 1,13 | 155,51 | 35,26 | 10,09x |
-| IQ1_M | 1,18 | 138,56 | 28,83 | 8,25x |
-| Q2_0 | 1,49 | 160,99 | 43,39 | 12,41x |
-| Q2_K_S | 1,56 | 144,49 | 35,10 | 10,04x |
-| Q2_K | 1,64 | 135,86 | 26,24 | 7,51x |
-| IQ3_M | 1,94 | 104,62 | 17,60 | 5,03x |
-| Q3_K_M | 2,02 | 120,59 | 19,72 | 5,64x |
-| Q4_K_M | 2,40 | 126,74 | 24,33 | 6,96x |
-| Q4_K_S | 2,33 | 134,05 | 24,89 | 7,12x |
-| Q5_K_M | 2,78 | 100,02 | 20,98 | 6,00x |
-| Q6_K | 3,19 | 75,54 | 15,43 | 4,42x |
-| Q8_0 (referencia) | 4,13 | 32,43 | 3,50 | 1,00x |
+| Q1_0 | 0,87 | 182,11 | 34,27 | 9,81× |
+| IQ1_S | 1,13 | 155,51 | 35,26 | 10,09× |
+| IQ1_M | 1,18 | 138,56 | 28,83 | 8,25× |
+| Q2_0 | 1,49 | 160,99 | 43,39 | 12,41× |
+| Q2_K_S | 1,56 | 144,49 | 35,10 | 10,04× |
+| IQ3_M | 1,94 | 104,62 | 17,60 | 5,03× |
+| Q3_K_M | 2,02 | 120,59 | 19,72 | 5,64× |
+| IQ4_XS | 2,21 | 130,24 | 18,67 | 5,34× |
+| Q4_K_M | 2,40 | 126,74 | 24,33 | 6,96× |
+| Q5_K_M | 2,78 | 100,02 | 20,98 | 6,00× |
+| Q6_K | 3,19 | 75,54 | 15,43 | 4,42× |
+| Q8_0 (referencia) | 4,13 | 32,43 | 3,50 | 1,00× |
 
-El editor del modelo base (Nanbeige) publica una comparativa de benchmarks de coding, tool use y razonamiento, pero los valores numericos no estan disponibles en la informacion proporcionada. Esos resultados corresponden al modelo original, no a estas cuantizaciones.
+Calidad medida sobre WikiText-2 (nats/token, menor es mejor):
+
+| Formato | Entropia cruzada | KL vs BF16 |
+|---|---:|---:|
+| BF16 (referencia) | 3,3805 | 0,0000 |
+| IQ3_M | 3,3344 | 0,3107 |
+| IQ4_XS | 3,3785 | 0,1134 |
+| Q4_K_M | 3,5138 | 0,1593 |
+| Q5_K_M | 3,4055 | 0,0665 |
+| Q6_K | 3,4704 | 0,0339 |
+| Q8_0 | 3,4049 | 0,0064 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible; la card enlaza una figura del publicador con comparativas de coding, tool use y reasoning, pero sin cifras extraíbles.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: desde 0,87 GiB (Q1_0) hasta 4,13 GiB (Q8_0) para los pesos; hay que sumar el espacio del contexto KV. Con 2048 tokens de contexto y 512 MiB de margen de GPU, el autor ejecuta todas las variantes en una GTX 1650 de 4 GiB con offload parcial a CPU.
-- GPU recomendadas: cualquier GPU con Vulkan o CUDA. Para Q8_0 conviene al menos 6-8 GiB de VRAM; para Q4_K_M basta con 4 GiB. En A100 o H100 el modelo es sobredimensionado para su tamano y quedaria limitado por CPU/memoria, no por computo.
-- GPU de consumo: si, cabe en GTX 1650 (4 GiB), RTX 3060, RTX 4060 y superiores. En GPU integrada o solo CPU es viable con cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con servidores de inferencia tipo OpenAI API.
-- Latencia y throughput: en el hardware de referencia, Q4_K_M alcanza 126,74 tok/s de prompt y 24,33 tok/s de generacion; Q8_0 cae a 32,43 tok/s de prompt y 3,50 tok/s de generacion. Las variantes Q2_0 y IQ1_S son las mas rapidas en generacion (43,39 y 35,26 tok/s respectivamente).
+- VRAM estimada: desde ~1,2 GiB (IQ1_M) hasta ~4,2 GiB (Q8_0); Q4_K_M requiere unos 2,5 GiB en disco y espacio equivalente en memoria.
+- GPU recomendadas: cualquier GPU con 4 GiB o más (la card valida GTX 1650 4 GiB); para Q8_0 conviene 6 GiB o más. En GPU de gama alta (RTX 4090, A100) el modelo es trivial en memoria y el cuello de botella pasa a ser el ancho de banda.
+- Cabe en GPU de consumo: sí, desde GTX 1650/RTX 3050 hasta RTX 4090, usando offload parcial o total.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y cualquier frontend compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con APIs de endpoints.
+- Latencia y throughput: medidos por el autor en CPU+GPU mixta, entre 3,50 tok/s (Q8_0) y 43,39 tok/s (Q2_0) de generación; en GPU dedicada con todos los layers en VRAM se esperan cifras superiores, aunque no se publican mediciones de ese escenario.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B (este, cuantizado) | 4,17 B | no disponible | Apache 2.0 | GGUF (31 variantes) | Repositorio de cuantizacion con benchmarks propios |
-| Modelos comparables de ~3-4 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de alternativas en la informacion proporcionada |
+| Nanbeige4.3-3B-GGUF (este) | 4,17B | no disponible | Apache 2.0 | GGUF | 30 cuantizaciones, benchmarks de calidad publicados |
+| Modelo base Nanbeige4.3-3B | 4,17B | no disponible | Apache 2.0 | safetensors (presumible) | Pesos originales en BF16 |
+| Alternativas de ~3-4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de informacion sobre modelos alternativos de la misma categoria en los datos proporcionados, por lo que no es posible establecer una comparativa rigurosa con parametros, contexto y rendimiento verificables.
+No se dispone de información suficiente para comparar con modelos alternativos concretos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de 1 y 2 bits (Q1_0, IQ1_S, IQ1_M, IQ2_XXS, etc.) degradan la calidad de forma significativa; el autor recomienda empezar por Q4_K_M.
-- Los benchmarks de rendimiento corresponden a un unico equipo (i5-9300H + GTX 1650) y no son extrapolables a otro hardware.
-- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
-- Se desconoce la longitud de contexto nativa; los benchmarks usan 2048 tokens, y contextos mayores pueden aumentar el uso de memoria sin garantia de calidad.
-- No se confirman los idiomas soportados; el rendimiento en castellano no esta verificado.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de los artefactos QAD/QAT oficiales, que son distintos de estas cuantizaciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre la fidelidad de las cuantizaciones.
-- Los archivos han sido modificados por cuantizacion; conviene verificar los checksums en SHA256SUMS antes de usarlos en produccion.
+- Las cuantizaciones de 1 y 2 bits "plain" (Q1_0, TQ1_0, Q2_0, TQ2_0) presentan una degradación severa: entropía cruzada entre 15,6 y 20,6 frente a 3,38 de BF16. No son aptas para producción.
+- Las cuantizaciones IQ de 1 bit (IQ1_S, IQ1_M) también degradan notablemente la calidad (entropía cruzada 4,16-4,42; KL 1,51-1,84).
+- Los benchmarks de velocidad se midieron en un único equipo (i5-9300H + GTX 1650) y no son extrapolables a otras configuraciones.
+- La calidad se evaluó únicamente sobre WikiText-2; no hay evaluación en tareas downstream (código, matemáticas, razonamiento).
+- Sesgos, riesgo de alucinación y limitaciones idiomáticas del modelo base: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datasets empleados en su entrenamiento.
+- El repositorio tiene 0 likes y fue creado y actualizado en diciembre de 2026; es un artefacto de cuantización de terceros, no oficial de Nanbeige.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Majipa/Nanbeige4.3-3B-GGUF
+- Repositorio GGUF: https://huggingface.co/Majipa/Nanbeige4.3-3B-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- GGUF oficial del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF
-- Seccion de rendimiento del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B#Model-Performance
-- CSV de benchmarks del repositorio: https://huggingface.co/Majipa/Nanbeige4.3-3B-GGUF/blob/main/benchmarks.csv
-- Checksums: https://huggingface.co/Majipa/Nanbeige4.3-3B-GGUF/blob/main/SHA256SUMS
+- Sección de rendimiento del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B#Model-Performance
+- Figura de benchmarks del publicador: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/resolve/963be8dceaa1c122bf76d50bbc56c5eaff3c0e23/figures/nanbeige43_3b_home_figure_2x4.png
+- CSV de benchmarks de velocidad: https://huggingface.co/Majipa/Nanbeige4.3-3B-GGUF/blob/main/benchmarks.csv
+- CSV de calidad: https://huggingface.co/Majipa/Nanbeige4.3-3B-GGUF/blob/main/quality.csv

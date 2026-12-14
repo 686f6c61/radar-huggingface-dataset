@@ -104,7 +104,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -114,7 +114,7 @@
   "base_model": null,
   "formats": [],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

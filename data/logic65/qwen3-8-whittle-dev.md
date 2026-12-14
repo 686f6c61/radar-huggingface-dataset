@@ -2,101 +2,104 @@
 
 ## Resumen
 
-El repositorio `logic65/Qwen3.8-Whittle-dev` es la vertiente de desarrollo de la familia Whittle, un proyecto de investigación sobre compresión y destilación de modelos de lenguaje. Partiendo del modelo base `Qwen/Qwen3.8-27B-FP8` (Apache 2.0), el autor David Aylward explora quince configuraciones distintas de poda de capas, reducción de ancho y destilación secuencial, documentando para cada una su rendimiento en una batería de 39 prompts de generación y un atlas de 80 sondas de conocimiento. El objetivo no es ofrecer un modelo listo para producción, sino cartografiar qué partes de la arquitectura son prescindibles, cuáles son críticas y cómo se comporta el conocimiento cuando se elimina tejido neuronal.
+Whittle dev es un checkpoint de investigación publicado por David Aylward (usuario logic65) que documenta un proceso de compresión y destilación aplicado sobre Qwen/Qwen3.8-27B-FP8. No es un asistente terminado ni un modelo listo para producción: el propio autor lo describe como una "research preview" y como el registro de un método de compresión junto con sus mediciones. El repositorio contiene principalmente scripts, planes de poda, adaptadores LoRA y mezclas de datos, más que pesos finales utilizables.
 
-La relevancia actual radica en que aborda preguntas abiertas en interpretabilidad y eficiencia: dónde reside el conocimiento factual, cómo afecta la poda a la capacidad de detener la generación (evitar bucles) y si la destilación puede reparar daños estructurales. El README documenta hallazgos como que la atención por sí sola no computa nada (las capas recurrentes son las que procesan) o que la colocación de las capas de atención influye más que la cantidad de parámetros eliminados. No se publican pesos únicos para esta variante dev; el autor recomienda usar la variante `Qwen3.8-Whittle-tri-14.7B` para ejecución práctica, mientras que este repositorio contiene recetas, adaptadores y scripts de entrenamiento.
+El interés técnico del trabajo reside en la metodología experimental: quince "formas" (shapes) del modelo, desde 14,7B hasta 20,8B de parámetros, evaluadas contra el mismo atlas de conocimiento de 80 sondas y la misma batería de generación de 39 prompts. De ahí salen hallazgos concretos sobre dónde reside el conocimiento en la red, cómo se manifiesta el bucle degenerativo como caída de la probabilidad de fin de turno, y por qué la destilación secuencial encadenada acumula error si no se corrige con un objetivo global.
 
-## Especificaciones técnicas
+La relevancia actual es doble: por un lado ofrece datos empíricos poco habituales sobre compresión de transformers de 27B; por otro, advierte de trampas prácticas (limitaciones de llama.cpp con LoRA en esta arquitectura, metadatos de peft rechazados por Hugging Face, normas entrenadas que no se fusionan). El autor indica que la línea activa es ahora Whittle-Next / Whittle-Qwen-3.8, por lo que este checkpoint pertenece a una línea anterior (agosto de 2026).
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas recurrentes y atención (derivada de Qwen3.8-27B-FP8) |
-| Parametros totales | No disponible (múltiples variantes: 16.8B, 20.8B, 18.3B, 14.7B, etc.) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el modelo base es FP8; se mencionan GGUF para otras variantes) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (probablemente safetensors, no confirmado) |
+| Arquitectura | Transformer derivado de Qwen3.8, con estaciones de atención y capas recurrentes (proyección GDN fusionada); el repositorio incluye planes de poda y variantes MoE |
+| Parametros totales | Variable según la forma; el modelo base es de 27B y las variantes medidas van de 14,7B a 20,8B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el base model es FP8; se menciona QLoRA en el proceso de curado) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptadores LoRA y planes en `.pt`; scripts Python y plantillas Jinja) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B-FP8, una arquitectura que combina capas de atención con capas recurrentes (según se desprende del README, que habla de "attention stations" y "recurrent tissue"). El proceso Whittle aplica tres tipos de intervención: poda de capas completas (por ejemplo, eliminar 44 o 48 de las capas totales), reducción del ancho de los MLP (por ejemplo, dividir a la mitad todas las capas) y destilación secuencial (comprimir 64 capas en 32). Tras cada intervención se mide el rendimiento con un atlas de 80 sondas de conocimiento y una batería de 39 prompts de generación.
+El modelo base es Qwen3.8-27B en FP8. Sobre él, el autor aplica un proceso de compresión en varias etapas: poda de profundidad (eliminación de bloques de capas seleccionados por "block pricing" o por identidad medida), poda de anchura (reducción uniforme de las MLP al 50%), destilación de conocimiento de un trunk de 64 capas a uno de 32, y reparación posterior mediante QLoRA y adaptadores de curado (`moe-heal-lora`, `tri-heal-lora`). El repositorio incluye scripts de entrenamiento SFT, destilación, evaluación y construcción de planes MoE (`moe27_build.py`, `kd_moe_train_v2/v3/v4.py`, `a100_sft_tri.py`).
 
-El entrenamiento incluye fases de QLoRA (3 horas en la variante "heal"), fine-tuning global de 90 minutos para corregir la descoordinación del conocimiento tras destilación secuencial, y técnicas de reparación con adaptadores LoRA. El README documenta hallazgos clave: la atención sola no produce salida útil (las capas recurrentes son esenciales), la poda de capas borra conocimiento mientras que la reducción de ancho solo lo degrada temporalmente, y la destilación con un objetivo global (no por etapas) recupera capacidades que parecían perdidas. También advierte de que la fusión de LoRA es obligatoria porque llama.cpp no puede aplicar LoRA a esta arquitectura debido a la proyección GDN fusionada.
+Los hallazgos técnicos documentados son específicos y verificables en las tablas del autor. La destilación secuencial por etapas acumuló un error relativo que creció 70 veces a lo largo de 24 etapas encadenadas, dejando el modelo ensamblado en 12/39 en la batería; noventa minutos de ajuste fino global lo llevaron a 31/39, lo que sugiere que el conocimiento estaba mal coordinado y no destruido (el reconocimiento forzado pasó de 0/7 a 5/7). La absorción de una estación de atención completa en sus dos vecinas recurrentes cuesta 0,0045 de error relativo, frente a 0,035 si se elimina. La colocación de las capas importa más que la cantidad: tres recortes del mismo tamaño y misma regla de selección puntúan 0,648, 0,544 y 0,379 en el atlas, con solo la separación de atención como diferencia. También se documenta que el daño por anchura es latente (el modelo reconoce respuestas que ya no recuerda) mientras que el daño por profundidad borra el conocimiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento básico: las variantes comprimidas mantienen capacidad de completar respuestas, aunque con puntuaciones variables en la batería (desde 12/39 en la destilación sin reparar hasta 36/39 en la mejor variante).
-- Conocimiento factual: el atlas de sondas muestra que el conocimiento no está distribuido uniformemente; ciertos bloques (8-11) contienen información específica de desarrollo web y identificadores raros.
-- Aritmética y sentido común: la variante 48L cut conserva estas capacidades, según la búsqueda web, aunque con errores ocasionales (por ejemplo, el modelo reparado recita la regla de precedencia de operadores pero falla al aplicarla).
-- Sin soporte de tool calling, agentes ni multimodalidad: es un modelo de lenguaje puro, sin capacidades adicionales documentadas.
-- Capacidad de detener la generación: la probabilidad de fin de turno (P(end-of-turn)) cae drásticamente en cortes agresivos, lo que provoca bucles; la restauración de ciertos bloques la recupera.
+- Generación de texto y respuesta a baterías de prompts de conocimiento general y dominios específicos (web-dev, identificadores poco frecuentes), según las mediciones del autor.
+- Reconocimiento forzado entre opciones (forced-choice), usado como métrica de conocimiento latente.
+- Capacidad de parada de turno medible: la probabilidad de fin de turno cae de 0,53 en el modelo intacto a 0,05 en los peores recortes, lo que se traduce en bucles degenerativos.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor señala que el modelo necesita post-entrenamiento.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: el repositorio incluye `chat_template.jinja` y `chat_template_nothink.jinja`, lo que indica soporte de plantilla de chat con y sin etiquetas think; no se detalla el comportamiento del modo de razonamiento.
 
 ## Casos de uso
 
-- Investigación en compresión de modelos: permite estudiar cómo afecta la poda de capas y la reducción de ancho a diferentes habilidades, con métricas detalladas por dominio.
-- Estudio de localización del conocimiento: los resultados con sondas por dominio ayudan a identificar qué bloques almacenan información específica (por ejemplo, web-dev) y cómo se puede preservar.
-- Análisis de destilación y reparación: el repositorio incluye scripts y recetas para reproducir la destilación secuencial y el fine-tuning global, útil para investigar técnicas de recuperación de conocimiento.
-- Desarrollo de técnicas de interpretabilidad: los hallazgos sobre la relación entre atención y capas recurrentes pueden informar diseños de arquitecturas más eficientes.
-- Pruebas de eficiencia en hardware limitado: las variantes más pequeñas (14.7B) pueden ejecutarse en GPUs de consumo, lo que permite experimentar con modelos comprimidos sin grandes recursos.
-- Benchmarking de metodologías de evaluación: la batería de 39 prompts y el atlas de 80 sondas ofrecen un marco reproducible para comparar estrategias de compresión.
+- Investigación en compresión de modelos: el repositorio sirve como banco de pruebas reproducible para comparar estrategias de poda de profundidad frente a poda de anchura, con métricas de atlas y batería ya definidas.
+- Estudio de interpretabilidad: las sondas por dominio y el análisis de la probabilidad de fin de turno permiten investigar dónde se localiza el conocimiento y cómo se manifiesta el fallo de parada en modelos comprimidos.
+- Reproducción de destilación secuencial: los scripts `kd_student_train.py`, `kd_teacher_pass.py` y `kd_moe_train_v*.py` permiten replicar el pipeline y medir la acumulación de error entre etapas.
+- Desarrollo de adaptadores de reparación: los adaptadores `moe-heal-lora` y `tri-heal-lora` con sus máscaras (`masks.pt`) sirven para experimentar con técnicas de curado posteriores a la poda.
+- Docencia y formación técnica: los hallazgos sobre colocación de capas y absorción frente a eliminación son material concreto para explicar el funcionamiento interno de un transformer a gran escala.
+- Evaluación de herramientas: el aviso sobre la incapacidad de llama.cpp de aplicar LoRA a esta arquitectura (por el reshape de la proyección GDN fusionada) es un caso de prueba útil para pipelines de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El README proporciona mediciones internas con una batería de 39 prompts de generación y un atlas de 80 sondas de conocimiento. La siguiente tabla resume las variantes principales y su puntuación en la batería:
+Resultados publicados por el autor sobre el atlas de 80 sondas y la batería de 39 prompts. No se dispone de MMLU, HumanEval ni GSM8K.
 
-| Variante | Parámetros | Puntuación batería (sobre 39) |
-|---|---|---|
-| Whittle-16B v1 heal | 16.8B | 36/39 |
-| 48L cut | 20.8B | 35/39 |
-| Restored 18.3B | 18.3B | 34/39 |
-| v40 identity-guided | 16.8B | 31/39 |
-| Tri repaired | 14.7B | 31/39 |
-| 44L cut | 19.2B | 28/39 |
-| w50 uniform width | 18.3B | 27/39 |
-| Tri raw, pre-heal | 14.7B | 12/39 |
+| Forma | Parámetros | Batería | Método |
+|---|---|---|---|
+| Whittle-16B v1 heal | 16,8B | 36/39 | corte a 44 capas, poda de anchura al 25%, 3 h de QLoRA |
+| 48L cut | 20,8B | 35/39 | 16 capas eliminadas por block pricing, sin entrenamiento |
+| Restored 18.3B | 18,3B | 34/39 | trunk de 44 capas con bloques 8-11 reinsertados a anchura completa |
+| v40 identity-guided | 16,8B | 31/39 | 40 capas elegidas por identidad medida, sin entrenamiento |
+| Tri repaired | 14,7B | 31/39 | 64 capas destiladas a 32 y reparadas |
+| 44L cut | 19,2B | 28/39 | bandas contiguas eliminadas |
+| w50 uniform width | 18,3B | 27/39 | todas las MLP a la mitad, todas las capas conservadas |
+| Tri raw, pre-heal | 14,7B | 12/39 | destilación antes de cualquier reparación |
 
-Además, se reportan mediciones específicas como la probabilidad de fin de turno (0.53 en el modelo intacto, 0.05 en los peores cortes, 0.55 tras restaurar bloques 8-11) y el error relativo de destilación (0.0045 al absorber una estación de atención en sus vecinos recurrentes, frente a 0.035 al eliminarla).
+Datos adicionales: la probabilidad de fin de turno pasa de 0,53 (intacto) a 0,05 (peor recorte) y vuelve a 0,55 al restaurar los bloques 8-11. El error relativo de absorción es 0,0045 frente a 0,035 de eliminación. El error por etapa creció 70 veces en 24 etapas encadenadas.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos para esta variante dev, ya que no se publican pesos únicos.
-- El README indica que los scripts de entrenamiento y las recetas son ejecutables en dos tarjetas gráficas de 12 GB (por ejemplo, dos RTX 3060 o similares).
-- La variante recomendada para ejecución, `Qwen3.8-Whittle-tri-14.7B`, tiene 14.7B parámetros y puede caber en GPUs de consumo con cuantización (no se detalla cuál).
-- La variante 48L cut (20.8B) se ejecuta a 5 tok/s en dos GPUs de 8 GB según la búsqueda web, lo que sugiere que las variantes más pequeñas podrían funcionar en una sola GPU de 12-16 GB.
-- Para despliegue, se menciona compatibilidad con llama.cpp para algunas variantes, pero no con LoRA (requiere fusión previa). Otras opciones como vLLM o TGI no están documentadas.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo de 14,7B en FP16 requiere del orden de 30 GB, y en cuantización de 4 bits alrededor de 8-10 GB; un modelo de 20,8B en FP16 ronda los 42 GB. Estas cifras son estimaciones genéricas, no medidas publicadas por el autor.
+- GPU recomendadas: el autor menciona que los entrenadores y el proof of concept de destilación "corren en dos tarjetas de 12 GB", y que usó horas de GPU alquiladas (los scripts incluyen `a100_sft_tri.py`, lo que sugiere uso de A100 para SFT).
+- Cabe en GPU de consumo: sí, según la afirmación del autor sobre dos tarjetas de 12 GB para los pipelines de entrenamiento; para inferencia del modelo completo en FP8 se requiere hardware de mayor capacidad.
+- Opciones de despliegue: el autor advierte que llama.cpp no puede aplicar LoRA a esta arquitectura por el reshape de la proyección GDN fusionada, por lo que la fusión es obligatoria. No se documentan despliegues con vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos de compresión similares en la información proporcionada. La única comparación directa es con el modelo base `Qwen/Qwen3.8-27B-FP8` (27B parámetros, FP8), del cual se derivan todas las variantes. La siguiente tabla resume las diferencias principales:
+| Modelo | Parámetros | Contexto | Batería propia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Whittle dev (este) | 14,7B-20,8B según forma | no disponible | 12/39 a 36/39 | Apache 2.0 | Pesos parciales, orientado a investigación |
+| Qwen3.8-27B-FP8 (base) | 27B | no disponible | referencia intacta (0,53 de probabilidad de fin de turno) | Apache 2.0 | Público en Hugging Face |
+| Whittle-tri-14.7B | 14,7B | no disponible | variante publicada con pesos probados | Apache 2.0 | Público, recomendado por el autor para ejecución |
+| Whittle-Qwen-3.8-35B-A3B | 35B (MoE) | no disponible | línea activa, sin datos en esta ficha | Apache 2.0 | Público |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B-FP8 (base) | 27B | No disponible | Apache-2.0 | Hugging Face |
-| Qwen3.8-Whittle-tri-14.7B | 14.7B | No disponible | Apache-2.0 | Hugging Face (pesos publicados) |
-| Qwen3.8-Whittle-dev (este repo) | Múltiples (16.8B-20.8B) | No disponible | Apache-2.0 | Repositorio de desarrollo, sin pesos únicos |
-
-No se han encontrado modelos de compresión comparables (por ejemplo, otras podas de Qwen) en la información disponible.
+La comparación con modelos de la misma categoría fuera de la familia Whittle no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio de investigación, no un modelo listo para producción: no se garantiza estabilidad, robustez ni soporte.
-- El README documenta trampas concretas: el modelo reparado puede recitar reglas (como "la multiplicación precede a la suma") pero fallar al aplicarlas (responde 30 para 10 + 2 * 5).
-- La destilación secuencial sin objetivo global degrada severamente el rendimiento (12/39 en la batería); solo el fine-tuning global posterior lo recupera parcialmente.
-- La fusión de LoRA es obligatoria para usar las variantes con llama.cpp; no hay soporte de LoRA en tiempo de inferencia para esta arquitectura.
-- Los adaptadores LoRA pueden contener metadatos con rutas locales que Hugging Face rechaza; se requiere parcheo.
-- No se han evaluado sesgos ni alucinaciones de forma sistemática; los datos de conocimiento provienen de sondas internas, no de benchmarks externos.
-- La licencia Apache-2.0 permite uso comercial, pero al ser un modelo derivado de Qwen3.8-27B-FP8, se deben respetar los términos de la licencia del modelo base.
-- No hay información sobre idiomas soportados; se asume que hereda las capacidades del modelo base, pero no está confirmado.
+- El autor declara explícitamente que el modelo necesita post-entrenamiento y que es una research preview, no un asistente terminado.
+- Sesgos conocidos: no documentados; al derivar de Qwen3.8, hereda los del modelo base, que no se detallan.
+- Riesgo de alucinación y bucles: la caída de la probabilidad de fin de turno de 0,53 a 0,05 en los peores recortes produce bucles degenerativos; es el fallo más documentado.
+- El modelo reparado recita reglas en prosa sin aplicarlas: contesta 30 a "10 + 2 * 5", lo que evidencia que los ejercicios sintéticos enseñan la formulación, no la habilidad.
+- Los fragmentos de replay amplifican el formato que contienen, lo que puede sesgar el estilo de salida.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un checkpoint de investigación sin post-entrenamiento no es apto para producción.
+- Advertencias de tooling: peft escribe una ruta base local en los metadatos del adaptador que Hugging Face rechaza; las normas en `modules_to_save` se entrenan pero no las transporta ni la ruta LoRA ni una fusión ingenua; llama.cpp no puede aplicar LoRA a esta arquitectura.
+- El repositorio (2,2 GB) contiene sobre todo scripts, planes y adaptadores; los pesos de todas las variantes no están subidos.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/logic65/Qwen3.8-Whittle-dev
+- Modelo en Hugging Face: https://huggingface.co/logic65/Qwen3.8-Whittle-dev
 - Variante recomendada para ejecución: https://huggingface.co/logic65/Qwen3.8-Whittle-tri-14.7B
-- Variante 48L cut: https://huggingface.co/logic65/Qwen3.8-Whittle-48L-cut
-- Colección de modelos ejecutables: https://huggingface.co/collections/logic65/whittle-models-you-can-run-6a82e929ca80146cde320f0b
-- Colección de investigación y desarrollo: https://huggingface.co/collections/logic65/whittle-research-and-dev-6a82e929e52c7347edf9ec64
-- Repositorio oficial de Qwen3.8: https://github.com/QwenLM/Qwen3.8
-- Página de OpenLM sobre Qwen3.8: https://openlm.ai/qwen3.8/
-- Documentación de QwenCloud: https://docs.qwencloud.com/changelog/models
+- Línea activa Whittle-Qwen-3.8: https://huggingface.co/logic65/Whittle-Qwen-3.8-35B-A3B
+- Colección "Models you can run": https://huggingface.co/collections/logic65/whittle-models-you-can-run-6a82e929ca80146cde320f0b
+- Colección "Research and dev": https://huggingface.co/collections/logic65/whittle-research-and-dev-6a82e929e52c7347edf9ec64
+- Apoyo al autor: https://ko-fi.com/davida81328
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B-FP8

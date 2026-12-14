@@ -2,113 +2,94 @@
 
 ## Resumen
 
-hum2song es un codificador de contorno melódico (melody-contour encoder) diseñado para la tarea de *query by humming*: recuperar una canción a partir de tarareo, silbido o canto con letra incorrecta o inventada. Lo desarrolla Luigi Rivolta (usuario `luigir5` en Hugging Face) y se presenta junto al artículo "Whistle and Wrong Lyrics: Synthetic Queries Are Not Enough for Real-World Query-by-Melody" (arXiv, cs.SD, 2026). El problema que aborda es concreto: los sistemas de recuperación musical convencionales dependen de letra, timbre o metadatos, mientras que aquí la única señal de entrada es la melodía cantada o silbada por un usuario real.
+hum2song es un codificador de contornos melódicos disenado para la tarea de query-by-melody (busqueda musical por melodia tarareada, silbada o cantada). Lo desarrolla Luigi Rivolta y se publica bajo licencia CC BY 4.0. El modelo resuelve un problema concreto: dada una consulta de audio donde el usuario tararea o silba una melodia, obtener una representacion vectorial que permita recuperar la cancion original por similitud de coseno, ignorando por completo la letra y el timbre.
 
-Técnicamente es un modelo pequeño y muy especializado: una torre única de unos 5,2 millones de parámetros que proyecta una pista de tono (F0) normalizada por tonalidad a un vector de 256 dimensiones con norma L2. La comparación entre consulta y melodía vocal de una canción se hace por similitud coseno. La arquitectura combina un front-end convolucional que reduce la tasa de frames a la mitad con un transformer pre-norm de 6 capas (d=256, 4 cabezas) y un *masked attention pool*. La entrada se muestrea a frames de 20 ms y la longitud de secuencia es variable, por lo que no existe una ventana de contexto en el sentido habitual de los LLM.
+La arquitectura es una red neuronal convolucional seguida de un transformer pre-norm de 6 capas (d=256, 4 cabezas) con pooling de atencion enmascarado, que produce un unico vector L2-normalizado de 256 dimensiones. El modelo es muy ligero, con aproximadamente 5,2 millones de parametros, y comparte una sola torre tanto para consultas como para canciones. La entrada es un contorno de pitch (F0) normalizado por tonalidad con indicador de sonoridad a tramas de 20 ms.
 
-Su relevancia ahora es metodológica: el autor documenta que tres generaciones de datos sintéticos (silbidos generados por modelos físicos, por un modelo musical neuronal comercial y por canto neuronal open source con un modelo de error humano DDSP) mejoraron la recuperación sobre consultas sintéticas pero nunca superaron al modelo base sobre silbidos reales. Es un resultado negativo explícito sobre el uso de datos sintéticos en este dominio, con un benchmark de silbidos reales de MLEnd.
+Es relevante porque aborda una limitacion documentada en la literatura: los datos sinteticos de silbidos y canto con letra incorrecta no transfieren bien a consultas reales. El paper asociado (arXiv:2610.25371) demuestra que el modelo entrenado con datos reales supera a generaciones de datos sinteticos, y publica resultados sobre el benchmark MLEnd de silbidos reales. El repositorio incluye dos variantes: E2b (modelo principal para recuperacion abierta) y un fine-tune cerrado sobre 8 canciones concretas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Front-end convolucional (reduce la tasa de frames a la mitad) + transformer pre-norm de 6 capas (d=256, 4 cabezas) + masked attention pool; una sola torre para consultas y canciones |
+| Arquitectura | CNN front-end + transformer pre-norm de 6 capas (d=256, 4 cabezas) con masked attention pool |
 | Parametros totales | ~5,2 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica: secuencia de frames de 20 ms de longitud variable, sin ventana fija documentada |
-| Tipos de cuantizacion | No disponible (el autor no publica variantes cuantizadas; pesos en fp32 por defecto) |
-| Idiomas soportados | No disponible (el modelo no procesa texto ni letra; la entrada es exclusivamente F0) |
-| Licencia | CC BY 4.0 (pesos); el codigo se rige por los terminos del repositorio de GitHub |
-| Formato de pesos | `safetensors` y `.pt` (checkpoint PyTorch con `model` state_dict, `config` y `step`, sin estado del optimizador) |
-| Entrada | Pista de tono normalizada por tonalidad (F0 en Hz) + flag de voicing, a 20 ms por frame |
-| Salida | Un vector L2-normalizado de 256 dimensiones |
-| Libreria / pipeline | PyTorch, `feature-extraction` |
-| Tamano del repositorio | 0,1 GB |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada variable por tramas de 20 ms; sin limite fijo documentado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo no procesa texto ni letra; opera sobre pitch) |
+| Licencia | CC BY 4.0 (pesos); codigo segun repositorio GitHub |
+| Formato de pesos | safetensors y .pt (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La entrada es una pista de tono (F0) normalizada por tonalidad acompañada de un flag de voicing, con frames de 20 ms. Un front-end convolucional reduce la tasa de frames a la mitad; a continuación, un transformer pre-norm de 6 capas con dimensión 256 y 4 cabezas procesa la secuencia, y un *masked attention pool* colapsa la secuencia temporal en un único vector de 256 dimensiones que se normaliza en L2. El modelo usa una sola torre tanto para consultas como para canciones, de modo que la comparación se reduce a un producto escalar (similitud coseno). La letra y el timbre nunca llegan al modelo: no hay entrada de audio crudo ni de texto.
+La entrada es un contorno de pitch normalizado por tonalidad mas una bandera de sonoridad, muestreado a tramas de 20 ms. Un front-end convolucional reduce a la mitad la tasa de tramas; a continuacion, un transformer pre-norm de 6 capas (dimension 256, 4 cabezas de atencion) y un pooling de atencion enmascarado producen un unico vector L2-normalizado de 256 dimensiones. El modelo emplea una sola torre compartida entre consultas y canciones, lo que permite comparar ambas mediante similitud de coseno.
 
-El entrenamiento tiene dos fases para el modelo principal, **E2b**: primero un InfoNCE simétrico sobre pares hum-to-MIDI de HumTrans, y después un ajuste fino con la pérdida CLEWS (Serrà et al.) sobre ventanas cover-to-original de CHAD. El contorno F0 de las consultas se extrae con RMVPE; para silbidos se emplea un rastreador de picos espectrales. Existe además un ajuste fino *closed-set* de E2b sobre silbidos reales de MLEnd: InfoNCE con enmascaramiento de misma canción sobre pares whistle-to-hum y hum-to-hum de los 136 intérpretes de entrenamiento, 300 pasos con LR 3e-5 y selección de checkpoint por intérpretes de validación. Los intérpretes de train, validación y test son disjuntos, pero las tres particiones usan las mismas 8 canciones de MLEnd. La procedencia de datos es HumTrans (tarareos con etiquetas MIDI), CHAD (fragmentos de covers y originales) y MLEnd Hums and Whistles (tarareos y silbidos de 8 canciones); no se distribuye audio ni dataset en el repositorio.
+El entrenamiento de E2b se realiza en dos fases: primero con InfoNCE simetrico sobre pares hum-to-MIDI de HumTrans, y despues con la perdida CLEWS (Serra et al.) sobre ventanas cover-to-original de CHAD. El F0 de las consultas se extrae con RMVPE; para silbidos se usa un rastreador de picos espectrales. El fine-tune cerrado parte de E2b y aplica InfoNCE con enmascaramiento de misma cancion sobre pares whistle-to-hum y hum-to-hum de MLEnd Hums and Whistles (solo los 136 interpretes de entrenamiento), durante 300 pasos con LR 3e-5. Los interpretes de train, validacion y test son disjuntos, pero las tres particiones usan las mismas 8 canciones. No se distribuye audio ni datasets con el modelo.
 
 ## Capacidades
 
-- Extracción de embeddings de melodía: convierte una pista de F0 en un vector de 256 dimensiones comparable por similitud coseno.
-- Recuperación por tarareo (query by humming) sobre un catálogo de melodías vocales preindexadas.
-- Recuperación por silbido, incluyendo silbidos de usuarios amateur del corpus MLEnd.
-- Canto con letra incorrecta o sin sentido: el modelo ignora la letra por diseño, solo usa el contorno melódico.
-- Normalización por tonalidad, de modo que la consulta se compara correctamente aunque se cante en otra tonalidad.
-- Manejo de secuencias de longitud variable con enmascaramiento en el pooling (consultas de distinta duración que las canciones).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio crudo ni generación de texto: es un extractor de características, no un modelo generativo.
-- Multilingüismo: no aplica, no procesa texto.
+- Extraccion de embeddings de contorno melodico: convierte un contorno de pitch (F0) en un vector de 256 dimensiones L2-normalizado.
+- Recuperacion por melodia (query-by-humming, query-by-whistling, query-by-singing): comparacion por similitud de coseno entre consulta y melodia vocal de canciones.
+- Invariancia a letra y timbre: el modelo no recibe texto ni caracteristicas timbricas, solo pitch y sonoridad.
+- Normalizacion por tonalidad: la representacion es invariante a la tonalidad de la consulta.
+- Soporte de consultas con letra incorrecta o sin sentido (el paper lo evalua explicitamente).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingues: no aplica (no procesa lenguaje natural).
 
 ## Casos de uso
 
-- **Recuperación musical por tarareo en una aplicación de consumo**: el usuario tararea un fragmento, se extrae su contorno F0 con RMVPE, se embebe con `query_contour` y se busca por similitud coseno contra un índice de melodías vocales. Es exactamente el flujo para el que se entrenó E2b.
-- **Búsqueda por silbido en catálogos con melodía vocal clara**: el ajuste fino *closed-set* sobre MLEnd alcanza top-1 de 0,673 y top-3 de 0,820 sobre 339 silbidos reales, útil como referencia de techo en un conjunto cerrado de 8 canciones conocidas.
-- **Identificación de canciones en un contexto de karaoke o *humming* social**: el modelo permite indexar la línea vocal de un catálogo y resolver consultas cantadas sin necesidad de letra ni metadatos editoriales.
-- **Etiquetado y enlazado de archivos de audio amateur**: procesar grabaciones de usuarios que cantan con letra inventada y asignarlas a la obra original correspondiente mediante la melodía, ignorando el texto cantado.
-- **Evaluación de sistemas de extracción de F0**: sirve como banco de pruebas agnóstico al rastreador de pitch, ya que el autor compara RMVPE (voz) con un rastreador de picos espectrales (silbido) sobre el mismo encoder.
-- **Investigación en recuperación de información musical (MIR)**: línea base reproducible y de muy bajo coste computacional (5,2 M de parámetros) para experimentos de query-by-melody sobre HumTrans, MIR-QBSH o MLEnd.
-- **Deduplicación y alineado de versiones**: detectar covers o versiones alternativas de una misma melodía comparando embeddings de sus líneas vocales, ya que el modelo es invariante al timbre y a la letra.
+- Busqueda musical por tarareo en aplicaciones de consumo: el usuario tararea un fragmento y el sistema recupera la cancion original comparando el embedding de la consulta con los embeddings precalculados de las melodias vocales del catalogo.
+- Identificacion de canciones en bibliotecas personales: indexar las melodias vocales de la coleccion del usuario y permitir busquedas por silbido o canto sin necesidad de metadatos ni letras.
+- Sistemas de recomendacion basados en melodia: usar el vector de 256 dimensiones como caracteristica para calcular similitud melodica entre canciones y generar recomendaciones.
+- Investigacion en music information retrieval (MIR): servir como baseline reproducible para experimentos de query-by-melody, con pesos publicados y benchmark sobre MLEnd.
+- Herramientas de anotacion musical: alinear consultas tarareadas con grabaciones de referencia para asistir en tareas de etiquetado de melodia.
+- Deteccion de versiones y covers: comparar la melodia vocal de una grabacion con la de una version cover para identificar correspondencias, aprovechando el entrenamiento con pares cover-to-original de CHAD.
+- Prototipos de karaoke o afinacion: extraer el contorno melodico de una interpretacion y compararlo con la melodia de referencia para evaluar la fidelidad del tarareo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el artículo, sobre intérpretes de test de MLEnd: 339 silbidos reales de 26 intérpretes, consulta silbido-a-tarareo sobre las 8 canciones (azar top-1 = 0,125). Los intervalos de confianza al 95 % son bootstrap sobre clips.
+Resultados del paper sobre el benchmark MLEnd (interpretes de test, 339 silbidos reales de 26 interpretes, recuperacion whistle-to-hums sobre 8 canciones; azar top-1 = 0,125). Intervalos de confianza al 95 % por bootstrap sobre clips.
 
 | Modelo | Top-1 | Top-3 |
 |---|---|---|
 | E2b (zero-shot) | 0,631 [0,581; 0,681] (214/339) | 0,770 |
 | Whistle closed-set fine-tune | 0,673 [0,622; 0,723] (228/339) | 0,820 |
 
-Los intervalos bootstrap por intérprete son mucho más anchos: E2b [0,500; 0,753] y el ajuste fino [0,536; 0,801]. El ajuste fino es *closed-set* sobre canciones conocidas y no constituye una afirmación sobre canciones nuevas.
-
 Resultados de E2b sobre tarareos:
 
-| Benchmark | Top-1 | Top-10 | Detalle |
-|---|---|---|---|
-| HumTrans (test) | 0,996 | 1,000 | Pares hum-to-MIDI |
-| MIR-QBSH | 0,949 | 0,990 | 4.431 consultas, 48 canciones MIDI |
+| Benchmark | Top-1 | Top-10 |
+|---|---|---|
+| HumTrans test | 0,996 | 1,000 |
+| MIR-QBSH (4.431 consultas, 48 canciones MIDI) | 0,949 | 0,990 |
 
-Comparación con datos sintéticos (del apartado de limitaciones del artículo): la mejor ejecución con silbidos sintéticos open source alcanzó 0,619 de top-1 frente a 0,631 de E2b, con diferencia pareada de -0,012 e IC 95 % [-0,038; +0,015], es decir, sin mejora significativa.
+Los intervalos por bootstrap sobre interpretes son amplios (E2b [0,500; 0,753]; fine-tune [0,536; 0,801]). El fine-tune es de conjunto cerrado sobre canciones conocidas y no constituye una afirmacion sobre canciones nuevas. La mejor ejecucion con datos sinteticos de codigo abierto alcanzo 0,619 (diferencia pareada -0,012, IC 95 % [-0,038; +0,015]).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~21 MB en fp32 (5,2 M de parámetros) y ~10,4 MB en fp16. Cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: ninguna en particular; el modelo corre en CPU sin problema. Cualquier GPU (RTX 3060, RTX 4090, A100, H100) es sobredimensionada para la inferencia, que es un único *forward pass* sobre una secuencia corta de frames.
-- Cabe en GPU consumer: sí, en todas, incluidas GPUs integradas y placas tipo Raspberry Pi para la parte del encoder (la extracción de F0 con RMVPE puede ser el cuello de botella real).
-- Opciones de despliegue: el autor solo documenta PyTorch con `load_checkpoint` del paquete `training/` del repositorio y `hf_hub_download` para los pesos. No se documentan exportaciones a vLLM, llama.cpp, Ollama, TGI ni ONNX, y no hay variantes GGUF publicadas.
-- Latencia y throughput: no disponibles en la información proporcionada. A modo de referencia estructural, el coste dominante en un pipeline real será la extracción de F0 (RMVPE o rastreador espectral), no el encoder.
-- Almacenamiento: el repositorio completo ocupa 0,1 GB, incluyendo los dos checkpoints (E2b y el ajuste fino *closed-set*) en `.safetensors` y `.pt`.
+- VRAM estimada: minima, dado que el modelo tiene ~5,2 M de parametros (del orden de decenas de MB en precision completa); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente; tambien funciona en CPU, como muestra el ejemplo de uso de la model card.
+- Cabe en GPU consumer: si, sin restricciones practicas por memoria.
+- Opciones de despliegue: el modelo se carga mediante el paquete `training/` del repositorio GitHub (`load_checkpoint`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible resultados de modelos externos comparables sobre el mismo benchmark (silbidos reales de MLEnd con 8 canciones). El artículo menciona los corpus y métodos auxiliares (HumTrans, CHAD, MLEnd, RMVPE, pérdida CLEWS de Serrà et al.), pero no ofrece cifras de sistemas alternativos de query-by-melody. La única comparación cuantitativa disponible es interna, entre las dos variantes publicadas:
-
-| Variante | Parametros | Entrenamiento | Top-1 (silbidos reales) | Top-3 | Uso previsto |
-|---|---|---|---|---|---|
-| E2b | ~5,2 M | InfoNCE en HumTrans + CLEWS en CHAD | 0,631 | 0,770 | Recuperación abierta sobre canciones nuevas |
-| Whistle closed-set fine-tune | ~5,2 M | E2b + InfoNCE sobre MLEnd (136 intérpretes) | 0,673 | 0,820 | Solo las 8 canciones de MLEnd |
-
-Ambas variantes comparten arquitectura, licencia CC BY 4.0 y formato de pesos; la diferencia es el ajuste fino y, por tanto, el dominio de aplicación.
+No se han publicado comparativas directas con otros codificadores de contorno melodico en la informacion disponible. El paper compara el modelo con generaciones de datos sinteticos (silbidos fisicos, modelo musical neuronal comercial y canto neuronal de codigo abierto con DDSP), pero no con modelos alternativos de recuperacion por melodia. Datos comparativos: no disponible.
 
 ## Limitaciones y advertencias
 
-- **Los datos sintéticos no transfirieron**: tres generaciones de silbidos y canto con letra incorrecta generados sintéticamente mejoraron la recuperación sobre consultas sintéticas pero nunca superaron a E2b sobre silbidos reales. El mejor intento open source quedó en 0,619 de top-1 (diferencia pareada -0,012, IC 95 % [-0,038; +0,015]). El autor lo atribuye a la falta de consultas reales.
-- **Benchmark muy pequeño**: solo 8 canciones y cantantes amateur, con una única semilla por ejecución. Los intervalos de confianza bootstrap por intérprete son anchos (hasta ±0,13 en top-1).
-- **El ajuste fino de silbidos está sobreajustado a MLEnd**: es *closed-set* sobre las 8 canciones conocidas. Para recuperación abierta hay que usar E2b; usar el fine-tune como si generalizara a canciones nuevas sería un error.
-- **Solo melodía**: no puede usar letra ni timbre. Canciones sin una línea vocal melódica clara (instrumentales, rap hablado, voces muy procesadas) son casos difíciles por diseño.
-- **Dependencia del rastreador de F0**: la calidad del embedding está acotada por la extracción de pitch (RMVPE para voz, rastreador de picos espectrales para silbido). Errores de octava o de voicing se propagan directamente.
-- **Riesgo de alucinación**: no aplica en el sentido generativo, pero sí existe riesgo de falso positivo en la recuperación cuando el catálogo contiene melodías muy similares; la salida es una similitud, no una probabilidad calibrada.
-- **Sesgos**: el entrenamiento usa HumTrans, CHAD y MLEnd, con cantantes amateur y un repertorio reducido; el rendimiento fuera de esa distribución (otras culturas musicales, escalas no occidentales, registros extremos) no está evaluado.
-- **Licencia**: pesos bajo CC BY 4.0, que permite uso comercial con atribución; el código se rige por los términos del repositorio de GitHub, que hay que revisar por separado. Los datasets de entrenamiento (HumTrans, CHAD, MLEnd) tienen sus propias condiciones y no se redistribuyen aquí.
-- **Madurez**: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo día (2026-10-18); no hay historial de uso en producción ni resultados de terceros que lo validen.
-- **Enlace al artículo pendiente**: la model card indica que el enlace de arXiv se añadirá cuando el preprint se anuncie, por lo que la referencia bibliográfica aún no es verificable en línea.
+- Los datos sinteticos no transfirieron: tres generaciones de silbidos sinteticos y canto con letra incorrecta mejoraron la recuperacion sobre consultas sinteticas pero nunca superaron a E2b sobre silbidos reales. Las consultas reales son el paso que falta.
+- El benchmark de silbidos reales solo tiene 8 canciones e interpretes aficionados, con una sola semilla por ejecucion; los intervalos por bootstrap sobre interpretes son amplios.
+- El fine-tune de silbidos esta ajustado a las 8 canciones de MLEnd; para recuperacion abierta debe usarse E2b.
+- El modelo es solo de melodia: no puede usar letra, y las canciones sin melodia vocal clara son dificiles.
+- Riesgo de sesgo: el benchmark se limita a interpretes aficionados y a un conjunto reducido de canciones, por lo que el rendimiento en catalogos amplios y profesionales no esta caracterizado.
+- Licencia CC BY 4.0 para los pesos: permite uso comercial con atribucion; el codigo se rige por los terminos del repositorio GitHub.
+- No se distribuye audio ni datasets con el modelo; deben verificarse los terminos de HumTrans, CHAD y MLEnd antes de su reutilizacion.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/luigir5/hum2song
-- Código y paquete de entrenamiento: https://github.com/luiginotmario/hum2song
-- Artículo: "Whistle and Wrong Lyrics: Synthetic Queries Are Not Enough for Real-World Query-by-Melody", Luigi Rivolta, 2026, arXiv cs.SD (enlace arXiv no disponible todavía según la model card)
-- Citación BibTeX (incluida en la model card): `@misc{rivolta2026whistle, title = {Whistle and Wrong Lyrics: Synthetic Queries Are Not Enough for Real-World Query-by-Melody}, author = {Rivolta, Luigi}, year = {2026}, note = {arXiv preprint, cs.SD}}`
-- Búsqueda web: los resultados devueltos no guardan relación con el modelo (contenido sobre guías de videojuegos), por lo que no se han encontrado enlaces adicionales relevantes.
+- Paper (arXiv:2610.25371): https://arxiv.org/abs/2610.25371
+- Codigo en GitHub: https://github.com/luiginotmario/hum2song

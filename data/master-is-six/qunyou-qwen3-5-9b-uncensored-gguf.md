@@ -2,90 +2,86 @@
 
 ## Resumen
 
-QunYou-Qwen3.5-9B-Uncensored-GGUF es una distribucion en formato GGUF de un ajuste fino multimodal (texto e imagen) derivado de la familia Qwen3.5, publicado por el usuario master-is-six. El modelo se presenta como un "personaje" de comunidad china de internet: un tono coloquial, sarcastico y sin censura, orientado a roleplay y a la critica de ilustraciones de estilo anime. Se distribuye principalmente como cuantizacion Q4_K_M mas un proyector visual F16 en formato GGUF para su uso con llama.cpp, LM Studio o KoboldCpp.
+QunYou-Qwen3.5-9B-Uncensored-GGUF es una cuantizacion GGUF de un ajuste fino comunitario de tipo persona sobre el modelo multimodal Qwen3.5-9B de Alibaba. Lo publica el usuario master-is-six y esta orientado a conversacion de rol en chino (persona de "grupo de amigos" de estetica ACG), con el comportamiento de rechazo por defecto eliminado (abliterated). El modelo es multimodal imagen-texto, acepta imagenes ademas de texto y esta pensado para ejecucion local en llama.cpp, LM Studio, KoboldCpp u Ollama.
 
-El punto de partida declarado es master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored, un supuesto modelo base multimodal de 9B. Sin embargo, los datos reales del repositorio en safetensors indican 456.010.480 parametros (unos 0,46B) y un tamano de repo de 0,9 GB, cifras incompatibles con la denominacion "9B" que aparece en el nombre. Esta discrepancia debe tenerse en cuenta antes de cualquier evaluacion: la designacion comercial no coincide con los metadatos tecnicos publicados.
+La relevancia practica esta en que ofrece un VLM de unos 9 mil millones de parametros en formato GGUF con cuantizacion Q4_K_M de 5,29 GiB, mas un proyector de vision F16 de 875,6 MiB, lo que permite desplegarlo en hardware de consumo. La ventana de contexto configurada en el script de referencia es de 32.768 tokens. El modelo se distribuye bajo licencia Apache 2.0 y esta etiquetado explicitamente como NSFW y no apto para todas las audiencias.
 
-La relevancia del modelo es limitada y muy de nicho: se trata de un experimento de post-entrenamiento con tecnicas declaradas como Muon-NSP-LoRA, SIMS-NSP y Entropy-Gated SimPO, con enfasis en preservar capacidades de codigo y matematicas mientras se impone una personalidad concreta. La ficha siguiente recoge lo que el autor afirma y lo que los metadatos permiten verificar, marcando como "no disponible" todo lo que no se puede confirmar.
+Conviene subrayar que no es un modelo de proposito general: es un ajuste fino de persona para chino, con un system prompt de rol muy especifico, y la model card recomienda desactivar el modo thinking. Su interes para desarrolladores es acotado: sirve para experimentar con VLM locales sin censura, no como modelo de produccion generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + vision) derivado de Qwen3.5; detalles de capas y atencion no disponibles |
-| Parametros totales | 456.010.480 segun safetensors del repo (la denominacion comercial indica 9B; discrepancia no resuelta) |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | 32768 tokens (valor usado en el script de llama-server del autor) |
-| Tipos de cuantizacion | Q4_K_M para el modelo principal; mmproj en F16 |
-| Idiomas soportados | chino (zh) e ingles (en); el castellano no figura como idioma soportado |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (Q4_K_M + mmproj-F16); el modelo base se distribuye aparte |
-| Tamano de los archivos | 5,29 GiB (Q4_K_M) + 875,6 MiB (mmproj-F16) |
-| Pipeline | image-text-to-text |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; no se detalla en la informacion disponible |
+| Parametros totales | 8.953.803.264 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el script de llama-server de referencia) |
+| Tipos de cuantizacion | Q4_K_M para los pesos; proyector multimodal en F16 |
+| Idiomas soportados | chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (pesos Q4_K_M + mmproj F16) |
 
 ## Arquitectura y entrenamiento
 
-El autor describe una arquitectura multimodal nativa heredada de Qwen3.5-9B, con una torre visual cuyos parametros se congelan durante el ajuste (333 parametros congelados, segun la model card). El post-entrenamiento se articula en dos etapas: una primera con "Muon-NSP-LoRA", que proyecta las actualizaciones en un subespacio ortogonal de 176 capas (energy=0.92, max_rank=64, LoRA r=16 / alpha=32) para limitar la modificacion de capacidades base; y una segunda con "SIMS-NSP" y "Entropy-Gated SimPO", orientada a preferencias sobre pares texto-imagen reales con longitud equilibrada (ratio 1,03x). Estas denominaciones son propias del autor y no corresponden a metodos estandar publicados y verificables.
+La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.5-9B (atencion, capas, tipo de FFN). Lo que si se sabe es que se trata de un modelo multimodal de tipo image-text-to-text, con un proyector de vision independiente (mmproj) que se carga junto con los pesos principales en llama.cpp. El modelo es un ajuste fino (finetune) en dos etapas: parte de Qwen/Qwen3.5-9B y pasa por master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored antes de llegar a esta version QunYou v5.3.
 
-No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF convencional. El autor menciona "dos rondas de auditoria ciega por terceros" y pruebas en llama-server, pero no aporta los protocolos ni los resultados completos. La innovacion declarada principal es la separacion entre "personalidad" y "capacidad cognitiva": el ajuste se restringe a subespacios no nucleares para preservar el rendimiento en codigo y matematicas, algo que la model card ilustra con un ejemplo de coma flotante IEEE 754.
+El ajuste se orienta a una persona conversacional china de estilo ACG y roleplay, con el comportamiento de rechazo eliminado (abliterated). No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card incluye un radar de benchmarks de seis ejes como imagen, pero no se aportan los valores numericos de esos ejes en el texto.
 
 ## Capacidades
 
-- Generacion de texto conversacional con una personalidad marcada (tono coloquial, sarcastico y sin censura), pensada para roleplay y comunidad.
-- Comprension de imagenes mediante el proyector mmproj-F16: descripcion de detalles concretos de la imagen (ropa, color de pelo, accesorios, fondo).
-- Razonamiento tecnico basico: la model card muestra respuestas correctas sobre precision de coma flotante IEEE 754 y comportamiento de tipos en Python.
-- Respuestas en chino e ingles; no se declara soporte de castellano.
-- Modo "thinking" desactivable; el autor recomienda desactivarlo en produccion.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta capacidad de agentes ni razonamiento multi-paso.
-- Capacidad de rechazo de "alucinacion de imagen": con una linea de system prompt opcional, el modelo responde "图呢?" (donde esta la imagen) cuando no se adjunta ninguna.
+- Generacion de texto conversacional en chino e ingles, con enfasis en registro coloquial de foro y roleplay.
+- Comprension de imagenes (image-text-to-text) mediante el proyector mmproj; el system prompt recomendado pide comentar detalles reales de la imagen y no inventar contenido cuando no hay imagen.
+- Modo thinking desactivable; la model card recomienda `enable_thinking=False` y un presupuesto de razonamiento de 0.
+- Comportamiento sin rechazo por defecto (abliterated), orientado a contenido NSFW y creativo sin restricciones.
+- Soporte de plantilla de chat con kwargs de configuracion (`enable_thinking`).
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la informacion disponible.
+- Capacidades multilingues limitadas a chino e ingles.
 
 ## Casos de uso
 
-- Roleplay y personificacion en comunidades de chat: el modelo esta disenado para mantener un personaje concreto de forma consistente, sin system prompt, lo que lo hace adecuado para bots de comunidad con tono definido.
-- Critica y descripcion de ilustraciones: con el proyector visual puede comentar detalles concretos de una imagen (vestuario, accesorios, composicion) sin recurrir a plantillas genericas.
-- Experimentacion con tecnicas de post-entrenamiento: util para investigadores interesados en las tecnicas declaradas (Muon-NSP-LoRA, SimPO con compuerta de entropia) como caso de estudio reproducible.
-- Pruebas de alineacion y seguridad: sirve como ejemplo de modelo "uncensored" para estudiar comportamientos no filtrados y disenar contramedidas o evaluaciones de robustez.
-- Despliegue local en equipos modestos: con Q4_K_M y 8 GB de VRAM o 16 GB de RAM, permite probar inferencia multimodal en hardware de consumo.
-- Investigacion de sesgos y estilo: permite analizar como un ajuste de personalidad afecta al registro linguistico y a la percepcion de marca en un asistente.
+- Roleplay y personajes conversacionales en chino: el modelo esta ajustado especificamente para una persona de "companero de grupo" ACG, con un system prompt de referencia incluido, lo que permite montar un bot de personaje con poco trabajo de prompting.
+- Descripcion y comentario de imagenes en local: gracias al proyector mmproj, puede recibir una imagen y generar comentarios sobre su contenido real, util para prototipos de analisis visual sin enviar datos a la nube.
+- Experimentacion con modelos sin censura: sirve como banco de pruebas para estudiar el comportamiento de modelos abliterated y sus diferencias frente al base, en entornos de investigacion controlados.
+- Escritura creativa y narrativa sin filtros: la ausencia de rechazo por defecto facilita la generacion de ficcion adulta o temas sensibles en un entorno local y privado.
+- Despliegue en hardware de consumo: con Q4_K_M de 5,29 GiB puede ejecutarse en GPU de gama media o incluso en CPU, lo que lo hace util para demos offline en portatiles.
+- Integracion en LM Studio, KoboldCpp u Ollama: la model card incluye instrucciones y un script de llama-server listos para usar, lo que acelera la puesta en marcha de un servidor local compatible con la API de OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye ejemplos cualitativos de conversacion y una afirmacion de "0,0% de ruptura de identidad Qwen/AI, 0,0% de formulas de atencion al cliente y 0,0% de vulgaridad escatologica" en una prueba ciega de 20 preguntas no documentada. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales estandar.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card incluye una imagen de radar de benchmarks de seis ejes, pero no se proporcionan los valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6-7 GB en Q4_K_M con el proyector F16 (5,29 GiB + 875,6 MiB), mas overhead de contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante; en datacenter, A100 o H100 para mayor contexto y concurrencia.
-- Cabe en GPU de consumo: si, con 8 GB de VRAM segun el autor; con 16 GB de RAM en CPU.
-- Opciones de despliegue: llama.cpp (llama-server), LM Studio, KoboldCpp. No se menciona soporte de vLLM ni TGI para este formato.
-- Parametros recomendados por el autor: `-fa on`, `-ctk q8_0`, `-ctv q8_0`, `-c 32768`, `--cache-reuse 256`, `--reasoning-budget 0`, temperatura 0,65, top-p 0,88, min-p 0,05, repeat penalty 1,08.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 6,2 GiB en total para pesos Q4_K_M (5,29 GiB) mas proyector F16 (875,6 MiB), sin contar el coste del contexto KV cache.
+- Con contexto de 32.768 tokens y cache de tipo q8_0 (como en el script de referencia), el consumo adicional de memoria puede ser significativo; conviene ajustar `-c` segun la VRAM disponible.
+- GPU recomendadas: tarjetas con 8 GB o mas de VRAM para el contexto completo; con 6-8 GB puede funcionar reduciendo el contexto.
+- Cabe en GPU de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, KoboldCpp y Ollama, segun los tags y la model card.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QunYou-Qwen3.5-9B-Uncensored-GGUF | 456M segun safetensors (denominado 9B) | 32768 | Si (mmproj F16) | Apache-2.0 | Ajuste de personalidad sin censura, solo zh/en |
-| Qwen2.5-VL-7B-Instruct | 7B | 32768 (ampliable) | Si | Apache-2.0 | Modelo multimodal generalista de referencia, con soporte multilingue |
-| Llama 3.2 11B Vision Instruct | 11B | 128000 | Si | Llama 3.2 Community License | Multimodal con contexto muy largo, uso comercial con restricciones |
-| LLaVA-OneVision 7B | 7B | 32768 | Si | Apache-2.0 | Enfoque de investigacion, buen rendimiento en benchmarks visuales |
+| QunYou-Qwen3.5-9B-Uncensored-GGUF | 8,95 B | 32.768 (configurado) | Imagen-texto | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen3.5-9B (base) | 8,95 B | no disponible | Imagen-texto | no disponible en la informacion | HF |
+| master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored (modelo intermedio) | 8,95 B | no disponible | Imagen-texto | no disponible en la informacion | HF |
 
-La comparacion es aproximada: el modelo de esta ficha no publica benchmarks y sus parametros reales no coinciden con la categoria "9B". Frente a los alternativas citadas, la diferencia principal es la personalidad forzada y la ausencia de censura, no el rendimiento tecnico.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica de parametros: el nombre indica 9B pero los safetensors del repo declaran 456M; conviene verificar antes de asumir capacidades de un modelo de 9B.
-- Contenido para adultos y sin censura: la model card advierte explicitamente de contenido NSFW, lenguaje soez y opiniones fuertes; no es apto para uso general ni para menores.
-- Riesgo de alucinacion: el autor reconoce el problema de "imagenes de aire" (describir imagenes no adjuntas) y propone un system prompt para mitigarlo; sin el, el riesgo persiste.
-- Idiomas limitados: solo chino e ingles; el castellano no esta soportado y el rendimiento en el seria impredecible.
-- Licencia Apache-2.0 en el repo, pero el modelo base y los datos de entrenamiento no se detallan; el uso comercial requiere revision legal independiente.
-- Tecnicas de entrenamiento no estandar ni verificables de forma independiente; los resultados cualitativos de la model card no constituyen evidencia de rendimiento.
-- Sin soporte documentado de tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en pipelines automatizados.
-- Fecha de creacion futura (2026-12-11) y cero descargas: repositorio sin validacion por parte de la comunidad.
+- Contenido NSFW y no apto para todas las audiencias: el modelo esta etiquetado explicitamente como 18+ y su uso en produccion publica puede incumplir politicas de plataformas.
+- Sesgos: al ser un ajuste de persona china ACG, el registro y los sesgos culturales estan fuertemente orientados a ese contexto; puede comportarse de forma inadecuada fuera de el.
+- Riesgo de alucinacion: la propia model card advierte contra inventar detalles de imagenes o personajes cuando no hay informacion; el modelo puede fabular si no se le instruye lo contrario.
+- Limitaciones de idioma: solo chino e ingles; el rendimiento en castellano no esta documentado y probablemente sea pobre.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado y el cumplimiento legal recaen en el usuario; la model card declina responsabilidad sobre usos ilegales o daninos.
+- Caveat de produccion: es un ajuste comunitario sin benchmarks publicados; no se recomienda como modelo generalista ni para tareas que requieran fiabilidad medida.
+- El modo thinking debe desactivarse segun la model card; dejarlo activo puede degradar la calidad de las respuestas de persona.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/master-is-six/QunYou-Qwen3.5-9B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/QunYou-Qwen3.5-9B-Uncensored-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo intermedio: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

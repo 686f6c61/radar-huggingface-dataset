@@ -2,109 +2,109 @@
 
 ## Resumen
 
-`slavabars/decision-cascade-packs` es un repositorio de pesos de cabezas de decisión (decision heads) entrenadas para la librería [decision-cascade](https://github.com/slavabars/decision-cascade), un framework que implementa decisiones tipadas (Noul, Choice y Score) con confianza calibrada, umbrales de escalado y un modelo de riesgo opcional. No se trata de un modelo de lenguaje al uso: no hay `AutoModel.from_pretrained` ni pipeline de `transformers`, sino un conjunto de cabezas ligeras que se montan sobre un encoder base (GPT-2, DistilGPT-2 o GPT-2-medium) que se referencia por separado mediante la variable `DECISION_MODEL_ID`.
+`slavabars/decision-cascade-packs` es un repositorio de pesos de cabezas de decisión (decision heads) entrenadas para la librería [decision-cascade](https://github.com/slavabars/decision-cascade), desarrollada por el autor slavabars. No se trata de un modelo de lenguaje en el sentido habitual: no es un modelo `transformers` cargable con `AutoModel.from_pretrained` ni un pipeline estándar. El repositorio contiene únicamente los pesos de las cabezas de clasificación y un manifiesto, mientras que el codificador base (encoder) es un modelo separado referenciado mediante la variable de entorno `DECISION_MODEL_ID`.
 
-El problema que resuelve es el de la toma de decisiones selectiva y consciente del riesgo en pipelines de IA: en lugar de generar texto libre, cada cabeza produce una decisión estructurada con una probabilidad calibrada, de forma que el sistema pueda decidir si responder, escalar a un humano o abstenerse. Esto lo hace relevante para arquitecturas de enrutamiento de modelos (routerbench), clasificación de tickets de soporte y sistemas de decisión con umbrales de escalado, donde la calibración (ECE, Brier) importa tanto o más que la precisión bruta.
+El paquete resuelve el problema de la toma de decisiones calibrada y selectiva: dado un texto de entrada, produce decisiones tipadas (Noul, Choice, Score) con confianza calibrada, umbrales de escalado y un modelo de riesgo opcional. Está pensado para enrutamiento de modelos (model routing), cascadas de modelos (model cascades) y predicción selectiva con estimación de incertidumbre, lo que lo hace relevante para sistemas que necesitan decidir cuándo responder localmente y cuándo escalar a un modelo mayor o a un humano.
 
-El repositorio incluye siete packs (tres sobre AG News, uno sobre RouterBench y tres sobre un dataset sintético de soporte en ruso), con métricas de test registradas en `manifest.json`. La librería asociada es la versión v1.5.0 y la licencia del código y los pesos es Apache-2.0, aunque los términos de los datasets de origen son independientes y en varios casos desconocidos.
+La librería asociada es la versión `v1.16.4`, y los pesos se publican bajo revisión `v1.5.0`. El repositorio ocupa 0.0 GB (solo pesos de cabezas y manifiesto), soporta inglés y ruso, y se distribuye con licencia Apache-2.0 para el código y los pesos de las cabezas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cabezas de decisión (Noul / Choice / Score) sobre encoder transformer GPT-2, DistilGPT-2 o GPT-2-medium |
-| Parametros totales | No disponible (el repositorio contiene solo pesos de cabezas; el encoder base es un modelo separado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del encoder base: 1024 tokens en GPT-2 y DistilGPT-2) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) y ruso (ru) |
-| Licencia | Apache-2.0 (código y pesos); licencias de datasets separadas, algunas desconocidas |
-| Formato de pesos | Pesos de cabezas más `manifest.json` con SHA-256 por fichero; no se especifica el formato binario exacto |
-| Version de libreria | v1.5.0 |
-| Tamano del repo | 0.0 GB (según Hugging Face) |
-| Dimension de features | 768 (DistilGPT-2, GPT-2) y 1024 (GPT-2-medium) |
-| Packs incluidos | 7 (public-distilgpt2, public-gpt2, public-gpt2-medium, routerbench-gpt2, support-distilgpt2, support-gpt2, support-gpt2-medium) |
+| Arquitectura | Cabezas de decisión (decision heads) sobre un codificador transformer externo; no es un modelo transformers autónomo |
+| Parámetros totales | No disponible (solo se publican los pesos de las cabezas; el codificador base es externo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del codificador base: GPT-2 tiene 1024 tokens, GPT-2-medium 1024, distilgpt2 1024) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en), ruso (ru) |
+| Licencia | Apache-2.0 (código y pesos de cabezas); las licencias de los datasets subyacentes son independientes |
+| Formato de pesos | Pesos de cabezas más `manifest.json`; no se especifica el formato exacto (probablemente safetensors o binario PyTorch, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-Cada pack consiste en un conjunto de cabezas de decisión entrenadas sobre las representaciones de un encoder transformer congelado o preentrenado. La librería define tres tipos de decisión: `Noul` (decisión binaria o de abstención), `Choice` (clasificación entre opciones) y `Score` (puntuación continua). Cada cabeza produce además una confianza calibrada que permite aplicar umbrales de escalado y, opcionalmente, un modelo de riesgo. La dimensión de entrada de las cabezas coincide con la dimensión oculta del encoder (768 para DistilGPT-2 y GPT-2, 1024 para GPT-2-medium), lo que permite intercambiar encoders sin reentrenar la interfaz.
+El repositorio no contiene un modelo de lenguaje completo, sino un conjunto de cabezas de decisión entrenadas sobre las representaciones de un codificador transformer congelado o externo. Cada pack asocia un codificador base (GPT-2, GPT-2-medium o distilgpt2) con una dimensión de características (768 o 1024) y un conjunto de preguntas tipadas. Las decisiones se modelan en tres tipos: Noul (booleano), Choice (selección entre categorías) y Score (puntuación continua). La confianza se calibra y se exponen umbrales de escalado junto con un modelo de riesgo opcional.
 
-El entrenamiento se realizó sobre tres fuentes de datos: `fancyzhx/ag_news` (clasificación de noticias en cuatro categorías), `withmartian/routerbench` (enrutamiento de consultas entre modelos, variante zero-shot) y un dataset sintético propio de soporte en ruso con seis preguntas (`срочность`, `команда`, `причина`, `накал`, `эскалация`, `удержание`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset sintético ni si se aplicaron técnicas de RLHF o DPO; dado que se trata de cabezas de clasificación y puntuación, es probable que el entrenamiento sea supervisado con funciones de pérdida de calibración, pero este extremo no se confirma en la model card. La reproducibilidad se garantiza mediante `manifest.json`, que fija la versión de la librería, el commit git y el SHA-256 de cada fichero, verificable con `python -m training.recipe.publish_hf --verify`.
+Los packs se entrenan sobre distintos datasets: `email_triage`, `moderation`, `ag_news` (fancyzhx/ag_news), `routerbench_0shot` (withmartian/routerbench), `sql_routing` y un dataset sintético `support` en ruso. Las métricas de test (accuracy, Brier score medio y ECE medio) se almacenan en `manifest.json`, que también fija la versión de la librería, el commit git y el SHA-256 de cada archivo para reproducibilidad. No se detalla el número de tokens de entrenamiento, la composición exacta de los datasets ni si hubo RLHF/DPO; al ser cabezas de clasificación, el entrenamiento es supervisado con etiquetas.
+
+La innovación principal es la integración de predicción selectiva y calibración conformal en un sistema de decisión tipado, con escalado basado en umbrales de confianza y un modelo de riesgo que permite enrutar decisiones costosas o inciertas a un modelo mayor o a revisión humana. El servicio puede servir todos los packs a la vez y selecciona uno según la firma de la pregunta y la dimensión de características.
 
 ## Capacidades
 
-- Decisión tipada con tres modalidades: `Noul` (sí/no o abstención), `Choice` (selección entre opciones discretas) y `Score` (puntuación continua).
-- Confianza calibrada por decisión, con métricas ECE (Expected Calibration Error) y Brier registradas por pack.
-- Umbrales de escalado configurables para derivar decisiones a un humano o a un modelo superior.
-- Modelo de riesgo opcional para decisiones conscientes del coste del error.
-- Clasificación de temas en noticias (packs `public-*` sobre AG News: `topic`, `business`, `tech_level`).
-- Enrutamiento de consultas entre modelos (`routerbench-gpt2`: `escalate`, `route`, `benefit`).
-- Clasificación de tickets de soporte en ruso (`support-*`: urgencia, equipo, causa, intensidad, escalado, retención).
-- Soporte multilingüe limitado a inglés y ruso.
-- No incluye generación de texto, tool calling, agentes multi-paso, visión ni audio: es un componente de decisión, no un LLM generativo.
+- Producción de decisiones tipadas: Noul (booleano), Choice (categoría) y Score (puntuación continua) con confianza calibrada.
+- Estimación de incertidumbre y calibración (ECE, Brier score) para predicción selectiva.
+- Enrutamiento de modelos (LLM routing) y cascadas de modelos con umbrales de escalado.
+- Modelo de riesgo opcional para decisiones con coste asimétrico.
+- Soporte de múltiples packs especializados: triaje de email, moderación, clasificación de noticias, enrutamiento SQL, soporte al cliente en ruso y enrutamiento de benchmarks.
+- Capacidades multilingües limitadas a inglés y ruso (los packs `support-*` usan preguntas en ruso: `срочность`, `команда`, `причина`, `накал`, `эскалация`, `удержание`).
+- Integración con un servicio HTTP (uvicorn + FastAPI) que sirve todos los packs simultáneamente.
+- No soporta tool calling, function calling, agentes multi-paso ni generación de texto libre; es un sistema de clasificación/decisión, no un generador.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en sistemas multi-modelo: el pack `routerbench-gpt2` decide si una consulta debe escalarse a un modelo mayor (`escalate`), a qué ruta enviarla (`route`) y qué beneficio esperado tiene (`benefit`), permitiendo optimizar coste y latencia en producción.
-- Clasificación de tickets de soporte en ruso: los packs `support-*` predicen urgencia, equipo responsable, causa y probabilidad de escalado, lo que permite triar automáticamente la cola de atención y priorizar casos críticos.
-- Filtrado y triaje de noticias: los packs `public-*` clasifican titulares de AG News por tema, relevancia de negocio y nivel técnico, útiles para agregadores o sistemas de recomendación de contenido.
-- Decisión selectiva con abstención: gracias a la confianza calibrada y a los umbrales de escalado, el sistema puede abstenerse cuando la certeza es baja, reduciendo errores en producción a costa de derivar casos a revisión humana.
-- Moderación y clasificación de contenido con umbral de riesgo: el modelo de riesgo opcional permite fijar un coste asimétrico entre falsos positivos y falsos negativos, adecuado para políticas de moderación.
-- Evaluación comparativa de encoders: al compartir interfaz y preguntas entre `distilgpt2`, `gpt2` y `gpt2-medium`, los packs permiten medir el impacto del tamaño del encoder en precisión y calibración sobre la misma tarea.
-- Integración como servicio HTTP: el repositorio incluye un servidor `uvicorn api.server.main:app` que sirve todos los packs a la vez y selecciona uno según la firma de la pregunta y la dimensión de features, facilitando el despliegue como microservicio de decisión.
+- Triaje de correo electrónico: el pack `email-gpt2` decide prioridad, categoría, si requiere respuesta y sentimiento, con confianza calibrada para escalar correos ambiguos a revisión humana. Adecuado por su accuracy de 0.925 en el split de test.
+- Moderación de contenido: el pack `moderation-gpt2` clasifica categoría, acción, necesidad de revisión y severidad, con escalado automático de casos inciertos gracias a su ECE de 0.053.
+- Enrutamiento de consultas a modelos LLM: el pack `routerbench-gpt2` decide si escalar, a qué ruta enviar y el beneficio esperado, permitiendo cascadas coste-eficientes entre modelos locales y remotos.
+- Clasificación de noticias y análisis de negocio: los packs `public-*` sobre `ag_news` determinan tema, si es contenido de negocio y nivel técnico, útiles para filtrado y enrutamiento de contenido editorial.
+- Enrutamiento de operaciones SQL: el pack `sql-gpt2` clasifica operación, complejidad, necesidad de revisión y riesgo con accuracy de 1.000 en test, adecuado para validación previa de consultas en pipelines de datos.
+- Soporte al cliente en ruso: los packs `support-*` determinan urgencia, equipo, causa, intensidad, escalado y retención, permitiendo priorizar tickets y decidir escalados con confianza calibrada (accuracy 0.926 en `support-gpt2`).
+- Predicción selectiva en producción: cualquier pack puede usarse para abstenerse de decidir cuando la confianza cae por debajo de un umbral, delegando en un humano o en un modelo mayor, lo que reduce el coste de errores.
 
 ## Benchmarks y rendimiento
 
-Métricas de test registradas en `manifest.json` por el autor (precisión, Brier medio y ECE medio):
+Métricas publicadas en la model card (medidas en el split de test de cada pack; no garantizan rendimiento en dominios propios):
 
-| Pack | Encoder | Dim | Dataset | Test accuracy | Mean Brier | Mean ECE |
+| Pack | Codificador | Dim | Dataset | Accuracy test | Brier medio | ECE medio |
 |---|---|---:|---|---:|---:|---:|
-| `public-distilgpt2` | distilgpt2 | 768 | ag_news | 0.879 | 0.159 | 0.055 |
-| `public-gpt2` | openai-community/gpt2 | 768 | ag_news | 0.880 | 0.158 | 0.045 |
-| `public-gpt2-medium` | openai-community/gpt2-medium | 1024 | ag_news | 0.873 | 0.162 | 0.056 |
-| `routerbench-gpt2` | openai-community/gpt2 | 768 | routerbench_0shot | 0.548 | 0.457 | 0.057 |
-| `support-distilgpt2` | distilgpt2 | 768 | support | 0.868 | 0.128 | 0.071 |
-| `support-gpt2` | openai-community/gpt2 | 768 | support | 0.926 | 0.084 | 0.038 |
-| `support-gpt2-medium` | openai-community/gpt2-medium | 1024 | support | 0.914 | 0.095 | 0.057 |
+| email-gpt2 | openai-community/gpt2 | 768 | email_triage | 0.925 | 0.120 | 0.042 |
+| moderation-gpt2 | openai-community/gpt2 | 768 | moderation | 0.894 | 0.127 | 0.053 |
+| public-distilgpt2 | distilgpt2 | 768 | ag_news | 0.879 | 0.159 | 0.055 |
+| public-gpt2 | openai-community/gpt2 | 768 | ag_news | 0.880 | 0.158 | 0.045 |
+| public-gpt2-medium | openai-community/gpt2-medium | 1024 | ag_news | 0.873 | 0.162 | 0.056 |
+| routerbench-gpt2 | openai-community/gpt2 | 768 | routerbench_0shot | 0.548 | 0.457 | 0.057 |
+| sql-gpt2 | openai-community/gpt2 | 768 | sql_routing | 1.000 | 0.000 | 0.000 |
+| support-distilgpt2 | distilgpt2 | 768 | support | 0.868 | 0.128 | 0.071 |
+| support-gpt2 | openai-community/gpt2 | 768 | support | 0.926 | 0.084 | 0.038 |
+| support-gpt2-medium | openai-community/gpt2-medium | 1024 | support | 0.914 | 0.095 | 0.057 |
 
-El autor advierte que estas métricas se midieron en el split de test de cada pack y no dicen nada sobre dominios distintos: es necesario calibrar con datos etiquetados propios antes de confiar en las tasas de escalado. No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el sistema no es un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al tratarse de cabezas ligeras sobre un encoder GPT-2 (124M), DistilGPT-2 (82M) o GPT-2-medium (355M), la huella es muy reducida, pero no se dan cifras oficiales.
-- GPU recomendadas: no especificadas; por el tamaño del encoder base, cualquier GPU consumer reciente (RTX 3060 en adelante) debería ser suficiente, aunque este extremo no se confirma en la model card.
-- Cabe en GPU consumer: previsiblemente sí, dado que el encoder base es GPT-2 o variantes; no hay confirmación oficial.
-- Opciones de despliegue: servidor HTTP incluido en la librería (`uvicorn api.server.main:app`), con selección automática de pack por firma de pregunta y dimensión de features. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de componente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: muy baja, ya que solo se cargan las cabezas de decisión más el codificador base. Con GPT-2 (124M parámetros) o distilgpt2 (82M), la inferencia cabe en GPUs consumer de gama baja (4-6 GB) o incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para GPT-2; para GPT-2-medium (355M) se recomiendan 6-8 GB. No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en GTX 1060 6GB, RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU para cargas moderadas.
+- Opciones de despliegue: servicio HTTP propio vía `uvicorn api.server.main:app`; la librería `decision-cascade` (pip) y `huggingface_hub` para descarga. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del codificador base y del hardware.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `slavabars/decision-cascade-packs` | Cabezas de decisión sobre GPT-2 | No disponible (encoder 82M–355M) | No disponible (1024 en GPT-2) | Apache-2.0 | Hugging Face + GitHub |
-| Clasificador GPT-2 fine-tuned estándar | Clasificación supervisada | 124M (GPT-2) | 1024 | Según modelo base | Hugging Face |
-| RouterBench (referencia) | Benchmark de enrutamiento | No aplica | No aplica | No declarada | Hugging Face (`withmartian/routerbench`) |
+| slavabars/decision-cascade-packs | Cabezas de decisión sobre codificador externo | No disponible (cabezas) | Depende del codificador (1024 en GPT-2) | Apache-2.0 | Hugging Face |
+| Modelos de routing LLM (p. ej. RouteLLM, Martian router) | Enrutadores de consultas | No disponible | No disponible | Varía | No disponible en la información |
+| Clasificadores GPT-2 fine-tuned | Clasificación de texto | 124M | 1024 | Varía | Hugging Face |
 
-No se dispone de comparativas publicadas con alternativas equivalentes de decisión calibrada en la información proporcionada; la comparación con clasificadores GPT-2 estándar es estructural (mismo encoder), no de rendimiento.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada, por lo que la comparación se limita a categoría y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo `transformers`: no funciona con `AutoModel.from_pretrained` ni con `pipeline("decision")`; requiere la librería `decision-cascade` y un encoder base configurado por `DECISION_MODEL_ID`.
-- Las métricas publicadas son solo sobre los splits de test de cada pack y no garantizan generalización a dominios propios; el autor recomienda calibrar con datos etiquetados propios antes de confiar en las tasas de escalado.
-- El pack `routerbench-gpt2` presenta una precisión de test baja (0.548) y un Brier alto (0.457), lo que indica dificultad intrínseca de la tarea de enrutamiento zero-shot.
-- Los datasets de origen tienen licencias no declaradas o desconocidas (`ag_news`: unknown; `routerbench_0shot`: not declared), lo que puede afectar al uso comercial aunque los pesos sean Apache-2.0.
-- Idiomas limitados a inglés y ruso; no hay soporte declarado para castellano.
-- Riesgo de sesgo heredado de los datasets de entrenamiento (noticias y tickets sintéticos), no evaluado en la model card.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración incorrecta fuera de distribución, lo que puede producir escalados erróneos.
-- El dataset sintético de soporte no se redistribuye ni se documenta en detalle, lo que limita la auditoría del comportamiento en ruso.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema muy incipiente, sin validación externa conocida.
+- No es un modelo `transformers`: no se puede cargar con `AutoModel.from_pretrained` ni con `pipeline("decision")`; requiere la librería `decision-cascade` y un codificador base externo.
+- Las métricas publicadas corresponden a los splits de test de cada pack y no dicen nada sobre dominios propios; es necesario calibrar con datos etiquetados propios antes de confiar en las tasas de escalado.
+- Los packs `public-*` usan el dataset `ag_news`, cuya licencia es desconocida; el pack `routerbench-gpt2` usa un dataset con licencia no declarada, lo que puede limitar el uso comercial.
+- Los packs `email-gpt2`, `moderation-gpt2` y `sql-gpt2` dependen de datasets upstream cuyas licencias deben consultarse por separado.
+- Soporte lingüístico limitado a inglés y ruso; no hay soporte de castellano en los packs publicados.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí riesgo de calibración incorrecta fuera de distribución, lo que puede provocar escalados erróneos.
+- No soporta tool calling, agentes multi-paso ni generación de texto; su uso está acotado a decisiones tipadas.
+- El pack `routerbench-gpt2` muestra un accuracy de 0.548 y un Brier de 0.457, lo que indica baja fiabilidad en ese dominio concreto.
+- La licencia Apache-2.0 cubre código y pesos de cabezas, pero no los datos de entrenamiento subyacentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/slavabars/decision-cascade-packs
-- Repositorio GitHub de la librería: https://github.com/slavabars/decision-cascade
-- Dataset AG News: https://huggingface.co/datasets/fancyzhx/ag_news
-- Dataset RouterBench: https://huggingface.co/datasets/withmartian/routerbench
-- Encoder GPT-2: https://huggingface.co/openai-community/gpt2
-- Encoder GPT-2-medium: https://huggingface.co/openai-community/gpt2-medium
-- Encoder DistilGPT-2: https://huggingface.co/distilgpt2
+- Repositorio de la librería: https://github.com/slavabars/decision-cascade
+- Dataset ag_news: https://huggingface.co/datasets/fancyzhx/ag_news
+- Dataset routerbench: https://huggingface.co/datasets/withmartian/routerbench
+- Codificador GPT-2: https://huggingface.co/openai-community/gpt2
+- Codificador GPT-2-medium: https://huggingface.co/openai-community/gpt2-medium
+- Codificador distilgpt2: https://huggingface.co/distilgpt2

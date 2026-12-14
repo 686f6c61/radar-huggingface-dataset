@@ -2,36 +2,50 @@
 
 ## Resumen
 
-El modelo `rishanthrajendhran/ideadet-logreg-1m-items` es un clasificador de detección de contenido generado por inteligencia artificial basado en regresión logística, publicado por Rishanth Rajendhran, investigador de la Universidad de Maryland. El nombre sugiere que fue entrenado sobre un millón de elementos, aunque no se dispone de detalles sobre su arquitectura interna, datos de entrenamiento ni métricas de rendimiento. El repositorio tiene un tamaño de 0.0 GB, lo que indica que probablemente no contiene pesos completos o que estos son extremadamente pequeños, y su acceso está restringido (gated) en Hugging Face, requiriendo aceptación de condiciones.
+IdeaLens-LogisticClassifier-PerItem es un detector de procedencia de ideas: no juzga quien escribio las palabras de un documento, sino de quien son las ideas que contiene. Un documento cuyas ideas pertenecen a una persona se clasifica como humano, independientemente de cuanto de su prosa haya sido generada por una IA. Forma parte de la familia de detectores publicada junto a IdeaLens y se entrena sobre el mismo corpus.
 
-A pesar de su licencia Apache 2.0, que permite uso comercial y modificación, la falta de documentación técnica y de archivos de modelo hace que su utilidad práctica sea incierta. Es relevante en el contexto de la detección de textos generados por IA, un área de creciente interés, pero la escasez de información limita su evaluación objetiva. No se han publicado resultados de benchmarks ni especificaciones detalladas en los recursos disponibles.
+Tecnicamente no es un modelo neuronal generativo, sino un clasificador de regresion logistica entrenado sobre embeddings de OpenAI `text-embedding-3-large`. Cada elemento del esquema (outline) del documento se embebe por separado y las puntuaciones por elemento se agregan al documento mediante la media de sus log-odds. El resultado es P(human), con un umbral por defecto de 0,20413 calibrado para una tasa global de falsos positivos del 1%.
+
+Su relevancia actual radica en que aborda un problema que los detectores de prosa no resuelven: distinguir si las ideas de un texto son originales de una persona o generadas por un modelo, incluso cuando el texto final ha sido reescrito o parafraseado. La licencia CC BY-NC-SA 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente regresion logistica, segun el nombre) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repositorio con 0.0 GB) |
+| Arquitectura | Regresion logistica sobre embeddings de OpenAI `text-embedding-3-large` |
+| Parametros totales | no disponible (clasificador lineal; el numero de coeficientes depende de la dimensionalidad del embedding) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende del modelo de embeddings y del extractor de outlines) |
+| Tipos de cuantizacion | no disponible (no aplica a un clasificador lineal) |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | no disponible (repo de 0.0 GB; pesos gestionados por el paquete `idealens`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El nombre "logreg" sugiere una regresion logistica, un modelo lineal clasico para clasificacion binaria, probablemente aplicado sobre caracteristicas extraidas de texto (por ejemplo, frecuencias de n-gramas o embeddings). Sin embargo, no hay datos confirmados sobre el tipo de caracteristicas, el proceso de entrenamiento, el volumen de datos (aunque "1m-items" podria indicar un millon de muestras) ni si se aplicaron tecnicas como regularizacion o validacion cruzada. Tampoco se dispone de informacion sobre el dataset utilizado, la proporcion de clases o la metodologia de evaluacion.
+El detector es un clasificador de regresion logistica que opera sobre embeddings de `text-embedding-3-large` de OpenAI. El pipeline procesa cada elemento del outline de forma independiente: cada item se embebe por separado y se puntua, y las puntuaciones se agregan al nivel de documento mediante la media de sus log-odds. El modelo consume outlines extraidos con un prompt, vocabulario de roles y ejemplos resueltos concretos, y clasifica cada documento en uno de ocho formatos antes de la extraccion.
 
-El tamaño del repositorio (0.0 GB) sugiere que no se han subido pesos del modelo o que estos son despreciables en almacenamiento, lo cual es consistente con un modelo lineal de pocos parametros. Es posible que el repositorio contenga solo codigo o instrucciones de uso, pero no se puede confirmar.
+El entrenamiento utiliza el split de entrenamiento del corpus WildOutlines. Los umbrales se ajustan sobre las 80.000 documentos humanos del split `calibration` de WildOutlines, con cortes globales, por formato y por tematica a tasas de falsos positivos del 0,1%, 0,5%, 1%, 2% y 5%. La extraccion de outlines en produccion usa Gemini 3.7 Flash, el mismo extractor con el que se ajustaron los umbrales, aunque el paquete permite otros proveedores (Vertex, OpenAI, Anthropic, OpenRouter o servidores locales).
 
 ## Capacidades
 
-No se dispone de informacion verificada sobre las capacidades del modelo. Dado que se trata de una regresion logistica, su capacidad se limitaria a clasificacion binaria sobre caracteristicas predefinidas, sin generacion de texto ni razonamiento complejo. No hay evidencia de soporte para tool calling, agentes, multilingue o modalidades adicionales. Toda capacidad especifica debe considerarse no disponible hasta que se publique documentacion oficial.
+- Deteccion de procedencia de ideas a nivel de documento: determina si las ideas contenidas en un texto pertenecen a una persona o a una IA.
+- Puntuacion por elemento: devuelve `item_p_human` para cada item del outline, ademas de la probabilidad agregada del documento.
+- Clasificacion de formato: asigna cada documento a uno de ocho formatos antes de la extraccion del outline.
+- Extraccion de outlines con roles: genera esquemas etiquetados por rol mediante el extractor configurado.
+- Umbrales calibrados: aplica cortes globales, por formato y por tematica a cinco tasas de falsos positivos.
+- Ejecucion en CPU: la inferencia del clasificador no requiere GPU; las llamadas de embedding requieren `OPENAI_API_KEY`.
+- Integracion via paquete: CLI y API de Python a traves de `idealens`.
+- Recalibracion: permite ajustar umbrales sobre documentos humanos de un dominio propio con `idealens calibrate`.
 
 ## Casos de uso
 
-No se han documentado casos de uso concretos por parte del autor. En ausencia de informacion, no es posible recomendar aplicaciones practicas fiables. Un clasificador de regresion logistica podria emplearse, en teoria, para tareas de deteccion de texto generado por IA en entornos academicos o de moderacion de contenido, pero sin datos de rendimiento ni instrucciones de despliegue, cualquier implementacion seria especulativa. Se recomienda no utilizarlo en produccion sin una evaluacion previa exhaustiva.
+- Deteccion de ensayos generados por IA en entornos academicos: el modelo evalua si las ideas de un trabajo son del estudiante aunque la redaccion haya sido asistida, usando los umbrales calibrados al 1% de falsos positivos para reducir acusaciones erroneas.
+- Auditoria editorial de articulos de larga extension: un medio puede puntuar los outlines de los manuscritos recibidos y marcar aquellos cuyas ideas provienen de un modelo, con puntuaciones por item para revisar secciones concretas.
+- Moderacion de plataformas de publicacion: integrado en un pipeline de ingestion, el detector clasifica documentos por formato y aplica el corte correspondiente a cada tematica.
+- Investigacion sobre procedencia de contenido: el paquete permite reproducir el pipeline completo (clasificacion de formato, extraccion de outline y puntuacion) para estudios sobre generacion de texto.
+- Verificacion de originalidad en procesos de contratacion o becas: se puntuan los documentos de los candidatos y se revisan los items con menor P(human) antes de tomar decisiones.
+- Calibracion en dominios especializados: equipos con corpus propios (texto juridico, medico o tecnico) pueden ajustar cortes sobre sus propios documentos humanos con `idealens calibrate` antes de desplegar el detector.
 
 ## Benchmarks y rendimiento
 
@@ -39,25 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre requisitos de hardware. Dado que el repositorio tiene 0.0 GB, es probable que el modelo sea extremadamente ligero y ejecutable en CPU, pero no hay datos confirmados. No se mencionan GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) ni metricas de latencia o throughput.
+- VRAM para inferencia: no aplica al clasificador, que se ejecuta en CPU; el coste computacional principal son las llamadas de embedding a la API de OpenAI.
+- GPU recomendadas: no aplica para el clasificador lineal; el extractor de outlines puede ejecutarse contra Gemini 3.7 Flash via API o contra un servidor local, en cuyo caso los requisitos dependen del modelo elegido.
+- GPU de consumo: no aplica; el detector no necesita GPU.
+- Opciones de despliegue: paquete `idealens` (PyPI) con CLI (`idealens run`, `idealens score`) y API de Python; proveedores de extraccion soportados: Gemini, Vertex, OpenAI, Anthropic, OpenRouter y servidores locales.
+- Latencia y throughput: no disponibles; dependen de la latencia de las llamadas de embedding y de extraccion de outlines.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas de deteccion de IA como GPTZero, Originality.ai o DetectGPT, ya que no se han publicado caracteristicas tecnicas ni resultados de rendimiento. La comparativa queda pendiente de que el autor publique documentacion detallada.
+| Modelo | Enfoque | Nivel de analisis | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| IdeaLens-LogisticClassifier-PerItem | Regresion logistica sobre embeddings | Ideas, por item | CC BY-NC-SA 4.0 | Hugging Face + PyPI |
+| IdeaLens | Detector principal de la familia | Ideas | no disponible en la informacion | Hugging Face |
+| ProseLens | Detector de prosa | Palabras y prosa | no disponible en la informacion | Hugging Face |
+
+Los tres modelos comparten el corpus WildOutlines y el paquete `idealens`. No se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay informacion publicada sobre sesgos, riesgos de alucinacion (irrelevante para un clasificador lineal) o limitaciones de contexto.
-- El acceso al repositorio esta restringido (gated) en Hugging Face, lo que puede dificultar la reproduccion y verificacion.
-- El tamaño del repositorio (0.0 GB) sugiere que no se incluyen pesos del modelo, lo que impide su uso directo hasta que se publique el artefacto.
-- La falta de documentacion tecnica y de benchmarks hace que su fiabilidad y precision sean desconocidas.
-- La licencia Apache 2.0 permite uso comercial, pero sin un modelo descargable su aplicacion practica es nula.
-- No se recomienda su uso en entornos de produccion sin una evaluacion independiente.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin autorizacion; cualquier adaptacion debe distribuirse bajo la misma licencia con atribucion.
+- Dependencia de OpenAI: el modelo usa embeddings de `text-embedding-3-large`, sujetos a los terminos de OpenAI, y requiere `OPENAI_API_KEY`.
+- Solo ingles: el modelo y los umbrales estan calibrados sobre texto web en ingles; para otros idiomas o dominios hay que recalibrar con `idealens calibrate`.
+- Los umbrales no son transferibles: un corte ajustado para este modelo no vale para las puntuaciones de otro modelo.
+- Dependencia del extractor: la calidad de la deteccion depende de la extraccion de outlines; se recomienda usar Gemini 3.7 Flash, el extractor con el que se ajustaron los umbrales.
+- Riesgo de falsos positivos y negativos: el umbral por defecto asume un 1% de falsos positivos a nivel global; en documentos atipicos la tasa puede diferir.
+- No evalua la autoria de las palabras: un texto reescrito por una IA a partir de ideas humanas se clasifica como humano por diseno, lo que puede no ser adecuado para todos los contextos.
+- Sin datos publicos de rendimiento: no hay benchmarks disponibles en la informacion proporcionada para estimar su precision en dominios concretos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/rishanthrajendhran/ideadet-logreg-1m-items)
-- [Modelo relacionado: ideadet-logreg-1m-outline](https://huggingface.co/rishanthrajendhran/ideadet-logreg-1m-outline)
-- [Pagina personal del autor](https://rishanthrajendhran.github.io/)
-- [Perfil de GitHub del autor](https://github.com/RishanthRajendhran/)
-- [Perfil de Google Scholar del autor](https://scholar.google.com/citations?user=UfpytiUAAAAJ&hl=en)
+- Modelo en Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-logreg-1m-items
+- IdeaLens (detector principal): https://huggingface.co/rishanthrajendhran/IdeaLens
+- ProseLens: https://huggingface.co/rishanthrajendhran/ProseLens
+- Dataset WildOutlines: https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
+- Repositorio GitHub del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
+- Paquete en PyPI: https://pypi.org/project/idealens/
+- Paper (arXiv 2610.06778): https://arxiv.org/abs/2610.06778
+- Coleccion IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

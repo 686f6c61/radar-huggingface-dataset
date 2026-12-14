@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Supernova TeraLLM Reranker V1 es un modelo de reranking experimental desarrollado por el proyecto Supernova, enfocado principalmente en el idioma nepalí. Se trata de un Transformer encoder de tipo cross-encoder que puntúa la relevancia de un documento con respecto a una consulta, destinado a integrarse en pipelines de búsqueda y recuperación de información. El modelo se presenta como una línea base de producción o un modelo de investigación, con una arquitectura relativamente ligera de 202,6 millones de parámetros.
+Supernova TeraLLM Reranker V1 es un modelo de reranking (text-ranking) centrado en nepalí, desarrollado por el proyecto Supernova (usuario Supernova11c). Su función es puntuar la relevancia de un documento respecto a una consulta, para insertarse como segunda etapa en pipelines de búsqueda y recuperación de información. Se publica como baseline de producción y modelo de investigación, con licencia Apache 2.0.
 
-La relevancia de este modelo radica en que aborda el nepalí, un idioma con escasos recursos en el ámbito del procesamiento del lenguaje natural y la recuperación de información. Frente a alternativas multilingües generalistas, este modelo pretende ofrecer una solución específica para búsqueda semántica y reranking en nepalí, aunque sus datos de entrenamiento son limitados (un corpus de 5.043 documentos). La arquitectura es un encoder Transformer de 16 capas con una ventana de contexto no especificada, y el checkpoint publicado ocupa aproximadamente 92 MB.
+Arquitectura de tipo Transformer encoder con 16 capas, dimensión oculta de 1024 y cabeza de ranking con salida sigmoidea, sumando 202.593.281 parámetros y un checkpoint de aproximadamente 91,96 MB en `pytorch_model.bin`. El modelo card declara un vocabulario de 4 tokens, un dato atípico que condiciona por completo su utilidad práctica y que se detalla en las limitaciones.
 
-## Especificaciones técnicas
+Es relevante ahora por dos motivos: cubre un nicho poco atendido (recuperación de información en nepalí) y publica de forma explícita y honesta una comparación experimental con Jina Reranker V3 en la que no se declara superioridad. La ficha debe leerse como documentación de un baseline experimental, no como un modelo listo para producción a gran escala.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (cross-encoder) con capa de clasificación para reranking |
+| Arquitectura | Transformer encoder (pair reranker), 16 capas, hidden 1024, feed-forward 4096, multi-head self-attention, dropout 0.1 |
 | Parametros totales | 202.593.281 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el test de compatibilidad usa secuencias de 128 tokens) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el ejemplo de compatibilidad usa entradas de 128 tokens) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | nepalí (ne), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | pytorch_model.bin (PyTorch) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`pytorch_model.bin`), ~91,96 MB |
+
+Cabeza de ranking: Linear 1024 → 512, activación GELU, Linear 512 → 1, activación Sigmoid. Vocabulario declarado del modelo y del tokenizer: 4 tokens. Dimensión de embedding: 1024.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer encoder de 16 capas con tamaño oculto de 1024, feed-forward de 4096 y atención multi-cabeza con dropout de 0.1. Tras el encoder, una cabeza de ranking compuesta por dos capas lineales (1024→512 y 512→1) con activación GELU y una salida sigmoide produce la puntuación de relevancia. El tokenizador es propio y tiene un vocabulario de únicamente 4 tokens, lo que indica que el modelo es un prototipo experimental con un espacio de tokens muy reducido.
+El modelo es un reranker de pares: recibe la concatenación de consulta y documento, la tokeniza, pasa por un embedding de dimensión 1024 y por 16 capas de encoder Transformer con atención multi-cabeza y feed-forward de 4096. La representación del token CLS se proyecta mediante una MLP de ranking (1024 → 512 → 1) con sigmoide final, produciendo una puntuación de relevancia en el rango [0, 1]. No se documenta el mecanismo exacto de interacción consulta-documento ni si emplea segment embeddings o tokens separadores.
 
-El entrenamiento se realizó a partir del dataset nepalés Bharat-NanoMSMARCO (disponible en Hugging Face como carlfeynman/Bharat_NanoMSMARCO_ne), que contiene 5.043 documentos, 50 consultas y 50 juicios de relevancia. A partir de este material se construyeron 1.500 tripletas de entrenamiento (1.000 aleatorias y 500 con hard negatives), divididas en 1.350 para entrenamiento y 150 para validación. No se menciona el uso de RLHF ni DPO; el entrenamiento parece ser supervisado con tripletas de ranking. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset.
+El ajuste fino se realizó sobre 1.500 tripletas derivadas de material de recuperación: 1.000 tripletas aleatorias y 500 con negativos duros, divididas en 1.350 de entrenamiento y 150 de validación. El corpus externo confirmado es Bharat-NanoMSMARCO Nepali (`carlfeynman/Bharat_NanoMSMARCO_ne`), con 5.043 documentos, 50 consultas y 50 juicios de relevancia, bajo licencia CC-BY-4.0. No se documentan número total de tokens de entrenamiento, composición completa del dataset, ni si hubo RLHF o DPO; tampoco se detalla la inicialización de los pesos (si parte de un encoder preentrenado o de entrenamiento desde cero).
 
 ## Capacidades
 
-- Reranking de documentos: puntúa la relevancia de un par consulta-documento y reordena resultados de un recuperador de primera etapa.
-- Búsqueda semántica en nepalí: está específicamente entrenado para consultas y documentos en nepalí.
-- Integración en pipelines RAG: puede usarse como etapa de reranking tras la recuperación inicial.
-- Puntuación de relevancia: genera una puntuación entre 0 y 1 (salida sigmoide) para cada par consulta-documento.
-- Capacidades multilingües limitadas: aunque se declara soporte para inglés, el entrenamiento está centrado en nepalí.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes: no disponible.
-- Modo de razonamiento: no disponible; es un modelo de clasificación de pares, no generativo.
+- Puntuación de relevancia consulta-documento para reranking en pipelines de recuperación.
+- Búsqueda y recuperación semántica en nepalí, con soporte declarado también para inglés.
+- Reranking de resultados de un recuperador de primera etapa (top-K) en arquitecturas de dos fases.
+- Integración en pipelines RAG como etapa de reordenación de fragmentos recuperados.
+- Evaluación de relevancia en investigación de recuperación de información multilingüe.
+- Salida de una puntuación escalar continua por par consulta-documento, apta para ordenación.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en nepalí: el modelo puede integrarse en un sistema de búsqueda para nepalés, donde un recuperador de primera etapa devuelve un conjunto de candidatos y Supernova V1 los reordena según relevancia.
-- Recuperación aumentada por generación (RAG) en nepalés: en un pipeline RAG, el modelo puede seleccionar los pasajes más relevantes para alimentar a un LLM generativo, mejorando la calidad de las respuestas en contextos nepalíes.
-- Investigación en recuperación de información multilingüe: sirve como modelo de referencia para estudiar el rendimiento de cross-encoders en idiomas con pocos recursos.
-- Filtrado de resultados de motores de búsqueda: puede usarse para reordenar los resultados de un motor de búsqueda nepalí según la consulta del usuario.
-- Sistemas de atención al cliente en nepalés: para clasificar documentos de soporte relevantes a una consulta de un usuario nepalí, reduciendo el tiempo de respuesta.
-- Evaluación de relevancia de documentos en corpus nepalíes: el modelo puede puntuar automáticamente la relevancia de documentos en tareas de clasificación o etiquetado de datos.
+- Búsqueda en nepalí de dos etapas: un recuperador ligero (BM25 o embeddings) devuelve los top-K documentos y el reranker reordena según relevancia; el modelo está diseñado específicamente para esta función y el idioma.
+- RAG sobre documentación en nepalí: tras la recuperación de fragmentos, el reranker filtra y ordena los pasajes antes de pasarlos al generador, reduciendo contexto irrelevante en la ventana del LLM.
+- Investigación en recuperación de información de bajos recursos: sirve como baseline reproducible e inmutable para comparar técnicas de minado de negativos duros y objetivos de ranking en nepalí.
+- Evaluación comparativa de rerankers: su documentación incluye un protocolo de comparación con Jina Reranker V3 que puede reutilizarse como plantilla metodológica, aunque el tamaño muestral es insuficiente para conclusiones firmes.
+- Búsqueda interna en catálogos o bases documentales nepalíes: el checkpoint de ~92 MB permite desplegarlo en infraestructura modesta, incluida CPU, para volúmenes de consulta bajos o prototipos.
+- Filtrado de candidatos en sistemas de preguntas y respuestas: puntuar pares consulta-pasaje para descartar los de menor relevancia antes de etapas costosas de generación.
+- Prototipado rápido en CPU: la latencia medida en el entorno experimental del autor fue de 2,84 s por ejemplo en CPU, adecuada para pruebas y demostraciones, no para servicio interactivo de alta concurrencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (como MMLU, HumanEval o MSMARCO) en la información disponible. La model card incluye un benchmark interno de tres ejemplos comparando Supernova V1 con Jina Reranker V3 en tres categorías: matiz histórico, lógica geográfica y extracción de jerga/intención. Los resultados se muestran a continuación:
+El autor publica un benchmark propio de tres ejemplos, no estandarizado:
 
 | Categoría | Supernova V1 | Jina Reranker V3 |
 |---|---|---|
 | Matiz histórico | PASS | PASS |
 | Lógica geográfica | PASS | PASS |
-| Jerga / intención | FAIL | FAIL |
-| Precisión por pares | 2/3 (66,67%) | 2/3 (66,67%) |
+| Jerga / extracción de intención | FAIL | FAIL |
+| Precisión por pares | 2/3 (66,67 %) | 2/3 (66,67 %) |
 
-El margen medio positivo-negativo fue de +0,001901 para Supernova V1 y +0,140182 para Jina-v3, lo que indica que Jina produjo márgenes de separación mucho mayores en este experimento. La latencia media en CPU fue de 2,8418 segundos por ejemplo para Supernova frente a 29,4593 segundos para Jina-v3, aunque estas mediciones son específicas del entorno experimental y no son comparables directamente.
+| Métrica | Supernova V1 | Jina Reranker V3 |
+|---|---|---|
+| Margen medio positivo-negativo | +0,001901 | +0,140182 |
+| Latencia total en CPU (experimental) | 8,5254 s | 88,3780 s |
+| Latencia por ejemplo en CPU | 2,8418 s | 29,4593 s |
+
+El propio autor advierte que el benchmark no establece superioridad sobre Jina Reranker V3: hay empate en precisión y el margen de ranking de Jina es sustancialmente mayor. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, BEIR, MS MARCO u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el checkpoint pesa ~92 MB, por lo que es probable que quepa en GPU de consumo con al menos 4 GB de VRAM en FP16 (aunque el tamaño en memoria depende de la cuantización).
-- GPU recomendadas: no se especifica ninguna; dado el tamaño del modelo, podría funcionar en una RTX 3060 o superior. No se requiere una GPU de datacenter para inferencia.
-- Compatibilidad con GPU de consumo: sí, probablemente en cualquier GPU con 4 GB o más de VRAM.
-- Opciones de despliegue: PyTorch nativo, aunque podría adaptarse a vLLM o TGI si se convierte a formato compatible. No se mencionan cuantizaciones GGUF ni soporte para llama.cpp.
-- Latencia y throughput: en el benchmark interno, la latencia media en CPU fue de 2,84 segundos por ejemplo, pero no se han medido en GPU.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 202,6 M de parámetros, en FP32 el peso ocupa ~0,81 GB y el checkpoint publicado ~92 MB, lo que sugiere un almacenamiento compacto; la VRAM real depende del formato y del tamaño de lote.
+- GPU recomendadas: no documentadas por el autor. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM libre debería alojar el modelo en FP32; no se han publicado pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: sí cabe en GPUs de consumo por tamaño de parámetros, aunque no hay validación publicada ni requisitos oficiales.
+- Despliegue: la librería declarada es PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser un modelo de ranking y no generativo, los servidores de inferencia de LLM no son la vía natural; se integraría mediante un servicio propio en PyTorch.
+- Latencia y throughput: el autor reporta 2,8418 s por ejemplo en CPU en su entorno experimental (tres ejemplos). No hay datos de throughput en GPU ni de latencia con lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento comparado |
 |---|---|---|---|---|---|
-| Supernova TeraLLM Reranker V1 | 202,6 M | no disponible | ne, en | Apache-2.0 | Hugging Face |
-| Jina Reranker V3 | no disponible | no disponible | multilingüe | no disponible | Hugging Face |
-| Otros rerankers (p. ej., BGE-Reranker) | no disponible | no disponible | multilingüe | no disponible | Hugging Face |
+| Supernova TeraLLM Reranker V1 | 202,6 M | no disponible | ne, en | Apache 2.0 | 2/3 en benchmark propio de 3 ejemplos; margen +0,001901 |
+| Jina Reranker V3 | no disponible en la información | no disponible | multilingüe (no detallado) | no disponible en la información | 2/3 en el mismo benchmark; margen +0,140182 |
+| Otros rerankers multilingües (p. ej. familia BGE reranker) | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con Jina Reranker V3 se basa únicamente en el benchmark interno de 3 ejemplos, donde ambos modelos empatan en precisión (2/3), pero Jina muestra un margen de puntuación mucho mayor. No se dispone de datos públicos sobre Jina-v3 para verificar la comparación. No se han identificado otros modelos comparables con datos concretos en la información disponible.
+La única comparación documentada es la de Jina Reranker V3, con tres ejemplos y sin datos de parámetros ni licencia en la información proporcionada. No hay comparación con alternativas específicas para nepalí.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se ha evaluado el modelo en conjuntos de datos diversos; es probable que tenga sesgos derivados del pequeño corpus de entrenamiento (5.043 documentos).
-- Riesgo de alucinación: al ser un reranker, no genera texto, por lo que el riesgo de alucinación no aplica directamente; sin embargo, la puntuación de relevancia puede ser poco fiable fuera de la distribución de entrenamiento.
-- Limitaciones de contexto: no se especifica la longitud máxima de contexto; el test de compatibilidad usa secuencias de 128 tokens, lo que sugiere que el modelo no maneja documentos largos.
-- Vocabulario extremadamente reducido (4 tokens): el tokenizador tiene un vocabulario de solo 4 tokens, lo que indica que el modelo es un prototipo y no es utilizable en producción real sin un tokenizador adecuado.
-- Limitaciones de idioma: aunque se declara multilingüe (ne, en), el entrenamiento se centra en nepalí; el rendimiento en inglés no está verificado.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero el dataset Bharat-NanoMSMARCO ne tiene licencia CC-BY-4.0, que exige atribución y puede tener condiciones adicionales.
-- Advertencia de producción: el modelo se presenta como "experimental" y la comparación con Jina-v3 no demuestra superioridad; se requiere evaluación independiente a mayor escala antes de usar en producción.
+- El vocabulario declarado es de 4 tokens (IDs 0 a 3), tanto en modelo como en tokenizer. Esto implica una capacidad de representación léxica prácticamente nula y limita severamente cualquier uso real sobre texto libre; es el caveat más importante antes de plantear un despliegue.
+- El dataset de recuperación confirmado es muy pequeño: 5.043 documentos, 50 consultas y 50 juicios de relevancia.
+- El ajuste fino se hizo con solo 1.500 tripletas (1.350 de entrenamiento, 150 de validación), insuficiente para una generalización robusta.
+- El benchmark comparativo consta de tres ejemplos y no es un benchmark estandarizado; el propio autor indica que no demuestra superioridad sobre Jina Reranker V3.
+- El margen medio positivo-negativo es muy pequeño (+0,001901), lo que sugiere una separación débil entre documentos relevantes e irrelevantes.
+- El rendimiento puede variar notablemente según dominio y distribución de consultas; se requiere minado de negativos duros adicional y evaluación held-out más amplia.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos (el modelo no genera texto) ni limitaciones de contexto más allá del ejemplo de 128 tokens.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso. El dataset externo Bharat-NanoMSMARCO Nepali está bajo CC-BY-4.0, por lo que su uso derivado requiere cumplir atribución y condiciones del dataset original.
+- Al ser un modelo experimental con 0 descargas y 1 like en el momento de la consulta, no hay evidencia de validación por terceros.
+- El autor declara el checkpoint V1 como baseline inmutable; las mejoras se publicarán en copias de ajuste fino separadas.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Supernova11c/Supernova-teraillm-reranker-v1)
-- [Dataset Bharat-NanoMSMARCO nepalí](https://huggingface.co/datasets/carlfeynman/Bharat_NanoMSMARCO_ne)
-- [Dataset Supernova TeraLLM (datasets de Hugging Face)](https://huggingface.co/datasets/Supernova11c/Supernova-teraillm)
-- [Supernova TeraLLM Embedding V2 (modelo de embeddings del mismo proyecto)](https://huggingface.co/Supernova11c/Supernova-teraillm-Embedding-V2)
-- [Awesome Rerankers (lista de modelos de reranking en GitHub)](https://github.com/agentset-ai/awesome-rerankers)
-- [Top 5 Reranking Models to Improve RAG Results (artículo en Machine Learning Mastery)](https://machinelearningmastery.com/top-5-reranking-models-to-improve-rag-results/)
-- [Rerankers - librería unificada de reranking (GitHub)](https://github.com/AnswerDotAI/rerankers)
+- Modelo en Hugging Face: https://huggingface.co/Supernova11c/Supernova-teraillm-reranker-v1
+- Dataset externo Bharat-NanoMSMARCO Nepali: https://huggingface.co/datasets/carlfeynman/Bharat_NanoMSMARCO_ne
+- Dataset referenciado en los metadatos (Supernova TeraLLM): https://huggingface.co/datasets/Supernova11c/Supernova-teraillm
+- Paper, blog, repositorio o demo oficiales: no disponible en la información proporcionada.

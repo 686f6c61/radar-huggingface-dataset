@@ -2,95 +2,89 @@
 
 ## Resumen
 
-TurboVLA Rokae v3 (variante `toothbrush`) es un modelo visión-lenguaje-acción (VLA) para control de robots bimanuales, publicado por el usuario Noctis12138 en Hugging Face. Está entrenado para una única tarea sobre un robot de doble brazo Rokae AR5 con pinzas paralelas: colocar un vaso en la estantería amarilla con el brazo izquierdo y, después, meter el cepillo de dientes en el vaso con el brazo derecho. No es un modelo de propósito general: es un checkpoint de investigación orientado a pruebas en robot real, con una interfaz de inferencia (`RokaePolicy.predict`) idéntica a la de la versión anterior del proyecto, de modo que solo hay que sustituir código y checkpoint.
+TurboVLA Rokae v3 (toothbrush) es un modelo de visión-lenguaje-acción (VLA) para control robótico bimanual, desarrollado por el usuario Noctis12138 y publicado en Hugging Face. Está diseñado para un único cometido sobre un banco de pruebas real: un par de brazos Rokae AR5 con pinzas paralelas deben colocar una taza en una estantería amarilla con el brazo izquierdo y, acto seguido, introducir un cepillo de dientes en la taza con el brazo derecho. No es un modelo de propósito general, sino un checkpoint de investigación orientado a validar el pipeline de despliegue en hardware físico.
 
-La arquitectura combina un backbone visual DINOv3-L (ViT-L/16) afinado, un codificador de texto BERT congelado y una cabeza de acciones que emite *chunks* de 50 comandos de pose absoluta de efector final a 30 Hz. El checkpoint de inferencia pesa aproximadamente 1,6 GB e incluye pesos, configuración y estadísticas de normalización, por lo que no hace falta descargar DINOv3 por separado. El autor indica un consumo de unos 3 GB de VRAM para inferencia.
+El modelo combina un backbone visual DINOv3-L (ViT-L/16) afinado, un codificador de texto BERT y una cabeza de acción que predice secuencias de comandos de efector final. Acepta tres cámaras RGB (cabeza y muñecas izquierda y derecha) más un vector de estado de 16 dimensiones, y devuelve 50 pasos de consigna absoluta de pose a 30 Hz. El repositorio ocupa 5,4 GB, aunque el checkpoint de inferencia pesa aproximadamente 1,8 GB y el requisito de VRAM declarado es de unos 3 GB.
 
-Resulta relevante por dos motivos concretos: es un ejemplo reproducible de pipeline VLA bimanual real (tres cámaras, estado de 16 dimensiones, filtro de histéresis para la pinza) y documenta una corrección técnica relevante frente a la versión previa, la normalización de acciones por paso de predicción, que resolvía errores milimétricos de agarre. Ahora bien, el modelo tiene 0 descargas y 0 *likes*, no publica benchmarks y su licencia es "other" con restricciones derivadas de DINOv3.
+Su relevancia es acotada pero significativa para la comunidad de robótica: documenta con detalle un flujo completo de entrenamiento y despliegue real (normalización por paso, filtro de histéresis para la pinza, integración IK y suavizado), e incorpora correcciones concretas respecto a la versión anterior del mismo autor, como la normalización de acciones por índice de paso o el aumento de batch global de 12 a 64.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA (visión-lenguaje-acción): backbone visual DINOv3-L (ViT-L/16) afinado + codificador de texto BERT congelado + cabeza de acciones con horizonte de 50 pasos |
-| Parametros totales | no disponible (checkpoint de inferencia de ~1,6 GB, sin desglose de parámetros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en tokens; horizonte de acción de 50 pasos a 30 Hz (≈1,67 s de trayectoria) |
-| Tipos de cuantizacion | no disponible (checkpoint `.pth` en PyTorch, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible; la instrucción de la tarea se proporciona en inglés y debe usarse literalmente |
-| Licencia | `other`: backbone visual bajo DINOv3 License, BERT bajo Apache-2.0, código de terceros en `code/third_party/licenses/` |
-| Formato de pesos | `.pth` (PyTorch), ~1,6 GB; incluye modelo, configuración y estadísticas de normalización |
+| Arquitectura | VLA con backbone visual DINOv3-L (ViT-L/16) afinado, codificador de texto BERT y cabeza de predicción de acciones |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (prompt de tarea fijo, una sola frase) |
+| Tipos de cuantización | no disponible (checkpoint en punto flotante `.pth`, sin variantes GGUF/AWQ publicadas) |
+| Idiomas soportados | no disponible (el prompt de tarea está en inglés y debe usarse literalmente) |
+| Licencia | other (DINOv3 License para el backbone visual; BERT Apache-2.0; terceros en `code/third_party/licenses/`) |
+| Formato de pesos | `.pth` (PyTorch) en `checkpoints/turbovla_step_XXXX.pth` y `stats.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma VLA: percepción visual multiplanar (cámara de cabeza y una muñeca por brazo), estado propioceptivo del robot y una instrucción en lenguaje natural se fusionan para predecir una secuencia de comandos motores. El backbone visual es DINOv3-L ViT-L/16, afinado, y el codificador de texto es BERT, que se mantiene congelado durante el entrenamiento. La salida es un *chunk* de 50 poses absolutas de efector final (16 dimensiones por paso: posición xyz, cuaternión xyzw y apertura de pinza para cada brazo) pensado para ejecutarse a 30 Hz.
+La arquitectura sigue el patrón VLA: tres imágenes RGB se reescalan internamente a 224×224 con relleno negro y se procesan con un ViT-L/16 DINOv3 afinado; el texto de la instrucción pasa por un codificador BERT congelado; ambas representaciones se combinan con el estado propioceptivo de 16 dimensiones (posición xyz, cuaternión xyzw y apertura de pinza por brazo, en el sistema de coordenadas base de cada brazo) para producir una secuencia de 50 comandos absolutos de efector final. El modelo está entrenado para operar a 30 Hz y las consignas van adelantadas unas 4-5 frames respecto a la pose medida.
 
-El entrenamiento es de una sola tarea, con 50 episodios de demostración de la tarea del cepillo de dientes. Las imágenes se aumentan siguiendo el esquema de pi0.5 (recorte y rotación de la cámara de cabeza, *color jitter*) y los episodios se rellenan al final. Se usa un *batch* global de 64 (frente a 12 en la versión anterior) con BERT congelado y tasa de aprendizaje constante tras el *warmup*. La innovación técnica documentada en esta versión es la normalización de acciones por paso de predicción k: la versión previa compartía un único rango para los 50 pasos, lo que hacía que los movimientos milimétricos cercanos cayeran en la misma celda gruesa de la rejilla de acción y provocaran fallos de agarre y colocación. El autor publica primero el checkpoint de mayor número de pasos disponible y, al terminar, `turbovla_step_6000.pth`. No se especifican el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
+El entrenamiento se realizó sobre un conjunto de 50 episodios de la tarea única del cepillo de dientes, con aumento de datos inspirado en pi0.5 (recorte y rotación de la cámara de cabeza, color jitter) y relleno al final de los fragmentos. Se usó batch global de 64 (frente a 12 en la versión previa), BERT congelado y tasa de aprendizaje constante tras un warmup. La innovación técnica más relevante de esta versión es la normalización de acciones por paso de predicción: la versión anterior compartía un único rango para los 50 pasos, lo que hacía que los movimientos milimétricos cercanos cayeran en la misma celda gruesa de la rejilla de acción y provocaran fallos de agarre y colocación. No se documenta el número total de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de comandos motores bimanuales: devuelve un tensor `[50, 16]` de poses absolutas de efector final para los dos brazos Rokae AR5, con cuaterniones xyzw y apertura de pinza en el rango 0..1.
-- Ejecución de una tarea compuesta de dos fases con coordinación entre brazos: colocar el vaso con el brazo izquierdo y depositar el cepillo en el vaso con el brazo derecho.
-- Fusión de tres vistas RGB simultáneas (cabeza, muñeca izquierda, muñeca derecha) con resolución original de entrenamiento de 640×480, reescalada internamente a 224×224 con relleno negro.
-- Condicionamiento por instrucción en lenguaje natural, limitado a la frase exacta de entrenamiento.
-- Integración de estado propioceptivo medido en el mismo instante que las imágenes (`robot_state16`), en el sistema de coordenadas base de cada brazo.
-- Filtrado de pinza mediante `GripperHysteresis`: conmutación solo si la predicción cruza 0.3/0.7 durante 3 pasos consecutivos.
-- No soporta *tool calling*, ni razonamiento multi-paso genérico, ni otras modalidades (audio, vídeo, visión general). No es un modelo de chat ni de generación de texto libre.
+- Predicción de trayectorias bimanuales de efector final: devuelve `[50, 16]` comandos absolutos de pose (posición, cuaternión y pinza por brazo) a 30 Hz.
+- Percepción visual multi-cámara: consume tres vistas RGB simultáneas (cabeza, muñeca izquierda, muñeca derecha) a resolución nativa, típicamente 640×480.
+- Condicionamiento por instrucción en lenguaje natural mediante una frase de tarea fija que debe reproducirse literalmente.
+- Control de pinza paralela con salida probabilística 0..1 y precisión paso a paso declarada de aproximadamente el 99 %.
+- Ejecución de una tarea compuesta de dos fases encadenadas (colocación con brazo izquierdo y manipulación con brazo derecho).
+- No soporta tool calling, function calling, razonamiento multi-paso genérico, modo thinking, visión general, audio ni capacidades multilingües más allá del prompt fijo en inglés.
 
 ## Casos de uso
 
-- Pruebas en robot real de la tarea de referencia: el modelo se usa directamente sobre un Rokae AR5 de doble brazo para reproducir la secuencia vaso-estantería-cepillo, que es exactamente el escenario para el que fue entrenado.
-- Validación de un pipeline VLA completo en laboratorio: sirve como banco de pruebas reproducible (tres cámaras, estado de 16 dimensiones, *chunk* de 50 pasos a 30 Hz) para evaluar latencias, suavizado de comandos y filtros de pinza antes de escalar a más tareas.
-- Autodiagnóstico de integración sin robot: el script `tools_selftest.py --checkpoint` permite verificar que el checkpoint y el entorno (torch, transformers ≥ 4.56) cargan correctamente y que la forma de salida es la esperada.
-- Investigación en manipulación bimanual: la normalización por paso de predicción y el filtro de histéresis son piezas reutilizables en otros proyectos que sufran fallos de precisión en acciones de rango milimétrico.
-- Recolección de *rollouts* para evaluación o *data augmentation*: los 50 comandos por inferencia permiten generar trayectorias densas que pueden compararse con las demostraciones originales para medir error de seguimiento.
-- Comparación de estrategias de aumento de datos: al seguir el esquema de pi0.5 (recorte, rotación, *color jitter*) y entrenar con 50 episodios, el modelo es útil como referencia de ablación en experimentos con pocos datos.
-- Base para *fine-tuning* de tareas similares sobre el mismo hardware: la interfaz `RokaePolicy.predict` y el formato de estado/acción permiten reutilizar la infraestructura, aunque el modelo publicado solo está entrenado para esta tarea.
+- Validación de pipelines VLA en hardware real: el paquete `deploy/` permite arrancar el servicio de modelo, la IK y el suavizado de integración sobre los brazos Rokae AR5 siguiendo el flujo documentado, con `TASK=dual_arm_toothbrush_in_cup_to_yellow_shelf`.
+- Investigación en manipulación bimanual: sirve como referencia reproducible de una tarea de coordinación entre dos brazos con instrucción en lenguaje natural y estado propioceptivo de 16 dimensiones.
+- Pruebas de robustez de filtros de pinza: el `GripperHysteresis` con umbrales 0.3/0.7 y confirmación en 3 pasos consecutivos es un componente reutilizable para estudiar el chatter de apertura y cierre en control a 30 Hz.
+- Benchmark interno de normalización de acciones: permite comparar la normalización por paso frente a la normalización global previa en tareas de precisión milimétrica, como demuestra el cambio de receta de la v3.
+- Integración en bucle cerrado con cinemática inversa: el modelo puede alimentar un controlador que reciba consignas absolutas de pose y las traduzca a articulaciones, útil para medir latencia extremo a extremo en un lazo de 30 Hz.
+- Docencia y formación en robótica de manipulación: el repositorio incluye autocomprobación sin robot (`tools_selftest.py`) y código completo, lo que facilita reproducir la inferencia en laboratorio antes de tocar hardware.
+- Estudio de despliegue con recursos modestos: con unos 3 GB de VRAM, es viable ejecutarlo en una GPU de gama media junto al resto del stack de control.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta una precisión de la pinza por paso del 99 % aproximadamente, medida sobre la predicción de apertura/cierre, y advierte de que un error de una sola trama a 30 Hz puede abrir la pinza de forma indeseada. No hay datos de éxito en tarea, MMLU, HumanEval, GSM8K ni métricas equivalentes.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara una precisión paso a paso de la pinza de aproximadamente el 99 % sobre los datos de entrenamiento, sin métricas de éxito de tarea, MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB, según el autor.
-- GPU recomendadas: el autor no especifica modelos concretos. Por el dato de 3 GB, cualquier GPU con 4 GB o más de VRAM debería ser suficiente; no hay cifras publicadas para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: previsiblemente sí, dado el consumo declarado de ~3 GB (por ejemplo, gamas RTX xx60 o superiores), aunque no hay confirmación explícita del autor.
-- Entorno software: Python ≥ 3.10, PyTorch, `transformers>=4.56` (necesario para el soporte de DINOv3), numpy, scipy, pillow y torchvision.
-- Opciones de despliegue: inferencia nativa en PyTorch mediante `experiments.rokae.policy.RokaePolicy`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no aplican al no ser un modelo de texto generativo.
-- Latencia y throughput: no disponibles. El único dato temporal es que las acciones se ejecutan a 30 Hz y que el *chunk* cubre 50 pasos.
+- VRAM estimada para inferencia: aproximadamente 3 GB según la model card, con el checkpoint de 1,8 GB en punto flotante.
+- GPU recomendadas: no se especifican modelos concretos; por el perfil de memoria, cualquier GPU con al menos 4-6 GB de VRAM libre es suficiente, incluidas RTX 3060, RTX 4060, RTX 4090 o A100/H100 si se comparte con otros procesos.
+- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o más; en 4 GB conviene verificar el consumo real del stack de control.
+- Opciones de despliegue: el paquete propio `deploy/` del repositorio y la API Python `RokaePolicy.predict`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de acciones.
+- Latencia y throughput: no disponibles de forma explícita; el diseño asume ejecución a 30 Hz con 50 pasos predichos por llamada, de los cuales se ejecuta un subconjunto (`n_execute`).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. El único modelo citado en la *model card* es pi0.5, y se menciona exclusivamente como referencia para el esquema de aumento de datos, no como comparación de rendimiento ni de arquitectura.
-
-| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TurboVLA Rokae v3 (toothbrush) | no disponible (~1,6 GB de checkpoint) | 50 pasos de acción a 30 Hz | sin benchmarks publicados | `other` (DINOv3 License + Apache-2.0) | Hugging Face, 0 descargas |
-| pi0.5 | no disponible | no disponible | no disponible | no disponible | citado solo como referencia de aumento de datos |
-| Otros VLA bimanuales (OpenVLA, π0, RDT-1B, ACT) | no disponible | no disponible | no disponible | no disponible | no evaluados en la informacion disponible |
+| TurboVLA Rokae v3 (toothbrush) | VLA bimanual, tarea única | no disponible | prompt fijo | other (DINOv3 + Apache-2.0) | Hugging Face, 0 descargas |
+| pi0.5 (referencia citada por el autor) | VLA generalista | no disponible en esta ficha | no disponible | no disponible | no disponible |
+| Versión previa TurboVLA Rokae | VLA bimanual | misma base | prompt fijo | other | repositorio anterior del autor |
+
+La comparación cuantitativa con alternativas no está disponible: la model card solo menciona pi0.5 como inspiración para el aumento de datos y la versión anterior del propio modelo como línea base de los cambios de receta. No se aportan métricas de rendimiento que permitan un contraste objetivo.
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola tarea: solo ejecuta la secuencia entrenada. Cualquier otra instrucción queda fuera de su distribución y no hay evidencia de generalización.
-- La instrucción debe introducirse literalmente: "place the cup on the yellow shelf with the left arm, then put the toothbrush into the cup with the right arm". No se documenta tolerancia a paráfrasis ni a otros idiomas.
-- Dependencia fuerte del *hardware*: robot Rokae AR5 de doble brazo, pinzas paralelas, tres cámaras RGB con montaje concreto y estado leído en el sistema base de cada brazo. Cambiar la calibración o la disposición de las cámaras invalida el modelo.
-- Precisión de la pinza: entrenada solo con valores 0/1, con ~99 % de acierto por paso. Un único fallo a 30 Hz puede abrir la pinza; el autor recomienda encarecidamente usar `GripperHysteresis` (umbrales 0.3/0.7 con 3 pasos consecutivos).
-- Desfase temporal: la fila 0 de la salida no corresponde a la pose actual, sino que va 4–5 fotogramas por delante de la pose medida. Ignorar esto introduce error de seguimiento.
-- Las imágenes deben pasarse en RGB (no BGR), a resolución original y sin recorte ni escalado previo; el modelo aplica internamente el relleno y el reescalado a 224×224.
-- Entrenamiento con solo 50 episodios de una tarea: riesgo alto de sobreajuste al entorno concreto y baja robustez ante cambios de iluminación, posiciones de objetos o distracciones no vistas.
-- Riesgo de acciones físicamente inválidas o inseguras: el modelo no incorpora comprobaciones de colisión ni límites articulares; cualquier despliegue real necesita una capa de seguridad externa.
-- Licencia `other`: el backbone visual derivado de DINOv3 está sujeto a la DINOv3 License, lo que condiciona el uso comercial. BERT es Apache-2.0. Hay que revisar `code/assets/dinov3-vitl16-pretrain-lvd1689m/LICENSE.md` y `code/third_party/licenses/` antes de cualquier uso productivo.
-- Los datos de entrenamiento no se distribuyen con el repositorio, por lo que no es posible reproducir el entrenamiento ni auditar la composición del dataset.
-- Estado del proyecto: 0 descargas y 0 *likes*, con checkpoints publicados de forma incremental (el de referencia final es el de 6000 pasos). No hay validación externa ni resultados de terceros.
-- Idiomas y cobertura multilingüe: no disponibles.
+- Modelo de tarea única: solo ejecuta la instrucción del cepillo de dientes y la frase debe introducirse literalmente; cualquier variación puede degradar el comportamiento.
+- Sin datos de sesgo, alucinación o robustez fuera de distribución; al ser un modelo de acciones, el riesgo principal es ejecutar movimientos incorrectos sobre hardware físico.
+- El prompt está en inglés y no se declaran capacidades multilingües.
+- La pinza se entrenó solo con valores 0 y 1; la salida es probabilística y requiere el filtro `GripperHysteresis` para evitar aperturas espurias por un único frame mal clasificado.
+- El estado y las consignas se expresan en el sistema base de cada brazo, con posición en metros y cuaternión xyzw; un error de convención rompe la integración.
+- La primera fila de la predicción no corresponde a la pose actual: las consignas van adelantadas 4-5 frames, lo que exige tenerlo en cuenta al sincronizar con el controlador.
+- Licencia restrictiva: el backbone DINOv3 impone la DINOv3 License, por lo que el uso comercial requiere revisar `code/assets/dinov3-vitl16-pretrain-lvd1689m/LICENSE.md` y las licencias de terceros.
+- Los datos de entrenamiento no se distribuyen con el repositorio, lo que limita la reproducibilidad del ajuste.
+- El checkpoint publicado puede quedar obsoleto: el autor indica que se debe usar siempre el de mayor número de pasos (`turbovla_step_6000.pth` cuando esté disponible).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Noctis12138/turbovla-rokae-toothbrush
-- Código de inferencia dentro del repositorio: `code/experiments/rokae/policy.py`
+- Paquete de despliegue en el repositorio: `deploy/README.md`
 - Notas de cambios de la versión: `code/FIX_1019.md`
-- Autodiagnóstico: `code/tools_selftest.py`
 - Licencia del backbone visual: `code/assets/dinov3-vitl16-pretrain-lvd1689m/LICENSE.md`
 - Licencias de terceros: `code/third_party/licenses/`
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la búsqueda web realizada; los resultados obtenidos no guardaban relación con el modelo.
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

@@ -2,100 +2,89 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct es un modelo de lenguaje causal de 7.610 millones de parametros (6.530 millones sin contar los embeddings) desarrollado originalmente por Alibaba Cloud (equipo Qwen) y publicado bajo licencia Apache 2.0. Este repositorio concreto, alojado por ExclusiveMoviesOfficial, es una copia byte a byte de los pesos del modelo original en la revision `a09a35458c702b33eeacc393d103063234e8bc28`: no ha sido entrenado, ajustado ni modificado por el publicador. Es relevante porque ofrece el comportamiento del Qwen2.5-7B-Instruct original con verificacion de integridad declarada (12 archivos comparados por sha256).
+Qwen2.5-7B-Instruct es la variante afinada para instrucciones del modelo Qwen2.5-7B, desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Esta publicacion concreta en Hugging Face corresponde al repositorio del usuario ExclusiveMoviesOfficial, que redistribuye los pesos del modelo oficial bajo licencia Apache 2.0. El modelo resuelve tareas de generacion de texto, conversacion multi-turno, razonamiento, codigo y matematicas, y es relevante porque la familia Qwen2.5 se ha consolidado como una de las referencias abiertas en el rango de 7.000 millones de parametros, con buen equilibrio entre calidad y requisitos de hardware.
 
-El modelo pertenece a la familia Qwen2.5, que abarca modelos base e instruidos de 0,5 a 72 mil millones de parametros. Esta variante de 7B incorpora mejoras sobre Qwen2 respecto a conocimiento, codigo, matematicas, seguimiento de instrucciones, generacion de textos largos y salidas estructuradas (JSON, tablas). Soporta contexto completo de 131.072 tokens con generacion de hasta 8.192 tokens y cobertura multilingue de mas de 29 idiomas, aunque la model card del repositorio declara unicamente `en` en el campo de idiomas.
+Arquitectura transformer densa (no MoE) con 7.615.616.512 parametros segun los metadatos del Hub, ventana de contexto de 32.768 tokens en la version oficial y soporte de hasta 8.192 tokens de generacion. El repositorio ocupa 15,2 GB en safetensors en precision completa (BF16), lo que facilita su despliegue en GPUs de 16-24 GB con cuantizacion o en configuraciones multi-GPU.
 
-La arquitectura es un transformer causal con RoPE, SwiGLU, RMSNorm y sesgo en las proyecciones QKV de atencion, con 28 capas y atencion GQA (28 cabezas de consulta, 4 de clave/valor). Es un modelo denso, no MoE, orientado a chat y generacion de texto, con soporte de tool calling y despliegue en vLLM, TGI y transformers.
+La ficha se basa unicamente en la informacion disponible del repositorio y en las especificaciones publicas conocidas de la familia Qwen2.5; los datos no verificables se marcan como "no disponible". El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm y sesgo QKV; 28 capas; GQA (28 cabezas Q, 4 KV) |
-| Parametros totales | 7.615.616.512 (7,61B); 6,53B sin embeddings |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens completos; generacion de hasta 8.192 tokens. `config.json` por defecto a 32.768 tokens; extension a 131K mediante YaRN (factor 4.0) |
-| Tipos de cuantizacion | No especificados en la informacion disponible (pesos en safetensors, presumiblemente bf16/fp16 por el tamano del repo de 15,2 GB; cuantizaciones GGUF/AWQ no listadas en este repo) |
-| Idiomas soportados | La model card original declara mas de 29 idiomas (chino, ingles, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, vietnamita, tailandes, arabe, entre otros); los metadatos del repo declaran solo `en` |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only denso (familia Qwen2) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (especificacion oficial Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | no disponible en el repo (pesos en BF16 safetensors); cuantizaciones GGUF/AWQ/GPTQ no publicadas por este autor |
+| Idiomas soportados | en (segun metadatos del repo); la familia oficial soporta 29 idiomas, no verificado en esta publicacion |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only causal con 28 capas, normalizacion RMSNorm, activacion SwiGLU, embeddings rotatorios (RoPE) y atencion con query-key-value bias. Usa Grouped Query Attention con 28 cabezas de consulta y 4 de clave/valor, lo que reduce el coste de memoria del KV cache en inferencia. El contexto nativo del `config.json` es de 32.768 tokens; para alcanzar los 131.072 tokens se aplica YaRN (paper arXiv:2309.00071) con factor 4.0 y `original_max_position_embeddings` de 32768.
+El modelo sigue la arquitectura Qwen2: transformer decoder-only con atencion por causalidad, normalizacion RMSNorm, activacion SwiGLU, embeddings de tokens con peso atado (tied embeddings) y uso de RoPE (Rotary Position Embeddings) para la codificacion posicional, con soporte de contexto extendido hasta 32.768 tokens. La variante Instruct se obtiene mediante ajuste supervisado (SFT) seguido de optimizacion por preferencias humanas (RLHF/DPO, segun la documentacion oficial de Qwen2.5), lo que mejora la adherencia a instrucciones, la utilidad de las respuestas y la seguridad.
 
-El entrenamiento consta de dos fases: preentrenamiento y postentrenamiento (instruccion). La model card original atribuye las mejoras en codigo y matematicas al uso de modelos expertos especializados en esos dominios durante el entrenamiento, y menciona mejoras en seguimiento de instrucciones, generacion de textos largos (mas de 8K tokens), comprension de datos estructurados y robustez ante diversidad de system prompts. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO, aunque la designacion "Instruct" y las referencias a postentrenamiento implican tecnicas de alineacion no especificadas aqui.
+Los detalles concretos de composicion del dataset de entrenamiento (numero de tokens, mezcla de dominios, proporciones de codigo y matematicas) no estan disponibles en la informacion proporcionada para esta publicacion. La model card oficial de Qwen2.5-7B-Instruct reporta entrenamiento sobre varios billones de tokens con refuerzo en datos de matematicas y programacion, pero esta ficha no puede confirmar esos numeros para el repositorio redistribuido. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal en esta variante.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla de chat (`apply_chat_template`).
-- Razonamiento y conocimiento general mejorados respecto a Qwen2.
-- Generacion de codigo y matematicas, con mejoras atribuidas a modelos expertos especializados.
-- Seguimiento de instrucciones robusto ante distintos system prompts y configuracion de roles (role-play).
-- Generacion de textos largos de mas de 8K tokens.
-- Comprension y generacion de datos estructurados, especialmente JSON y tablas.
-- Soporte de contexto largo hasta 131.072 tokens mediante YaRN.
-- Capacidades multilingues en mas de 29 idiomas segun la model card original.
-- Compatibilidad con text-generation-inference y endpoints compatibles.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
+- Generacion de texto y conversacion multi-turno con mantenimiento de contexto largo (hasta 32.768 tokens en la version oficial).
+- Razonamiento de varios pasos y resolucion de problemas matematicos.
+- Generacion y explicacion de codigo en multiples lenguajes de programacion.
+- Soporte de tool calling / function calling segun la documentacion de la familia Qwen2.5 (no verificado en esta publicacion concreta).
+- Capacidad para tareas de agentes y razonamiento multi-paso (declarada en la familia; no verificada aqui).
+- Capacidades multilingues: los metadatos del repo solo declaran "en", aunque la familia oficial cubre 29 idiomas.
+- No se documentan capacidades de vision ni audio en esta variante.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto largo (hasta 131K tokens con YaRN), lo que permite incorporar historial extenso o documentacion de producto en el prompt sin truncar.
-- Generacion de codigo en produccion: su mejora en codigo y su capacidad de generar salidas estructuradas lo hacen adecuado para asistentes de programacion y generacion de parches, integr integrable en pipelines via la API de transformers o vLLM.
-- Extraccion de datos estructurados: dado su rendimiento declarado en JSON y tablas, sirve para convertir texto libre en registros JSON validables en procesos ETL.
-- Generacion de documentacion tecnica larga: con generacion de hasta 8.192 tokens, puede redactar informes o articulos extensos en una sola pasada.
-- Chatbots multilingues: la cobertura declarada de mas de 29 idiomas permite desplegar un unico modelo para soporte en varios idiomas, aunque conviene validar el rendimiento en espanol dado que los metadatos del repo solo listan `en`.
-- Procesamiento de contratos o expedientes largos: con la configuracion YaRN puede analizar documentos de decenas de miles de tokens, resumirlos o responder preguntas sobre ellos.
-- Prototipado rapido en investigacion: al ser un modelo denso de 7B con licencia Apache 2.0, es facil de desplegar en una sola GPU y de comparar como baseline frente a modelos mayores.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens, lo que permite incluir historial extenso, politicas de empresa y datos del cliente en un mismo prompt sin truncar.
+- Generacion de codigo en produccion: adecuado para autocompletado, refactorizacion y generacion de tests en pipelines de CI/CD, con la ventaja de su tamano de 7.600 millones de parametros que permite servir en una sola GPU de 24 GB con cuantizacion.
+- Asistente de documentacion tecnica: redaccion y resumen de documentacion a partir de repositorios y ficheros largos gracias a la ventana de contexto extendida.
+- Extraccion de informacion estructurada: conversion de texto libre (correos, contratos, tickets) a JSON o formularios, apoyandose en el ajuste por instrucciones.
+- Razonamiento matematico asistido: resolucion paso a paso de problemas de nivel escolar y universitario, util en herramientas educativas.
+- Chatbot interno para empresas: despliegue on-premise con licencia Apache 2.0, sin coste de licencia y con control total de los datos.
+- Prototipado rapido de agentes: base para construir flujos con tool calling y planificacion multi-paso en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card original remite al blog de Qwen2.5 (`https://qwenlm.github.io/blog/qwen2.5/`) para los resultados detallados de evaluacion, pero no incluye cifras concretas en el texto proporcionado. No se inventan numeros.
+No se han publicado resultados de benchmarks en la informacion disponible para esta publicacion concreta. La model card oficial de Qwen2.5-7B-Instruct reporta resultados en MMLU, HumanEval, GSM8K y otros, pero no se incluyen en los metadatos del repositorio redistribuido y no se reproducen aqui para no inventar cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 15,2 GB solo para pesos, mas KV cache y activaciones; en la practica se recomiendan 24 GB o mas para contexto moderado.
-- En cuantizacion de 8 bits: en torno a 8 GB de pesos; en 4 bits: en torno a 4 GB de pesos. Estas cuantizaciones no estan publicadas en este repositorio y requeririan conversion propia.
-- GPU recomendadas: A100 40/80 GB, H100 para despliegues de alto throughput; RTX 4090 (24 GB) para inferencia en bf16 con contexto moderado; RTX 3090 (24 GB) como alternativa consumer.
-- Cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) en bf16 con contexto limitado; en GPUs de 16 GB o menos seria necesario cuantizar.
-- Opciones de despliegue: transformers (version igual o superior a 4.37.0, requerida para evitar el error `KeyError: 'qwen2'`), vLLM (recomendado por los autores, con soporte de YaRN estatico), text-generation-inference, y frameworks compatibles con safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada; los autores remiten a la pagina de benchmark de velocidad de la documentacion de Qwen.
+- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda GPU de 24 GB o superior.
+- VRAM estimada con cuantizacion 8 bits: en torno a 8-9 GB, viable en RTX 3090/4090 y GPUs de 12-16 GB con margen ajustado.
+- VRAM estimada con cuantizacion 4 bits (si se generan pesos GGUF/AWQ/GPTQ): en torno a 4-5 GB, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB y similares.
+- GPU recomendadas: A100 40/80 GB, H100, L40S, RTX 4090, RTX 3090; para cuantizacion 4 bits, GPUs consumer de 8-12 GB.
+- Opciones de despliegue: transformers, text-generation-inference (tag presente en el repo), vLLM, llama.cpp/Ollama (requiere convertir a GGUF, no publicado por este autor), endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen2.5-7B-Instruct (este repo) | 7,61B | 131.072 (32.768 nativo + YaRN) | Apache 2.0 | Copia byte a byte del original de Alibaba Cloud |
-| Qwen2.5-7B-Instruct (original) | 7,61B | 131.072 (32.768 nativo + YaRN) | Apache 2.0 | Mismo modelo; fuente de los pesos |
-| Qwen2-7B-Instruct | 7,6B aprox. | 32.768 nativo (hasta 131K con YaRN) | Apache 2.0 | Generacion anterior; menor conocimiento y peor codigo/matematicas segun la model card |
-| Alternativas de 7-8B de otros fabricantes | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Qwen2.5-7B-Instruct (esta publicacion) | 7.615.616.512 | 32.768 (oficial) | Apache 2.0 | Gated en HF |
+| Meta Llama 3.1 8B Instruct | 8.030 millones | 131.072 | Llama 3.1 Community License | Abierta con aceptacion |
+| Mistral 7B Instruct v0.3 | 7.240 millones | 32.768 | Apache 2.0 | Abierta |
+| Google Gemma 2 9B IT | 9.240 millones | 8.192 | Gemma Terms of Use | Abierta con aceptacion |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer diferencias cuantitativas con alternativas de la misma categoria.
+Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es una copia no modificada de los pesos de Qwen/Qwen2.5-7B-Instruct; el publicador no aporta entrenamiento, evaluacion ni garantias propias. La reproducibilidad y el soporte dependen del repositorio original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad en este repositorio.
-- Sesgos conocidos: no documentados en la informacion disponible; deben evaluarse antes de uso en produccion.
-- Limitacion de contexto: el `config.json` por defecto esta configurado a 32.768 tokens; para textos mas largos hay que activar YaRN manualmente, y los autores advierten que el YaRN estatico de vLLM puede degradar el rendimiento en textos cortos.
-- Limitacion de idioma: los metadatos del repositorio declaran solo `en`; la cobertura multilingue de 29 idiomas proviene de la model card original y no esta verificada en este repositorio.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar la atribucion a los autores originales y revisar la licencia del repositorio fuente.
-- Requiere `transformers>=4.37.0`; versiones anteriores fallan al cargar la arquitectura `qwen2`.
-- El soporte de tool calling no esta confirmado en la informacion disponible; verificar antes de disenar agentes que dependan de function calling.
-- Fecha de creacion del repositorio (2026-12-06) y actualizacion (2026-12-09): comprobar que la revision citada sigue disponible en el repositorio fuente.
+- El repositorio es una redistribucion por parte de un usuario tercero (ExclusiveMoviesOfficial), no el repositorio oficial de Qwen; no hay garantia de integridad ni de que los pesos coincidan exactamente con los oficiales.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para uso en produccion y automatizacion.
+- Los metadatos solo declaran el idioma "en"; el rendimiento en castellano no esta verificado en esta publicacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, especialmente en tareas factuales y contextos muy largos.
+- Sesgos potenciales heredados de los datos de entrenamiento originales de Qwen2.5, no documentados en esta publicacion.
+- Aunque la licencia es Apache 2.0, conviene verificar los terminos del modelo base y las condiciones de acceso del repositorio antes de uso comercial.
+- No se publican cuantizaciones en el repo, por lo que el despliegue en GPUs consumer requiere conversion manual.
+- La fecha de creacion del repositorio (2026-12-06) y su bajo numero de descargas (246) sugieren una publicacion reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta copia: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-7B-Instruct
-- Repositorio original: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Repositorio GitHub de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
-- Documentacion de despliegue con vLLM: https://qwen.readthedocs.io/en/latest/deployment/vllm.html
-- Benchmarks de velocidad: https://qwen.readthedocs.io/en/latest/benchmark/speed_benchmark.html
-- Paper de YaRN: https://arxiv.org/abs/2309.00071
-- Paper de Qwen2 (referencia arXiv:2407.10671): https://arxiv.org/abs/2407.10671
-- Chat de Qwen: https://chat.qwenlm.ai/
-- Licencia: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-7B-Instruct
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B
+- Paper de referencia Qwen2 (arXiv:2407.10671): https://arxiv.org/abs/2407.10671
+- Paper de referencia Qwen (arXiv:2309.00071): https://arxiv.org/abs/2309.00071

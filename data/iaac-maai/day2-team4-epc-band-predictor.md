@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`iaac-maai/Day2-Team4-epc-band-predictor` es un modelo de clasificación entrenado con scikit-learn y publicado en Hugging Face por el usuario `iaac-maai`. Por su nombre y sus etiquetas (`energy-performance`, `epc`, `buildings`, `classification`), está orientado a predecir la banda de certificación energética (EPC, Energy Performance Certificate) de edificios a partir de variables descriptivas del inmueble. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un pipeline clásico de machine learning serializado con `joblib`.
+Day2-Team4-epc-band-predictor es un modelo de clasificacion tabular publicado en Hugging Face por el usuario iaac-maai, en el contexto del programa IAAC-MAAI (Master in Artificial Intelligence for Architecture and Built Environment). El modelo predice la banda EPC (Energy Performance Certificate) de edificios a partir de variables tabulares del entorno construido, empleando un pipeline de scikit-learn serializado con joblib y tecnicas de gradient boosting.
 
-El repositorio tiene un tamaño de 0,0 GB, lo que sugiere un artefacto muy ligero, coherente con un modelo tabular de scikit-learn. Fue creado y actualizado el 26 de octubre de 2026, con cero descargas y cero likes en el momento de la consulta. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face para poder descargarlo.
+No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un clasificador supervisado clasico orientado a datos tabulares, empaquetado como artefacto reproducible de scikit-learn. Su relevancia es practica en el dominio de la eficiencia energetica de edificios, donde la prediccion automatica de la calificacion EPC permite priorizar rehabilitaciones y estimar consumos sin certificaciones manuales costosas.
 
-La relevancia de este modelo es limitada y de ámbito educativo o experimental. No dispone de pipeline declarado, no se especifican idiomas y la licencia figura como `other`, sin detallar términos. La información pública disponible es mínima, por lo que esta ficha se limita a lo que puede inferirse de los metadatos y marca explícitamente como "no disponible" todo aquello que no se puede confirmar.
+El repositorio tiene un tamano registrado de 0.0 GB (artefacto muy ligero), acceso restringido (gated) y licencia MIT. No se dispone de informacion publica sobre el dataset de entrenamiento, el numero de muestras ni las metricas de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn (clasificación tabular); algoritmo concreto no disponible |
-| Parametros totales | no disponible (no aplicable a modelos sklearn) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplicable) |
-| Tipos de cuantizacion | no disponible (no aplicable) |
-| Idiomas soportados | no disponible |
-| Licencia | other (términos no detallados) |
-| Formato de pesos | joblib (serialización de scikit-learn) |
+| Arquitectura | Pipeline de scikit-learn con gradient boosting (clasificacion tabular) |
+| Parametros totales | no disponible (modelo no neuronal; numero de arboles y profundidad no disponibles) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular, no secuencial) |
+| Tipos de cuantizacion | no aplica; serializacion via joblib |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | MIT |
+| Formato de pesos | joblib (artefacto de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como un artefacto de scikit-learn serializado con `joblib`, según indican las etiquetas y la librería declarada. Esto implica un pipeline clásico de preprocesamiento más un clasificador (posiblemente Random Forest, Gradient Boosting, regresión logística u otro estimador de sklearn), aunque el algoritmo exacto no se especifica en la información disponible. No hay indicios de uso de redes neuronales, transformers ni arquitecturas de atención.
+El modelo es un pipeline de scikit-learn orientado a clasificacion tabular, con gradient boosting como familia de algoritmos segun los tags del repositorio. La serializacion se realiza con joblib, lo que implica que el artefacto contiene el pipeline completo (posiblemente preprocesamiento y estimador final) listo para inferencia con `joblib.load`.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento: ni el número de muestras, ni las variables de entrada, ni la distribución de clases de las bandas EPC, ni si hubo validación cruzada o ajuste de hiperparámetros. Tampoco se documenta ningún proceso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo tabular de este tipo. El tamaño del repositorio (0,0 GB) sugiere un artefacto de pocos megabytes.
+No se ha publicado informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el esquema exacto de features ni si se aplicaron tecnicas de validacion cruzada o ajuste de hiperparametros. Tampoco se documenta si el pipeline incluye imputacion, codificacion de variables categoricas o seleccion de caracteristicas. Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Clasificación de edificios en bandas de certificación energética (EPC) a partir de variables tabulares, según el nombre y las etiquetas del modelo.
-- Inferencia sobre datos estructurados mediante el pipeline de scikit-learn cargado con `joblib`.
-- Integración sencilla en flujos de Python con `scikit-learn`, sin necesidad de GPU.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (no aplicable a un modelo tabular).
-- No se documentan capacidades especiales como visión, audio o modo de razonamiento.
+- Clasificacion tabular multiclase: prediccion de la banda EPC (categorias discretas de eficiencia energetica) a partir de features numericas y categoricas del edificio.
+- Inferencia ligera: al ser un artefacto de scikit-learn, la prediccion es rapida y no requiere GPU.
+- Integracion en pipelines de datos: compatible con el ecosistema Python de ciencia de datos (pandas, numpy, scikit-learn).
+- Reproducibilidad: el uso de joblib permite cargar el modelo y replicar predicciones en entornos con versiones compatibles de scikit-learn.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues, al no ser un modelo generativo.
 
 ## Casos de uso
 
-- Predicción de bandas EPC en herramientas de tasación inmobiliaria: el modelo podría puntuar un inmueble con sus variables descriptivas y devolver una banda energética estimada, útil para valoraciones rápidas antes de una certificación oficial.
-- Filtrado previo en portales inmobiliarios: clasificar automáticamente anuncios por eficiencia energética estimada cuando el dato oficial no está disponible, permitiendo búsquedas filtradas por banda.
-- Análisis de carteras de edificios: aplicar el clasificador por lotes sobre bases de datos catastrales para segmentar el parque inmobiliario por eficiencia energética estimada.
-- Priorización de rehabilitaciones: identificar edificios con alta probabilidad de caer en bandas bajas (E, F, G) para orientar programas de mejora energética.
-- Investigación académica y docencia: el modelo, publicado en un contexto de curso (`Day2-Team4`), sirve como ejemplo reproducible de pipeline de clasificación tabular con scikit-learn y `joblib`.
-- Prototipado rápido en entornos sin GPU: al ser un artefacto ligero de sklearn, puede desplegarse en cualquier servicio Python con CPU, sin infraestructura de aceleración.
-- Validación cruzada con certificados oficiales: usar las predicciones como señal complementaria para detectar inconsistencias en bases de datos de certificados EPC.
+- Priorizacion de rehabilitaciones energeticas: dado un parque de edificios con features tabulares (ano de construccion, superficie, tipo de envolvente, sistema de climatizacion), el modelo estima la banda EPC y permite ordenar intervenciones por impacto potencial.
+- Preevaluacion en certificaciones: estimar la banda EPC antes de una inspeccion formal, reduciendo el coste de auditorias preliminares en grandes carteras inmobiliarias.
+- Analisis de carteras inmobiliarias: clasificar automaticamente edificios de un fondo o gestor para cumplir con requisitos de reporting de eficiencia energetica (por ejemplo, taxonomia verde).
+- Investigacion en entorno construido: servir como baseline reproducible en estudios academicos sobre determinantes de la eficiencia energetica, dado su empaquetado estandar de scikit-learn.
+- Prototipado de gemelos digitales urbanos: integrar el clasificador en pipelines de simulacion para etiquetar edificios con una banda EPC estimada antes de simulaciones mas costosas.
+- Educacion y docencia: ejemplo didactico de pipeline tabular completo (entrenamiento, serializacion y despliegue) en el marco del programa IAAC-MAAI.
+- Filtrado previo en plataformas inmobiliarias: enriquecer listados con una estimacion de eficiencia energetica cuando el certificado no esta disponible.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB (modelo tabular de scikit-learn, ejecutable en CPU).
-- GPU recomendadas: no aplicable; no requiere GPU.
-- Cabe en cualquier equipo consumer: sí, en CPU convencional; el tamaño del repositorio (0,0 GB) apunta a un artefacto de pocos megabytes.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, integración en APIs con FastAPI o Flask, o inclusión en pipelines de scikit-learn.
-- Latencia y throughput estimados: no disponibles; en un modelo tabular de este tamaño la inferencia por muestra suele ser de milisegundos, pero no se confirma con datos publicados.
+- VRAM: no aplica; el modelo se ejecuta en CPU.
+- GPU: no necesaria. Cualquier CPU moderna es suficiente para inferencia en lotes.
+- Memoria RAM: no disponible con precision, pero un artefacto joblib de gradient boosting tabular suele requerir decenas o cientos de MB en funcion del numero de arboles y features.
+- Despliegue: carga directa con `joblib.load` en Python; integrable en FastAPI, Flask, BentoML o jobs por lotes con pandas. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles; en gradient boosting tabular tipicamente del orden de microsegundos a milisegundos por muestra en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un artefacto de scikit-learn de ámbito educativo, sin benchmarks ni especificaciones que permitan una comparación rigurosa con alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| iaac-maai/Day2-Team4-epc-band-predictor | Gradient boosting tabular (sklearn) | no disponible | no aplica | MIT | Gated en Hugging Face |
+| XGBoost (referencia generica) | Gradient boosting tabular | configurable | no aplica | Apache 2.0 | Abierto |
+| LightGBM (referencia generica) | Gradient boosting tabular | configurable | no aplica | MIT | Abierto |
+| CatBoost (referencia generica) | Gradient boosting tabular | configurable | no aplica | Apache 2.0 | Abierto |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| iaac-maai/Day2-Team4-epc-band-predictor | no disponible (sklearn) | no aplicable | other | gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de modelos especificos comparables publicados para prediccion de banda EPC con los que establecer una comparacion cuantitativa; los anteriores son referencias genericas de la misma familia de algoritmos.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: no se documentan datos de entrenamiento, algoritmo, métricas ni variables de entrada, lo que impide evaluar su fiabilidad.
-- Riesgo de sesgo: al desconocerse el dataset, no puede descartarse un sesgo geográfico o temporal (por ejemplo, edificios de una región o época concreta).
-- Riesgo de error en la predicción: la banda EPC depende de muchos factores físicos que un modelo tabular puede no capturar; las predicciones no sustituyen una certificación oficial.
-- Licencia `other` sin términos detallados: no se puede confirmar el uso comercial; es necesario revisar las condiciones en Hugging Face antes de cualquier despliegue en producción.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración automatizada.
-- Cero descargas y cero likes: no hay evidencia de uso ni validación por parte de la comunidad.
-- Sin pipeline declarado ni idiomas especificados: la integración con herramientas de Hugging Face es limitada.
-- Fecha de creación en 2026 y contexto de curso (`Day2-Team4`): probablemente un ejercicio académico, no un modelo mantenido para producción.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede limitar su uso en pipelines automatizados.
+- Ausencia de documentacion: no se especifican features de entrada, esquema de datos, version de scikit-learn ni metricas, lo que dificulta la reproducibilidad fuera del entorno original.
+- Riesgo de desalineacion de versiones: los artefactos joblib pueden fallar al cargarse con versiones distintas de scikit-learn o de las librerias dependientes.
+- Ambito geografico y normativo: las bandas EPC dependen de la metodologia del pais (por ejemplo, Reino Unido o Espana difieren); sin documentacion no puede confirmarse la validez fuera del dataset de entrenamiento.
+- Sesgo de dominio: al proceder de un ejercicio academico (Day2-Team4), el modelo puede estar entrenado con una muestra limitada y no representativa, con riesgo de sobreajuste.
+- Alucinacion: no aplica en el sentido generativo, pero si existe riesgo de predicciones erroneas con alta confianza en edificios fuera de la distribucion de entrenamiento.
+- Licencia MIT: permite uso comercial y modificacion, pero el acceso gated puede imponer terminos adicionales que deben revisarse.
+- No apto para certificacion oficial: las predicciones no sustituyen un certificado EPC emitido por un tecnico acreditado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iaac-maai/Day2-Team4-epc-band-predictor
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/iaac-maai/Day2-Team4-epc-band-predictor
+- Repositorio de scikit-learn: https://github.com/scikit-learn/scikit-learn
+- Documentacion de joblib: https://joblib.readthedocs.io/
+- Documentacion de scikit-learn sobre gradient boosting: https://scikit-learn.org/stable/modules/ensemble.html#gradient-boosting

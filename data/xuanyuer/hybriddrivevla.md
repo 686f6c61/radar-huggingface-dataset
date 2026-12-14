@@ -2,81 +2,84 @@
 
 ## Resumen
 
-HybridDriveVLA es un conjunto de pesos publicado por el usuario XuanYuer como material complementario del articulo "From Representational Complementarity to Dual Systems: Synergizing VLM and Vision-Only Backbones for End-to-End Driving", aceptado en NeurIPS 2026. No se trata de un modelo de lenguaje generativo al uso, sino de checkpoints de politicas de conduccion autonoma entrenadas sobre el benchmark NAVSIM, que combinan un backbone vision-language (VLM) con backbones exclusivamente visuales en un esquema de doble sistema.
+HybridDriveVLA es un conjunto de pesos (checkpoints) publicado por el usuario XuanYuer en Hugging Face como material complementario del articulo "From Representational Complementarity to Dual Systems: Synergizing VLM and Vision-Only Backbones for End-to-End Driving", aceptado en NeurIPS 2026 (arXiv:2602.10719). No se trata de un modelo de lenguaje generativo al uso, sino de politicas de conduccion autonoma extremo a extremo entrenadas sobre el benchmark NAVSIM, empaquetadas en un repositorio de 7,7 GB.
 
-El repositorio incluye politicas vision-only entrenadas mediante imitation learning (IL) y reinforcement learning (RL) sobre cinco arquitecturas de vision distintas: ResNet-50, ResNet-101, EVA-CLIP Base/16, ViT-B/16 y ViT-L/16. Ademas, incorpora pesos archivados para analisis con autoencoders dispersos (SAE), que requieren exportaciones de caracteristicas o caches alineadas para su uso.
+El release incluye checkpoints de politica solo-vision en dos regimenes de entrenamiento (imitation learning, IL, y reinforcement learning, RL) sobre cinco backbones distintos: ResNet-50, ResNet-101, EVA-CLIP Base/16, ViT-B/16 y ViT-L/16. Ademas se incluyen pesos archivados para analisis con autoencoders dispersos (SAE). La propuesta del paper es combinar un backbone VLM con un backbone puramente visual ("dual systems") para explotar la complementariedad representacional en conduccion end-to-end.
 
-La relevancia del lanzamiento radica en que materializa la tesis del paper: la complementariedad representacional entre un VLM y backbones puramente visuales puede explotarse para construir un sistema de conduccion end-to-end mas robusto. El tamano del repositorio es de 1,1 GB y no se declaran licencia ni idiomas soportados en la informacion disponible.
+Es relevante ahora porque la conduccion autonoma end-to-end esta migrando de arquitecturas puramente visuales hacia sistemas hibridos que incorporan conocimiento semantico de VLMs, y este release pone a disposicion de la comunidad los pesos de las politicas visuales necesarios para reproducir y comparar ese componente del sistema. El modelo no es autosuficiente: requiere el codigo del repositorio y los datos de NAVSIM para su evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politicas de conduccion end-to-end con backbones vision-only (ResNet-50, ResNet-101, EVA-CLIP Base/16, ViT-B/16, ViT-L/16) en esquema dual con VLM |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Politicas de conduccion end-to-end solo-vision sobre backbones ResNet-50, ResNet-101, EVA-CLIP Base/16, ViT-B/16 y ViT-L/16; sistema dual VLM + vision-only descrito en el paper |
+| Parametros totales | no disponible (depende del backbone; no se especifica en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica a politica de conduccion) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 1,1 GB; el manifest de politicas en checkpoints/manifest.csv permite identificar y verificar descargas) |
+| Formato de pesos | no disponible (el repo pesa 7,7 GB; la model card no detalla safetensors, PyTorch u otro) |
 
 ## Arquitectura y entrenamiento
 
-El trabajo propone un sistema dual que sinergiza un planificador basado en VLM con backbones exclusivamente visuales. Los checkpoints liberados corresponden a las politicas vision-only, entrenadas en dos regimenes: imitation learning (IL) y reinforcement learning (RL). Las arquitecturas cubiertas abarcan desde CNN clasicas (ResNet-50 y ResNet-101) hasta transformers de vision (ViT-B/16, ViT-L/16) y el backbone multimodal EVA-CLIP Base/16, lo que permite al autor comparar la contribucion de cada familia de representaciones dentro del sistema dual.
+El sistema descrito en el paper es un esquema dual que combina un backbone VLM (planificador VLM original, con pesos publicados en el repositorio ReCogDrive de Xiaomi Research) con backbones puramente visuales. Los checkpoints liberados en este repositorio corresponden exclusivamente a las politicas solo-vision, es decir, el componente visual del sistema dual. Se ofrecen dos variantes de entrenamiento por backbone: imitation learning (IL) y reinforcement learning (RL).
 
-El entrenamiento y la evaluacion se realizan sobre NAVSIM, un benchmark de conduccion cerrada basado en datos de sensor real. La model card no detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; tampoco se especifican innovaciones de decodificacion. Ademas de las politicas, el release incluye pesos archivados para analisis con SAE, orientados a interpretar las representaciones internas y que requieren exportaciones de caracteristicas o caches alineadas. Para el planificador VLM original y sus pesos, la model card remite al proyecto ReCogDrive de Xiaomi Research.
+Los backbones cubiertos son ResNet-50 y ResNet-101 (CNN clasicas), EVA-CLIP Base/16 (ViT preentrenado con alineamiento vision-lenguaje) y ViT-B/16 y ViT-L/16 (transformers visuales). Ademas se incluyen pesos archivados para analisis con sparse autoencoders (SAE), que requieren exportaciones de caracteristicas o cache alineado. No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset mas alla del uso de NAVSIM, ni si hubo etapas de RLHF o DPO; el entrenamiento RL se menciona solo como regimen de politica.
+
+La innovacion tecnica central del paper es la explotacion de la complementariedad representacional entre el VLM y el backbone visual para construir un sistema dual de conduccion, aunque la model card no aporta detalles adicionales sobre el mecanismo de fusion ni sobre innovaciones de decodificacion o atencion.
 
 ## Capacidades
 
-- Conduccion end-to-end en el benchmark NAVSIM: las politicas generan trayectorias de conduccion a partir de observaciones visuales.
-- Doble regimen de entrenamiento: checkpoints de imitation learning (IL) y de reinforcement learning (RL) para cada backbone.
-- Cobertura multi-arquitectura: ResNet-50, ResNet-101, EVA-CLIP Base/16, ViT-B/16 y ViT-L/16, lo que facilita estudios de ablacion sobre el backbone visual.
-- Analisis interpretativo: pesos SAE archivados para estudiar caracteristicas internas de las representaciones.
-- Integracion con un planificador VLM: el sistema completo combina las politicas vision-only con el VLM descrito en el paper.
-- No se declaran capacidades de generacion de texto, codigo, matematicas, tool calling, agentes, vision general, audio ni modo thinking; el alcance es exclusivamente conduccion autonoma.
+- Conduccion autonoma end-to-end en el benchmark NAVSIM: las politicas generan acciones de conduccion a partir de observaciones visuales.
+- Politicas solo-vision entrenadas con imitation learning (IL) y reinforcement learning (RL) sobre cinco backbones distintos.
+- Analisis de representaciones internas mediante pesos de sparse autoencoders (SAE).
+- Evaluacion comparativa de backbones CNN (ResNet) frente a transformers visuales (ViT, EVA-CLIP) en la misma tarea de conduccion.
+- No se documentan capacidades de generacion de texto, razonamiento linguistico, codigo, matematicas, vision general, tool calling, agentes ni multilingues; el alcance es exclusivamente la politica de conduccion.
+- El componente VLM del sistema dual no se incluye en este repositorio; debe obtenerse del proyecto ReCogDrive.
 
 ## Casos de uso
 
-- Investigacion en conduccion end-to-end: reproducir los experimentos del paper sobre NAVSIM usando los checkpoints IL y RL junto con el codigo del repositorio y los datos del benchmark.
-- Estudios de ablacion de backbones: comparar ResNet-50, ResNet-101, EVA-CLIP Base/16, ViT-B/16 y ViT-L/16 bajo el mismo protocolo de evaluacion para aislar el efecto de la arquitectura visual en el rendimiento de conduccion.
-- Analisis de interpretabilidad con SAE: cargar los pesos SAE archivados junto con las exportaciones de caracteristicas o caches alineadas para examinar que representaciones aprende cada backbone.
-- Baseline para sistemas duales VLM + vision-only: utilizar las politicas liberadas como componente visual de referencia al integrarlas con el planificador VLM de ReCogDrive.
-- Evaluacion de estrategias de entrenamiento IL frente a RL: comparar los dos regimenes sobre la misma arquitectura para medir su impacto en metricas de conduccion cerrada.
-- Desarrollo de pipelines de validacion en simulacion: emplear los checkpoints como punto de partida para probar rutinas de evaluacion sobre NAVSIM antes de escalar a otros entornos.
+- Reproduccion de resultados del paper: descargar los checkpoints en las rutas esperadas del repositorio de codigo y ejecutar la evaluacion sobre NAVSIM para replicar las cifras publicadas de las politicas IL y RL.
+- Investigacion en conduccion end-to-end: usar las politicas solo-vision como linea base frente a las que incorporan el VLM, aislando la contribucion del componente visual.
+- Estudio de complementariedad representacional: comparar las representaciones de ResNet-50/101, EVA-CLIP Base/16, ViT-B/16 y ViT-L/16 sobre la misma tarea y dataset para analizar que informacion captura cada familia de backbone.
+- Analisis de interpretabilidad con SAE: cargar los pesos SAE archivados junto con las exportaciones de caracteristicas correspondientes para diseccionar las representaciones aprendidas por las politicas.
+- Benchmarking de backbones para conduccion: emplear los checkpoints como referencia cuantitativa al evaluar nuevos backbones visuales sobre NAVSIM, manteniendo constante el resto del pipeline.
+- Desarrollo de sistemas duales: integrar las politicas visuales liberadas con el planificador VLM de ReCogDrive para reconstruir el sistema dual completo y experimentar con variantes de fusion.
+- Formacion y docencia: utilizar el conjunto de checkpoints y el codigo asociado como material practico en cursos de conduccion autonoma o de aprendizaje por refuerzo aplicado a robotica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2602.10719) y al repositorio de codigo para las cifras de evaluacion, pero no incluye tablas de resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del backbone seleccionado (ResNet-50 es el mas ligero y ViT-L/16 el mas pesado) y del tamano de lote.
-- GPU recomendadas: no disponible. Por el perfil de los backbones (ViT-L/16 y EVA-CLIP Base/16 incluidos), se requiere al menos una GPU con memoria suficiente para el backbone y el planificador, pero no se aportan cifras concretas.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: no se documentan en la model card; el uso previsto es la integracion con el repositorio de codigo y los datos de NAVSIM.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (7,7 GB) agrega todos los checkpoints de los cinco backbones y las dos variantes de entrenamiento, no el peso de un unico modelo.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por la naturaleza de los backbones (ResNet-50/101, ViT-B/16, ViT-L/16) es razonable esperar que quepan en GPU de consumo, pero no se confirma en la model card.
+- Cabe en GPU de consumo: no confirmado; depende del backbone y del pipeline de evaluacion de NAVSIM.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el despliegue requiere el repositorio de codigo y los datos de NAVSIM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbones | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HybridDriveVLA | no disponible | no disponible | Conduccion end-to-end en NAVSIM (IL y RL) | no disponible | Hugging Face (XuanYuer/HybridDriveVLA) |
-| ReCogDrive | no disponible | no disponible | Planificador VLM para conduccion | no disponible | GitHub (xiaomi-research/recogdrive) |
-| Alternativas de conduccion end-to-end en NAVSIM | no disponible | no disponible | Conduccion end-to-end | no disponible | no disponible |
+| HybridDriveVLA (este) | Politicas de conduccion end-to-end solo-vision + sistema dual VLM | ResNet-50/101, EVA-CLIP Base/16, ViT-B/16, ViT-L/16 | IL y RL sobre NAVSIM | no disponible | Pesos en HF, codigo en GitHub |
+| ReCogDrive (Xiaomi Research) | Planificador VLM para conduccion | VLM (no detallado) | no disponible | no disponible | Codigo y pesos en GitHub |
+| Otros modelos de conduccion end-to-end | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+La informacion proporcionada no incluye datos suficientes para comparar parametros, contexto ni rendimiento con alternativas concretas; la unica referencia directa es ReCogDrive, del que este release depende para el componente VLM.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican los terminos de uso, incluido el uso comercial, por lo que no debe asumirse permiso de explotacion comercial.
-- Dependencia estricta del codigo y los datos: las politicas requieren el repositorio de codigo y los datos de NAVSIM para su evaluacion; no son utilizables de forma autonoma.
-- Los pesos SAE requieren exportaciones de caracteristicas o caches alineadas, lo que anade complejidad de reproduccion.
-- El release esta incompleto: la model card indica que el resto de materiales se publicara de forma incremental.
-- Alcance limitado a conduccion autonoma en simulacion; no es un modelo de proposito general y no debe extrapolarse su comportamiento a conduccion real sin validacion adicional.
-- Riesgo de sobreajuste al benchmark NAVSIM y a la distribucion de sus escenarios; no se documentan evaluaciones fuera de ese entorno.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto o idioma en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes, sin validacion externa por parte de la comunidad.
+- Los checkpoints no son autonomos: requieren el repositorio de codigo y los datos de NAVSIM para su evaluacion; no pueden usarse como modelo aislado.
+- El componente VLM del sistema dual no se incluye; debe obtenerse por separado de ReCogDrive.
+- La licencia no esta declarada en la model card, lo que impide determinar si el uso comercial esta permitido.
+- El release se describe como incremental: el autor indica que organizara y publicara el resto de materiales mas adelante, por lo que la cobertura actual puede ser parcial.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto o idioma; al ser una politica de conduccion, los riesgos relevantes son de seguridad en el dominio de conduccion y de generalizacion fuera de la distribucion de NAVSIM.
+- El repositorio tiene 0 descargas y 0 likes, sin validacion externa de la comunidad en el momento de la consulta.
+- Los pesos SAE requieren exportaciones de caracteristicas o cache alineado, lo que anade complejidad de reproduccion.
+- No se especifican formatos de pesos ni cuantizaciones, lo que dificulta planificar el despliegue.
 
 ## Enlaces
 

@@ -38,21 +38,5 @@
   "renamed_to": "Lewis31231/vfe-gemma270m-dualres-context177-step10000",
   "renamed_at": "2026-11-14T03:34:41.855Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Request Rejected - ameli",
-      "url": "https://assure.ameli.fr/PortailAS/appmanager/PortailAS/assure?_nfpb=true&_pageLabel=as_creation_immediate_page",
-      "snippet": "The requested URL was rejected. Please, consult with your administrator. Your support ID is: <9939920461796582475> [Go Back]"
-    },
-    {
-      "title": "Connexion à mon compte | Compte ameli - assure.ameli.fr",
-      "url": "https://assure.ameli.fr/PortailAS/appmanager/PortailAS/assure?_",
-      "snippet": "Ici, vous accédez à votre compte ameli Vous suivez vos remboursements, téléchargez vos attestations, effectuez vos démarches en …"
-    },
-    {
-      "title": "Action Interdite - assure.ameli.fr",
-      "url": "https://assure.ameli.fr/PortailAS/appmanager/PortailAS/assure?_nfpb=true&amp;_pageL%E2%80%A6",
-      "snippet": "Action Interdite Action Interdite."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Ankur110/gpt-oss-20b-finance-grpo-run2",
+  "slug": "ankur110-gpt-oss-20b-finance-grpo-run2",
+  "author": "Ankur110",
+  "url": "https://huggingface.co/Ankur110/gpt-oss-20b-finance-grpo-run2",
+  "created_at": "2026-12-12T13:38:30.000Z",
+  "updated_at": "2026-12-13T21:35:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt_oss",
+    "text-generation",
+    "finance",
+    "reinforcement-learning",
+    "grpo",
+    "online-grpo",
+    "lora",
+    "halo",
+    "white-circle-halo-competition",
+    "ft-gpt-oss",
+    "conversational",
+    "en",
+    "dataset:Ankur110/halo-finance-grpo-train",
+    "dataset:Ankur110/halo-finance-eval",
+    "base_model:unsloth/gpt-oss-20b-BF16",
+    "base_model:finetune:unsloth/gpt-oss-20b-BF16",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 20914757184,
+  "parameters_human": "20.91B",
+  "storage_bytes": 41857804919,
+  "storage_human": "41.9 GB",
+  "context_length": null,
+  "base_model": "unsloth/gpt-oss-20b-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Financial numeric question answering",
+      "dataset": "FinQA test",
+      "metric": "Accuracy within 1 %",
+      "value": 76.3
+    },
+    {
+      "task": "Financial numeric question answering",
+      "dataset": "TAT-QA validation (arithmetic)",
+      "metric": "Accuracy within 1 %",
+      "value": 89.5
+    }
+  ],
+  "sources": []
+}

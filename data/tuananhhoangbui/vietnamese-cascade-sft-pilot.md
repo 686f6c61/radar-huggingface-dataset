@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Vietnamese Cascade SFT Pilot es un pipeline experimental publicado en Hugging Face por el usuario TuanAnhHoangBui, no un modelo de lenguaje entrenado. Su funcion es generar candidatos de datos SFT (supervised fine-tuning) en vietnamita a partir de datasets JSONL locales derivados de Nemotron, utilizando un endpoint "teacher" compatible con la API de OpenAI para producir las respuestas.
+`TuanAnhHoangBui/vietnamese-cascade-sft-pilot` es un artefacto de investigación publicado en Hugging Face por el usuario TuanAnhHoangBui. A pesar del sufijo "sft" en el nombre, la model card no describe un modelo entrenado con pesos publicados, sino un pipeline de generación de datos sintéticos de instrucciones en vietnamita (denominado "Vietnamese Cascade generation, stream-11") que orquesta varios modelos docentes para producir trayectorias de entrenamiento. El repositorio contiene scripts de orquestación, filtros de calidad y utilidades de diagnóstico, no un checkpoint listo para inferencia.
 
-El repositorio contiene codigo Python (pilot.py, test_pilot.py, PLAN.md) que orquesta la lectura de muestras fuente, la validacion previa de conversaciones y llamadas de herramienta, y la generacion de registros de entrenamiento revisables. No se publican pesos, configuracion de arquitectura ni resultados de evaluacion; la propia model card indica que la calidad y el rendimiento en benchmarks "no estan establecidos".
+El sistema se apoya en una arquitectura de "cascada" con enrutado entre modelos: Gemma se encarga de traducir consultas de usuario de un solo turno, DeepSeek genera el 90 % de las respuestas nuevas y Qwen el 10 % restante, incluyendo la categoría de Ciencia. El pipeline aplica filtros heurísticos de calidad sobre las traducciones (ratio de longitud entre 0,5 y 3 caracteres Unicode NFC no blancos por mensaje) y protege mensajes de sistema, definiciones de herramientas y UUIDs de origen.
 
-Es relevante como utilidad de infraestructura para equipos que construyen datasets de ajuste supervisado en vietnamita y necesitan un flujo reproducible con trazabilidad de errores (por ejemplo, call IDs de herramientas no emparejados). No debe confundirse con un checkpoint desplegable: es material de revision previa al entrenamiento.
+Es relevante ahora porque ejemplifica una práctica creciente en el ecosistema open source: usar modelos docentes para destilar datos de instrucciones multilingües con controles de calidad auditables y reanudables. No obstante, el repositorio no publica pesos, licencia, idiomas declarados ni resultados de benchmarks, por lo que su utilidad práctica se limita a la reproducibilidad del pipeline de generación de datos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene un pipeline de generacion de datos, no un modelo) |
+| Arquitectura | no disponible (el repositorio contiene scripts de generación de datos, no un modelo con pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el pipeline usa `--max-tokens` con valor por defecto de 128000 por peticion, limitado por el servidor teacher) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | vietnamita (objetivo del dataset generado); no se declaran otros idiomas |
+| Idiomas soportados | no disponible (el pipeline genera datos en vietnamita, pero no se declara un modelo multilingüe) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos; los artefactos son JSONL de candidatos SFT) |
+| Formato de pesos | no disponible (no se publican pesos; el contenido son scripts Python y ficheros de manifiesto JSONL) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir. El repositorio implementa un pipeline en Python 3.9+ que: (1) lee registros JSONL locales derivados de Nemotron, (2) ejecuta validadores previos sobre conversaciones y resultados de herramientas, marcando como "source preflight errors" aquellos tool results con call IDs ausentes o no emparejados, y (3) realiza llamadas a un endpoint teacher compatible con OpenAI para producir respuestas SFT en vietnamita. En generacion de un solo turno se usa directamente la conversacion traducida, sin proporcionar la respuesta fuente como instruccion teacher.
+El repositorio no contiene un modelo entrenado, sino un sistema de generación de datos de ajuste supervisado (SFT) para vietnamita. La "cascada" consiste en un enrutador (`NATIVE_ROUTING.md`, política `gemma-user-native-90-10`) que distribuye tareas entre modelos docentes: Gemma traduce consultas nativas de un solo turno, DeepSeek produce el 90 % de las respuestas frescas y Qwen el 10 % restante. El pipeline incluye un filtro de calidad offline (`filter_quality.py`) que compara longitudes de traducción por mensaje, cuarentena filas con hashes de origen modificados o estructura inválida, y genera manifiestos de aceptación/rechazo (`pass.jsonl`, `reject.jsonl`).
 
-El razonamiento se extrae de los campos `reasoning_content` o `reasoning` cuando estan presentes. El pipeline admite ejecucion en seco (sin llamar al endpoint) y modo `--execute` para generar candidatos. La autenticacion es opcional mediante la variable de entorno `VAI_TEACHER_API_KEY`. El paralelismo se controla con `--workers`, que puede lanzar hasta ese numero de peticiones simultaneas. No se documenta numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO, porque el artefacto no es un modelo entrenado.
+Las innovaciones técnicas documentadas son de ingeniería de datos más que de modelado: selección reversible de alcance (`--sample-scope native-single-turn`), priorización de muestras cortas inacabadas con techo de 32 KiB por fila fuente (`SHORT_FIRST.md`), reanudación de ejecuciones con migración de checkpoints guardados, y utilidades de diagnóstico en vivo (`diagnose_stream.py`) que no requieren el lock de producción ni abren checkpoints en escritura. No se documenta ningún proceso de RLHF, DPO ni preentrenamiento propio.
 
 ## Capacidades
 
-- Generacion de candidatos SFT en vietnamita a partir de datasets JSONL derivados de Nemotron.
-- Soporte de conversaciones de un solo turno y de multiturno (este ultimo requiere revision especial segun la model card).
-- Manejo de conversaciones con llamadas a herramientas, con deteccion de call IDs ausentes o no emparejados y marcado como error de preflight.
-- Extraccion de trazas de razonamiento desde `reasoning_content` o `reasoning`.
-- Ejecucion en seco para inspeccionar datos locales sin consumir el endpoint teacher.
-- Registro de `finish_reason` y uso de tokens cuando el servidor los proporciona.
-- Control de concurrencia mediante `--workers` y limite de tokens por peticion mediante `--max-tokens`.
-- Suite de pruebas unitarias (`test_pilot`) y documentacion de plan en `PLAN.md`.
-- No incluye capacidades de vision, audio ni inferencia directa: depende de un modelo teacher externo.
+- Generación de datos SFT en vietnamita mediante orquestación de modelos docentes (Gemma, DeepSeek, Qwen).
+- Traducción de consultas de usuario de un solo turno (Gemma) con verificación de ratio de longitud por mensaje.
+- Enrutado condicional por tarea: respuestas generales (DeepSeek 90 %) y Ciencia (Qwen 10 %).
+- Filtrado de calidad offline con cuarentena de filas inconsistentes y manifiestos auditables.
+- Soporte de trayectorias con herramientas (tool definitions, calls, arguments, results) protegidas frente a la traducción.
+- Adaptación de respuestas de Matemáticas sin herramientas, con medición separada de longitudes regeneradas.
+- Reanudación de ejecuciones largas con hasta 1024 workers y migración de checkpoints.
+- Diagnóstico en vivo de throughput, errores HTTP y ocupación del escritor sin detener el job.
 
 ## Casos de uso
 
-- Construccion de datasets SFT en vietnamita: el pipeline transforma JSONL derivados de Nemotron en candidatos revisables, lo que permite a un equipo montar un corpus de ajuste supervisado con trazabilidad de origen y errores.
-- Auditoria de conversaciones con tool calling: los validadores marcan tool results con call IDs ausentes o no emparejados antes de invocar al teacher, lo que facilita detectar datos corruptos en el dataset fuente.
-- Verificacion de calidad previa al entrenamiento: el modo de ejecucion en seco permite inspeccionar los registros locales y su estructura sin coste de API, antes de lanzar el modo `--execute`.
-- Experimentacion con distintos modelos teacher: al aceptar cualquier endpoint compatible con OpenAI, se puede comparar la calidad de los candidatos generados por diferentes modelos sin cambiar el codigo.
-- Generacion de trazas de razonamiento para destilacion: la lectura de `reasoning_content` o `reasoning` permite conservar cadenas de razonamiento junto a la respuesta final para su uso en entrenamiento posterior.
-- Pilotaje de pipelines de datos multilingues: el diseno (validadores, preflight, run IDs) es reutilizable como plantilla para otros idiomas cambiando la configuracion de entrada y el teacher.
-- Reproducibilidad de experimentos de datos: el uso de run IDs frescos tras actualizar el pipeline y el registro de uso de tokens facilitan comparar ejecuciones y estimar costes.
+- Construcción de un corpus SFT en vietnamita: el pipeline permite generar y filtrar conversaciones traducidas para entrenar modelos de instrucciones en ese idioma, con manifiestos de aceptación/rechazo que facilitan la auditoría.
+- Destilación de modelos docentes hacia un modelo estudiante: el enrutado 90/10 entre DeepSeek y Qwen permite diversificar el estilo de las respuestas y reducir el sesgo de un único profesor.
+- Investigación en calidad de traducción automática: el filtro de ratio de longitud por mensaje (0,5–3 caracteres Unicode NFC) sirve como heurística reproducible para detectar pérdidas de turnos en conversaciones multi-turno.
+- Auditoría de pipelines de datos a gran escala: las utilidades `diagnose_stream.py` y los manifiestos JSONL permiten monitorizar jobs de generación sin interrumpirlos, útil en entornos de producción con checkpoints compartidos.
+- Reproducibilidad de experimentos de datos: la selección reversible de alcance (`native-single-turn`) y los marcadores `filter.finished.json` facilitan repetir ejecuciones y comparar snapshots sin duplicar muestras.
+- Formación de equipos de datos: los documentos `ONE_TURN_PASS.md`, `SHORT_FIRST.md` y `FULL_GENERATION_WORKLOAD.md` sirven como material didáctico sobre orquestación de generación sintética con control de errores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la calidad y el rendimiento en benchmarks no estan establecidos, y que los validadores incluidos no garantizan correccion semantica, fidelidad de traduccion, seguridad, validez del uso de herramientas ni correccion de las respuestas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al repositorio, que no contiene pesos. El coste de computo recae en el endpoint teacher externo.
-- GPU recomendadas: no disponibles; dependen del modelo teacher configurado, no del pipeline.
-- Compatibilidad con GPU de consumo: no determinable desde la informacion disponible; depende del teacher.
-- Despliegue: el pipeline se ejecuta como script de Python 3.9+ (`python3 pilot.py`) contra un endpoint compatible con OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. `--workers` permite hasta N peticiones simultaneas; la model card recomienda medir la capacidad del servidor antes de aumentarlo.
-- Limite practico: `--max-tokens` por defecto es 128000 por peticion, y el prompt mas la salida solicitada deben caber en el limite de contexto del servidor.
+- VRAM estimada para inferencia: no disponible (no se publican pesos del modelo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio requiere Python 3 y orquestación de modelos docentes externos (Gemma, DeepSeek, Qwen) mediante servicios de inferencia; no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el pipeline mide throughput en vivo mediante `diagnose_stream.py` (líneas LIVE con muestras exitosas por segundo, errores netos y ocupación del escritor), pero no se publican cifras concretas en la información disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada pipelines comparables de generacion de datos SFT en vietnamita, ni se dispone de datos de rendimiento para establecer una comparacion con alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TuanAnhHoangBui/vietnamese-cascade-sft-pilot | Pipeline de generación de datos SFT | no disponible | no disponible | no disponible | Repositorio en HF sin pesos |
+| Alternativas de modelos vietnamitas open source (p. ej. PhoGPT, VinaLLaMA) | Modelos de lenguaje | no disponible en esta ficha | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría; el artefacto analizado no es un modelo de lenguaje con pesos publicados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: es un pipeline experimental de generacion de datos, marcado como "review-only" por el autor.
-- La calidad y el rendimiento en benchmarks no estan establecidos.
-- Las selecciones son los primeros registros elegibles de los ficheros configurados, no una muestra representativa del dataset.
-- Los validadores son limitados y no garantizan correccion semantica, fidelidad de traduccion, seguridad, validez del uso de herramientas ni correccion de las respuestas.
-- Las conversaciones multiturno y con herramientas requieren revision especial.
-- Cada muestra puede generar multiples llamadas al modelo teacher, con el coste asociado.
-- Las respuestas truncadas no se reintentan automaticamente con el mismo limite; se registra el `finish_reason`.
-- Los UUID de las pruebas de seguridad se excluyen de la seleccion.
-- Se recomienda usar un run ID nuevo tras actualizar el pipeline para evitar mezclar artefactos.
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor.
-- No se declaran sesgos conocidos, pero al depender de un teacher externo hereda los sesgos de este y del dataset fuente.
-- Riesgo de alucinacion en las respuestas generadas por el teacher; por diseno, los registros deben revisarse antes de usarse en entrenamiento.
+- No se publican pesos del modelo: el repositorio contiene scripts y documentación de un pipeline, no un checkpoint utilizable para inferencia directa.
+- Licencia no declarada: no se puede determinar si el uso comercial está permitido; contactar con el autor antes de cualquier uso en producción.
+- Idiomas no declarados formalmente: aunque el pipeline genera datos en vietnamita, no se especifica cobertura multilingüe del modelo resultante.
+- El filtro de calidad es heurístico: el propio autor advierte que "el rechazo es una decisión de filtro, no una prueba semántica"; pasar el filtro no certifica fidelidad de traducción, exactitud factual ni seguridad.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados; los datos generados por modelos docentes pueden heredar sesgos de Gemma, DeepSeek y Qwen.
+- No se debe concatenar dos snapshots filtrados ni un snapshot con sus exportaciones originales, ya que se duplicarían muestras fuente.
+- Los resultados de producción escritos después del snapshot no se incluyen en la exportación; hay que inspeccionar los recuentos de filas no emparejadas antes de tratar un export como completo.
+- El pipeline depende de servicios de modelos docentes externos; su reproducibilidad depende de la disponibilidad y versiones de esos servicios.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad del corpus generado más allá de las heurísticas de longitud.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/TuanAnhHoangBui/vietnamese-cascade-sft-pilot
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo independiente o demo) en la informacion disponible.
+- Documentación interna citada en la model card (no enlazada directamente): `ONE_TURN_PASS.md`, `SHORT_FIRST.md`, `FULL_GENERATION_WORKLOAD.md`, `NATIVE_ROUTING.md`
+- Scripts citados: `filter_quality.py`, `diagnose_stream.py`, `run_generation_workload.sh`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

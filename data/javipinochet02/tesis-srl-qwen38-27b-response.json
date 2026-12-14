@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CNF - consiglionazionaleforense.it",
-      "url": "https://www.consiglionazionaleforense.it/1460",
-      "snippet": "2. La tenuta e l'aggiornamento dell'albo, degli elenchi e dei registri, le modalità di iscrizione e di trasferimento, i casi di cancellazione …"
-    },
-    {
-      "title": "CNF - consiglionazionaleforense.it",
-      "url": "https://www.consiglionazionaleforense.it/it/ricerca-avvocato",
-      "snippet": "Il 'Find a lawyer' ha messo in rete le Avvocature di 17 paesi, tra cui l’Italia, grazie alla collaborazione del Ccbe- la rappresentanza a …"
-    },
-    {
-      "title": "Servizi CNF - Consiglio Nazionale Forense",
-      "url": "https://ordini.consiglionazionaleforense.it/login/cnf",
-      "snippet": "Consiglio Nazionale Forense Servizi Telematici CNF Accesso Riservato"
-    },
-    {
-      "title": "NEGOZIAZIONE ASSISTITA",
-      "url": "https://negoziazione.consiglionazionaleforense.it/",
-      "snippet": "NEGOZIAZIONE ASSISTITA Benvenuti sulla Piattaforma di Negoziazione Assistita Area COA"
-    },
-    {
-      "title": "GDU - Sistema di gestione dell´Elenco Unico Nazionale dei Difensori d ...",
-      "url": "https://gestionali.consiglionazionaleforense.it/",
-      "snippet": "Sistema di gestione dell´Elenco Unico Nazionale dei Difensori d´Ufficio"
-    }
-  ]
+  "sources": []
 }

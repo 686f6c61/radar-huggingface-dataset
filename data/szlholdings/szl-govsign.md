@@ -2,91 +2,78 @@
 
 ## Resumen
 
-SZLHOLDINGS/szl-govsign no es un modelo de inteligencia artificial: se trata de un kernel de software publicado en Hugging Face bajo la etiqueta `kernels`, desarrollado por SZL Holdings, que construye y firma envelopes de procedencia de gobernanza siguiendo los estándares in-toto y DSSE. Su propósito es generar atestaciones firmadas con ECDSA P-256 sobre un predicado de gobernanza propio (`https://szl.holdings/governance/v1`), que expresa un veredicto (allow/block), una etiqueta de energía (MEASURED-only) y una conjetura abierta sobre la confianza (Λ). El repositorio incluye una API pública con funciones como `attest`, `verify`, `build_governance_predicate`, `generate_ephemeral_keypair` y `selfcheck`.
+szl-govsign es un repositorio publicado en Hugging Face por la organizacion SZLHOLDINGS bajo la etiqueta de "modelo de estate" y con la pipeline declarada como text-generation. Sin embargo, la propia model card, generada por una auditoria interna del estate (LAP105, con fecha 2026-12-06), lo clasifica explicitamente como "ESTATE TOOLING REPOSITORY (operational files, not a trainable model)". Es decir, no contiene pesos entrenables ni un modelo de lenguaje utilizable: se trata de un contenedor de ficheros operativos de gobernanza.
 
-La relevancia de este paquete radica en que aborda la transparencia y auditabilidad de las decisiones de gobernanza en infraestructuras de IA, un área crítica para responsables de cumplimiento y seguridad. El README es explícito en que no contiene pesos entrenados ni es un modelo de lenguaje: es una pieza de software de firmado criptográfico. El fichero `model.joblib` del hub está marcado como cuarentena y se advierte explícitamente que no debe cargarse con `joblib.load`; la fuente aprobada es el repositorio de GitHub. La licencia es Apache-2.0.
+La auditoria recursiva del arbol de ficheros confirma que el repositorio tiene 10 ficheros y que no se ha encontrado ningun fichero de pesos de modelo. El tamano del repo es de 0.0 GB, lo que es coherente con la ausencia de pesos. Las descargas en el momento de la auditoria eran 0, algo que el propio autor describe como esperado para repositorios de linaje, tooling, canary o historicos dentro de su estate interno.
 
-Dado que no se trata de un modelo de IA, las secciones convencionales de una ficha de modelo (arquitectura neuronal, entrenamiento, benchmarks, capacidades de generación) no aplican. Esta ficha documenta el kernel tal y como se publica, marcando como "no disponible" o "no aplica" aquellos campos que no corresponden a un modelo de aprendizaje automático.
+Por tanto, esta ficha no puede describir arquitectura, parametros, contexto ni capacidades de inferencia, porque el artefacto no es un modelo. Su relevancia es documental: sirve como ejemplo de repositorio de gobernanza y procedencia (doctrina "measured truth") dentro de un estate corporativo, y como caso de estudio de etiquetado confuso en Hugging Face (pipeline text-generation sobre un repo sin pesos).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernel de software (no red neuronal); firma ECDSA P-256 sobre envelopes DSSE/in-toto |
-| Parametros totales | No aplica (no es un modelo con pesos) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (el kernel no procesa lenguaje natural) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica (no hay pesos; el paquete contiene código Python y un `model.joblib` en cuarentena) |
+| Arquitectura | no disponible (no es un modelo entrenable; repositorio de tooling operativo) |
+| Parametros totales | no disponible (no hay ficheros de pesos en el repositorio) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (la auditoria no encuentra ficheros de pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. El kernel implementa la construcción de predicados de gobernanza SZL y su firma mediante ECDSA P-256, siguiendo los formatos de atestación in-toto y DSSE. La lógica incluye la generación de pares de claves efímeras, la verificación de firmas y un autocontrol (`selfcheck`). Las etiquetas de energía están restringidas a valores MEASURED (se rechazan valores modelados o fabricados) y un veredicto BLOCKED se firma siempre como BLOCKED, sin posibilidad de alteración. El código depende únicamente de la biblioteca estándar de Python y de `cryptography`.
+No hay arquitectura de red neuronal que describir. La auditoria recursiva del arbol del repositorio no encuentra ficheros de pesos, y el autor clasifica el artefacto como repositorio de tooling operativo, no como modelo entrenable. El repositorio contiene 10 ficheros, y su tamano total es de 0.0 GB.
 
-El predicado de gobernanza es propio de SZL Holdings y no se basa en esquemas previos. El README menciona como inspiración los sistemas in-toto, DSSE y la transparencia de modelos de Sigstore, pero el predicado `https://szl.holdings/governance/v1` es original. No hay datos de entrenamiento porque no se entrena nada.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO), porque no ha habido entrenamiento asociado a este repositorio. La unica "innovacion" documentada es de proceso: la model card fue reescrita por una auditoria automatizada del estate (LAP105) que reemplaza el texto placeholder o stub y preserva el README original si existia, con un recibo de auditoria en SZLHOLDINGS/wave-logs (mesh/2026-12-06/ouroboros/lap105-model-audit/).
 
 ## Capacidades
 
-- Generación de atestaciones firmadas: construye envelopes DSSE con predicados de gobernanza SZL y los firma con ECDSA P-256.
-- Verificación de firmas: permite comprobar la integridad y la posesión de clave de una atestación mediante la función `verify`.
-- Construcción de predicados de gobernanza: `build_governance_predicate` genera el predicado con veredicto, etiqueta de energía y conjetura Λ.
-- Generación de pares de claves efímeras: `generate_ephemeral_keypair` facilita claves de un solo uso.
-- Autocontrol: `selfcheck` verifica el correcto funcionamiento del kernel.
-- Rechazo de valores de energía no medidos: solo se aceptan etiquetas MEASURED; valores modelados o fabricados son rechazados.
-- Honestidad en veredictos: un veredicto BLOCKED se firma como BLOCKED, nunca se invierte.
-- Limitación estructural de confianza: la firma prueba integridad y posesión de clave, pero no eleva la conjetura Λ a teorema ni desbloquea `proven_trust` (permanece en False).
+- No tiene capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision: no contiene pesos de modelo.
+- No soporta tool calling ni function calling en el sentido de inferencia de un LLM.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues declaradas; el campo de idiomas no esta disponible.
+- Capacidad real del artefacto: servir como repositorio de gobernanza y procedencia dentro del estate SZLHOLDINGS (linaje, tooling, canary o historico).
+- La etiqueta de pipeline text-generation en Hugging Face no se corresponde con un modelo funcional.
 
 ## Casos de uso
 
-- Auditoría de decisiones de gobernanza en plataformas de IA: el kernel permite firmar decisiones de allow/block para que un auditor externo pueda verificar su integridad y origen.
-- Trazabilidad de aprobaciones en pipelines de MLOps: integrar `attest` en un pipeline para registrar qué versión de un modelo fue aprobada y por quién, generando un rastro verificable.
-- Cumplimiento normativo: generar atestaciones firmadas que documenten que una decisión se basó en mediciones reales (etiqueta MEASURED) y no en valores simulados, útil ante organismos reguladores.
-- Verificación de integridad en distribución de artefactos: usar `verify` para comprobar que un paquete o decisión no ha sido alterado tras su firma.
-- Control de acceso basado en políticas: en un sistema de gobernanza, un veredicto BLOCKED firmado impide que un proceso continúe, y la firma garantiza que la decisión no fue manipulada.
-- Repositorio de procedencia para modelos de IA: como complemento a sistemas tipo in-toto, registrar la procedencia de un modelo (quién, cuándo, con qué veredicto) en un formato estándar.
+- Auditoria de inventario de modelos: usar el repositorio como ejemplo de como una auditoria recursiva detecta repositorios sin pesos y los reclasifica como tooling, evitando que se confundan con modelos desplegables.
+- Gobernanza y trazabilidad de activos: el repositorio documenta procedencia y recibos de auditoria (wave-logs) para cumplir con la doctrina de "measured truth" del estate; util para equipos de compliance que necesitan registrar activos internos.
+- Formacion interna sobre higiene de repositorios: sirve como caso practico de por que no conviene etiquetar como text-generation un repositorio que no contiene un modelo, y de como corregir la model card.
+- Pruebas de pipelines de descubrimiento de modelos: un sistema que indexe Hugging Face por pipeline y tags puede usar este repo como caso limite para validar que filtra repositorios sin ficheros de pesos antes de intentar cargarlos con transformers.
+- Archivado historico de linaje: conservar el README original y los metadatos de auditoria como registro de la evolucion de los activos del estate, sin coste de almacenamiento (0.0 GB).
+- No es adecuado para ningun caso de uso de inferencia: atencion al cliente, generacion de codigo, analisis de documentos, RAG ni similares, porque no hay modelo que ejecutar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El kernel no es un modelo de IA y no tiene métricas de rendimiento de generación, razonamiento o precisión. Las únicas métricas relevantes serían de latencia criptográfica, pero no se proporcionan.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no existir ficheros de pesos ni un modelo entrenable, no hay metricas de MMLU, HumanEval, GSM8K ni de ninguna otra tarea que puedan medirse.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni hardware especializado: es software Python puro con dependencia en la librería `cryptography`.
-- Funciona en cualquier CPU moderna; el coste computacional de ECDSA P-256 es mínimo.
-- Memoria RAM típica: menos de 100 MB para el proceso, dependiendo de la aplicación.
-- Despliegue: se puede ejecutar como biblioteca Python en cualquier entorno (servidor, contenedor, función serverless).
-- No hay soporte para vLLM, Ollama, TGI u otros runners de modelos, dado que no es un modelo.
+- VRAM estimada para inferencia: no aplica; no hay pesos que cargar.
+- GPU recomendadas: no aplica.
+- Cabe en GPU consumer: no aplica (no hay modelo).
+- Opciones de despliegue: no aplica (vLLM, llama.cpp, Ollama o TGI no pueden servir este repositorio como modelo).
+- Latencia y throughput: no disponibles; no hay inferencia posible.
+- Almacenamiento: el repo ocupa 0.0 GB, por lo que su custodia no requiere recursos significativos.
 
 ## Comparativa con modelos similares
 
-No aplica directamente, pero puede compararse con otros sistemas de firmado de procedencia:
-
-| Sistema | Tipo | Formato de firma | Predicado propio | Licencia |
-|---|---|---|---|---|
-| SZLHOLDINGS/szl-govsign | Kernel de gobernanza | DSSE/in-toto + ECDSA P-256 | Sí (`https://szl.holdings/governance/v1`) | Apache-2.0 |
-| in-toto | Framework de integridad de software | RSA/ECDSA sobre layouts | No (usa layouts definidos por el usuario) | Apache-2.0 |
-| Sigstore | Firma de artefactos | X.509 + Rekor | No (usa DSSE y Rekor) | Apache-2.0 |
-
-La diferencia principal es que szl-govsign introduce un predicado de gobernanza propio con semántica de veredicto, energía y conjetura, mientras que los otros son infraestructuras de firma más generales. No existen modelos de IA comparables porque este no es uno.
+No disponible. No se conocen modelos comparables en la informacion proporcionada, y la comparacion con LLM reales (por parametros, contexto o rendimiento) no tiene sentido porque este repositorio no contiene un modelo. Como referencia de categoria, los repositorios de tooling y gobernanza de otros estates no se publican habitualmente en Hugging Face con pipeline text-generation, por lo que no hay una linea base publica con la que contrastar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no procesa lenguaje. Intentar usarlo como tal no tiene sentido.
-- El fichero `model.joblib` en el hub está marcado como QUARANTINED: no debe cargarse con `joblib.load`. La fuente aprobada es el repositorio de GitHub.
-- La firma prueba integridad y posesión de clave, pero no prueba la unicidad de la conjetura Λ ni eleva la confianza a "proven trust" (`proven_trust` permanece bloqueado en False).
-- Las etiquetas de energía solo aceptan valores MEASURED; cualquier valor modelado o fabricado será rechazado.
-- Un veredicto BLOCKED se firma como BLOCKED y no se invierte; esto es intencional pero limita la flexibilidad si se necesita cambiar una decisión.
-- La licencia Apache-2.0 permite uso comercial, pero el predicado y la doctrina son propiedad de SZL Holdings; se debe respetar la atribución (copyright 2026 SZL Holdings · Stephen P. Lutar).
-- El repositorio no tiene descargas ni likes en Hugging Face, lo que sugiere que es un proyecto muy reciente o de uso interno; su madurez en producción no está demostrada.
+- No es un modelo: intentar cargarlo con transformers o servirlo con vLLM, TGI u Ollama fallara porque no existen ficheros de pesos.
+- Etiquetado enganoso: la pipeline declarada es text-generation y los tags incluyen tooling, estate y szl-estate, lo que puede provocar que herramientas de descubrimiento automatico lo clasifiquen como LLM.
+- Cero descargas y cero likes en el momento de la auditoria: senal de que es un artefacto interno sin adopcion externa; no debe interpretarse como un modelo validado por la comunidad.
+- Idiomas no declarados: el campo de idiomas no esta disponible, lo que impide evaluar cobertura linguistica (aunque, al no haber modelo, es irrelevante para inferencia).
+- Licencia apache-2.0: permite uso comercial y modificacion del contenido del repositorio, pero no otorga ningun derecho sobre un modelo inexistente; conviene revisar si los ficheros operativos internos contienen datos sensibles del estate antes de reutilizarlos.
+- Dependencia de la gobernanza interna: la validez de los metadatos depende de la auditoria LAP105 y del recibo en wave-logs; fuera de ese contexto, la informacion no es verificable de forma independiente.
+- Fechas de creacion y actualizacion (2026-11-26 y 2026-12-12) posteriores a la auditoria (2026-12-06): conviene comprobar si hubo cambios posteriores no reflejados en la model card.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-govsign
-- Árbol de archivos en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-govsign/tree/main
-- Organización SZL Holdings en GitHub: https://github.com/szl-holdings
-- Documento de arquitectura de gobernanza de IA: https://github.com/szl-holdings/platform/blob/main/docs/architecture/ai-governance.md
-- Página de SZL-Nemo (modelo de IA relacionado, no este kernel): https://a-11-oy.com/nemo
-- DOI del paquete: https://doi.org/10.5281/zenodo.19944926
-- ORCID del autor: https://orcid.org/0009-0001-0110-4173
+- Recibo de auditoria citado en la model card: SZLHOLDINGS/wave-logs, ruta mesh/2026-12-06/ouroboros/lap105-model-audit/ (referencia interna, sin URL publica disponible)
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

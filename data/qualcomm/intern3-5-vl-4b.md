@@ -2,120 +2,93 @@
 
 ## Resumen
 
-Intern3.5-VL-4B es un modelo multimodal (visión-lenguaje) de aproximadamente 4.000 millones de parámetros desarrollado originalmente por OpenGVLab dentro de la familia InternVL3.5. Esta ficha concreta corresponde al repositorio `qualcomm/Intern3.5-VL-4B`, una distribución de Qualcomm que contiene los pesos ya exportados y optimizados para ejecutarse en dispositivos con hardware Snapdragon, en lugar de un checkpoint de entrenamiento en PyTorch convencional. El modelo entiende texto e imágenes y está orientado a tareas de razonamiento multimodal como respuesta a preguntas visuales (VQA) y generación de descripciones de imágenes.
+Intern3.5-VL-4B es un modelo vision-lenguaje (VLM) multimodal desarrollado originalmente por OpenGVLab (InternVL3.5) y redistribuido por Qualcomm en formato optimizado para ejecución en dispositivos con hardware Snapdragon. El modelo es capaz de comprender simultáneamente texto e imágenes para tareas de razonamiento multimodal como respuesta visual a preguntas (VQA) y generación de descripciones de imágenes. Qualcomm publica esta variante pre-exportada con cuantización w4a16 (pesos de 4 bits, activaciones de 16 bits) para su despliegue en chipset móviles y de borde mediante los runtimes Genie y GenieX.
 
-La relevancia de este repositorio es de despliegue, no de investigación: Qualcomm publica artefactos precompilados en precisión w4a16 para los runtimes GENIE y GENIEX_QAIRT, con soporte declarado para chipsets Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite y las plataformas Dragonwing IQ-8275 e IQ-9075. Esto permite ejecutar un VLM de 4B de forma local en teléfonos, portátiles y dispositivos embebidos sin GPU dedicada.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo entrenado por Qualcomm, sino de un artefacto de despliegue: los pesos están compilados para QAIRT 2.51 y orientados a aceleradores Hexagon NPU de la familia Snapdragon. Esto lo hace especialmente interesante para desarrolladores que necesitan llevar capacidades de razonamiento visual a móviles, portátiles ARM o plataformas embebidas sin depender de la nube.
 
-La arquitectura combina un codificador visual InternViT con un backend LLM de base Qwen, atención de consultas agrupadas (GQA) y activación SwiGLU, siguiendo un diseño ViT → MLP → LLM. La licencia es Apache 2.0, lo que facilita su uso comercial, si bien la documentación disponible no detalla el número de idiomas soportados ni la longitud de contexto nativa del modelo original.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card no detalla parámetros totales, longitud de contexto ni composición del dataset de entrenamiento. La información disponible se limita a los artefactos de despliegue y a la referencia al modelo base de OpenGVLab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal ViT → MLP → LLM: codificador visual InternViT + backend LLM basado en Qwen, Grouped Query Attention (GQA) y activación SwiGLU |
-| Parametros totales | ~4B según la denominación del modelo (la fuente externa emergentmind indica 4,7B) |
-| Parametros activos | no aplica (no se describe como modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; Qualcomm AI Hub publica mediciones a 512, 1024 y 2048 tokens |
-| Tipos de cuantizacion | w4a16 en las exportaciones Qualcomm (GENIE y GENIEX_QAIRT); otras cuantizaciones no disponibles |
+| Arquitectura | Vision-lenguaje (VLM); arquitectura interna del backbone no detallada en la informacion disponible |
+| Parametros totales | 4B (segun el nombre del modelo; no confirmado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits) para runtime Genie/GenieX |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | assets pre-exportados para los runtimes GENIE y GENIEX_QAIRT (QAIRT 2.45, precisión w4a16); el modelo base de OpenGVLab se distribuye en PyTorch/safetensors |
-| Codificador visual | InternViT (componente del pipeline multimodal) |
-| Runtimes soportados | GENIE (soporte con deprecación anunciada) y GENIEX_QAIRT |
-| Chipsets objetivo | Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Dragonwing IQ-8275, Dragonwing IQ-9075 |
-| Libreria de exportacion | Qualcomm AI Hub Models v0.63.0 |
-| Paper de referencia | arXiv:2508.18265 |
+| Formato de pesos | Artefactos pre-exportados para QAIRT 2.51 (no safetensors ni GGUF estandar); exportables mediante la libreria Qualcomm AI Hub Models |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño multimodal en cascada: un codificador visual InternViT procesa las imágenes, un módulo MLP proyecta las representaciones visuales al espacio del modelo de lenguaje y un backend LLM de base Qwen genera la respuesta textual. El LLM emplea Grouped Query Attention (GQA) para reducir el coste de memoria de la caché KV durante la decodificación y activación SwiGLU en las capas feed-forward. Esta separación en tres etapas es la habitual en la familia InternVL y permite tratar la visión y el lenguaje con componentes especializados.
+La model card no describe la arquitectura interna del modelo base (número de capas, tipo de atención, estrategia de fusión visión-lenguaje). Se sabe que InternVL3.5 es la familia de VLMs de OpenGVLab sobre la que se construye esta variante de 4B parámetros, y que el modelo combinado procesa entradas de texto e imagen para tareas de razonamiento multimodal. Cualquier detalle sobre tokens de entrenamiento, composición del dataset o uso de RLHF/DPO no está disponible en la información proporcionada.
 
-En cuanto al entrenamiento, la información proporcionada no detalla el volumen de tokens, la composición del dataset ni si se aplicaron técnicas concretas de alineación como RLHF o DPO. La fuente externa emergentmind menciona el uso de *cascade reinforcement learning*, *dynamic visual routing* y *decoupled deployment* como rasgos de eficiencia de InternVL 3.5 4B, pero no se aportan cifras verificables en el material disponible. El repositorio de Qualcomm no documenta reentrenamiento: se trata de una exportación y compilación del checkpoint original de OpenGVLab, con optimizaciones de cuantización w4a16 y ajuste a los runtimes de Qualcomm.
+La innovación técnica relevante aquí no es de entrenamiento, sino de despliegue: Qualcomm AI Hub Workbench compila, perfila y evalúa el modelo para ejecutarse en NPU Hexagon de chipsets Snapdragon. La cuantización w4a16 reduce la huella de memoria para que un modelo de 4B quepa en dispositivos móviles, y los artefactos se distribuyen en dos formatos de runtime (Genie, en deprecación, y GenieX con backend QAIRT). La exportación con configuraciones personalizadas es posible mediante la librería `qai_hub_models`.
 
 ## Capacidades
 
-- Comprensión conjunta de texto e imagen: el modelo procesa entradas multimodales y genera respuestas textuales.
-- Respuesta a preguntas visuales (VQA): identificación de objetos, atributos y relaciones dentro de una imagen.
-- Generación de descripciones de imágenes (*image captioning*).
-- Razonamiento multimodal: tareas que requieren combinar información visual con instrucciones en lenguaje natural.
-- Generación de texto: el pipeline declarado en Hugging Face es `text-generation`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte para agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el autor no especifica idiomas soportados.
-- Modo *thinking* explícito, visión en vídeo o audio: no disponible en la información proporcionada.
+- Comprensión de imágenes y texto de forma conjunta para razonamiento multimodal.
+- Respuesta visual a preguntas (VQA) sobre imágenes.
+- Generación de descripciones de imágenes (image captioning).
+- Generación de texto condicionada por entrada visual.
+- Despliegue en dispositivo (on-device) sin conexión a la nube.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (thinking mode, audio, etc.): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente móvil con comprensión de imágenes: integrado mediante GenieX en un Snapdragon 8 Elite Gen 5 for Galaxy, el modelo puede responder preguntas sobre una foto capturada por el usuario sin enviar la imagen a la nube, algo relevante por privacidad y latencia.
-- Descripción de imágenes para accesibilidad: generar automáticamente descripciones textuales de fotografías en aplicaciones de lectura de pantalla, aprovechando que el modelo cabe en un dispositivo móvil de gama alta.
-- Digitalización de documentos y recibos: extracción de información de documentos fotografiados en un portátil con Snapdragon X Elite o X2 Elite, procesando cada página de forma local.
-- Inspección visual en entornos industriales: despliegue en plataformas Dragonwing IQ-8275 o IQ-9075 para verificar el estado de componentes o leer etiquetas en línea de producción con latencia de primer token inferior a 1,5 s en contextos de 2.048 tokens.
-- Organización y etiquetado de fototecas: generación de leyendas y etiquetas para grandes colecciones de imágenes en el propio dispositivo, evitando subir contenido personal a servicios externos.
-- Atención al cliente con soporte visual: un chatbot que reciba capturas de pantalla o fotos de producto enviadas por el cliente y responda con contexto sobre lo mostrado, ejecutándose en terminales compatibles.
-- Análisis de imágenes en vehículos o robótica embebida: uso del modelo en plataformas Dragonwing para tareas de reconocimiento visual que requieran razonamiento en lenguaje natural junto a la percepción.
-- Prototipado de aplicaciones VLM sin infraestructura cloud: gracias a la licencia Apache 2.0 y a los artefactos pre-exportados, un desarrollador puede validar un producto multimodal en un dispositivo compatible antes de invertir en servidores.
+- Asistencia visual en movilidad: el modelo puede responder preguntas sobre una foto capturada por la cámara del dispositivo directamente en el terminal, sin enviar la imagen a un servidor, lo que resulta adecuado para aplicaciones de accesibilidad (descripción de escenas para personas con discapacidad visual).
+- Digitalización de documentos en campo: captura y descripción de formularios, etiquetas o tickets mediante la cámara de un portátil Snapdragon X Elite, aprovechando la NPU para inferencia local y la ventana de contexto del modelo base.
+- Análisis de imágenes en entornos con conectividad limitada: despliegue en plataformas Dragonwing (IQ-8275, IQ-9075) para inspección visual en industria o logística donde no hay red disponible.
+- Prototipado de aplicaciones Android con IA generativa: integración mediante GenieX en apps que necesiten describir o razonar sobre imágenes del usuario, con la ventaja de que el modelo ya está compilado para el chipset objetivo.
+- Evaluación comparativa de hardware: uso del modelo como carga de trabajo de referencia para medir rendimiento de NPU en distintos Snapdragon (8 Elite, X2 Elite, X Plus) mediante Qualcomm AI Hub.
+- Investigación en VLMs de borde: estudio del impacto de la cuantización w4a16 en la calidad de razonamiento visual, comparando los artefactos pre-exportados con el modelo original de OpenGVLab en FP16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este repositorio. No se incluyen cifras de MMLU, HumanEval, GSM8K, MMMU ni de otras evaluaciones estándar. Lo único documentado son métricas de despliegue medidas por Qualcomm AI Hub con el runtime GENIEX_QAIRT en precisión w4a16 sobre Snapdragon 8 Elite Gen 5 for Galaxy:
-
-| Contexto | Response rate (tokens/s) | Time To First Token (rango, s) |
-|---|---|---|
-| 512 | 16,16788 | 0,094894 - 0,379576 |
-| 1024 | 16,833125 | 0,089904 - 0,719232 |
-| 2048 | 16,129407 | 0,088315 - 1,41304 |
-
-La tasa de generación se mantiene prácticamente estable en torno a 16 tokens por segundo en los tres tamaños de contexto, mientras que el tiempo hasta el primer token crece con la longitud del *prompt*, pasando de menos de 0,1 s en el mejor caso a 1,41 s con 2.048 tokens de contexto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la página de Qualcomm AI Hub para métricas de rendimiento por dispositivo, pero no se incluyen cifras en el material proporcionado.
 
 ## Requisitos de hardware
 
-- Despliegue objetivo principal: dispositivos con Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite o Snapdragon X Elite en versión móvil o portátil.
-- Plataformas embebidas compatibles: Qualcomm Dragonwing IQ-8275 e IQ-9075.
-- Precisión de referencia: w4a16 (pesos a 4 bits, activaciones a 16 bits), lo que reduce la huella de memoria respecto al checkpoint original.
-- VRAM estimada para inferencia en GPU (cálculo aproximado a partir del tamaño de parámetros, no dato publicado por el autor): en torno a 2-3 GB en 4 bits, 4-5 GB en 8 bits y 8-9 GB en fp16 para un modelo de ~4B, más el consumo adicional del codificador visual y de la caché KV.
-- GPU de consumo: con cuantización de 4 bits, un modelo de ~4B es desplegable en tarjetas con 8 GB o más, como una RTX 3060/4060; en fp16 conviene disponer de 10-12 GB (RTX 3080/4070 o superiores). Estas estimaciones no proceden de la documentación de Qualcomm.
-- Opciones de despliegue documentadas: GenieX (recomendado) y el runtime Genie (con deprecación anunciada). La librería Qualcomm AI Hub Models v0.63.0 permite compilar y exportar configuraciones propias de pesos, formas de entrada y dispositivo objetivo.
-- Otras alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas para este repositorio; los artefactos publicados son específicos de los runtimes de Qualcomm.
-- Latencia medida en dispositivo: TTFT entre 0,089 s y 1,413 s según el contexto, y ~16 tokens/s de generación sostenida en Snapdragon 8 Elite Gen 5 for Galaxy.
+- VRAM estimada para inferencia: no disponible de forma explícita; con cuantización w4a16 un modelo de 4B ocupa aproximadamente 2 GB de pesos, pero la memoria real depende de la implementación del runtime y del tamaño de las activaciones.
+- GPU recomendadas: no aplica en el sentido tradicional; el modelo está optimizado para NPU Hexagon de Qualcomm, no para GPU NVIDIA.
+- Chipsets soportados (artefactos pre-exportados): Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon X Plus 8-Core, Dragonwing IQ-8275, SA8775P, Dragonwing IQ-9075.
+- ¿Cabe en consumer GPU? No es el objetivo; el despliegue previsto es en dispositivos con SoC Snapdragon.
+- Opciones de despliegue: Genie (runtime en deprecación), GenieX con backend QAIRT, y exportación personalizada mediante la librería Qualcomm AI Hub Models. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; se remite a Qualcomm AI Hub para métricas por dispositivo.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar este repositorio con su modelo de origen, ya que no se aportan datos verificables de otros VLM de tamaño similar (por ejemplo, Qwen2.5-VL, SmolVLM o Phi-3.5-vision) dentro del material proporcionado.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Intern3.5-VL-4B (Qualcomm) | 4B | no disponible | Apache 2.0 | Artefactos QAIRT para Snapdragon | Variante de despliegue optimizada para NPU |
+| InternVL3_5-4B (OpenGVLab) | 4B | no disponible | Apache 2.0 | Pesos PyTorch en Hugging Face | Modelo base sin optimizar para borde |
+| Otros VLMs de ~4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Aspecto | Qualcomm Intern3.5-VL-4B | OpenGVLab/InternVL3_5-4B |
-|---|---|---|
-| Rol | Distribución optimizada para dispositivos Qualcomm | Checkpoint original de investigación |
-| Licencia | Apache 2.0 | Apache 2.0 |
-| Formato de pesos | Assets pre-exportados w4a16 para GENIE / GENIEX_QAIRT | PyTorch / safetensors |
-| Hardware objetivo | Snapdragon 8 Elite, X Elite, X2 Elite, Dragonwing | GPU de propósito general |
-| Precisión por defecto | w4a16 | FP16/BF16 (sin confirmar en la información disponible) |
-| Métricas publicadas | Tokens/s y TTFT en chipsets Snapdragon | No disponibles en la información proporcionada |
-
-Datos de rendimiento comparado frente a otras alternativas de la misma categoría: no disponible.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible en el material consultado. La diferencia principal frente al modelo base de OpenGVLab es el formato: pesos compilados y cuantizados para hardware Qualcomm, no pesos estándar para GPU.
 
 ## Limitaciones y advertencias
 
-- Los artefactos publicados están vinculados a runtimes y chipsets concretos de Qualcomm; no son pesos portables a cualquier stack de inferencia.
-- El runtime Genie tiene deprecación anunciada, por lo que conviene planificar la migración a GenieX.
-- Riesgo de alucinación: como todo LLM/VLM generativo, puede producir descripciones o respuestas visuales incorrectas, especialmente con imágenes ambiguas o de baja calidad.
-- Sesgos conocidos: no documentados en la información proporcionada; deben evaluarse específicamente antes de un despliegue en producción.
-- Idiomas soportados: no se especifica una lista oficial, lo que dificulta garantizar un rendimiento equilibrado fuera del inglés.
-- Longitud de contexto: el material solo documenta mediciones hasta 2.048 tokens; no se confirma la ventana máxima nativa, lo que limita su uso en tareas de contexto largo.
-- No hay información sobre tool calling, razonamiento multi-paso o modo de pensamiento, por lo que no debe asumirse soporte para flujos agénticos.
-- Al no publicarse benchmarks de calidad (MMMU, MMBench, etc.), no es posible comparar su precisión frente a otros VLM con datos objetivos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones específicas de los assets binarios y de los runtimes de Qualcomm, que pueden tener términos propios al margen del modelo.
-- La fecha de creación registrada en Hugging Face (23 de septiembre de 2026) es posterior al momento habitual de consulta, lo que sugiere un posible error en los metadatos del repositorio.
+- Sesgos conocidos: no documentados en la model card; al heredar el modelo base de OpenGVLab, los sesgos de este podrían trasladarse, pero no se detallan.
+- Riesgo de alucinación: no cuantificado; los VLMs pueden generar descripciones plausibles pero incorrectas de imágenes, especialmente con cuantización agresiva w4a16.
+- Limitaciones de contexto e idioma: no disponibles; no se especifican idiomas soportados ni longitud máxima de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de OpenGVLab y de los runtimes Qualcomm (Genie/GenieX, QAIRT) que pueden tener sus propios términos.
+- Dependencia de hardware: los artefactos pre-exportados solo funcionan en los chipsets listados; para otros destinos hay que reexportar con la librería AI Hub Models.
+- Deprecación: el runtime Genie será retirado próximamente; se recomienda migrar a GenieX.
+- Madurez del repositorio: 0 descargas y 0 likes sugieren poca validación comunitaria; conviene probar exhaustivamente antes de producción.
+- La model card está truncada en el material proporcionado, por lo que podrían faltar secciones relevantes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/qualcomm/Intern3.5-VL-4B
-- Modelo original de OpenGVLab: https://huggingface.co/OpenGVLab/InternVL3_5-4B
+- Modelo base en Hugging Face: https://huggingface.co/OpenGVLab/InternVL3_5-4B
 - Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/intern3_5_vl_4b
-- Código de exportación en GitHub (AI Hub Models v0.63.0): https://github.com/qualcomm/ai-hub-models/blob/v0.63.0/src/qai_hub_models/models/intern3_5_vl_4b
-- README del modelo en GitHub: https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/intern3_5_vl_4b/README.md
-- Fichero de prestaciones en GitHub: https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/intern3_5_vl_4b/perf.yaml
+- Librería Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/intern3_5_vl_4b
 - Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
 - Tutorial LLM-on-Genie: https://github.com/qualcomm/ai-hub-apps/tree/main/tutorials/llm_on_genie
-- Paper de referencia: https://arxiv.org/abs/2508.18265
-- Qualcomm AI Hub: https://aihub.qualcomm.com/
-- Resumen externo de InternVL 3.5 4B: https://www.emergentmind.com/topics/internvl-3-5-4b
+- Workbench de Qualcomm AI Hub: https://workbench.aihub.qualcomm.com
+- Paper de referencia (arXiv:2508.18265): https://arxiv.org/abs/2508.18265

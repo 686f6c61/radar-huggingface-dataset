@@ -2,117 +2,94 @@
 
 ## Resumen
 
-`vitalf3/manga-translator-models` no es un unico modelo, sino un repositorio de distribucion que aloja los seis ficheros ONNX que el motor en Rust de [manga-translator](https://github.com/vitorandreazza/manga-translator) descarga en su primera ejecucion. El repositorio actua como espejo inmutable: cada fichero esta fijado por URL de commit, sha256 y tamano en un manifiesto compilado, de modo que una nueva exportacion genera un nombre de fichero nuevo y nunca sobrescribe el anterior. El conjunto cubre las tres etapas clasicas de un pipeline de traduccion de manga: deteccion de globos y texto, reconocimiento optico de caracteres e inpintado de las regiones de texto para reconstruir el dibujo subyacente.
+`vitalf3/manga-translator-models` es un repositorio de pesos ONNX que actúa como espejo de distribución para el motor en Rust de la aplicación [manga-translator](https://github.com/vitorandreazza/manga-translator). No se trata de un modelo generativo único, sino de un paquete de artefactos de inferencia que cubren tres etapas del pipeline de traducción de manga: detección de texto (ComicTextDetector), reconocimiento óptico de caracteres japonés (manga-ocr, exportado como grafo ONNX con caché KV dividida en cross-attention y step) e inpainting para eliminar el texto original (LaMa, big-lama). El repositorio incluye además la fuente Noto Sans CJK Bold como fallback tipográfico para el rotulado del texto traducido.
 
-Los componentes proceden de tres proyectos de codigo abierto consolidados. El detector `comictextdetector.pt.onnx` es un espejo byte a byte del export ONNX publicado en la release `beta-0.3` de `zyddnys/manga-image-translator`, a su vez derivado de `dmMaze/comic-text-detector`. El OCR esta exportado desde `kha-white/manga-ocr-base` (obra de Maciej Budys) y se ha dividido en tres grafos ONNX: el encoder ViT, la atencion cruzada K/V del decoder y un paso de decoder con cache KV y reordenacion de beam search. El inpintado corresponde a LaMa (`big-lama`), exportado a partir de los pesos distribuidos por `simple-lama-inpainting` y cargados de forma estricta en el `FFCResNetGenerator` de `advimman/lama`.
+El autor del repositorio es vitalf3, que actúa como empaquetador y distribuidor de pesos originales de terceros, no como entrenador. Los modelos subyacentes proceden de proyectos consolidados: dmMaze/comic-text-detector (detector), kha-white/manga-ocr-base (OCR) y advimman/lama (inpainting). La relevancia actual radica en que el motor Rust fija cada fichero por URL con commit, sha256 y tamaño en un manifiesto compilado, de modo que el repositorio funciona como un registro inmutable de artefactos verificables, con variantes fp32 y fp16 para reducir el pico de VRAM.
 
-La relevancia de este repositorio es practica mas que cientifica: empaqueta en un unico origen verificable los artefactos necesarios para ejecutar traduccion de manga en local sin depender de PyTorch en tiempo de inferencia. Al estar todo en ONNX en fp32, se puede desplegar sobre ONNX Runtime con ejecucion en CPU o CUDA. El repositorio acumula 0 descargas y 0 likes en el momento de la consulta y fue creado el 6 de octubre de 2026 (fecha declarada por la plataforma).
+El tamaño total del repositorio es de 1,1 GB. No hay información sobre parámetros totales, longitud de contexto ni idiomas soportados más allá del enfoque específico en texto japonés de manga. La licencia es mixta: GPL-3.0 para el detector, Apache-2.0 para manga-ocr y LaMa, y OFL-1.1 para la fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de tres redes independientes: detector de texto CNN (comic-text-detector), OCR tipo encoder ViT + decoder con atencion cruzada y cache KV (manga-ocr), e inpintado FFCResNet con convolucion de Fourier en el generador (LaMa) |
-| Parametros totales | no disponible (los pesos se distribuyen en fp32; tamanos de fichero indicados en la tabla de componentes) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje); el decoder de OCR usa cache KV y beam search, sin longitud declarada |
-| Tipos de cuantizacion | no disponible; todos los pesos se distribuyen en fp32 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | mixta (`license: other`, `license_name: mixed`): GPL-3.0 para el detector, Apache-2.0 para el resto |
-| Formato de pesos | ONNX (fp32) mas `vocab.txt` para el tokenizador |
-| Libreria declarada | onnx |
-| Tamano del repositorio | 0,8 GB |
-| Descargas / likes | 0 / 0 |
-
-Componentes y verificacion:
-
-| Fichero | Funcion | sha256 | Tamano (bytes) | Licencia |
-|---|---|---|---|---|
-| `comictextdetector.pt.onnx` | Detector de texto, espejo sin cambios | `1a86ace74961413cbd650002e7bb4dcec4980ffa21b2f19b86933372071d718f` | 94.669.756 | GPL-3.0 |
-| `encoder.onnx` | Encoder ViT de manga-ocr | `73f84b2b826dea748c23453a56578667ab15f218a2eb68b52f28d5ad851a1779` | 344.310.126 | Apache-2.0 |
-| `cross.onnx` | Atencion cruzada K/V del decoder de manga-ocr | `99a3528c4fc3f254eb35251f3eeab00f80ea91122b4e3abcf3673b3d657f25ec` | 9.456.788 | Apache-2.0 |
-| `step_reorder.onnx` | Paso de decoder con cache KV y reordenacion de beam search | `7163328b45dadb80fdb9fb21d747d074a88bc989b1f3c35fecdd904e62783bb7` | 107.928.324 | Apache-2.0 |
-| `vocab.txt` | Vocabulario del tokenizador de manga-ocr, verbatim | `344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d` | 24.072 | Apache-2.0 |
-| `lama_mat.onnx` | LaMa (`big-lama`), H/W dinamicas, DFT por matmul | `c170bd504ee71711ebc774816aa616ab9076b9f38230e460aeecd1590733ae82` | 208.171.227 | Apache-2.0 |
+| Arquitectura | Pipeline ONNX con tres componentes: detector de texto (ComicTextDetector), OCR (manga-ocr, ViT encoder + decoder con caché KV dividida) e inpainting (LaMa, FFCResNetGenerator con DFT por matmul) |
+| Parametros totales | no disponible (repositorio de artefactos, no un único modelo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y fp16 (conversión `convert_float_to_float16` con `keep_io_types=True`); no se documentan GGUF, int8 ni otras |
+| Idiomas soportados | japonés (OCR de manga); no se documenta soporte multilingüe adicional |
+| Licencia | mixta: GPL-3.0 (detector), Apache-2.0 (manga-ocr, LaMa), OFL-1.1 (fuente Noto Sans CJK) |
+| Formato de pesos | ONNX (`.onnx`), vocabulario `.txt` y fuente `.ttc` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: es una capa de empaquetado y exportacion. El detector `comictextdetector.pt.onnx` se toma como espejo byte a byte del export ONNX de la release `beta-0.3` de `zyddnys/manga-image-translator`, que a su vez exporta `dmMaze/comic-text-detector`; la model card no detalla la topologia interna del detector mas alla de su funcion de deteccion de texto en paginas de comic. El OCR se exporta desde `kha-white/manga-ocr-base` en la revision `aa6573bd10b0d446cbf622e29c3e084914df9741` mediante `scripts/export/export_kv.py` del commit `497e3d8` del motor. La exportacion conserva los pesos en fp32 y aplica una division personalizada en dos grafos: uno para la atencion cruzada (K/V) y otro para el paso del decoder con cache KV y reordenacion de beam, lo que permite reutilizar la cache entre pasos de decodificacion sin recalcular el encoder.
+El repositorio no entrena modelos; exporta y empaqueta pesos ya entrenados. El detector `comictextdetector.pt.onnx` es un espejo byte a byte del release `beta-0.3` de zyddnys/manga-image-translator, a su vez exportación ONNX de dmMaze/comic-text-detector. El OCR procede de kha-white/manga-ocr-base en la revisión `aa6573bd10b0d446cbf622e29c3e084914df9741`, exportado mediante `scripts/export/export_kv.py` en el commit `497e3d8` del motor, con una división personalizada de la caché KV en dos grafos: `cross.onnx` (K/V de cross-attention) y `step_reorder.onnx` (paso del decoder con caché KV y reordenamiento de beam). El encoder ViT se exporta por separado como `encoder.onnx`.
 
-El componente de inpintado, `lama_mat.onnx`, se exporta desde `big-lama.pt` (sha256 `7ba7aa7ac37a4d41fdbbeba3a2af7ead18058552997e3a3cd1a3b2210c9e6b4c`, en la distribucion de `simple-lama-inpainting` 0.1.0) mediante `scripts/export/export_mat.py` del mismo commit. Los pesos cargan de forma estricta en el `FFCResNetGenerator` de `advimman/lama`, con la particularidad de que la `FourierUnit` original se sustituye por una DFT implementada con operaciones matmul; el grafo mantiene altura y anchura dinamicas en multiplos de 8 y precision fp32. La model card no aporta informacion sobre volumen de datos de entrenamiento, composicion del dataset ni uso de RLHF o DPO en ninguno de los tres componentes: esa informacion corresponde a los proyectos de origen y no se reproduce aqui.
+El inpainting usa LaMa (big-lama) exportado desde `big-lama.pt` mediante `scripts/export/export_mat.py`, cargando estrictamente en el `FFCResNetGenerator` de advimman/lama con la `FourierUnit` sustituida por una DFT implementada como matmul. El grafo admite altura y anchura dinámicas en múltiplos de 8. Las variantes fp16 se generan con onnxconverter-common 1.16.0; en LaMa se pliegan las estadísticas de BatchNorm en escala y desplazamiento, las activaciones ocultas se escalan por 2^-10 (exacto) y el cuerpo del generador corre en fp16 hasta la última convolución, mientras que la sigmoide y el compuesto final permanecen en fp32. El encoder de manga-ocr se mantuvo en fp32 hasta el issue #174 del motor, momento en que se añadió `encoder_fp16.onnx` como conversión directa, aceptando que cambian 3 de 733 textos del corpus a cambio de 236 MiB menos de pico de VRAM y 172 MB menos de descarga.
+
+La validación se realiza mediante una suite de paridad del motor: el texto OCR es exacto en las 94 páginas del corpus (y en los 733 bloques con los ficheros fp16, antes del encoder #174), y el LaMa fp32 queda dentro del umbral R4 de píxel en los execution providers CUDA y CPU. El LaMa fp16 no presenta desbordamiento en los 442 recortes del corpus y cada recorte alcanza al menos 44 dB de PSNR frente a fp32.
 
 ## Capacidades
 
-- Deteccion de regiones de texto en paginas de manga mediante `comictextdetector.pt.onnx`.
-- Reconocimiento optico de caracteres sobre los recortes detectados mediante la pareja encoder + decoder de manga-ocr, con decodificacion por beam search y cache KV.
-- Tokenizacion del texto reconocido a partir del `vocab.txt` distribuido verbatim.
-- Inpintado de las regiones de texto para reconstruir el fondo y el trazo del dibujo, con resoluciones de entrada dinamicas en multiplos de 8.
-- Ejecucion completa fuera de PyTorch: los seis artefactos son ONNX, pensados para ONNX Runtime en CPU y CUDA.
-- Verificacion de integridad por sha256 y por tamano en bytes, con ficheros inmutables y nombres nuevos por exportacion.
-- No dispone de tool calling, function calling, capacidades de agente ni generacion de texto libre: no es un modelo de lenguaje.
-- No se declaran capacidades multimodales generativas (vision-lenguaje, audio) mas alla del OCR y la segmentacion descritos.
+- Detección de regiones de texto en páginas de manga mediante ComicTextDetector.
+- Reconocimiento OCR de texto japonés en bocadillos y rótulos de manga mediante manga-ocr.
+- Decodificación con beam search y caché KV optimizada para el paso autoregresivo del OCR.
+- Inpainting de las regiones de texto detectadas para eliminar el texto original antes de rotular la traducción, con LaMa y dimensiones dinámicas.
+- Rotulado tipográfico con fallback a Noto Sans CJK Bold cuando la fuente de lettering embebida en el motor no cubre el bloque de texto.
+- Ejecución en CPU y CUDA a través de los execution providers de ONNX Runtime.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking; el alcance es específico del pipeline de traducción de manga.
 
 ## Casos de uso
 
-- Pipelines de scanlation automatizada: el motor encadena deteccion, OCR e inpintado para producir una pagina limpia y un texto extraido que despues se traduce con un modelo aparte; la separacion en seis grafos permite cachear el encoder entre lineas de una misma pagina.
-- Digitalizacion de catalogos de manga en bibliotecas y editoriales: extraccion del texto de tomos escaneados para generar indices buscables, reutilizando el detector para segmentar globos y cartelas.
-- Aplicaciones de lectura con traduccion en tiempo real: al ejecutarse en ONNX Runtime sobre CPU o GPU de gama media, el conjunto se puede integrar en un cliente de escritorio que superponga el texto traducido sobre la pagina original.
-- Limpieza y restauracion de arte: `lama_mat.onnx` reconstruye las zonas ocupadas por rotulos, util para reutilizar ilustraciones sin texto o para preparar material de reedicion.
-- Preprocesado para accesibilidad: convertir el texto de un manga a voz requiere primero OCR; el grafo de manga-ocr entrega la transcripcion que alimentaria un sintetizador.
-- Evaluacion y regresion de pipelines de OCR: la suite de paridad del motor compara la salida exportada contra la original en PyTorch, lo que sirve como banco de pruebas para validar cambios en el preprocesado de imagen.
-- Herramientas de anotacion asistida: el detector y el OCR pueden preanotar globos y transcripciones para que un humano solo corrija, reduciendo el coste de construir corpus etiquetados.
-- Integracion como dependencia de un motor nativo: el motor en Rust fija cada fichero por URL, sha256 y tamano, de modo que la descarga en la primera ejecucion es reproducible y auditable en entornos de produccion.
+- Traducción automática de manga en producción: el pipeline completo (detección, OCR, inpainting y rotulado) se integra en el motor Rust de manga-translator, que descarga estos pesos en la primera ejecución y los verifica por sha256 y tamaño, garantizando reproducibilidad en cada despliegue.
+- Escaneo y digitalización de archivos de manga: el detector y el OCR permiten extraer el texto japonés de páginas escaneadas para su indexación, búsqueda o subtitulado, sin necesidad de infraestructura GPU dedicada si se ejecuta en CPU.
+- Localización de capítulos completos: el inpainting de LaMa elimina el texto original de los bocadillos y el motor superpone la traducción con la fuente Noto Sans CJK, reduciendo el trabajo manual de retoque.
+- Integración en herramientas de edición de cómics: los grafos ONNX pueden invocarse desde cualquier runtime compatible (ONNX Runtime, tract, etc.) para construir editores que detecten y sustituyan texto de forma interactiva.
+- Despliegue en entornos con VRAM limitada: las variantes fp16 reducen el pico de VRAM en 236 MiB (encoder) y el tamaño de descarga en 172 MB, lo que permite ejecutar el pipeline en GPUs de consumo y en portátiles.
+- Verificación de integridad en pipelines CI/CD: el manifiesto compilado con URL fijada por commit, sha256 y tamaño permite auditar que los artefactos desplegados son exactamente los esperados, útil para builds reproducibles.
+- Investigación en OCR japonés: los grafos exportados y la suite de paridad documentada sirven como referencia para comparar exportaciones ONNX frente al pipeline PyTorch original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible, ya que el repositorio no contiene modelos de lenguaje. La unica validacion reportada es la suite de paridad del motor, que compara la exportacion ONNX con el pipeline original en PyTorch:
-
-| Prueba de paridad | Resultado declarado | Ambito |
-|---|---|---|
-| OCR (manga-ocr) | texto exacto en las 94 paginas del corpus | todas las paginas de la suite |
-| LaMa (inpintado) | dentro del umbral de pixel R4 | ejecucion en CUDA y en CPU |
-
-No se aportan cifras de latencia, throughput ni precision por caracter en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta métricas de paridad interna: texto OCR exacto en 94 páginas del corpus (733 bloques con fp16 antes del encoder #174), LaMa fp32 dentro del umbral R4 de píxel en CUDA y CPU, y LaMa fp16 con al menos 44 dB de PSNR frente a fp32 en 442 recortes, sin desbordamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero mas grande es `encoder.onnx` (344.310.126 bytes, unos 328 MiB), seguido de `lama_mat.onnx` (unos 199 MiB); con pesos en fp32 y activaciones de una sola pagina, el conjunto cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con soporte CUDA para ONNX Runtime; no se necesita una A100 ni una H100. Tarjetas de gama media como la serie RTX 3060 o superiores son suficientes, y el componente de OCR tambien puede ejecutarse en GPU integrada o en CPU.
-- Viabilidad en GPU de consumo: si. Los tres modelos son pequenos y se pueden mantener cargados simultaneamente en GPUs de consumo con 4 GB o mas de VRAM.
-- Opciones de despliegue: ONNX Runtime con ejecution provider de CUDA o de CPU (son los dos entornos citados en la suite de paridad); el consumo previsto es desde el motor en Rust de manga-translator. vLLM, llama.cpp, Ollama y TGI no son aplicables porque no hay un modelo de lenguaje con pesos GGUF.
-- Latencia y throughput estimados: no disponible. La model card no publica tiempos por pagina ni por region detectada.
+- VRAM estimada: no disponible de forma agregada; la model card cuantifica una reducción de 236 MiB de pico de VRAM al usar `encoder_fp16.onnx` frente a `encoder.onnx`.
+- Tamaño de descarga: 1,1 GB para el repositorio completo; los ficheros fp32 suman aproximadamente 344 MB (encoder), 108 MB (step_reorder), 9 MB (cross) y 208 MB (LaMa), mientras que los fp16 suman aproximadamente 173 MB, 54 MB, 5 MB y 106 MB respectivamente.
+- GPU recomendadas: no se especifican modelos concretos; el pipeline funciona en CPU y CUDA mediante ONNX Runtime. Por el tamaño de los grafos, cabe en GPUs de consumo con suficiente memoria libre, aunque no se documentan requisitos mínimos.
+- Cabe en GPU de consumo: sí, según los tamaños de fichero indicados, aunque no se detalla el mínimo exacto.
+- Opciones de despliegue: ONNX Runtime (CPU y CUDA) a través del motor manga-translator; cualquier runtime compatible con ONNX debería poder cargar los grafos, aunque solo se valida la paridad en el motor y sus execution providers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparacion natural es contra los artefactos originales en PyTorch de los que procede cada componente, dado que no existen "modelos comparables" en el sentido de pesos alternativos con la misma triple funcionalidad.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vitalf3/manga-translator-models | Pipeline ONNX (detector + OCR + inpainting) | no disponible | no disponible | mixta (GPL-3.0, Apache-2.0, OFL-1.1) | Hugging Face |
+| kha-white/manga-ocr-base | OCR japonés (PyTorch) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| dmMaze/comic-text-detector | Detector de texto en cómics | no disponible | no disponible | GPL-3.0 | GitHub |
+| advimman/lama (big-lama) | Inpainting | no disponible | no disponible | Apache-2.0 | GitHub |
 
-| Alternativa | Componente equivalente | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `kha-white/manga-ocr-base` | OCR (encoder + decoder) | PyTorch (`pytorch_model.bin`) | Apache-2.0 | Hugging Face |
-| `dmMaze/comic-text-detector` | Detector de texto | PyTorch | GPL-3.0 | GitHub |
-| Export ONNX de `zyddnys/manga-image-translator` (`beta-0.3`) | Detector de texto | ONNX | GPL-3.0 | GitHub (release) |
-| `advimman/lama` / `big-lama` distribuido por `simple-lama-inpainting` | Inpintado | PyTorch | Apache-2.0 | GitHub y paquete Python |
-
-La diferencia frente a estos originales no es de calidad del modelo, sino de empaquetado: este repositorio ofrece los tres componentes ya convertidos a ONNX, con la division de cache KV del decoder y la DFT por matmul en LaMa, y con hashes publicados para verificacion. No se publican metricas comparativas frente a otras alternativas de OCR de manga, por lo que no es posible establecer una comparacion cuantitativa de precision.
+La diferencia principal frente a los modelos originales es el formato: este repositorio ofrece exportaciones ONNX con caché KV dividida, variantes fp16 y verificación por sha256, mientras que los originales se distribuyen en PyTorch. No se dispone de datos de rendimiento comparativos entre ambas distribuciones más allá de las métricas de paridad citadas.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: `comictextdetector.pt.onnx` es GPL-3.0, lo que impone obligaciones de copyleft sobre el conjunto distribuido; el resto de ficheros son Apache-2.0. Para uso comercial es imprescindible revisar `LICENSE.md` y el alcance de la GPL-3.0 sobre el detector.
-- El repositorio no es obra original: es un espejo de pesos de terceros. Cualquier problema de sesgo, calidad o legalidad de los datos de entrenamiento remite a los proyectos de origen, que no documentan sus datasets aqui.
-- Riesgo de error en el OCR: no se publican tasas de acierto por caracter ni por pagina fuera de la suite de paridad de 94 paginas, por lo que la precision en dominios distintos (tipografias, idiomas o resoluciones no cubiertas) es desconocida.
-- Idiomas soportados: no disponibles en la informacion proporcionada; el proyecto de origen manga-ocr esta orientado a texto de manga, pero no se declara un listado oficial en esta model card.
-- El inpintado puede generar artefactos en zonas con tramas, degradados o lineas finas; la validacion reportada solo garantiza que la salida queda dentro de un umbral de pixel R4 respecto al pipeline PyTorch, no que el resultado sea visualmente correcto en todos los casos.
-- Los ficheros son inmutables y estan fijados por sha256: cualquier correccion exige una nueva exportacion con nuevo nombre, por lo que no cabe esperar actualizaciones in-place.
-- El repositorio registra 0 descargas y 0 likes, sin senales de adopcion ni mantenimiento por parte de terceros; conviene verificar los hashes antes de desplegarlo.
-- No hay cuantizaciones publicadas (todo fp32) ni pesos GGUF, de modo que no se puede reducir el consumo usando formatos de 4 u 8 bits sin generar la conversion por cuenta propia.
-- Al no ser un modelo de lenguaje, no ofrece tool calling, agentes ni capacidad de razonamiento multi-paso; cualquier funcionalidad de ese tipo debe aportarla un modelo externo en el pipeline.
+- El repositorio no es un modelo entrenado por el autor; es un espejo de pesos de terceros, por lo que los sesgos y limitaciones son los de los modelos originales (manga-ocr, ComicTextDetector, LaMa).
+- El OCR está especializado en japonés de manga; no se documenta soporte para otros idiomas ni para texto fuera de ese dominio.
+- Riesgo de alucinación y errores de OCR en tipografías estilizadas, texto vertical, furigana o rótulos pequeños; la model card solo reporta paridad frente al pipeline PyTorch, no precisión absoluta frente a ground truth.
+- La licencia es mixta y el detector es GPL-3.0, lo que impone obligaciones de copyleft si se redistribuye o se integra en productos derivados; es necesario revisar `LICENSE.md` antes de uso comercial.
+- Los ficheros se declaran inmutables y fijados por commit; una nueva exportación recibe un nombre nuevo, de modo que los motores antiguos siguen apuntando a los fp32 originales (commit `5b2793b`), lo que puede generar confusión sobre qué variante se está usando.
+- La conversión fp16 del encoder cambia 3 de 733 textos del corpus, aceptada por el propietario; en aplicaciones donde la exactitud del OCR sea crítica conviene validar con el corpus propio.
+- No se documentan requisitos mínimos de hardware, latencia ni throughput, lo que dificulta el dimensionamiento previo de despliegues en producción.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy baja y poca validación externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vitalf3/manga-translator-models
-- Motor manga-translator (Rust): https://github.com/vitorandreazza/manga-translator
-- manga-ocr-base (kha-white): https://huggingface.co/kha-white/manga-ocr-base
-- comic-text-detector (dmMaze): https://github.com/dmMaze/comic-text-detector
-- manga-image-translator (zyddnys, release `beta-0.3`): https://github.com/zyddnys/manga-image-translator
-- LaMa (advimman): https://github.com/advimman/lama
-- Licencia del repositorio: LICENSE.md en el propio repositorio de Hugging Face
+- Repositorio Hugging Face: https://huggingface.co/vitalf3/manga-translator-models
+- Motor manga-translator: https://github.com/vitorandreazza/manga-translator
+- manga-ocr-base: https://huggingface.co/kha-white/manga-ocr-base
+- manga-image-translator: https://github.com/zyddnys/manga-image-translator
+- comic-text-detector: https://github.com/dmMaze/comic-text-detector
+- LaMa: https://github.com/advimman/lama
+- Noto CJK: https://github.com/notofonts/noto-cjk

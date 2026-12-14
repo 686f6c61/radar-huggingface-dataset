@@ -2,94 +2,91 @@
 
 ## Resumen
 
-CATv1-ONNX es la conversión a formato ONNX del atlas Cherimoya CATv1, un conjunto de modelos de aprendizaje profundo diseñados para predecir la accesibilidad de la cromatina humana a partir de secuencia de ADN. El modelo original lo desarrolla programmable-genomics; esta conversión la publica GenomeSpy con el objetivo de permitir inferencia en navegador mediante onnxruntime-web y WebGPU. El modelo resuelve un problema de genómica funcional: predecir perfiles de accesibilidad (ATAC-seq y DNase-seq) directamente desde la secuencia de referencia GRCh38/hg38, sin necesidad de datos experimentales.
+CATv1-ONNX es la conversión al formato ONNX del modelo CATv1, desarrollado por el Programmable Genomics Laboratory (Jacob Schreiber) y empaquetado por genome-spy para su ejecución con ONNX Runtime y ONNX Runtime Web. El modelo predice accesibilidad de la cromatina a partir de secuencia de ADN, es decir, estima perfiles de señal ATAC-seq y DNase-seq base a base, una tarea central en genómica reguladora. El repositorio contiene 7.590 modelos ONNX: cinco pliegues (folds) por cada una de las 1.518 experiencias de ENCODE.
 
-La relevancia actual del artefacto es doble. Por un lado, el atlas original contiene 7.590 checkpoints distribuidos en 1.518 experimentos (cinco folds por experimento), lo que lo convierte en un recurso de gran escala para modelado de regulación génica. Por otro, esta conversión demuestra que es viable ejecutar modelos genómicos de este tamaño en el navegador con aceleración WebGPU, lo que abre la puerta a herramientas interactivas de análisis genómico sin infraestructura de servidor.
+La relevancia de esta versión radica en el formato: al estar en ONNX, los modelos pueden ejecutarse tanto en Python con `onnxruntime` como directamente en el navegador mediante `onnxruntime-web` con backend WebGPU o WASM, lo que facilita su integración en herramientas de visualización genómica interactivas como GenomeSpy. El repositorio pesa 19,2 GB y está publicado bajo licencia CC BY 4.0.
 
-Es importante subrayar que el repositorio está en estado de "population in progress": solo se publicará un `manifest.json` completo cuando todos los checkpoints superen la puerta de aceptación. La conversión no aplica cuantización, reentrenamiento ni ajuste fino; mantiene los pesos en float32 y conserva la semántica de entrada/salida del modelo original. Esta release cubre únicamente inferencia forward y scoring de perturbaciones, no gradientes para métodos como DeepLIFT, PISA o Ledidi.
+La arquitectura subyacente es la del modelo original CATv1 (no documentada en la información proporcionada), orientada a entrada de secuencia de ADN codificada en cuatro canales float32 en orden A, C, G, T. La salida son logits de perfil por posición y un logaritmo del recuento total predicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal profunda para predicción de accesibilidad de cromatina (detalles arquitectónicos del modelo original no disponibles en la información proporcionada) |
+| Arquitectura | no disponible (modelo original CATv1 de programmable-genomics) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Entrada fija de 2.114 pares de bases (ventana de secuencia); salida de 1.000 posiciones |
-| Tipos de cuantizacion | float32 únicamente (sin cuantización aplicada) |
-| Idiomas soportados | en (inglés, para metadatos y documentación; el modelo opera sobre secuencia de ADN, no sobre lenguaje natural) |
-| Licencia | CC BY 4.0 (pesos y metadatos del publicador original); software Cherimoya bajo MIT |
-| Formato de pesos | ONNX (float32), con recibos `.onnx.json` adyacentes por artefacto |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica; entrada fija de 2.114 bases de ADN |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; el tag indica versión cuantizada del modelo base) |
+| Idiomas soportados | en (la model card declara inglés; la tarea es genómica, no lingüística) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | ONNX (un archivo `.onnx` por experimento y pliegue) |
+
+Especificaciones de entrada y salida:
+
+| Tensor | Forma | Significado |
+|---|---|---|
+| `sequence` | `[N, 4, 2114]` | ADN de entrada en canales A, C, G, T |
+| `profile_logits` | `[N, 1, 1000]` | Puntuaciones por posición de salida |
+| `log_counts` | `[N, 1]` | log(1 + recuento total predicho) |
+
+Las 1.000 bases predichas comienzan 557 bases dentro de la secuencia de entrada (genoma humano hg38).
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo original CATv1 (número de capas, tipo de bloques, mecanismos de atención o convoluciones). Lo que sí se especifica es el contrato tensorial de la conversión: la entrada `sequence` es un tensor float32 de forma `[batch, 4, 2114]` con orden de canales A/C/G/T (las N se codifican como todo ceros). Las salidas son `profile_logits` (float32 `[batch, 1, 1000]`, logits crudos) y `log_counts` (float32 `[batch, 1]`, log1p del conteo total crudo). La ventana de entrada `[s, s+2114)` produce una salida sobre `[s+557, s+1557)` en coordenadas zero-based half-open sobre GRCh38/hg38.
+La información disponible no detalla la arquitectura interna del modelo original CATv1; solo se indica que procede de `programmable-genomics/CATv1` y que fue entrenado con datos de ENCODE. El repositorio empaqueta 1.518 experimentos, cada uno con cinco pliegues, lo que sugiere un esquema de validación cruzada por experimento. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO (poco probable en un modelo genómico).
 
-El modelo se distribuye como un atlas de 7.590 checkpoints (1.518 experimentos × 5 folds). La conversión a ONNX no aplica cuantización, reentrenamiento ni ajuste fino: preserva los pesos en float32 y valida la paridad numérica entre PyTorch nativo y ONNX Runtime en CPU con `rtol=1e-4, atol=5e-5`. Los casos de validación cubren ADN de GATA2 y HBG1, complemento reverso, un SNV, Ns internas, ADN todo-N, batches de tamaño 1/3/6 y controles BAT cero/no cero. Las reducciones largas de normalización se dividen en fragmentos iguales para reducir el error de acumulación, sin cambiar las tolerancias. No se emplean operadores ONNX personalizados. Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada y se remiten al repositorio fuente bajo `source/`.
-
-Una innovación destacable del artefacto es la decodificación documentada: para obtener un ejemplo hay que aplanar todos los canales de perfil y las 1.000 posiciones juntos, aplicar un único softmax numéricamente estable, multiplicar por `max(expm1(log_counts), 0)` y rehacer la forma. En BAT, los canales plus/minus comparten un único perfil normalizado conjuntamente y un único conteo total; aplicar softmax separados por hebra duplica incorrectamente el total.
+La innovación técnica destacable de esta versión es la conversión a ONNX con soporte para `onnxruntime-web` (WebGPU y WASM), lo que permite inferencia en navegador sin servidor. La codificación de entrada es one-hot de cuatro canales en orden A, C, G, T, con bases desconocidas representadas por cuatro ceros. La salida se transforma en recuentos esperados por base mediante softmax sobre los logits de perfil y multiplicación por `expm1(log_counts)`.
 
 ## Capacidades
 
-- Predicción de accesibilidad de cromatina humana (ATAC-seq y DNase-seq) a partir de secuencia de ADN en GRCh38/hg38.
-- Inferencia forward sobre ventanas de 2.114 pb con salida de 1.000 posiciones de perfil y conteo total.
-- Scoring de perturbaciones (variantes, SNVs) para evaluar el efecto sobre la accesibilidad predicha.
-- Soporte de controles BAT: señal plus/minus en el mismo locus sobre la ventana completa de entrada; los controles a cero permiten predicción solo-secuencia.
-- Ejecución en navegador mediante onnxruntime-web 1.31.1 con WebGPU (entry point `onnxruntime-web/webgpu`).
-- Manejo de lotes (batches de 1, 3 y 6 validados).
-- Procesamiento de secuencias con Ns internas y secuencias todo-N.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step en el sentido de los LLM; es un modelo especializado de genómica.
-- No dispone de modo thinking, visión ni audio.
-- No proporciona gradientes para DeepLIFT, PISA o Ledidi en esta release.
+- Predicción de accesibilidad de la cromatina desde secuencia de ADN (ATAC-seq y DNase-seq).
+- Generación de perfiles de señal base a base sobre ventanas de 1.000 posiciones.
+- Predicción del recuento total de señal por secuencia (`log_counts`).
+- Cobertura de 1.518 experimentos de ENCODE con cinco pliegues cada uno.
+- Ejecución en Python mediante ONNX Runtime (CPU u otros proveedores).
+- Ejecución en navegador mediante ONNX Runtime Web con WebGPU o WASM.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo especializado de genómica.
 
 ## Casos de uso
 
-- Análisis interactivo de variantes en navegador: un investigador puede cargar una secuencia genómica y evaluar el efecto de un SNV sobre la accesibilidad predicha sin enviar datos a un servidor, usando WebGPU y onnxruntime-web. Es adecuado porque el modelo opera con ventanas fijas de 2.114 pb y produce salidas interpretables por posición.
-- Priorización de variantes no codificantes: dado un conjunto de variantes en regiones reguladoras, el modelo permite puntuar cambios en accesibilidad y priorizar candidatos para validación experimental. El scoring de perturbaciones está explícitamente cubierto por esta release.
-- Herramientas educativas y de visualización genómica: la ejecución en navegador facilita integrar predicciones de accesibilidad en visores genómicos tipo GenomeSpy, mostrando perfiles predichos junto a datos experimentales.
-- Reproducción de experimentos ENCODE: el modelo se entrenó sobre experimentos ENCODE (por ejemplo, ENCSR000ELW) y permite generar predicciones comparables a ATAC-seq/DNase-seq medidos, útil para control de calidad y validación cruzada.
-- Prototipado rápido sin infraestructura GPU: al ejecutarse en WebGPU sobre el navegador, equipos sin servidores dedicados pueden explorar hipótesis de regulación génica con latencias de inferencia cálida aceptables.
-- Selección de checkpoints por experimento y fold: dado que el atlas contiene 1.518 experimentos con 5 folds, un usuario puede descargar solo el experimento/fold relevante (sin descarga completa del atlas) y ejecutarlo localmente para su tejido o línea celular de interés.
-- Evaluación de sesgos de secuencia: los controles BAT permiten comparar predicciones solo-secuencia frente a predicciones con controles medidos, ayudando a estudiar la contribución de la secuencia frente a la cromatina de fondo.
+- Visualización genómica interactiva en navegador: integrar los modelos ONNX en herramientas como GenomeSpy para mostrar predicciones de accesibilidad superpuestas a pistas de datos reales, aprovechando el backend WebGPU sin necesidad de servidor.
+- Priorización de variantes reguladoras: predecir el efecto de variantes en la accesibilidad de la cromatina comparando la salida del modelo entre secuencias de referencia y alternativas en experimentos relevantes de ENCODE.
+- Anotación de regiones reguladoras: usar los perfiles predichos para identificar elementos cis-reguladores candidatos en regiones sin datos experimentales.
+- Filtrado de experimentos: seleccionar entre los 1.518 experimentos y cinco pliegues el modelo adecuado al tipo celular o tejido de interés mediante `manifest.json`.
+- Docencia y prototipado: ejecutar inferencia en el navegador con WASM para demostraciones sin infraestructura de GPU.
+- Integración en pipelines de análisis: usar ONNX Runtime en Python dentro de flujos de bioinformática para generar señales predichas a escala sobre ventanas de 2.114 bases.
+- Validación de modelos: comparar los cinco pliegues por experimento para estimar la variabilidad de las predicciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta validación numérica de paridad entre PyTorch nativo y ONNX Runtime en CPU (`rtol=1e-4, atol=5e-5`) y una prueba representativa en WebGPU sobre Apple Metal en Chromium 153 con ORT Web 1.31.1 para el experimento ENCSR000ELW fold 0, donde todas las comparaciones de cabezas crudas y conteos decodificados pasaron. No se proporcionan métricas biológicas (AUROC, correlación con señales medidas) ni comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 8,2 GB, pero se recomienda descargar un único experimento/fold según necesidad.
-- GPU recomendadas: no se especifican modelos concretos; la validación WebGPU se realizó sobre Apple Metal en Chromium 153.
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada; depende de que el navegador exponga un adaptador WebGPU funcional.
-- Opciones de despliegue: onnxruntime-web 1.31.1 con entry point `onnxruntime-web/webgpu` (servido por HTTPS o localhost); también es posible ejecutar ONNX Runtime nativo en CPU para validación.
-- Limitaciones de placement: algunos nodos del grafo se asignan a CPU (incluido trabajo de formas de ORT); deshabilitar el fallback a CPU rechaza la sesión. La selección de proveedor no garantiza que todos los nodos se ejecuten en GPU.
-- Latencia y throughput: no se publican cifras concretas; la model card indica que la compilación inicial de shaders es más lenta que la inferencia en caliente y que los tiempos reportados son wall-clock de `session.run`, incluyendo transferencias y potencialmente afectados por conversión/logging concurrentes. El perfilado por timestamps de GPU no produjo callbacks en el harness usado.
-- No se reclama aceptación en PWA instalada, Safari, Firefox ni móvil.
+- VRAM estimada para inferencia: no disponible; el repositorio completo pesa 19,2 GB, pero cada archivo `.onnx` individual corresponde a un experimento y pliegue, por lo que la carga por sesión es mucho menor (tamaño exacto por archivo no disponible).
+- GPU recomendadas: no disponible; el modelo puede ejecutarse en CPU con `CPUExecutionProvider` según el ejemplo de la model card.
+- Cabe en GPU de consumo: no disponible con precisión; al ejecutarse por archivo individual es plausible, pero no se confirma.
+- Opciones de despliegue: ONNX Runtime (Python), ONNX Runtime Web (WebGPU o WASM).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos genómicos (por ejemplo, Enformer, Basenji, Borzoi u otros) ni datos de rendimiento que permitan una comparativa rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Estado incompleto: el atlas está en "population in progress"; no debe inferirse cobertura completa a partir de los ficheros presentes. El `manifest.json` completo solo se publicará cuando todos los checkpoints pasen la puerta de aceptación.
-- Sin validación biológica: la paridad numérica de la conversión no constituye validación biológica ni calibración de conteos entre experimentos.
-- Sin gradientes: esta release no soporta DeepLIFT, PISA ni Ledidi; solo inferencia forward y scoring de perturbaciones.
-- Controles BAT: se requieren controles en el mismo locus con señal plus/minus sobre la ventana completa; los controles a cero permiten predicción solo-secuencia pero no establecen corrección de sesgo ni reproducen la inferencia con controles medidos. CAT no tiene entrada de control.
-- Decodificación delicada: aplicar softmax por hebra en BAT duplica incorrectamente el conteo total; es obligatorio normalizar conjuntamente el perfil y usar un único conteo total.
-- Dependencia de WebGPU: el navegador necesita un adaptador WebGPU funcional; la selección de proveedor no garantiza ejecución completa en GPU y el fallback a CPU es necesario para algunos nodos.
-- Cobertura de pruebas limitada: la validación WebGPU es representativa (un experimento/fold, Apple Metal, Chromium 153) y no garantiza compatibilidad con todos los checkpoints, navegadores o GPUs.
-- Licencia: los pesos y metadatos están bajo CC BY 4.0, que permite uso comercial con atribución a programmable-genomics, los autores de Cherimoya y los contribuidores de ENCODE. El software Cherimoya es MIT y se distribuye por separado.
-- No es una release avalada por el equipo upstream: GenomeSpy aporta serialización y validación numérica; los modelos y metadatos originales son de programmable-genomics.
-- Idiomas: el modelo no procesa lenguaje natural; la etiqueta "en" se refiere a la documentación. No hay capacidades multilingües en el sentido convencional.
+- Solo se declara soporte de inglés en los metadatos; la tarea es genómica y la entrada es secuencia de ADN, no texto.
+- Las predicciones se limitan a genoma humano hg38 y a ventanas de 2.114 bases de entrada con 1.000 posiciones de salida.
+- No se documentan sesgos del modelo original ni métricas de calibración en la información disponible.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero las predicciones biológicas pueden ser inexactas en regiones o tipos celulares poco representados en ENCODE.
+- La licencia CC BY 4.0 permite uso comercial con atribución; es necesario citar a los autores originales y conservar el aviso de licencia.
+- El repositorio incluye 7.590 archivos; la gestión de descargas y versiones debe hacerse mediante `manifest.json` y el SHA de revisión para garantizar reproducibilidad.
+- No se especifican requisitos de cuantización ni compatibilidad con otros runtimes distintos de ONNX Runtime.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/genome-spy/CATv1-ONNX
+- Modelo en Hugging Face: https://huggingface.co/genome-spy/CATv1-ONNX
 - Modelo base original: https://huggingface.co/programmable-genomics/CATv1
-- Revisión fuente citada: `dfdd7b6b0a9b20bd59427337e4244056b128bda9`
-- Software Cherimoya (MIT), commit fijado: `73ce51841b6af672bcd423b969ce6f06dd40fc9d`
-- Documentación de onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web
-- Especificación WebGPU: https://www.w3.org/TR/webgpu/
-- ENCODE (datos y experimentos de referencia): https://www.encodeproject.org/
-- Referencia del genoma GRCh38/hg38: https://www.ncbi.nlm.nih.gov/assembly/GCF_000001405.26/
+- Laboratorio Programmable Genomics: https://huggingface.co/programmable-genomics
+- Datos ENCODE: no disponible en la información proporcionada
+- Paper o blog del modelo original: no disponible en la información proporcionada

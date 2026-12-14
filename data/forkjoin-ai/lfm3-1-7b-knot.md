@@ -2,87 +2,107 @@
 
 ## Resumen
 
-`forkjoin-ai/lfm3-1.7b-knot` es una redistribución de los pesos del modelo base LiquidAI/LFM3-1.7B empaquetados en el contenedor propietario KNOT, un formato binario definido por el autor (forkjoin-ai) para su propio kernel de inferencia escrito en Rust, `distributed-inference`. No se trata de un fine-tune ni de un modelo nuevo: es una conversión de formato de los pesos originales de LiquidAI, realizada íntegramente en Rust mediante la herramienta `ken-knot-pack`, sin dependencia de `transformers` ni de Python.
+LFM3-1.7B-knot es un reempaquetado del modelo base LiquidAI/LFM3-1.7B en el contenedor propietario KNOT, desarrollado por forkjoin-ai para su kernel de inferencia en Rust llamado `distributed-inference`. No se trata de un fine-tune ni de una modificacion de los pesos: es la misma red neuronal del modelo de LiquidAI, convertida de BF16 a F16 y serializada en un formato binario propio que solo puede cargar su runtime. El repositorio incluye tanto el archivo de pesos (3,46 GB) como el tokenizer en formato GGUF (`tok.gguf`, 8,2 MB), ya que el kernel necesita ambos para funcionar.
 
-El propósito declarado es operativo: el runtime que el autor emplea para verificar demostraciones formales está escrito en Rust, y un checkpoint que solo pueda ejecutarse bajo `transformers` no es servible por ese runtime. Por eso los pesos se convierten una vez y se validan contra el kernel que los consume. El repositorio incluye además etiquetas relacionadas con Lean 4 y demostración de teoremas, aunque el modelo en sí es el LFM3-1.7B de propósito general.
+La relevancia de esta publicacion es fundamentalmente de nicho: sirve a un pipeline interno de demostracion de teoremas en Lean4 donde el componente que valida las pruebas esta escrito en Rust y no puede depender de `transformers` ni de Python. Para el desarrollador o investigador externo, el interes es limitado, ya que el formato KNOT no es un estandar abierto y el unico consumidor conocido es el kernel del propio autor.
 
-La relevancia es acotada: el modelo base LFM3-1.7B es un modelo pequeño de LiquidAI, pero esta ficha describe la conversión de formato, no el modelo original. El interés práctico reside en el contenedor KNOT y en el kernel Rust, no en capacidades nuevas de modelado. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño es de 3,5 GB.
+El modelo subyacente, LFM3-1.7B, es un transformer de 1.700 millones de parametros de LiquidAI con licencia LFM Open License. Esta ficha describe el artefacto empaquetado tal como se publica, indicando explicitamente que la mayoria de las especificaciones funcionales (idiomas, benchmarks, capacidades) dependen del modelo base y no estan documentadas en el repositorio de forkjoin-ai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de LiquidAI/LFM3-1.7B; el repositorio solo documenta el contenedor) |
-| Parametros totales | 1,7B (según el nombre del modelo base) |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | Transformer (heredada de LiquidAI/LFM3-1.7B); contenedor KNOT sobre kernel Rust `distributed-inference` |
+| Parametros totales | 1.700 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (fp16) en este repositorio; se menciona una variante Q8_0 del mismo modelo en la model card |
+| Tipos de cuantizacion | F16 (codec `fp16`); existe una variante Q8_0 mencionada en la model card |
 | Idiomas soportados | no disponible |
-| Licencia | lfm-open-license (licencia del modelo base LiquidAI/LFM3-1.7B) |
-| Formato de pesos | contenedor KNOT propietario, payload F16, 286 tensores, 3.457.603.072 bytes de payload |
+| Licencia | LFM Open License (`license: other`) |
+| Formato de pesos | KNOT (contenedor binario propietario); tokenizer en GGUF |
+| Tamano del payload | 3.457.603.072 bytes |
+| Tamano del archivo | 3.457.630.225 bytes |
+| Numero de tensores | 286 |
+| Tokenizer | `tok.gguf`, 8.228.000 bytes |
+| Dtype original | BF16 (convertido a F16) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura del modelo subyacente más allá de remitir a LiquidAI/LFM3-1.7B. Lo que sí se describe con detalle es el proceso de empaquetado: los pesos originales en safetensors (3.457.635.448 bytes) se convierten a F16 desde BF16 y se escriben en el contenedor KNOT, cuya estructura es cabecera mágica, versión, metadatos JSON alineados a 4 bytes, byte de códec y payload. El offset del payload se calcula como `((10 + metadata_length + 3) & ~3) + 1`. La diferencia de 32.376 bytes respecto al safetensors original corresponde a la cabecera de ese formato.
+La arquitectura del modelo subyacente es la de LiquidAI/LFM3-1.7B, un transformer de 1.700 millones de parametros. El repositorio de forkjoin-ai no documenta la arquitectura interna, los datos de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF o DPO; toda esa informacion reside en la model card del modelo base, que no se incluye en la informacion disponible.
 
-El mapeo de nombres de tensores sigue el contrato del kernel (`model_lfm3.rs`): `feed_forward.w1` pasa a `ffn_gate`, `w3` a `ffn_up`, `w2` a `ffn_down`, `operator_norm` a `attn_norm`, `embedding_norm` a `output_norm`, con layout de convolución channel-major y `attn_output` transpuesto. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO, porque no se ha entrenado nada: es una conversión de formato.
+Lo que si documenta el autor es el proceso de conversion: los pesos originales en safetensors (3.457.635.448 bytes) se reempaquetaron en Rust mediante la herramienta `ken-knot-pack`, sin Python ni dependencia de `transformers`. El contenedor KNOT tiene una estructura definida: magic, version, metadata JSON alineada a 4 bytes, byte de codec y payload. El offset del payload se calcula como `((10 + metadata_length + 3) & ~3) + 1`. La conversion renombra tensores segun el contrato del kernel (`model_lfm3.rs`): `feed_forward.w1` pasa a `ffn_gate`, `w3` a `ffn_up`, `w2` a `ffn_down`, `operator_norm` a `attn_norm`, `embedding_norm` a `output_norm`, con layout de convolucion channel-major y `attn_output` transpuesta. La diferencia de 32.376 bytes entre safetensors y KNOT corresponde a la cabecera del formato original.
 
-La model card documenta tres defectos encontrados y corregidos durante la construcción del empaquetador, todos ellos productores de ficheros que aún parseaban correctamente: escrituras duplicadas de tensores (salida de 6,6 GB), un payload con búfer que requería el doble de disco y un mapeo de nombres adivinado que solo cubría 178 de los 286 tensores y generaba un knot silenciosamente truncado de 1,19 GB.
+El autor documenta tres defectos encontrados y corregidos durante el desarrollo del empaquetador, todos ellos capaces de producir archivos que se parseaban correctamente pero eran invalidos: escrituras duplicadas de tensores (salida de 6,6 GB), un payload con buffer que requeria 2x disco, y un mapeo de nombres adivinado que solo cubria 178 de 286 tensores y generaba un archivo silenciosamente corrupto de 1,19 GB. Esta seccion de verificacion es el principal valor tecnico del repositorio.
 
 ## Capacidades
 
-- Generación de texto: la verificación incluida en la model card muestra generación coherente a partir del prompt "The capital of France is", produciendo " Paris.\n\nThe capital of Japan is Tokyo".
-- Inferencia servida por kernel Rust propio (`distributed-inference`), con sonda de validación `lfm3-probe`.
-- El repositorio está etiquetado con `lean4` y `theorem-proving`, lo que sugiere su uso previsto en flujos de verificación de demostraciones formales, aunque no se documenta ninguna capacidad específica de Lean 4 en la model card.
-- No se documentan tool calling, function calling, capacidades de agente, multilingüismo, visión, audio ni modo de razonamiento explícito.
-- No se documentan capacidades de código ni matemáticas más allá de la etiqueta de demostración de teoremas.
+- Generacion de texto autoregresiva, heredada del modelo base LFM3-1.7B.
+- Razonamiento y demostracion de teoremas en Lean4: el caso de uso declarado por el autor es servir como runtime de validacion de pruebas.
+- Inferencia local en Rust sin dependencias de Python ni de `transformers`.
+- Carga mediante el binario `lfm3-probe`, que acepta el archivo KNOT y el tokenizer GGUF como entradas separadas.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Verificación de demostraciones en Lean 4: el autor declara que el runtime que juzga sus pruebas está en Rust y que este contenedor existe precisamente para que los pesos puedan ser servidos por ese runtime sin pasar por `transformers`. Se usaría como generador de tácticas o candidatos de prueba dentro de un pipeline de verificación formal.
-- Inferencia embebida en servicios Rust: al cargarse con el kernel `distributed-inference`, el modelo puede integrarse en un binario o servicio Rust sin cadena de dependencias Python, lo que simplifica el despliegue en entornos con esa restricción.
-- Validación de pipelines de conversión de pesos: el repositorio documenta el contrato de nombres de tensores y la estructura del contenedor, por lo que sirve como referencia para quien necesite escribir conversores safetensors a KNOT.
-- Pruebas de humo de kernels de inferencia: la sonda `lfm3-probe` con el prompt de la capital de Francia y top-3 de logits es un test reproducible para comprobar que un kernel carga y ejecuta correctamente los pesos.
-- Reproducción de la comparación F16 frente a Q8_0: la model card señala que el logit top-1 difiere entre niveles de cuantización (16,129 en F16 frente a 15,856 en Q8_0) manteniendo el mismo token, lo que permite estudiar el impacto de la cuantización en la salida.
-- Archivado de pesos en un formato único y verificado: al eliminar la cabecera safetensors y fijar un payload de tamaño conocido, el contenedor facilita la distribución y verificación byte a byte en flotas propias.
+- Validacion de pruebas en Lean4: el escenario declarado por el autor. El kernel Rust que juzga las demostraciones consume directamente el archivo KNOT, evitando la capa Python que no puede integrarse en ese pipeline.
+- Inferencia embebida en servicios Rust: al no depender de `transformers` ni de un interprete Python, el modelo puede enlazarse en un binario o servicio Rust ya existente.
+- Pruebas de humo de kernels de inferencia: el comando `lfm3-probe` con el prompt "The capital of France is" y `--top-k 3` sirve como verificacion de que un kernel carga correctamente los pesos y produce logits coherentes.
+- Reproduccion de conversiones de formato: el repositorio documenta el mapeo exacto de nombres de tensores y el layout, util para quien necesite replicar el empaquetado o auditar la correccion de una conversion.
+- Despliegue en entornos con restricciones de dependencias: al eliminar la cadena Python/transformers, reduce la superficie de dependencias en produccion.
+- Archivo y distribucion de pesos en un contenedor unico: el formato KNOT agrupa metadata y payload en un solo archivo de 3,46 GB, simplificando la distribucion en flotas internas.
+- Comparacion de niveles de cuantizacion: la model card menciona una variante Q8_0 con logit 15.856 frente al 16.129 del F16, lo que permite contrastar el efecto de la cuantizacion sobre la distribucion de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una unica prueba de verificacion, no un benchmark comparativo. Los datos disponibles son:
 
-La única medición incluida es la sonda de verificación del kernel: prefill de 5 tokens en 4,13 s y los tres tokens más probables tras "The capital of France is" (4741 " Paris" con logit 16,129; 278 " the" con 13,576; 41176 "Paris" con 12,120). No son benchmarks de calidad del modelo.
+| Metrica | Valor |
+|---|---|
+| Prefill | 5 tokens en 4,13 s |
+| Top-1 tras "The capital of France is" | token 4741, logit 16.129 (" Paris") |
+| Top-2 | token 278, logit 13.576 (" the") |
+| Top-3 | token 41176, logit 12.120 ("Paris") |
+| Generacion | " Paris.\n\nThe capital of Japan is Tokyo" |
+| Logit top-1 en variante Q8_0 | 15.856 |
+
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El prefill de 4,13 s para 5 tokens sugiere un rendimiento muy bajo en esa medicion concreta, aunque el autor no especifica el hardware utilizado ni si la cifra incluye la carga del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el payload F16 ocupa 3.457.603.072 bytes (unos 3,22 GiB), por lo que se necesita al menos esa cantidad de memoria para los pesos, más overhead de activaciones y contexto.
-- GPU recomendadas: no disponible; la model card no especifica hardware. Por tamaño, cualquier GPU con 8 GB o más de VRAM debería poder alojar los pesos F16 con margen para contexto.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más (RTX 3060 Ti, 4060 Ti, 4070, 4080, 4090), aunque no hay confirmación del autor.
-- Opciones de despliegue: el único runtime documentado es `distributed-inference` con la sonda `lfm3-probe`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato KNOT no es compatible con ellos sin conversión.
-- Latencia y throughput: solo se conoce el prefill de 5 tokens en 4,13 s reportado en la sonda; no hay datos de decodificación ni de throughput.
+- VRAM estimada para inferencia en F16: aproximadamente 3,46 GB solo para el payload de pesos, mas el tokenizer (8,2 MB) y las activaciones y cache KV, que dependen de la longitud de contexto (no documentada).
+- GPU recomendadas: no disponible. El autor no especifica hardware de referencia para la prueba de prefill.
+- Cabe en GPU de consumo: con ~3,5 GB de pesos en F16, es compatible con GPUs consumer de 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070), siempre que el kernel Rust soporte el backend correspondiente, extremo no documentado.
+- Opciones de despliegue: exclusivamente el kernel `distributed-inference` del autor, mediante el binario `lfm3-probe`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato KNOT es propietario. El tokenizer en GGUF no implica compatibilidad con llama.cpp.
+- Latencia y throughput: solo se conoce el dato de prefill de 5 tokens en 4,13 s. No se documenta throughput de decodificacion ni latencia por token.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| forkjoin-ai/lfm3-1.7b-knot | 1,7B | no disponible | KNOT (F16) | lfm-open-license | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B | 1,7B | no disponible | safetensors (BF16) | lfm-open-license | Hugging Face (modelo base) |
-| Variante Q8_0 del mismo modelo | 1,7B | no disponible | KNOT (Q8_0) | lfm-open-license | Mencionada en la model card, sin enlace |
+| forkjoin-ai/lfm3-1.7b-knot | 1,7 B | no disponible | KNOT (propietario) | LFM Open License | Solo kernel Rust del autor |
+| LiquidAI/LFM3-1.7B | 1,7 B | no disponible | safetensors (BF16) | LFM Open License | Hugging Face, ecosistema transformers |
+| Modelos de ~1,7 B en GGUF (genericos) | ~1,7 B | variable | GGUF | variable | llama.cpp, Ollama y derivados |
 
-La comparación relevante es frente al modelo base: mismos pesos, distinto contenedor y distinta precisión (BF16 original frente a F16 en KNOT). No se dispone de datos para comparar con modelos de otros autores de tamaño similar.
+La comparacion directa mas relevante es con el modelo base LiquidAI/LFM3-1.7B: mismos pesos, misma licencia, pero en safetensors y compatible con el ecosistema estandar. Cualquier uso que no sea el kernel Rust del autor deberia hacerse sobre el modelo base. No se dispone de datos de benchmarks para comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un fine-tune: cualquier limitación del LFM3-1.7B original se hereda íntegramente, incluidos sesgos y riesgo de alucinación, que no se documentan en este repositorio.
-- El formato KNOT es propietario y solo lo consume el kernel `distributed-inference` del autor; no hay soporte en ecosistemas estándar como llama.cpp, vLLM u Ollama sin conversión previa.
-- La licencia es `lfm-open-license`, heredada del modelo base; las condiciones de uso comercial deben consultarse en la model card de LiquidAI/LFM3-1.7B, no en este repositorio.
-- La conversión a F16 desde BF16 puede introducir diferencias numéricas menores; el propio autor documenta que los logits difieren entre niveles de cuantización.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (11 de diciembre de 2026), lo que indica ausencia de validación por parte de la comunidad.
-- La model card documenta tres defectos graves corregidos en el empaquetador, lo que sugiere que versiones previas del contenedor podían ser silenciosamente incorrectas; conviene verificar cualquier artefacto derivado contra la sonda incluida.
-- No hay información sobre idiomas soportados, longitud de contexto ni comportamiento multilingüe.
-- El uso previsto en demostración de teoremas (Lean 4) no está respaldado por ninguna evaluación publicada en la información disponible.
+- Formato propietario: KNOT no es un estandar abierto y el unico consumidor documentado es el kernel `distributed-inference` de forkjoin-ai. No hay interoperabilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Dependencia de un unico binario: el uso requiere `lfm3-probe` y el tokenizer `tok.gguf` por separado; no se documenta una API de servidor ni integracion con frameworks.
+- Herramienta de empaquetado con historial de defectos: el autor reporta tres fallos que producian archivos parseables pero invalidos, incluido un mapeo de nombres que solo cubria 178 de 286 tensores. Aunque se corrigieron, conviene auditar cualquier conversion propia.
+- Licencia: los pesos heredan la LFM Open License del modelo base. Es una licencia "other", no aprobada por OSI; las condiciones exactas para uso comercial deben consultarse en la model card de LiquidAI/LFM3-1.7B, no en este repositorio.
+- Sin datos funcionales: no se documentan idiomas, longitud de contexto, capacidades de tool calling, sesgos ni tasas de alucinacion. Toda evaluacion funcional debe hacerse sobre el modelo base.
+- Rendimiento de referencia pobre: el unico dato publicado es un prefill de 5 tokens en 4,13 s, sin especificar hardware, lo que impide extraer conclusiones sobre viabilidad en produccion.
+- Conversion BF16 a F16: la reduccion de precision puede alterar la distribucion de logits respecto al original, como evidencia la diferencia entre las variantes F16 y Q8_0.
+- Adopcion practicamente nula: 413 descargas y 0 likes en el momento de la consulta, sin senales de uso comunitario ni mantenimiento externo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/forkjoin-ai/lfm3-1.7b-knot
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Kernel de inferencia (organización del autor): https://github.com/forkjoin-ai
+- Repositorio del kernel `distributed-inference`: https://github.com/forkjoin-ai
+- Paper: no disponible
+- Blog o demo: no disponible

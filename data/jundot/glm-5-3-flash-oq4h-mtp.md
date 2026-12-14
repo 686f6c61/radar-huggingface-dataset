@@ -2,55 +2,56 @@
 
 ## Resumen
 
-GLM-5.3-Flash-oQ4h-mtp es una cuantización mixta de precisión del modelo multimodal zai-org/GLM-5.3-Flash, publicada por el usuario Jundot mediante su herramienta oQ (oMLX). El modelo base es el primer modelo nativamente multimodal de la serie GLM-5, con arquitectura de mezcla de expertos (MoE) de 320.000 millones de parámetros totales y 18.000 millones activos, que combina atención dispersa y lineal con Manifold-Constrained Hyper-Connections. Esta versión cuantizada conserva el modelo de lenguaje, el codificador de visión y la cabeza de predicción multi-token (MTP).
+GLM-5.3-Flash-oQ4h-mtp es una cuantizacion de precision mixta en formato oQh del modelo zai-org/GLM-5.3-Flash, el primer modelo nativamente multimodal de la serie GLM-5. El checkpoint lo publica Jundot (autor de la herramienta oQ/omlx) y esta empaquetado para la libreria MLX de Apple, de modo que solo se puede cargar con oMLX 0.8.0 o posterior con soporte oQh. El modelo base es un transformer disperso de tipo MoE con 320B parametros totales y 18B activos, que combina atencion dispersa y lineal con Manifold-Constrained Hyper-Connections, e incluye encoder de vision y cabeza de prediccion multi-token (MTP).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de escala frontier en hardware Apple Silicon mediante MLX, reduciendo el peso lógico de 321.300 millones de parámetros a un checkpoint de 173,46 GiB con un promedio efectivo de 4,637 bits por peso. La cuantización oQh aplica una transformación de Hadamard a los pesos de los expertos antes de cuantizarlos, lo que reduce el número de escalas necesarias y permite dedicar el espacio ahorrado a más bits en las capas más sensibles.
+El checkpoint ocupa 173,461 GiB (186,252 GB) y aplica una media efectiva de 4,637 bits por peso en el conjunto completo (4,617 en el backbone de lenguaje). La cuantizacion oQh rota los pesos de los expertos con una transformada de Hadamard antes de cuantizar, lo que reduce el numero de escalas necesarias y permite invertir el espacio ahorrado en mas bits en las partes mas sensibles. Segun la model card, a nivel oQ4 el checkpoint mantiene la divergencia KL respecto al modelo FP8 original en FLORES+ y Aya y la reduce un 16% en codigo Python.
 
-El checkpoint requiere oMLX 0.8.0 o superior con soporte oQh; versiones anteriores no pueden cargarlo. Está publicado bajo licencia MIT, siguiendo el modelo fuente, e incluye la cabeza MTP para decodificación especulativa.
+Es relevante para quienes trabajan con MLX en hardware Apple y necesitan ejecutar un modelo multimodal de gran escala con calidad cercana al original FP8 a un coste de almacenamiento de aproximadamente 4,6 bits por peso. La licencia MIT del modelo base se mantiene en esta cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (atención dispersa y lineal, Manifold-Constrained Hyper-Connections) con codificador de visión y cabeza MTP |
-| Parametros totales | 321.323 millones (lógicos en el checkpoint); 62.065.142.622 según safetensors del repo |
-| Parametros activos | 18.000 millones (modelo base) |
+| Arquitectura | Transformer MoE disperso con atencion dispersa y lineal, Manifold-Constrained Hyper-Connections, encoder de vision y cabeza MTP |
+| Parametros totales | 321,323B en el checkpoint (320B en el modelo base) |
+| Parametros activos | 18B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQh 4-bit grupo 128, oQh 5-bit grupo 128, affine 8-bit grupo 64, affine 4-bit grupo 64, BF16 y FP32 en componentes concretos |
-| Idiomas soportados | no disponible (la model card menciona prompts de evaluación en 7 idiomas vía FLORES+ y Aya) |
+| Tipos de cuantizacion | oQh 4-bit grupo 128, oQh 5-bit grupo 128, affine 8-bit grupo 64, affine 4-bit grupo 64, BF16, FP32 (media efectiva 4,637 bits/peso) |
+| Idiomas soportados | no disponible (la model card menciona prompts de evaluacion en 7 idiomas, sin listarlos) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), cuantización mixta oQh |
+| Formato de pesos | safetensors en formato oQh para MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura de mezcla de expertos con atención dispersa y lineal, e incorpora Manifold-Constrained Hyper-Connections, una variante de conexiones residuales con restricciones de variedad. Es el primer modelo de la serie GLM-5 nativamente multimodal: integra un codificador de visión de 0,564.000 millones de parámetros lógicos y una cabeza de predicción multi-token (MTP) de 7,433.000 millones, además del backbone lingüístico de 313,327.000 millones. Los detalles sobre volumen de tokens de entrenamiento, composición del dataset y uso de RLHF o DPO no están disponibles en la información proporcionada.
+El modelo base es un MoE de 320B parametros totales y 18B activos que combina atencion dispersa y lineal con Manifold-Constrained Hyper-Connections. Incorpora tres componentes diferenciados: backbone de lenguaje (313,327B parametros logicos), encoder de vision (0,564B) y cabeza de prediccion multi-token (7,433B). La cabeza MTP permite decodificacion especulativa sobre multiples tokens, lo que en teoria mejora el throughput de generacion.
 
-La cuantización oQh parte del presupuesto de oQ4 y redistribuye los bytes ahorrados en las escalas de grupo hacia códigos más anchos en los tensores más estrechos y sensibles. La atención, los expertos compartidos, el embedding de tokens y la cabeza de salida se mantienen en grupos afines de 8 bits; los expertos enrutados de la cabeza MTP en grupos afines de 4 bits; y el codificador de visión en BF16. La distribución resultante es: 71,427% de los pesos lógicos en oQh 4-bit (4,25 bits efectivos), 23,308% en oQh 5-bit (5,25 bits), 2,793% en affine 8-bit (8,50 bits), 2,256% en affine 4-bit (4,50 bits), 0,189% en BF16 y 0,027% en FP32. El promedio efectivo es de 4,617 bits por peso en el backbone lingüístico y 4,637 bits en el checkpoint completo.
+El checkpoint cuantizado distribuye los bits de forma no uniforme: el 71,427% de los pesos logicos (229,512B) usa oQh 4-bit con grupo 128 a 4,25 bits efectivos; el 23,308% (74,893B) usa oQh 5-bit a 5,25 bits efectivos; un 2,793% (8,976B) queda en affine 8-bit grupo 64; un 2,256% (7,248B) en affine 4-bit grupo 64; y una fraccion residual en BF16 (0,189%) y FP32 (0,027%). Atencion, expertos compartidos, embedding de tokens y cabeza de salida se mantienen en 8-bit affine; los expertos enrutados de la cabeza MTP en 4-bit affine; el encoder de vision en BF16. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text): el checkpoint incluye el codificador de visión.
-- Razonamiento y matemáticas (capacidad heredada del modelo base, sin datos de benchmark disponibles).
-- Generación de código: la model card evalúa la degradación de cuantización sobre código Python.
-- Decodificación especulativa mediante la cabeza MTP incluida en el checkpoint.
-- Capacidades multilingües: la evaluación de calidad cubre 7 idiomas mediante FLORES+ y Aya, aunque la lista exacta no está disponible.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno en el pipeline image-text-to-text.
+- Procesamiento de imagenes mediante el encoder de vision integrado (0,564B parametros).
+- Razonamiento multimodal: al ser nativamente multimodal, acepta entradas de imagen y texto combinadas.
+- Decodificacion especulativa mediante la cabeza MTP, orientada a acelerar la generacion.
+- Capacidades de codigo: la model card reporta evaluacion de divergencia KL sobre codigo Python.
+- Cobertura multilingue parcial: se evalua con prompts en 7 idiomas (FLORES+ y Aya), aunque no se detalla la lista.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local multimodal en Apple Silicon: el checkpoint de 173,46 GiB permite ejecutar un modelo de 320.000 millones de parámetros totales y 18.000 millones activos en equipos con memoria unificada suficiente, usando oMLX 0.8.0 o superior.
-- Análisis de documentos con imagen y texto: al incluir el codificador de visión en BF16, el modelo puede procesar capturas, diagramas o páginas escaneadas junto con instrucciones textuales en un mismo flujo.
-- Generación de código en local: la cuantización oQh reduce la divergencia KL frente al modelo FP8 un 16% en código Python respecto a oQe en el nivel oQ4, lo que la hace adecuada para asistentes de programación en entornos sin GPU dedicada.
-- Traducción y procesamiento multilingüe: la evaluación con FLORES+ en 7 idiomas y la paridad de divergencia KL con oQe en oQ4 respaldan su uso en tareas de traducción automática local.
-- Decodificación especulativa de baja latencia: la cabeza MTP incluida permite acelerar la generación mediante predicción multi-token en el runtime oMLX.
-- Experimentación e investigación en cuantización: la distribución mixta de bits documentada (4-bit, 5-bit, affine 8-bit, BF16) sirve como referencia reproducible para estudiar el impacto de la precisión mixta en modelos MoE multimodales.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT facilita la integración en productos comerciales sin las restricciones habituales de los modelos frontier.
+- Asistencia multimodal en local sobre Apple Silicon: el checkpoint esta pensado para oMLX 0.8.0 o superior, lo que permite ejecutar un modelo de 320B totales y 18B activos en equipos Apple con memoria unificada suficiente, sin depender de GPUs dedicadas.
+- Analisis de documentos con imagenes: al combinar encoder de vision y backbone de lenguaje, se puede usar para extraer y razonar sobre capturas, diagramas o paginas escaneadas junto a texto de contexto.
+- Generacion y revision de codigo Python: la cuantizacion mantiene una divergencia KL de 0,057 en codigo (frente a 0,068 de oQe), lo que la hace adecuada para tareas de autocompletado y revision en entornos de desarrollo locales.
+- Traduccion y tareas multilingues: los resultados de FLORES+ (KL 0,070) y Aya (KL 0,25) sugieren un comportamiento cercano al modelo FP8 en prompts multilingues, util para traduccion asistida y clasificacion de texto en varios idiomas.
+- Investigacion sobre cuantizacion: el checkpoint sirve como referencia practica para estudiar el efecto de la rotacion Hadamard y la asignacion no uniforme de bits en modelos MoE multimodales, comparando niveles oQ2, oQ3 y oQ4.
+- Prototipado de agentes multimodales en local: la cabeza MTP y el soporte de MLX permiten experimentar con decodificacion especulativa en flujos que combinen imagen y texto, aunque la integracion con frameworks de agentes no esta documentada.
+- Despliegue en estaciones de trabajo con memoria unificada: los 173,461 GiB del checkpoint exigen equipos con RAM unificada muy alta; encaja en escenarios de laboratorio o desarrollo interno mas que en produccion de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta divergencia KL frente al modelo FP8 original, comparando oQe con oQh:
+La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). Solo reporta divergencia KL respecto al modelo FP8 original, comparando oQe y oQh al mismo tamano:
 
 | Nivel | Tamano | FLORES+ KL (oQe -> oQh) | Aya KL (oQe -> oQh) | Codigo KL (oQe -> oQh) |
 |---|---|---|---|---|
@@ -58,38 +59,42 @@ No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 | oQ3 | 134,1 GiB | 0,13 -> 0,11 (-15%) | 0,41 -> 0,37 (-10%) | 0,10 -> 0,11 (+5%) |
 | oQ4 | 169,4 GiB | 0,069 -> 0,070 (+2%) | 0,25 -> 0,25 (-1%) | 0,068 -> 0,057 (-16%) |
 
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
+
 ## Requisitos de hardware
 
-- Almacenamiento: el repo ocupa 186,3 GB; el checkpoint completo pesa 173,461 GiB (186,252 GB), con 168,398 GiB para el backbone lingüístico, 1,050 GiB para el codificador de visión y 4,013 GiB para la cabeza MTP.
-- Memoria para inferencia: se requiere memoria unificada suficiente para cargar al menos los 173,461 GiB del checkpoint, más el overhead del runtime; no se especifica una cifra exacta de VRAM en la información proporcionada.
-- GPU recomendadas: el formato es MLX, por lo que el hardware objetivo es Apple Silicon con memoria unificada; no se dispone de datos para GPU NVIDIA (A100, H100, RTX 4090).
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del checkpoint excede la memoria de cualquier GPU de consumo convencional.
-- Opciones de despliegue: exclusivamente oMLX 0.8.0 o superior con soporte oQh. Otros motores MLX no pueden cargar el formato oQh, aunque el nivel oQe del mismo modelo usa el formato MLX estándar.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria unificada: el checkpoint completo ocupa 173,461 GiB (186,252 GB), por lo que requiere un equipo con al menos esa cantidad de memoria disponible para cargarlo entero.
+- GPU dedicadas: no aplica de forma directa, ya que el formato oQh esta disenado para MLX y oMLX; no se documenta soporte en CUDA.
+- Cabe en GPU de consumo: no. Los 173,461 GiB superan con amplio margen la memoria de cualquier GPU de consumo actual (RTX 4090 con 24 GB, por ejemplo).
+- Hardware Apple: necesario un Mac con memoria unificada igual o superior al tamano del checkpoint; no se especifican modelos concretos en la model card.
+- Opciones de despliegue: exclusivamente oMLX 0.8.0 o posterior con soporte oQh. Las versiones anteriores de oMLX no pueden cargarlo. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La cabeza MTP esta pensada para decodificacion especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-oQ4h-mtp (esta ficha) | 321,323B / 18B | no disponible | MLX oQh, 4,637 bits/peso | MIT | Hugging Face, requiere oMLX >= 0.8.0 |
-| zai-org/GLM-5.3-Flash (base) | 320B / 18B | no disponible | Pesos originales (FP8 según la model card) | MIT | Hugging Face |
-| Variantes oQe del mismo modelo | 320B / 18B | no disponible | MLX estándar | MIT | Hugging Face |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-Flash-oQ4h-mtp (este) | 321,323B / 18B | no disponible | oQh 4-bit mixto (4,637 bits/peso) | MIT | MLX / oMLX 0.8.0+ |
+| zai-org/GLM-5.3-Flash (base) | 320B / 18B | no disponible | FP8 original | MIT | MLX y otros motores compatibles |
+| Variantes oQe del mismo modelo base | 320B / 18B | no disponible | oQ2, oQ3, oQ4 estandar MLX | MIT | Cualquier motor MLX compatible |
+
+No se dispone de datos de benchmarks estandar para comparar el rendimiento frente a alternativas de otros fabricantes; la unica comparacion publicada es la divergencia KL frente a oQe y frente al modelo FP8 original.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de runtime: el formato oQh solo lo carga oMLX 0.8.0 o superior; versiones anteriores fallan al cargar el checkpoint.
-- Degradación por cuantización: aunque la divergencia KL es baja en oQ4 (0,070 en FLORES+, 0,25 en Aya, 0,057 en código), no es nula; en oQ3 la calidad en código empeora un 5% respecto a oQe.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; aplica el riesgo inherente a los modelos de lenguaje de gran escala.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y la lista completa de idiomas soportados no está disponible.
-- Licencia: MIT, permisiva para uso comercial, siguiendo el modelo fuente; debe conservarse el archivo LICENSE.
-- Requisitos de memoria: el checkpoint de 173,461 GiB limita el despliegue a equipos con memoria unificada muy alta; no es viable en GPU de consumo.
-- Madurez del artefacto: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria documentada.
+- Requiere oMLX 0.8.0 o posterior con soporte oQh; las versiones anteriores no pueden cargar el checkpoint.
+- La model card advierte de que es una cuantizacion legacy (oQh v1) y que sera actualizada al formato oQh trellis (oQh v2), lo que puede implicar cambios futuros en el repositorio.
+- El tamano de 173,461 GiB limita su uso a equipos con memoria unificada muy alta; no es desplegable en GPU de consumo ni en servidores convencionales sin ese volumen de memoria.
+- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma en la informacion disponible.
+- La lista de idiomas soportados no esta publicada; solo se sabe que la evaluacion usa prompts en 7 idiomas sin especificarlos.
+- No hay datos sobre soporte de tool calling, function calling ni comportamiento agentico, lo que impide garantizar su uso en pipelines de agentes.
+- No se publican benchmarks estandar, por lo que la evaluacion de calidad se limita a la divergencia KL frente al modelo FP8.
+- La licencia MIT se hereda del modelo base; conviene revisar el archivo LICENSE del repositorio para confirmar terminos de uso comercial.
+- Al ser una cuantizacion de 4,6 bits por peso, existe una perdida de calidad respecto al modelo original, cuantificada en la tabla de divergencia KL pero no en tareas concretas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jundot/GLM-5.3-Flash-oQ4h-mtp
+- Repositorio Hugging Face: https://huggingface.co/Jundot/GLM-5.3-Flash-oQ4h-mtp
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Repositorio oMLX (herramienta de cuantización oQ): https://github.com/jundot/omlx
+- Herramienta oQ / omlx: https://github.com/jundot/omlx
 - Pull request del formato oQh: https://github.com/jundot/omlx/pull/5317

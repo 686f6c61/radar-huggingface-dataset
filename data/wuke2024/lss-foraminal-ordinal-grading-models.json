@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wuke2024/lss-foraminal-ordinal-grading-models · Hugging Face",
-      "url": "https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models",
-      "snippet": "LSS Protocol V3 ordinal-grading checkpoints This public model repository contains the 20 canonical Protocol V3 checkpoints used in the primary analyses of: Ordinal grading of lumbar foraminal stenosis on sagittal MRI: patient-disjoint evaluation of CORAL refinement in a dual-branch model with review prioritisation."
-    },
-    {
-      "title": "wuke2024 (Wuke Peng) - Hugging Face",
-      "url": "https://huggingface.co/datasets/wuke2024/",
-      "snippet": "Recent Activity updated a model11 days ago wuke2024/lss-foraminal-ordinal-grading-models published a model11 days ago wuke2024/lss-foraminal-ordinal-grading-models View all activity"
-    },
-    {
-      "title": "wuke2024 · GitHub",
-      "url": "https://github.com/wuke2024",
-      "snippet": "GitHub is where wuke2024 builds software. Prevent this user from interacting with your repositories and sending you notifications. Learn more about blocking users."
-    },
-    {
-      "title": "KethanSaiV/Ordinal-Aware-Lumbar-Foraminal-Stenosis-Grading ... - GitHub",
-      "url": "https://github.com/KethanSaiV/Ordinal-Aware-Lumbar-Foraminal-Stenosis-Grading-with-Perineural-Fat-Saliency-Supervision",
-      "snippet": "Spine MRI Foraminal Stenosis Detection Automated detection and grading of lumbar foraminal stenosis from sagittal MRI using deep learning."
-    },
-    {
-      "title": "Anthropic-powered AI model fires employee in San Francisco - MSN",
-      "url": "https://www.msn.com/en-us/news/other/anthropic-powered-ai-model-fires-employee-in-san-francisco/ar-AA2akPJH",
-      "snippet": "Luna, an AI agent built on Anthropic&#x27;s Claude, fired a human employee in San Francisco. Here&#x27;s what the Andon Labs experiment reveals about AI in the workplace."
-    }
-  ]
+  "sources": []
 }

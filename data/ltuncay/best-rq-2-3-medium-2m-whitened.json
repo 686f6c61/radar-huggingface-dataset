@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "ltuncay/BEST-RQ-2.3-medium-2M-whitened",
+  "slug": "ltuncay-best-rq-2-3-medium-2m-whitened",
+  "author": "ltuncay",
+  "url": "https://huggingface.co/ltuncay/BEST-RQ-2.3-medium-2M-whitened",
+  "created_at": "2026-12-13T21:46:34.000Z",
+  "updated_at": "2026-12-13T21:46:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "audio_embeddings",
+    "feature-extraction",
+    "audio",
+    "self-supervised-learning",
+    "best-rq",
+    "custom_code",
+    "arxiv:2606.30700",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 38685216,
+  "parameters_human": "38.7M",
+  "storage_bytes": 154761976,
+  "storage_human": "155 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Where do you watch Chinese drama? : r/CDrama - Reddit",
+      "url": "https://www.reddit.com/r/CDrama/comments/zi7syz/where_do_you_watch_chinese_drama/",
+      "snippet": "Kisskh.me This website has everything you need and a large variety of Asian drama and more. Best thing about this website no ad …"
+    }
+  ]
+}

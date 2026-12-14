@@ -2,79 +2,91 @@
 
 ## Resumen
 
-GlobalDiff es un modelo de generación de gestos co-speech (movimientos corporales sincronizados con el habla) basado en difusión, presentado en AAAI 2026 por investigadores de la Universidad de Ciencia y Tecnología de China (Xiangyue Zhang, Jianfang Li, Jianqiang Ren y Jiaxu Zhang). El modelo aborda específicamente el problema de la acumulación de errores en la generación de movimientos de largo horizonte, una limitación crítica en aplicaciones de animación de avatares y personajes virtuales donde las secuencias de gestos deben mantenerse coherentes durante minutos.
+GlobalDiff es un modelo de generacion de gestos y movimiento corporal acompañante del habla (co-speech motion generation) desarrollado por X-Zhang, asociado a la publicacion "Mitigating Error Accumulation in Co-Speech Motion Generation via Global Rotation Diffusion and Multi-Level Constraints" aceptada en AAAI 2026. No es un modelo de lenguaje: es un generador de movimiento en formato SMPL-X condicionado por audio, disenado para producir secuencias largas de gestos sin que el error se acumule de forma catastrofica.
 
-La propuesta combina un VAE de rotación global con un modelo de difusión y restricciones multinivel para mitigar la deriva acumulativa que sufren los métodos autoregresivos o de difusión convencional cuando generan secuencias largas. Los checkpoints oficiales se distribuyen a través de Hugging Face, con pesos en formato PyTorch y componentes separados (VAE, modelo de habla y assets de evaluación). El modelo se entrenó sobre el dataset BEAT2 y utiliza SMPL-X como representación del cuerpo.
+El problema que aborda es la acumulacion de error en la generacion de horizonte largo: los modelos autorregresivos o por ventanas tienden a degradar el movimiento a medida que avanza la secuencia. GlobalDiff aplica difusion sobre rotaciones globales combinada con restricciones multinivel, y se entrena sobre el split ingles de BEAT2 (25 hablantes). El repositorio incluye checkpoints de inferencia retrenados en noviembre de 2026, con bundles ejecutables completos.
 
-La relevancia de GlobalDiff radica en que ofrece una solución práctica para la generación de gestos coherentes en entornos de producción, donde las secuencias suelen superar los 30 segundos y los métodos previos degradan visiblemente su calidad. Su publicación en AAAI 2026 y la disponibilidad de código y pesos lo convierten en una referencia para investigadores y desarrolladores de sistemas de animación procedural.
+La relevancia practica esta en que permite inferencia sobre WAV arbitrario sin necesidad de datos de test de BEAT2, con un pipeline cerrado (preprocesado de audio, ventanas de 60 frames, cinco pasos de muestreo) y salida directa de parametros SMPL-X a 30 FPS, lo que facilita integrarlo en avatares hablantes y sistemas de animacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (modelo de difusion global de rotacion) + VAE de rotacion global, con restricciones multinivel |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (orientado a generacion de secuencias largas, sin especificar ventana) |
-| Tipos de cuantizacion | no disponible (pesos en float32 por defecto, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (el dataset BEAT2 es multilingue, pero no se especifican idiomas concretos) |
-| Licencia | other (sin licencia nueva otorgada; codigo, BEAT2, SMPL-X y otros assets sujetos a sus respectivos terminos) |
-| Formato de pesos | PyTorch (.pt, .zip, .bin) |
+| Arquitectura | DiffusionDiTNetPartsFixedExpressions2PostNorm (DiT de difusion, 384 canales ocultos, 6 capas) |
+| Parametros totales | no disponible (249 tensores en el state dict; recuento de parametros no publicado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana de 60 frames (2 s a 30 FPS) con 8 frames semilla; generacion por ventanas deslizantes de horizonte largo |
+| Tipos de cuantizacion | no disponible (checkpoints FP32; inferencia CUDA en FP16, CPU en FP32) |
+| Idiomas soportados | no disponible como modelo linguistico; entrenado sobre el split ingles de BEAT2 |
+| Licencia | other (terminos no estandar; assets de terceros con sus propias condiciones) |
+| Formato de pesos | PyTorch state dict nativo (`.pt`), empaquetado en ZIP con `CONFIG.json`, scripts y verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-GlobalDiff se basa en un esquema de difusion aplicado a la rotacion global del cuerpo, complementado con un VAE (MaskedVAE2 y MaskedVAE3) que comprime la representacion de movimiento en un espacio latente. El modelo de difusion opera sobre este espacio latente para generar secuencias de gestos condicionadas por el habla. La innovacion principal es el uso de "restricciones multinivel" que penalizan la desviacion del movimiento generado respecto a las restricciones cinematicas y de contacto, evitando la acumulacion de errores en horizontes largos.
+El generador es un transformer de difusion (DiT) con 384 canales ocultos y 6 capas, que opera sobre 333 canales de movimiento y 31 embeddings de persona. La innovacion central es la difusion sobre rotaciones globales en representacion 6D, combinada con restricciones multinivel para mitigar la acumulacion de error en secuencias largas. El pipeline convierte las rotaciones semilla a 6D global de forma interna, aplica cinco pasos de muestreo por punto medio y usa classifier-free guidance con CFG=1.25.
 
-El entrenamiento se realizo sobre el dataset BEAT2 (H-Liu1997/BEAT2), que contiene capturas de movimiento y audio de hablantes en varios idiomas. No se han publicado detalles sobre el numero de tokens, composicion exacta del dataset o si se aplicaron tecnicas de RLHF o DPO. El componente de habla se gestiona mediante un modelo de voz (SimpleSpeechModel) y se incluye un asset de evaluacion (AESKConv_240_100.bin) que probablemente corresponde a un encoder preentrenado para metricas de evaluacion. La arquitectura exacta de los bloques de difusion y VAE no se especifica en la informacion disponible.
+El condicionamiento de audio proviene de WavLM (`patrickvonplaten/wavlm-libri-clean-100h-large`, revision fijada), con audio remuestreado a 16 kHz, mezclado a mono y ventanas de dos segundos (60 frames) con ocho frames semilla y un hop de audio de 27.734 muestras. Los checkpoints liberados (epoch 880 y epoch 630, ambos en configuracion all-speaker) se retrenaron sobre el split ingles de entrenamiento de BEAT2 con 25 hablantes. El modelo incluye dos VAE congelados usados solo en las perdidas de entrenamiento, no necesarios para la inferencia sobre WAV personalizado. No se documenta en la informacion disponible el volumen de tokens de audio ni la composicion detallada del dataset mas alla de BEAT2.
 
 ## Capacidades
 
-- Generacion de gestos co-speech: produce movimientos corporales (manos, brazos, cabeza, torso) sincronizados con el habla de entrada.
-- Generacion de movimiento de largo horizonte: disenado para secuencias largas sin degradacion progresiva, gracias a la difusion global de rotacion y las restricciones multinivel.
-- Representacion SMPL-X: los movimientos se generan en el espacio de parametros SMPL-X, compatible con pipelines de animacion estandar.
-- Condicionamiento por habla: el modelo toma audio como entrada y genera la secuencia de movimiento correspondiente.
-- No se mencionan capacidades de tool calling, agentes, vision, audio (mas alla del habla como entrada) ni razonamiento multimodal.
+- Generacion de gestos y movimiento corporal completo en parametros SMPL-X (poses de 165 dimensiones, translacion de 3, expresiones faciales de 100) a 30 FPS.
+- Generacion de horizonte largo mediante ventanas deslizantes con frames semilla, disenada para limitar la acumulacion de error.
+- Inferencia sobre audio WAV arbitrario, sin requerir clips de test de BEAT2.
+- Control de identidad mediante 24 IDs de hablante entrenados (1-7, 9-13, 15-18, 20-25, 27, 28, 30), con ID 0 como identidad incondicional.
+- Generacion de expresiones faciales junto al cuerpo.
+- Control de muestreo estocastico mediante semilla (`--seed`) y de guidance mediante CFG fijado en configuracion.
+- Ejecucion en GPU (FP16) y en CPU (FP32), con resultados no identicos bit a bit entre ambas.
 
 ## Casos de uso
 
-- Animacion procedural de avatares para videojuegos: GlobalDiff puede generar gestos naturales para personajes no jugadores (NPC) durante dialogos, manteniendo coherencia en conversaciones largas sin necesidad de captura de movimiento manual.
-- Produccion de contenido virtual para redes sociales: creadores pueden generar avatares que gesticulen de forma realista al narrar guiones, reduciendo el tiempo de animacion.
-- Simulacion de reuniones virtuales: en entornos de teletrabajo inmersivo, el modelo puede animar representaciones de participantes basandose en su discurso, mejorando la comunicacion no verbal.
-- Desarrollo de asistentes virtuales con presencia fisica: robots o personajes 3D que necesitan gesticular mientras hablan, con sesiones de interaccion prolongadas donde la estabilidad del movimiento es critica.
-- Investigacion en interaccion humano-computadora: permite estudiar el efecto de gestos generados automaticamente en la percepcion de la comunicacion, usando secuencias controladas y reproducibles.
-- Doblaje y localizacion de contenido animado: al cambiar el audio de un personaje, GlobalDiff puede regenerar los gestos para que coincidan con el nuevo idioma o emocion, manteniendo la naturalidad.
+- Avatares hablantes en tiempo de generacion offline: dado un WAV de voz, producir un clip SMPL-X completo con cuerpo, manos y cara para renderizar un agente virtual en un motor 3D.
+- Doblaje y localizacion de video: generar gestos sincronizados con una pista de voz nueva manteniendo la identidad del hablante mediante el ID de persona entrenado.
+- Prototipado de personajes en produccion audiovisual: usar los dos checkpoints (epoch 630 y 880) para comparar estilos y elegir el que mejor encaje antes de integrar en el pipeline.
+- Investigacion en generacion de movimiento: servir como baseline reproducible con bundles verificados por SHA-256 y configuracion exacta para comparaciones academicas.
+- Anotacion aumentada de datasets de motion capture: sintetizar variaciones de gesto sobre audio existente para ampliar corpus de entrenamiento de otros modelos.
+- Sistemas de telepresencia con avatar: preprocesar la voz del usuario y generar movimiento corporofacial coherente con su identidad registrada, siempre que se disponga de una pose semilla valida.
+- Evaluacion de sincronia audio-movimiento: usar la salida a 30 FPS con metadatos de duracion para medir alineamiento beat-gesto en estudios de percepcion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo de AAAI 2026 (doi:10.1609/aaai.v40i15.38281) podria incluir metricas como FGD (Frchet Gesture Distance), diversidad o calidad de movimiento, pero no estan disponibles en la model card ni en los materiales proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al no especificarse el tamano del modelo ni la cuantizacion, no es posible estimar los requisitos de memoria.
-- GPU recomendadas: no disponible. Dependiendo del tamano de los VAE y el modelo de difusion, probablemente se necesite una GPU con al menos 8-16 GB de VRAM, pero no se confirma.
-- Compatibilidad con GPU consumer: no confirmada. Dado que los pesos estan en formato PyTorch, podria ejecutarse en GPUs como RTX 3090/4090 si el modelo cabe en memoria, pero no hay datos.
-- Opciones de despliegue: el repositorio oficial (github.com/Xiangyue-Zhang/GlobalDiff) incluye scripts de inferencia; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el modelo tiene 384 canales y 6 capas, por lo que es comparativamente ligero frente a generadores de video, pero el repositorio pesa 1,0 GB y el pico de memoria depende de la longitud del audio y del numero de ventanas procesadas.
+- GPU recomendadas: no se especifican modelos concretos; el entorno probado es Linux con CUDA 12.8 y PyTorch 2.10.0, lo que cubre GPUs Ampere y posteriores (A100, H100, RTX 30/40).
+- GPU de consumo: probable en RTX 3090/4090 y equivalentes por el tamano reducido del generador, aunque no hay confirmacion oficial en la informacion disponible.
+- Despliegue: no hay soporte de vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje). El despliegue es via el bundle oficial con `infer_wav.py`, PyTorch y WavLM descargado de Hugging Face.
+- Latencia y throughput: no disponibles. El coste dominante es el encoder WavLM y los cinco pasos de muestreo por ventana de 60 frames.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa con otros modelos de generacion de gestos co-speech (como TalkSHOW, DiffGesture, etc.) en terminos de parametros, contexto o rendimiento. La model card no incluye datos comparativos ni referencias a modelos alternativos.
+| Modelo | Tipo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GlobalDiff | Difusion DiT para co-speech motion (SMPL-X) | no disponible (384 canales, 6 capas) | 60 frames, 8 semilla | other | Pesos en HF, bundle ejecutable |
+| Modelos previos de co-speech gesture generation sobre BEAT2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de modelos comparables (parametros, contexto ni metricas) para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos especificos, pero el entrenamiento sobre BEAT2 puede introducir sesgos culturales en los gestos (p.ej., predominancia de gestos de hablantes occidentales o asiaticos segun la composicion del dataset).
-- Riesgo de alucinacion: en generacion de movimiento, puede producir gestos poco naturales o incoherentes en entradas de audio atipicas (ruido, silencios prolongados, idiomas no representados).
-- Limitaciones de contexto: aunque esta disenado para secuencias largas, no se especifica la duracion maxima soportada; podria degradarse mas alla de un limite no documentado.
-- Restricciones de licencia: la licencia "other" no otorga derechos adicionales; el codigo, BEAT2, SMPL-X y los encoders preentrenados tienen sus propias licencias que pueden restringir el uso comercial.
-- Produccion: no hay informacion sobre robustez en entornos reales, latencia de inferencia ni soporte de la comunidad; el modelo parece orientado a investigacion mas que a despliegue masivo.
+- Solo se han liberado generadores entrenados en la configuracion all-speaker sobre BEAT2 en ingles; no hay evidencia de generalizacion a otros idiomas o culturas gestuales.
+- La identidad esta limitada a 24 IDs entrenados; IDs no soportados se rechazan y para un avatar nuevo hace falta una pose semilla compatible y un ID valido.
+- La licencia es "other": es imprescindible revisar los terminos antes de uso comercial. Los datasets de terceros, el encoder WavLM preentrenado y los assets SMPL-X mantienen sus propias condiciones, y SMPL-X requiere obtencion separada para renderizar mallas.
+- Riesgo de artefactos y deriva en secuencias muy largas pese al diseno contra la acumulacion de error; no hay metricas publicadas en la informacion disponible que cuantifiquen esa deriva.
+- La inferencia en CPU y en GPU no es identica bit a bit (FP32 frente a FP16), lo que complica la reproducibilidad exacta entre entornos.
+- Requiere una pose semilla de al menos 8 frames a 30 FPS en formato `.npz`; el ejemplo incluido proviene de un clip de entrenamiento del hablante 2, lo que puede introducir sesgo hacia ese estilo.
+- El repositorio incluye archivos antiguos (`best_pid_2.zip` y archives all-speaker) que contienen predicciones generadas, no pesos del generador; usarlos por error invalida cualquier evaluacion.
+- No es un modelo de texto: no admite prompts en lenguaje natural ni tool calling, y no debe evaluarse con benchmarks de LLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/X-Zhang/GlobalDiff
-- Articulo en arXiv: https://arxiv.org/abs/2511.10076
-- Pagina del articulo en Hugging Face: https://huggingface.co/papers/2511.10076
+- Hugging Face: https://huggingface.co/X-Zhang/GlobalDiff
+- Paper (arXiv): https://arxiv.org/abs/2511.10076
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2511.10076
+- Version publicada (AAAI): https://doi.org/10.1609/aaai.v40i15.38281
 - Pagina del proyecto: https://xiangyuezhang.com/GlobalDiff/
-- Repositorio de codigo: https://github.com/Xiangyue-Zhang/GlobalDiff
-- Version publicada (DOI): https://doi.org/10.1609/aaai.v40i15.38281
+- Codigo: https://github.com/Xiangyue-Zhang/GlobalDiff
 - Datos de inferencia generados: https://huggingface.co/datasets/X-Zhang/GlobalDiff-Inference-Data
 - Dataset BEAT2: https://huggingface.co/datasets/H-Liu1997/BEAT2
+- Encoder WavLM: https://huggingface.co/patrickvonplaten/wavlm-libri-clean-100h-large

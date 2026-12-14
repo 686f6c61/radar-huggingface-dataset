@@ -2,106 +2,109 @@
 
 ## Resumen
 
-El modelo `Yooniel/gemma-3-12b-it-nla-L40-wildchat` es un *natural language autoencoder* (NLA) para el modelo base `google/gemma-3-12b-it`, desarrollado por Yooniel. Se trata de una continuación de `achand45/gemma-3-12b-it-nla-L40`, que a su vez es un adaptador LoRA (r=128, rsLoRA) sobre la capa 40 del modelo Gemma 3 de 12B. Este modelo no es un modelo generativo de chat: su función es reconstruir activaciones internas del block 40 en forma de texto natural, y ha sido adaptado de activaciones de texto web a activaciones conversacionales mediante 400 pasos adicionales de entrenamiento on-policy con GRPO sobre el dataset WildChat-1M.
+Gemma-3-12B-IT NLA @ block 40 — WildChat-adapted es un adaptador de interpretabilidad construido sobre `google/gemma-3-12b-it`, no un modelo de lenguaje generativo al uso. Implementa un autoencoder en lenguaje natural (NLA): un par de módulos entrenados para verbalizar y reconstruir activaciones internas del transformer en un punto concreto de la red, en este caso la salida del bloque 40 de 48. El objetivo es traducir el estado oculto de 3840 dimensiones a texto legible y volver a proyectarlo, de modo que la fidelidad de la reconstrucción (FVE, fracción de varianza explicada) sirva como métrica de cuánta información semántica preserva la verbalización.
 
-Su relevancia radica en que cuantifica el fenómeno de transferencia de distribución: las activaciones de chat son diferentes de las de texto web, y el modelo padre pierde alrededor de 13 puntos porcentuales de fracción de varianza explicada (FVE) al pasar de FineFineWeb a WildChat. Tras la adaptación, este modelo recupera +7.8 puntos, superando ligeramente la mitad de la brecha. Además, forma parte de un estudio de tres profundidades (blocks 24, 32 y 40) que permite comparar cómo varía la capacidad de reconstrucción según la capa del modelo.
+El autor, Yooniel, parte del release previo de `achand45/gemma-3-12b-it-nla-L40`, entrenado sobre activaciones de texto web (FineFineWeb), y lo continúa con 400 pasos adicionales de GRPO on-policy sobre activaciones conversacionales de WildChat-1M. El problema que aborda es el desajuste de distribución: un verbalizador ajustado a texto web pierde rendimiento cuando se le presentan activaciones de diálogo. Este adaptador cuantifica esa caída y cuánto de ella recupera el aprendizaje por refuerzo.
 
-El repositorio en Hugging Face pesa 57.4 GB y contiene adaptadores PEFT en formato safetensors. La licencia es Gemma. Los idiomas soportados y la longitud de contexto no se especifican en la información disponible, aunque dependen del modelo base.
+Forma parte de un estudio de tres profundidades (bloques 24, 32 y 40) ejecutado sobre el mismo corpus y el mismo conjunto de documentos reservados, lo que permite comparar directamente. Es relevante para investigadores en interpretabilidad mecanicista que necesiten verbalizadores fiables sobre activaciones de conversación, y como evidencia empírica de que la transferencia entre dominios cuesta aproximadamente 13 puntos porcentuales de FVE, de los que el RL recupera algo más de la mitad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Natural language autoencoder (NLA) sobre transformer (gemma-3-12b-it), con adaptadores LoRA (r=128, rsLoRA) |
-| Parametros totales | no disponible (adaptador PEFT; el modelo base es google/gemma-3-12b-it) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma |
-| Formato de pesos | safetensors (adaptadores PEFT) |
+| Arquitectura | Autoencoder en lenguaje natural (NLA) sobre Gemma 3 12B IT; adaptadores LoRA para el verbalizador (AV) y crítico co-entrenado para el reconstructor (AR) |
+| Parametros totales | No disponible (adaptador PEFT; el modelo base Gemma 3 12B IT tiene 12 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, entrenamiento en precisión completa) |
+| Idiomas soportados | No disponible (el corpus WildChat-1M es predominantemente conversacional multilingüe, pero la model card no declara lista de idiomas) |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA); metadatos en `rl_wildchat/nla_meta.yaml` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un *natural language autoencoder* que reconstruye activaciones ocultas del modelo base `google/gemma-3-12b-it` en un espacio de lenguaje natural. El adaptador está situado en la salida del block 40 de 48 bloques, correspondiente a `hidden_states[41]` según Hugging Face. La dimensión del modelo en esa capa es `d_model = 3840`, y el autoencoder tiene una profundidad AR de 41 capas con la RMSNorm final eliminada. La normalización se realiza en modo *raw* (`norm: none`), y la pérdida reescala cada fila a norma L2 de √3840 = 61.9677, por lo que la FVE mide únicamente la dirección de las activaciones, no su magnitud.
+El sistema consta de dos componentes. El verbalizador (AV) es una línea LoRA con r=128 y rsLoRA, continuada desde el adaptador del modelo padre mediante `--av-adapter`; recibe la activación del bloque 40 y genera una descripción textual. El reconstructor (AR) es el crítico co-entrenado del release anterior, con 41 capas y la RMSNorm final eliminada, que toma el texto generado y predice la activación original. La extracción opera sobre la salida del bloque 40 de 48, es decir `hidden_states[41]` en terminología de Hugging Face, con `d_model = 3840`. La normalización es cruda (`norm: none`): la pérdida reescala cada fila a norma L2 igual a la raíz de 3840, 61.9677, de modo que la magnitud se descarta y la FVE mide únicamente la dirección de la reconstrucción. El marcador de inyección es el carácter ㈜ (U+321C), token id 246566.
 
-El entrenamiento continúa desde el checkpoint `rl_vllm/iter_000400` del modelo padre. Se ejecutaron 400 pasos adicionales de GRPO on-policy sobre WildChat-1M, con los siguientes hiperparámetros: lr 1e-4, critic lr 8e-5, KL β=0.01 (k3), grupo de 8, temperatura 1.0, 256 tokens nuevos máximos y `batch_prompts: 128` (el padre usó 256, por lo que las métricas absolutas no son directamente comparables). El entrenamiento se realizó en 4×H100 durante 18h39m, con ~166 segundos por paso. No se registraron gradientes no finitos, colapso de formato ni OOMs.
-
-Este modelo es el brazo profundo de un estudio de tres capas. Los hermanos `L24-wildchat` y `L32-wildchat` siguen el mismo procedimiento en los blocks 24 y 32, usando el mismo corpus de entrenamiento y, por tanto, los mismos documentos held-out. El marcador de inyección utilizado es el carácter ㈜ (U+321C), con token id 246566.
+El entrenamiento continúa desde `rl_vllm/iter_000400` del modelo padre con 400 pasos de GRPO on-policy sobre WildChat-1M, con lr 1e-4, lr del crítico 8e-5, KL β=0.01 con estimador k3, tamaño de grupo 8, temperatura 1.0 y 256 tokens nuevos como máximo. Se usaron 128 prompts por lote frente a los 256 del padre, lo que reduce el cómputo por paso equivalente a la mitad y hace que la FVE absoluta no sea directamente comparable con las cifras publicadas del padre, aunque sí con los hermanos de bloques 24 y 32, que emplearon el mismo 128. El entrenamiento consumió 18 horas y 39 minutos en 4×H100, a unos 166 segundos por paso, sin gradientes no finitos, sin colapso de formato y sin OOM. La entropía subió de 1.94 a aproximadamente 2.2 y se estabilizó; la KL respecto a la referencia SFT creció suavemente de 0.93 a cerca de 1.08.
 
 ## Capacidades
 
-- Reconstrucción de activaciones internas: el modelo codifica las activaciones del block 40 de gemma-3-12b-it en descripciones en lenguaje natural y las decodifica, alcanzando un FVE final de 53.9% en WildChat con una tasa de extracción del 100% en los 40 evals held-out.
-- Adaptación a distribuciones conversacionales: tras 400 pasos de GRPO sobre WildChat-1M, el modelo mejora la reconstrucción de activaciones en diálogos respecto al punto de partida (46.1% → 53.9%).
-- Análisis de profundidad: permite comparar el comportamiento de la capa 40 con las capas 24 y 32, ya que los tres modelos comparten corpus y metodología.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: es una herramienta de interpretabilidad mecánica, no un modelo de generación de texto para usuarios.
+- Verbalización de activaciones internas: convierte el estado oculto del bloque 40 en texto natural legible por humanos.
+- Reconstrucción de activaciones: el crítico AR proyecta el texto de vuelta al espacio de 3840 dimensiones, permitiendo medir la fidelidad de la verbalización.
+- Extracción estructurada con tasa del 100 % en las 40 evaluaciones sobre el conjunto reservado, gracias al marcador de inyección U+321C y al contrato de extracción definido en el sidecar.
+- Adaptación a activaciones conversacionales: mejora la fidelidad sobre diálogo respecto al modelo padre entrenado en texto web.
+- Capacidades heredadas del modelo base Gemma 3 12B IT en la medida en que los adaptadores LoRA las preservan, aunque el uso previsto es el análisis de representaciones, no la generación.
+- No se declaran capacidades de tool calling, agentes, visión ni modo de razonamiento para este adaptador; no disponibles.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecánica: el modelo se utiliza para convertir activaciones del block 40 de gemma-3-12b-it en descripciones textuales, permitiendo inspeccionar qué conceptos se codifican en esa capa durante conversaciones. Es adecuado porque está diseñado específicamente para este propósito.
-- Análisis de transferencia de dominio: se pueden comparar las reconstrucciones de activaciones de texto web (FineFineWeb) frente a chat (WildChat) para cuantificar cómo cambian las representaciones internas al cambiar de distribución. Es adecuado porque el estudio de este modelo incluye métricas de FVE en ambos dominios.
-- Evaluación de técnicas de RL (GRPO): el modelo permite estudiar cómo el entrenamiento con GRPO afecta la calidad de reconstrucción de activaciones, con datos concretos de ganancia (+7.8pp) y de evolución de entropía y KL. Es útil para investigar métodos de adaptación de autoencoders.
-- Comparación de profundidades de red: junto con los modelos hermanos L24 y L32, se puede analizar cómo varía la capacidad de reconstrucción según la capa, identificando que el block 32 es un pico no atribuible a la adaptación. Es adecuado porque los tres modelos comparten corpus, metodología y documentos held-out.
-- Auditoría de sesgos en el modelo base: al reconstruir activaciones de respuestas de chat, se pueden detectar patrones asociados a sesgos o alucinaciones en gemma-3-12b-it. El NLA ofrece una ventana a las representaciones internas que no es observable con la salida textual únicamente.
-- Desarrollo de métodos de intervención en representaciones: el marcador de inyección ㈜ permite probar intervenciones en las activaciones del block 40, lo que facilita experimentos de control del comportamiento del modelo. Es adecuado porque el modelo expone ese mecanismo de forma explícita.
-- Educación en interpretabilidad: el modelo y su documentación sirven como material didáctico para enseñar el funcionamiento de los autoencoders de lenguaje natural y su entrenamiento con RL, incluyendo el contrato de extracción y las métricas asociadas.
+- Investigación en interpretabilidad mecanicista: analizar qué información semántica del bloque 40 de Gemma 3 12B es verbalizable y cuál se pierde en la traducción a lenguaje natural, usando la FVE como medida cuantitativa de fidelidad.
+- Auditoría de representaciones en dominios conversacionales: aplicar el verbalizador a activaciones extraídas de diálogos reales de WildChat para inspeccionar qué conceptos activa el modelo al responder en conversación, algo que el padre entrenado en texto web captura peor.
+- Estudio comparativo por profundidad: junto con los hermanos de bloques 24 y 32, permite trazar cómo varía la verbalizabilidad a lo largo de la red y comprobar que el bloque 32 destaca de forma consistente (64,3 % de FVE frente a 55,6 % y 53,9 %).
+- Detección de contenido latente en conversaciones: verbalizar activaciones de turnos concretos para identificar temas, intenciones o sesgos que no aparecen explícitamente en la superficie del texto generado.
+- Metodología de evaluación de NLA: servir como referencia reproducible para medir la caída de transferencia entre dominios (unos 13 puntos porcentuales) y la recuperación mediante RL (+7,8 puntos), con protocolo de partición por documento para evitar fugas.
+- Docencia y divulgación: demostrar de forma tangible cómo un modelo puede describir con palabras sus propios estados internos y hasta qué punto esa descripción es fiel, usando las cifras de FVE y la línea base de predicción de la media (0,0400).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación sobre conjunto reservado y disjunto por documento, con muestreo a temperatura 1.0. La FVE se mide contra la línea base de predecir la media, que en este conjunto es 0,0400.
 
-Las únicas métricas reportadas son de reconstrucción de activaciones (FVE), que no son comparables con benchmarks estándar como MMLU, HumanEval o GSM8K. Los datos de FVE de la model card son los siguientes:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| held-out FVE @ step 400 (inicio) | 46.1% |
-| held-out FVE @ step 790 (final) | 53.9% |
-| mejor evaluación individual | 55.8% @ step 690 |
-| media de las últimas 10 evaluaciones | 54.2% (rango 53.5–54.8) |
-| tasa de extracción | 100% en los 40 evals |
+| FVE reservada en el paso 400 (inicio) | 46,1 % |
+| FVE reservada en el paso 790 (final) | 53,9 % |
+| Mejor evaluación individual | 55,8 % en el paso 690 |
+| Media de las 10 últimas evaluaciones | 54,2 % (rango 53,5–54,8) |
+| Tasa de extracción | 100 % en las 40 evaluaciones |
+| Ganancia respecto al inicio | +7,8 puntos porcentuales |
 
-La evaluación se realizó con muestreo a temperatura 1.0, y la model card advierte que la variabilidad entre evaluaciones del mismo peso puede ser de ~5 puntos. Por tanto, la ganancia de +7.8pp supera ese ruido, pero diferencias inferiores a 5 puntos deben leerse como empates.
+Comparación entre profundidades del mismo estudio:
+
+| Profundidad | Padre en FineFineWeb | Inicio en chat | Final en chat | Ganancia | Media final 10 |
+|---|---|---|---|---|---|
+| Bloque 24 | ~60,9 % | 46,5 % | 55,6 % | +9,1 pp | 54,7 % |
+| Bloque 32 | ~68,6 % | 55,1 % | 64,3 % | +9,2 pp | 63,6 % |
+| Bloque 40 (este) | ~59,0 % | 46,1 % | 53,9 % | +7,8 pp | 54,2 % |
+
+Advertencia del autor: la FVE no es comparable en escala absoluta entre profundidades, porque la línea base de predecir la media difiere (0,0400 en el bloque 40, 0,0299 en el 32 y 0,0049 en el 24). El `ar_mse` crudo de este modelo es de aproximadamente 0,019 frente a 0,0027 del bloque 24, un orden de magnitud de diferencia que solo se iguala al dividir por la línea base. Las ganancias, medidas cada una contra su propia línea base, son la magnitud comparable. Además, la variabilidad de evaluación ronda los 5 puntos, por lo que diferencias menores no son significativas: la comparación con el hermano de bloque 24 debe leerse como empate.
 
 ## Requisitos de hardware
 
-- Entrenamiento reportado: 4×H100, 18h39m para 400 pasos (~166 s/paso).
-- Inferencia: no disponible en la información proporcionada. Al ser un adaptador PEFT sobre gemma-3-12b-it, la VRAM adicional es pequeña, pero se requiere cargar el modelo base para extraer activaciones.
-- GPU recomendadas para entrenamiento: 4×H100.
-- Compatibilidad con GPU de consumo: no disponible (depende del modelo base gemma-3-12b-it, que es de 12B).
-- Opciones de despliegue: no disponible en la información. Al tratarse de un adaptador PEFT, se puede cargar con la librería `peft` sobre el modelo base, pero no se mencionan integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio ocupa 64,3 GB, lo que sugiere pesos en precisión alta del modelo base más los adaptadores; la inferencia realista requiere cargar Gemma 3 12B IT completo junto con los adaptadores.
+- GPU recomendadas: el entrenamiento se realizó en 4×H100. Para inferencia del modelo base de 12 mil millones se recomienda A100 80 GB o H100, y es viable en GPUs de 24 GB con cuantización del base.
+- Cabe en GPU de consumo: probablemente sí con cuantización del modelo base en 8 o 4 bits, aunque no se han publicado requisitos ni recetas de cuantización para este adaptador.
+- Opciones de despliegue: la librería declarada es PEFT, por lo que la carga estándar es mediante `transformers` con `peft`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput: no disponibles. Como referencia, el entrenamiento GRPO corrió a unos 166 segundos por paso en 4×H100 con 128 prompts por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Block | FVE final en WildChat | Ganancia | Media últimas 10 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Yooniel/gemma-3-12b-it-nla-L24-wildchat | 24 | 55.6% | +9.1pp | 54.7% | Gemma | Hugging Face |
-| Yooniel/gemma-3-12b-it-nla-L32-wildchat | 32 | 64.3% | +9.2pp | 63.6% | Gemma | Hugging Face |
-| Yooniel/gemma-3-12b-it-nla-L40-wildchat (este) | 40 | 53.9% | +7.8pp | 54.2% | Gemma | Hugging Face |
-| achand45/gemma-3-12b-it-nla-L40 (padre) | 40 | 46.1% (inicio) | — | — | Gemma | Hugging Face |
+| Modelo | Parametros | Contexto | FVE en chat | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (bloque 40, WildChat) | Adaptador sobre 12B | No disponible | 53,9 % (54,2 % media final) | Gemma | Hugging Face |
+| `Yooniel/gemma-3-12b-it-nla-L32-wildchat` | Adaptador sobre 12B | No disponible | 64,3 % (63,6 % media final) | Gemma | Hugging Face |
+| `Yooniel/gemma-3-12b-it-nla-L24-wildchat` | Adaptador sobre 12B | No disponible | 55,6 % (54,7 % media final) | Gemma | Hugging Face |
+| `achand45/gemma-3-12b-it-nla-L40` (padre) | Adaptador sobre 12B | No disponible | 46,1 % al inicio; ~59 % en texto web | Gemma | Hugging Face |
 
-Los tres modelos wildchat comparten el mismo corpus de entrenamiento, la misma metodología GRPO y los mismos documentos held-out, por lo que sus métricas de FVE sí son comparables entre sí. No lo son, en cambio, con las del modelo padre, que usó un `batch_prompts` de 256 frente al 128 de esta run.
+Las tres profundidades comparten corpus, conjunto reservado y procedimiento, por lo que la comparación es directa. El bloque 32 lidera por unos 9 puntos, ventaja que ya existía en el release padre sobre texto web y que no crea la adaptación a chat. Los bloques 24 y 40 quedan estadísticamente empatados tras el ajuste.
 
 ## Limitaciones y advertencias
 
-- La FVE no está en una escala común entre profundidades: el baseline de predicción de la media es 0.0400 en el block 40, 0.0299 en el block 32 y 0.0049 en el block 24. Por tanto, porcentajes iguales de FVE no implican igual calidad absoluta de reconstrucción. El error cuadrático medio crudo (`ar_mse`) de este modelo es ~0.019, frente a ~0.0027 del block 24, un orden de magnitud superior.
-- La evaluación es ruidosa: el muestreo a temperatura 1.0 produce una dispersión de ~5 puntos entre evaluaciones repetidas. La ganancia de +7.8pp supera ese umbral, pero diferencias menores de 5 puntos (como la que separa este modelo del block 24) deben interpretarse como empates.
-- No es una continuación like-for-like del padre: el `batch_prompts` de 128 frente al 256 del padre implica que este modelo vio 51,200 prompts por paso equivalente, con gradientes por paso más ruidosos. Las cifras absolutas de FVE no son comparables con las publicadas por el modelo padre.
-- Sesgo de distribución: la adaptación se realizó únicamente con WildChat-1M, por lo que el modelo está optimizado para esa distribución conversacional y puede comportarse peor en otros tipos de diálogo o dominio.
-- Riesgo de alucinación: no aplica como modelo generativo, pero las reconstrucciones del autoencoder pueden reflejar contenido alucinado del modelo base si se usan para interpretar representaciones internas.
-- Restricciones de licencia: la licencia Gemma de Google impone términos de uso específicos que deben revisarse antes de cualquier uso comercial o despliegue.
-- Tamaño del repositorio: 57.4 GB de pesos safetensors, lo que puede suponer una barrera de descarga y almacenamiento para equipos sin capacidad suficiente.
-- Ausencia de benchmarks estándar: no hay resultados en tareas como MMLU, HumanEval o GSM8K, por lo que no se puede evaluar su rendimiento en tareas de NLP convencionales.
+- No es un modelo generativo para producción: es un adaptador de interpretabilidad cuyo propósito es verbalizar y reconstruir activaciones internas, no responder consultas de usuarios.
+- La FVE mide solo dirección, no magnitud, porque la pérdida reescala cada fila a norma L2 fija de 61,9677. No debe interpretarse como calidad de reconstrucción absoluta.
+- La FVE no es comparable entre profundidades: las líneas base difieren (0,0400 aquí frente a 0,0299 y 0,0049 en los otros bloques), y el `ar_mse` crudo varía en un orden de magnitud.
+- Variabilidad de evaluación de aproximadamente 5 puntos con temperatura 1.0; el autor advierte que diferencias menores no son significativas, incluida la comparación con el bloque 24.
+- Continuación no homogénea con el padre: se usaron 128 prompts por lote frente a 256, con la mitad de prompts vistos por paso equivalente y gradientes más ruidosos. La FVE absoluta no es directamente comparable con las cifras publicadas del padre.
+- La tasa de extracción en pasos de entrenamiento bajó al 98–99 % al final del run por muestras mal formadas bajo rollouts a temperatura 1.0, aunque todas las evaluaciones reservadas mantuvieron el 100 %.
+- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use, que imponen restricciones y obligaciones de atribución; conviene revisarlos antes de cualquier despliegue.
+- No se declaran idiomas soportados ni sesgos conocidos; el corpus WildChat-1M puede introducir sesgos propios de conversaciones reales de usuarios.
+- Riesgo de alucinación en el verbalizador: la descripción textual puede no corresponder fielmente a la activación, y la FVE es precisamente la medida de hasta qué punto eso ocurre.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Yooniel/gemma-3-12b-it-nla-L40-wildchat
-- Modelo hermano L24: https://huggingface.co/Yooniel/gemma-3-12b-it-nla-L24-wildchat
-- Modelo hermano L32: https://huggingface.co/Yooniel/gemma-3-12b-it-nla-L32-wildchat
-- Modelo base original: https://huggingface.co/google/gemma-3-12b-it
-- Modelo padre achand45/gemma-3-12b-it-nla-L40: https://huggingface.co/achand45/gemma-3-12b-it-nla-L40
+- Modelo en Hugging Face: https://huggingface.co/Yooniel/gemma-3-12b-it-nla-L40-wildchat
+- Modelo padre: https://huggingface.co/achand45/gemma-3-12b-it-nla-L40
+- Hermano bloque 24: https://huggingface.co/Yooniel/gemma-3-12b-it-nla-L24-wildchat
+- Hermano bloque 32: https://huggingface.co/Yooniel/gemma-3-12b-it-nla-L32-wildchat
 - Dataset WildChat-1M: https://huggingface.co/datasets/allenai/WildChat-1M
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Modelo base: https://huggingface.co/google/gemma-3-12b-it
+- Licencia Gemma: https://ai.google.dev/gemma/terms

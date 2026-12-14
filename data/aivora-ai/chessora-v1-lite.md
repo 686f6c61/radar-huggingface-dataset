@@ -2,80 +2,88 @@
 
 ## Resumen
 
-Chessora-v1-lite es un modelo publicado en Hugging Face por el usuario aivora-ai bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica, arquitectura, datos de entrenamiento ni casos de uso: unicamente declara la licencia. Por el nombre ("chessora") cabe inferir una orientacion hacia ajedrez, pero esta interpretacion no esta confirmada por ninguna fuente de la publicacion.
+Chessora V1 Lite es una red neuronal de política y valor para ajedrez desarrollada por aivora-ai. Dada una posición, el modelo puntúa movimientos candidatos (cabezal de política) y predice logits de victoria, tablas o derrota (cabezal de valor). No es un modelo de lenguaje ni un transformer: es una red convolucional residual personalizada (`ChessNet`) pensada para integrarse en el proyecto Chess-Engine, que se encarga de la legalidad de los movimientos y puede añadir búsqueda por encima de la red.
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y no incluye informacion sobre pipeline, idiomas soportados, tamano de parametros ni longitud de contexto. Tampoco se dispone de resultados de benchmarks ni de documentacion adicional (paper, blog o demo) vinculada al modelo.
+El modelo se distribuye como un único checkpoint en Safetensors (`chess-model5.safetensors`) de aproximadamente 0,1 GB, con la configuración de arquitectura embebida en los metadatos del archivo. La entrada son 18 planos que codifican piezas, turno, derechos de enroque y casilla de captura al paso; la salida de política son logits sobre las clases de movimiento del modelo, que deben restringirse siempre a movimientos legales.
 
-En consecuencia, esta ficha se limita a documentar los metadatos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos campos que la publicacion no cubre. Cualquier evaluacion de calidad, rendimiento o idoneidad para produccion requiere consultar directamente los archivos del repositorio o contactar con el autor.
+Es relevante como pieza de infraestructura para experimentación en IA de juegos: ofrece un motor de evaluación entrenado con licencia MIT, formato de pesos abierto y una integración mínima vía Python, sin dependencia de la librería Transformers. No se han publicado resultados de fuerza de juego ni de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Red convolucional residual personalizada (`ChessNet`) con adaptador de política |
+| Parametros totales | 50,1 millones segun la model card; 25.470.280 segun los metadatos del Hub (dato contradictorio) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de 18 planos por posición) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos Safetensors; no se documentan variantes GGUF, INT8 ni FP16) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Safetensors (`chess-model5.safetensors`), con `model_config` en metadatos |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, el volumen o composicion de los datos de entrenamiento, ni sobre posibles fases de ajuste fino supervisado, RLHF o DPO. La model card no incluye ningun detalle tecnico mas alla de la declaracion de licencia MIT.
+La arquitectura es una red convolucional residual (`ChessNet`) con dos cabezales: uno de política, que emite logits sobre las clases de movimiento definidas por el modelo, y otro de valor, que emite tres logits (victoria, tablas, derrota). La representación de entrada usa 18 planos que codifican la posición de las piezas, el lado al que le toca mover, los derechos de enroque y la casilla de captura al paso. La configuración de la red se guarda como JSON en los metadatos del checkpoint, de modo que la instancia se reconstruye con `ChessNet(**model_config)`.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal, modos de razonamiento extendido o soporte multimodal. Toda esta seccion queda como no disponible a la espera de que el autor publique documentacion adicional.
+No se documentan en la información disponible el volumen de tokens o posiciones de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de refuerzo, destilación o ajuste fino supervisado. Tampoco se describen innovaciones como decodificación especulativa o atención lineal, que no aplican a este tipo de red. La única indicación operativa es que la selección de movimiento debe restringirse a movimientos legales y que la fuerza de juego depende de la profundidad de búsqueda y del control de tiempo del motor que envuelve a la red.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se indica si dispone de modo de pensamiento (thinking), vision, audio u otras modalidades.
-- Por el nombre del modelo ("chessora") podria estar orientado al dominio del ajedrez, pero esta hipotesis no esta confirmada por ninguna fuente de la publicacion.
+- Evaluación de posiciones de ajedrez mediante un cabezal de valor con tres clases (victoria, tablas, derrota).
+- Puntuación de movimientos candidatos mediante un cabezal de política sobre las clases de movimiento del modelo.
+- Integración con búsqueda: el proyecto Chess-Engine permite añadir búsqueda sobre la red (el ejemplo de la model card usa `depth=3`).
+- Gestión de legalidad delegada al motor anfitrión: el modelo no genera movimientos legales por sí mismo.
+- Codificación completa de reglas relevantes en la entrada: turno, enroques y captura al paso.
+- Ejecución en CPU o GPU mediante selección automática de dispositivo (`get_device("auto")`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje natural, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Evaluacion exploratoria del repositorio: descargar los pesos y la configuracion para inspeccionar la arquitectura real antes de plantear cualquier uso, dado que la model card no aporta informacion tecnica.
-- Prototipado interno con licencia permisiva: la licencia MIT permite usar, modificar y redistribuir el modelo en entornos comerciales, lo que facilita pruebas internas sin friccion legal, siempre que se valide su comportamiento.
-- Analisis de ajedrez (hipotesis no confirmada): si el modelo esta efectivamente orientado al dominio del ajedrez, podria emplearse en tareas de analisis de posiciones o generacion de comentarios de partidas, pero esto requiere verificacion empirica previa.
-- Investigacion sobre modelos de nicho: util para estudiar publicaciones recientes de autores independientes y comparar su comportamiento con modelos consolidados.
-- Integracion como componente experimental en pipelines de investigacion: solo tras realizar una evaluacion propia de calidad, sesgos y robustez, dado que no existen benchmarks publicados.
-- Base para ajuste fino: al estar bajo MIT, puede servir como punto de partida para fine-tuning en dominios especificos, aunque se desconoce su calidad base y su tamano, lo que condiciona los requisitos de hardware.
+- Análisis de posiciones en herramientas de ajedrez: cargar el checkpoint con Safetensors y `ChessNet`, evaluar la posición con el cabezal de valor y ordenar movimientos legales por logit de política para mostrar las mejores opciones al usuario.
+- Motor de ajedrez local con búsqueda: usar `choose_move` con una profundidad configurable (por ejemplo, 3) para generar movimientos en partidas contra humano o entre motores, ajustando profundidad y tiempo según el hardware.
+- Generación de datasets etiquetados: recorrer posiciones de partidas y almacenar la distribución de política y los logits de valor como etiquetas para entrenar o destilar otros modelos.
+- Evaluación comparativa de motores: emplear el cabezal de valor como función de evaluación independiente para contrastar decisiones de otros motores sobre un conjunto fijo de posiciones.
+- Aplicaciones educativas: explicar por qué un movimiento es preferible mostrando la diferencia de logits entre movimientos legales y la predicción de resultado de la posición.
+- Prototipado de investigación en IA de juegos: sustituir o combinar la red con búsquedas tipo MCTS o alfa-beta para estudiar el efecto de la profundidad y de la función de evaluación en la fuerza de juego.
+- Integración en pipelines de análisis por lotes: procesar grandes volúmenes de posiciones en GPU con un modelo de 50 millones de parámetros y un checkpoint de 0,1 GB, sin dependencias de la librería Transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se reclama ninguna calificación Elo ni resultado de benchmark verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que tampoco se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: muy reducida; con 50,1 millones de parámetros en FP32 el checkpoint ocupa aproximadamente 0,2 GB y en FP16 alrededor de 0,1 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU moderna (RTX 3060 en adelante, A100, H100) es suficiente. La latencia vendrá dominada por la búsqueda, no por la red.
+- GPU consumer: sí, cabe en tarjetas de gama baja y en CPU.
+- Opciones de despliegue: carga directa con `safetensors` y PyTorch a través del proyecto Chess-Engine; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card señala que la fuerza de juego depende de la profundidad de búsqueda, el control de tiempo y la evaluación del motor anfitrión.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre parametros, contexto, rendimiento ni dominio de aplicacion para establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chessora V1 Lite | 50,1 M (model card) / 25,47 M (metadatos Hub) | no aplica | CNN residual política-valor | MIT | Hugging Face, Safetensors |
+| Leela Chess Zero (redes) | variable segun red | no aplica | CNN residual con MCTS | GPL y otras segun componente | Descarga publica, formato propio |
+| Stockfish NNUE | del orden de decenas de millones | no aplica | red neuronal eficiente con alfa-beta | GPLv3 | Codigo abierto y binarios |
+| Maia Chess | variable segun version | no aplica | CNN orientada a juego humano | AGPL y otras segun version | Publica |
+
+No se dispone de datos de rendimiento comparables para Chessora V1 Lite, por lo que la comparación se limita a enfoque, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia MIT, sin arquitectura, datos de entrenamiento ni evaluaciones.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre el entrenamiento ni pruebas empiricas.
-- Idiomas y contexto: se desconocen los idiomas cubiertos y la longitud de contexto, lo que impide garantizar un comportamiento adecuado en castellano o en conversaciones de contexto largo.
-- Licencia MIT: permite uso comercial y modificacion, pero no implica ninguna garantia por parte del autor sobre el funcionamiento del modelo.
-- Sin traccion comunitaria: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de terceros.
-- Para produccion: no se recomienda su uso sin una evaluacion propia previa (calidad, robustez, seguridad y coste de inferencia), dado que no existe evidencia publica de rendimiento.
-- La posible orientacion al ajedrez es una inferencia a partir del nombre y no un dato confirmado.
+- No se reclama ni se ha verificado de forma independiente ninguna calificación Elo; la fuerza real de juego es desconocida.
+- El rendimiento depende críticamente de la profundidad de búsqueda, el control de tiempo y la evaluación del motor anfitrión.
+- Los logits de política no son movimientos de ajedrez: deben filtrarse siempre contra los movimientos legales de la posición.
+- Existe una discrepancia entre los parámetros declarados en la model card (50,1 millones) y los metadatos del Hub (25.470.280); conviene verificar el checkpoint antes de usarlo en producción.
+- No se documentan sesgos de entrenamiento, composición del dataset ni procedencia de los datos, lo que dificulta auditar el comportamiento del modelo.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-paso.
+- La licencia del repositorio es MIT, pero la model card advierte de que deben revisarse los términos del proyecto y del dataset antes de redistribuir un paquete combinado o los datos de entrenamiento.
+- El pipeline del Hub está etiquetado como `any-to-any` y la tarea personalizada como `other`, lo que puede provocar expectativas incorrectas sobre su uso con la librería Transformers; no dispone de widget de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aivora-ai/chessora-v1-lite
-- Paper: no disponible
-- Blog o articulo tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/aivora-ai/chessora-v1-lite
+- Checkpoint: https://huggingface.co/aivora-ai/chessora-v1-lite/blob/main/chess-model5.safetensors
+- Proyecto Chess-Engine: no disponible (referenciado en la model card sin URL)
+- Paper, blog o demo: no disponible

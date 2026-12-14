@@ -2,95 +2,110 @@
 
 ## Resumen
 
-GLM-5.3-Flash-EXL3-91GB es una cuantizacion nativa en formato EXL3 del modelo zai-org/GLM-5.3-Flash, publicada por el usuario tekosML. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con capacidades de vision, comprimido 3,36 veces desde los 306 GiB del checkpoint original hasta 91,02 GiB, con el objetivo explicito de caber en una unica NVIDIA DGX Spark de 128 GB o en cualquier configuracion multi-GPU de 96-128 GB.
+GLM-5.3-Flash-EXL3-91GB es una cuantización nativa en formato EXL3 del modelo zai-org/GLM-5.3-Flash, publicada por el usuario tekosML. Se trata de una compresión de 3,36× que reduce el modelo original de 306 GiB a 91,02 GiB manteniendo la torre de visión en FP16 sin pérdida y el módulo MTP (multi-token prediction) en 3 bits. El objetivo es claro: hacer viable un modelo MoE de gran tamaño con capacidades multimodales en hardware de gama alta para consumidores y estaciones de trabajo, concretamente en una única NVIDIA DGX Spark (GB10, 128 GB de RAM unificada), aunque también funciona en configuraciones multi-GPU de 96-128 GB.
 
-La cuantizacion emplea una estrategia mixta de precisiones: capas densas, atencion, shared_experts y lm_head en 6 bits; diez capas MoE criticas en 3 bits; y las 32 capas MoE restantes en 2 bits. Ademas, conserva sin perdida la torre de vision en FP16 y los embeddings en BF16, e incluye el modulo MTP (Multi-Token Prediction) en 3 bits para decodificacion especulativa.
+El modelo base es un transformer MoE con 45 capas de decodificador y un total de 48.821.341.790 parámetros según los metadatos del Hub. La cuantización emplea una estrategia mixta por capas (6 bits para capas densas, atención, shared_experts y lm_head; 3 bits para 10 capas MoE críticas y el MTP; 2 bits para las 32 capas MoE restantes; BF16 sin pérdida para embeddings y FP16 sin pérdida para visión), con un promedio de 2,32 bits por peso. Esto lo convierte en una pieza relevante para quien quiera desplegar un modelo multimodal de gran contexto (hasta 384K tokens) en un único nodo sin swap.
 
-El modelo es relevante para desarrolladores que necesitan desplegar un MoE de gran tamano con vision en hardware de gama alta para workstation o nodos unicos, manteniendo una calidad cercana al original (38,69 dB de SQNR medio y 99,81% de similitud coseno media en las 45 capas del decodificador) y con soporte directo en ExLlamaV3 sin modificaciones.
+La relevancia actual radica en que demuestra que es posible ejecutar un MoE multimodal con contexto de 384K en hardware de 128 GB de memoria unificada, alcanzando velocidades de decodificación de 43-48 tok/s en media y hasta 85 tok/s en edición agéntica, con una eficiencia del 96,6% respecto al roofline físico de ancho de banda DRAM del GB10. Es, por tanto, una ficha orientada a desarrolladores que necesitan evaluar el coste real de desplegar modelos grandes en hardware compacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision tower y modulo MTP (familia glm5_next) |
-| Parametros totales | 48.821.341.790 (48,8 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card muestra benchmarks hasta 16K; el ejemplo de codigo configura max_num_tokens=32768) |
-| Tipos de cuantizacion | EXL3 mixta: 6-bit (capas densas L0-L2, atencion, shared_experts, lm_head), 3-bit (10 capas MoE criticas + MTP), 2-bit (32 capas MoE), BF16 lossless (embeddings), FP16 lossless (vision tower) |
+| Arquitectura | Transformer MoE con 45 capas de decodificador, atención, shared_experts, MTP y torre de visión |
+| Parametros totales | 48.821.341.790 (modelo base); pesos cuantizados en repo de 97,8 GB |
+| Parametros activos | no disponible (el modelo base es MoE, pero la model card no desglosa parámetros activos) |
+| Longitud de contexto | Hasta 384K tokens (393.216 con MAX_NUM_TOKENS) |
+| Tipos de cuantizacion | EXL3 mixto: 6 bits (capas densas L0-L2, atención, shared_experts, lm_head), 3 bits (10 capas MoE críticas L3-L5, L15, L18, L22, L26, L30, L43, L44 y MTP L45), 2 bits (32 capas MoE restantes), BF16 sin pérdida (embeddings), FP16 sin pérdida (torre de visión, 347 tensores); promedio 2,32 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3, exllamav3) |
+| Formato de pesos | safetensors (EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 45 capas de decodificador (L0-L45, incluyendo la capa MTP en L45), con capas densas en las tres primeras posiciones (L0-L2), atencion en todas las capas, shared_experts y una torre de vision independiente de 347 tensores. La cuantizacion EXL3 utiliza un codebook entero `mul1` con precisiones de 2, 3 y 6 bits asignadas por capa segun su sensibilidad, lo que produce un promedio de 2,32 bits por peso (bpw) sobre los 91,02 GiB resultantes.
+El modelo base GLM-5.3-Flash es un transformer MoE con 45 capas de decodificador que combina capas densas (L0-L2), capas de mezcla de expertos (MoE) con shared_experts, un módulo de multi-token prediction (MTP) en la capa L45 y una torre de visión independiente. La cuantización EXL3 preserva esta estructura con precisión mixta: las capas densas, la atención, los shared_experts y el lm_head se mantienen en 6 bits (SQNR de 41,4 dB en lm_head), mientras que las capas MoE se reparten entre 3 bits (40,9 dB de SQNR medio en las 10 capas críticas) y 2 bits (37,1 dB de SQNR medio en las 32 restantes). El conjunto de las 45 capas alcanza un SQNR medio de 38,69 dB y una similitud coseno media del 99,81%, lo que indica una degradación muy contenida.
 
-La estrategia de asignacion de bits es el aspecto tecnico mas destacable: las capas MoE identificadas como criticas (L3-L5, L15, L18, L22, L26, L30, L43, L44) reciben 3 bits con un SQNR medio de 40,9 dB, mientras que las 32 capas restantes se comprimen a 2 bits con 37,1 dB. El lm_head se mantiene en 6 bits con 41,4 dB. El resultado global es de 38,69 dB de SQNR medio y 99,81% de similitud coseno media en las 45 capas. El modulo MTP se conserva en 3 bits para permitir decodificacion especulativa. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF/DPO en la informacion proporcionada.
+La innovación técnica más destacable no está en el entrenamiento (la model card no documenta datos de entrenamiento, número de tokens ni proceso de RLHF/DPO del modelo base), sino en el runtime de inferencia. La cuantización incluye decodificación especulativa exacta con MTP de 3 bits (k=3), un SparseHead(2048) residente en L2 de 16,8 MiB que acelera el lm_head 85,8×, drafting dinámico con umbral de confianza 0,40 y drafting adaptativo BC_SAM de hasta 15 tokens. Además, incorpora kernels CUDA específicos para GB10 (scan_body_128, gdn_ba_gemv_3x, hc_apply_partials_mr) y gestión de memoria unificada con EXL3_RECURRENT_DEVICE_POOL=1 para eliminar bloqueos síncronos DtoH durante el prefill. El resultado es una eficiencia del 96,6% respecto al roofline físico de DRAM del GB10 (76,26 ms/step frente a 73,7 ms teóricos).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el marco de un MoE de 48,8 B parametros totales.
-- Procesamiento de vision: la torre de vision se conserva en FP16 lossless (347 tensores), por lo que las capacidades multimodales del modelo base se mantienen intactas.
-- Decodificacion especulativa mediante el modulo MTP en 3 bits, que eleva el throughput de decodificacion hasta 33,9 tok/s en contextos de 4K.
-- Soporte de contexto largo: los benchmarks llegan a 16K tokens y el ejemplo de la model card configura una cache de 32.768 tokens.
-- Compatibilidad directa con ExLlamaV3 stock, incluyendo el codebook entero `mul1` de 2/3/6 bits.
-- Capacidades de tool calling, function calling, agentes y multilingues: no disponibles en la informacion proporcionada (dependen del modelo base zai-org/GLM-5.3-Flash, cuyas capacidades no se detallan en la model card de esta cuantizacion).
+- Generación de texto y razonamiento de propósito general, con modo de decodificación greedy y muestreado (temperatura 1,0, top-p 0,95).
+- Generación de código en producción: la model card verifica Python ejecutable (parser SSE con tests) y edición de código agéntica byte-idéntica.
+- Razonamiento matemático: verificado con derivaciones exactas (por ejemplo, 17^3 + 29*14 = 5319).
+- Capacidades de visión: torre de visión en FP16 sin pérdida con 347 tensores, integrada en flujos de edición de código con imagen adjunta.
+- Soporte de tool calling y function calling: no documentado explícitamente en la model card, aunque el flujo agéntico de edición de código sugiere integración con herramientas.
+- Razonamiento multi-paso y agentes: edición de código agéntica en dos turnos con caché de prefijo (99,91% de aciertos en el turno 2) y decodificación especulativa adaptativa.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidad especial de thinking mode: no documentada explícitamente, aunque el MTP y el drafting adaptativo sugieren un modo de razonamiento extendido.
+- Recuperación de información en contexto largo: needle recall de 5/5 en 1K, 4K, 8K, 16K y 32K tokens con caché en frío.
 
 ## Casos de uso
 
-- Despliegue en un nodo unico DGX Spark: el modelo cabe en los 128 GB de memoria unificada del dispositivo con 93,5 GiB cargados incluyendo MTP y vision, lo que permite ejecutar un MoE multimodal de 48,8 B en una sola maquina sin infraestructura de cluster.
-- Inferencia multimodal en workstation: al conservar la torre de vision en FP16 lossless, se puede usar para tareas de comprension de imagenes y documentos en entornos con GPU de 96-128 GB, manteniendo la calidad del modelo original en el dominio visual.
-- Servicio de generacion de texto con contexto medio-largo: con prefill de 1.320 tok/s a 16K y decodificacion estable en torno a 18 tok/s sin MTP, es adecuado para asistentes conversacionales o resumen de documentos de hasta decenas de miles de tokens.
-- Prototipado rapido de aplicaciones con decodificacion especulativa: el modulo MTP en 3 bits duplica aproximadamente el throughput de decodificacion en contextos de 4K (de 17,8 a 33,9 tok/s), lo que lo hace util para entornos interactivos donde prima la latencia percibida.
-- Evaluacion de modelos MoE multimodales en hardware consumer de gama alta: al ser una cuantizacion de 2,32 bpw, permite estudiar el comportamiento del modelo base con una perdida de calidad medida y documentada (SQNR por capa), sin necesidad de los 306 GiB del checkpoint original.
-- Investigacion sobre cuantizacion mixta: la asignacion documentada de precisiones por capa y las metricas de SQNR y similitud coseno por capa constituyen un material de referencia para estudiar el impacto de la cuantizacion agresiva en MoE con vision.
-- Pipelines de generacion de codigo asistida en local: el modelo base pertenece a la familia GLM, orientada a codigo y razonamiento; la cuantizacion permite ejecutarlo en un unico nodo con ExLlamaV3 y el modulo MTP acelera la generacion en contextos de codigo de 4K.
+- Edición de código agéntica en producción: el modelo alcanza 80,27 tok/s en el primer turno en frío y 85,38 tok/s en el segundo turno con caché de prefijo (768/877 tokens), generando ediciones byte-idénticas verificadas. Es adecuado para pipelines de CI/CD donde se requiere latencia baja y fidelidad exacta en la modificación de archivos.
+- Generación de código Python ejecutable: con 33,61 tok/s en modo greedy y verificación de ejecución (code_exec=True), sirve para tareas de generación de parsers, tests y utilidades que deben compilar y ejecutarse sin intervención humana.
+- Asistente multimodal sobre documentos técnicos: la torre de visión en FP16 sin pérdida permite adjuntar imágenes (diagramas, capturas) y combinarlas con edición de código a 81,37 tok/s, útil para soporte técnico que requiere interpretar capturas de error y proponer parches.
+- Análisis de repositorios con contexto largo: con 384K tokens de contexto y 0 B de swap en un DGX Spark, el modelo puede ingerir múltiples archivos y mantener coherencia en tareas de refactorización o revisión de código a gran escala.
+- Razonamiento matemático y derivaciones técnicas: con 38,29 tok/s en modo greedy y verificación exacta de resultados, es adecuado para tutoría técnica, generación de problemas resueltos o validación de cálculos en documentación.
+- Atención al cliente técnica multi-turno: la caché de prefijo con 99,91% de aciertos y un TTFT de 669,6 ms en el turno 2 permite conversaciones largas con historial extenso sin penalización de latencia significativa.
+- Despliegue en hardware compacto de laboratorio: al caber en una única DGX Spark (128 GB de RAM unificada) o en configuraciones multi-GPU de 96-128 GB, es viable para equipos de investigación que no disponen de clústeres de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica benchmarks de inferencia (throughput y memoria), no de calidad en tareas estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion los datos disponibles:
+Los datos disponibles son benchmarks de inferencia (velocidad y eficiencia), no de calidad en tareas estándar como MMLU o HumanEval. Se presentan a continuación los resultados de decodificación y prefill reportados por el autor.
 
-| Contexto | Prefill | Decode (sin MTP) | Decode (MTP 3-bit) | VRAM cargada |
-|---:|---:|---:|---:|---:|
-| 1K | 473 tok/s | 18,5 tok/s | 21,5 tok/s | 89,6 GiB (texto) |
-| 4K | 671 tok/s | 17,8 tok/s | 33,9 tok/s | 92,6 GiB (+ MTP) |
-| 8K | 1.275 tok/s | 18,1 tok/s | no disponible | 93,5 GiB (+ MTP + Vision) |
-| 16K | 1.320 tok/s | 17,8 tok/s | no disponible | Tiempo de carga: 41,2 s |
+| Workload (chunk=6144, k=3, adaptive=15) | Greedy (T=0, STRIDE=1) | Sampled (T=1.0, p=0.95, STRIDE=1) | Greedy (STRIDE=0, MTP puro + BC_SAM) | Sampled (STRIDE=0, MTP puro + BC_SAM) |
+|---|---:|---:|---:|---:|
+| Media de 4 workloads | 48,49 tok/s | 43,11 tok/s | 38,00 tok/s | 34,98 tok/s |
+| Secuencia estructurada | 89,67 tok/s | 82,39 tok/s | 48,11 tok/s | 46,44 tok/s |
+| Código Python de producción (parser SSE + tests) | 33,61 tok/s | 31,29 tok/s | 34,21 tok/s | 30,23 tok/s |
+| Derivación matemática | 38,29 tok/s | 30,91 tok/s | 38,99 tok/s | 34,47 tok/s |
+| Prosa técnica | 32,39 tok/s | 27,87 tok/s | 30,71 tok/s | 28,80 tok/s |
+| Edición de código agéntica, turno 1 (frío, 408t) | 80,27 tok/s | — | — | — |
+| Edición de código agéntica, turno 2 (768/877 en caché) | 85,38 tok/s | — | — | — |
+| Visión + edición de código agéntica (408t) | 81,37 tok/s | — | — | — |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| max_chunk_size | Prefill frío 8K | Prefill frío 32K | Scratch sobre base (92,30 GiB) | Uso recomendado |
+|---:|---:|---:|---|---|
+| 4096 | 787,7 tok/s | 851,8 tok/s | 1,87 GiB | Máximo margen de memoria |
+| 6144 (por defecto 384K) | 800,2 tok/s | 870,8 tok/s | 2,53 GiB | Producción 384K (97% de la velocidad de 8192) |
+| 8192 | 833,4 tok/s | 898,3 tok/s | 3,17 GiB | Prefill máximo (≤256K de contexto) |
+
+Otros datos medidos: needle recall 5/5 (1K, 4K, 8K, 16K, 32K con caché en frío), TTFT de 669,6 ms en turno 2 con caché de 16K (99,91% de aciertos de prefijo), tiempo de carga de 36,5 s, huella de memoria a 384K de 98,73 GiB de asignación CUDA estable sin swap, y throughput agregado multi-agente de 40,18 tok/s (bsz=2) y 54,17 tok/s (bsz=4) con draft_max_rows=16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 89,6 GiB para inferencia solo texto; 92,6 GiB con MTP; 93,5 GiB con MTP y vision. El repositorio ocupa 97,8 GB en disco.
-- Hardware objetivo: una NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) o cualquier configuracion multi-GPU de 96-128 GB.
-- GPU recomendadas: DGX Spark GB10 como plataforma de referencia; en el rango de 96-128 GB, configuraciones multi-GPU con A100 80 GB, H100 80 GB o similares. No cabe en una unica GPU consumer de 24 GB ni en configuraciones de 48 GB.
-- Cabe en consumer GPU: no, salvo configuraciones multi-GPU que sumen al menos 96 GB de VRAM.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa del formato, con soporte de MTP y vision). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que el formato EXL3 es especifico de ExLlamaV3.
-- Latencia y throughput: prefill entre 473 tok/s (1K) y 1.320 tok/s (16K); decodificacion entre 17,8 y 18,5 tok/s sin MTP, y hasta 33,9 tok/s con MTP en 4K. Tiempo de carga de 41,2 s.
+- VRAM estimada para inferencia: 91,02 GiB de pesos más overhead de contexto. A 384K de contexto, la huella estable es de 98,73 GiB de asignación CUDA, con límites de memoria de 108 GB (MemoryHigh) y 112 GB (MemoryMax) y 0 B de swap.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, 128 GB de RAM unificada) verificada como plataforma principal; cualquier configuración multi-GPU de 96-128 GB es compatible según la model card.
+- Cabe en GPU de consumo: no en GPUs de consumo convencionales (RTX 4090 con 24 GB, RTX 5090 con 32 GB), ya que requiere al menos 96 GB de memoria agregada. Es viable en estaciones de trabajo con memoria unificada grande o multi-GPU.
+- Opciones de despliegue: ExLlamaV3 1.7.0 con parches de kernel para GB10; vllm-exl3 >= 0.3.2 mediante su adaptador de stream sin edición de pesos. No se mencionan llama.cpp ni Ollama.
+- Latencia y throughput estimados: decodificación media de 43,11-48,49 tok/s (STRIDE=1) y 34,98-38,00 tok/s (STRIDE=0); prefill frío de 870,8-898,3 tok/s a 32K; TTFT de 669,6 ms en turno 2 con caché; eficiencia del 96,6% del roofline de DRAM del GB10.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-EXL3-91GB (este) | 48,8 B (MoE) | no disponible (benchmarks hasta 16K) | EXL3 mixta 2/3/6-bit, 91 GiB | MIT | Hugging Face (tekosML) |
-| zai-org/GLM-5.3-Flash (base) | 48,8 B (MoE) | no disponible | safetensors original, 306 GiB | no disponible en la informacion | Hugging Face (zai-org) |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks de calidad (MMLU, HumanEval, GSM8K) ni de comparativas directas con otros modelos en la información proporcionada. La model card únicamente compara el rendimiento de esta cuantización con la versión stock de ExLlamaV3, indicando una mejora del 52,4% (STRIDE=1) y del 19,5% (STRIDE=0) en la media de decodificación de 4 workloads.
 
-No se dispone de informacion sobre cuantizaciones alternativas del mismo modelo base ni sobre modelos comparables de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-EXL3-91GB | 48.821.341.790 (total) | 384K | MIT | Hugging Face (tekosML) | Cuantización EXL3 mixta 2/3/6 bits, visión FP16 sin pérdida |
+| zai-org/GLM-5.3-Flash (base) | 48.821.341.790 (total) | no disponible | no disponible | Hugging Face (zai-org) | Modelo original sin cuantizar, 306 GiB |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad medible: 38,69 dB de SQNR medio y 99,81% de similitud coseno media en las 45 capas. Las 32 capas MoE en 2 bits presentan el SQNR mas bajo (37,1 dB), lo que puede afectar a tareas que dependan de esas capas.
-- El formato EXL3 es propietario de ExLlamaV3: no es portable a vLLM, llama.cpp, Ollama o TGI, lo que limita las opciones de despliegue y obliga a usar la libreria exllamav3.
-- El modelo esta pensado para hardware de 96-128 GB; no es viable en GPU consumer de 24-48 GB.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni restricciones de uso comercial mas alla de la licencia MIT declarada. Al ser una cuantizacion, hereda los sesgos y limitaciones del modelo base zai-org/GLM-5.3-Flash, cuyas caracteristicas no se detallan en esta model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 10 de diciembre de 2026; se trata de una publicacion reciente y sin validacion comunitaria.
-- No se han publicado benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) para esta cuantizacion, por lo que la evaluacion de su rendimiento en tareas reales queda pendiente de validacion por parte del usuario.
-- La fecha de creacion del repositorio (2026) es posterior a la fecha de conocimiento habitual de los modelos GLM; conviene verificar la procedencia y el contenido del modelo base antes de usarlo en produccion.
+- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantización; se desconoce el impacto de la cuantización mixta en sesgos de género, etnia o idioma.
+- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible; la cuantización a 2 bits en 32 capas MoE puede incrementar la degradación en tareas de razonamiento profundo, aunque el SQNR medio de 37,1 dB sugiere una pérdida contenida.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe sin evaluación previa.
+- Restricciones de licencia: licencia MIT, lo que permite uso comercial, modificación y redistribución con atribución; sin embargo, la licencia del modelo base zai-org/GLM-5.3-Flash no se detalla en la información proporcionada y podría imponer condiciones adicionales.
+- La cuantización está optimizada para ExLlamaV3 1.7.0 con parches específicos para GB10; el rendimiento en otras GPUs o con versiones anteriores de ExLlamaV3 puede degradarse significativamente.
+- El soporte de tool calling y function calling no está documentado explícitamente; los flujos agénticos verificados se limitan a edición de código con caché de prefijo.
+- La ventana de 384K requiere configuración cuidadosa de max_chunk_size (6144 recomendado) y límites de memoria del sistema (MemoryHigh=108G, MemoryMax=112G); una configuración incorrecta puede provocar OOM o swap.
+- El modelo base tiene 48.821.341.790 parámetros totales, pero no se especifican parámetros activos ni el número de expertos, lo que limita la comparación con otros MoE.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tekosML/GLM-5.3-Flash-EXL3-91GB
+- Modelo en Hugging Face: https://huggingface.co/tekosML/GLM-5.3-Flash-EXL3-91GB
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Libreria ExLlamaV3: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- Librería ExLlamaV3: no disponible en la información proporcionada
+- Adaptador vllm-exl3: no disponible en la información proporcionada
+- Paper o blog del modelo base: no disponible en la información proporcionada
+- Repositorio o demo adicional: no disponible en la información proporcionada

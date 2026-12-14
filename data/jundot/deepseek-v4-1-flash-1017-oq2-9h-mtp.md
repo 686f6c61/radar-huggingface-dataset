@@ -2,64 +2,58 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp es una cuantizacion mixta de precision del checkpoint deepseek-ai/DeepSeek-V4.1-Flash-1017, publicada por el usuario Jundot dentro del ecosistema oMLX. Se trata de un modelo de lenguaje y vision de tipo mixture-of-experts (MoE) con 552B parametros en el backbone linguistico, 197B adicionales en tablas Engram de n-gramas, 14B en un modulo de prediccion multi-token (MTP) y un codificador visual de 0,485B. El checkpoint completo suma 763.205B parametros logicos almacenados en 344,24 GiB.
+DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp es una cuantizacion mixta de precision del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario Jundot bajo el identificador Jundot/DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp. El modelo original es un mixture-of-experts (MoE) multimodal de tipo vision-lenguaje desarrollado por DeepSeek, con 552B parametros en el backbone de lenguaje, 197B adicionales en tablas Engram de n-gramas y un modulo MTP (multi-token prediction) de 14B, lo que suma 763B parametros logicos en el checkpoint cuantizado.
 
-La relevancia de esta ficha no esta en el modelo base, sino en la tecnica de cuantizacion: el formato oQh aplica una transformada de Hadamard a los pesos de los expertos antes de cuantizarlos, lo que reduce el numero de escalas necesarias y permite invertir el espacio ahorrado en mas bits para los tensores mas sensibles. El resultado es un checkpoint del mismo tamano que el formato oQe equivalente pero con menor divergencia KL respecto al original (hasta un 38% menos en algunas metricas).
+La contribucion de esta ficha no es el modelo base, sino el esquema de cuantizacion oQh (oQh v1, formato heredado) implementado sobre la libreria MLX de Apple. oQh aplica una transformada de Hadamard a los pesos de los expertos antes de cuantizarlos, lo que reduce el numero de escalas necesarias y permite reasignar ese ahorro a mas bits en las tensores mas sensibles. El resultado es un checkpoint de 344,24 GiB con un promedio efectivo de 3,874 bits por peso, pensado para ejecutarse en un Apple M5 Ultra con 256 GB de memoria unificada.
 
-El checkpoint esta disenado especificamente para el Apple M5 Ultra con 256 GB de memoria unificada y requiere oMLX 0.8.0 o superior con soporte oQh. No es un modelo para GPU convencionales ni para despliegues en la nube con vLLM o TGI: es una pieza de inferencia local en hardware Apple Silicon de gama alta.
+Es relevante ahora porque demuestra que es posible comprimir un MoE multimodal de escala frontier a menos de 4 bits por peso manteniendo divergencia KL baja respecto al original (0,25 en FLORES+, 0,058 en Aya para el nivel oQ2.9), y porque depende de un runtime especifico (oMLX 0.8.0 o superior) que introduce un formato de pesos propietario dentro del ecosistema MLX. La licencia MIT del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Mixture-of-experts (MoE) vision-lenguaje con tablas Engram y modulo MTP |
-| Parametros totales | 763.205B logicos (552B backbone + 197B Engram + 14B MTP + 0,485B vision) |
+| Parametros totales | 763,205B logicos en el checkpoint cuantizado; 100.743.040.818 parametros segun metadatos del Hub (corresponde al backbone del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQh mixta (3-bit y 4-bit row scale), Engram affine 4-bit grupo 32, MXFP4 grupo 32, affine 8-bit grupo 64, BF16, MXFP8 grupo 32, FP32 |
-| Idiomas soportados | no disponible (la model card menciona prompts en 7 idiomas para evaluacion KL, sin listarlos) |
+| Tipos de cuantizacion | oQh 3-bit row scale, oQh 4-bit row scale, Engram affine 4-bit grupo 32, MXFP4 grupo 32, affine 8-bit grupo 64, BF16, MXFP8 grupo 32, FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), formato oQh |
-| Bits efectivos por peso | 3,443 en el backbone linguistico; 3,874 en el checkpoint completo |
-| Tamano del repositorio | 369,6 GB (344,24 GiB) |
-| Libreria | mlx |
-| Hardware objetivo | Apple M5 Ultra con 256 GB de memoria unificada |
+| Formato de pesos | safetensors (MLX), formato oQh; requiere oMLX 0.8.0 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal con un backbone linguistico de 552B parametros, un modulo de vision de 0,485B, un cabezal MTP de 14B y un componente poco habitual: tablas Engram de n-gramas de 197B parametros. Las tablas Engram ocupan el 25,8% de los pesos logicos y se almacenan en este checkpoint en affine 4-bit con grupos de 32 (5,00 bits efectivos por peso). El modulo MTP conserva los formatos originales FP4 y FP8 del checkpoint fuente, y el codificador visual permanece en BF16.
+El modelo base es un MoE multimodal con un backbone de lenguaje de 551,566B parametros logicos, un encoder de vision de 0,485B, un modulo MTP de 14,225B y 196,929B en tablas Engram de n-gramas. La arquitectura combina expertos enrutados con expertos compartidos: en el checkpoint cuantizado, las proyecciones de atencion y los expertos compartidos se mantienen en grupos afines de 8 bits, mientras que el embedding de tokens, la cabeza de salida, el router y la proyeccion de salida de atencion wo_a se conservan en BF16. Las tablas Engram se almacenan en grupos afines de 4 bits con tamano de grupo 32, y el encoder de vision permanece en BF16. El modulo MTP conserva los formatos originales FP4 y FP8.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card solo indica que DeepSeek-V4.1-Flash-1017 es una actualizacion menor de DeepSeek-V4.1-Flash con mejoras en razonamiento, codigo, tareas agenticas y vision.
-
-La innovacion tecnica de esta publicacion es la cuantizacion oQh: antes de cuantizar los pesos de los expertos enrutados se aplica una transformada de Hadamard, que rota los pesos y reduce el numero de escalas necesarias. El espacio liberado se reinvierte en codigos mas anchos para los tensores mas sensibles. Las proyecciones de atencion y los expertos compartidos quedan en 8-bit affine con grupos de 64; el embedding de tokens, el cabezal de salida, el router y la proyeccion de salida de atencion wo_a se mantienen en BF16. La distribucion resultante: 48,1% de los pesos en oQh 3-bit, 23,1% en oQh 4-bit, 25,8% en Engram 4-bit y el resto en formatos de mayor precision.
+La innovacion tecnica de esta ficha es el esquema oQh: antes de cuantizar, los pesos de los expertos se rotan mediante una transformada de Hadamard, lo que reduce la necesidad de escalas por grupo y libera espacio que se reinvierte en codigos mas anchos para los tensores enrutados mas sensibles. Segun la model card, oQh mantiene el mismo tamano de archivo que oQe pero mejora la divergencia KL entre un 9% y un 38% segun nivel y conjunto de evaluacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con mejoras declaradas en tareas de razonamiento respecto a DeepSeek-V4.1-Flash.
-- Generacion de codigo, evaluada en la model card con fuentes Python para medir divergencia KL.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con codificador visual en BF16.
-- Prediccion multi-token (MTP) mediante cabezal dedicado de 14B parametros, orientado a decodificacion especulativa.
-- Capacidades agenticas y de multiples pasos, segun las mejoras declaradas en el modelo base.
-- Soporte multilingue parcial: la evaluacion KL usa prompts en 7 idiomas (FLORES+ y Aya), aunque no se listan cuales.
+- Generacion de texto y razonamiento: el modelo base es una actualizacion menor de DeepSeek-V4.1-Flash con mejoras declaradas en tareas de razonamiento.
+- Generacion de codigo: la model card reporta mejoras en tareas de codigo, evaluadas con KL sobre fuente Python.
+- Capacidades agenticas: el modelo base incorpora mejoras en tareas agenticas segun la model card.
+- Vision-lenguaje: pipeline image-text-to-text, con encoder de vision de 0,485B parametros conservado en BF16.
+- Prediccion multi-token (MTP): modulo de 14,225B parametros que permite decodificacion especulativa y generacion de varios tokens por paso.
+- Tablas Engram: 196,929B parametros en tablas de n-gramas que aportan memoria asociativa sobre secuencias.
+- Soporte multilingue: la evaluacion de cuantizacion usa FLORES+ y Aya con prompts en 7 idiomas, lo que sugiere cobertura multilingue en el modelo base, aunque la lista exacta de idiomas no esta disponible.
 - Tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo Apple: el checkpoint esta calibrado para un M5 Ultra con 256 GB de memoria unificada, de modo que un desarrollador puede ejecutar un MoE de 552B en local sin infraestructura de GPU. Es el caso de uso principal y practicamente el unico soportado por el formato oQh.
-- Evaluacion de tecnicas de cuantizacion: investigadores que comparan oQe frente a oQh pueden usar este checkpoint para medir divergencia KL en FLORES+, Aya y codigo Python, con datos de referencia ya publicados en la model card.
-- Procesamiento de documentos con imagen y texto: al incluir codificador visual, sirve para tareas de extraccion y descripcion sobre capturas, diagramas o documentos escaneados, siempre que el contexto lo permita.
-- Desarrollo de agentes con decodificacion especulativa: el cabezal MTP permite acelerar la generacion en entornos oMLX, util para prototipar pipelines agenticos de multiples pasos en local.
-- Analisis de codigo en local: la evaluacion en fuentes Python sugiere uso para revision, generacion y explicacion de codigo en entornos con requisitos de privacidad, sin enviar codigo a la nube.
-- Experimentacion multilingue: los prompts de evaluacion en 7 idiomas permiten probar traduccion y generacion multilingue, aunque sin garantias documentadas sobre cobertura idiomatica completa.
-- Pruebas de regresion de motores MLX: al ser un checkpoint oQh que exige oMLX 0.8.0 o superior, sirve como caso de prueba para validar el soporte oQh en nuevas versiones del motor.
+- Inferencia local en Apple Silicon de gama alta: el checkpoint esta optimizado para un M5 Ultra con 256 GB de memoria unificada, lo que permite ejecutar un MoE multimodal frontier en una estacion de trabajo sin GPU dedicada, usando oMLX 0.8.0 o superior.
+- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede emplearse para extraer y razonar sobre contenido de capturas, diagramas o paginas escaneadas, combinando el encoder de vision en BF16 con el backbone de lenguaje cuantizado.
+- Generacion de codigo en entornos con memoria limitada: el nivel oQ2.9 mantiene una KL de 0,047 en codigo Python segun la model card, lo que lo hace adecuado para asistentes de programacion que deben caber en un unico equipo.
+- Evaluacion de esquemas de cuantizacion: investigadores que comparan oQe frente a oQh pueden usar este checkpoint como referencia reproducible para medir divergencia KL en FLORES+, Aya y codigo.
+- Prototipado de agentes multimodales: el modulo MTP y las mejoras agenticas del modelo base permiten construir pipelines de razonamiento multi-paso con decodificacion especulativa en local.
+- Investigacion multilingue: los prompts en 7 idiomas usados en la evaluacion (FLORES+, Aya) permiten estudiar el impacto de la cuantizacion en tareas de traduccion y generacion multilingue.
+- Despliegue de demostraciones privadas: al ser un checkpoint MIT de 344 GiB, puede alojarse en infraestructura propia sin dependencia de APIs externas, siempre que se cuente con hardware Apple compatible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente aporta divergencia KL respecto al checkpoint original, que mide fidelidad de la cuantizacion, no calidad absoluta del modelo.
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar, reporta divergencia KL respecto al checkpoint original (expertos enrutados FP4, resto FP8; menor es mejor) para distintos niveles de cuantizacion:
 
-Divergencia KL respecto al original (menor es mejor), comparando oQe frente a oQh al mismo nivel de tamano:
-
-| Nivel | Tamano | Sin Engram | FLORES+ KL (oQe -> oQh) | Aya KL (oQe -> oQh) | Codigo KL (oQe -> oQh) |
+| Nivel | Tamano | Tamano sin Engram | KL FLORES+, oQe -> oQh | KL Aya, oQe -> oQh | KL Codigo, oQe -> oQh |
 |---|---|---|---|---|---|
 | oQ2 | 291,5 GiB | 176,8 GiB | 0,59 -> 0,40 (-32%) | 0,20 -> 0,14 (-31%) | 0,16 -> 0,11 (-32%) |
 | oQ2.5 | 318,9 GiB | 204,2 GiB | 0,43 -> 0,28 (-34%) | 0,14 -> 0,084 (-38%) | 0,11 -> 0,068 (-38%) |
@@ -67,40 +61,42 @@ Divergencia KL respecto al original (menor es mejor), comparando oQe frente a oQ
 | oQ2.9 | 344,2 GiB | 229,5 GiB | 0,25 | 0,058 | no disponible |
 | oQ3 | 354,8 GiB | 240,0 GiB | 0,26 -> 0,23 (-9%) | 0,060 -> 0,051 (-15%) | 0,056 -> 0,047 (-16%) |
 
+No se han publicado resultados de benchmarks en la informacion disponible.
+
 ## Requisitos de hardware
 
-- Memoria: el checkpoint ocupa 344,24 GiB en disco; la inferencia requiere un equipo con memoria unificada suficiente para cargar los pesos y el estado de ejecucion. El autor lo optimiza para un M5 Ultra con 256 GB, lo que implica que parte de los pesos debe gestionarse con swap o carga por capas.
-- GPU: no aplica en el sentido convencional; esta disenado para Apple Silicon. No hay soporte documentado para A100, H100 ni RTX 4090.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual por el tamano del checkpoint (344 GiB).
-- Despliegue: exclusivamente oMLX 0.8.0 o superior con soporte oQh. Las versiones anteriores de oMLX no pueden cargarlo. No se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: 344,24 GiB de almacenamiento del checkpoint; el modelo esta optimizado para un Apple M5 Ultra con 256 GB de memoria unificada, lo que implica que el runtime debe gestionar la carga por capas o el mapeo de pesos fuera del espacio residente.
+- GPU recomendadas: Apple M5 Ultra con 256 GB de memoria unificada. No se indica compatibilidad con A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no disponible; el formato oQh depende de MLX y de oMLX, no de CUDA.
+- Opciones de despliegue: oMLX 0.8.0 o superior con soporte de oQh. Las versiones anteriores de oMLX no pueden cargar el checkpoint. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp (este) | 763,2B logicos (552B backbone) | no disponible | oQh safetensors, 3,874 bits/peso | MIT | Apple M5 Ultra 256 GB, oMLX 0.8.0+ |
-| DeepSeek-V4.1-Flash-1017-oQ2.9e (mismo nivel, formato oQe) | 763,2B logicos | no disponible | oQe safetensors, mismo tamano | MIT | Cualquier motor MLX compatible |
-| DeepSeek-V4.1-Flash-1017 (original) | 763,2B logicos | no disponible | FP4/FP8/BF16 | MIT | Infraestructura de gran escala |
-| DeepSeek-V4.1-Flash (base anterior) | no disponible | no disponible | no disponible | MIT (presumible, no confirmado) | no disponible |
+| Jundot/DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp | 763,205B logicos (checkpoint cuantizado) | no disponible | oQh (MLX) | MIT | Hugging Face, requiere oMLX 0.8.0+ |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (modelo base) | 552B lenguaje + 197B Engram + 14B MTP | no disponible | safetensors original | MIT | Hugging Face |
+| Versiones oQe del mismo modelo base | mismos parametros logicos | no disponible | MLX estandar | MIT | Hugging Face, compatible con cualquier motor MLX que soporte el modelo |
+| Versiones oQ2.7 y oQ3 del mismo checkpoint | mismos parametros logicos | no disponible | oQh (MLX) | MIT | Hugging Face, requieren oMLX 0.8.0+ |
 
-La comparativa directa mas relevante es contra el checkpoint oQe del mismo nivel: mismo tamano en disco, menor divergencia KL en oQh, pero con la restriccion de requerir oMLX 0.8.0 o superior. Frente al modelo original sin cuantizar, la diferencia esta en el requisito de hardware: el original no cabe en una estacion de trabajo.
+No se dispone de informacion sobre modelos de otros fabricantes comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de oMLX 0.8.0 o superior con soporte oQh; versiones anteriores no cargan el checkpoint y no hay soporte documentado para otros motores.
-- Requiere hardware Apple Silicon de gama muy alta (M5 Ultra, 256 GB); no es desplegable en GPU convencionales ni en la nube con los motores habituales.
-- La cuantizacion a 3,443 bits/peso efectivos en el backbone introduce divergencia respecto al original, cuantificada en KL pero no traducida a benchmarks de tareas.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad del modelo base en la informacion proporcionada.
-- Cobertura idiomatica no documentada: solo se mencionan 7 idiomas en la evaluacion KL sin especificarlos.
-- Longitud de contexto no disponible, lo que impide planificar casos de uso con documentos largos.
-- Numero de descargas y likes nulo en el momento de la consulta (0 y 0), lo que indica ausencia de validacion por parte de la comunidad.
-- Licencia MIT heredada del modelo base, permisiva para uso comercial, pero el autor no aporta garantias adicionales sobre el checkpoint cuantizado.
-- El repositorio es de 369,6 GB, lo que exige almacenamiento considerable y tiempos de descarga largos.
+- Formato heredado: la model card indica que este checkpoint usa oQh v1 y sera actualizado al formato oQh trellis (oQh v2), por lo que puede quedar obsoleto.
+- Dependencia de runtime: requiere oMLX 0.8.0 o superior; versiones anteriores no pueden cargarlo, lo que limita la portabilidad frente a oQe, que funciona en cualquier motor MLX compatible.
+- Divergencia respecto al original: aunque la KL es baja (0,25 en FLORES+, 0,058 en Aya para oQ2.9), existe degradacion medible frente al checkpoint sin cuantizar.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada; el modelo base no documenta tasas de alucinacion en esta ficha.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Limitaciones de contexto e idioma: la longitud de contexto y la lista exacta de idiomas no estan disponibles; la evaluacion solo cubre 7 idiomas en FLORES+ y Aya.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el checkpoint depende de oMLX y del ecosistema MLX; conviene revisar la licencia del runtime.
+- Hardware: el checkpoint esta disenado para un M5 Ultra con 256 GB; no se documenta su funcionamiento en GPUs CUDA ni en equipos con menos memoria.
+- Parametros del Hub: el metadato de parametros totales (100.743.040.818) no coincide con los 763,205B logicos del checkpoint, probablemente porque refleja solo una parte del modelo base; conviene no usar ese dato como referencia de tamano real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jundot/DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp
+- Modelo en Hugging Face: https://huggingface.co/Jundot/DeepSeek-V4.1-Flash-1017-oQ2.9h-mtp
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio oMLX: https://github.com/jundot/omlx
+- Repositorio oQ/oMLX: https://github.com/jundot/omlx
 - Pull request del formato oQh: https://github.com/jundot/omlx/pull/5317

@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Enzyme-knn es un sistema de clasificación enzimática publicado en Hugging Face por el usuario venom2410, orientado a la asignación de números EC (Enzyme Commission) a secuencias proteicas. No se trata de un modelo de lenguaje generativo, sino de un pipeline híbrido de recuperación y clasificación que fusiona tres fuentes de evidencia: alineamiento por DIAMOND contra secuencias de entrenamiento, vecinos más cercanos mediante TF-IDF sobre k-mers con hashing, y un clasificador ESM-2 de 8 millones de parámetros afinado para consultas con alineamiento débil.
+Enzyme-knn es un sistema de clasificación enzimática publicado en Hugging Face por el usuario venom2410 bajo el identificador `venom2410/enzyme-knn`. No se trata de un modelo de lenguaje generativo al uso, sino de un pipeline de inferencia que combina tres fuentes de evidencia para asignar números EC (Enzyme Commission) a secuencias proteicas: una búsqueda de alineamiento con DIAMOND contra las secuencias de entrenamiento, una búsqueda de vecinos más cercanos mediante TF-IDF sobre k-mers con hashing, y un clasificador ESM-2 de 8 millones de parámetros afinado para ello.
 
-El sistema está diseñado explícitamente para entornos con restricciones de tiempo: cada etapa tiene un límite temporal y la evidencia ausente se omite, garantizando que la inferencia siempre termine dentro del presupuesto. Los pesos de fusión se ajustan sobre un conjunto de validación extraído de las propias secuencias de entrenamiento. El repositorio ocupa 1,3 GB e incluye un binario estático de DIAMOND para Linux en el directorio `bin/`.
+El sistema está etiquetado con los tags `leak-curber`, `enzyme` y `leaderboard`, lo que sugiere su participación en un entorno de evaluación tipo leaderboard con controles de fuga de datos (leak curbing). La model card describe un diseño orientado a garantizar que la inferencia siempre termine dentro de un límite de tiempo: cada etapa tiene un timeout y las evidencias ausentes se omiten en lugar de bloquear el pipeline.
 
-La relevancia del proyecto es acotada: se publica bajo los tags `leak-curber`, `enzyme` y `leaderboard`, lo que sugiere que forma parte de un ejercicio de evaluación o competición interna más que de una herramienta de producción ampliamente adoptada. Sin descargas ni likes registrados en el momento de la consulta, y sin model card con especificaciones formales de licencia, idiomas o rendimiento.
+El repositorio ocupa 1,3 GB, un tamaño coherente con el binario estático de DIAMOND, los índices de alineamiento y los artefactos del clasificador ESM-2. En el momento de redactar esta ficha el modelo no registra descargas ni likes, y no declara licencia, idiomas ni pipeline de Hugging Face. La información disponible sobre parámetros totales, contexto o datos de entrenamiento es muy limitada, por lo que numerosos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Pipeline híbrido: alineamiento DIAMOND + kNN TF-IDF sobre k-mers + clasificador ESM-2 (transformer proteico) |
-| Parametros totales | No disponible (el componente ESM-2 es de 8M parámetros; el resto son estructuras de recuperación) |
+| Parametros totales | ESM-2 de 8M parámetros en el componente neuronal; el resto del pipeline no tiene parámetros entrenables |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende de la longitud máxima de secuencia admitida por ESM-2 y por el alineador) |
+| Longitud de contexto | No disponible (el componente ESM-2 opera sobre secuencias proteicas; longitud máxima no especificada) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (entrada: secuencias proteicas; salida: códigos EC) |
+| Idiomas soportados | No disponible (la entrada son secuencias proteicas, no texto natural) |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (repo de 1,3 GB con binario estático de DIAMOND en `bin/`) |
+| Formato de pesos | No disponible (el repo incluye un binario estático de DIAMOND en `bin/` y artefactos de índice; el formato de los pesos del clasificador ESM-2 no se detalla) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina tres vías de evidencia por consulta. La primera es una búsqueda de alineamiento con DIAMOND contra el conjunto de secuencias de entrenamiento únicas; los hits emiten votos hacia sus códigos EC con un peso exponencial `exp((bits - best_bits)/T)`, donde `T` es una temperatura de suavizado. La segunda vía es un vecino más cercano sobre representaciones TF-IDF de k-mers con hashing. La tercera es un clasificador ESM-2 de 8M parámetros afinado, que se ejecuta únicamente en CPU y solo para consultas con alineamiento débil, con un límite de tiempo.
+El sistema no es un transformer monolítico sino un ensamblado de tres componentes con fusión de evidencias. El primero es una búsqueda de alineamiento con DIAMOND contra las secuencias únicas del conjunto de entrenamiento; las coincidencias votan por sus números EC con un peso exponencial `exp((bits - best_bits)/T)`, donde `bits` es la puntuación de alineamiento y `T` una temperatura. El segundo es una búsqueda de vecinos más cercanos sobre representaciones TF-IDF de k-mers con hashing. El tercero es un clasificador ESM-2 de 8M parámetros afinado, que se ejecuta únicamente en CPU y solo para consultas con alineamiento débil, hasta agotar un límite de tiempo.
 
-Los pesos de fusión entre las tres fuentes se ajustan sobre un hold-out de las secuencias de entrenamiento. La innovación técnica principal es el control de latencia: cada etapa tiene un tiempo máximo asignado y, si no produce evidencia a tiempo, se omite, de modo que la inferencia siempre concluye. DIAMOND se distribuye como binario estático de Linux dentro del repositorio, lo que simplifica el despliegue pero limita la portabilidad a esa plataforma.
-
-No se especifican en la información disponible el número de tokens ni la composición del conjunto de entrenamiento, más allá de que existen "secuencias de entrenamiento únicas" usadas como referencia de alineamiento y para el ajuste de pesos.
+Los pesos de fusión entre las tres fuentes se ajustan sobre un hold-out de las secuencias de entrenamiento. El diseño incorpora límites de tiempo por etapa y omite evidencias ausentes, de modo que la inferencia siempre finaliza. DIAMOND se distribuye como binario estático de Linux dentro de `bin/`, lo que simplifica el despliegue pero ata el pipeline a esa plataforma. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO; el clasificador ESM-2 sí implica un ajuste fino supervisado sobre etiquetas EC, pero los detalles no se documentan en la información disponible.
 
 ## Capacidades
 
-- Clasificación de secuencias proteicas en códigos EC mediante fusión de evidencia heterogénea.
-- Búsqueda por alineamiento local con pesos exponenciales sobre la puntuación de bits.
-- Recuperación por similitud de k-mers con TF-IDF y hashing, útil cuando el alineamiento no es concluyente.
-- Clasificación supervisada con ESM-2 afinado para consultas con alineamiento débil, ejecutada en CPU.
-- Gestión de presupuesto temporal por etapa con omisión controlada de evidencia ausente.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No es multilingüe en sentido textual: opera sobre secuencias de aminoácidos.
-- No dispone de modo thinking, visión ni audio.
+- Clasificación de secuencias proteicas en números EC (Enzyme Commission) mediante fusión de tres fuentes de evidencia.
+- Búsqueda de alineamiento local contra un conjunto de secuencias de referencia con DIAMOND.
+- Recuperación de vecinos por similitud de k-mers mediante TF-IDF con hashing.
+- Clasificación neuronal de respaldo con ESM-2 de 8M parámetros para consultas con alineamiento débil.
+- Inferencia con garantía de finalización gracias a límites de tiempo por etapa y omisión de evidencias faltantes.
+- Ejecución del componente neuronal en CPU, sin requerir GPU.
+- No se documentan capacidades de tool calling, agentes, multilingüismo ni generación de texto.
 
 ## Casos de uso
 
-- Anotación funcional de proteínas en pipelines de metagenómica: el sistema puede asignar códigos EC a secuencias desconocidas combinando alineamiento contra una base de referencia y vecinos por k-mers, con la ventaja de que el límite de tiempo por etapa evita que un lote grande de consultas bloquee el pipeline.
-- Triaje rápido en entornos con CPU únicamente: la vía ESM-2 de 8M parámetros está pensada para ejecutarse en CPU, de modo que un servidor sin GPU puede resolver consultas de alineamiento débil sin depender de aceleradores.
-- Clasificación en competiciones o leaderboards de enzimas: los tags `leaderboard` y `leak-curber` indican que el sistema está orientado a evaluación comparativa, donde la fusión de evidencia y el control de latencia son criterios relevantes.
-- Preanotación de bases de datos internas de enzimas: sirve como primera pasada para etiquetar secuencias con EC antes de una revisión manual, aprovechando que el alineamiento contra secuencias de entrenamiento únicas reduce redundancia.
-- Filtrado de candidatos en proyectos de ingeniería de proteínas: dado un conjunto de variantes, el pipeline puede priorizar aquellas cuya evidencia combinada apunta a una clase EC de interés antes de ensayos experimentales.
-- Despliegue en contenedores Linux sin gestión de dependencias complejas: al incluir DIAMOND como binario estático en `bin/`, el empaquetado se simplifica en imágenes basadas en Linux, siempre que se acepte la dependencia de plataforma.
+- Anotación funcional de proteínas en pipelines de metagenómica: el sistema asigna números EC a secuencias desconocidas combinando alineamiento y kNN, lo que resulta adecuado cuando se procesan miles de secuencias y se necesita una respuesta rápida con umbrales de confianza.
+- Curado de bases de datos enzimáticas: las tres fuentes de evidencia permiten priorizar candidatos para revisión manual, usando la puntuación de fusión como indicador de consenso.
+- Clasificación en entornos con restricciones de cómputo: al ejecutar el clasificador ESM-2 en CPU y limitar cada etapa en tiempo, el pipeline puede desplegarse en servidores sin GPU.
+- Evaluación comparativa en leaderboards de clasificación enzimática: los tags `leaderboard` y `leak-curber` indican que el sistema está pensado para participar en evaluaciones controladas, donde su diseño de fusión y sus timeouts facilitan resultados reproducibles.
+- Análisis de secuencias con alineamiento débil: el clasificador ESM-2 actúa como respaldo cuando DIAMOND y el kNN no aportan evidencia suficiente, cubriendo proteínas divergentes.
+- Prototipado de herramientas de bioinformática: el binario estático de DIAMOND incluido en `bin/` simplifica el empaquetado en contenedores Linux para pruebas internas.
+- Filtrado previo en estudios de enzimas industriales: la asignación EC rápida permite descartar candidatos antes de análisis experimentales costosos.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +53,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para la vía ESM-2, que se ejecuta en CPU según la model card; no se especifica requisito de GPU para el resto del pipeline.
-- GPU recomendadas: no disponibles; el diseño declarado es CPU para el clasificador.
-- Cabe en GPU consumer: no aplica según la información disponible.
-- Despliegue: binario estático de DIAMOND para Linux incluido en `bin/`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de sistema).
-- Latencia y throughput: no disponibles; solo se indica que cada etapa tiene un límite de tiempo y que la inferencia siempre termina dentro del presupuesto.
+- VRAM estimada para inferencia: no aplica para el clasificador ESM-2 de 8M, que se ejecuta en CPU según la model card; no se especifica el consumo de memoria del resto del pipeline.
+- GPU recomendadas: no se documentan; el diseño declara ejecución en CPU para el componente neuronal.
+- Compatibilidad con GPU de consumo: no disponible; el pipeline parece orientado a CPU.
+- Almacenamiento: el repositorio ocupa 1,3 GB, principalmente por el binario de DIAMOND y los índices de alineamiento y kNN.
+- Opciones de despliegue: el binario estático de DIAMOND en `bin/` sugiere despliegue en Linux; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de pipeline.
+- Latencia y throughput: no disponibles; la model card solo indica que cada etapa tiene un límite de tiempo y que la inferencia siempre finaliza.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| enzyme-knn (este) | Fusión de alineamiento + kNN k-mers + ESM-2 8M | ESM-2 de 8M en un componente | No disponible | No disponible | Hugging Face, repo 1,3 GB |
-| Herramientas tipo BLAST/DIAMOND puras | Solo alineamiento | No aplica | No aplica | Según herramienta | Amplia |
-| Clasificadores ESM-2 afinados | Solo transformer proteico | 8M–650M según variante | Longitud de secuencia | Según variante | Amplia |
-| Modelos comparables específicos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| venom2410/enzyme-knn | Pipeline híbrido (alineamiento + kNN + ESM-2) | ESM-2 de 8M en el componente neuronal | No disponible | No disponible | Hugging Face |
+| Herramientas de anotación EC basadas en alineamiento (p. ej. DIAMOND + reglas) | Alineamiento puro | No aplica | No aplica | Según herramienta | Amplia |
+| Clasificadores ESM-2 afinados para EC | Transformer proteico | 8M–650M según variante | Longitud de secuencia proteica | Según variante | Hugging Face |
 
-No se dispone de datos de rendimiento del sistema como para establecer una comparación cuantitativa con alternativas.
+La comparativa es cualitativa porque no hay datos de rendimiento publicados para enzyme-knn. Frente a un alineamiento puro, el sistema añade kNN y un clasificador neuronal como respaldo, lo que puede mejorar la cobertura en secuencias divergentes a costa de mayor complejidad operativa. Frente a un clasificador ESM-2 puro, incorpora evidencia explícita de alineamiento, lo que puede aumentar la precisión cuando existen homólogos cercanos en el conjunto de referencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card formal: no hay licencia declarada, lo que impide determinar si el uso comercial está permitido.
-- Sin métricas publicadas: no hay benchmarks, matrices de confusión ni tasas de acierto por nivel EC, por lo que no se puede evaluar su calidad frente a alternativas.
-- Dependencia de plataforma: DIAMOND se distribuye como binario estático de Linux, lo que limita el despliegue a ese sistema operativo.
-- Riesgo de fuga de datos (`leak-curber`): el tag sugiere que el proyecto aborda explícitamente el riesgo de que las secuencias de evaluación estén presentes en el conjunto de entrenamiento; sin documentación, no es posible verificar cómo se mitiga.
-- Los pesos de fusión se ajustan sobre un hold-out de las propias secuencias de entrenamiento, lo que puede sobreajustar la calibración al dominio de referencia.
-- La omisión de evidencia por límite de tiempo puede degradar silenciosamente la precisión en consultas lentas, sin señal explícita al usuario.
-- Sin información sobre sesgos, cobertura taxonómica del conjunto de entrenamiento ni clases EC infrarrepresentadas.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- No se declara licencia, por lo que el uso comercial queda sin autorización explícita y requiere contactar con el autor.
+- No hay descargas ni likes registrados, lo que impide evaluar su adopción o validación por la comunidad.
+- La model card no documenta sesgos, composición del dataset ni procedencia de las secuencias de entrenamiento, lo que dificulta auditar posibles sesgos taxonómicos.
+- El riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de asignaciones EC erróneas cuando las tres fuentes de evidencia son débiles; el sistema no documenta umbrales de confianza ni calibración.
+- El clasificador ESM-2 de 8M es el componente más pequeño de la familia ESM-2, lo que limita su capacidad representacional frente a variantes mayores.
+- El pipeline depende de un binario estático de Linux para DIAMOND, lo que restringe la portabilidad a otras plataformas.
+- Los límites de tiempo por etapa pueden provocar que se omitan evidencias en consultas lentas, degradando la calidad de la predicción sin aviso explícito.
+- No se especifican idiomas ni dominios de aplicación más allá de la clasificación enzimática.
+- La fecha de creación (2026) y la ausencia de pipeline declarado sugieren que el repositorio puede ser un artefacto de competición y no un modelo listo para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/venom2410/enzyme-knn
-- DIAMOND (repositorio oficial): https://github.com/bbuchfink/diamond
+- Modelo en Hugging Face: https://huggingface.co/venom2410/enzyme-knn
+- Repositorio de DIAMOND: https://github.com/bbuchfink/diamond

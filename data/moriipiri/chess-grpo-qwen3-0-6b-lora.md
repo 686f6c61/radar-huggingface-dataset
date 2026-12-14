@@ -2,93 +2,92 @@
 
 ## Resumen
 
-`moriipiri/chess-grpo-qwen3-0.6b-lora` es un ajuste fino del modelo Qwen3-0.6B publicado por el usuario moriipiri en Hugging Face. Se trata de un modelo derivado de un transformer decoder-only denso de aproximadamente 600 millones de parámetros, entrenado mediante GRPO (Group Relative Policy Optimization), la variante de aprendizaje por refuerzo introducida en DeepSeekMath y disponible en la librería TRL. El nombre del repositorio sugiere un entrenamiento orientado al dominio del ajedrez, aunque la model card no documenta ni el conjunto de datos ni la tarea concreta de recompensa.
+chess-grpo-qwen3-0.6b-lora es un ajuste fino del modelo Qwen/Qwen3-0.6B desarrollado por el usuario moriipiri, entrenado mediante GRPO (Group Relative Policy Optimization), el algoritmo de aprendizaje por refuerzo introducido en DeepSeekMath. El modelo parte de la familia Qwen3 en su variante mas pequena, con 0,6 mil millones de parametros, y se distribuye como adaptador LoRA en formato safetensors dentro de un repositorio de 16,5 GB.
 
-El interés de esta ficha es acotado: no es un modelo de propósito general ni compite con los modelos frontera, sino un ejemplo de aplicación de RL (GRPO) sobre un modelo pequeño, reproducible con las versiones de framework declaradas (TRL 1.15.0, Transformers 5.19.0, PyTorch 2.14.1). Resulta relevante para quien quiera estudiar pipelines de RLHF ligero o de razonamiento con recompensas verificables en hardware de consumo.
+El nombre del modelo sugiere un entrenamiento orientado a tareas de ajedrez, aunque la model card no documenta el dataset de entrenamiento ni las recompensas utilizadas. El ejemplo de uso que proporciona el autor es una pregunta generica de generacion de texto, no una tarea de ajedrez, lo que indica que la documentacion es una plantilla autogenerada por TRL sin detalles especificos del dominio.
 
-La información publicada es mínima: el repositorio tiene 0 descargas y 0 likes, la licencia aparece como marcador sin especificar, no se declaran idiomas ni se aportan resultados de evaluación. Todo dato no confirmado en la model card se marca en esta ficha como "no disponible".
+La relevancia de esta ficha es limitada: se trata de un experimento de ajuste con RL sobre un modelo diminuto, sin benchmarks publicados, sin licencia declarada de forma explicita y sin informacion sobre el dataset. Es util como referencia tecnica de como se aplica GRPO con TRL sobre modelos pequenos, pero no como modelo de produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen3-0.6B; la model card no la describe en detalle) |
-| Parámetros totales | ~0,6 mil millones en el modelo base; el repositorio pesa 3,4 GB y la model card no detalla si incluye pesos fusionados, adaptadores o estados del optimizador |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible para este fine-tune; el modelo base Qwen3-0.6B declara 32.768 tokens nativos |
-| Tipos de cuantización | No se publican GGUF ni cuantizaciones oficiales; los pesos están en safetensors (precisión no especificada, presumiblemente bf16/fp16) |
-| Idiomas soportados | No disponible en la model card (el modelo base se declara multilingüe, pero este ajuste no especifica idiomas) |
-| Licencia | No disponible: el campo aparece como `licence: license`, un marcador sin contenido. El modelo base Qwen3-0.6B se publica bajo Apache-2.0 |
-| Formato de pesos | safetensors (librería `transformers`; etiqueta `generated_from_trainer`) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B); ajuste mediante LoRA + GRPO |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-0.6B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card incluye un campo "licence: license" sin valor real) |
+| Formato de pesos | safetensors (adaptador LoRA) |
+| Tamano del repositorio | 16,5 GB |
+| Libreria | transformers |
+| Modelo base | Qwen/Qwen3-0.6B |
+| Framework de entrenamiento | TRL 1.15.0, Transformers 5.19.0, PyTorch 2.14.1, Datasets 5.1.0, Tokenizers 0.23.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer decoder-only denso con atención causal y las innovaciones propias de la familia Qwen3 (entre ellas, modos de razonamiento explícito en los modelos mayores y plantilla de chat con tokens especiales de pensamiento). Sobre esa base se aplica un ajuste fino con GRPO, un algoritmo de optimización de política sin modelo crítico separado que estima la ventaja normalizando las recompensas de un grupo de muestras generadas para la misma instrucción. Este esquema es el habitual en entrenamientos de razonamiento con recompensas verificables (matemáticas, código, juegos con validador automático).
+El modelo hereda la arquitectura de Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. Sobre esa base se aplica un ajuste fino con LoRA (adaptadores de bajo rango) entrenado con GRPO, un algoritmo de RL sin modelo critico que estima la ventaja relativa de cada respuesta dentro de un grupo de muestras generadas para el mismo prompt. GRPO fue popularizado por DeepSeekMath y se usa habitualmente para reforzar razonamiento matematico y de codigo mediante recompensas verificables.
 
-La model card no aporta ningún detalle sobre el dataset, el número de tokens de entrenamiento, la función de recompensa, los hiperparámetros de GRPO (tamaño de grupo, KL, tasa de aprendizaje), ni sobre si hubo fases previas de SFT o DPO. Tampoco se indica si el resultado son adaptadores LoRA puros o pesos fusionados: el nombre del repositorio menciona `lora`, pero el tamaño de 3,4 GB es muy superior al de unos adaptadores típicos para un modelo de 0,6B (del orden de decenas o pocos cientos de MB), lo que apunta a que el repositorio contiene pesos completos, estados del optimizador o ambos, extremo no confirmado.
-
-Las versiones declaradas de framework son TRL 1.15.0, Transformers 5.19.0, PyTorch 2.14.1, Datasets 5.1.0 y Tokenizers 0.23.3.
+La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, la funcion de recompensa ni la configuracion de LoRA (rango, alpha, modulos objetivo). El nombre del repositorio sugiere un dataset de ajedrez, pero no hay confirmacion documental. El entrenamiento se registro en Weights & Biases bajo el proyecto "chess-slm", enlazado desde la model card. No se documentan innovaciones tecnicas adicionales mas alla del uso de GRPO con TRL.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno mediante la plantilla de chat de Qwen3, tal como muestra el ejemplo de `pipeline` de la model card.
-- Razonamiento orientado por recompensa: el entrenamiento con GRPO está diseñado para mejorar el comportamiento en tareas con señal de recompensa verificable; la naturaleza exacta de esa señal en este modelo no está documentada.
-- Dominio del ajedrez (inferido únicamente del nombre del repositorio; sin confirmación ni ejemplos en la model card).
-- Capacidades heredadas del modelo base Qwen3-0.6B (multilingüismo, modo de pensamiento, tool calling) según la documentación de Qwen: no verificadas en este ajuste fino.
-- Integración con el ecosistema `transformers` y despliegue estándar mediante `pipeline`, con `device_map="auto"`.
-- No se declaran capacidades de visión, audio, agentes autónomos ni funciones multimodales.
+- Generacion de texto autoregresiva, heredada del modelo base Qwen3-0.6B.
+- Razonamiento reforzado mediante GRPO, presumiblemente orientado al dominio del dataset de entrenamiento (posiblemente ajedrez, segun el nombre).
+- Soporte de chat mediante el formato de mensajes de `transformers.pipeline` (el ejemplo de la model card usa una lista de diccionarios con rol y contenido).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no documentadas; dependen del modelo base.
+- Tool calling, function calling, agentes, vision o audio: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Estudio de pipelines GRPO reproducibles: sirve como referencia práctica para montar un bucle de RL con TRL sobre un modelo de 0,6B, comparando la curva de recompensa y el comportamiento antes y después del ajuste en una sola GPU.
-- Experimentación en dominio ajedrez: si el ajuste es efectivamente de ajedrez, puede emplearse para generar notación, comentar posiciones o proponer jugadas en entornos controlados, siempre con validación mediante motor externo, ya que no hay evaluación publicada.
-- Base para ajustes posteriores: al ser un modelo pequeño, es un punto de partida económico para SFT o DPO adicionales en tareas de nicho, con ciclos de iteración de minutos en una GPU de consumo.
-- Prototipado de asistentes conversacionales de bajo coste: permite validar plantillas de chat e integración con `pipeline` antes de migrar a modelos mayores, a un coste de VRAM inferior a 4 GB en bf16.
-- Evaluación de robustez y alucinación en modelos pequeños post-RL: útil como caso de estudio de cómo el RL con recompensas estrechas puede degradar el lenguaje general fuera del dominio entrenado.
-- Docencia y formación técnica: ejemplo completo y ligero de un ciclo de ajuste con TRL, desde la carga del modelo base hasta la inferencia con la plantilla de Qwen3.
-- Generación de datos sintéticos en dominios acotados: con filtrado y validación por reglas, puede producir borradores de partidas o variantes de posiciones para aumentar datasets de ajedrez.
+- Experimentacion con GRPO: el modelo sirve como referencia practica para reproducir un pipeline de RL con TRL sobre un modelo pequeno, incluyendo el registro en Weights & Biases.
+- Investigacion en ajuste LoRA: permite estudiar como un adaptador de bajo rango modifica el comportamiento de Qwen3-0.6B en un dominio concreto.
+- Prototipado de bajo coste: al tener 0,6 mil millones de parametros, se puede ejecutar en hardware modesto para pruebas de concepto de generacion de texto.
+- Analisis de ajedrez conversacional: si el entrenamiento efectivamente uso datos de ajedrez, podria emplearse para explicar posiciones o responder preguntas sobre reglas, aunque no hay evidencia documentada de ello.
+- Educacion y divulgacion: util como ejemplo docente de como se documenta (y como no se documenta) un ajuste con RL en Hugging Face.
+- Base para nuevos ajustes: al ser un adaptador LoRA sobre Qwen3-0.6B, puede combinarse o continuar entrenandose con otros datasets.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna métrica específica de ajedrez (por ejemplo, precisión de jugadas legales o Elo estimado), ni comparaciones con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: en torno a 2-3 GB incluyendo pesos (~1,2 GB), caché KV y overhead del runtime para 32.768 tokens de contexto completo; con contextos cortos, por debajo de 2 GB.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 1-2 GB; en 4 bits (si se generan pesos GGUF, no publicados), del orden de 0,5-1,5 GB.
-- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o más (RTX 3060/4060, RTX 4090) es suficiente; en datacenter, A100/H100 no son necesarias y estarían infrautilizadas.
-- Cabe en GPU de consumo: sí, holgadamente, incluso en portátiles con 6-8 GB de VRAM.
-- Opciones de despliegue: `transformers` + `pipeline` (ruta documentada), TGI, vLLM para serving con concurrencia, y llama.cpp/Ollama únicamente si se convierte previamente a GGUF (no hay conversión oficial publicada).
-- Si el repositorio contiene adaptadores LoRA en lugar de pesos fusionados, será necesario cargarlos con PEFT sobre Qwen3-0.6B o fusionarlos antes de usar vLLM.
-- Latencia y throughput: no disponible; no se publican mediciones.
+- VRAM estimada para inferencia: al tratarse de un modelo de 0,6 mil millones de parametros, en fp16 requiere aproximadamente 1,2 GB solo para pesos; con overhead de activaciones y cache KV, entre 2 y 4 GB en la practica.
+- El repositorio ocupa 16,5 GB, lo que sugiere que contiene pesos completos ademas del adaptador o multiples checkpoints; conviene revisar los archivos antes de descargar.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; tambien cabe en CPU para inferencia lenta.
+- Cabe en GPU consumer: si.
+- Opciones de despliegue: `transformers` con `pipeline` (documentado por el autor), vLLM, llama.cpp u Ollama previa conversion a GGUF, TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Naturaleza | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chess-grpo-qwen3-0.6b-lora | ~0,6B (base) | No disponible (base: 32.768) | Ajuste GRPO de nicho | No disponible (campo sin cumplimentar) | Hugging Face, 0 descargas |
-| Qwen/Qwen3-0.6B | ~0,6B | 32.768 tokens nativos | Modelo base denso, multilingüe | Apache-2.0 | Hugging Face, ampliamente usado |
-| Qwen/Qwen2.5-0.5B-Instruct | ~0,5B | 32.768 tokens | Denso instructivo | Apache-2.0 | Hugging Face |
-| HuggingFaceTB/SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens | Denso instructivo | Apache-2.0 | Hugging Face |
+| chess-grpo-qwen3-0.6b-lora | 0,6 B | no disponible | LoRA + GRPO sobre Qwen3-0.6B | no disponible | Hugging Face |
+| Qwen/Qwen3-0.6B | 0,6 B | no disponible en esta ficha | Preentrenamiento + postentrenamiento | no disponible en esta ficha | Hugging Face |
+| DeepSeekMath (referencia GRPO) | no disponible | no disponible | GRPO sobre modelo base | no disponible | Hugging Face / paper |
 
-La comparación relevante es contra el propio modelo base: este fine-tune no documenta mejoras medibles, mientras que Qwen3-0.6B ofrece contexto de 32.768 tokens, licencia Apache-2.0 explícita y soporte oficial de la familia Qwen. Los datos de los modelos comparados provienen de su documentación pública, no de la información proporcionada para este repositorio.
+La comparacion con alternativas de la misma categoria (ajustes GRPO de modelos pequenos) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia sin especificar: el campo `licence` de la model card contiene un marcador (`license`) sin texto legal. No hay autorización explícita de uso comercial; hay que contactar con el autor o asumir los términos del modelo base (Apache-2.0) con cautela.
-- Ausencia total de evaluación: sin benchmarks ni ejemplos de salida, no hay evidencia de que el ajuste GRPO mejore el rendimiento en ajedrez o en cualquier otra tarea.
-- Riesgo de sobreajuste y regresión: el RL con recompensas estrechas en modelos de 0,6B suele degradar la calidad del lenguaje general y aumentar la verbosidad o los patrones repetitivos fuera del dominio entrenado.
-- Alucinación: un modelo de 0,6B tiene capacidad limitada de razonamiento factual; en ajedrez puede generar jugadas ilegales o notación inconsistente sin un validador externo.
-- Idiomas no declarados: se desconoce si el ajuste conserva el multilingüismo del modelo base o lo ha reducido al idioma del dataset de entrenamiento (no documentado).
-- Longitud de contexto no confirmada para el fine-tune; el ejemplo de la model card usa `max_new_tokens=128`, muy por debajo del contexto del base.
-- Ambigüedad del artefacto: el nombre indica LoRA, pero el tamaño del repositorio (3,4 GB) sugiere pesos completos o estados del optimizador; conviene inspeccionar los ficheros antes de integrarlo en producción.
-- Repositorio sin tracción (0 descargas, 0 likes) y sin mantenimiento demostrado: no hay garantía de soporte ni de corrección de errores.
-- No apto como componente crítico en producción sin una evaluación propia y sin una licencia clara.
+- Ausencia total de benchmarks: no hay evidencia publicada de mejora sobre el modelo base.
+- Model card autogenerada por TRL: no describe el dataset, la recompensa ni el dominio real de entrenamiento; el nombre "chess" no esta confirmado documentalmente.
+- Licencia no declarada de forma valida: el campo "licence: license" no es una licencia real, lo que impide determinar si el uso comercial esta permitido. Hay que consultar la licencia de Qwen3-0.6B por separado.
+- Riesgo de alucinacion: inherente a un modelo de 0,6 B, especialmente en tareas de razonamiento complejo o factual.
+- Idiomas no documentados: no se puede garantizar un buen rendimiento fuera del ingles o el chino del modelo base.
+- Tamano del repositorio (16,5 GB) desproporcionado para un adaptador LoRA: revisar el contenido antes de descargarlo.
+- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Fechas de creacion y actualizacion (octubre de 2026) posteriores a la fecha habitual de referencia: verificar la integridad del repositorio.
+- No apto para produccion sin evaluacion previa propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/moriipiri/chess-grpo-qwen3-0.6b-lora
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300 — arXiv:2402.03300
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Documentación de la familia Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
+- Repositorio TRL: https://github.com/huggingface/trl
+- Registro de entrenamiento en Weights & Biases: https://forge.coreweave.com/wandb/moripiri1234/chess-slm/runs/zlga638r

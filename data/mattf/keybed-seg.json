@@ -46,31 +46,5 @@
   "renamed_to": "mattf/pianoCV",
   "renamed_at": "2026-11-14T07:04:07.645Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How To Update Windows Security Signatures Manually On Windows …",
-      "url": "https://www.techworm.net/2026/04/update-windows-security-manually.html",
-      "snippet": "Apr 6, 2026 · Here is how you can update windows security signatures manually on your windows PC or laptop."
-    },
-    {
-      "title": "How to Update Windows Security Signatures Manually in Windows …",
-      "url": "https://techbaked.com/update-windows-security-signatures-manually/",
-      "snippet": "May 6, 2026 · How to manually update Windows Security (Defender) signatures in Windows 11/10. Step-by-step guide using …"
-    },
-    {
-      "title": "Update Windows Security Signatures Manually Windows",
-      "url": "https://gadgetsnurture.com/update-windows-security-signatures-manually-windows-11-or-10/",
-      "snippet": "May 14, 2026 · Update Windows Security signatures manually in Windows 11/10 with easy methods to keep Microsoft Defender up to …"
-    },
-    {
-      "title": "How to Manually Update Windows Security Signatures",
-      "url": "https://www.wikihow.com/Update-Windows-Security-Signatures-Manually-Windows",
-      "snippet": "Aug 21, 2026 · Open the Windows Security dashboard and click Virus & threat protection > Protection updates > Check for updates. …"
-    },
-    {
-      "title": "Update Windows Security Signatures Manually On Windows 11/10",
-      "url": "https://www.techcommuters.com/update-windows-security-signatures-manually/",
-      "snippet": "Jun 24, 2025 · Learn how to manually update Windows security signatures with this step-by-step guide. Keep your system protected …"
-    }
-  ]
+  "sources": []
 }

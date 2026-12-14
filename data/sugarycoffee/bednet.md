@@ -2,127 +2,118 @@
 
 ## Resumen
 
-BedNet es un clasificador binario de imágenes que responde a una única pregunta desde una cámara de bandeja en posición fija: ¿hay una pieza impresa sobre la cama de impresión? Lo desarrolla el usuario SugaryCoffee y está pensado para granjas de impresión 3D FDM con fulfillment autónomo, de modo que las impresiones terminadas puedan liberarse automáticamente sin que un operario revise cada fotograma. El modelo se apoya en una columna vertebral EfficientNet-B0 preentrenada en ImageNet y ajustada de extremo a extremo, con la capa final sustituida por una cabeza de dos clases (`clear` / `occupied`).
+BedNet es un clasificador binario de imagenes desarrollado por SugaryCoffee para responder a una unica pregunta desde una camara fija de cama de impresora 3D: hay o no un objeto impreso sobre la superficie de impresion. El modelo se construye sobre una EfficientNet-B0 preentrenada en ImageNet, con la cabeza final reemplazada por una salida de dos clases (cama libre frente a cama ocupada), y se distribuye como checkpoint PyTorch y como grafo ONNX listo para inferencia en produccion.
 
-El modelo tiene 4.010.110 parámetros (~4,0 M), de los cuales solo 2.562 corresponden a la nueva cabeza de clasificación, y ocupa 16 MB en fp32. Trabaja con entradas RGB redimensionadas de forma bilineal a 288×288 con normalización de ImageNet, y se distribuye tanto en PyTorch (`.pt`) como exportado a ONNX (opset 17). Su relevancia práctica está en el coste: se ejecuta a unos 30 ms por fotograma en CPU con `onnxruntime-node` y por debajo de 5 ms en GPU, lo que permite integrarlo como paso rápido dentro de un pipeline de inspección.
+El modelo esta pensado para granjas de impresion 3D autonomizadas, donde se necesita liberar piezas terminadas sin que un operario revise cada fotograma de cada camara. Con unos 4,0 millones de parametros y un fichero de 16 MB en fp32, BedNet prioriza latencia y huella minima (en torno a 30 ms por fotograma en CPU y menos de 5 ms en GPU) sobre precision absoluta. La version v2, publicada el 26 de septiembre de 2026, alcanza un 95,0 % de exactitud y 0,978 de AUC sobre etiquetas validadas por operario tras corregir los fallos de la v1.
 
-No es un modelo generativo ni un modelo de lenguaje: es un componente de visión muy especializado, entrenado con apenas ~1.200 fotogramas procedentes de 29 impresoras de una única granja, con etiquetas auditadas manualmente por el operario. La propia model card es explícita sobre sus límites: con ese volumen de datos, el ajuste fino completo apenas supera a una sonda lineal sobre la columna congelada en precisión global, y su valor real está en las probabilidades calibradas y en la localización Grad-CAM.
+La relevancia actual del modelo no reside en su tamano ni en su arquitectura, sino en el caso de uso concreto y en la honestidad de su documentacion: la model card describe un fallo de produccion real de la v1 (15 de 15 fotogramas retenidos clasificados erroneamente como vacios), la correccion del conjunto de etiquetas y el despliegue de la v2 en modo sombra antes de habilitarla para liberaciones reales. Es un ejemplo de modelo de vision pequeno, especializado y con calibracion de umbrales orientada a seguridad operativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-B0 (backbone preentrenado en ImageNet, ajuste fino de extremo a extremo) con cabeza lineal de 2 clases |
+| Arquitectura | EfficientNet-B0 (backbone preentrenado en ImageNet, ajuste fino completo) |
 | Parametros totales | 4.010.110 (~4,0 M); la cabeza de 2 clases aporta 2.562 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagen; entrada fija de 288×288 RGB) |
-| Tipos de cuantizacion | no disponible; solo se distribuyen pesos fp32 (16 MB) en `.pt` y `.onnx` |
-| Idiomas soportados | no aplica (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | CC-BY 4.0 (requiere atribucion) |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (opset 17) |
-| Entrada | Imagen RGB, redimensionado bilineal a 288×288, normalizacion ImageNet (`mean=[0.485,0.456,0.406]`, `std=[0.229,0.224,0.225]`), tensor NCHW float32 |
-| Salida | Logits `[clear, occupied]` → softmax → `P(occupied)` |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
-| Modelo base | efficientnet-b0 |
-| Descargas / likes | 0 / 0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 288x288) |
+| Tipos de cuantizacion | no disponible (se distribuye fp32; exportacion ONNX en opset 17) |
+| Idiomas soportados | no aplica (clasificacion de imagenes, sin modulo de lenguaje) |
+| Licencia | CC-BY 4.0 (atribucion obligatoria) |
+| Formato de pesos | PyTorch (`bednet.pt`) y ONNX (`bednet.onnx`) |
+| Entrada | imagen RGB redimensionada bilinealmente a 288x288, normalizacion ImageNet |
+| Salida | logits `[clear, occupied]`, softmax, P(occupied) |
+| Tamano del fichero | 16 MB en fp32 |
+| Velocidad | ~30 ms/fotograma en CPU (onnxruntime-node), <5 ms/fotograma en GPU |
 
 ## Arquitectura y entrenamiento
 
-BedNet utiliza EfficientNet-B0 como extractor de características. Su capa de clasificación original se reemplaza por `Linear(in_features, 2)`, que produce dos logits correspondientes a `clear` y `occupied`. La entrada se fija en 288×288 píxeles con redimensionado bilineal y normalización de ImageNet; la model card advierte de que usar otro algoritmo de escalado (por ejemplo Lanczos) desplaza la calibración de probabilidades. El ajuste es completo, no congelado: se entrena toda la red, no solo la cabeza.
+BedNet parte de EfficientNet-B0 preentrenada en ImageNet y sustituye la capa de clasificacion por una cabeza lineal de dos salidas (cama libre, cama ocupada). El ajuste fino es completo, no solo de la cabeza, aunque la model card reconoce que con el volumen de datos disponible la diferencia frente a una sonda lineal sobre el backbone congelado es marginal: 0,891 de exactitud con ajuste fino frente a 0,896 de la sonda congelada, y 0,960 frente a 0,957 de AUC. El valor real del ajuste fino, segun el autor, esta en la calibracion de probabilidades, que permite fijar un umbral de liberacion automatica con cero falsos positivos, y en la localizacion Grad-CAM.
 
-Los datos de entrenamiento son ~1.200 fotogramas procedentes de 29 impresoras de una granja, con etiquetas derivadas de eventos operativos (fotogramas `manual-clear-*` y `post-print-reference-*`, coincidencia con la línea base de bandeja vacía, estado `parts_present BLOCKED`) y auditadas manualmente por el operario, con 7 correcciones aplicadas mediante una herramienta de revisión. La partición es *group-aware*: todos los fotogramas de una misma impresora/cámara caen en un único split, de modo que el conjunto de test procede de dispositivos nunca vistos en entrenamiento. La convención de etiquetado es estricta: `clear` significa bandeja limpia, por lo que restos de filamento o suciedad cuentan como `occupied`. No se emplearon técnicas de RLHF ni DPO, lógicamente fuera de alcance para una tarea de clasificación visual.
-
-La innovación destacable no está en la arquitectura, sino en el uso operativo: el modelo funciona como *fast-path* dentro de un sistema con salvaguardas. Solo las predicciones con alta confianza de `clear` liberan la bandeja automáticamente (umbral de `P(occupied) ≤ 0.15`); todo lo demás recae en un revisor humano o en un LLM. Además, el autor documenta la localización Grad-CAM como herramienta de interpretabilidad.
+El entrenamiento se realizo con aproximadamente 1.200 fotogramas procedentes de 29 impresoras de una granja, con etiquetas derivadas de eventos operativos y auditadas manualmente por el operario (7 correcciones aplicadas). La particion es consciente de grupo: todos los fotogramas de una misma camara van a un unico split, de modo que el conjunto de test contiene exclusivamente dispositivos no vistos durante el entrenamiento. La convencion de etiquetado es estricta: cama libre significa cama limpia, y restos de filamento o suciedad cuentan como ocupado. La v2 se reentreno sobre un conjunto de 1.234 etiquetas validadas por operario tras detectarse el fallo de la v1 con piezas oscuras y pequenas sobre camas texturizadas oscuras.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes: distingue entre bandeja vacía (`clear`) y bandeja ocupada (`occupied`) desde una cámara de cama en posición fija.
-- Probabilidades calibradas: la salida softmax permite fijar umbrales operativos; en la calibración de producción se logran cero liberaciones falsas con `P(occupied) ≤ 0.15`, y la primera liberación falsa aparece en 0.20.
-- Localización mediante Grad-CAM para inspeccionar en qué regiones se fija el modelo.
-- Inferencia en CPU y GPU: ~30 ms por fotograma en CPU con `onnxruntime-node` y menos de 5 ms por fotograma en GPU.
-- Exportación portable a ONNX (opset 17) con argmax idéntico al de PyTorch sobre fotogramas reales.
-- Robusta a cambios de dispositivo: evaluada en impresoras nunca vistas durante el entrenamiento gracias a la partición *group-aware*.
-- Uso como pre-filtro dentro de un sistema mayor con verificación humana o por LLM.
-- No soporta *tool calling* ni *function calling*.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No procesa audio ni vídeo de forma nativa (trabaja fotograma a fotograma).
-- No dispone de modo de pensamiento (*thinking mode*) ni de razonamiento explícito.
+- Clasificacion binaria de imagen: distingue cama de impresora vacia frente a cama con pieza impresa.
+- Inferencia de baja latencia: aproximadamente 30 ms por fotograma en CPU y menos de 5 ms en GPU, adecuada para procesar en tiempo real multiples camaras.
+- Exportacion ONNX (opset 17) para despliegue embebido mediante onnxruntime-node en el propio proceso de la aplicacion.
+- Calibracion de probabilidades orientada a umbral: con P(occupied) menor o igual a 0,15 se obtuvieron cero liberaciones falsas sobre el conjunto de test retenido.
+- Localizacion Grad-CAM para inspeccion visual de las regiones que sustentan la decision.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un clasificador de vision.
+- No dispone de modo de razonamiento ni de etiquetas think; no hay modulo generativo.
 
 ## Casos de uso
 
-- Liberación automática de piezas en granjas de impresión 3D: el modelo decide si la cama está vacía tras completarse un trabajo y libera la impresora para la siguiente cola. Es adecuado porque solo actúa como *fast-path* en predicciones de alta confianza (`P(occupied) ≤ 0.15`), dejando el resto a revisión humana.
-- Pre-filtrado en pipelines de inspección visual: reduce la carga de un revisor humano o de un LLM que solo examina los fotogramas ambiguos. Con ~30 ms por fotograma en CPU, se puede procesar un flujo continuo de cámaras sin GPU dedicada.
-- Detección de restos y residuos en la bandeja: al definir `clear` como bandeja limpia, el modelo marca como `occupied` cualquier fragmento de filamento o suciedad, lo que ayuda a evitar imprimir sobre una superficie contaminada.
-- Programación de colas de impresión: la señal de ocupación por impresora permite a un planificador saber qué máquinas están realmente libres y reasignar trabajos sin intervención manual.
-- Despliegue en *edge* sobre hardware modesto: con 16 MB en fp32 y ejecución por CPU vía ONNX Runtime, cabe en dispositivos tipo Raspberry Pi o placas Jetson junto a la propia impresora, sin depender de conectividad a un servidor central.
-- Analítica de utilización de flota: registrar la proporción de tiempo en estado `occupied` por impresora permite detectar máquinas infrautilizadas, cuellos de botella o fallos recurrentes de retirada de piezas.
-- Verificación post-procesado: comprobar que una pieza ha sido retirada antes de lanzar el siguiente trabajo, como control adicional dentro de un sistema que ya dispone de otras salvaguardas.
-- Investigación en visión industrial de bajo coste: sirve como referencia de hasta dónde llega una EfficientNet-B0 con ~1.200 etiquetas auditadas en un dominio muy acotado, y como base para experimentos de calibración y umbrales.
+- Liberacion automatica de piezas en granjas de impresion 3D: el modelo actua como via rapida que solo autoriza la liberacion cuando la prediccion de cama libre es suficientemente confiada (P(occupied) menor o igual a 0,15), delegando el resto a un revisor humano o a un juez LLM. Es su proposito principal y el escenario para el que fue entrenado.
+- Monitorizacion multi-camara en tiempo real: con menos de 5 ms por fotograma en GPU, una sola GPU puede procesar las senales de decenas de impresoras, lo que permite cubrir una granja entera sin infraestructura dedicada por maquina.
+- Despliegue en el borde (edge): el fichero ONNX de 16 MB y los 30 ms por fotograma en CPU permiten ejecutar el modelo en el propio servidor de la impresora o en un mini PC, sin depender de la nube ni de GPU.
+- Filtro previo en pipelines de control de calidad: descarta fotogramas claramente vacios antes de enviar el resto a un modelo mayor o a un operario, reduciendo el coste de revision manual.
+- Deteccion de fallos de retirada de piezas: si tras un ciclo de liberacion la camara sigue detectando cama ocupada, el sistema puede marcar la incidencia, ya que la convencion de etiquetado considera ocupado cualquier resto en la superficie.
+- Validacion en modo sombra de nuevos despliegues: el modelo puede ejecutarse en paralelo a los controles existentes para comparar sus decisiones con las de un juez LLM antes de habilitar liberaciones reales, tal como se hizo con la v2.
+- Prototipado rapido de clasificadores de vision especializados: sirve como plantilla de ajuste fino de EfficientNet-B0 con particion consciente de grupo y exportacion ONNX para dominios de camara fija.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test reservado (201 fotogramas de impresoras no vistas), frente a etiquetas validadas por el operario:
+Resultados sobre el split de test retenido (201 fotogramas de impresoras no vistas) frente a etiquetas validadas por operario:
 
 | Metrica | Valor |
 |---|---|
-| Precision global | 0,891 |
-| Precision (clase `occupied`) | 0,893 |
-| Recall (clase `occupied`) | 0,909 |
-| Precision (clase `clear`) | 0,888 |
-| Recall (clase `clear`) | 0,868 |
-| Liberaciones falsas con umbral `P(occupied) ≤ 0.15` | 0 |
-| Primera liberacion falsa | umbral 0,20 |
+| Exactitud global | 0,891 |
+| Precision clase ocupado | 0,893 |
+| Recall clase ocupado | 0,909 |
+| Precision clase libre | 0,888 |
+| Recall clase libre | 0,868 |
+| AUC | 0,960 |
 
-Comparativa antes y despues del ajuste fino, sobre el mismo conjunto de test:
+Comparativa antes y despues del ajuste fino sobre el mismo conjunto de test:
 
-| Modelo | Precision | AUC |
+| Configuracion | Exactitud | AUC |
 |---|---|---|
 | Azar | 0,500 | 0,500 |
 | Backbone ImageNet congelado + sonda lineal | 0,896 | 0,957 |
 | BedNet (ajuste fino completo) | 0,891 | 0,960 |
 
-La lectura que ofrece el propio autor es que, con solo ~1.200 fotogramas, el ajuste fino completo mejora a la sonda lineal únicamente de forma marginal en precisión, aunque sí aporta probabilidades calibradas (lo que hace posible el umbral de cero liberaciones falsas) y localización Grad-CAM. No se han publicado comparaciones con otros modelos de ocupación de bandeja en la información disponible.
+Resultados de la version v2 (reentrenada con 1.234 etiquetas corregidas):
+
+| Metrica | Valor |
+|---|---|
+| Exactitud en test | 95,0 % |
+| AUC | 0,978 |
+| Eventos DANGER en modo sombra | 0 sobre 28 comprobaciones |
+| Liberaciones coincidentes con el juez LLM | 6 |
+| Omisiones conservadoras | 5 (solo coste de velocidad) |
+
+Calibracion de umbral en produccion: cero liberaciones falsas sobre el conjunto retenido con umbral P(occupied) menor o igual a 0,15; el primer falso positivo aparece en el umbral 0,20.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el checkpoint fp32 ocupa 16 MB y las activaciones de una entrada 288×288 son reducidas. Cabe en cualquier GPU, incluida una integrada.
-- GPU recomendadas: cualquier GPU con soporte para ONNX Runtime o PyTorch; en la información disponible no se especifican modelos concretos (A100, H100, RTX 4090, etc.). El rendimiento declarado es <5 ms por fotograma en GPU.
-- Compatibilidad con GPU de consumo: sí, en la práctica totalidad de GPU de consumo e incluso en iGPU, dado el tamaño del modelo.
-- Ejecución sin GPU: viable, con ~30 ms por fotograma en CPU usando `onnxruntime-node`, lo que equivale a unos 33 FPS por proceso en el entorno medido.
-- Opciones de despliegue: ONNX Runtime (Python, Node u otros enlaces) con el grafo `bednet.onnx`, y PyTorch con `bednet.pt`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen.
-- Latencia y throughput estimados: ~30 ms por fotograma en CPU y <5 ms por fotograma en GPU, según la model card; el throughput exacto depende del hardware y del número de procesos en paralelo (no disponible).
-- Requisito de preprocesado: redimensionado bilineal a 288×288 (en la librería `sharp`, `kernel: "linear"`) con normalización ImageNet; usar otro kernel altera la calibración.
+- VRAM estimada: inferior a 1 GB en fp32 para el modelo (16 MB de pesos) mas el buffer de activaciones de una EfficientNet-B0 a 288x288; cualquier GPU con 2 GB o mas es suficiente.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para alto throughput, una RTX 4090, A100 o H100 permiten procesar muchas camaras en paralelo con latencias por debajo de 5 ms por fotograma.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo, incluidas GTX 1050, RTX 3050 o superiores, e incluso en aceleradores integrados.
+- Despliegue: ONNX Runtime (probado con onnxruntime-node), PyTorch nativo; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision.
+- Latencia y throughput: aproximadamente 30 ms por fotograma en CPU y menos de 5 ms por fotograma en GPU; el throughput exacto en imagenes por segundo no esta disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas con otros clasificadores de ocupación de bandeja de impresión 3D. La única referencia cuantitativa disponible son las líneas base internas del propio autor, medidas sobre el mismo conjunto de test:
+No se han publicado comparaciones con otros modelos en la informacion disponible. Como referencia arquitectonica, la familia EfficientNet-B0 (5,3 M de parametros en su version original de 1.000 clases) es el punto de partida del modelo, pero no se dispone de datos de otros clasificadores de ocupacion de cama de impresora 3D con los que contrastar.
 
-| Alternativa | Parametros | Precision | AUC | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Azar (linea base teorica) | no aplica | 0,500 | 0,500 | no aplica | no aplica |
-| Backbone EfficientNet-B0 ImageNet congelado + sonda lineal | ~4,0 M + cabeza | 0,896 | 0,957 | segun pesos ImageNet | no distribuida como artefacto independiente |
-| BedNet (ajuste fino completo) | 4.010.110 | 0,891 | 0,960 | CC-BY 4.0 | Hugging Face, `.pt` y `.onnx` |
-
-Para el resto de alternativas del mismo tamano o de la misma tarea: no disponible.
+| BedNet | ~4,0 M | no aplica | Clasificacion binaria de cama de impresora 3D | CC-BY 4.0 | Hugging Face, ONNX y PyTorch |
+| EfficientNet-B0 (ImageNet) | ~5,3 M | no aplica | Clasificacion de 1.000 clases genericas | Apache 2.0 (referencia) | Ampliamente disponible |
+| Alternativas especificas de dominio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Volumen de datos muy reducido: ~1.200 fotogramas de una sola granja de impresión. El propio autor señala que el cuello de botella es conseguir más datos etiquetados, no más trucos de entrenamiento.
-- Ganancia marginal del ajuste fino: en precisión global el modelo (0,891) queda ligeramente por debajo de una sonda lineal sobre la columna congelada (0,896); su ventaja está en la calibración, no en la precisión bruta.
-- Dominio muy restringido: diseñado para cámaras de bandeja en posición fija sobre impresoras FDM con láminas PEI/spring-steel y una iluminación de taller concreta. No es apto para fotografías arbitrarias de impresiones 3D.
-- Sensibilidad al preprocesado: cambiar el algoritmo de redimensionado (por ejemplo, a Lanczos) desplaza la calibración y por tanto invalida los umbrales operativos.
-- Dependencia del umbral: los cero fallos en liberaciones se obtienen con `P(occupied) ≤ 0.15`; elevar el umbral a 0.20 ya produce la primera liberación falsa. No debe superarse ese valor sin recalibrar.
-- Definición estricta de `clear`: restos de filamento y suciedad se etiquetan como `occupied`, lo que puede generar falsos positivos en bandejas visualmente sucias pero funcionalmente libres.
-- Riesgo de sobreajuste a la flota: aunque el test usa impresoras no vistas, todas proceden del mismo entorno, iluminación y tipo de cámara. El comportamiento en otras instalaciones no está validado.
-- El modelo es solo un acelerador: la model card indica explícitamente que nunca debe anular otras comprobaciones de seguridad.
-- Licencia CC-BY 4.0: permite uso comercial, pero exige atribución al autor.
-- Sesgos conocidos específicos (demográficos, culturales o lingüísticos): no aplica, ya que no procesa personas ni lenguaje; los sesgos relevantes serían de dominio visual (iluminación, tipo de lámina, ángulo de cámara) y no están cuantificados en la información disponible.
-- La model card proporcionada está truncada en la sección de Grad-CAM, por lo que parte de la documentación de esa funcionalidad no está disponible.
-- Repositorio sin descargas ni likes registrados y con tamaño reportado de 0,0 GB, lo que sugiere un artefacto aún no adoptado por la comunidad.
+- Dominio estrictamente limitado: disenado para camaras fijas de cama en impresoras FDM con superficies PEI o acero laminado y luz de taller mixta; no es fiable con fotografias arbitrarias de impresiones 3D ni con otras perspectivas.
+- Volumen de datos muy reducido: aproximadamente 1.200 fotogramas de una sola granja; el propio autor senala que mas datos etiquetados, no mas tecnicas de entrenamiento, es lo que mejoraria la metrica.
+- Historial de fallo grave en produccion: la v1 se retiro el 25 de septiembre de 2026 tras clasificar como vacias 15 de 15 imagenes retenidas que contenian piezas impresas (piezas oscuras y pequenas sobre camas oscuras texturizadas). La v2 corrige el problema, pero el caso ilustra la fragilidad del enfoque de imagen unica.
+- Riesgo de falsos negativos en condiciones visuales adversas: piezas de bajo contraste, iluminacion deficiente o camas texturizadas oscuras siguen siendo el punto debil; el autor propone como siguiente generacion un modelo de par de codificadores que compare imagen de referencia e imagen actual.
+- Convencion de etiquetado estricta: restos de filamento o suciedad cuentan como cama ocupada, lo que puede generar bloqueos en entornos con superficies no perfectamente limpias.
+- Uso previsto como acelerador, no como autoridad: el modelo nunca debe anular otras comprobaciones de seguridad; solo debe autorizar liberaciones con predicciones muy confiadas.
+- Licencia CC-BY 4.0: permite uso comercial con atribucion obligatoria; no se especifican restricciones adicionales, pero conviene revisar los terminos exactos antes de integrarlo en un producto.
+- Sin capacidades de lenguaje, razonamiento ni agentes: cualquier decision compleja debe delegarse a otro componente del sistema.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SugaryCoffee/BedNet
-- Repositorio `iholmdahl/Bednet_model` (https://github.com/iholmdahl/Bednet_model): no relacionado; trata sobre modelos epidemiológicos de uso de mosquiteras contra la malaria y no guarda relación con este clasificador de impresión 3D.
-- Resto de resultados de la búsqueda web (guías de herramientas de IA en Tor, generadores de arte, detectores de imágenes generadas, portales de login ajenos): no relevantes para este modelo. No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/SugaryCoffee/BedNet
+- Repositorio GitHub: https://github.com/SugaryCoffee00/BedNet

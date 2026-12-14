@@ -2,104 +2,94 @@
 
 ## Resumen
 
-Causal Atlas (`causal-atlas` v0.2.0) es una aplicacion de escritorio nativa escrita en Rust, desarrollada por Bryan P. White bajo el sello CRV Science, que funciona como banco de trabajo (workbench) para la inferencia de rutas biologicas causales, reguladores upstream, redes mecanicistas y firmas de perturbacion transcriptomica. No se trata de un modelo de lenguaje: es una herramienta de analisis bioinformatico con GUI nativa, interfaz de terminal y CLI, respaldada por un motor de cache SQLite 3 en modo WAL y por flujos de datos biomedicos de codigo abierto.
+Causal Atlas (versión 0.2.0) es una aplicación de escritorio, interfaz de terminal y CLI escrita en Rust para el análisis de rutas biológicas causales, reguladores upstream, redes mecanicistas y firmas de perturbación. No se trata de un modelo de lenguaje ni de una red neuronal: es una herramienta de bioinformática que implementa cinco motores de inferencia causal sobre datos biomédicos de fuentes abiertas. La desarrolla el autor independiente "crvscience" bajo un enfoque de implementación limpia ("clean-room") a partir de publicaciones revisadas por pares.
 
-El proyecto se presenta como una implementacion independiente y "clean-room" construida a partir de publicaciones estadisticas y de teoria de grafos revisadas por pares (Kramer et al., 2014), sin dependencias de SDKs, APIs o bases de conocimiento comerciales. Integra datos de WikiPathways (mas de 866 diagramas GPML mapeados con coordenadas), Reactome (mas de 2.647 rutas humanas), OmniPath, CollecTRI, SIGNOR 3.0, STRING v12 y Open Targets v4.
+El proyecto se distribuye a través de Hugging Face como repositorio de artefactos, pero su naturaleza es la de un binario de software con motor de caché SQLite 3 en modo WAL, no la de un modelo con pesos entrenados. Implementa métodos estadísticos como el enriquecimiento de Fisher con corrección de Benjamini-Hochberg, los Z-scores de activación de Krämer et al. (2014) y el análisis de conectividad de firmas CMap/L1000 mediante Kolmogorov-Smirnov.
 
-Su relevancia radica en que ofrece un flujo completo de analisis de expresion diferencial (calibracion BH/Wald), puntuacion Z de reguladores upstream con signo, analisis de redes causales multi-salto y reversión de perturbaciones estilo CMap, todo ello sin dependencias de runtime externas (sin R, Python, Java ni OpenSSL) y con un binario autocontenido. La ficha se completa a continuacion con los datos disponibles, indicando explicitamente cuando un parametro no esta documentado.
+Su relevancia radica en ofrecer una alternativa autocontenida, sin dependencias de runtime externas (ni R, ni Python, ni Java, ni OpenSSL), para flujos de trabajo de biología de sistemas. Al no ser un modelo de IA, las secciones de arquitectura neuronal, benchmarks de lenguaje y requisitos de GPU no aplican en el sentido habitual; se documentan a continuación sus equivalentes técnicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion nativa en Rust (GUI de escritorio, TUI y CLI); no es un modelo neuronal. Motor de cache SQLite 3 en modo WAL |
-| Parametros totales | no disponible (no aplica: no es un modelo de parametros) |
+| Arquitectura | Aplicación nativa en Rust con cinco motores de inferencia estadística (no es un modelo neuronal) |
+| Parametros totales | no disponible (no aplica; no hay pesos de modelo) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (no aplica) |
 | Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (la interfaz y documentacion estan en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no aplica; se distribuye como codigo fuente Rust y base de datos `causal_atlas.sqlite3`) |
+| Idiomas soportados | no disponible (interfaz presumiblemente en inglés; no se especifica) |
+| Licencia | no disponible (la model card no la declara) |
+| Formato de pesos | no aplica; se distribuye como código fuente/binario Rust y base de datos SQLite 3 WAL |
+| Dependencias de runtime | Ninguna externa: SQLite 3 embebido, TLS en Rust puro (`ureq` + `rustls`), descompresión `.zip`/`.gz` en Rust puro |
+| Garantías de seguridad de memoria | `#![forbid(unsafe_code)]` en `ca-core`, `ca-streams` y módulos de UI/exportación de `ca-app` |
+| Backend gráfico | `wgpu` (renderizado nativo, capturas offscreen de 1600x1000) |
+| Almacenamiento | SQLite 3 en modo WAL, embebido vía `rusqlite` con feature `bundled` |
 
 ## Arquitectura y entrenamiento
 
-Causal Atlas no es un modelo entrenado, sino una aplicacion de analisis. Su arquitectura se organiza en crates Rust (`ca-core`, `ca-streams`, `ca-app`) con `#![forbid(unsafe_code)]` en los modulos de nucleo, flujos y UI/exportacion, salvo una excepcion acotada en `ca-app/src/main.rs` (`#![deny(unsafe_code)]`) para la vinculacion de consola padre en Win32. Empaqueta estaticamente SQLite 3 mediante `rusqlite` con la feature `bundled` en modo WAL, emplea TLS en Rust puro (`ureq` + `rustls`) y extraccion de archivos `.zip`/`.gz` tambien en Rust puro (`zip` + `flate2` con `miniz_oxide`).
+No existe entrenamiento de modelo. La "arquitectura" es una aplicación Rust organizada en crates (`ca-core`, `ca-streams`, `ca-app`) que implementa cinco motores de inferencia causal más un módulo de estadística de cola de alta precisión. El motor `canonical.rs` realiza enriquecimiento de rutas mediante test exacto de Fisher de cola derecha con corrección FDR de Benjamini-Hochberg sobre el total de rutas testadas `m`, combinado con Z-score de activación con signo y propagación iterativa del Molecule Activity Predictor. El motor `ura.rs` implementa los Z-scores de activación de Krämer et al. (2014) con ajuste por asimetría, excluyendo miembros sin dirección (`Ambiguous` o `expected_dir == 0`) de numeradores y denominadores, y construye redes mecanicistas por triángulos transitivos.
 
-El motor de datos mantiene un grafo de conocimiento persistente con tablas de entidades deduplicadas, aristas causales con signo (`E_t`, `E_a`, `E_p`), rutas canonicas (coordenadas 2D normalizadas de GPML y Reactome DiagramJS) y firmas de perturbacion. La sincronizacion HTTP es condicional, con seguimiento de `ETag`, `Last-Modified`, ventanas TTL de 7 dias y digests SHA-256 para omitir archivos sin cambios. Ademas, incorpora una cache de resultados de analisis sub-milisegundo que hashea `(dataset_measurements, kg_revision, |log2FC|_cutoff, fdr_cutoff, cna_max_depth)` con SHA-256 y almacena blobs comprimidos de `CoreAnalysisReport`, invalidandose automaticamente al fusionar nuevos flujos. No se documenta ningun proceso de entrenamiento, RLHF ni DPO, al no ser un modelo de aprendizaje.
+El motor `cna.rs` realiza búsqueda de caminos más cortos acotada (`K = 1..=3`) sobre aristas de señalización (`E_a`) y transcripcionales (`E_t`), con p-valores de permutación Monte Carlo muestreados mediante barajado parcial de Fisher-Yates insesgado y binning de grado de entrada en `log2`. El motor `dea.rs` calcula enriquecimiento con signo de Gene Ontology y Open Targets, representado como TreeMap jerárquico y puenteado con objetivos URA en cascadas de Regulator Effects de tres niveles. El motor `perturb.rs` aplica enriquecimiento CMap/L1000 de dos muestras con Kolmogorov-Smirnov con signo sobre rangos `log2FC` descendentes finitos, con guardas explícitas para `NaN`/`Inf`, clasificando Reversers (`<= -25`) frente a Mimickers (`>= +25`). El módulo `stats.rs` usa tests hipergeométricos exactos de Fisher vía `ln(k!)` y una aproximación `erfc_approx` que combina Abramowitz & Stegun 7.1.26 (`|x| <= 5`) con una cola de fracción continua de gamma incompleta (`|x| > 5`), preservando unos 15 dígitos de precisión relativa en colas extremas.
 
 ## Capacidades
 
-- Inferencia de rutas biologicas causales y redes mecanicistas a partir de datos de expresion diferencial (TSV de DESeq2 o edgeR).
-- Puntuacion Z de reguladores upstream con signo segun el metodo de Kramer et al. (2014).
-- Analisis de redes causales multi-salto (Causal Network Analysis).
-- Reversion de perturbaciones transcriptomicas estilo CMap.
-- Calibracion estadistica de expresion diferencial mediante ajuste BH (Benjamini-Hochberg) y Wald.
-- Sincronizacion y cache de flujos de datos: WikiPathways GPML, Reactome GMT, OmniPath, CollecTRI, SIGNOR 3.0, STRING v12 y Open Targets v4.
-- GUI de escritorio nativa con pestanas (incluye la pestana 8 de flujos de datos abiertos y cache SQLite) e interfaz de terminal y CLI basada en `clap`.
-- Descarga por lotes sin interfaz grafica (`download-all`) con opcion de re-sincronizacion forzada.
-- Gestion de cache: inspeccion de huella WAL, telemetria de aciertos/fallos y `VACUUM` de SQLite desde la propia aplicacion.
-- Exportacion de informes a JSON y CSV (por ejemplo, `report.json`, `upstream_regulators_ranked.csv`).
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling de LLM ni agentes conversacionales.
+- Análisis de enriquecimiento de rutas biológicas canónicas con test exacto de Fisher y corrección FDR de Benjamini-Hochberg sobre el total de rutas testadas.
+- Análisis de reguladores upstream con Z-scores de activación con signo y ajuste por asimetría según Krämer et al. (2014).
+- Construcción de redes mecanicistas mediante triángulos transitivos entre reguladores y objetivos.
+- Análisis de red causal multi-salto con búsqueda de caminos acotada (K de 1 a 3) y p-valores de permutación Monte Carlo.
+- Análisis de efectos downstream con enriquecimiento de Gene Ontology y Open Targets representado como TreeMap jerárquico.
+- Cascadas de Regulator Effects de tres niveles que integran objetivos URA consistentes.
+- Conectividad de perturbación con signo basada en rangos (CMap/L1000) mediante Kolmogorov-Smirnov, con clasificación de Reversers y Mimickers.
+- Estadística de cola de alta precisión con tests hipergeométricos exactos y aproximación `erfc` de unos 15 dígitos.
+- Interfaz gráfica nativa con cinco pilares de trabajo, interfaz de terminal y CLI con subcomandos.
+- Captura de pantalla offscreen mediante `wgpu` sin abrir ventana (`--screenshot`, `--screenshot-view`).
+- Importación de datasets de expresión CSV/TSV y exportación de informes `CoreAnalysisReport` en JSON y de diagramas en SVG vectorial.
+- Sincronización por lotes de GPML y GMT desde flujos de datos biomédicos abiertos vía TLS en Rust puro.
 
 ## Casos de uso
 
-- Analisis de expresion diferencial en laboratorio seco: a partir de un TSV de DESeq2 o edgeR, el comando `analyze` genera un `report.json` con rutas y reguladores upstream puntuados, adecuado para pipelines reproducibles sin depender de R o Python.
-- Identificacion de reguladores upstream en estudios de transcriptomica: la puntuacion Z con signo permite priorizar factores de transcripcion candidatos que expliquen un perfil de expresion observado, usando las redes de OmniPath, CollecTRI y SIGNOR.
-- Reversion de firmas de perturbacion (drug repurposing): el analisis estilo CMap permite buscar compuestos o perturbaciones que reviertan una firma transcriptomica, apoyandose en las firmas almacenadas en SQLite.
-- Analisis de redes causales multi-salto: util para trazar mecanismos indirectos entre genes y fenotipos a traves de rutas de WikiPathways y Reactome con coordenadas mapeadas.
-- Integracion en pipelines bioinformaticos automatizados: el CLI headless (`download-all`, `analyze`) y la cache con hash SHA-256 permiten ejecuciones por lotes en servidores sin GUI, con invalidacion controlada al actualizar el grafo.
-- Visualizacion de rutas con coordenadas 2D: la obtencion bajo demanda de diagramas Reactome (`Fetch Reactome 2D Diagram`) y las coordenadas GPML permiten representar rutas sobre layouts canonicos en la GUI.
-- Validacion y control de calidad: la suite `headless_validation` (`cargo test -p ca-core --test headless_validation`) comprueba la calibracion BH/Wald, la puntuacion Z de reguladores y la reversion CMap, util en entornos de integracion continua.
-- Entornos con restricciones de dependencias: al no requerir R, Python, Java ni OpenSSL y empaquetar SQLite estaticamente, es adecuado para despliegues en maquinas aisladas o con politicas estrictas de dependencias.
+- Análisis de expresión diferencial en investigación traslacional: el usuario importa un CSV/TSV de expresión, aplica los presets de cutoff (`Stringent`: `|log2FC| >= 1.5, FDR <= 0.01`; `Standard`: `1.0, 0.05`; `Exploratory`: `0.5, 0.10`) y obtiene rutas enriquecidas con FDR corregido sobre el total de rutas testadas, adecuado para estudios con múltiples hipótesis.
+- Identificación de reguladores upstream en datos de transcriptómica: el motor `ura.rs` calcula Z-scores de activación con signo y concordancia de objetivos, permitiendo inferir qué factores de transcripción o receptores explican un patrón de expresión observado.
+- Descubrimiento de mecanismos mediante redes causales: con `cna.rs` se buscan caminos de 1 a 3 saltos entre moléculas de interés sobre aristas de señalización y transcripcionales, útil para formular hipótesis mecanicistas en biología de sistemas.
+- Reposicionamiento de fármacos: el motor `perturb.rs` compara la firma de expresión del usuario con firmas CMap/L1000 y clasifica compuestos como Reversers (`<= -25`) o Mimickers (`>= +25`), orientando candidatos terapéuticos.
+- Interpretación funcional de resultados ómicos: `dea.rs` genera un TreeMap jerárquico de procesos biológicos y enfermedades enriquecidos, puenteado con objetivos URA en cascadas de Regulator Effects, facilitando la comunicación de resultados en informes.
+- Flujos automatizados y reproducibles: la CLI `causal-atlas` con flags globales `--db`, `--screenshot` y `--screenshot-view` permite integrar el análisis en pipelines y generar capturas de 1600x1000 sin entorno gráfico, útil en servidores y CI.
+- Auditoría de resultados estadísticos en colas extremas: `stats.rs` ofrece tests hipergeométricos exactos y `erfc_approx` con precisión de unos 15 dígitos, relevante cuando los p-valores son muy pequeños y las aproximaciones estándar pierden precisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una suite de validacion headless (`headless_validation`) con salidas documentadas en `validation/README.md` (`causal_atlas_validation_summary.json` y `upstream_regulators_ranked.csv`), pero no se proporcionan cifras numericas de rendimiento, precision ni comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una carpeta `validation/` con documentación de validación headless y una captura `validation/headless_screenshot.png`, pero no se proporcionan métricas numéricas de rendimiento, precisión ni comparativas cuantitativas.
 
 ## Requisitos de hardware
 
-- No es un modelo neuronal, por lo que no requiere VRAM de GPU para inferencia.
-- Se ejecuta como aplicacion nativa en CPU; no se especifican requisitos minimos de CPU, RAM o disco en la informacion disponible.
-- Almacenamiento: requiere espacio para la base de datos `causal_atlas.sqlite3`, que integra mas de 866 diagramas GPML de WikiPathways, mas de 2.647 rutas de Reactome y flujos regulatorios; el tamano concreto no esta disponible.
-- GPU recomendadas: no aplica; no se documenta aceleracion por GPU.
-- Cabe en cualquier equipo de sobremesa o portatil convencional, siempre que compile el workspace Rust; no se detallan requisitos especificos.
-- Opciones de despliegue: binario nativo compilado con Cargo (`cargo run --release -p ca-app`), GUI de escritorio, TUI y CLI headless (`download-all`, `analyze`).
-- Latencia y throughput: se menciona una cache de resultados de analisis "sub-milisegundo" y omision de descargas sin cambios "en milisegundos" gracias a ETag/SHA-256, pero no se aportan cifras medidas de latencia ni throughput.
+- No se especifican requisitos de VRAM ni de GPU para inferencia de modelo, ya que no hay modelo neuronal.
+- El renderizado gráfico usa `wgpu`, por lo que la GUI requiere una GPU compatible con Vulkan, Metal o DirectX 12; la captura offscreen de 1600x1000 también pasa por `wgpu`.
+- El modo CLI y la interfaz de terminal no requieren GPU dedicada.
+- Al no tener dependencias de runtime externas (sin R, Python, Java, OpenSSL ni `libsqlite3` del sistema), el despliegue se reduce a ejecutar el binario Rust con su base de datos SQLite 3 WAL.
+- Opciones de despliegue: binario nativo con subcomando `gui` (por defecto) o modo headless con `--screenshot`; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Datos integrados | Dependencias de runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Causal Atlas v0.2.0 | App Rust (GUI/TUI/CLI) | WikiPathways, Reactome, OmniPath, CollecTRI, SIGNOR, STRING, Open Targets | Ninguna externa (SQLite empaquetado) | no disponible | Hugging Face (crvscience/crvscience-causal-atlas) |
-| Alternativas de inferencia de rutas (p. ej., herramientas R/Python del ecosistema Bioconductor) | Paquetes estadisticos | Variable segun paquete | R o Python | no disponible | no disponible |
-| Alternativas de analisis CMap | Servicios o paquetes | Firmas de perturbacion | Variable | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con herramientas equivalentes; las filas de alternativas se indican como "no disponible".
+No disponible. Causal Atlas no es un modelo de lenguaje ni una red neuronal, por lo que no procede compararlo con modelos de parámetros y contexto. Sus alternativas funcionales serían herramientas de análisis de rutas y conectividad biológica (por ejemplo, suites de análisis de enriquecimiento y reposicionamiento farmacológico), pero la información proporcionada no incluye datos comparativos con ellas.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia; no puede asumirse uso comercial sin consultar al autor.
-- No es un modelo de lenguaje ni un sistema conversacional: no genera texto, codigo ni respuestas; cualquier expectativa en ese sentido es incorrecta.
-- Depende de la calidad y actualizacion de los flujos externos (WikiPathways, Reactome, OmniPath, CollecTRI, SIGNOR, STRING, Open Targets); cambios en sus APIs o formatos pueden romper la sincronizacion.
-- La inferencia causal estadistica (puntuacion Z de reguladores, redes causales) no implica causalidad biologica demostrada; los resultados requieren validacion experimental.
-- La cache TTL de 7 dias y la invalidacion por hash pueden producir resultados obsoletos si no se fuerza la re-sincronizacion tras actualizaciones del grafo.
-- El proyecto esta en version 0.2.0 con 0 descargas y 0 likes en Hugging Face; su madurez y soporte comunitario son limitados.
-- Solo se documenta validacion headless interna; no hay benchmarks publicos ni evaluaciones independientes.
-- La interfaz y la documentacion estan en ingles; no se declaran idiomas adicionales.
-- El uso de `unsafe_code` esta restringido pero no eliminado por completo en `ca-app/src/main.rs` (vinculacion de consola Win32).
-- Riesgo de sesgo derivado de las bases de conocimiento subyacentes (cobertura desigual entre genes, rutas y organismos), no documentado por el autor.
+- No es un modelo de IA: no genera texto, no razona en lenguaje natural ni procesa visión; cualquier expectativa de uso como LLM es incorrecta.
+- La licencia no está declarada en la información disponible; no se puede confirmar el uso comercial sin consultar el repositorio.
+- Los idiomas de la interfaz no se especifican; la documentación está en inglés.
+- Los resultados dependen de la calidad y cobertura de los flujos de datos biomédicos abiertos sincronizados (GPML, GMT, Gene Ontology, Open Targets, CMap/L1000); datos desactualizados o incompletos afectan a las inferencias.
+- Los métodos estadísticos (Fisher, Z-scores de activación, permutaciones Monte Carlo, Kolmogorov-Smirnov) producen hipótesis, no validación experimental; requieren confirmación en laboratorio.
+- Los umbrales de clasificación de Reversers (`<= -25`) y Mimickers (`>= +25`) son heurísticos y deben interpretarse con cautela.
+- El proyecto está en versión 0.2.0, con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere madurez y adopción limitadas.
+- La garantía `#![forbid(unsafe_code)]` no cubre `ca-app/src/main.rs`, que usa `#![deny(unsafe_code)]` con una llamada acotada a `AttachConsole` en Windows.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/crvscience/crvscience-causal-atlas
-- CRV Science Apps Hub: https://crvscience.com/apps
-- Preprint (APP-PREPRINT-04): https://crvscience.com/apps/preprints/causal-atlas-pathway-perturbation
-- DOI conceptual (Zenodo): https://doi.org/10.5281/zenodo.24222376
-- Referencia metodologica (Kramer et al., 2014): https://pmc.ncbi.nlm.nih.gov/articles/PMC3928520/
-- WikiPathways GPML: https://data.wikipathways.org/current/gpml/
-- Reactome ContentService: https://reactome.org/ContentService
-- OmniPath webservice: https://pypath.omnipathdb.org/webservice.html
-- CollecTRI: https://github.com/saezlab/collecTRI
-- SIGNOR 3.0: https://academic.oup.com/nar/article/51/D1/D631/6761728
-- STRING API: https://string-db.org/help/api/
-- Open Targets GraphQL API: https://platform-docs.opentargets.org/data-access/graphql-api
+- Repositorio en Hugging Face: https://huggingface.co/crvscience/crvscience-causal-atlas
+- Guía de usuario: `docs/USER_GUIDE.md` (dentro del repositorio)
+- Métodos científicos: `docs/SCIENTIFIC_METHODS.md` (dentro del repositorio)
+- Validación headless: `validation/README.md` (dentro del repositorio)
+- Krämer et al., 2014: https://pmc.ncbi.nlm.nih.gov/articles/PMC3928520/
+- Benjamini & Hochberg, 1995: https://doi.org/10.1111/j.2517-6161.1995.tb02031.x
+- Lamb et al., 2006: https://doi.org/10.1126/science.1132939

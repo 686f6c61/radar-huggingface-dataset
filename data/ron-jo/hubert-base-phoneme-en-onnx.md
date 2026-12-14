@@ -2,97 +2,103 @@
 
 ## Resumen
 
-`ron-jo/hubert-base-phoneme-en-onnx` es una conversion a ONNX del modelo `Peacockery/hubert-base-phoneme-en`, un fine-tune de HuBERT-base (95 millones de parametros) sobre LibriSpeech-960 para reconocimiento de fonemas en ARPAbet mediante CTC. El modelo original parte de `facebook/hubert-base-ls960`, el checkpoint auto-supervisado de Meta para representaciones de habla. La aportacion de este repositorio es exclusivamente de formato y optimizacion: exportacion del grafo a ONNX (opset 17) y cuantizacion dinamica int8, sin reentrenamiento.
+`ron-jo/hubert-base-phoneme-en-onnx` es una conversión a ONNX del modelo `Peacockery/hubert-base-phoneme-en`, un fine-tune de HuBERT-base (95M parámetros) sobre LibriSpeech-960 para reconocimiento de fonemas en inglés mediante CTC con vocabulario ARPAbet. El modelo base parte de `facebook/hubert-base-ls960` de Meta y ha sido adaptado por el autor del repositorio para su despliegue en entornos con recursos limitados, con cuantización int8 dinámica.
 
-El artefacto principal es `hubert_phoneme_int8.onnx`, un fichero de 116 MB con cuantizacion dinamica int8 aplicada unicamente a los pesos de las operaciones MatMul y Gemm. El extractor de caracteristicas convolucional se mantiene en fp32 de forma deliberada, para que el grafo pueda cargarse en runtimes ONNX moviles reducidos que no implementan el kernel `ConvInteger`. Esto lo convierte en una pieza pensada para inferencia offline en dispositivos con recursos limitados.
+El repositorio incluye dos ficheros ONNX de 116 MB cada uno. El primero, `hubert_phoneme_int8.onnx`, es un acústico de fonemas CTC actualizado en octubre de 2026 con un fine-tune speaker-disjoint sobre inglés L2 humano (dataset speechocean762). El segundo, `hubert_phoneme_emb.onnx`, expone los estados ocultos de las capas 6 y 11 para su uso como extractor de embeddings. Ambos están pensados para evaluación de pronunciación y aplicaciones móviles de reconocimiento fonémico.
 
-La relevancia de esta ficha es acotada pero clara: no es un modelo generativo ni conversacional, sino un modulo acustico de reconocimiento fonetico orientado a evaluacion de pronunciacion, alineamiento forzado y pipelines de analisis de habla. Su licencia Apache-2.0 y su reducido tamano facilitan la integracion en productos de ensenanza de ingles o herramientas de diagnostico de pronunciacion sin coste de licencia.
+La relevancia de este modelo radica en su tamaño reducido (95M parámetros), su licencia Apache-2.0 y su formato ONNX cuantizado, que permite ejecutarlo en runtimes móviles sin kernels especializados. Es una pieza útil para pipelines de evaluación de pronunciación y alineamiento fonético, aunque su alcance se limita al inglés y a la tarea concreta de clasificación de fonemas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | HuBERT-base (transformer encoder sobre extractor convolucional de caracteristicas), cabeza CTC para clasificacion de fotogramas |
-| Parametros totales | 95 millones (HuBERT-base) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de audio; procesa fotogramas de 20 ms sobre la senal de entrada) |
-| Tipos de cuantizacion | int8 dinamica (solo pesos MatMul/Gemm); extractor convolucional en fp32 |
-| Idiomas soportados | ingles (entrenado sobre LibriSpeech-960) |
+| Arquitectura | HuBERT-base (transformer encoder CNN + attention) |
+| Parámetros totales | 95M (modelo base HuBERT-base) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de inferencia por frames de 20 ms) |
+| Tipos de cuantización | int8 dinámica (pesos MatMul/Gemm); extractor convolucional en fp32 |
+| Idiomas soportados | inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17), fichero `hubert_phoneme_int8.onnx` de 116 MB; el modelo original esta en PyTorch/safetensors |
-| Entrada | muestras de audio float mono a 16 kHz, normalizadas a media cero y varianza unitaria |
-| Salida | posteriores de fonema por fotograma; 39 tokens ARPAbet sin marca de acento mas `[UNK]`, `[PAD]`, `<s>`, `</s>`; blank CTC = `[PAD]` (id 40) |
-| Huella sha256 | `af7a194be47549c8cfe0055220e52498b270773ad3d77483e0e0c9dd101a0dbb` |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | ONNX (opset 17, IR 8) |
+| Tamaño de fichero | 116 MB por fichero ONNX |
+| Frecuencia de muestreo | 16 kHz mono, float, zero-mean/unit-variance |
+| Vocabulario de salida | 39 tokens ARPAbet sin estrés + `[UNK]`/`[PAD]`/`<s>`/`</s>` (41 en total) |
+| CTC blank | `[PAD]` (id 40) |
+| Frames | 20 ms por frame |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es HuBERT-base, una arquitectura de reconocimiento de habla auto-supervisada que combina un extractor convolucional de caracteristicas con un encoder transformer. El checkpoint base (`facebook/hubert-base-ls960`) fue preentrenado por Meta mediante prediccion de unidades acusticas ocultas, un objetivo tipo masked prediction sobre clustering de features de MFCC. Sobre esa base, el fine-tune `Peacockery/hubert-base-phoneme-en` se entreno con LibriSpeech-960 usando una cabeza de clasificacion temporal conexionista (CTC) para emitir etiquetas foneticas ARPAbet. No se documenta en la informacion disponible el numero exacto de tokens de audio, la composicion detallada del dataset mas alla de LibriSpeech-960, ni si se aplicaron etapas de RLHF o DPO (no aplicables a esta tarea).
+El modelo base es HuBERT-base de Meta, un transformer encoder que combina un extractor convolucional de características con 12 capas de atención. Sobre esa base, `Peacockery/hubert-base-phoneme-en` realizó un fine-tune CTC sobre LibriSpeech-960 para clasificación de fonemas ARPAbet. La conversión ONNX mantiene la arquitectura original y aplica cuantización int8 dinámica solo a los pesos de las capas MatMul/Gemm, dejando el extractor convolucional en fp32 para garantizar compatibilidad con runtimes móviles que no implementan `ConvInteger`.
 
-La innovacion tecnica de este repositorio es de despliegue, no de modelado. La conversion sigue la ruta PyTorch -> ONNX (opset 17) -> cuantizacion dinamica int8 con onnxruntime. La decision de mantener el extractor convolucional en fp32 responde a una restriccion practica de compatibilidad con runtimes moviles que carecen del kernel `ConvInteger`. El resultado es un grafo que emite posteriores foneticas por fotograma de 20 ms y aplica decodificacion CTC con `[PAD]` (id 40) como simbolo blank.
+El acústico `hubert_phoneme_int8.onnx` fue actualizado en octubre de 2026 con un fine-tune speaker-disjoint sobre inglés L2 humano del dataset speechocean762 (Apache-2.0). El entrenamiento usó 180 hablantes de train, 20 de dev y 50 de test, con 1.200 utterances de train y 200 de dev, 2 épocas, AdamW con lr 1e-5, batch 4 con acumulación de gradiente 2, sobre MPS. El resultado en el conjunto held-out mejoró el PER de test del 35,32% al 20,71% y redujo la pérdida CTC de 1,5584 a 0,7991. El PER de dev fue del 20,46%.
+
+El fichero `hubert_phoneme_emb.onnx` es la exportación int8 de los pesos originales del modelo fuente, sin reentrenamiento, con un nodo `Identity` añadido y dos salidas extra: `hidden_states` (tensor de la capa 11 tras final-layer-norm, 768 valores float por frame de 20 ms) y `hidden_mid` (equivalente de la capa 6). Sus logits coinciden con la exportación anterior sobre tomas reales.
 
 ## Capacidades
 
-- Reconocimiento de fonemas en ingles: emite posteriores por fotograma sobre un conjunto de 39 tokens ARPAbet sin marca de acento, mas los simbolos especiales `[UNK]`, `[PAD]`, `<s>` y `</s>`.
-- Evaluacion de pronunciacion: la secuencia de fonemas obtenida permite comparar la realizacion del hablante contra una referencia canonica.
-- Alineamiento forzado: los posteriores por fotograma con fotogramas de 20 ms sirven para alinear transcripciones foneticas con la senal de audio.
-- Inferencia offline: el grafo ONNX int8 se ejecuta sin conexion, sin dependencia de servicios remotos.
-- Compatibilidad con runtimes reducidos: el extractor en fp32 evita la necesidad del kernel `ConvInteger`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: no es un modelo de lenguaje.
-- No dispone de capacidades de vision, audio generativo ni modo de razonamiento extendido.
-- Soporte multilingue: no disponible; el modelo esta entrenado unicamente para ingles.
+- Reconocimiento de fonemas en inglés mediante CTC con vocabulario ARPAbet de 39 tokens sin estrés.
+- Evaluación de pronunciación: comparación de secuencias fonémicas predichas frente a referencia para detectar errores de pronunciación.
+- Extracción de embeddings acústicos: el fichero `hubert_phoneme_emb.onnx` expone estados ocultos de las capas 6 y 11 (768 dimensiones por frame de 20 ms).
+- Procesamiento de audio a 16 kHz mono con normalización zero-mean/unit-variance.
+- Inferencia en runtimes móviles ONNX sin necesidad de kernel `ConvInteger`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No soporta visión, audio generativo ni otras modalidades más allá de la entrada de audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Evaluacion de pronunciacion en apps de aprendizaje de ingles: el modelo convierte la senal del alumno en una secuencia de fonemas ARPAbet que se compara con la transcripcion esperada para puntuar la precision articulatoria.
-- Alineamiento forzado para corpus foneticos: genera posteriores por fotograma de 20 ms que permiten asociar cada segmento de audio con su etiqueta fonetica en la construccion de datasets de habla.
-- Feedback de pronunciacion por palabra: al disponer de salida a nivel de fotograma, permite localizar que segmento concreto de una palabra se desvia del objetivo canonico.
-- Herramientas de analisis de acento para estudiantes: la secuencia fonetica detectada evidencia sustituciones y omisiones tipicas de hablantes no nativos.
-- Preprocesado acustico en pipelines de sintesis de voz: los fonemas extraidos pueden alimentar sistemas de conversion de voz o de control prosodico que trabajen con ARPAbet.
-- Despliegue en dispositivos moviles o embebidos: el fichero de 116 MB en int8 con extractor fp32 permite ejecucion offline en telefonos y hardware de bajos recursos.
-- Investigacion en fonetica computacional: como extractor de etiquetas foneticas reproducible en entornos sin GPU.
-- Indexado de audio por contenido fonetico: la transcripcion fonetica habilita busquedas por similitud de pronunciacion en archivos de audio.
+- Evaluación automática de pronunciación en apps de aprendizaje de inglés: el modelo predice la secuencia de fonemas ARPAbet de una utterance y permite compararla con la transcripción esperada para calcular tasas de error fonémico (PER) y señalar fonemas mal pronunciados.
+- Detección de errores de pronunciación en hablantes L2: el fine-tune speaker-disjoint sobre speechocean762 (inglés L2 humano) está específicamente orientado a este escenario, con un PER de test del 20,71%.
+- Alineamiento fonético forzado: los posteriores por frame (20 ms) permiten alinear audio con transcripciones fonémicas para tareas de segmentación y análisis acústico.
+- Extracción de características para modelos downstream: los embeddings de las capas 6 y 11 (768 dimensiones) pueden alimentar clasificadores de acento, inteligibilidad o calidad de habla.
+- Despliegue en dispositivos móviles o edge: el formato ONNX int8 de 116 MB y la ausencia de dependencia de `ConvInteger` permiten ejecución en runtimes ONNX reducidos sin GPU.
+- Investigación en fonética computacional: análisis de confusión entre fonemas ARPAbet, estudios de variabilidad entre hablantes y evaluación de sistemas de síntesis de voz.
+- Preprocesado en pipelines de reconocimiento de voz: la secuencia fonémica puede usarse como representación intermedia para sistemas de ASR o de corrección de pronunciación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio y los resultados de busqueda no incluyen cifras de PER (phoneme error rate), WER ni comparaciones cuantitativas con otros modelos.
+| Métrica | Antes del fine-tune | Después del fine-tune |
+|---|---|---|
+| PER de test (held-out, speaker-disjoint) | 35,32% | 20,71% |
+| Pérdida CTC de test | 1,5584 | 0,7991 |
+| PER de dev | no disponible | 20,46% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que la tarea del modelo es reconocimiento fonémico y no generación de texto.
 
 ## Requisitos de hardware
 
-- Modelo de 95 millones de parametros con fichero ONNX int8 de 116 MB: cabe holgadamente en CPU y en cualquier GPU consumer.
-- VRAM estimada: inferior a 1 GB en la variante int8; en fp32 (modelo original) el peso ronda los 380 MB, tambien muy por debajo de cualquier GPU moderna.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo GTX 1650, RTX 3060, RTX 4090) ejecuta la inferencia sin cuello de botella de memoria. En servidor, una T4 o A100 estan sobredimensionadas para este modelo.
-- Compatibilidad con GPU consumer: si, en todas las gamas actuales; tambien en telefonos moviles con runtime ONNX reducido.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), ONNX Runtime Mobile, ejecucion embebida. No esta pensado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura.
-- Latencia y throughput: no disponible. La cuantizacion int8 dinamica sobre MatMul y Gemm sugiere menor latencia que la variante fp32 en CPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: inferior a 1 GB en int8 (modelo de 95M parámetros, fichero de 116 MB); en fp32 sería aproximadamente 380 MB de pesos más activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también funciona en CPU y en aceleradores móviles.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de memoria; también en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, CoreML, NNAPI, etc.), onnxruntime-mobile, y cualquier runtime compatible con ONNX opset 17.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| ron-jo/hubert-base-phoneme-en-onnx | 95 M | Reconocimiento de fonemas ARPAbet (CTC) | ONNX int8 (opset 17) | Apache-2.0 | Hugging Face (0 descargas) |
-| Peacockery/hubert-base-phoneme-en | 95 M | Reconocimiento de fonemas ARPAbet (CTC) | PyTorch/safetensors | Apache-2.0 | Hugging Face |
-| facebook/hubert-base-ls960 | 95 M | Representaciones de habla auto-supervisadas (no ASR fonetico directo) | PyTorch | Apache-2.0 | Hugging Face |
+| `ron-jo/hubert-base-phoneme-en-onnx` | 95M | no disponible (frames de 20 ms) | Fonemas ARPAbet CTC | Apache-2.0 | ONNX int8 |
+| `Peacockery/hubert-base-phoneme-en` | 95M | no disponible | Fonemas ARPAbet CTC | Apache-2.0 | PyTorch |
+| `facebook/hubert-base-ls960` | 95M | no disponible | Representaciones de habla | Apache-2.0 | PyTorch |
+| `facebook/wav2vec2-base-960h` | 95M | no disponible | ASR (caracteres) | Apache-2.0 | PyTorch |
 
-No se dispone de datos de rendimiento comparados entre estas variantes en la informacion proporcionada, por lo que la comparativa se limita a parametros, tarea, formato y licencia.
+La comparativa se limita a modelos de la misma familia HuBERT/wav2vec2 de 95M parámetros. No se dispone de datos de rendimiento comparables para otros modelos de reconocimiento fonémico en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el modelo se entreno sobre LibriSpeech-960, un corpus de habla en ingles; no hay soporte multilingue declarado.
-- Dominio acustico restringido: LibriSpeech es audio de lectura con condiciones de grabacion relativamente limpias; el rendimiento en audio ruidoso, conversacional o con acentos marcados no esta documentado.
-- Sin datos de evaluacion: no se han publicado cifras de PER, lo que impide estimar la calidad real de la conversion int8 frente al modelo original.
-- La cuantizacion puede degradar la precision: al ser cuantizacion dinamica int8 sin recalibracion documentada, es posible una perdida de exactitud en los posteriores respecto al modelo fp32; no se cuantifica esa diferencia.
-- Repositorio con cero descargas y cero likes: sin validacion por parte de la comunidad y con historial de solo cinco commits, conviene verificar el artefacto contra el sha256 declarado antes de usarlo en produccion.
-- La salida es fonetica, no textual: requiere un modulo adicional de decodificacion CTC y de conversion ARPAbet a texto o a una representacion comparable para cualquier caso de uso final.
-- El blank CTC es `[PAD]` (id 40), un detalle de implementacion critico que debe respetarse al decodificar; tratarlo de otro modo invalida la salida.
-- Licencia Apache-2.0 heredada del modelo fuente y de su base, lo que permite uso comercial, pero exige conservar los avisos de atribucion a Peacockery (fine-tune) y Meta (HuBERT base).
+- El modelo solo soporta inglés; no está entrenado para otros idiomas.
+- La tarea es reconocimiento fonémico, no generación de texto ni razonamiento; no debe usarse como modelo de lenguaje.
+- El vocabulario de salida es ARPAbet sin marcas de estrés (39 tokens), lo que limita la granularidad fonética.
+- El fine-tune sobre speechocean762 es de solo 2 épocas y 1.200 utterances de train; el PER de test del 20,71% indica un margen de error considerable en producción.
+- Riesgo de degradación en hablantes con acentos no representados en speechocean762 o en condiciones acústicas distintas.
+- El extractor convolucional permanece en fp32, por lo que la cuantización int8 no reduce el tamaño del grafo completo de forma proporcional.
+- Licencia Apache-2.0 permite uso comercial, pero se hereda de los modelos base y del dataset; conviene verificar las condiciones de speechocean762 y de HuBERT-base.
+- No se han publicado métricas de latencia ni throughput, por lo que el rendimiento en producción debe medirse empíricamente.
+- El repositorio no tiene descargas ni likes, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx
-- Ficheros del repositorio: https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx/tree/main
-- Modelo base del fine-tune: https://huggingface.co/Peacockery/hubert-base-phoneme-en
-- Modelo base original: https://huggingface.co/facebook/hubert-base-ls960
-- ONNX Model Zoo: https://github.com/onnx/models
-- Modelos de ONNX Runtime: https://onnxruntime.ai/models
-- Ejemplo de implementacion HuBERT en ONNX: https://github.com/AI-Unicamp/ExpressiveVC/blob/main/hubert/hubert_model_onnx.py
+- [Hugging Face: ron-jo/hubert-base-phoneme-en-onnx](https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx)
+- [Modelo base: Peacockery/hubert-base-phoneme-en](https://huggingface.co/Peacockery/hubert-base-phoneme-en)
+- [Base original: facebook/hubert-base-ls960](https://huggingface.co/facebook/hubert-base-ls960)
+- [Dataset de fine-tune: speechocean762 (Apache-2.0)](https://huggingface.co/datasets/speechocean762)

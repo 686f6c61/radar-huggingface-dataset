@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/DailoGPT-RickBot-main-GGUF",
+  "slug": "mradermacher-dailogpt-rickbot-main-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/DailoGPT-RickBot-main-GGUF",
+  "created_at": "2024-12-31T12:46:07.000Z",
+  "updated_at": "2026-12-14T04:05:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:RadoAi/DailoGPT-RickBot-main",
+    "base_model:quantized:RadoAi/DailoGPT-RickBot-main",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 39,
+  "trending_score": 0,
+  "parameters": 163037184,
+  "parameters_human": "163.0M",
+  "storage_bytes": 1588316864,
+  "storage_human": "1.6 GB",
+  "context_length": 1024,
+  "base_model": "RadoAi/DailoGPT-RickBot-main",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MTPLX-Optimized-Quality-FP16 es un empaquetado de cuantizacion del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, preparado por el autor independiente Youssofal para su motor de inferencia MTPLX sobre Apple Silicon. El modelo base es un Mixture-of-Experts hibrido de 35.000 millones de parametros totales con 3.000 millones activos por token, 256 expertos enrutados (8 activos mas 1 compartido), una tabla de embeddings n-gram de 20.000 millones de parametros, una cabeza nativa de prediccion multi-token (MTP) de 2.000 millones para decodificacion especulativa y una ventana de contexto de 1.048.576 tokens con codificador de vision de 333 tensores.
+Qwen4-35B-A3B-MTPLX-Optimized-Quality-FP16 es una compilación cuantizada y optimizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Youssofal bajo el paraguas de MTPLX, una aplicación y CLI para macOS con motor Metal propio. El modelo base es un Mixture-of-Experts híbrido de Qwen con 35 mil millones de parámetros totales y 3 mil millones activos por token, pensado para código, razonamiento e imágenes, con una ventana de contexto de 1 millón de tokens, una tabla de memoria n-gram de 20B y una cabeza de borrador especulativo integrada.
 
-Este pack concreto aplica cuantizacion de 8 bits al cuerpo del modelo y a la cabeza MTP, mantiene hiperconexiones y normas en FP16 nativo y preserva el torre de vision completa en FP16. Su razon de ser es tecnica: las GPU de Apple M1 y M2 carecen de unidades de computo BF16, por lo que ejecutar un checkpoint BF16 obliga a conversiones software en cada tensor. Esta variante ofrece precision nativa FP16 en esas generaciones sin penalizacion de calidad medible.
+Esta variante concreta está diseñada para Macs con Apple Silicon M1 y M2, cuyas GPU carecen de unidades de cómputo BF16 en hardware. Por ello almacena todas las escalas de punto flotante, hiperconexiones, normas y la torre de visión completa en FP16 nativo, manteniendo los pesos enteros de 8 bits idénticos a los del build BF16 de referencia. El resultado son 39,40 GB de pesos (52,20 GB de descarga total con la tabla n-gram de 4 bits de 12,80 GB) y una divergencia KL de 0,0211 en la prueba de 12K frente al BF16 original, con un 95,2 % de coincidencia Top-1.
 
-La relevancia actual del pack es acotada y especifica: esta pensado para Macs con 64 GB a 192 GB de memoria unificada que quieran ejecutar localmente un modelo multimodal de 35B con contexto de un millon de tokens y decodificacion especulativa. No es un checkpoint generico para GPU CUDA ni un modelo nuevo, sino una distribucion optimizada para un runtime propietario (MTPLX 3.0) y un hardware concreto.
+La relevancia de esta ficha radica en que ejemplifica el ecosistema de despliegue local en Apple Silicon: cuantización 8-bit con escalas FP16, decodificación especulativa sin pérdida (DFlash2) y una cadena de herramientas orientada a asistentes de código como Claude Code, Codex u OpenCode. No es un modelo nuevo, sino un artefacto de distribución optimizado para un hardware concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) hibrido multimodal con cabeza MTP |
-| Parametros totales | 35B nominales (10.563.277.203 en safetensors del repo, sin tabla n-gram ni vision) |
+| Arquitectura | Transformer MoE híbrido (Qwen4) con atención dispersa Qwen Sparse Attention y capas Gated DeltaNet; incluye cabeza de borrador MTP de 2B |
+| Parametros totales | 35B (según el nombre del modelo; el recuento de parámetros del repo no está verificado) |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | 8-bit en cuerpo y cabeza MTP; FP16 en hiperconexiones, escalas, normas y vision |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | Cuerpo y cabeza especulativa en 8-bit afín (group size 64, escalas FP16); pesos estructurales y torre de visión en FP16 nativo; tabla n-gram de 4 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria mtplx) |
-| Expertos | 256 enrutados, 8 activos + 1 compartido |
-| Tabla n-gram | 20B parametros (12,80 GB, streaming desde SSD en 64-128 GB) |
-| Vision | 333 tensores, FP16 completo |
-| Tamano del repo | 52,2 GB (39,40 GB pesos sin n-gram) |
-| Memoria minima | 40 GiB residente (64 GB Mac); 52 GiB en M2 Ultra 192 GB |
+| Formato de pesos | safetensors (librería mtplx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados de los que se activan 8 por token mas un experto compartido, lo que da 3B parametros activos sobre 35B totales. Incorpora una tabla de embeddings n-gram de 20B parametros que actua como memoria asociativa de secuencias, y una cabeza nativa de prediccion multi-token (MTP) de 2B parametros que sirve como borrador para decodificacion especulativa. El codificador de vision consta de 333 tensores en el pack. La ventana de contexto nativa alcanza 1.048.576 tokens.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts híbrida: 40 capas con 256 expertos enrutados por capa más 40 MLP de experto compartido, combinando proyecciones de atención dispersa Qwen Sparse Attention con capas de atención lineal Gated DeltaNet. Incorpora además una tabla de memoria n-gram de 20B parámetros y una cabeza de predicción multi-token (MTP) de 2B que actúa como borrador especulativo integrado. La ventana de contexto alcanza 1 millón de tokens.
 
-Este empaquetado concreto no reentrena el modelo: cuantiza el cuerpo y la cabeza MTP a 8 bits, convierte todos los tensores de punto flotante (escalas de cuantizacion, hiperconexiones, normas y vision) a FP16 nativo, y verifica que los pesos enteros de 8 bits sean byte-identicos a la variante BF16 del mismo autor. La model card reporta 384/384 replay determinista bit-exacto y cero tensores BF16 residuales. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, numero de tokens, composicion ni si hubo RLHF o DPO.
+Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se detallan el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí documenta el autor es el proceso de cuantización y optimización: todos los 256 expertos enrutados de las 40 capas, los 40 MLP compartidos, las proyecciones de atención y DeltaNet, las puertas del router, los embeddings, el `lm_head` y la cabeza MTP de 2B se cuantizan a 8-bit afín con escalas FP16; los pesos estructurales de hiperconexión, las capas RMSNorm, los parámetros de recurrencia de atención lineal y la torre de visión (0,89 GB) se mantienen en FP16 nativo sin tensores BF16 residuales.
+
+La innovación destacable es la decodificación especulativa DFlash2, activada por defecto en M1 y M2 con 36 GB o más de memoria unificada: un borrador de bloques a anchura de verificación M=4 ejecutado en Metal con aceptación por ratio de probabilidad exacto, lo que preserva la distribución del modelo a cualquier temperatura. El autor reporta métricas de fidelidad medias a través del stack de servicio real frente al BF16 sin cuantizar: 0,0211 de KL en 12K (95,2 % Top-1), 0,0218 en modo S (95,0 %) y 0,0094/0,0100 de KL en 40 chats de código reales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: pipeline image-text-to-text, acepta imagenes y texto.
-- Codigo: las etiquetas del repo incluyen coding y referencias a Claude Code, Codex, opencode, pi y hermes, lo que sugiere uso como backend de agentes de codigo.
-- Prediccion multi-token (MTP): cabeza especulativa nativa para acelerar decodificacion.
-- Vision: torre de 333 tensores preservada en FP16, sin fallbacks.
-- Contexto largo: ventana de 1M tokens, con trazas de evaluacion hasta 64K.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multi-turno con contexto de hasta 1 millón de tokens.
+- Generación y edición de código, con soporte para sesiones de agente largas (hasta 64K tokens documentados en las pruebas del autor).
+- Visión imagen-texto: pipeline `image-text-to-text` con torre de visión completa en FP16 (0,89 GB).
+- Razonamiento matemático y tareas de lógica (heredado del modelo base; sin benchmarks publicados en esta ficha).
+- Decodificación especulativa multi-token (MTP) integrada, con borrador DFlash2 sin pérdida de distribución.
+- Integración con arneses de agente de código: Claude Code, Codex, OpenCode, Pi y Hermes aparecen en las etiquetas del repo.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de pensamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de codigo locales en Mac: el pack esta disenado para integrarse con herramientas tipo Claude Code, Codex u opencode en un MacBook Pro o Mac Studio, aprovechando la cabeza MTP para reducir latencia de decodificacion en sesiones multi-turno de hasta 32K tokens.
-- Analisis de documentos e imagenes en local: el pipeline image-text-to-text con torre de vision FP16 permite procesar capturas, diagramas o PDFs renderizados sin enviar datos a la nube, util en entornos con requisitos de privacidad.
-- Procesamiento de repositorios completos: con 1M tokens de contexto se pueden cargar arboles de codigo extensos o multiples ficheros en una sola pasada para tareas de revision o refactorizacion.
-- Asistente de desarrollo en 64 GB: en un M1/M2 con 64 GB, la tabla n-gram se transmite desde SSD y el modelo cabe en 40 GiB residentes, lo que permite un asistente local permanente sin GPU dedicada.
-- Evaluacion de calidad de cuantizaciones: investigadores pueden comparar la divergencia KL de este pack (0,0211) frente al BF16 upstream (0,0000) para estudiar el impacto de la cuantizacion 8-bit en modelos MoE multimodales.
-- Reproducibilidad de inferencia: el replay determinista 384/384 bit-exacto facilita pipelines de evaluacion y CI donde se requiere que dos ejecuciones produzcan identicas distribuciones de salida.
-- Prototipado de agentes multi-paso: la combinacion de contexto largo y decodificacion especulativa encaja en flujos de razonamiento encadenado con muchas llamadas a herramientas.
+- Asistencia de código en local sobre Mac: el modelo puede ejecutarse dentro de Claude Code, Codex u OpenCode en un MacBook Pro o Mac Studio con M1/M2 y 64 GB o más, gestionando sesiones multi-turno de hasta 64K tokens sin enviar código a la nube.
+- Refactorización de repositorios grandes: gracias a la ventana de 1M tokens y a la tabla de memoria n-gram, puede cargar fragmentos extensos de un proyecto y mantener coherencia entre archivos en una sola pasada.
+- Análisis de capturas y diagramas: la torre de visión en FP16 permite extraer texto de imágenes, interpretar diagramas de arquitectura o revisar interfaces a partir de capturas, todo en local.
+- Automatización de tareas de desarrollo en CI/CD: con tool calling y modo agente, puede encadenar pasos de lectura de repositorio, edición y verificación dentro de pipelines internos, siempre que el hardware sea Apple Silicon.
+- Prototipado de asistentes conversacionales con contexto largo: útil para procesar documentación técnica extensa, contratos o manuales en una sola sesión sin truncar.
+- Investigación en cuantización y decodificación especulativa: el paquete incluye métricas de divergencia KL y Top-1 frente al BF16 original, lo que lo convierte en un banco de pruebas reproducible para estudiar el impacto de la cuantización 8-bit con escalas FP16.
+- Despliegue de agentes de razonamiento multi-paso en estaciones de trabajo Mac: la combinación de MTP y DFlash2 reduce la latencia de decodificación (hasta 250,6 tok/s en M5 Ultra según el autor) manteniendo la distribución del modelo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de divergencia KL contra el modelo BF16 upstream (0,0000 nats), bajo temperature=1.0, top_p=0.95, top_k=20:
+El autor publica métricas de fidelidad de cuantización y velocidad, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos disponibles.
 
-| Benchmark | KL | Top-1 |
-|---|---|---|
-| 12K Standard Benchmark | 0,0211 | 95,2% |
-| 40 sesiones reales de coding (0-32K) | no disponible para este pack | no disponible |
-| 12,8K trazas publicas de contexto largo (0-64K) | no disponible para este pack | no disponible |
-| BF16 upstream (referencia) | 0,0000 | 100,0% |
-| Optimized Quality BF16 (hermano) | 0,0213 | no disponible |
+| Métrica | Valor |
+|---|---|
+| KL 12K (frente a BF16 upstream) | 0,0211 (FP16) / 0,0213 (BF16) |
+| Top-1 match 12K | 95,2 % |
+| KL 12K modo S | 0,0218 (95,0 %) |
+| KL 40 chats de código (Lossless / S-Mode) | 0,0094 / 0,0100 |
+| KL 12,8K trazas de contexto largo hasta 64K | 0,0242 / 0,0245 |
+| Decodificación M5 Max (Default / S-Mode) | 115,8 / 122,2 tok/s |
+| Decodificación M5 Ultra (Default / S-Mode) | 250,6 / 231,4 tok/s |
+| Prefill 4K M5 Max (TTFT) | 5.679 tok/s (0,71 s) |
+| Prefill 4K M5 Ultra (TTFT) | 7.516 tok/s (0,63 s) |
+| Código 4K M5 Ultra | 210,7 tok/s (Default) / 225,5 tok/s (S-Mode) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de KL miden fidelidad de la cuantizacion, no capacidad absoluta del modelo.
+Las cifras de velocidad se midieron en M5 Max y M5 Ultra; el autor indica que en M1 y M2 escalan con el ancho de banda de memoria y el número de núcleos GPU de cada chip, sin publicar valores concretos para esas generaciones.
 
 ## Requisitos de hardware
 
-- Memoria: minimo 40 GiB residentes en Macs de 64 GB (tabla n-gram en streaming desde SSD); 52 GiB totales en M2 Ultra de 192 GB con la tabla fijada en GPU.
-- Pesos: 39,40 GB sin n-gram; descarga total de 52,20 GB.
-- GPU: exclusivamente Apple Silicon M1 y M2 (M1, M1 Max, M1 Ultra, M2, M2 Max, M2 Ultra). En M3, M4 y M5 el autor recomienda la variante BF16.
-- Consumer GPU: no aplica; no hay soporte CUDA en la informacion disponible.
-- Despliegue: motor MTPLX 3.0 (app de Mac o comando `mtplx start`), que selecciona automaticamente builds FP16 en M1/M2 y BF16 en M3/M4/M5.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria unificada: 64 GB, 96 GB, 128 GB o 192 GB en Apple Silicon M1 y M2 (el autor indica este rango como objetivo del pack).
+- Pesos: 39,40 GB; descarga total 52,20 GB incluyendo la tabla n-gram de 4 bits de 12,80 GB.
+- GPU: exclusivamente Apple Silicon M1 y M2 (M1, M1 Max, M1 Ultra, M2, M2 Max, M2 Ultra). Para M3, M4 o M5 el autor recomienda el build BF16 hermano.
+- Cabe en GPU de consumo: sí, en Macs con memoria unificada de 64 GB o superior; no está pensado para GPU NVIDIA ni AMD.
+- Despliegue: aplicación y CLI MTPLX 3.0 con motor Metal V3; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: 115,8 tok/s de decodificación en M5 Max y 250,6 tok/s en M5 Ultra (Default); TTFT de 0,63–0,73 s para prefill de 4K. En M1/M2 no se publican cifras.
+- DFlash2 requiere 36 GB o más de memoria unificada para activarse automáticamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KL vs BF16) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este pack (Optimized Quality FP16) | 35B totales / 3B activos | 1M | 0,0211 | Apache 2.0 | HF, motor MTPLX |
-| Optimized Quality BF16 (mismo autor) | 35B / 3B | 1M | 0,0213 | Apache 2.0 | HF, motor MTPLX |
-| Optimized Speed FP16 (mismo autor) | 35B / 3B | 1M | no disponible en el fragmento | Apache 2.0 | HF, motor MTPLX |
-| Bare Speed FP16 (mismo autor) | 35B / 3B | 1M | 0,0379 lossless / 0,0388 S-Mode | Apache 2.0 | HF, motor MTPLX |
-| Qwen4-35B-A3B upstream BF16 | 35B / 3B | 1M | 0,0000 (referencia) | Apache 2.0 | HF |
+| Qwen4-35B-A3B-MTPLX-Optimized-Quality-FP16 (este) | 35B totales / 3B activos | 1M | Apache 2.0 | Hugging Face, solo Apple Silicon M1/M2 | 8-bit con escalas FP16, visión FP16, DFlash2 |
+| Qwen4-35B-A3B-MTPLX-Optimized-Quality (BF16) | 35B totales / 3B activos | 1M | Apache 2.0 | Hugging Face, Apple Silicon M3/M4/M5 | Mismo cuerpo 8-bit, pesos estructurales en BF16 |
+| Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16 | 35B totales / 3B activos | 1M | Apache 2.0 | Hugging Face, Apple Silicon M1/M2 | Prioriza velocidad y RAM libre sobre fidelidad |
+| Qwen/Qwen4-35B-A3B (upstream) | 35B totales / 3B activos | 1M | Apache 2.0 | Hugging Face | Referencia BF16 sin cuantizar, 113,65 GB |
 
-No se dispone de comparacion con modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de benchmarks de tareas para comparar el rendimiento cualitativo frente a otras familias de modelos del mismo tamaño.
 
 ## Limitaciones y advertencias
 
-- Exclusivo de Apple Silicon M1/M2: en M3, M4 o M5 el autor recomienda la variante BF16; no hay soporte CUDA documentado.
-- Dependencia de runtime propietario: requiere MTPLX 3.0, no vLLM, llama.cpp ni Ollama.
-- Cuantizacion con perdida: divergencia KL de 0,0211 y 95,2% de acuerdo Top-1 frente al BF16, no es lossless.
-- Gestion de memoria fragil: en Macs de 64-128 GB la tabla n-gram se transmite desde SSD, lo que puede afectar a latencia y desgaste del disco.
-- Modelo base reciente y poco validado: cero descargas y cero likes en el momento de la ficha; sin benchmarks estandar publicados.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base Qwen4-35B-A3B.
-- Idiomas: no disponibles; no se puede confirmar cobertura multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero el pack depende de un motor de inferencia de terceros cuyos terminos no se detallan.
-- Verificar la integridad del repo (52,2 GB) antes de desplegar en produccion.
+- Exclusividad de hardware: el pack está diseñado para Apple Silicon M1 y M2; en M3, M4 o M5 el autor recomienda el build BF16. No es ejecutable en GPU NVIDIA, AMD ni en CPU convencional mediante los runners habituales.
+- Requisito de memoria elevado: 64 GB de memoria unificada como mínimo; en configuraciones de 36–64 GB la tabla n-gram y el contexto largo pueden comprometer el espacio disponible.
+- Idiomas soportados: no documentados en la información disponible; no se puede garantizar cobertura multilingüe más allá de lo que herede el modelo base.
+- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad para este pack.
+- Sesgos: no se documentan análisis de sesgo en la información proporcionada.
+- Fidelidad de cuantización: aunque la KL reportada es baja (0,0211), no es cero; en tareas de código de alta precisión o contextos muy largos puede haber desviaciones respecto al BF16 original.
+- Dependencia de la herramienta: el uso práctico requiere la aplicación o CLI MTPLX 3.0, un producto de terceros; la portabilidad a otros runners no está garantizada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de la herramienta MTPLX por separado.
+- Métricas de velocidad medidas en M5 Max y M5 Ultra: no hay cifras publicadas para M1/M2, por lo que el rendimiento real en el hardware objetivo es incierto.
+- El recuento de parámetros del repositorio no está verificado; el tamaño de pesos no debe inferirse de él.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Quality-FP16
+- Modelo en Hugging Face: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Quality-FP16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante BF16: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Quality
-- Variante Optimized Speed FP16: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16
-- Variante Bare Speed FP16: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Bare-Speed-FP16
-- Motor MTPLX: https://mtplx.com
+- Build BF16 hermano (M3/M4/M5): https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Quality
+- Build Optimized Speed FP16: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16
+- Build Bare Speed FP16: https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Bare-Speed-FP16
+- Sitio de MTPLX: https://mtplx.com

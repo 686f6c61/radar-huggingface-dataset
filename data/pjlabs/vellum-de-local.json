@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ePay.bg",
-      "url": "https://www.epay.bg/",
-      "snippet": "ePay.bg is the Bulgarian Internet payment system. It allows users to pay their utility bills, initiate bank transfers, order goods and …"
-    },
-    {
-      "title": "ePay.bg - Проверка и плащане на сметки",
-      "url": "https://www.epay.bg/pay/bills/",
-      "snippet": "EasyPay и ePay.bg съвместно предлагат възможност за плащане на сметки на каса или онлайн. През ePay.bg можете лесно, …"
-    },
-    {
-      "title": "Billing API - ePay API",
-      "url": "https://kb.epay.bg/en/billing/protocol/",
-      "snippet": "All other sources can be accepted as ePay.bg electronic channels CHECKSUM: hmac_sha1_hex (request_data, SECRET) …"
-    },
-    {
-      "title": "Известие за плащане - ePay API",
-      "url": "https://kb.epay.bg/bg/web/notify/",
-      "snippet": "Инфо Ако търговецът не е заявил URL, на което да получава известия за плащанията, не иска или няма възможност да …"
-    },
-    {
-      "title": "Често задавани въпроси | EPAY GO Билети и ...",
-      "url": "https://demo.epay.bg/xdev/web/epaygo/faq",
-      "snippet": "EPAYGO Билети и събития е новата услуга на Ипей АД (ePay.bg) за продажба на билети. Само с няколко клика можете да …"
-    }
-  ]
+  "sources": []
 }

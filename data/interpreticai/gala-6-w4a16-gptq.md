@@ -2,54 +2,55 @@
 
 ## Resumen
 
-GALA-6-W4A16-GPTQ es una edición de contexto largo del modelo multimodal Inkling 2 Mini, desarrollada por Thinking Machines Lab y reimplementada por INTERPRETIC AI. Se trata de un modelo de arquitectura MoE (mixture of experts) con capacidades de imagen-texto a texto, cuantizado en W4A16 GPTQ para su despliegue en GPUs de 24 GB. Su principal innovación es la compresión del KV cache de atención completa de 18 KiB a 2,75 KiB por token, una reducción de 6,55x, lo que permite servir contextos de hasta 1.048.576 tokens en una única RTX 3090.
+GALA-6-W4A16-GPTQ es una edición de contexto largo del modelo multimodal Inkling 2 Mini, desarrollada por Thinking Machines Lab y reimplementada por INTERPRETIC AI. El modelo original es un transformer de mezcla de expertos (MoE) con capacidad image-text-to-text; esta variante introduce un esquema propio de compresión de la caché KV denominado GALA (Global Amortized Latent Attention), que reduce el coste por token de 18 KiB a 2,75 KiB, un factor de 6,55x. Los expertos enrutados se almacenan en GPTQ W4A16 con tamaño de grupo 128, lo que permite servir el modelo en GPUs de 24 GB.
 
-El modelo incorpora un layout de KV propio denominado `pure_mla_512` con cuantización INT4, basado en la línea de trabajo GALA (Global Amortized Latent Attention for KV Cache Compression). Además, incluye un modelo draft DSpark para decodificación especulativa, empaquetado en el fichero `mtp.safetensors`. Los pesos de los expertos enrutados se almacenan en W4A16 GPTQ con tamaño de grupo 128.
+La relevancia de esta ficha está en que demuestra que es posible mantener una ventana de contexto de 1.048.576 tokens con entrada de imagen sobre una única RTX 3090, algo que el modelo base no permite con atención completa estándar. El repositorio ocupa 17,4 GB e incluye 25 shards de pesos más el modelo borrador DSpark para decodificación especulativa.
 
-Este build es relevante porque demuestra que es posible servir contextos de un millón de tokens con entrada de imagen en hardware de consumo, algo que normalmente requiere GPUs de centro de datos. Sin embargo, su uso está condicionado a un parche de runtime de vLLM de INTERPRETIC AI que aún no se ha publicado, por lo que no es cargable en vLLM estándar, llama.cpp ni MLX.
+Se trata de un artefacto muy especializado: requiere parches propios de vLLM y no es cargable por vLLM estándar, HyperInkling sin parchear, llama.cpp ni MLX. Su licencia es Apache 2.0, heredada del modelo original, con sujeción a la política de uso aceptable de Thinking Machines Lab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con atención latente `pure_mla_512` y KV cache INT4 |
-| Parametros totales | 26.848.441.856 (26,85 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | W4A16 GPTQ (group size 128) para expertos enrutados; KV cache en INT4; existe variante NVFP4 |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atención latente comprimida GALA (`pure_mla_512` + INT4) |
+| Parametros totales | no disponible (el recuento del Hub está sin verificar; no se infiere del tamaño de pesos) |
+| Parametros activos | no disponible (modelo MoE, sin cifra publicada en la información disponible) |
+| Longitud de contexto | 1.048.576 tokens (máximo configurado en la demo sobre RTX 3090) |
+| Tipos de cuantizacion | W4A16 GPTQ, group size 128 (expertos enrutados); caché KV en INT4; variante alternativa NVFP4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 (sujeta a la política de uso aceptable de Thinking Machines Lab) |
-| Formato de pesos | safetensors (25 shards, 16,72 GB totales, incluyendo visión; `mtp.safetensors` de 0,64 GB para el draft DSpark) |
+| Formato de pesos | safetensors (25 shards, 16,72 GB con visión; `mtp.safetensors` de 0,64 GB para DSpark) |
 
 ## Arquitectura y entrenamiento
 
-GALA-6 se basa en Inkling 2 Mini, un modelo MoE multimodal de Thinking Machines Lab. La reimplementación de INTERPRETIC AI introduce un layout de KV cache propio: cada visita de atención completa almacena un latente de 512 dimensiones (1.024 para dos visitas), cuantizado a INT4. Esto reduce el KV cache por token de 18 KiB a 2,75 KiB, un factor de 6,55x, siguiendo el trabajo GALA sobre compresión de KV cache mediante atención latente global amortizada.
+El modelo base Inkling 2 Mini es un transformer de mezcla de expertos con pipeline image-text-to-text. GALA-6 no reentrena el modelo: reimplementa la capa de atención para sustituir la caché KV de atención completa por una representación latente de 512 dimensiones por visita de atención (1.024 para dos visitas), cuantizada a INT4. El resultado es una caché de 2,75 KiB por token frente a los 18 KiB del esquema completo, una reducción de 6,55x. El diseño sigue la línea de trabajo del paper GALA sobre compresión de caché KV mediante atención latente global amortizada.
 
-El modelo incluye un draft model DSpark (`mtp.safetensors`) para decodificación especulativa, lo que acelera la generación. Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada. La cuantización W4A16 GPTQ se aplica a los expertos enrutados, mientras que el resto de componentes mantienen mayor precisión.
+Los pesos de los expertos enrutados se cuantizan a W4A16 con GPTQ y grupo de 128 mediante NVIDIA ModelOpt. El paquete incluye además DSpark, un modelo borrador para decodificación especulativa que acelera la generación. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base; la model card de esta variante no las detalla.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto extremadamente largo (hasta 1.048.576 tokens).
-- Procesamiento de imagen y texto (pipeline image-text-to-text), incluyendo entrada de imágenes junto a texto.
-- Recuperación de información en contextos largos (needle retrieval verificado a 57K, 228K y 455K tokens).
-- Razonamiento matemático básico (verificado con GSM8K).
-- Decodificación especulativa mediante el draft model DSpark para acelerar la generación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con ventanas de contexto extremadamente largas (hasta 1.048.576 tokens).
+- Comprensión de imágenes en pipelines image-text-to-text.
+- Recuperación de información en contextos masivos: la model card reporta needle retrieval 3/3 a 57K, 228K y 455K tokens de entrada.
+- Razonamiento matemático básico: spot check de GSM8K con 19/20 aciertos.
+- Decodificación especulativa mediante el modelo borrador DSpark incluido en el repositorio.
+- Servicio mediante API compatible con OpenAI en el puerto 8000 bajo el nombre de modelo `gala-6`.
+- Soporte de tool calling, function calling y comportamiento agéntico: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el modelo puede ingerir hasta un millón de tokens en una sola pasada, lo que permite procesar libros completos, expedientes o bases de código sin fragmentación, gracias a su ventana de contexto y al KV cache comprimido.
-- Procesamiento de imágenes con contexto largo: al aceptar entrada image-text-to-text, puede analizar capturas de pantalla, diagramas o documentos escaneados junto a instrucciones textuales extensas en una misma petición.
-- Recuperación de información en corpus masivos: la verificación de needle retrieval a 57K, 228K y 455K tokens lo hace adecuado para sistemas de preguntas y respuestas sobre grandes volúmenes de texto.
-- Despliegue en hardware de consumo: al caber en una RTX 3090 de 24 GB con contexto de un millón de tokens, permite prototipar aplicaciones de contexto largo sin GPUs de centro de datos.
-- Investigación en compresión de KV cache: sirve como referencia práctica para estudiar el impacto de layouts latentes INT4 en la calidad y el rendimiento.
-- Evaluación de decodificación especulativa: el draft DSpark integrado permite medir ganancias de throughput en entornos con contexto largo.
-- Atención al cliente con historial extenso: conversaciones multi-turno con contexto muy largo sin perder información previa, aunque requiere el runtime parcheado.
+- Análisis de documentos extensos en una sola pasada: con 1.048.576 tokens de contexto, el modelo puede ingerir libros completos, expedientes o bases de código sin fragmentación ni recuperación externa, manteniendo coherencia entre secciones distantes.
+- Procesamiento de imágenes con contexto textual largo: al ser image-text-to-text, permite combinar capturas, diagramas o páginas escaneadas con historiales extensos, útil en auditoría documental o revisión de contratos con anexos gráficos.
+- Asistente de investigación sobre corpus masivos: la recuperación needle demostrada a 455K tokens lo hace adecuado para preguntas de detalle sobre repositorios de artículos o transcripciones.
+- Despliegue en hardware de gama alta de consumo: al caber en una RTX 3090 de 24 GB con la cuantización W4A16, permite prototipar cargas de contexto largo sin clústeres multi-GPU.
+- Evaluación de modelos de contexto largo: sirve como banco de pruebas reproducible para comparar esquemas de compresión de caché KV frente a atención completa.
+- Generación asistida con decodificación especulativa: DSpark permite acelerar la generación en entornos interactivos donde la latencia importa, con velocidades medidas de 146,5 tokens/s a 57K de entrada y 46,6 tokens/s a 455K.
+- Extracción de datos estructurados de imágenes y texto combinados: en pipelines de digitalización donde cada página aporta contexto visual y el conjunto supera la ventana de modelos convencionales.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una RTX 3090 (24 GB, GPU unlock activado, límite de 420 W) con longitud máxima de 1.048.576 tokens y DSpark activado:
+Resultados medidos en una RTX 3090 (24 GB, GPU unlock activado, límite de 420 W) con longitud máxima de 1.048.576 tokens y DSpark activo:
 
 | Prueba | Resultado |
 |---|---:|
@@ -65,41 +66,45 @@ Velocidad con una sola petición y caché fría:
 | 227.607 | 3.853 tokens/s | 72,5 tokens/s |
 | 455.175 | 2.739 tokens/s | 46,6 tokens/s |
 
-Los resultados completos de benchmarks de GALA-6 están en la model card de la variante NVFP4. No se han publicado comparaciones con MMLU, HumanEval u otros benchmarks estándar en la información disponible.
+Los resultados completos de benchmarks de GALA-6 se publican en la model card de la variante NVFP4. No se han publicado en la información disponible resultados de MMLU, HumanEval ni comparativas directas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 17,4 GB de pesos (16,72 GB de shards más 0,64 GB del draft), dejando espacio para el KV cache en una GPU de 24 GB.
-- GPU recomendada: RTX 3090 (24 GB) validada por el autor; probablemente también RTX 4090 (24 GB) y GPUs profesionales con 24 GB o más.
-- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 con 24 GB.
-- Opciones de despliegue: exclusivamente vLLM con el parche de runtime de INTERPRETIC AI (no publicado). vLLM estándar, HyperInkling, llama.cpp y MLX no pueden cargarlo.
-- Latencia y throughput: ver tabla de benchmarks; la generación cae de 146,5 a 46,6 tokens/s al pasar de 57K a 455K tokens de entrada.
+- VRAM estimada: el repositorio pesa 17,4 GB (16,72 GB de pesos más 0,64 GB de DSpark); la demo está validada en una RTX 3090 de 24 GB, que deja margen para el pool de KV de 2,38 millones de tokens.
+- GPU recomendadas: RTX 3090 (validada oficialmente). Otras GPUs de 24 GB no están confirmadas en la información disponible; el build de vLLM es específico para SM86.
+- Cabe en GPU de consumo: sí, en RTX 3090 con los parches de INTERPRETIC.
+- Opciones de despliegue: exclusivamente vLLM parcheado (repositorio `gala-6-vllm`), aplicado sobre el build HyperInkling SM86 con vLLM 0.34.0rc1 en el commit `53c1d650c`. La imagen estándar `vllm/vllm-openai`, llama.cpp, MLX y HyperInkling sin parchear no pueden cargar el modelo.
+- Latencia y throughput: ver tabla de benchmarks; el procesamiento de prompt cae de 5.724 a 2.739 tokens/s al pasar de 57K a 455K tokens de entrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GALA-6-W4A16-GPTQ | 26,85 mil millones (MoE) | 1.048.576 | Apache 2.0 | Requiere runtime parcheado no publicado |
-| Inkling-2-Mini (base) | no disponible | no disponible | Apache 2.0 | Disponible en Hugging Face |
-| GALA-6-NVFP4 | 26,85 mil millones (MoE) | 1.048.576 | Apache 2.0 | Variante NVFP4 del mismo modelo |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GALA-6-W4A16-GPTQ | no disponible (MoE) | 1.048.576 | W4A16 GPTQ + KV INT4 | Apache 2.0 | vLLM parcheado |
+| Inkling-2-Mini (base) | no disponible (MoE) | no disponible | pesos originales | Apache 2.0 | ecosistema estándar |
+| GALA-6-NVFP4 | no disponible (MoE) | no disponible | NVFP4 | Apache 2.0 | vLLM parcheado |
 
 No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere un parche de runtime de vLLM de INTERPRETIC AI que aún no se ha publicado; sin él, el modelo no es cargable en vLLM estándar, HyperInkling, llama.cpp ni MLX.
-- El rendimiento medido corresponde a una única petición con caché fría; el throughput en concurrencia no está documentado.
-- Los idiomas soportados no están especificados, lo que impide garantizar calidad multilingüe.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de sesgo.
-- La licencia Apache 2.0 está sujeta a la política de uso aceptable de Thinking Machines Lab, que puede imponer restricciones adicionales al uso comercial.
-- El GSM8K spot check de 19/20 es una muestra reducida y no constituye una evaluación exhaustiva de razonamiento matemático.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica ausencia de validación por parte de la comunidad.
+- Dependencia crítica de parches propietarios de vLLM: sin el repositorio `gala-6-vllm` y el build HyperInkling SM86, el modelo no carga. Esto complica el mantenimiento y la actualización del stack.
+- Compatibilidad de hardware restringida: la validación oficial es solo para RTX 3090 (SM86); otras arquitecturas no están cubiertas.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; los únicos datos de fiabilidad son un needle retrieval 3/3 y un GSM8K de 19/20, insuficientes para caracterizar el comportamiento en producción.
+- Idiomas soportados: no disponible, lo que impide garantizar calidad fuera del inglés sin evaluación previa.
+- La cuantización W4A16 y la compresión de caché KV a INT4 pueden degradar la precisión frente al modelo base; no se publican métricas de la pérdida asociada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se aplica la política de uso aceptable de Thinking Machines Lab, que debe revisarse antes de desplegar.
+- El recuento de parámetros del Hub está sin verificar y no debe usarse para dimensionar hardware.
+- El modelo tiene 38 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- [Hugging Face: InterpreticAI/GALA-6-W4A16-GPTQ](https://huggingface.co/InterpreticAI/GALA-6-W4A16-GPTQ)
-- [Variante NVFP4](https://huggingface.co/InterpreticAI/GALA-6-NVFP4)
-- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-- [Paper GALA: Global Amortized Latent Attention for KV Cache Compression](https://arxiv.org/abs/2612.10105)
-- [Política de uso aceptable de Thinking Machines Lab](https://thinkingmachines.ai/model-acceptable-use-policy/)
-- [Sitio web de INTERPRETIC AI](https://interpretic.ai)
+- Modelo en Hugging Face: https://huggingface.co/InterpreticAI/GALA-6-W4A16-GPTQ
+- Variante NVFP4: https://huggingface.co/InterpreticAI/GALA-6-NVFP4
+- Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio de parches vLLM: https://github.com/INTERPRETIC/gala-6-vllm
+- Build HyperInkling SM86: https://github.com/Pento95/HyperInkling
+- Paper GALA: https://arxiv.org/abs/2612.10105
+- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Sitio de INTERPRETIC AI: https://interpretic.ai

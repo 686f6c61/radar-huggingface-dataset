@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Strata es un paquete de cuantizacion nativa en formato `.strata` v1.2 del modelo Qwen4-35B-A3B-Unbound, publicado por nokeep labs (usuario nokeepai en Hugging Face). Se trata de una variante "abliterated" y sin censura del modelo Qwen4-35B-A3B, es decir, con la capa de seguridad eliminada, reempaquetada en tres niveles de calidad (Compact, Balanced y Ultra) para ejecutarse en GPUs de consumo de 6 a 32 GB de VRAM o en Macs con Apple Silicon de 16 GB o mas.
+Qwen4-35B-A3B-Unbound-Strata es una cuantización en formato Strata del modelo Qwen4-35B-A3B-Unbound v1.4, un fine-tune sin censura (abliterated) del Qwen4-35B-A3B de Alibaba, desarrollado por nokeep labs. El modelo base es un transformer con arquitectura Mixture of Experts (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según indica el nombre A3B. Esta variante Strata empaqueta los pesos en un formato propietario del motor strata-q4-lite, con tablas de embeddings por capa (PLE, per-layer embedding) separadas y opcionales.
 
-El modelo es de arquitectura MoE (mixture of experts) con capacidades multimodales de imagen a texto, segun declara la model card. El repositorio incluye tambien un borrador especulativo MTP (multi-token prediction) de 0,38 GB y tablas de lookup PLE (n-gram) en formato GGUF que residen en RAM del sistema. La licencia declarada es Apache 2.0.
+El paquete está pensado para ejecución local en hardware de consumo y profesional, con tres niveles de compresión (Compact, Balanced, Ultra) y dos tablas de cuantización (Q4 y Q8_0) que se pueden combinar libremente. Incluye además un pack MTP (multi-token prediction) opcional de 0,38 GB que actúa como drafter para decodificación especulativa. El modelo está orientado a roleplay, escritura creativa, tool calling y programación multilingüe, y mantiene capacidades de entrada de imagen (pipeline image-text-to-text), aunque el autor indica que no ha probado la entrada de imagen en estos packs concretos.
 
-La relevancia actual del modelo radica en su empaquetado para hardware modesto: la variante Balanced (22,64 GB) cabe en una RTX 3090 o 4090 de 24 GB, y la Compact (11,49 GB) arranca en 6 GB de VRAM con streaming. El aviso de seguridad del autor es explicito: el modelo sigue instrucciones daninas que el Qwen4-35B-A3B original rechaza.
+La relevancia actual del modelo radica en su combinación de licencia Apache 2.0, soporte de tool calling con un rendimiento declarado del 91,7% en Tool-Eval-Bench sobre el checkpoint BF16 de referencia, y la posibilidad de desplegarlo en GPUs como la L4 con el pack Compact y la tabla Q4 (23,01 GB). El autor advierte explícitamente de que el modelo puede responder a peticiones dañinas, por lo que requiere moderación externa en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer multimodal imagen-texto, con modulo MTP |
-| Parametros totales | 20.480.395.008 (segun safetensors); el nombre comercial indica 35B-A3B, discrepancia no aclarada en la informacion disponible |
-| Parametros activos | 3B (indicado en el nombre del modelo; no confirmado en la model card) |
-| Longitud de contexto | Hasta 65.536 tokens en el ejemplo de arranque (`--max-ctx 65536`) |
-| Tipos de cuantizacion | Strata v1.2: S2_E8P, S1.5, S3_K, S4_K (Compact); S4_K, S5_K, S6_K (Balanced); S6_K, S8_K (Ultra); PLE en Q4 y Q8_0 |
-| Idiomas soportados | No disponible (verificacion manual en ingles, aleman y japones) |
+| Arquitectura | Transformer Mixture of Experts (MoE), derivado de Qwen4-35B-A3B |
+| Parametros totales | 35B (aproximado según nombre); metadatos del Hub: 20.480.395.008 |
+| Parametros activos | ~3B (según nomenclatura A3B) |
+| Longitud de contexto | 8.192 tokens verificados en el ejemplo de arranque; contexto máximo no especificado en la información disponible |
+| Tipos de cuantizacion | Formato Strata con packs Compact, Balanced y Ultra; tablas PLE en Q4 y Q8_0; también existen variantes GGUF, FP8, NVFP4, MLX-4bit/6bit/8bit y Basalt en repos separados |
+| Idiomas soportados | No disponible (verificados inglés, alemán y japonés en las pruebas del autor) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.strata` v1.2 nativo, GGUF (tablas PLE), safetensors (modelo base) |
+| Formato de pesos | Strata (.strata) con PLE en GGUF; MTP en .strata |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un trunk S1 rotado con FWHT-128 y 40x256 expertos enrutados S4, con suavizado por canal `sq_xd_dn`. Incluye un modulo MTP (multi-token prediction) actualizado a la version `1207`, que actua como borrador especulativo para decodificacion especulativa. El paquete conserva intactas las tablas PLE (n-gram lookup) en Q4 y Q8_0, la torre de vision (`model.visual.*`) y el tokenizer. La cuantizacion se realizo directamente desde los pesos BF16 verificados de la version v1.2 del modelo base.
+El modelo subyacente es un transformer MoE de la familia Qwen4, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. La variante Unbound v1.4 aplica un proceso de abliteration (eliminación de direcciones de rechazo en el espacio de activaciones) sobre el Qwen4-35B-A3B original, y según el autor corrige problemas del modelo base: respuestas en idioma incorrecto, tool calls inestables y falta de espacio para responder tras el razonamiento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. El proceso de "abliteration" (eliminacion de la capa de rechazo) se aplico en la variante Unbound, de la que este repositorio es una cuantizacion. La innovacion tecnica destacable es el formato Strata, que combina cuantizacion por bloques con decodificacion especulativa mediante MTP y tablas PLE en RAM del host, lo que permite reducir la VRAM necesaria a costa de RAM del sistema.
+La innovación técnica principal de esta ficha es el formato Strata: separa los pesos del modelo en packs de tamaño variable y las tablas de embeddings por capa (PLE) en archivos GGUF independientes que se pueden reutilizar al cambiar de pack. El pack MTP opcional permite decodificación especulativa con profundidad 2, y el motor strata-q4-lite soporta KV cache en int8. El autor verificó las 18 combinaciones de pack y tabla en una A100 80 GB, y probó Compact con Q4 y el drafter MTP en una L4. Los checksums internos de los packs de modelo y MTP pasaron la verificación; los archivos PLE y de visión mantienen los hashes de la versión 1.3.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en conversaciones multi-turno.
-- Procesamiento de imagenes (pipeline image-text-to-text, torre de vision incluida).
-- Capacidades multilingues: verificacion manual en ingles, aleman y japones con respuestas correctas en el idioma de la peticion.
-- Decodificacion especulativa mediante el borrador MTP `1207` para acelerar la generacion en un solo stream.
-- Rol y roleplay: el modelo esta etiquetado como `roleplay` y `uncensored`.
-- Seguimiento de instrucciones sin capa de seguridad (el autor advierte que acepta instrucciones daninas).
-- No se dispone de informacion sobre tool calling, function calling ni razonamiento agentico multi-paso en la documentacion proporcionada.
-- No se dispone de informacion sobre modo "thinking" explicito ni capacidades de audio.
+- Generación de texto y razonamiento con modo de pensamiento (thinking) activable; el ejemplo del autor usa greedy decoding con thinking desactivado.
+- Tool calling y function calling, con un rendimiento declarado del 91,7% en Tool-Eval-Bench sobre el checkpoint BF16 de referencia (frente al 87,0% de la versión 1.3).
+- Programación y generación de código, según los tags del repositorio (coding).
+- Escritura creativa y roleplay, incluyendo contenido sin censura (abliterated, uncensored).
+- Capacidades multilingües; el autor verificó respuestas correctas en inglés, alemán y japonés.
+- Entrada de imagen (pipeline image-text-to-text), aunque el autor no ha probado la entrada de imagen en estos packs Strata.
+- Decodificación especulativa mediante el pack MTP opcional.
+- Capacidad de agentes y razonamiento multi-paso, implícita en el soporte de tool calling y el modo thinking.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva: el modelo esta etiquetado explicitamente para roleplay y carece de capa de rechazo, lo que permite conversaciones de ficcion sin filtros, con contexto de hasta 65.536 tokens para mantener coherencia en sesiones largas.
-- Investigacion sobre alineacion y seguridad: util para estudiar el comportamiento de modelos abliterated frente a los originales, comparando respuestas ante prompts que el modelo base rechaza, en un entorno controlado y aislado.
-- Despliegue en estaciones de trabajo con GPU de consumo: la variante Balanced (22,64 GB) permite servir el modelo en una RTX 3090 o 4090 de 24 GB para tareas de generacion de texto internas, con `strata-q4-lite` como servidor (`--serve`).
-- Procesamiento de imagenes con descripcion textual: la torre de vision (0,89 GB) permite tareas de image-to-text como subtitulado o extraccion de informacion de capturas, en equipos con 16 GB o mas de RAM.
-- Generacion multilingue: la verificacion en aleman y japones sugiere uso para borradores de contenido en varios idiomas, aunque sin datos formales de cobertura linguistica.
-- Prototipado en Apple Silicon: las variantes MLX hermanas y el soporte de Strata en Macs de 16 GB o mas permiten experimentar con un MoE multimodal en portatiles sin GPU dedicada.
-- Aceleracion de inferencia en produccion: el borrador MTP `1207` (0,38 GB) permite activar decodificacion especulativa con `--spec 2` para mejorar el throughput en un solo stream.
+- Roleplay y narrativa interactiva: el modelo está afinado específicamente para roleplay y escritura creativa sin censura, con contexto de 8K tokens suficiente para mantener escenas multi-turno y fichas de personaje extensas.
+- Asistente de programación en local: con tool calling estable (91,7% en Tool-Eval-Bench) y pack Compact de 11,49 GB, se puede desplegar en una estación de trabajo con GPU de 24 GB para autocompletado, generación de tests y refactorización.
+- Automatización de agentes con herramientas: el soporte de function calling y el drafter MTP permiten construir pipelines de agente con latencia reducida por decodificación especulativa, útil en tareas de extracción de datos y orquestación de APIs.
+- Atención al cliente multilingüe: las pruebas del autor confirman respuestas correctas en inglés, alemán y japonés, lo que permite atender usuarios en varios idiomas desde un único despliegue con el pack Balanced (22,64 GB).
+- Generación de contenido creativo y marketing: la variante sin censura permite explorar tonos y registros que los modelos alineados rechazan, con la advertencia de que requiere moderación externa.
+- Procesamiento de documentos con imagen: el pipeline image-text-to-text permite extraer información de capturas y documentos escaneados, aunque el autor no ha validado esta capacidad en los packs Strata y conviene probarla antes de producción.
+- Inferencia en hardware de consumo: el pack Compact con tabla Q4 (23,01 GB) y el motor strata-q4-lite permiten ejecutar el modelo en una GPU de 24 GB o en una L4, con KV cache int8 para ampliar el contexto efectivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento aportada es la verificacion en una NVIDIA L4: 62,5-62,6 tok/s en decodificacion simple con la variante Compact y PLE-Q4, con sumas de verificacion SHA-256 correctas.
+| Benchmark | v1.3 (BF16) | v1.4 (BF16) | Notas |
+|---|---:|---:|---|
+| Tool-Eval-Bench | 87,0% | 91,7% | Media de tres ejecuciones emparejadas |
+| MMLU (300 preguntas) | 233 aciertos | 244 aciertos | Sobre el checkpoint BF16 de referencia |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU completo, etc.) en la información disponible. El autor separa los resultados BF16 de las comprobaciones de runtime en su informe de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6-12 GB (Compact), 24 GB (Balanced), 32 GB o mas (Ultra).
-- GPU recomendadas: RTX 3090, RTX 4090, L4, A10G para Balanced; RTX 5090, RTX PRO 6000 o tarjetas de 48 GB o mas para Ultra.
-- Cabe en GPU de consumo: si, la variante Compact en 12 GB y la Balanced en 24 GB; arranque en 6 GB de VRAM con streaming.
-- Apple Silicon: Macs de 16 GB o mas (Compact), 32 GB o mas (Balanced), 48 GB o mas (Ultra).
-- RAM del sistema: 16-32 GB para PLE-Q4 (11,52 GB) y 32-64 GB o mas para PLE-Q8_0 (21,76 GB).
-- Opciones de despliegue: `strata-q4-lite` (CUDA/ROCm) y la aplicacion Strata (version 0.2.26 o superior). El modelo base dispone de variantes para vLLM, SGLang, llama.cpp, LM Studio, Ollama y MLX en repositorios hermanos.
-- Throughput conocido: 62,5-62,6 tok/s en NVIDIA L4 con Compact y PLE-Q4 en decodificacion simple.
-- Almacenamiento: el repositorio completo ocupa 221,2 GB; cada pack se descarga por separado.
+- VRAM estimada según pack y tabla PLE (sin contar MTP, visión ni tokenizer):
+  - Compact: 11,49 GB solo; 23,01 GB con Q4; 33,25 GB con Q8_0.
+  - Balanced: 22,64 GB solo; 34,16 GB con Q4; 44,40 GB con Q8_0.
+  - Ultra: 28,08 GB solo; 39,60 GB con Q4; 49,84 GB con Q8_0.
+- Pack MTP opcional: 0,38 GB adicionales.
+- GPU verificadas por el autor: A100 80 GB (las 18 combinaciones de pack y tabla) y L4 (Compact con Q4 y MTP a profundidad 2).
+- GPU de consumo: el pack Compact con Q4 (23,01 GB) encaja en GPUs de 24 GB como la RTX 4090; el pack Compact solo (11,49 GB) cabe en GPUs de 16 GB.
+- Opciones de despliegue: motor strata-q4-lite 0.1.76 (protocolo Strata, modo --serve), helper strata_prompt.py; también existen variantes GGUF para llama.cpp/Ollama y MLX para Apple Silicon en repos separados.
+- Contexto verificado en el arranque: 8.192 tokens con KV cache int8.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / licencia | Hardware objetivo |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Strata (este) | 20,48B totales (3B activos segun nombre) | 65.536 | `.strata` v1.2, Apache 2.0 | 6-32 GB VRAM / 16 GB+ Mac |
-| Qwen4-35B-A3B-Unbound (BF16) | 20,48B totales | No disponible | safetensors, Apache 2.0 | 96 GB+ VRAM (vLLM/SGLang) |
-| Qwen4-35B-A3B-Unbound-FP8 | 20,48B totales | No disponible | FP8 block-128, Apache 2.0 | H100, 2x48 GB, RTX 5090, L40S |
-| Qwen4-35B-A3B-Unbound-GGUF | 20,48B totales | No disponible | GGUF, Apache 2.0 | llama.cpp, Ollama, LM Studio |
+| Modelo | Parámetros | Contexto | Tool-Eval-Bench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-Strata (este) | 35B totales / ~3B activos | 8K verificado | 91,7% (BF16 v1.4) | Apache 2.0 | Strata, GGUF, FP8, NVFP4, MLX, Basalt, LoRA |
+| Qwen4-35B-A3B-Unbound (base) | 35B totales / ~3B activos | No disponible | 91,7% (BF16 v1.4) | Apache 2.0 | BF16, GGUF, FP8, NVFP4, MLX, Basalt, LoRA |
+| Qwen4-35B-A3B (original, sin fine-tune) | 35B totales / ~3B activos | No disponible | No disponible | Apache 2.0 (según upstream) | Repositorio oficial de Qwen |
 
-La comparativa se limita a las variantes del mismo modelo base publicadas por el mismo autor; no se dispone de datos de rendimiento comparativo con modelos de otros desarrolladores.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated y sin censura: sigue instrucciones daninas que el Qwen4-35B-A3B original rechaza. El autor advierte explicitamente de no desplegarlo ante usuarios finales sin una capa de moderacion propia.
-- Riesgo elevado de contenido danino, sesgado o inapropiado en produccion; no apto para aplicaciones orientadas al publico general sin filtros adicionales.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que midan la fidelidad factual.
-- Discrepancia entre el nombre comercial (35B-A3B) y los parametros reales en safetensors (20,48B); conviene verificar la cifra de parametros activos antes de dimensionar infraestructura.
-- Cobertura linguistica no documentada formalmente; solo hay verificacion manual en tres idiomas.
-- El formato `.strata` requiere el runtime propietario `strata-q4-lite` o la aplicacion Strata; no es compatible directamente con vLLM, llama.cpp u Ollama, que requieren los repositorios hermanos.
-- La decodificacion especulativa MTP solo acelera un unico stream; no se han publicado datos de throughput con batching.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin capa de seguridad implica responsabilidad legal y reputacional para el desplegador.
+- Modelo abliterated y sin censura: puede responder a peticiones dañinas. El autor exige moderación independiente y aprobación explícita para efectos secundarios fuera del modelo.
+- Riesgo de alucinación no cuantificado: no se han publicado tasas de alucinación en la información disponible.
+- Contexto verificado de solo 8.192 tokens; el contexto máximo real no está documentado, lo que limita casos de uso con documentos muy largos.
+- Idiomas soportados no documentados formalmente; solo se verificaron inglés, alemán y japonés en las pruebas del autor.
+- Entrada de imagen no probada en los packs Strata: aunque el pipeline es image-text-to-text, el autor no ha validado esta capacidad en estas cuantizaciones.
+- Formato Strata propietario: requiere el motor strata-q4-lite, lo que añade dependencia de un runtime específico frente a GGUF o safetensors estándar.
+- Licencia Apache 2.0, pero el archivo NOTICE incluye un término de atribución para uso alojado que debe revisarse antes de ofrecer el modelo como servicio.
+- El modelo base Qwen4-35B-A3B puede tener sus propias restricciones de uso upstream; conviene revisar la licencia del modelo original.
+- El proceso de abliteration puede degradar capacidades de razonamiento o seguridad en comparación con el modelo alineado original; no hay benchmarks que cuantifiquen esta posible pérdida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
-- Modelo base (BF16): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Modelo en Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
+- Modelo base Unbound v1.4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Variante GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
 - Variante FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
 - Variante NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
-- Variante GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Variante MLX-4bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
+- Variante MLX-6bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
+- Variante MLX-8bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
 - Variante Basalt: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Variante MLX 4bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
-- Variante MLX 6bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
-- Runtime Strata (GitHub): https://github.com/Niko1221/Strata
-- Aplicacion Strata (releases): https://github.com/Niko1221/Strata/releases/latest
-- Pagina del modelo en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Variante LoRA: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
+- Plantillas Strata: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata/tree/be0314cb8e869650794a139c336a62af475ec561
+- Motor strata-q4-lite: https://github.com/Niko1221/Strata/releases/tag/v0.2.28
+- Página del proyecto en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
+- Informe de benchmarks: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/BENCHMARKS.md
+- Changelog: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/CHANGELOG.md

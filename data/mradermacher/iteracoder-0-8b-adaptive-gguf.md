@@ -2,49 +2,50 @@
 
 ## Resumen
 
-IteraCoder-0.8B-Adaptive-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo IteraCoder-0.8B-Adaptive, publicada por el usuario mradermacher, conocido en Hugging Face por convertir modelos a GGUF para su uso con llama.cpp y herramientas compatibles. El modelo base lo desarrolla IteraCompute, segun se desprende del enlace al repositorio original incluido en la model card.
+IteraCoder-0.8B-Adaptive es un modelo de lenguaje especializado en programacion y agentes de software, desarrollado por IteraCompute y distribuido en formato GGUF por mradermacher. Se presenta como un derivado afinado de la familia Qwen 3.5, orientado a tareas de codigo, uso de herramientas (tool calling y function calling) y razonamiento adaptativo, con un tamano declarado de 0,8 mil millones de parametros en su denominacion.
 
-El modelo se presenta como un modelo de codigo de aproximadamente 0,8 mil millones de parametros, aunque los datos reales de safetensors del repositorio GGUF indican 100.592.896 parametros, una cifra notablemente inferior a la que sugiere el nombre. Esta discrepancia es relevante para cualquiera que evalue el modelo: el tamano efectivo es de unos 100 millones de parametros, no 800 millones.
+El modelo incorpora tecnicas de entrenamiento supervisado y optimizacion de preferencias (SFT y ORPO) sobre un adaptador LoRA, segun los metadatos de la model card. Ademas, declara capacidades multimodales (soporte de vision a traves de ficheros mmproj) y una modalidad de razonamiento adaptativo que permite alternar entre respuestas directas y cadenas de razonamiento segun la complejidad de la tarea. Los idiomas declarados son ingles y chino.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS), lo que permite desplegarlo en hardware muy modesto. Sin embargo, la informacion publica disponible es muy escasa: no hay datos sobre arquitectura, entrenamiento, licencia, idiomas ni benchmarks, por lo que esta ficha debe leerse con cautela y tratar los apartados tecnicos como no disponibles cuando no haya fuente.
+Esta publicacion concreta es una conversion a GGUF del modelo base IteraCompute/IteraCoder-0.8B-Adaptive, pensada para su ejecucion local con llama.cpp y herramientas compatibles. Su interes radica en ofrecer un modelo compacto, con licencia Apache 2.0, orientado a agentes de codigo y despliegue en hardware modesto, lo que lo hace accesible para prototipado y automatizacion ligera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 100.592.896 (segun safetensors del repo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer derivada de Qwen 3.5 (segun etiquetas de la model card; detalles no disponibles) |
+| Parametros totales | 0,8 mil millones (segun denominacion del modelo; recuento sin verificar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye presumiblemente en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | ingles, chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base IteraCoder-0.8B-Adaptive. La model card del repositorio GGUF es una plantilla generada automaticamente por la herramienta de conversion de mradermacher e incluye unicamente metadatos del proceso de cuantizacion (quantize_version 2, output_tensor_quantised 1, convert_type hf), sin detalles sobre el tipo de transformer, atencion, capas ni funcion de activacion.
+La model card identifica el modelo como derivado de Qwen 3.5, con etiquetas que apuntan a una arquitectura transformer con soporte para prediccion multi-token (MTP) y capacidades multimodales. No se detalla el numero de capas, dimensiones ocultas ni el mecanismo de atencion concreto. El proceso de ajuste se realizo mediante un adaptador LoRA sobre el modelo base, seguido de entrenamiento supervisado (SFT) y optimizacion de preferencias con ORPO, utilizando el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion tuning. El nombre "Adaptive" sugiere alguna forma de adaptacion o ajuste dinamico, pero no hay documentacion que lo confirme. Cualquier afirmacion sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, mezcla de expertos) seria especulativa y no se incluye.
+El modelo incorpora un modo de razonamiento adaptativo, que segun las etiquetas permite ajustar el esfuerzo de razonamiento a la tarea. Tambien se declara soporte multimodal, materializado en los ficheros mmproj incluidos en esta publicacion GGUF. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del pipeline de RLHF o DPO mas alla de la mencion a ORPO.
 
 ## Capacidades
 
-- Generacion de codigo: por el nombre "IteraCoder" se infiere una orientacion a tareas de programacion, aunque no hay evaluacion publica que lo confirme.
-- Generacion de texto general: no confirmada por documentacion.
-- Razonamiento matematico: no confirmado.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de codigo en multiples lenguajes, con enfasis en tareas de ingenieria de software.
+- Razonamiento adaptativo: alternancia entre respuestas directas y cadenas de razonamiento extendidas segun la complejidad.
+- Soporte de tool calling y function calling para integracion en agentes.
+- Capacidades de agente de software (swe-agent), incluyendo razonamiento multi-paso.
+- Soporte multimodal (vision) mediante los ficheros mmproj incluidos.
+- Capacidades multilingues limitadas a ingles y chino.
+- Prediccion multi-token (MTP) segun las etiquetas de la model card.
 
 ## Casos de uso
 
-- Prototipado local de autocompletado de codigo: al ser un modelo de unos 100 millones de parametros en GGUF, puede ejecutarse en CPU o en GPU de gama baja para experimentar con sugerencias de codigo en editores, aunque la calidad real no esta validada.
-- Pruebas de integracion con llama.cpp: util para desarrolladores que quieran validar pipelines de inferencia GGUF con un modelo pequeno antes de escalar a modelos mayores.
-- Educacion y experimentacion: sirve para estudiar el comportamiento de cuantizaciones agresivas (Q2_K, Q3_K_S) frente a Q8_0 en un modelo de bajo coste.
-- Despliegue en dispositivos con recursos limitados: las versiones Q2_K y Q3_K permiten ejecucion en entornos con poca memoria, util para demos offline.
-- Filtrado o clasificacion de fragmentos de codigo: con reservas, podria usarse para tareas simples de etiquetado, aunque sin benchmarks no se recomienda en produccion.
-- Base para fine-tuning experimental: al ser pequeno, es manejable para ajustes rapidos en una sola GPU consumer, si la licencia lo permite (dato no disponible).
+- Asistente de codigo en IDE: el modelo puede autocompletar y explicar fragmentos de codigo en local, con cuantizaciones Q4_K_M que ocupan alrededor de 0,6 GB y caben en cualquier GPU de consumo.
+- Agente de resolucion de incidencias: su soporte de tool calling y razonamiento multi-paso permite integrarlo en pipelines que consultan APIs, leen logs y proponen parches.
+- Automatizacion de revision de codigo: puede analizar diffs y generar comentarios tecnicos en ingles o chino dentro de flujos de integracion continua.
+- Prototipado de agentes SWE: adecuado para experimentar con arquitecturas de agentes que requieren un modelo ligero y desplegable en local.
+- Extraccion de informacion de capturas de pantalla: gracias al soporte multimodal, puede procesar imagenes junto con texto para tareas de documentacion tecnica.
+- Despliegue en entornos con recursos limitados: su tamano permite ejecutarlo en CPU con llama.cpp o en GPUs integradas, util para demos y pruebas offline.
+- Generacion de documentacion tecnica bilingue (ingles/chino) a partir de codigo fuente.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 100,6 millones de parametros, la inferencia en F16 requiere aproximadamente 0,2 GB solo para pesos; en Q4_K_M baja a unos 0,06-0,1 GB, mas overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) es sobradamente suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas, e incluso en sistemas integrados.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; vLLM y TGI requeririan conversion a otros formatos.
-- Latencia y throughput: no disponibles; por el tamano, se espera baja latencia en hardware moderno, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en Q2_K, 0,6 GB en Q4_K_M, 0,9 GB en Q8_0 y 1,7 GB en f16, segun los tamanos de fichero publicados.
+- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM para cuantizaciones altas; RTX 3060, RTX 4060 o superiores para mayor comodidad. Para f16, se recomienda al menos 4 GB.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, incluso en graficas integradas con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| IteraCoder-0.8B-Adaptive-GGUF | 100,6 M (segun safetensors) | no disponible | no disponible | GGUF | Cuantizaciones estaticas de un modelo base poco documentado |
-| Qwen2.5-Coder-0.5B | 0,5 B | 32 K (tipico) | Apache 2.0 | safetensors, GGUF | Modelo de codigo pequeno con documentacion y benchmarks publicos |
-| SmolLM2-135M | 135 M | 8 K (tipico) | Apache 2.0 | safetensors, GGUF | Modelo de texto general muy pequeno, bien documentado |
-| StarCoder2-3B | 3 B | 16 K (tipico) | BigCode OpenRAIL-M | safetensors, GGUF | Mayor capacidad, requiere mas recursos |
+| IteraCoder-0.8B-Adaptive | 0,8B (sin verificar) | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en codigo y agentes, multimodal |
+| Qwen2.5-Coder-0.5B | 0,5B | 32K | Apache 2.0 | safetensors, GGUF | Modelo de codigo compacto de referencia |
+| Qwen2.5-Coder-1.5B | 1,5B | 32K | Apache 2.0 | safetensors, GGUF | Mayor capacidad, mas recursos |
+| SmolLM2-1.7B | 1,7B | 8K | Apache 2.0 | safetensors, GGUF | Modelo generalista compacto |
 
-La comparativa es orientativa: los datos de los modelos alternativos provienen de conocimiento general y no de la informacion proporcionada en esta busqueda, por lo que deben verificarse en sus respectivas model cards.
+La comparacion con Qwen2.5-Coder se basa en la categoria y el tamano, no en resultados medidos, ya que no se han publicado benchmarks del modelo analizado.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no hay model card sustantiva, licencia, idiomas ni benchmarks, lo que impide evaluar su idoneidad para produccion.
-- Discrepancia de tamano: el nombre indica 0,8B pero los safetensors declaran 100,6 M de parametros; conviene verificar el modelo base original.
-- Riesgo de alucinacion: inherente a modelos de lenguaje pequenos, especialmente en cuantizaciones agresivas como Q2_K o Q3_K_S, que degradan la calidad.
-- Sesgos: no documentados; al no conocerse el dataset de entrenamiento, no se pueden evaluar sesgos de genero, idioma o dominio.
-- Restricciones de licencia: desconocidas; no se debe asumir uso comercial permitido sin consultar el repositorio original de IteraCompute.
-- Contexto e idiomas: no disponibles; no se recomienda asumir soporte multilingue ni ventanas largas.
-- Cuantizaciones bajas: Q2_K y Q3_K_S pueden producir salidas incoherentes; para uso real se recomienda Q4_K_M o superior.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria; tratar como experimental.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas de codigo y agentes no esta verificado de forma independiente.
+- El recuento de parametros (0,8B) procede de la denominacion del modelo y no ha sido verificado; no debe inferirse el tamano de los pesos ni la VRAM a partir de el sin comprobacion.
+- El soporte de idiomas se limita a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea limitado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, especialmente en tareas de razonamiento complejo o contextos largos.
+- La longitud de contexto no esta especificada, lo que dificulta planificar su uso en tareas que requieran ventanas amplias.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y del dataset de entrenamiento antes de un uso comercial.
+- La etiqueta multimodal y la presencia de ficheros mmproj sugieren soporte de vision, pero no se detalla su alcance ni calidad.
+- Al ser una cuantizacion estatica de terceros, pueden existir diferencias de comportamiento respecto al modelo base en safetensors.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/IteraCoder-0.8B-Adaptive-GGUF
-- Modelo base (referenciado en la model card): https://huggingface.co/IteraCompute/IteraCoder-0.8B-Adaptive
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Modelo GGUF: https://huggingface.co/mradermacher/IteraCoder-0.8B-Adaptive-GGUF
+- Modelo base: https://huggingface.co/IteraCompute/IteraCoder-0.8B-Adaptive
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/IteraCoder-0.8B-Adaptive-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#IteraCoder-0.8B-Adaptive-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

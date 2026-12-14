@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Cohere Transcribe Arabic Core ML es una conversión del codificador de audio del modelo CohereLabs/cohere-transcribe-arabic-07-2026 a formato Core ML, publicada por voxor-ai. No se trata de un modelo completo de reconocimiento automático del habla (ASR), sino únicamente de la etapa de codificación acústica, empaquetada en tres submodelos (`chunk00`, `chunk01`, `chunk02`) que deben ejecutarse secuencialmente. El objetivo es permitir la inferencia en dispositivos Apple (iOS 17 / macOS 14 o superior) aprovechando el framework Core ML y el hardware Neural Engine.
+Cohere Transcribe Arabic audio encoder, Core ML es una conversión del codificador de audio del modelo CohereLabs/cohere-transcribe-arabic-07-2026 a formato Core ML, publicada por el usuario voxor-ai. No se trata de un modelo completo de reconocimiento automático del habla (ASR), sino únicamente del componente encoder: el decodificador de texto del modelo original no forma parte de este repositorio, por lo que no puede usarse de forma autónoma para transcribir audio sin el resto de la pipeline.
 
-La relevancia de esta conversión radica en que traslada un componente de un pipeline ASR de gran tamaño a un formato optimizado para ejecución local en el ecosistema Apple, con pesos cuantizados a int8 y cómputo en fp16. El autor reporta una similitud coseno media de 0,9996 (mínima 0,9993) respecto al codificador original sin convertir, y un WER del 4,02 % en FLEURS Arabic sobre 60 clips, idéntico al del codificador original en el mismo pipeline.
+La conversión se distribuye como tres submodelos Core ML encadenados (chunk00, chunk01 y chunk02) con pesos en int8 y cómputo en fp16, pensados para ejecutarse en dispositivos Apple con iOS 17 o macOS 14 en adelante. El repositorio ocupa 3,6 GB y los archivos de más de 1 MB están comprimidos con zstd, lo que obliga a descomprimirlos antes de su uso.
 
-El repositorio ocupa 1,9 GB y se distribuye bajo licencia Apache 2.0. No se especifican parámetros totales, longitud de contexto lingüístico ni idiomas soportados más allá del árabe implícito en el modelo base. La información disponible se limita a la model card y a los metadatos de Hugging Face.
+Su relevancia es acotada: sirve a desarrolladores que quieran ejecutar el encoder de Cohere Transcribe Arabic de forma nativa en el ecosistema Apple (Core ML) en lugar de en PyTorch, manteniendo una fidelidad alta respecto al original (similitud coseno media de 0,9996 y mínima de 0,9993). La licencia es Apache 2.0 y el modelo base es un ajuste específico para árabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio de un modelo ASR (transformador, según el modelo base); empaquetado como tres submodelos Core ML secuenciales |
+| Arquitectura | Encoder de audio transformer convertido a Core ML (3 submodelos encadenados) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Entrada de 30 s de audio (128 mel bins x 3000 frames); 375 filas válidas en la salida del codificador |
-| Tipos de cuantizacion | Pesos int8, cómputo fp16 |
-| Idiomas soportados | Árabe (implícito en el modelo base); no se detalla la lista completa |
+| Longitud de contexto | 30 s de audio (128 x 3000 frames log-mel) |
+| Tipos de cuantizacion | Pesos int8, computo fp16 |
+| Idiomas soportados | Arabe (modelo base cohere-transcribe-arabic); lista completa no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.mlmodelc` (Core ML compilado) |
+| Formato de pesos | Core ML (.mlmodelc), archivos >1 MB comprimidos con zstd (.zst) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al codificador de audio del modelo CohereLabs/cohere-transcribe-arabic-07-2026, un sistema ASR del que esta publicación solo incluye la etapa de codificación acústica. La conversión divide el codificador en tres bloques Core ML que se ejecutan en orden: `chunk00` recibe la representación log-mel de 30 segundos (`mel` [1, 128, 3000] float32) junto con la longitud válida en frames (`length` [1] int32) y produce una salida oculta de [1, 375, 1280] float32. Los bloques `chunk01` y `chunk02` consumen esa salida junto con máscaras de atención (`key_mask` [1, 1, 1, 375] y `pad_mask` [1, 375, 1]) y generan nuevas salidas ocultas; `chunk02` produce además `audio_features` [1, 375, 1024] float32, que es la representación acústica que consumiría el decodificador del pipeline ASR original.
+El artefacto es una conversión de ingeniería, no un modelo entrenado desde cero. El encoder original de CohereLabs/cohere-transcribe-arabic-07-2026 se ha troceado en tres submodelos Core ML que se ejecutan en orden. El primero (chunk00) recibe la entrada log-mel de 30 segundos ([1, 128, 3000] float32) y la longitud válida en frames ([1] int32), y produce una salida oculta de [1, 375, 1280] float32. Los chunks 01 y 02 consumen esa salida oculta junto con una máscara de claves ([1, 1, 1, 375]) y una máscara de padding ([1, 375, 1]); el chunk02 emite además las características de audio finales ([1, 375, 1024] float32).
 
-El número de filas válidas se calcula mediante la fórmula `n = floor((floor((floor((length - 1) / 2) + 1 - 1) / 2) + 1 - 1) / 2) + 1`, lo que refleja tres etapas de submuestreo temporal en el codificador. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo ajuste fino con RLHF o DPO en el modelo base. La innovación técnica destacable es la propia conversión a Core ML con cuantización int8 de pesos y cómputo fp16, que habilita la ejecución en Neural Engine de dispositivos Apple manteniendo una fidelidad numérica muy alta respecto al original.
+El número de filas válidas se calcula con la fórmula n = floor((floor((floor((length - 1) / 2) + 1 - 1) / 2) + 1 - 1) / 2) + 1, que refleja los sucesivos submuestreos del encoder. No se documentan en la información disponible los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO; esos detalles corresponden al modelo base y no se reproducen aquí.
 
 ## Capacidades
 
-- Extracción de características acústicas a partir de audio log-mel de 30 segundos, con salida de 375 marcos temporales y 1024 dimensiones (`audio_features`).
-- Procesamiento por bloques secuenciales que permite dividir el codificador en tres submodelos Core ML independientes.
-- Soporte de máscaras de atención y de relleno para manejar secuencias de audio de duración variable dentro de la ventana de 30 segundos.
-- Ejecución en dispositivos Apple con iOS 17 o macOS 14 en adelante, aprovechando Core ML y el Neural Engine.
-- No incluye decodificación de texto: es únicamente el codificador; requiere un decodificador externo del pipeline Cohere Transcribe para producir transcripciones.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
-- Capacidad multilingüe: no documentada; el modelo base está orientado al árabe.
+- Extracción de características de audio: convierte 30 segundos de log-mel en representaciones ocultas de 1024 dimensiones listas para un decodificador.
+- Reconocimiento automático del habla en árabe, siempre que se combine con el decodificador del modelo base (no incluido en este repositorio).
+- Ejecución nativa en Apple Silicon mediante Core ML, con pesos int8 y cómputo fp16.
+- Procesamiento por lotes de un único clip de 30 s por invocación, con gestión de longitud válida mediante máscaras.
+- No soporta tool calling, function calling, agentes, visión, audio generativo ni modo de razonamiento; es un encoder puro.
+- Capacidades multilingües: no disponible más allá de la indicación de árabe en el nombre del modelo base.
 
 ## Casos de uso
 
-- Transcripción de audio en local en dispositivos Apple: integrado con el decodificador correspondiente del pipeline Cohere Transcribe, el codificador permite construir una app de dictado o subtitulado que se ejecuta íntegramente en el dispositivo, sin enviar audio a servidores externos.
-- Procesamiento por lotes de archivos de audio de hasta 30 segundos: el bloque `chunk00` acepta un tensor `mel` de tamaño fijo, lo que facilita el preprocesado por lotes en macOS para pipelines de transcripción masiva.
-- Aplicaciones de accesibilidad en iOS: un codificador Core ML puede alimentar funciones de subtitulado en tiempo real o transcripción de notas de voz dentro de una app nativa, aprovechando el Neural Engine para reducir consumo energético.
-- Integración en pipelines híbridos: usar el codificador Core ML en el dispositivo para extraer `audio_features` y enviar solo esas representaciones (1, 375, 1024) a un servidor que ejecute el decodificador, reduciendo el ancho de banda frente al envío del audio original.
-- Investigación en eficiencia de inferencia: sirve como referencia para estudiar el impacto de la cuantización int8 y el cómputo fp16 en la fidelidad de un codificador ASR, con métricas de similitud coseno publicadas (0,9996 media, 0,9993 mínima).
-- Prototipado de ASR en árabe para macOS: desarrolladores que necesiten validar un pipeline de reconocimiento de voz en árabe sin infraestructura GPU pueden usar esta conversión junto con el decodificador del modelo base en un Mac.
-- Evaluación comparativa de backends: permite contrastar el rendimiento de Core ML frente a otros runtimes (PyTorch, ONNX) sobre el mismo codificador, usando el WER de FLEURS Arabic (4,02 %) como referencia de calidad.
+- Transcripción de audio en aplicaciones iOS o macOS: integrando los tres chunks en una app nativa se obtiene el encoder en dispositivo y se delega la decodificación al modelo base, evitando enviar audio a servidores externos.
+- Procesamiento offline en dispositivos Apple: útil en entornos sin conectividad o con requisitos de privacidad, ya que la inferencia ocurre localmente en el Neural Engine o la GPU del dispositivo.
+- Preprocesado de pipelines ASR híbridas: el encoder Core ML puede generar características de audio que luego consume un decodificador ejecutado en otro runtime, repartiendo la carga entre dispositivo y servidor.
+- Prototipado rápido en macOS: permite validar la calidad del encoder de Cohere Transcribe Arabic en Xcode antes de comprometerse con un despliegue en producción.
+- Investigación sobre eficiencia en el borde: sirve para medir latencia y consumo energético de un encoder transformer de 30 s de audio en hardware Apple con cuantización int8.
+- Indexación y búsqueda de audio en árabe: combinado con el decodificador, permite transcribir archivos por lotes en un Mac para construir índices de búsqueda sobre contenido hablado.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| Similitud coseno media respecto al codificador sin convertir | 0,9996 |
-| Similitud coseno mínima respecto al codificador sin convertir | 0,9993 |
+| Similitud coseno media frente al encoder sin convertir | 0,9996 |
+| Similitud coseno mínima frente al encoder sin convertir | 0,9993 |
 | WER en FLEURS Arabic (60 clips) | 4,02 % |
-| WER del codificador original en el mismo pipeline | 4,02 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que se trata de un codificador ASR y no de un modelo de lenguaje.
+El WER de 4,02 % es idéntico al que obtiene el encoder sin convertir dentro de la misma pipeline, según la model card. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo cual es esperable al tratarse de un encoder ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para ejecución en dispositivos Apple mediante Core ML, no para GPU NVIDIA.
-- Tamaño del repositorio: 1,9 GB, que incluye los tres submodelos `.mlmodelc` con pesos int8.
-- GPU recomendadas: no disponibles; el destino son el Neural Engine y la GPU integrada de chips Apple (serie M y A) con iOS 17 / macOS 14 o superior.
-- Compatibilidad con GPU de consumo: no está diseñado para GPUs de consumo NVIDIA ni AMD; requiere el runtime de Core ML.
-- Opciones de despliegue: Core ML en apps iOS/macOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: no aplica; el modelo está pensado para memoria unificada de dispositivos Apple. El repositorio ocupa 3,6 GB comprimido con zstd, por lo que el espacio en disco tras descomprimir será mayor.
+- GPU recomendadas: no se especifican modelos concretos; requiere iOS 17 o macOS 14 en adelante, lo que implica Apple Silicon (M1 o posterior) o dispositivos iPhone/iPad compatibles.
+- Cabe en hardware de consumo: sí, en equipos Apple con memoria unificada suficiente para cargar los tres submodelos y el decodificador asociado.
+- Opciones de despliegue: Core ML (Xcode, coremltools, APIs de Vision o directamente el runtime de Core ML). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| voxor-ai/cohere-transcribe-arabic-coreml | Codificador ASR (Core ML) | no disponible | 30 s de audio | Apache 2.0 | `.mlmodelc` |
-| CohereLabs/cohere-transcribe-arabic-07-2026 | Pipeline ASR completo (modelo base) | no disponible | no disponible | no disponible | no disponible |
-| Whisper (variantes de OpenAI) | ASR completo | 39 M - 1,55 B | 30 s de audio | MIT | safetensors, GGUF, etc. |
-| Otros codificadores ASR convertidos a Core ML | Codificador ASR | variable | variable | variable | `.mlmodelc` |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| voxor-ai/cohere-transcribe-arabic-coreml | Encoder ASR en Core ML | 30 s de audio | Apache 2.0 | Hugging Face, 0 descargas |
+| CohereLabs/cohere-transcribe-arabic-07-2026 | Modelo ASR completo (encoder + decodificador) | no disponible | no disponible en la información | Hugging Face |
+| Whisper (variantes de OpenAI) | Modelo ASR completo | 30 s de audio | MIT | Hugging Face, ampliamente adoptado |
 
-La comparación con Whisper es solo orientativa por categoría de tarea (ASR de audio de 30 s); no se dispone de datos de rendimiento comparables entre ambos en la información proporcionada. No se identifican otras conversiones Core ML específicas del mismo modelo base en los datos disponibles.
+La comparación directa con Whisper es limitada porque este repositorio solo contiene el encoder y no ofrece transcripción autónoma. Frente al modelo base de CohereLabs, la diferencia principal es el formato: Core ML para Apple frente al runtime original, con una fidelidad numérica muy alta (similitud coseno de 0,9996). No se dispone de datos de rendimiento comparativo con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ASR completo: carece de decodificador, por lo que no produce transcripciones por sí solo.
-- Solo procesa ventanas de 30 segundos de audio; audios más largos requieren segmentación externa.
-- El modelo base está orientado al árabe; no se documenta el comportamiento en otros idiomas.
-- Requiere iOS 17 / macOS 14 o superior y el runtime de Core ML; no es portable a otros entornos sin reconversión.
-- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en variedades dialectales del árabe.
-- Riesgo de alucinación en la transcripción final: aunque el codificador es fiel al original (similitud 0,9996), los errores del decodificador del pipeline subyacente se mantienen.
-- La licencia Apache 2.0 permite uso comercial, pero debe revisarse el archivo `NOTICE` incluido en el repositorio por posibles atribuciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación comunitaria independiente.
+- No es un modelo autónomo: sin el decodificador del modelo base no puede transcribir audio; el repositorio solo incluye el encoder.
+- Requiere descomprimir los archivos .zst de más de 1 MB antes de cargarlos en Core ML.
+- Dependencia de plataforma: solo funciona en iOS 17 o macOS 14 en adelante, lo que excluye Linux, Windows y Android.
+- El modelo base está especializado en árabe; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación y errores de transcripción inherente a los sistemas ASR, especialmente en audio con ruido, acentos o vocabulario técnico.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al heredarse del modelo base, conviene evaluarlos en el dominio de uso.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el archivo NOTICE y la atribución correspondiente.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria ni reportes de fallos en producción.
+- No se especifican requisitos de memoria exactos ni latencias, lo que dificulta planificar el despliegue sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/voxor-ai/cohere-transcribe-arabic-coreml
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026
-- Documentación de Core ML: https://developer.apple.com/documentation/coreml
-- FLEURS (benchmark multilingüe): https://huggingface.co/datasets/google/fleurs

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Linslab/ManiLadder_Models · Hugging Face",
-      "url": "https://huggingface.co/Linslab/ManiLadder_Models",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Linslab/ManiLadder_Models at main - Hugging Face",
-      "url": "https://huggingface.co/Linslab/ManiLadder_Models/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Damacol/linslab-vr_maniladder_models - GitHub",
-      "url": "https://github.com/Damacol/linslab-vr_maniladder_models",
-      "snippet": "Linslab/VR_ManiLadder_Models - Private, Uncensored AI for Real Creators and Devs Self-hosted {MODEL} pipeline designed for privacy-first workflows. Bypass restrictions, keep your data sovereign."
-    },
-    {
-      "title": "linslab-vr_maniladder_models/README.md at main · Damacol ... - GitHub",
-      "url": "https://github.com/Damacol/linslab-vr_maniladder_models/blob/main/README.md",
-      "snippet": "Linslab/VR_ManiLadder_Models - Private, Uncensored AI for Real Creators and Devs Self-hosted {MODEL} pipeline designed for privacy-first workflows. Bypass restrictions, keep your data sovereign."
-    },
-    {
-      "title": "Xuchuan Huang | 黄叙川",
-      "url": "https://huangxuchuan.github.io/",
-      "snippet": "Xuchuan Huang | 黄叙川 I am an undergraduate student at Yuanpei College of Peking University. I am advised by Prof. Yaodong Yang at PAIR Lab. Previously, I was a research assistant at NUS LinS Lab, and an intern at Psibot and BAAI. My current research interests lie in embodied AI, especially learning dexterous manipulation from human data, with the goal of building general-purpose embodied ..."
-    }
-  ]
+  "sources": []
 }

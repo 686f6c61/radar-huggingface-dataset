@@ -2,93 +2,114 @@
 
 ## Resumen
 
-Done-check-qwen3.5-2b-lora es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por swiftbotlabs. Su funcion es actuar como verificador de resultados producidos por agentes de IA: recibe una tarea (TASK) y el resultado entregado por un agente (RESULT), y responde DONE si el resultado cumple exactamente la tarea o NOT_DONE seguido del defecto detectado. Resuelve un problema concreto y caro en produccion: el fallo silencioso, es decir, un resultado que parece terminado pero contiene un error sutil (un total desviado, una fila omitida, una unidad sin convertir, una negacion perdida en la traduccion o una fecha desfasada un dia).
+Done Check es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por swiftbotlabs, que resuelve un problema muy concreto en pipelines de agentes: verificar si el trabajo declarado por un agente esta realmente completado y correcto. El adaptador recibe una TAREA y el RESULTADO producido por un agente de IA, y responde `DONE` o `NOT_DONE: <defecto>`, detectando defectos silenciosos como cifras alteradas, totales incorrectos o elementos inventados que un revisor humano podria pasar por alto.
 
-El modelo se entrena sobre Adaption con la herramienta AutoScientist y se publica para el reto Adaption x HackCulture Adaptive Intelligence Challenge. Al ser un adaptador de 2B parametros, puede ejecutarse en local, responde en pocos tokens y mantiene una tasa de falsas alarmas muy baja (1,47%), lo que lo hace viable como comprobador previo a cada entrega marcada como "done" sin generar ruido operativo.
+El modelo se enmarca en el reto Adaption x HackCulture Adaptive Intelligence Challenge y se entreno con las tres herramientas de Adaption: Adaptive Data (reescritura y traduccion de tareas a es/fr/de con verificacion automatica de hechos), AutoScientist (busqueda de la receta LoRA y entrenamiento) y Visualize (analisis de balance de etiquetas y mezcla de defectos antes del entrenamiento). El resultado es un adaptador de 0,2 GB que mejora de forma medible a su modelo base y a un modelo del doble de tamano en la tarea de verificacion.
 
-La relevancia actual reside en el despliegue masivo de agentes que devuelven hojas de calculo, traducciones, transformaciones de datos y codigo de forma continua. Un modelo grande puede revisar cada resultado, pero es lento y costoso en cada paso; este adaptador ofrece una alternativa ligera y especializada con licencia Apache 2.0.
+La relevancia actual del modelo radica en que ataca el fallo mas peligroso de los sistemas agenticos: la confianza infundada. Frente al base Qwen3.5-2B en zero-shot, reduce los resultados erroneos aceptados como `DONE` en un 55% (de 418 a 188 sobre 1.912 filas) y baja las falsas alarmas del 16,98% al 3,14%, manteniendo cero respuestas no parseadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3.5-2B |
-| Parametros totales | 2B (modelo base); adaptador LoRA r=32, alpha=64 |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B |
+| Parametros totales | 2B (modelo base); adaptador LoRA de 0,2 GB |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3.5-2B) |
-| Tipos de cuantizacion | no disponible (adaptador en safetensors; el modelo base admite las cuantizaciones habituales de Qwen3.5) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors) |
 | Idiomas soportados | en, es, fr, de |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-2B, un transformer decoder-only de 2B parametros. El LoRA usa rango 32, alpha 64, dropout 0,05 y cubre todas las proyecciones de atencion y MLP. El entrenamiento se realizo en Adaption con AutoScientist (run 7e4b9d69), en modo instruction training, 3 iteraciones y objetivo de win rate 0,7. La configuracion elegida por AutoScientist fue: 6 epocas, learning rate 8e-5 con scheduler coseno (min ratio 0,1, warmup 0,05), weight decay 0,01 y perdida calculada solo sobre la completion.
+El adaptador se construye sobre Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parametros, mediante LoRA (Low-Rank Adaptation) gestionado con la libreria PEFT. El adaptador en si ocupa 0,2 GB en el repositorio y se distribuye en formato safetensors. La tarea se formula como clasificacion de texto binaria con etiqueta de defecto: el modelo emite `DONE` o `NOT_DONE` seguido del tipo de defecto detectado.
 
-El dataset es original y generado por codigo (code/make_dataset.py, solo biblioteca estandar): cada tarea se genera, se calcula el resultado correcto en codigo y se derivan resultados defectuosos mediante mutadores deterministas, de modo que la etiqueta es exacta por construccion. Contiene 10 familias de tareas (totales CSV, conversion de unidades, claves JSON, aritmetica de fechas, ordenacion de nombres, filtrado de filas, regex, codigo de una linea, resumenes numericos exactos y localizacion de anuncios a espanol, frances y aleman) y 29 tipos de defecto (arithmetic_error, missed_row, included_excluded_row, unit_not_converted, inverted_factor, off_by_one_day, missing_key, extra_key, dropped_negation, changed_price, invented_fact, unanchored regex, division_by_zero, wrong_rounding, entre otros). El conjunto esta balanceado (1.432 DONE / 1.441 NOT_DONE en train) y se divide por plantilla, no por fila: 32 plantillas repartidas en train 15 / val 7 / test 10 sin solapamiento, con tamanos de 2.873, 1.199 y 1.912 filas respectivamente. Una comprobacion independiente de etiquetas (code/check_labels.py) rederiva la respuesta correcta para las 6 familias mecanicas sobre 4.767 filas con 0 discrepancias, y un control positivo detecta 6 de 6 etiquetas invertidas plantadas.
+El entrenamiento se realizo en dos ejecuciones con AutoScientist usando exactamente los mismos hiperparametros, de modo que la unica variable fue el conjunto de datos. La ejecucion 1 uso solo los datos del generador; la ejecucion 2, la publicada, anadio las filas de Adaptive Data. Ese proceso reescribio y tradujo las tareas de entrenamiento a es/fr/de, y un verificador en codigo conservo unicamente las 1.675 reescrituras cuyos hechos sobrevivieron intactos con etiquetas exactas. El conjunto adaptado se publica por separado como swiftbotlabs/done-check-adapted. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni si hubo RLHF o DPO.
+
+La innovacion tecnica destacable no esta en la arquitectura sino en la metodologia de evaluacion: el conjunto de test son 1.912 filas de 10 plantillas de tarea nunca vistas en entrenamiento, y ademas se evalua sobre 1.077 respuestas generadas por agentes LLM reales (allam-2-7b, gpt-oss-20b, qwen3.8-27b), etiquetadas mecanicamente contra la respuesta calculada a partir del texto de la tarea, descartando las respuestas sin respuesta localizable mecanicamente en lugar de adivinarlas.
 
 ## Capacidades
 
-- Clasificacion binaria de verificacion: responde DONE o NOT_DONE con el defecto identificado tras los dos puntos.
-- Deteccion de defectos sutiles en resultados de agentes: errores aritmeticos, filas omitidas o incluidas indebidamente, unidades sin convertir, factores invertidos, fechas desfasadas un dia, claves faltantes o sobrantes, negaciones perdidas, precios alterados, hechos inventados, regex sin anclar, division por cero y redondeos incorrectos.
-- Generalizacion a formas de tarea no vistas: el test se compone de 10 plantillas nunca presentes en entrenamiento.
-- Capacidades multilingues en ingles, espanol, frances y aleman, incluyendo tareas de localizacion de anuncios.
-- Integracion en pipelines de agentes como paso de verificacion previo a la entrega.
-- No requiere modo thinking: se usa la plantilla de chat con thinking desactivado para que la generacion corta alcance el veredicto.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible (el adaptador se guarda para el AutoModelForCausalLM solo de texto).
+- Verificacion de completitud de tareas de agentes: clasifica un par TAREA + RESULTADO como `DONE` o `NOT_DONE` con identificacion del tipo de defecto.
+- Deteccion de defectos silenciosos: cifras alteradas, totales incorrectos, conversiones de unidades erroneas, fechas mal calculadas y elementos inventados con precios fabricados.
+- Robustez ante salidas reales de agentes: maneja respuestas con razonamiento previo visible, markdown, bloques de codigo y espacios finos de no separacion.
+- Capacidades multilingues: entrenado y evaluado con tareas en ingles, espanol, frances y aleman.
+- Tareas de lectura y filtrado: filtrado, ordenacion y validacion de salidas JSON, con balanced accuracy de 0,907 en las familias de lectura sobre respuestas reales.
+- Generacion de texto conversacional (pipeline text-generation) heredada del modelo base Qwen3.5-2B.
+- No se documenta soporte de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Verificacion de resultados de agentes antes de la entrega: el adaptador se coloca como paso final de cada tarea de agente y emite DONE o NOT_DONE con el defecto, evitando que un resultado con un error silencioso llegue a una persona. Es adecuado por su bajo coste (2B) y su tasa de falsas alarmas del 1,47%.
-- Validacion de hojas de calculo y totales: en tareas de suma de CSV o agregaciones numericas, detecta totales desviados, filas omitidas o incluidas indebidamente y redondeos incorrectos antes de que el fichero se reenvie.
-- Control de transformaciones de datos: en pipelines ETL donde un agente genera JSON o filtra filas, comprueba claves faltantes o sobrantes y filas que no deberian estar presentes.
-- Revision de conversiones de unidades y aritmetica de fechas: detecta unidades sin convertir, factores invertidos y fechas desfasadas un dia en calculos de vencimientos o plazos.
-- Control de calidad de traducciones y localizacion: en tareas de localizacion a espanol, frances y aleman, identifica negaciones perdidas o hechos inventados respecto al texto original.
-- Verificacion de codigo de una linea y expresiones regulares: comprueba que el codigo entregado cumple la tarea y que las regex estan correctamente ancladas antes de integrarlas en un pipeline.
-- Auditoria de resumenes numericos exactos: valida que los resumenes con cifras coinciden exactamente con los datos de origen, sin alteraciones de precios ni cifras inventadas.
-- Puerta de calidad en sistemas multiagente: al ejecutarse en local y responder en pocos tokens, puede intercalarse en cada paso de un agente sin convertirse en cuello de botella.
+- Verificacion en pipelines de agentes autonomos: antes de entregar el resultado de un agente a un humano o a un sistema downstream, Done Check actua como puerta de calidad que detecta cifras alteradas o elementos inventados, reduciendo los defectos aceptados en un 55% frente al base.
+- Auditoria de resumenes financieros y de negocio: un agente resume un informe trimestral y escribe "los ingresos subieron un 5%" cuando la fuente dice 3%; el adaptador marca `NOT_DONE: changed_number` antes de que el documento se reenvie.
+- Validacion de salidas estructuradas en produccion: en pipelines que generan JSON, listados filtrados u ordenaciones, el modelo alcanza 0,907 de balanced accuracy en las familias de lectura sobre respuestas reales, con solo un 1,9% de falsas alarmas, lo que lo hace apto para bloquear entregas defectuosas sin frenar el flujo.
+- Control de calidad en atencion al cliente automatizada: verificar que la respuesta de un agente de soporte contiene los datos correctos de pedido, importe o plazo antes de enviarla al cliente.
+- Evaluacion de sistemas RAG: comprobar si la respuesta generada a partir de documentos recuperados se mantiene fiel a los hechos del contexto, detectando numeros o entidades que no aparecen en la fuente.
+- Filtrado previo en revision humana: priorizar las salidas marcadas como `NOT_DONE` para revision manual, dado que el modelo deja pasar solo 188 de los resultados erroneos frente a los 418 del base, reduciendo la carga de revision.
+- Verificacion multilingue: al estar entrenado en en/es/fr/de, puede aplicarse a agentes que operan en cualquiera de esos idiomas sin adaptacion adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 1.912 filas de test con 10 plantillas de tarea no vistas en entrenamiento:
+Resultados declarados por el autor sobre 1.912 filas de test con 10 plantillas de tarea no vistas en entrenamiento (modelo solo, sin herramientas):
 
-| Metrica | Qwen3.5-2B base (zero-shot) | Adaptador | Variacion |
-|---|---|---|---|
-| Balanced accuracy | 0,6969 | 0,8726 | +0,176 |
-| Defect recall (resultados erroneos detectados) | 0,5637 | 0,7599 | +0,196 |
-| Resultados erroneos aceptados como DONE | 418 | 230 | -45% |
-| Falsas alarmas (trabajo correcto rechazado) | 16,98% | 1,47% | -15,51 pp |
-| Respuestas no parseadas | 0 | 0 | 0 |
+| Metrica | Base Qwen3.5-2B (zero-shot) | Done Check |
+|---|---|---|
+| Balanced accuracy (IC 95%) | 0,6969 (0,677-0,717) | 0,8862 (0,872-0,900) |
+| Recall de defectos | 0,5637 | 0,8038 |
+| Resultados erroneos aceptados como DONE | 418 | 188 (-55%) |
+| Falsas alarmas (trabajo correcto rechazado) | 16,98% | 3,14% |
+| Respuestas no parseadas | 0 | 0 |
 
-El autor indica que un baseline trivial de "siempre DONE" obtiene 0,50 de balanced accuracy y deja pasar todos los defectos. Los resultados no estan verificados de forma independiente (verified: false en el model-index).
+Comparacion con Qwen3.5-4B zero-shot, mismo prompt y mismas filas: balanced accuracy 0,7934 (0,775-0,811), 212 resultados erroneos aceptados y 19,18% de trabajo correcto rechazado. Done Check (2B) supera al 4B en +0,093 (IC bootstrap pareado +0,073 a +0,113; McNemar 292 vs 115, p = 7e-19), y mantiene la ventaja en el test reescrito (0,8714 vs 0,7786). En el test pareado sobre las mismas filas, donde ambos modelos discrepan, Done Check acierta 429 veces frente a 67 del base (McNemar exacto p = 1e-65; IC bootstrap del 95% de la ganancia +0,169 a +0,210, 10.000 remuestreos). Una linea base trivial "siempre DONE" obtiene 0,50.
+
+Sobre 1.077 respuestas de agentes LLM reales (693 DONE, 384 NOT_DONE):
+
+| Metrica | Base 2B | Qwen3.5-4B zero-shot | Run 1 | Run 2 (publicada) |
+|---|---|---|---|---|
+| Seis familias: balanced accuracy (IC 95%) | 0,603 (0,576-0,631) | 0,649 (0,620-0,678) | 0,701 (0,677-0,726) | 0,674 (0,648-0,699) |
+| Familias de lectura (540 respuestas) | 0,736 | 0,846 | 0,897 | 0,907 (0,870-0,940) |
+| Respuestas erroneas aceptadas (de 113) | 58 | 19 | 22 | 19 |
+| Falsas alarmas (de 427 correctas) | 1,4% | 14,1% | 1,2% | 1,9% |
+
+En las familias de lectura, Done Check supera al base (45 vs 8 en discrepancias, McNemar p = 2e-7) y al 4B (61 vs 9, p = 1e-10), capturando 94 de 113 respuestas erroneas con solo un 1,9% de falsas alarmas. En las familias donde decide la aritmetica (csv 0,57, unit 0,58, date 0,58 de balanced accuracy) el modelo solo falla tambien sobre respuestas reales, porque totales, conversiones y fechas erroneas escritas como numero desnudo son indistinguibles de las correctas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un modelo base de 2B, la huella es reducida y depende de la cuantizacion elegida para el modelo base.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada; por el tamano del modelo base (2B) es previsible que quepa en GPU de consumo, pero no se confirma en la documentacion.
-- Opciones de despliegue: transformers con peft (PeftModel.from_pretrained sobre Qwen/Qwen3.5-2B), tal como muestra el ejemplo de la model card. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este adaptador.
-- Latencia y throughput: no disponible en la informacion proporcionada; la model card solo indica que responde en pocos tokens (max_new_tokens=12 en el ejemplo) y que puede ejecutarse en local.
+- VRAM estimada para inferencia: al ser un adaptador LoRA sobre un modelo de 2B, el requisito depende del base; en fp16 el modelo completo ronda los 4 GB de pesos, y el adaptador anade 0,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 6-8 GB de VRAM para el base en precision reducida; A100 o H100 solo necesarias para despliegues de alto throughput.
+- Cabe en GPU consumer: si, el base de 2B es apto para tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, y el adaptador es un fichero de 0,2 GB.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga sobre Qwen/Qwen3.5-2B con la libreria transformers y PEFT; el autor demuestra inferencia en CPU gratuita de Kaggle, por lo que es viable en entornos sin GPU. No se documentan integraciones especificas con vLLM, llama.cpp u Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor indica que la evaluacion completa se ejecuta en CPU gratuita de Kaggle, lo que sugiere un coste de inferencia bajo para el volumen de 1.912 filas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. El unico punto de referencia documentado es el modelo base Qwen3.5-2B en modo zero-shot, que obtiene 0,6969 de balanced accuracy y 0,5637 de defect recall frente a 0,8726 y 0,7599 del adaptador. No se dispone de datos de otros verificadores especializados para establecer una comparacion.
+| Modelo | Parametros | Contexto | Balanced accuracy (test 1.912) | Recall de defectos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Done Check (LoRA sobre Qwen3.5-2B) | 2B | no disponible | 0,8862 | 0,8038 | apache-2.0 | Hugging Face |
+| Qwen3.5-2B (base, zero-shot) | 2B | no disponible | 0,6969 | 0,5637 | no disponible en la informacion | Hugging Face |
+| Qwen3.5-4B (zero-shot) | 4B | no disponible | 0,7934 | no disponible | no disponible en la informacion | Hugging Face |
+
+Done Check supera tanto a su base como a un modelo del doble de tamano en la tarea especifica de verificacion, con una ventaja estadisticamente significativa (McNemar p = 7e-19 frente al 4B). La comparacion es valida porque los tres se evaluan con el mismo prompt, decodificacion greedy y thinking desactivado sobre las mismas filas.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false).
-- El adaptador esta especializado en las 10 familias de tareas y los 29 tipos de defecto del dataset; su comportamiento fuera de ese dominio no esta documentado.
-- El defect recall es de 0,7599, lo que implica que aproximadamente el 24% de los resultados erroneos del test pasan como DONE.
-- Requiere usar la plantilla de chat con thinking desactivado; sin ello, Qwen3.5 abre un bloque de etiquetas think y una generacion corta no alcanza el veredicto.
-- Las claves del adaptador estan guardadas para el AutoModelForCausalLM de solo texto (model.layers.N); el export original de Adaption usaba nombres multimodales (model.language_model.layers.N) con los mismos tensores renombrados.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; el modelo puede emitir un veredicto erroneo sobre tareas fuera de su distribucion de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen3.5-2B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad.
+- La aritmetica es el punto debil: cuando el defecto depende de totales, conversiones de unidades o fechas escritas como numero desnudo, el modelo solo obtiene balanced accuracy en torno a 0,57-0,58, indistinguible del azar en la practica. Estos casos requieren verificacion determinista en codigo.
+- Sobre respuestas reales de agentes, la balanced accuracy global cae a 0,674 (frente a 0,8862 en el test sintetico), por lo que el rendimiento en produccion sera inferior al de los benchmarks controlados.
+- Las etiquetas del conjunto de respuestas reales se generaron mecanicamente contra la respuesta calculada; las respuestas sin respuesta localizable mecanicamente se descartaron, lo que puede sesgar la distribucion del test.
+- Riesgo de alucinacion inherente al modelo base de 2B: el adaptador clasifica, pero el base puede generar texto no solicitado si se usa fuera de la tarea de verificacion.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Limitaciones de idioma: solo se declaran en, es, fr y de; el rendimiento fuera de esos idiomas no esta evaluado.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen3.5-2B, que no se detalla en la informacion proporcionada.
+- Los resultados declarados por el autor no estan verificados (`verified: false` en el model-index); la reproducibilidad depende de los ficheros `eval_results/*.predictions.jsonl` y del notebook publicado.
+- El adaptador esta disenado para una unica tarea de clasificacion; no debe emplearse como modelo generativo generalista.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/swiftbotlabs/done-check-qwen3.5-2b-lora
+- Dataset adaptado: https://huggingface.co/datasets/swiftbotlabs/done-check-adapted
+- Fichero de test: https://huggingface.co/datasets/swiftbotlabs/done-check-adapted/blob/main/test.jsonl
+- Demo interactiva (base vs Done Check, fila a fila): https://huggingface.co/spaces/swiftbotlabs/done-check
+- Notebook de reproduccion de numeros (Kaggle CPU): https://www.kaggle.com/code/swiftbotlabs/done-check-reproduce-the-numbers
+- Evaluacion sobre respuestas reales de agentes (Kaggle CPU): https://www.kaggle.com/code/swiftbotlabs/aic-realagent-eval
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Adaption: https://adaptionlabs.ai

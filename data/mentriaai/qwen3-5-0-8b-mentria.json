@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mentriaai/Qwen3.5-0.8B-mentria · Hugging Face",
-      "url": "https://huggingface.co/mentriaai/Qwen3.5-0.8B-mentria",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "mentriaai/Qwen3.5-0.8B-quotes-ONNX · Hugging Face",
-      "url": "https://huggingface.co/mentriaai/Qwen3.5-0.8B-quotes-ONNX",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Run & Benchmark Qwen3.5 0.8B: Smallest Multimodal AI Model",
-      "url": "https://codersera.com/blog/run-and-benchmark-qwen35-08b/",
-      "snippet": "Quick answer. Qwen3.5 0.8B is Alibaba&#x27;s smallest multimodal model, with a 262K context window and native vision support. Pull it with `ollama run qwen3.5:0.8b` for text or run the GGUF in llama.cpp for image input. Expect strong recall but weak code accuracy — bump to Qwen3.5 4B for any coding task."
-    },
-    {
-      "title": "qwen3.5:0.8b - ollama.com",
-      "url": "https://ollama.com/library/qwen3.5:0.8b",
-      "snippet": "Qwen3.5 features the following enhancement: Unified Vision-Language Foundation: Early fusion training on multimodal tokens achieves cross-generational parity with Qwen3 and outperforms Qwen3-VL models across reasoning, coding, agents, and visual understanding benchmarks."
-    },
-    {
-      "title": "Qwen 3.5: All 8 Models, Benchmarks & Local Setup Guide",
-      "url": "https://qwen-ai.com/qwen-3-5/",
-      "snippet": "Qwen 3.5: The Complete Guide to Every Model in the Family Qwen 3.5 isn&#x27;t a single model. It&#x27;s a family of eight open-weight models ranging from 0.8B to 397B parameters, all released under Apache 2.0, all natively multimodal (text, image, video), and all built on a hybrid architecture that mixes linear attention with traditional transformers."
-    }
-  ]
+  "sources": []
 }

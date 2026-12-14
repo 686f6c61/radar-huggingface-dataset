@@ -2,105 +2,99 @@
 
 ## Resumen
 
-cbx-rag-response-relevance-68M es un clasificador de texto de 68 millones de parámetros desarrollado por CobuildX-AI, diseñado específicamente para evaluar sistemas RAG (Retrieval-Augmented Generation). Su tarea concreta es determinar si una respuesta generada aborda realmente la pregunta formulada, devolviendo una de tres etiquetas con sus probabilidades asociadas: `direct` (la respuesta atiende lo que se pregunta), `partial` (responde solo en parte o de forma vaga) o `irrelevant` (no aborda la pregunta). Es relevante porque la evaluación automática de pipelines RAG es uno de los cuellos de botella operativos más habituales al desplegar sistemas de generación aumentada.
+cbx-rag-response-relevance-68M es un clasificador de texto de 68 millones de parámetros desarrollado por CobuildX-AI, diseñado específicamente para evaluar sistemas de generación aumentada por recuperación (RAG). Su función concreta es juzgar si una respuesta aborda la pregunta formulada, analizando únicamente el par pregunta-respuesta y devolviendo una de tres etiquetas con sus probabilidades asociadas: `direct`, `partial` o `irrelevant`.
 
-El modelo se construye mediante fine-tuning del encoder jhu-clsp/ettin-encoder-68m, una arquitectura ModernBERT de 68.146.179 parámetros. Forma parte de una familia de cuatro evaluadores RAG complementarios (faithfulness, response relevance, context relevance y context utilization) que comparten el mismo wrapper Python, `cbx_rag_eval.py`, y el mismo modelo base. Su ventana de contexto y su entrenamiento están orientados a pares pregunta-respuesta en inglés.
+El modelo se construye mediante fine-tuning del encoder Ettin (jhu-clsp/ettin-encoder-68m), una arquitectura ModernBERT de 68M de parámetros. Forma parte de una familia de cuatro evaluadores RAG complementarios (faithfulness, response relevance, context relevance y context utilization) que comparten el mismo wrapper de Python (`cbx_rag_eval.py`) y la misma base arquitectónica. Su relevancia radica en que permite automatizar la evaluación de la calidad de respuestas en pipelines RAG sin depender de APIs de modelos generativos grandes, con latencias de 0,02 s en GPU y 0,04 s en CPU.
 
-La propuesta de valor es sustituir o complementar métricas basadas en LLM pesados (como RAGAS con GPT-3.5) por un clasificador pequeño, rápido y desplegable en CPU o GPU modesta, con latencias del orden de 0,02 s en GPU y 0,04 s en CPU por par pregunta-respuesta. La versión actual es v0.1 y la licencia es Apache-2.0.
+La versión actual es v0.2 y su licencia Apache-2.0 permite uso comercial. Está entrenado exclusivamente en inglés y su ámbito de aplicación se limita a dominios de contratos (CUAD) e informes financieros (FinQA), aunque puede aplicarse a otros textos eligiendo el perfil más cercano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | ModernBERT (encoder transformer) |
-| Parámetros totales | 68.146.179 |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 68.146.179 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; el wrapper admite fp32 en CPU y fp16 en GPU) |
+| Tipos de cuantizacion | no disponible (pesos safetensors fp32/fp16; sin GGUF publicado) |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT afinado para clasificación de tres clases (direct, partial, irrelevant). ModernBERT incorpora mejoras sobre el transformer encoder clásico, como atención con rotación posicional y capas optimizadas para secuencias largas, aunque la model card no detalla la configuración específica de capas ni la longitud máxima de secuencia. Los pesos se distribuyen en safetensors y el repositorio ocupa 0,3 GB.
+El modelo es un encoder ModernBERT de 68M de parámetros, fine-tuneado desde `jhu-clsp/ettin-encoder-68m`. La tarea es clasificación de texto con tres clases (`direct`, `partial`, `irrelevant`). El wrapper `cbx_rag_eval.py` gestiona la carga del checkpoint, la inicialización en `meta` y la asignación de pesos en CPU antes de mover el modelo al dispositivo seleccionado (GPU o CPU).
 
-El entrenamiento se realizó sobre un conjunto propio denominado rr-v0.1, en el que Claude Haiku generó respuestas variadas a las preguntas de RAGBench y las etiquetó. RAGBench se apoya en los subconjuntos CUAD (contratos) y FinQA (informes financieros), ambos bajo CC BY 4.0 y MIT respectivamente. El conjunto de entrenamiento incluyó 1.530 respuestas de CUAD y 12.502 de FinQA; el de test, 510 de CUAD (102 contratos) y 2.294 de FinQA, sumando 4.200 pares pregunta-respuesta en el test de rr-v0.1. Las etiquetas fueron revisadas por LLM (Claude Haiku, gpt-5.4-mini, Claude Opus y Claude Sonnet en auditorías ciegas), no por anotadores humanos, y todos los umbrales y ajustes se fijaron sobre validación. El modelo no ve el contexto de recuperación, por lo que no puede juzgar si una negativa a responder era apropiada; en entrenamiento, una negativa contó como `direct` solo cuando el contexto carecía realmente de la respuesta.
+Los datos de entrenamiento provienen del conjunto rr-v0.1, construido específicamente para esta tarea: Claude Haiku generó respuestas variadas a las preguntas de RAGBench y las etiquetó. RAGBench a su vez se compone de los subconjuntos CUAD (contratos) y FinQA (informes financieros) con licencia CC BY 4.0. Las etiquetas fueron revisadas por LLMs (no por humanos): votos mayoritarios de RAGBench y revisores LLM, con auditorías ciegas de Claude Opus y Claude Sonnet. No se especifica el número de tokens de entrenamiento ni si hubo RLHF/DPO; el proceso es fine-tuning supervisado sobre un encoder preentrenado.
 
 ## Capacidades
 
-- Clasificación de relevancia de respuesta en tres clases con probabilidades: `direct`, `partial`, `irrelevant`.
-- Evaluación de pares pregunta-respuesta sin necesidad de contexto recuperado.
+- Clasificación de relevancia de respuestas RAG en tres categorías: `direct`, `partial`, `irrelevant`, con probabilidades por clase.
+- Evaluación de pares pregunta-respuesta sin acceso al contexto recuperado (por diseño).
 - Procesamiento por lotes mediante `judge.batch([(q1, a1), (q2, a2)])`.
-- Integración en pipelines de evaluación RAG junto a los otros tres modelos de la familia (faithfulness, context relevance, context utilization).
-- Perfiles de configuración `contract` (documento único tipo contrato), `financial` (varios pasajes cortos con números y tablas) y `auto` (selección automática según número de pasajes).
-- Inferencia rápida: 0,02 s por llamada en GPU NVIDIA TITAN RTX con fp16 y 0,04 s en CPU de 8 hilos con fp32.
-- No soporta tool calling, agentes, visión, audio ni modos de razonamiento extendido; es un clasificador, no un modelo generativo.
+- Soporte de perfiles de configuración (`contract`, `financial`, `auto`) que ajustan el comportamiento según el tipo de documento.
+- Inferencia rápida: 0,02 s por llamada en GPU (NVIDIA TITAN RTX, fp16) y 0,04 s en CPU (8 hilos, fp32).
+- Integración con el ecosistema Hugging Face mediante `huggingface_hub` y descarga por revisión (`--revision v0.2`).
+- No soporta tool calling, agentes, visión, audio ni modo thinking; es un clasificador puro.
 
 ## Casos de uso
 
-- Monitorización de calidad en producción RAG: ejecutar el clasificador sobre cada par pregunta-respuesta servido por el sistema para detectar respuestas evasivas o fuera de tema, con un coste computacional mínimo (0,04 s en CPU) que permite muestrear el 100 % del tráfico.
-- Evaluación de regresiones en CI/CD: incluir el modelo en la batería de tests de un pipeline RAG para bloquear despliegues que degraden la tasa de respuestas `direct` respecto a la línea base.
-- Comparación de variantes de prompting: medir cómo cambia la distribución de etiquetas al modificar la plantilla de instrucciones del generador, manteniendo el mismo recuperador.
-- Auditoría de contratos: usar el perfil `contract` para verificar que las respuestas de un asistente legal sobre cláusulas de un contrato abordan la pregunta formulada, complementando el evaluador de faithfulness para descartar alucinaciones.
-- Análisis de informes financieros: con el perfil `financial`, evaluar respuestas numéricas extraídas de tablas y estados financieros, detectando respuestas parciales que omiten la cifra solicitada.
-- Construcción de datasets de evaluación: filtrar y etiquetar automáticamente grandes volúmenes de pares pregunta-respuesta para crear conjuntos de test curados antes de una revisión humana.
-- Enrutado de consultas: usar la etiqueta `irrelevant` como señal para reintentar la recuperación o escalar a un humano cuando el generador no responde a la pregunta.
+- Monitorización de calidad en producción RAG: ejecutar el clasificador sobre cada par pregunta-respuesta generado por el sistema para detectar respuestas `irrelevant` o `partial` y activar alertas o reintentos. Su latencia de 0,02 s en GPU permite evaluar en tiempo real sin cuello de botella.
+- Evaluación offline de pipelines RAG: calcular métricas agregadas de relevancia de respuesta sobre conjuntos de test para comparar versiones del sistema (cambios de retriever, prompt o modelo generador) antes de desplegar.
+- Filtrado de datos de entrenamiento: descartar pares pregunta-respuesta de baja calidad (`irrelevant`) en la construcción de datasets de fine-tuning para modelos generativos, usando el clasificador como filtro automático.
+- Detección de respuestas evasivas: identificar non-answers o respuestas que eluden la pregunta en asistentes conversacionales, para derivar a revisión humana o reformular la consulta.
+- Control de calidad en dominios contractuales y financieros: con el perfil `contract` o `financial`, evaluar respuestas sobre contratos (estilo CUAD) o informes con tablas y cifras (estilo FinQA), donde el modelo fue entrenado y validado.
+- Orquestación con los otros tres evaluadores CBX: combinar response relevance con faithfulness y context relevance/utilization para obtener una evaluación multidimensional del pipeline RAG (relevancia de la respuesta, fidelidad al contexto y precisión del contexto recuperado).
+- Investigación en evaluación automática de RAG: usar el modelo como baseline ligero y determinista frente a evaluadores basados en LLMs generativos, reduciendo coste y latencia en experimentos a gran escala.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el test rr-v0.1 (4.200 pares pregunta-respuesta):
+Resultados publicados en la model card sobre el conjunto de test rr-v0.1:
 
-| Conjunto de test | Macro-F1 [IC 95 %] | Accuracy | F1 direct / partial / irrelevant |
+| Test set | Macro-F1 [95% CI] | Accuracy | F1 direct / partial |
 |---|---|---|---|
-| Preguntas CUAD | 0,767 [0,74; 0,79] | 0,867 | 0,90 / 0,49 / 0,91 |
-| Preguntas FinQA | 0,850 [0,84; 0,86] | 0,881 | 0,94 / 0,71 / 0,91 |
+| rr-v0.1 | no disponible (tabla truncada en la información proporcionada) | no disponible | no disponible |
 
-El autor advierte que la mayoría de las respuestas del test fueron escritas y etiquetadas por Claude Haiku en el mismo estilo que el entrenamiento, por lo que estas cifras son optimistas y cabe esperar puntuaciones inferiores en datos reales. La clase `partial` es claramente la más débil (F1 de 0,49 en CUAD). No se han publicado comparaciones directas contra RAGAS, GPT-3.5 o TruLens en esta información; la model card menciona que esas puntuaciones baseline provienen de RAGBench y no se han reejecutado.
+La model card incluye una tabla de resultados con Macro-F1, intervalo de confianza al 95 %, accuracy y F1 por clase (`direct` / `partial`), pero los valores numéricos no están disponibles en la información proporcionada. No se han publicado resultados completos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp16 para los 68 M de parámetros; el repositorio completo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el autor reporta mediciones en NVIDIA TITAN RTX con fp16.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares, así como en iGPU recientes.
-- Despliegue en CPU viable: 0,04 s por par pregunta-respuesta con 8 hilos en fp32, lo que permite ejecutarlo en servidores sin GPU.
-- Opciones de despliegue: el wrapper oficial `cbx_rag_eval.py` sobre Transformers; al ser un encoder safetensors estándar, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF) y Ollama, aunque la model card solo documenta el wrapper oficial.
-- Throughput estimado: aproximadamente 50 llamadas por segundo en GPU y 25 por segundo en CPU de 8 hilos por instancia, según las latencias publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp16 (68M de parámetros, ~0,14 GB de pesos) más overhead de activaciones; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el autor reporta tiempos sobre NVIDIA TITAN RTX (fp16). Funciona también en CPU con 8 hilos (fp32) a 0,04 s por llamada.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1060, RTX 3060, RTX 4090, etc.) e incluso en placas integradas con suficiente memoria.
+- Opciones de despliegue: el wrapper oficial `cbx_rag_eval.py` (PyTorch), y por ser un encoder estándar de Hugging Face, es compatible con `transformers`, `vLLM`, `TGI` y `llama.cpp` (si se convierte a GGUF, no publicado oficialmente).
+- Latencia y throughput: 0,02 s por llamada en GPU (TITAN RTX, fp16) y 0,04 s en CPU (8 hilos, fp32) para un par pregunta-respuesta. El throughput escala con el tamaño de lote mediante `judge.batch`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Salida | Licencia |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cbx-rag-response-relevance-68M | Clasificador ModernBERT | 68 M | no disponible | direct / partial / irrelevant | Apache-2.0 |
-| cbx-rag-faithfulness-68M | Clasificador ModernBERT | 68 M | no disponible | soporte por frase, flag de alucinación | Apache-2.0 |
-| cbx-rag-context-relevance-68M | Clasificador ModernBERT | 68 M | no disponible | relevancia por frase, context precision | Apache-2.0 |
-| cbx-rag-context-utilization-68M | Clasificador ModernBERT | 68 M | no disponible | uso por frase, utilization fraction | Apache-2.0 |
-| RAGAS (baseline en RAGBench) | Framework con LLM juez | depende del LLM | depende del LLM | métricas agregadas | Apache-2.0 |
-| TruLens (baseline en RAGBench) | Framework con LLM juez | depende del LLM | depende del LLM | métricas agregadas | MIT |
+| cbx-rag-response-relevance-68M | 68M | no disponible | Clasificación de relevancia de respuesta RAG (3 clases) | Apache-2.0 | Hugging Face |
+| cbx-rag-faithfulness-68M | 68M | no disponible | Fidelidad de respuesta al contexto | Apache-2.0 | Hugging Face |
+| cbx-rag-context-relevance-68M | 68M | no disponible | Relevancia de contexto a la pregunta | Apache-2.0 | Hugging Face |
+| cbx-rag-context-utilization-68M | 68M | no disponible | Utilización del contexto en la respuesta | Apache-2.0 | Hugging Face |
 
-Los tres modelos de la familia CBX comparten arquitectura, tamaño y licencia, y se diferencian únicamente en la tarea de evaluación. Frente a RAGAS y TruLens, la ventaja es el coste por evaluación (clasificador de 68 M frente a llamadas a un LLM) y la reproducibilidad; la desventaja es que no ven el contexto de recuperación ni razonan sobre él.
+Los tres modelos hermanos de la familia CBX comparten base (Ettin 68M), licencia y wrapper, pero evalúan dimensiones distintas del pipeline RAG, por lo que son complementarios y no alternativas directas. No se dispone de datos de benchmarks comparativos con RAGAS, GPT-3.5 o TruLens en la información proporcionada (la model card menciona que los scores de esas herramientas son los almacenados en RAGBench, no re-ejecuciones, pero no se incluyen los valores).
 
 ## Limitaciones y advertencias
 
-- Sesgos de etiquetado: las etiquetas fueron generadas y revisadas por LLM (Claude Haiku, gpt-5.4-mini, Claude Opus, Claude Sonnet), no por humanos, lo que puede introducir sesgos de estilo y de modelo juez.
-- Números optimistas: el test rr-v0.1 comparte estilo y generador con el entrenamiento; las métricas reales en producción serán previsiblemente inferiores.
-- Clase `partial` débil: F1 de 0,49 en CUAD y 0,71 en FinQA, lo que limita su uso para distinguir respuestas parcialmente correctas.
-- Sin acceso al contexto: no puede juzgar si una negativa a responder era apropiada; el autor recomienda combinarlo con los modelos de faithfulness y context relevance.
-- Solo inglés: no se ha entrenado ni evaluado en otros idiomas.
-- Dominios limitados: entrenado sobre contratos (CUAD) y finanzas (FinQA); en otros dominios hay que elegir el perfil más cercano y validar sobre datos propios.
-- Longitud de contexto no documentada: se desconoce el máximo de tokens de entrada; respuestas muy largas podrían truncarse.
-- No es una garantía de corrección: las puntuaciones son estimaciones estadísticas y no deben ser la única base para decisiones legales, financieras o de otro tipo.
-- Licencia Apache-2.0 para pesos y código, con atribución de datos requerida para RAGBench (CC BY 4.0), CUAD (CC BY 4.0) y FinQA (MIT).
-- Versión v0.1: conviene fijar la revisión con `--revision v0.1` para evitar cambios inesperados.
+- El modelo no ve el contexto recuperado, por lo que no puede determinar si una negativa a responder ("el documento no lo dice") era apropiada; sus veredictos sobre negativas son conjeturas. El autor recomienda usarlo junto con los modelos de faithfulness y context.
+- Las etiquetas de entrenamiento fueron generadas y revisadas por LLMs (Claude Haiku, gpt-5.4-mini, auditorías de Claude Opus y Sonnet), no por humanos, lo que introduce sesgos del etiquetador.
+- Entrenado exclusivamente en inglés; no soporta otros idiomas de forma fiable.
+- Dominio limitado a contratos (CUAD) e informes financieros (FinQA); para otros tipos de texto hay que elegir el perfil más cercano y validar los resultados en datos propios.
+- La corrección de la respuesta no se evalúa: una respuesta con una cifra errónea que aborda la pregunta se etiqueta como `direct`.
+- Riesgo de alucinación inherente a todo clasificador: puede producir etiquetas erróneas en entradas fuera de distribución.
+- Los scores son estimaciones estadísticas para evaluar sistemas RAG; no garantizan que una respuesta sea correcta, completa o segura, y no deben usarse como única base para decisiones legales, financieras o de otro tipo consecuente.
+- La tabla de resultados de la model card está truncada en la información disponible; no se pueden verificar los valores de Macro-F1, accuracy ni F1 por clase.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-rag-response-relevance-68M
-- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Evaluador de faithfulness: https://huggingface.co/CobuildX-AI/cbx-rag-faithfulness-68M
-- Evaluador de context relevance: https://huggingface.co/CobuildX-AI/cbx-rag-context-relevance-68M
-- Evaluador de context utilization: https://huggingface.co/CobuildX-AI/cbx-rag-context-utilization-68M
+- Modelo base Ettin: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- cbx-rag-faithfulness-68M: https://huggingface.co/CobuildX-AI/cbx-rag-faithfulness-68M
+- cbx-rag-context-relevance-68M: https://huggingface.co/CobuildX-AI/cbx-rag-context-relevance-68M
+- cbx-rag-context-utilization-68M: https://huggingface.co/CobuildX-AI/cbx-rag-context-utilization-68M
 - Dataset RAGBench: https://huggingface.co/datasets/galileo-ai/ragbench
-- Paper de RAGBench (Friel et al., 2024): no disponible en la información proporcionada
-- Paper de FinQA (Chen et al., 2021): no disponible en la información proporcionada
-- Repositorio de CUAD (The Atticus Project): no disponible en la información proporcionada
+- Paper RAGBench (Friel et al., 2024): no disponible en la información proporcionada
+- Paper FinQA (Chen et al., 2021): no disponible en la información proporcionada
+- CUAD (The Atticus Project): no disponible en la información proporcionada

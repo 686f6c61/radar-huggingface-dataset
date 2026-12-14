@@ -2,110 +2,81 @@
 
 ## Resumen
 
-keybed-seg es un modelo de segmentacion semantica de tamano reducido desarrollado por el usuario mattf (matheusfillipe), cuyo objetivo es localizar el teclado (keybed) de un piano o teclado electronico dentro de una fotografia o de un fotograma de video. Dada una imagen, devuelve un mapa de probabilidad por parche que indica en que medida cada region pertenece a la franja de teclas blancas y negras. No es un modelo generativo ni un modelo de lenguaje: es vision por computador especializada en un unico objeto.
+KeyNet (publicado como `mattf/keybed-seg`) es un modelo de deteccion de puntos clave (keypoint detection) especializado en localizar la geometria de un piano o teclado electronico dentro de un fotograma de camara. Lo desarrolla mattf como componente central del proyecto open source pianoCV, disponible en GitHub. Su tarea no es generar texto ni razonar: recibe una imagen RGB y devuelve mapas de calor (heatmaps) con las esquinas del teclado, los huecos entre teclas blancas y los bordes de las teclas negras, ademas de una probabilidad de presencia de teclado en la escena.
 
-La relevancia del modelo reside en su enfoque de despliegue: esta disenado para ejecutarse en vivo dentro de un navegador mediante onnxruntime-web, por lo que prima la latencia y el tamano (6,3 MB, opset 20) sobre la precision maxima. En CPU de portatil procesa un fotograma en aproximadamente 130 ms. El modelo por si solo produce una mascara tosca; el proyecto del que forma parte ajusta despues un rectangulo de proporciones conocidas sobre esa mascara para recuperar la pose 3D completa del teclado.
+El modelo resuelve un problema concreto de vision por computador aplicada a la musica: alinear una plantilla geometrica real de teclado con lo que ve la camara, para poder dibujar cada tecla en la perspectiva propia de la imagen. Es relevante para aplicaciones de vision musical en navegador, ya que se distribuye como un unico fichero ONNX ejecutable con ONNX Runtime, incluyendo el backend web (onnxruntime-web) con aceleracion WebGPU.
 
-El entrenamiento combina datos mayoritariamente sinteticos (renderizado de un teclado 3D mediante three.js a traves de miles de angulos de camara, iluminaciones y entornos HDRI) con un ajuste fino posterior sobre fotogramas etiquetados a mano de un instrumento concreto. Esa mezcla es la clave de su comportamiento: generaliza razonablemente a otras configuraciones, pero su mejor rendimiento se da en condiciones parecidas a las de su ajuste fino.
+Se trata de una red neuronal convolucional de segmentacion por heatmaps, no de un transformer ni de un modelo de lenguaje. El repositorio es de tamano practicamente nulo (0.0 GB reportados) y no se publican parametros totales ni longitud de contexto, ya que no aplican a esta categoria de modelo. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3-Small (backbone preentrenado en ImageNet) con decodificador tipo U-Net |
-| Parametros totales | no disponible (el autor no publica el recuento; el fichero ONNX de 6,3 MB en float32 acota el orden de magnitud a pocos millones) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen fija de 288 x 288) |
-| Tipos de cuantizacion | no disponible (solo se distribuye en float32; no se publican variantes cuantizadas) |
-| Idiomas soportados | no disponible (no aplica; el modelo no procesa texto) |
+| Arquitectura | Red convolucional de deteccion de keypoints mediante heatmaps (no se detalla la topologia interna) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | pesos en float16; entradas y salidas en float32; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, opset 20, float32 (fichero `keybed_seg2.onnx`) |
-| Tarea (pipeline) | image-segmentation |
-| Entrada | `image`, float32, forma `[1, 3, 288, 288]`, RGB, normalizacion ImageNet (media `[0.485, 0.456, 0.406]`, desviacion `[0.229, 0.224, 0.225]`) |
-| Salida | `mask`, float32, forma `[1, 1, 144, 144]`, probabilidad de 0 a 1 |
-| Preprocesado de aspecto | la imagen se comprime a un cuadrado en lugar de usar letterbox; el padding a 4:3 dio resultados claramente peores |
-| Tamano del modelo | 6,3 MB |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-13 |
-| Ultima actualizacion | 2026-09-19 |
+| Formato de pesos | ONNX (`keynet.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red de segmentacion semantica ligera: un backbone MobileNetV3-Small preentrenado en ImageNet y un decodificador pequeno de estilo U-Net que produce una mascara de resolucion reducida (144 x 144, es decir, la mitad de la resolucion de entrada, un parche por cada 2 x 2 pixeles). Segun el autor, emplear un backbone preentrenado en lugar de entrenar desde cero fue la mejora de precision mas importante del proyecto, aproximadamente un factor de tres.
+La model card describe una red que produce mapas de calor con 12 canales, uno por tipo de punto clave: cuatro esquinas del keybed (back-low, back-high, front-high, front-low), huecos entre teclas blancas en el borde frontal, esquinas frontales de las teclas negras sobre el keybed (lado bajo y lado alto), las mismas esquinas en la parte superior de las teclas negras, huecos de teclas blancas en el borde trasero y esquinas traseras superiores de las teclas negras. Ademas emite una salida `presence` que estima la probabilidad de que haya un teclado en la imagen.
 
-Los datos de entrenamiento son mayoritariamente sinteticos. Una escena de three.js renderiza un teclado 3D a traves de miles de angulos de camara, configuraciones de iluminacion y entornos HDRI, con etiquetas exactas de esquinas, y esos renderizados se componen despues sobre fotografias reales usadas como fondo. Anadir entornos realistas y materiales reflectantes al generador redujo el error en validacion de 165 px a 24 px, la mayor mejora individual del proyecto. Los pesos publicados se ajustan finamente sobre fotogramas etiquetados a mano procedentes de grabaciones con camara real de un unico instrumento, mas imagenes de paneles de control de teclados etiquetadas como "no keybed", de modo que el modelo aprende a excluir el panel. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, logicamente fuera de ambito para un modelo de vision.
+El modelo opera en dos modos. En modo busqueda (search) recibe el fotograma completo reescalado a 256x256; en modo seguimiento (track) recibe un recorte de 768x160 alrededor del ultimo ajuste geometrico. La entrada es `[1, 3, H, W]` en float32 RGB normalizada con media `[0.485, 0.456, 0.406]` y desviacion `[0.229, 0.224, 0.225]` (estadisticas de ImageNet). Las salidas son `heatmaps` `[1, 12, H/2, W/2]` y `presence`.
 
-En la version publicada (`keybed_seg2`), evaluada sobre una grabacion excluida de ambos entrenamientos, la mascara solapa con el keybed real con un IoU de 0,645 (frente a 0,459 de la version anterior) y el extremo lejano del teclado queda mucho mas cerca, con un error mediano de esquina de 26 px (frente a 64 px). La version anterior sigue disponible en el historial del repositorio. El autor advierte ademas de que la perdida de validacion sintetica deja de predecir la precision real tras las primeras epocas, por lo que recomienda seleccionar el checkpoint siempre contra fotografias reales.
+Sobre el entrenamiento, la model card indica que se entreno mayoritariamente con renders sinteticos mas fotogramas reales revisados manualmente. No se especifican numero de imagenes, composicion exacta del dataset, ni si hubo tecnicas de aumento o regularizacion concretas. No se documenta RLHF ni DPO, algo que no aplica a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentacion semantica binaria: genera un mapa de probabilidad de 144 x 144 que indica que parches pertenecen a la franja de teclas de un piano o teclado electronico.
-- Localizacion del keybed en fotografias individuales y en fotogramas de video, con inferencia en tiempo casi interactivo en CPU.
-- Discriminacion parcial entre el teclado y el panel de control del instrumento, gracias al ajuste fino con ejemplos negativos de paneles.
-- Funcionamiento en navegador mediante onnxruntime-web (backend wasm), sin necesidad de GPU ni de servidor.
-- Uso en Python mediante onnxruntime para integracion en pipelines fuera del navegador.
-- Salida apta para postprocesado geometrico: el proyecto asociado ajusta un rectangulo de proporciones conocidas sobre la mascara para recuperar la pose 3D completa del teclado en lugar de cuatro esquinas sueltas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No detecta manos, no lee notas musicales y no identifica el instrumento.
+- Deteccion de las cuatro esquinas del keybed de un piano o teclado electronico en una imagen.
+- Localizacion de los huecos entre teclas blancas en el borde frontal y trasero.
+- Deteccion de las esquinas frontales y traseras superiores de las teclas negras.
+- Estimacion de presencia de teclado en la escena mediante la salida `presence`.
+- Soporte de dos regimenes de inferencia: busqueda global (256x256) y seguimiento sobre recorte (768x160).
+- Ejecucion multiplataforma mediante ONNX Runtime, incluyendo navegador con onnxruntime-web y WebGPU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; no detecta manos, no lee notas ni identifica el instrumento.
 
 ## Casos de uso
 
-- Overlay en tiempo real en aplicaciones web de aprendizaje de piano: una webcam captura el teclado y el modelo (130 ms por fotograma en CPU de portatil, es decir, en torno a 7,7 fps) genera la mascara necesaria para dibujar guias, notas o digitaciones sobre las teclas directamente en el navegador, sin backend.
-- Reconstruccion de pose 3D del teclado para realidad aumentada: combinando la mascara con el ajuste de un rectangulo de proporciones conocidas, se obtiene la orientacion completa del instrumento, lo que permite anclar contenido AR sobre las teclas desde vistas laterales o cenitales, que son precisamente las que mejor funcionan.
-- Preprocesado para transcripcion automatica de interpretaciones: el modelo aísla la region de teclas dentro del fotograma, de modo que el resto del pipeline (deteccion de manos, seguimiento de dedos, estimacion de notas) solo trabaja sobre la zona relevante y reduce falsos positivos de fondo.
-- Etiquetado asistido de datasets musicales: dadas colecciones de fotos o videos de pianos, el modelo genera mascaras preliminares que despues se corrigen a mano, reduciendo el coste de anotacion para entrenar variantes mas precisas del propio modelo.
-- Calibracion de camaras en grabaciones de conciertos: al recuperar la pose del teclado se puede normalizar el encuadre entre distintos planos o camaras, util para montaje automatico o para estabilizar vistas de instrumento en retransmisiones.
-- Herramientas de vision por computador en robótica o instalaciones interactivas: una camara cenital sobre un piano puede usar la mascara para segmentar el area de teclas y limitar la zona de actuacion de un brazo robotico o de un sistema de proyeccion.
-- Aplicaciones musicales de navegador con presupuesto de recursos minimo: al pesar 6,3 MB y ejecutarse sobre wasm, es viable en dispositivos sin GPU dedicada, como portatiles modestos o tablets, donde un modelo de segmentacion generico no seria desplegable.
-- Ajuste fino sobre un instrumento propio: el repositorio del proyecto incluye guia e infraestructura para regenerar los datos sinteticos y reajustar el modelo, un caso de uso realista cuando la precision sobre un piano y una sala concretos es critica.
+- Vision musical en navegador: integrar `keynet.onnx` con onnxruntime-web y WebGPU para superponer la geometria del teclado sobre el video de la camara en tiempo real, sin backend de servidor.
+- Aplicaciones de aprendizaje de piano: dibujar cada tecla en la perspectiva de la camara para resaltar las notas que el usuario debe pulsar, usando el ajuste geometrico posterior a los keypoints.
+- Calibracion de sistemas de seguimiento de manos: obtener previamente la posicion exacta de las teclas permite mapear los dedos detectados por otro modelo a notas concretas.
+- Digitalizacion de interpretaciones: en un pipeline con deteccion de manos, la geometria del teclado aporta la referencia espacial necesaria para transcribir que tecla se pulsa.
+- Herramientas de vision por computador educativas: ejemplo ligero y autocontenido de deteccion de keypoints con heatmaps ejecutable en el navegador.
+- Prototipado rapido en Python: al ser un ONNX estandar, se puede cargar con ONNX Runtime en scripts de investigacion sin dependencias de frameworks de deep learning pesados.
+- Seguimiento en video: el modo track con recorte 768x160 reduce el coste por fotograma una vez fijado el ajuste inicial, adecuado para procesamiento continuo de webcam.
 
 ## Benchmarks y rendimiento
 
-| Metrica | keybed_seg2 (version publicada) | Version anterior (historial del repo) |
-|---|---|---|
-| IoU de mascara frente al keybed real (grabacion en held out) | 0,645 | 0,459 |
-| Error mediano de esquina en el extremo lejano del teclado | 26 px | 64 px |
-| Error en validacion tras anadir entornos y materiales reflectantes al generador sintetico | 24 px | 165 px (antes de la mejora) |
-| Latencia de inferencia en CPU de portatil | ~130 ms por fotograma | no disponible |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K ni equivalentes de vision como COCO o ADE20K) en la informacion disponible; esas metricas no aplican a un modelo de segmentacion especifica de un unico objeto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima. El fichero de pesos ocupa 6,3 MB en float32 y el tensor de entrada es de 1 x 3 x 288 x 288; la huella en memoria de un runtime ONNX tipico se mantiene por debajo de los 100 MB en total, incluidos los buffers de activaciones.
-- GPU recomendadas: ninguna en particular. El modelo esta disenado para CPU y para el backend wasm de onnxruntime-web; una GPU solo aportaria una reduccion de latencia marginal dado el tamano del modelo.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, GTX 1650 e incluso integradas) y tambien en CPU sin aceleracion.
-- Opciones de despliegue: onnxruntime-web en el navegador (backend wasm, tal como muestra el ejemplo del autor), onnxruntime en Python, y en general cualquier runtime compatible con ONNX opset 20. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: aproximadamente 130 ms por fotograma en CPU de portatil, lo que equivale a unos 7,7 fotogramas por segundo en configuracion monohilo tipica de navegador. No se publican cifras de throughput en lote ni de latencia en GPU.
+- VRAM estimada: no disponible; el modelo es de vision y de proposito especifico, con pesos en float16, por lo que se espera un consumo bajo, pero no se publican cifras.
+- GPU recomendadas: no se especifican; el tag `webgpu` sugiere ejecucion en GPUs integradas o dedicadas de consumo a traves del navegador.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el caracter ligero del modelo y su orientacion a navegador, aunque no se confirma con datos.
+- Opciones de despliegue: ONNX Runtime (Python, C++, etc.) y onnxruntime-web con WebGPU en navegador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La comparacion posible es con la version anterior del propio modelo, que sigue accesible en el historial del repositorio:
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| keybed-seg (keybed_seg2) | no disponible (6,3 MB en float32) | imagen 288 x 288, salida 144 x 144 | IoU 0,645; error de esquina 26 px; ~130 ms por fotograma en CPU | Apache 2.0 | Hugging Face (formato ONNX) |
-| Version anterior de keybed-seg | no disponible | misma configuracion de entrada y salida | IoU 0,459; error de esquina 64 px | Apache 2.0 | Historial del repositorio de Hugging Face |
-| Modelos genericos de segmentacion (SAM, SegFormer, etc.) | no disponible en esta busqueda | no disponible | no disponible | no disponible | no disponible |
-
-Los modelos genericos de segmentacion no son equivalentes funcionales: no estan especializados en el keybed de un piano, carecen de la salida de baja resolucion y bajo coste optimizada para navegador, y no incluyen el ajuste geometrico del proyecto.
+No disponible. La informacion proporcionada no incluye modelos comparables de deteccion de keypoints de teclado ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ajuste fino sobre un unico instrumento en una unica sala: el modelo transfiere a otras configuraciones, pero con menor precision. El propio autor recomienda reentrenarlo si se busca buen rendimiento sobre un piano concreto.
-- Vistas frontales debiles: funciona mejor en vistas laterales y cenitales. En vistas frontales rectas, donde se ve todo el panel de control del sintetizador, a veces marca como keybed toda la parte superior del instrumento, porque casi todos los datos de entrenamiento son angulados.
-- Alcance funcional limitado: solo encuentra las teclas. No detecta manos, no lee notas y no identifica el instrumento.
-- Perdida de validacion poco fiable: la perdida sobre datos sinteticos deja de correlacionar con la precision real tras las primeras epocas, por lo que cualquier reentrenamiento debe seleccionar el checkpoint contra fotografias reales.
-- Riesgo de mascaras incompletas en el extremo lejano del teclado: aunque ha mejorado, el error mediano de esquina de 26 px implica desviaciones visibles en el borde mas alejado de la camara.
-- Advertencia sobre sesgos: el dataset sintetico procede de un unico modelo 3D de teclas ("Piano keys" de Sketchfab) compuesto sobre un conjunto acotado de fotografias de fondo, y el ajuste fino proviene de un solo instrumento; es esperable un sesgo hacia esas condiciones de iluminacion y geometria.
-- Licencia: Apache 2.0, que permite uso comercial. La malla 3D del generador de datos sinteticos es CC BY y reside en el repositorio de codigo, no en los pesos del modelo, por lo que no afecta al uso de los pesos, pero si a quien reutilice el generador.
-- Madurez y adopcion: 0 descargas y 0 likes en el momento de la consulta, y ultima actualizacion en septiembre de 2026; es un artefacto de un proyecto personal, no un modelo con soporte o mantenimiento garantizado.
-- Advertencia sobre los resultados de busqueda web: las consultas devolvieron unicamente articulos sobre la actualizacion manual de firmas de Windows Security, sin ninguna relacion con este modelo. No se ha podido verificar informacion externa adicional.
+- Entrenado mayoritariamente con renders sinteticos y fotogramas reales revisados a mano; los teclados poco habituales y los angulos de camara inusuales son los puntos mas debiles.
+- Solo detecta teclas: no detecta manos, no lee notas ni identifica el instrumento.
+- No se documentan sesgos especificos, pero al depender de renders sinteticos puede generalizar peor a condiciones de iluminacion, reflejos o tipos de teclado no representados.
+- Riesgo de falsos positivos o negativos en la salida `presence` en escenas ambiguas no cuantificado.
+- No se publican metricas de precision, recall ni error de reproyeccion, lo que dificulta evaluar su idoneidad en produccion.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y conservacion del aviso de licencia; no se documentan restricciones adicionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mattf/keybed-seg
-- Repositorio del proyecto (codigo del ajuste geometrico, generador de datos sinteticos y guia de reentrenamiento): https://github.com/matheusfillipe/keybed
-- Malla 3D "Piano keys" usada por el generador sintetico (Sketchfab, CC BY): https://sketchfab.com/3d-models/piano-keys-a68d3e1b5fb4463992bdd02f8f4aa4db
-- Resultados de busqueda web: sin enlaces relevantes; todas las entradas devueltas tratan sobre la actualizacion manual de firmas de Windows Security y no guardan relacion con el modelo.
+- Repositorio del proyecto pianoCV: https://github.com/matheusfillipe/pianoCV
+- ONNX: https://onnx.ai
+- ONNX Runtime: https://onnxruntime.ai

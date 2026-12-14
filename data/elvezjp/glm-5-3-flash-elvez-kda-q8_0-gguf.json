@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Glyptoteket",
-      "url": "https://glyptoteket.dk/",
-      "snippet": "Glyptoteket I Åbningstider | Priser | Udstillinger | Café | Butik | Arrangementer og aktiviteter for hele familien | Vi ses på Glyptoteket!"
-    },
-    {
-      "title": "About the Glyptotek - Glyptoteket",
-      "url": "https://glyptoteket.com/about",
-      "snippet": "Ny Carlsberg Glyptotek (the Glyptotek) is run as an independent institution which receives funding from The Agency for Culture and …"
-    },
-    {
-      "title": "Besøg Glyptoteket - Glyptoteket",
-      "url": "https://glyptoteket.dk/besog",
-      "snippet": "Spring køen over med et årskort til Glyptoteket. Køb et årskort og få et helt år med fri entré til store kunstoplevelser, palmer, …"
-    },
-    {
-      "title": "Ny Carlsberg Glyptotek - Wikipedia, den frie encyklopædi",
-      "url": "https://da.wikipedia.org/wiki/Ny_Carlsberg_Glyptotek",
-      "snippet": "Ny Carlsberg Glyptoteks stifter, brygger Carl Jacobsen (1842 - 1914), var en passioneret kunstsamler, som samlede antik og …"
-    },
-    {
-      "title": "Ny Carlsberg Glyptotek - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Ny_Carlsberg_Glyptotek",
-      "snippet": "The Ny Carlsberg Glyptotek (\"ny\" means \"new\" in Danish; \"Glyptotek\" comes from the Greek root glyphein, to carve, and theke, …"
-    }
-  ]
+  "sources": []
 }

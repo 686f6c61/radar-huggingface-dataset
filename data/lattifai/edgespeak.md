@@ -2,9 +2,11 @@
 
 ## Resumen
 
-EdgeSpeak es un modelo de reconocimiento de voz (speech-to-text) desarrollado por LattifAI, diseñado para ejecutarse íntegramente en el dispositivo (ordenadores de escritorio con macOS o Windows). Su objetivo principal es ofrecer transcripción local de audio y vídeo, eliminando la dependencia de servicios en la nube y garantizando que los datos permanezcan en el equipo del usuario. El modelo se presenta en dos variantes, Flash y Pro, que equilibran velocidad y precisión según la dificultad del audio.
+EdgeSpeak es un repositorio de pesos publicado por LattifAI que aloja los ficheros de modelo que la aplicacion de escritorio y la CLI EdgeSpeak descargan bajo demanda. No se trata de un modelo unico entrenado desde cero, sino de un paquete de artefactos empaquetados para el runtime on-device de EdgeSpeak; el autor advierte explicitamente de que no estan pensados para cargarse directamente con otras librerias (por ejemplo, transformers o llama.cpp). El repositorio agrupa las piezas necesarias para transcripcion, alineamiento forzado, traduccion, sintesis de voz y una pasarela local compatible con la API de OpenAI.
 
-La relevancia de EdgeSpeak radica en la tendencia hacia la IA en el edge: permite transcribir reuniones, entrevistas, vídeos y grabaciones sin conexión, con baja latencia y privacidad total. El repositorio de Hugging Face contiene 29,8 GB de pesos, lo que sugiere un modelo de tamaño considerable, aunque no se han publicado detalles sobre su arquitectura, número de parámetros o longitud de contexto. La licencia Apache 2.0 facilita su uso comercial y su integración en flujos de trabajo propios.
+La relevancia de este repositorio es practica: documenta la distribucion de un stack de IA local orientado a privacidad, que ejecuta todo el procesamiento en el equipo del usuario (macOS Apple Silicon, Windows x64 y CLI Linux x86_64) sin depender de servicios en la nube. El tamano del repositorio (57 GB) sugiere que contiene varios modelos especializados en lugar de un unico LLM generalista.
+
+No se dispone de informacion publica sobre arquitectura, numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento. La model card es deliberadamente escueta y remite a la documentacion del producto para detalles sobre idiomas y modelos soportados.
 
 ## Especificaciones tecnicas
 
@@ -12,65 +14,77 @@ La relevancia de EdgeSpeak radica en la tendencia hacia la IA en el edge: permit
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles (se remite a https://edgespeak.com/docs/languages) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 29,8 GB) |
+| Formato de pesos | no disponible (empaquetados para el runtime propio de EdgeSpeak) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion tecnica sobre la arquitectura interna de EdgeSpeak. Se desconoce si se basa en un transformer, en un modelo de atencion lineal, en una arquitectura hibrida o en cualquier otra familia de modelos. Tampoco hay datos sobre el dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura interna de los modelos alojados. La model card indica unicamente que los ficheros estan empaquetados para el runtime on-device de EdgeSpeak y que no deben cargarse con otras librerias, lo que implica un formato o serializacion propietaria o adaptada. El repositorio parece contener varios componentes funcionales distintos (transcripcion, alineamiento forzado, traduccion, TTS y pasarela local), pero no se detalla si cada uno corresponde a un modelo independiente ni sus caracteristicas.
 
-Lo unico confirmado es que el modelo esta disenado para ejecutarse localmente en escritorio, con dos variantes: Flash, orientada a audio y video cotidianos con menor consumo de recursos, y Pro, que apunta a audios mas complejos, acentos dificiles y un mayor techo de precision a costa de un uso mayor de recursos locales. La ausencia de una model card detallada impide cualquier analisis adicional sobre el proceso de entrenamiento.
+Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en tiempo real o diferido, completamente local.
-- Alineacion de transcripciones con el audio original (timestamping).
-- Segmentacion de audio en turnos de habla o fragmentos.
-- Herramientas de voz adicionales para flujos de trabajo de agentes de IA.
-- Integracion con CLI (interfaz de linea de comandos) y con MCP (Model Context Protocol) para entornos de agentes.
-- Dos modos de funcionamiento: Flash (rapido, para audio estandar) y Pro (mayor precision, para audio complejo).
-- Compatibilidad con macOS y Windows como plataformas de ejecucion.
+- Transcripcion de audio a texto (speech-to-text) en local.
+- Alineamiento forzado (forced alignment), util para generar subtitulos con marcas de tiempo precisas.
+- Traduccion automatica integrada en el flujo de trabajo de la aplicacion.
+- Sintesis de voz (text-to-speech).
+- Pasarela local compatible con la API de OpenAI, que permite apuntar clientes existentes a un endpoint en el propio equipo.
+- Ejecucion on-device en macOS (Apple Silicon), Windows x64 y Linux x86_64, sin envio de datos a la nube.
+- Soporte multilingue: no se detalla la lista concreta, se remite a la documentacion del producto.
+- No consta soporte explicito de tool calling, agentes o modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones de trabajo: EdgeSpeak puede ejecutarse en segundo plano durante una videollamada y generar una transcripcion local con marcas de tiempo, sin enviar el audio a servidores externos. Su modo Flash es adecuado para conversaciones con ruido de fondo moderado.
-- Entrevistas e investigacion cualitativa: el modo Pro permite transcribir entrevistas con acentos variados o grabaciones de baja calidad, facilitando el analisis posterior sin preocupaciones de privacidad.
-- Subtitulado de videos para creadores de contenido: al ejecutarse localmente, el modelo puede procesar videos largos y generar subtitulos sincronizados, integrable en herramientas de edicion mediante CLI.
-- Asistente de voz personal en el escritorio: combinado con un agente de IA, EdgeSpeak puede transcribir comandos de voz y alimentar un pipeline de procesamiento local, manteniendo toda la conversacion en el dispositivo.
-- Archivado y busqueda de grabaciones: las transcripciones generadas pueden indexarse para busquedas posteriores, util en entornos legales, medicos o de atencion al cliente donde la confidencialidad es critica.
-- Automatizacion de flujos de trabajo con MCP: EdgeSpeak puede integrarse en sistemas de agentes que necesitan procesar audio como entrada, por ejemplo, para generar actas de reuniones o resumenes automaticos, todo sin conexion a internet.
+- Transcripcion de reuniones y entrevistas con privacidad: el modelo se ejecuta en el equipo del usuario, de modo que el audio no sale del dispositivo; adecuado para entornos con requisitos de confidencialidad (legal, sanidad, sector publico).
+- Generacion de subtitulos sincronizados: el alineamiento forzado permite obtener marcas de tiempo por palabra o frase para postproduccion de video.
+- Traduccion de contenido audiovisual: combinando transcripcion y traduccion en un mismo pipeline local, util para doblaje o subtitulado multilingue.
+- Lectura de documentos en voz alta: el componente TTS permite convertir texto en audio para accesibilidad o consumo en movilidad.
+- Integracion con herramientas existentes mediante la pasarela compatible con OpenAI: los equipos pueden reutilizar SDKs y clientes ya escritos para la API de OpenAI apuntando al endpoint local, lo que reduce el esfuerzo de migracion.
+- Despliegue en estaciones de trabajo sin conectividad: la CLI de Linux x86_64 permite procesar audio en servidores aislados o entornos air-gapped.
+- Prototipado rapido de asistentes de voz: la combinacion de STT, traduccion y TTS en un unico paquete simplifica la construccion de demos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos publicos sobre WER (Word Error Rate), latencia, throughput o comparaciones con otros modelos de reconocimiento de voz. Cualquier afirmacion sobre rendimiento relativo carece de respaldo documental.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos minimos de VRAM ni de GPU especificas.
-- El tamano del repositorio (29,8 GB) sugiere que los pesos completos requieren una GPU con al menos 24 GB de VRAM si se cargan en precision FP16, o menos si se aplica cuantizacion, pero no hay confirmacion oficial.
-- Dado su enfoque en escritorio, es probable que funcione en GPUs de consumo como RTX 3090, RTX 4090 o equivalentes, pero no se ha verificado.
-- No se dispone de informacion sobre latencia o throughput estimados.
-- Opciones de despliegue: se menciona CLI y MCP, lo que sugiere compatibilidad con herramientas como llama.cpp o vLLM, aunque no esta confirmado.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; la aplicacion esta orientada a ejecucion en CPU/GPU integrada de equipos de escritorio (Apple Silicon y Windows x64).
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: exclusivamente mediante la aplicacion de escritorio EdgeSpeak (macOS, Windows) o la CLI Linux x86_64; el autor indica que los pesos no estan pensados para cargarse con otras librerias.
+- Latencia y throughput: no disponibles.
+- Espacio en disco: el repositorio ocupa 57 GB, por lo que conviene prever ese espacio antes de la descarga.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados. Como referencia cualitativa, EdgeSpeak compite con soluciones como Whisper de OpenAI (en sus variantes large y turbo) o con modelos locales como Parakeet de NVIDIA. Sin embargo, al carecer de benchmarks y especificaciones tecnicas, no es posible establecer una comparacion rigurosa. Se recomienda esperar a que LattifAI publique documentacion tecnica detallada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EdgeSpeak (LattifAI) | Paquete de modelos para app on-device | no disponible | no disponible | Apache 2.0 | Pesos en HF, uso via app/CLI propia |
+| Whisper (OpenAI) | STT | 39M–1.55B | 30 s por ventana | MIT | Pesos abiertos, multi-runtime |
+| faster-whisper (SYSTRAN) | STT optimizado | derivado de Whisper | 30 s por ventana | MIT | Pesos abiertos, CTranslate2 |
+| Coqui TTS | TTS | variable | no aplica | MPL 2.0 | Pesos abiertos |
+
+La comparativa es aproximada: EdgeSpeak no publica especificaciones que permitan una comparacion cuantitativa directa, y su propuesta de valor se basa en la integracion de varios componentes en un runtime propio mas que en un modelo aislado.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado informacion sobre sesgos, alucinaciones o errores tipicos en la transcripcion.
-- La ausencia de una model card completa impide evaluar la robustez del modelo ante ruido, acentos o idiomas distintos.
-- Aunque la licencia Apache 2.0 permite uso comercial, no se especifican restricciones adicionales sobre el uso de los datos de entrenamiento.
-- El modelo esta orientado a escritorio; no se ha confirmado su funcionamiento en servidores o entornos embebidos.
-- La falta de documentacion sobre cuantizacion y formatos de pesos puede dificultar su integracion en pipelines existentes.
+- Los pesos estan empaquetados para el runtime de EdgeSpeak; el autor advierte de que no deben cargarse con otras librerias, lo que limita su reutilizacion fuera del ecosistema del producto.
+- No se publican especificaciones tecnicas (parametros, contexto, cuantizacion), lo que dificulta evaluar su idoneidad para casos concretos.
+- No hay informacion sobre sesgos, tasas de alucinacion o calidad por idioma.
+- La lista de idiomas soportados no esta en la model card; hay que consultarla en la documentacion del producto.
+- Aunque la licencia es Apache 2.0, el empaquetado propietario puede condicionar el uso real en produccion fuera de la aplicacion oficial.
+- El repositorio ocupa 57 GB; la descarga y el almacenamiento deben planificarse.
+- No se han publicado benchmarks, por lo que no es posible validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LattifAI/EdgeSpeak
-- Sitio web oficial: https://edgespeak.com/
-- Sitio web en espanol: https://edgespeak.com/es
-- Repositorio GitHub: https://github.com/lattifai/EdgeSpeak
+- Repositorio en Hugging Face: https://huggingface.co/LattifAI/EdgeSpeak
+- Sitio web y descargas: https://edgespeak.com
+- Documentacion: https://edgespeak.com/docs
+- Idiomas y modelos soportados: https://edgespeak.com/docs/languages

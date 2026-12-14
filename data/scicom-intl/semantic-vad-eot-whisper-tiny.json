@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Commentaires sur : Quel contrat de travail pour les seniors",
-      "url": "https://www.forumemploi-seniors.fr/quel-contrat-de-travail-pour-les-seniors/feed/",
-      "snippet": "L'emploi pour les seniors Commentaires sur : Quel contrat de travail pour les seniors ?"
-    },
-    {
-      "title": "Le Live Marseille : aller dans les plus grandes soirées discothèque ...",
-      "url": "http://www.lelive.free.fr/concertkevindayan/concertkevindayan842.html",
-      "snippet": "à partir de 19h les apéros party avec tapas et sushis. 93 prom Georges Pompidou 13008 MARSEILLE. Reservation : 04 91 22 10 37 - 06 68 98 73 ..."
-    },
-    {
-      "title": "Scicom-intl/semantic-vad-eot-whisper-base · Hugging Face",
-      "url": "https://huggingface.co/Scicom-intl/semantic-vad-eot-whisper-base",
-      "snippet": "The int8 export's scores sit a little lower than the tiny model's (recall at 0.5 is 0.87 vs 0.92 at the pause start), so 0.3 is this model's equivalent of the tiny model's 0.5; at 0.5 it is stricter — one more cut-off avoided, but 10 % of finished turns wait for max_delay. One cut-off turn in 300 separates it from the tiny model at matched fast-path share, which is within noise."
-    },
-    {
-      "title": "Forum Emploi Seniors",
-      "url": "https://www.forumemploi-seniors.fr/",
-      "snippet": "L’ambition de ce forum qui réunit l’ensemble des acteurs de l’emploi et de la formation professionnelle, s’articule autour des objectifs …"
-    },
-    {
-      "title": "Scicom-intl/semantic-vad-eot-whisper-small · Hugging Face",
-      "url": "https://huggingface.co/Scicom-intl/semantic-vad-eot-whisper-small",
-      "snippet": "Instructions to use Scicom-intl/semantic-vad-eot-whisper-small with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

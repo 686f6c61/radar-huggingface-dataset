@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Detect-beverage-detect-winner es un modelo de deteccion de objetos en formato ONNX publicado por el usuario manako en Hugging Face. El modelo esta especializado en la deteccion de tres clases de objetos relacionados con bebidas: vasos (cup), latas (can) y botellas (bottle). Se trata de un artefacto derivado de un "miner" ganador de una subnet, convertido en elemento de libreria mediante un puente de publicacion (subnet bridge).
+Detect-beverage-detect-winner es un modelo de deteccion de objetos en formato ONNX publicado por el usuario manako en Hugging Face. Se trata de un artefacto derivado de un "miner" ganador de una subnet de deteccion, reconvertido en elemento de libreria mediante un puente de publicacion (subnet bridge). El modelo esta especializado en la deteccion de tres clases de objetos: vasos (cup), latas (can) y botellas (bottle).
 
-La model card indica que el modelo procede del repositorio `WhiteCrow323/crow1104` en una revision concreta y que fue publicado por el puente `03f757784a33eb9e18890bf55a6e0fa0523ddbcf`. El elemento de manifiesto asociado es `manak0/Detect-beverage-detect`. El tipo de elemento declarado es `Detect` y el tipo de modelo en tiempo de ejecucion es `onnxruntime`.
+El repositorio tiene un tamano de 0,3 GB y el artefacto puntuado ocupa aproximadamente 6,5 MB, lo que sugiere un modelo de deteccion ligero, probablemente basado en una arquitectura tipo YOLO exportada a ONNX. La model card indica que proviene del repositorio ganador `BlackHole0319/newbie2` en la revision `83314f5ceffe9232a0e4f5398ba444fcc6ceb7c9`, y que fue evaluado con un benchmark sintetico fijo con un mAP50 de 0,5562.
 
-El modelo es relevante en el contexto de pipelines de vision artificial para entornos de hosteleria, retail de bebidas o sistemas de robotica de servicio, donde la deteccion especifica de estos tres contenedores puede integrarse como componente ligero. Su tamano reducido (aproximadamente 6,49 MB segun la metrica de la model card, con un repositorio de 0,2 GB) sugiere un modelo compacto orientado a inferencia en tiempo real, aunque la informacion publica disponible es muy limitada.
+Es relevante para desarrolladores que necesiten un detector de envases y bebidas listo para ejecutar con ONNX Runtime en entornos con recursos limitados, aunque su procedencia (subnet de mineria) y la ausencia de documentacion detallada exigen cautela antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de deteccion de objetos, runtime onnxruntime) |
+| Arquitectura | no disponible (exportado a ONNX; presumiblemente detector tipo YOLO, sin confirmar) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no generativo) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (no aplica; modelo de vision) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (runtime onnxruntime) |
+| Formato de pesos | ONNX (runtime: onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo. Los metadatos indican que se ejecuta mediante `onnxruntime` y que su tipo de elemento es `Detect`, lo que apunta a un modelo de deteccion de objetos exportado a formato ONNX. No se especifica si la arquitectura subyacente es YOLO, Faster R-CNN, DETR u otra familia de detectores.
+No se dispone de informacion detallada sobre la arquitectura interna. La model card solo indica el tipo de runtime (`onnxruntime`) y el tipo de elemento (`Detect`), con las clases objetivo cup, can y bottle. El tamano del artefacto puntuado (unos 6,5 MB) es compatible con un detector convolucional compacto de una etapa, pero no se confirma ni la familia arquitectonica ni el backbone.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento, el numero de imagenes, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino. La model card unicamente documenta la procedencia del artefacto (repositorio ganador `WhiteCrow323/crow1104`, revision `3df26a6006cbb22344d68aa553f0538b8ed756d2`) y el proceso de conversion mediante el puente de subnet. El rendimiento declarado en el campo `performance_map50` es de aproximadamente 0,499, lo que corresponde a un mAP@0.5 cercano al 49,9 por ciento en el benchmark sintetico registrado.
+Tampoco se documentan los datos de entrenamiento, el numero de imagenes, la composicion del dataset ni si hubo tecnicas de aumento de datos o ajuste fino. El origen es un "miner" ganador de una subnet, lo que implica que el modelo fue seleccionado por su rendimiento en una competicion automatizada, no por una publicacion academica. El benchmark asociado es de tipo `synthetic_fixed`, ejecutado el 2026-11-20, con un resultado de mAP50 de 0,5562 y un valor E de 0,0855.
 
 ## Capacidades
 
 - Deteccion de objetos de tres clases: vasos (cup), latas (can) y botellas (bottle).
-- Inferencia mediante ONNX Runtime, lo que permite despliegue en CPU y GPU con el runtime estandar de ONNX.
-- Modelo ligero (aproximadamente 6,49 MB segun la metrica de la model card), adecuado para entornos con recursos limitados.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta capacidad multilingue (no es un modelo linguistico).
-- No se documentan capacidades especiales como vision multimodal, audio o modo de razonamiento.
+- Inferencia mediante ONNX Runtime, lo que permite despliegue en CPU y GPU con el runtime estandar.
+- Modelo ligero (artefacto de ~6,5 MB) adecuado para entornos con recursos limitados.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision general.
+- No se documenta soporte de tool calling ni de agentes.
+- No se documentan capacidades multilingues (no aplica a un detector de vision).
+- No se documenta modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Deteccion de bebidas en entornos de hosteleria: el modelo puede localizar vasos, latas y botellas en imagenes de camaras fijas para inventario automatico o control de stock en bares y restaurantes.
-- Retail de bebidas: integracion en sistemas de analisis de lineal de supermercado para verificar la presencia y posicion de productos en estanterias.
-- Robotica de servicio: un brazo robotico o robot movil puede usar las detecciones para localizar contenedores de bebida y planificar la manipulacion, gracias al formato ONNX y al bajo coste computacional.
-- Control de calidad en lineas de embotellado: deteccion de botellas y latas en cintas transportadoras para descartar unidades mal posicionadas o ausentes.
-- Analisis de imagenes de eventos y catering: conteo de vasos y botellas en fotografias para estimacion de consumo o aforo.
-- Sistemas de reciclaje automatizado: clasificacion de residuos de bebida (latas y botellas) en puntos de recogida selectiva, usando la deteccion como etapa previa a la clasificacion fina.
-- Prototipado rapido en vision artificial: al ser un modelo ONNX pequeno, sirve como componente de referencia en pipelines de prueba antes de entrenar un detector especifico.
+- Control de inventario en hosteleria: el detector puede identificar vasos, latas y botellas en imagenes de estanterias o almacenes para automatizar el recuento de stock, aprovechando su tamano reducido para ejecutarse en dispositivos de borde.
+- Clasificacion de residuos: integrado en una camara de punto de recogida, permite distinguir envases (lata, botella, vaso) para separar residuos de forma automatica.
+- Analisis de lineas de envasado: en una planta industrial, el modelo puede verificar la presencia y posicion de envases en la cinta transportadora mediante inferencia ONNX de baja latencia.
+- Aplicaciones de realidad aumentada: deteccion de envases en tiempo real desde la camara de un movil para superponer informacion nutricional o promociones.
+- Monitorizacion de consumo en bares y restaurantes: conteo de bebidas servidas o consumidas a partir de imagenes de camara para analitica operativa.
+- Automatizacion de tareas de robotica de servicio: un brazo robotico puede localizar vasos, latas y botellas en una mesa para tareas de recogida o manipulacion, usando el modelo como modulo de percepcion.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una metrica de rendimiento declarada en el campo `score`:
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| synthetic_fixed (2026-11-20) | mAP50 | 0,5562 |
+| synthetic_fixed (2026-11-20) | E | 0,0855 |
+| Tamano del artefacto | MB | 6,5083 |
 
-| Metrica | Valor |
-|---|---|
-| performance_map50 | 0,49899363059916374 |
-| E | 0,07687087939855144 |
-| size_mb | 6,491322 |
-| Tipo de benchmark | synthetic_fixed |
-| Fecha de ejecucion | 2026-11-09T09:33:33.833951Z |
-
-No se han publicado resultados de benchmarks estandar (COCO, VOC u otros) en la informacion disponible. La metrica `performance_map50` corresponde a un benchmark sintetico interno del sistema de subnet, no a un conjunto de evaluacion publico reconocido.
+No se han publicado resultados de benchmarks adicionales (COCO, VOC u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; dado el tamano del modelo (aproximadamente 6,49 MB), la huella de memoria es muy reducida y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060, RTX 4090, A100, H100); el modelo no requiere GPU de gama alta.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (runtime declarado en los metadatos); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector de objetos).
+- VRAM estimada para inferencia: muy baja; con un artefacto de ~6,5 MB, cabe holgadamente en cualquier GPU consumer, aunque la cifra exacta no esta documentada.
+- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060, RTX 4090, A100, H100); el modelo es lo bastante pequeno para no requerir aceleradores de gama alta.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna; tambien es viable en CPU.
+- Opciones de despliegue: ONNX Runtime (runtime declarado), con posibilidad de usar proveedores de ejecucion como CUDA, TensorRT o CPU; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos suficientes para establecer una comparacion rigurosa con otros detectores de objetos (por ejemplo, variantes de YOLO o detectores preentrenados en COCO). Tampoco se dispone de la arquitectura base, lo que impide emparejarlo con una familia concreta.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Detect-beverage-detect-winner | no disponible | no aplica | mAP50 0,5562 (benchmark sintetico) | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada. La comparativa con detectores genericos tipo YOLOv8 o DETR no puede realizarse con datos verificables a partir de la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: no se documentan arquitectura, datos de entrenamiento, licencia ni idiomas, lo que dificulta evaluar su idoneidad para produccion.
-- Licencia no disponible: no puede confirmarse el uso comercial permitido; es imprescindible verificar la licencia antes de integrarlo en un producto.
-- Rendimiento limitado: el mAP@0.5 declarado (aproximadamente 0,499) es moderado y corresponde a un benchmark sintetico, no a un conjunto publico; el rendimiento real en imagenes del mundo real puede diferir.
-- Solo tres clases: el modelo unicamente detecta vasos, latas y botellas; no cubre otras categorias de objetos.
-- Riesgo de falsos positivos y negativos en condiciones de iluminacion, oclusion o angulos no representados en el entrenamiento, dado que no se documenta la composicion del dataset.
-- Procedencia de subnet: el modelo es un artefacto derivado de un "miner" ganador de una subnet, con un proceso de publicacion automatizado; conviene auditar el artefacto antes de usarlo en entornos criticos.
-- Sin soporte documentado de cuantizacion ni de otros formatos ademas de ONNX.
+- La licencia no esta especificada, lo que impide confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor o verificar el repositorio de origen antes de usarlo en produccion.
+- El modelo proviene de un proceso de mineria en una subnet y fue seleccionado por un benchmark sintetico fijo; su generalizacion a datos reales no esta validada.
+- Solo detecta tres clases (cup, can, bottle); cualquier otro objeto no sera reconocido.
+- No se documentan sesgos conocidos, pero al no conocerse la composicion del dataset de entrenamiento no puede descartarse un sesgo hacia determinadas condiciones de iluminacion, angulos o tipos de envase.
+- Riesgo de alucinacion: en deteccion de objetos se traduce en falsos positivos y falsos negativos; con un mAP50 de 0,5562, la precision es moderada y puede generar detecciones erroneas en escenas complejas.
+- No se documentan limitaciones de contexto ni de idioma (no aplica a un modelo de vision).
+- El repositorio no incluye pipeline declarado ni documentacion de uso, lo que dificulta la integracion sin trabajo de ingenieria adicional.
+- La fecha de creacion (2026-05-05) y actualizacion (2026-11-20) son posteriores a la fecha actual de referencia habitual; conviene verificar la integridad y procedencia del artefacto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/manako/Detect-beverage-detect-winner
-- Repositorio ganador de origen: `WhiteCrow323/crow1104` (revision `3df26a6006cbb22344d68aa553f0538b8ed756d2`)
-- Elemento de manifiesto: `manak0/Detect-beverage-detect`
-- Puente de publicacion de subnet: `03f757784a33eb9e18890bf55a6e0fa0523ddbcf`
-- Benchmark sintetico: `benchmark/synthetic/cb90e9f0-e5cb-4bc9-a220-6bcd913ba3b6.json` (referenciado en la model card)
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la busqueda web.
+- [Hugging Face: manako/Detect-beverage-detect-winner](https://huggingface.co/manako/Detect-beverage-detect-winner)
+- Repositorio de origen del ganador: `BlackHole0319/newbie2` (revision `83314f5ceffe9232a0e4f5398ba444fcc6ceb7c9`)
+- Manifiesto del elemento: `manak0/Detect-beverage-detect`
+- Puente de publicacion (subnet bridge): `cb29ccd1e071699be7cf442ae5c6edf6ecf9eca5`
+- Benchmark: `benchmark/synthetic/cb90e9f0-e5cb-4bc9-a220-6bcd913ba3b6.json` (ruta interna del repositorio)

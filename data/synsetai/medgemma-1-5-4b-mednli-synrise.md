@@ -2,97 +2,92 @@
 
 ## Resumen
 
-synsetai/medgemma-1.5-4b-mednli-synrise es un adaptador LoRA publicado por el usuario synsetai sobre el modelo base google/medgemma-1.5-4b-it, un modelo multimodal de dominio médico desarrollado por Google. El adaptador está especializado en inferencia de lenguaje natural (NLI, natural language inference) aplicada al corpus MedNLI, un conjunto de datos de inferencia textual en el ámbito clínico. El repositorio se distribuye en formato safetensors y está etiquetado como material de investigación.
+medgemma-1.5-4b-mednli-synrise es un adaptador LoRA publicado por synsetai sobre el modelo base google/medgemma-1.5-4b-it, la variante de 4.000 millones de parametros de la familia MedGemma de Google especializada en dominios clinicos. El adaptador se ha entrenado para la tarea de inferencia de lenguaje natural medica (MedNLI), es decir, determinar si una hipotesis clinica se deduce, contradice o es neutral respecto a una premisa dada. Se trata, por tanto, de un ajuste fino orientado a una tarea concreta de clasificacion de relaciones textuales en el ambito sanitario, no de un modelo conversacional general.
 
-El modelo hereda del base una arquitectura transformer con aproximadamente 4 mil millones de parámetros y capacidades de instrucción conversacional; el adaptador añade un ajuste fino específico para la tarea de determinar relaciones de implicación, contradicción o neutralidad entre pares de frases clínicas. Se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+El repositorio tiene un caracter marcadamente experimental: registra cero descargas y cero interacciones, un tamano de repo de 0,0 GB (lo que sugiere que los pesos del adaptador podrian no estar efectivamente alojados o que el conteo no se ha actualizado), y el acceso esta restringido mediante gating, por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargarlo. La licencia declarada es hai-def, una licencia de uso sanitario que impone restricciones adicionales respecto a las licencias open source habituales.
 
-La relevancia de esta ficha es acotada: el modelo es un fine-tune experimental sobre una base con licencia restringida (hai-def) y acceso gated, con documentación pública mínima. Cualquier evaluación de producción debe partir de esa base y de la ausencia de benchmarks publicados.
+Su relevancia es limitada pero acotada: sirve como ejemplo de adaptacion de un modelo medico de Google a una tarea NLI concreta mediante LoRA, y puede resultar util para investigadores que quieran reproducir o comparar estrategias de ajuste fino sobre MedGemma en tareas de inferencia clinica. No debe confundirse con un modelo listo para produccion ni con una alternativa generalista a MedGemma base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base google/medgemma-1.5-4b-it) con adaptador LoRA |
-| Parametros totales | ~4 mil millones (heredados del base; el adaptador LoRA añade un número no especificado) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre google/medgemma-1.5-4b-it (transformer decoder-only multimodal) |
+| Parametros totales | 4.000 millones en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
+| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la informacion) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | hai-def (Health AI Developer Foundations, según la etiqueta del repo) |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Idiomas soportados | en (ingles) |
+| Licencia | hai-def (Health AI Developer Foundations); acceso restringido con gating |
+| Formato de pesos | safetensors |
+| Tarea | Inferencia de lenguaje natural medica (MedNLI): entailment, contradiction, neutral |
 | Modelo base | google/medgemma-1.5-4b-it |
-| Tarea | Natural language inference (MedNLI) |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
-| Repo size | 0.0 GB (según Hugging Face) |
+| Region | us |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre google/medgemma-1.5-4b-it, un modelo de la familia MedGemma de Google orientado a tareas médicas multimodales y ajustado por instrucciones. El adaptador en sí es un LoRA (Low-Rank Adaptation) entrenado para la tarea de NLI sobre el corpus MedNLI, que consiste en pares de premisa e hipótesis extraídos de notas clínicas con etiquetas de implicación, contradicción y neutralidad.
+El modelo es un adaptador LoRA aplicado sobre MedGemma 1.5 4B IT, la variante instruida de 4.000 millones de parametros de la familia MedGemma de Google, construida a su vez sobre la arquitectura Gemma 3 con capacidades multimodales (texto e imagen). El adaptador congela los pesos del modelo base e introduce matrices de bajo rango entrenables en las capas de atencion y proyeccion, lo que reduce drasticamente el coste de ajuste fino y el tamano del artefacto resultante. El entrenamiento se ha orientado especificamente a la tarea MedNLI, un corpus de inferencia de lenguaje natural en el dominio clinico derivado de notas de alta hospitalaria del conjunto MIMIC-III y anotado por profesionales medicos.
 
-No se dispone de información pública sobre el número de tokens de entrenamiento, la composición exacta del dataset, hiperparámetros del LoRA (rango, alpha, módulos objetivo), ni sobre si se aplicaron etapas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas específicas del adaptador más allá del ajuste fino supervisado sobre MedNLI. El repositorio no incluye model card con detalles de entrenamiento.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, el rango del adaptador, la tasa de aprendizaje ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio ajuste LoRA. El campo base_model:adapter en las etiquetas confirma que se trata de un adaptador y no de un modelo completo, por lo que su uso requiere cargar primero el modelo base y superponer los pesos del adaptador.
 
 ## Capacidades
 
-- Inferencia de lenguaje natural (NLI) en dominio clínico: clasificación de pares premisa-hipótesis en las categorías de implicación, contradicción y neutralidad.
-- Generación de texto y razonamiento heredados del modelo base MedGemma 1.5 4B IT.
-- Capacidades conversacionales de instrucción heredadas del base.
-- Capacidades multimodales potenciales heredadas del base (no confirmadas para el adaptador en la información disponible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta del repositorio.
-- Modo thinking, visión o audio específicos del adaptador: no disponible.
+- Clasificacion de relaciones de inferencia en textos clinicos: entailment, contradiction y neutral sobre pares premisa-hipotesis de ambito medico.
+- Razonamiento sobre lenguaje natural clinico heredado del modelo base MedGemma 1.5 4B IT.
+- Capacidades multimodales potenciales (texto e imagen) heredadas del modelo base, aunque el adaptador esta especializado en una tarea textual.
+- Soporte de tool calling y function calling: no documentado para este adaptador; el modelo base podria soportarlo, pero no se confirma en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Modo thinking explicito: no disponible.
 
 ## Casos de uso
 
-- Clasificación de pares de frases clínicas: el adaptador puede emplearse para determinar si una hipótesis clínica se sigue de una premisa extraída de una nota médica, útil en pipelines de extracción de información sanitaria.
-- Validación de consistencia en resúmenes clínicos: dado un resumen generado y el texto original, evaluar si cada afirmación del resumen está implicada, es neutral o contradice el original.
-- Detección de contradicciones en historia clínica: comparar entradas sucesivas del registro de un paciente para señalar afirmaciones incompatibles.
-- Anotación asistida de corpus MedNLI: generar etiquetas preliminares para revisión humana en proyectos de investigación que necesiten ampliar datasets de NLI clínico.
-- Filtrado de pares pregunta-respuesta en bases de conocimiento médico: descartar pares donde la respuesta contradice la evidencia de origen.
-- Evaluación de sistemas de QA biomédico: usar el adaptador como juez de entailment para medir la fidelidad de respuestas generadas por otros modelos frente a pasajes de referencia.
-- Investigación en robustez de NLI clínico: al ser un fine-tune pequeño y reproducible sobre un base público, sirve como punto de partida para estudiar sensibilidad a negaciones, abreviaturas y jerga médica.
+- Investigacion en NLI clinica: el adaptador permite reproducir y comparar resultados de inferencia de lenguaje natural medica sobre MedGemma, sirviendo como linea base para experimentos academicos sobre entailment en notas clinicas.
+- Evaluacion de estrategias de ajuste fino: al ser un LoRA sobre un modelo medico conocido, resulta util para estudiar como responde MedGemma a tecnicas de bajo rango en tareas de clasificacion restringida.
+- Deteccion de contradicciones en historiales clinicos: el modelo puede aplicarse a pares de afirmaciones extraidas de informes para identificar inconsistencias, siempre en un entorno de investigacion y con supervision humana.
+- Verificacion de hipotesis diagnosticas: dado un fragmento de historia clinica (premisa) y una hipotesis, el modelo clasifica si esta se deduce, contradice o es neutral, como componente de un sistema de apoyo a la decision.
+- Filtrado de pares textuales en pipelines de datos medicos: util para descartar pares de frases contradictorias en la construccion de corpus clinicos anotados.
+- Prototipado de sistemas de pregunta-respuesta verificable: el componente NLI puede integrarse en arquitecturas de retrieval-augmented generation para validar que la respuesta generada se deduce de las fuentes recuperadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 8 GB solo para los pesos del base de 4B, más overhead de activaciones y del adaptador; en la práctica, 10-12 GB para secuencias cortas.
-- Cuantización a 8 bits: ~4-5 GB de VRAM; a 4 bits: ~2,5-3 GB, aunque no se documentan cuantizaciones oficiales del adaptador.
-- GPU recomendadas: A100 40 GB, H100, L40S para despliegue concurrente; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para inferencia en fp16.
-- GPU de consumo: cabe en RTX 4080 (16 GB), RTX 4070 Ti (12 GB) con cuantización, y en GPUs de 8 GB solo con cuantización agresiva.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para el base; el adaptador LoRA requiere cargarlo junto al base con PEFT o fusionarlo previamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 4.000 millones de parametros requiere aproximadamente 8-9 GB en precision fp16 y en torno a 4-5 GB en cuantizacion de 4 bits; el adaptador LoRA anade una sobrecarga minima.
+- GPU recomendadas: A100, H100 o L40S para despliegue en fp16 con margen; RTX 4090, RTX 3090 o RTX 4080 para inferencia en consumer con cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM en fp16 y 6 GB en cuantizacion de 4 bits.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador, vLLM o TGI para servir el modelo fusionado, llama.cpp u Ollama si se convierte a GGUF (no confirmado en la informacion).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| synsetai/medgemma-1.5-4b-mednli-synrise | ~4B + LoRA | no disponible | NLI clínico (MedNLI) | hai-def | Gated |
-| google/medgemma-1.5-4b-it | ~4B | no disponible | Médico general multimodal | hai-def | Gated |
-| Modelos NLI clínicos tipo BioBERT/PubMedBERT fine-tune | ~110M-340M | 512 tokens típicamente | NLI clínico | MIT / Apache-2.0 en muchos casos | Abierto |
+| medgemma-1.5-4b-mednli-synrise | 4B (base) + LoRA | no disponible | NLI clinica (MedNLI) | hai-def (gated) | Restringida, 0 descargas |
+| google/medgemma-1.5-4b-it | 4B | no disponible | Multimodal medica general | Gemma terms | Publica |
+| Modelos NLI clinicos especializados (p. ej. BioBERT o PubMedBERT ajustados a MedNLI) | 110M-340M | 512 tokens tipicamente | NLI clinica | MIT / Apache 2.0 (segun variante) | Publica |
 
-La comparación con alternativas tipo BioBERT fine-tuneado en MedNLI es relevante por tamaño y coste: un encoder de 110M-340M ofrece latencia menor y licencias más permisivas, a costa de no disponer de generación ni capacidades conversacionales. El adaptador de synsetai solo tiene sentido si se necesita combinar NLI con las capacidades generativas del base MedGemma.
+La comparativa con alternativas especializadas en MedNLI como BioBERT o PubMedBERT resulta relevante porque estos modelos, mucho mas pequenos, suelen obtener resultados competitivos en la tarea especifica con un coste computacional muy inferior. No se dispone de datos de rendimiento del adaptador que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia de que el adaptador supere al base ni a alternativas en MedNLI.
-- Cero descargas y cero likes: sin validación comunitaria; el artefacto puede estar incompleto o mal documentado.
-- Repo size de 0.0 GB: posiblemente el adaptador no está subido o el tamaño es inferior a la resolución de Hugging Face; verificar antes de usar.
-- Licencia hai-def (Health AI Developer Foundations): restricciones específicas para uso clínico y comercial; requiere revisión legal antes de cualquier despliegue en producción sanitaria.
-- Acceso gated: es necesario aceptar condiciones en Hugging Face y disponer de token de autenticación.
-- Idioma limitado al inglés: no apto para NLI clínico en castellano sin entrenamiento adicional.
-- Riesgo de alucinación heredado del base generativo, especialmente en contextos clínicos largos o con terminología ambigua.
-- Sesgos potenciales del corpus MedNLI (procedente de notas clínicas de un sistema sanitario concreto) que pueden no generalizar a otras poblaciones.
-- No es un dispositivo médico: no debe usarse para diagnóstico ni decisiones clínicas sin validación regulatoria.
-- Contexto máximo no documentado: riesgo de truncamiento en notas clínicas largas.
-- Sin información sobre hiperparámetros del LoRA ni receta de entrenamiento: difícil reproducir o auditar.
+- Modelo de investigacion: el repositorio lo etiqueta explicitamente como research y no documenta validacion en produccion.
+- Cero descargas y cero likes: no hay evidencia de uso real ni de validacion por parte de la comunidad.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que limita su uso en pipelines automatizados y en entornos corporativos.
+- Licencia hai-def: impone restricciones de uso sanitario que deben revisarse antes de cualquier aplicacion comercial; no es una licencia open source permisiva.
+- Idioma: solo ingles, lo que limita su aplicacion directa en castellano sin traduccion o ajuste adicional.
+- Riesgo de alucinacion: aunque la tarea NLI es de clasificacion cerrada, el modelo base puede generar texto libre si no se restringe la salida.
+- Sesgos: el corpus MedNLI procede de MIMIC-III, con sesgos demograficos y de practica clinica propios de un unico sistema hospitalario estadounidense.
+- No apto para uso clinico directo: cualquier aplicacion en decision medica requiere validacion externa, supervision profesional y cumplimiento normativo.
+- Tamano del repo de 0,0 GB: conviene verificar que los pesos del adaptador esten efectivamente disponibles antes de planificar su uso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/synsetai/medgemma-1.5-4b-mednli-synrise
 - Modelo base: https://huggingface.co/google/medgemma-1.5-4b-it
-- Corpus MedNLI (referencia de la tarea): no disponible en la información proporcionada
-- Paper o blog del adaptador: no disponible
-- Repositorio de código: no disponible
+- Paper de MedGemma (Google): no disponible en la informacion proporcionada
+- Paper de MedNLI: no disponible en la informacion proporcionada
+- Repositorio de codigo: no disponible
+- Demo: no disponible

@@ -2,96 +2,98 @@
 
 ## Resumen
 
-`jacobsamas/shorts-studio-models` es un repositorio de modelos de reconocimiento automático del habla (ASR) para siete idiomas de la India, empaquetados en el formato ggml de 8 bits (q8_0) que consume whisper.cpp. Lo publica el usuario Jacob Samas como parte de Shorts Studio, con el objetivo declarado de generar subtítulos offline sin depender de servicios en la nube. No se trata de un modelo nuevo: cada fichero es una conversión de formato de un modelo Whisper previamente ajustado por terceros, sin reentrenamiento alguno.
+`jacobsamas/shorts-studio-models` es un repositorio de modelos de reconocimiento automatico del habla (ASR) para siete idiomas de la India, empaquetados en formato ggml de 8 bits (q8_0) para su uso con whisper.cpp. No se trata de un modelo entrenado desde cero ni de una familia nueva: cada fichero es una conversion de formato de un modelo Whisper original ya publicado, realizada por el autor del repositorio para integrar subtitulos automaticos offline en la aplicacion Shorts Studio.
 
-El repositorio agrupa seis variantes basadas en Whisper Small (hindi, tamil, telugu, kannada, gujarati y malayalam) y una basada en Whisper Medium (bengalí). Las versiones de los seis primeros idiomas proceden de los ajustes finos publicados por el SPRING Lab del IIT Madras (cuenta `vasista22`), mientras que el malayalam proviene de `vrclc/Whisper-small-Malayalam` y el bengalí de `bengaliAI/tugstugi_bengaliai-asr_whisper-medium`. Todos los originales derivan de OpenAI Whisper y se distribuyen con licencia Apache-2.0.
+Los modelos subyacentes son variantes de OpenAI Whisper de tamano *small* (excepto el de bengali, basado en *medium*) afinadas por el SPRING Lab del IIT Madras (usuario `vasista22`) para hindi, tamil, telugu, kannada y gujarati, por `vrclc` para malayalam y por `bengaliAI` para bengali. La relevancia practica del repositorio es la distribucion: al estar en ggml q8_0, los ficheros se ejecutan en CPU sin necesidad de GPU ni de conexion a internet, lo que facilita el despliegue en dispositivos modestos.
 
-Su relevancia es práctica más que investigadora: ofrece un paquete listo para usar con whisper.cpp en aplicaciones de subtitulado local para idiomas con poca cobertura en herramientas comerciales, con la ventaja de la inferencia en CPU y la ausencia de llamadas a API. El repositorio ocupa 2,4 GB y no registra descargas ni interacciones en Hugging Face en el momento de la consulta.
+El repositorio ocupa 2,7 GB y no registra descargas ni interacciones en el momento de la consulta. Su valor esta en la curacion y el empaquetado, no en una contribucion arquitectonica o de entrenamiento propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI), convertido a ggml |
-| Parametros totales | no disponible (Whisper Small: ~244 M; Whisper Medium: ~769 M, segun el modelo original) |
+| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI) |
+| Parametros totales | ~244 M (variantes *small*); ~769 M (bengali, *medium*) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper trabaja con ventanas de audio de 30 s) |
-| Tipos de cuantizacion | q8_0 (8 bits) exclusivamente |
-| Idiomas soportados | hindi (hi), tamil (ta), telugu (te), kannada (kn), gujarati (gu), malayalam (ml), bengali (bn) |
+| Longitud de contexto | 30 segundos de audio por ventana (ventana nativa de Whisper) |
+| Tipos de cuantizacion | q8_0 (8 bits) en formato ggml |
+| Idiomas soportados | hindi, tamil, telugu, kannada, gujarati, malayalam, bengali |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ggml (.bin) para whisper.cpp |
+| Formato de pesos | ggml (`.bin`), para whisper.cpp; el repositorio tambien incluye la etiqueta onnx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de OpenAI Whisper: un transformer encoder-decoder entrenado para transcripción y traducción de voz, que procesa audio en ventanas de 30 segundos y genera tokens de texto de forma autorregresiva. El repositorio no aporta ningún entrenamiento propio; cada fichero es una conversión de los pesos originales al formato ggml con cuantización q8_0, pensada para ejecución eficiente en CPU mediante whisper.cpp.
+Cada fichero corresponde a la arquitectura Whisper original: un transformer encoder-decoder con atencion completa, entrenado por OpenAI para transcripcion y traduccion de voz, con espectrogramas Mel como entrada y ventanas de 30 segundos. Los modelos *small* tienen 12 capas de encoder y 12 de decoder con 768 dimensiones de modelo; el *medium* de bengali tiene 24 capas en cada bloque y 1024 dimensiones.
 
-Los ajustes finos originales fueron realizados por el SPRING Lab del IIT Madras para seis idiomas (hindi, tamil, telugu, kannada, gujarati y malayalam), y por `bengaliAI` y `vrclc` para bengalí y malayalam respectivamente. No se dispone en la información proporcionada de detalles sobre el volumen de datos de ajuste, la composición de los corpus ni si se aplicaron técnicas de RLHF o DPO; los modelos Whisper originales se entrenaron con aprendizaje supervisado sobre pares audio-transcripción. La innovación técnica del repositorio es, por tanto, exclusivamente de empaquetado y distribución: formato ggml cuantizado a 8 bits para inferencia offline.
+El autor del repositorio no ha entrenado ni afinado nada: la model card indica explicitamente que "nothing here was retrained" y que cada fichero es una conversion de formato del modelo original. El afinamiento para cada idioma lo realizaron los equipos originales (SPRING Lab del IIT Madras para cinco idiomas, `vrclc` para malayalam y `bengaliAI` para bengali) partiendo de los pesos de OpenAI Whisper. No se dispone de informacion sobre volumen de datos de afinamiento, composicion del corpus ni uso de tecnicas de RLHF o DPO en la informacion proporcionada.
+
+La innovacion tecnica del repositorio es la conversion a ggml q8_0, que reduce el peso de los ficheros y permite inferencia en CPU con whisper.cpp, sin dependencias de CUDA ni de frameworks de deep learning completos.
 
 ## Capacidades
 
-- Transcripción de voz a texto en hindi, tamil, telugu, kannada, gujarati, malayalam y bengalí.
-- Generación de subtítulos offline sin conexión a servicios externos.
-- Ejecución en CPU mediante whisper.cpp, sin requerir GPU.
-- Procesamiento de audio en ventanas de 30 segundos, propio de la arquitectura Whisper.
-- Capacidad potencial de traducción al inglés heredada de Whisper (no confirmada explícitamente para estos ajustes finos en la información disponible).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta soporte de visión ni audio más allá de la transcripción estándar.
-- No se documenta modo de razonamiento (thinking mode) ni capacidades multimodales adicionales.
+- Transcripcion de voz a texto (speech-to-text) en siete idiomas de la India: hindi, tamil, telugu, kannada, gujarati, malayalam y bengali.
+- Generacion de subtitulos con marcas de tiempo, apta para postproduccion de video.
+- Ejecucion offline en CPU mediante whisper.cpp, sin GPU ni conexion de red.
+- Un modelo por idioma, lo que evita confusiones entre lenguas y simplifica el enrutado en produccion.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de modo thinking, vision, audio adicional ni capacidades de agente.
+- No traduce: la salida es transcripcion en el idioma de entrada (Whisper base soporta traduccion, pero no se documenta su uso en este empaquetado).
+- Capacidad multilingue limitada a los siete idiomas listados; no se garantiza comportamiento en otros.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeos cortos en hindi: el modelo transcribe el audio localmente y permite generar ficheros de subtítulos sin subir el contenido a un servicio en la nube, lo que reduce costes y preserva la privacidad.
-- Generación de subtítulos para contenido educativo en tamil y telugu: útil para plataformas que publican clases grabadas y necesitan transcripciones en idiomas regionales con poca cobertura comercial.
-- Accesibilidad en aplicaciones móviles: al ejecutarse con whisper.cpp en CPU, puede integrarse en apps de escritorio o dispositivos sin GPU para transcribir notas de voz en kannada o gujarati.
-- Archivado y búsqueda de audio en bengalí: la transcripción permite indexar grabaciones (entrevistas, reuniones) y hacerlas buscables por texto.
-- Preprocesado de datasets multilingües: investigadores que necesitan transcribir corpus de audio en malayalam o hindi pueden usar estos modelos como paso previo a anotación manual.
-- Prototipado rápido de pipelines ASR: al estar en formato ggml y con licencia Apache-2.0, sirven para validar un producto de transcripción antes de invertir en modelos mayores o servicios gestionados.
-- Herramientas de creación de contenido para redes: integración en editores de vídeo que generan subtítulos automáticos en varios idiomas indios a partir de una única pista de audio.
+- Generacion de subtitulos para videos cortos: Shorts Studio puede transcribir audio en hindi, tamil o bengali y producir subtitulos con marcas de tiempo usando whisper.cpp en local, sin coste por API ni envio de audio a terceros.
+- Postproduccion offline en estudios pequenos: el modelo q8_0 corre en CPU, de modo que un editor puede subtitular material en varias lenguas indias en un portatil sin GPU dedicada.
+- Archivado y busqueda de contenido audiovisual: transcribir un catalogo de videos en tamil o telugu permite indexar y buscar por texto dentro de la biblioteca.
+- Accesibilidad para audiencias sordas: generar subtitulos en lenguas regionales de la India para contenido educativo o divulgativo que de otro modo no tendria transcripcion.
+- Herramientas de creacion de contenido para creadores regionales: un creador que publica en kannada o malayalam puede automatizar los subtitulos de sus videos con un unico binario y sin infraestructura en la nube.
+- Investigacion en ASR de bajos recursos: el repositorio sirve como punto de partida reproducible para comparar el rendimiento de las variantes *small* y *medium* en lenguas indias, ya que los pesos originales estan enlazados.
+- Prototipado rapido de pipelines de voz: al estar en ggml, se integra en scripts de linea de comandos y en aplicaciones de escritorio sin necesidad de Python ni de dependencias pesadas.
+- Transcripcion de entrevistas o reuniones en hindi o gujarati: el modelo *small* ofrece un equilibrio razonable entre velocidad y precision para audio de voz clara en CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas WER, MMLU ni comparativas numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para ejecución en CPU con whisper.cpp; los modelos Small en q8_0 ocupan del orden de cientos de MB y el Medium en q8_0 alrededor de 1 GB, aunque el tamaño exacto por fichero no se detalla en la información proporcionada.
-- GPU recomendadas: no se especifican; whisper.cpp puede usar aceleración GPU opcional (CUDA, Metal, Vulkan) pero el repositorio está orientado a inferencia offline, presumiblemente en CPU.
-- ¿Cabe en GPU de consumo? Sí, por el tamaño reducido de los modelos Small y Medium cuantizados, aunque no se aportan requisitos oficiales.
-- Opciones de despliegue: whisper.cpp (formato nativo ggml); no se documenta compatibilidad con vLLM, TGI, Ollama u otros servidores de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica en el formato distribuido; los ficheros ggml q8_0 estan pensados para inferencia en CPU. Como referencia, un Whisper *small* en q8_0 ocupa del orden de 250-300 MB y un *medium* en q8_0 del orden de 800 MB-1 GB.
+- GPU recomendadas: no son necesarias. Si se desea aceleracion, whisper.cpp admite CUDA y Metal, y funcionaria en RTX 3060/4090, A100 o H100, aunque el modelo es demasiado pequeno para aprovecharlas.
+- Cabe en cualquier GPU de consumo e incluso en Raspberry Pi y moviles de gama media, al estar orientado a CPU.
+- Opciones de despliegue: whisper.cpp (formato nativo), y conversiones adicionales a otros runners compatibles con ggml. El repositorio tambien etiqueta onnx, aunque no se detalla que ficheros ONNX incluye.
+- Latencia y throughput: no disponibles. En CPU, un Whisper *small* q8_0 suele transcribir audio en tiempo real o mas rapido en procesadores modernos, pero no hay mediciones publicadas para estos ficheros concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| jacobsamas/shorts-studio-models | Whisper Small / Medium (cuantizado q8_0) | ventanas de 30 s | 7 idiomas indios | Apache-2.0 | ggml |
-| vasista22/whisper-hindi-small (original) | ~244 M | ventanas de 30 s | hindi | Apache-2.0 | safetensors / PyTorch |
-| vrclc/Whisper-small-Malayalam (original) | ~244 M | ventanas de 30 s | malayalam | Apache-2.0 | safetensors / PyTorch |
-| bengaliAI/tugstugi_bengaliai-asr_whisper-medium (original) | ~769 M | ventanas de 30 s | bengalí | Apache-2.0 | safetensors / PyTorch |
+| shorts-studio-models (este repo) | ~244 M / ~769 M | 7 lenguas indias | 30 s de audio | Apache-2.0 | ggml q8_0 |
+| OpenAI Whisper small | ~244 M | ~99 idiomas | 30 s de audio | MIT | safetensors, ggml |
+| OpenAI Whisper medium | ~769 M | ~99 idiomas | 30 s de audio | MIT | safetensors, ggml |
+| vasista22/whisper-hindi-small | ~244 M | hindi | 30 s de audio | Apache-2.0 | safetensors |
 
-La comparativa se limita a los modelos de origen, ya que no se dispone de datos de rendimiento ni de alternativas evaluadas en la información proporcionada.
+La diferencia frente a Whisper original es el afinamiento especifico por lengua india y el empaquetado q8_0 listo para whisper.cpp. Frente a los modelos `vasista22` originales, este repositorio solo cambia el formato y agrupa siete idiomas en un unico artefacto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una conversión de formato; cualquier limitación de los modelos originales se hereda sin cambios.
-- Solo se distribuye en cuantización q8_0; no hay versiones en fp16, q4 o q5 en el repositorio.
-- La cobertura lingüística se limita a siete idiomas indios; no se documenta comportamiento en otros idiomas.
-- No se han publicado métricas de calidad (WER, CER) en la información disponible, por lo que el rendimiento real es incierto.
-- Riesgo de alucinación y errores de transcripción inherente a los modelos Whisper, especialmente en audio con ruido o acentos no representados en el ajuste fino.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos originales y de Whisper (MIT) en la cadena de derivación.
-- El repositorio no registra descargas ni validación comunitaria; su madurez y mantenimiento no están contrastados.
-- No se documenta soporte para audio de más de 30 segundos sin segmentación previa.
-- El tamaño del repo (2,4 GB) incluye los siete ficheros; la descarga individual de cada modelo no se detalla.
+- No es un modelo nuevo: cualquier limitacion de los modelos originales (sesgos del corpus de afinamiento, errores en audio con ruido o acentos no representados) se hereda sin cambios.
+- Riesgo de alucinacion en pasajes de silencio o ruido: Whisper tiende a inventar texto cuando no hay habla clara; conviene aplicar umbrales de confianza y deteccion de silencio.
+- Cobertura limitada a siete idiomas; no se garantiza calidad en otras lenguas ni en code-switching entre hindi e ingles, frecuente en contenido real.
+- El modelo de bengali es *medium*, mas pesado y lento en CPU que el resto de variantes *small*.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia de cada modelo original enlazado (todos Apache-2.0 segun la model card) y la de OpenAI Whisper (MIT) para los pesos base.
+- El repositorio no registra descargas ni validacion de la comunidad; no hay evidencia publica de calidad en produccion.
+- El autor no documenta el proceso de conversion ni incluye scripts reproducibles en la informacion disponible.
+- No se dispone de informacion sobre el rendimiento en audio de mas de 30 segundos: whisper.cpp segmenta automaticamente, pero la calidad en audios largos depende de esa segmentacion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jacobsamas/shorts-studio-models
-- Perfil del autor: https://huggingface.co/jacobsamas/models
 - Modelo original hindi: https://huggingface.co/vasista22/whisper-hindi-small
 - Modelo original tamil: https://huggingface.co/vasista22/whisper-tamil-small
 - Modelo original telugu: https://huggingface.co/vasista22/whisper-telugu-small
 - Modelo original kannada: https://huggingface.co/vasista22/whisper-kannada-small
 - Modelo original gujarati: https://huggingface.co/vasista22/whisper-gujarati-small
 - Modelo original malayalam: https://huggingface.co/vrclc/Whisper-small-Malayalam
-- Modelo original bengalí: https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium
+- Modelo original bengali: https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- whisper.cpp: https://github.com/ggerganov/whisper.cpp

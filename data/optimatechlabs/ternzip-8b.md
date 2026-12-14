@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Ternzip-8b es un paquete de compresión sin pérdida del checkpoint Ternary Bonsai 8B, publicado por Optimatech Labs. No se trata de un modelo nuevo ni de un fine-tune: es una recompresión byte-exacta del GGUF Q2_0 original de Prism ML, empaquetada en un formato propietario (`.trits`) que requiere un cargador específico para su uso. El archive completo ocupa 1.623.736.952 bytes (1,624 GB), frente a los 2.182.184.672 bytes (2,12 GB) del GGUF de Prism, lo que supone un ahorro de 558,45 MB (25,59 %).
+Ternzip-8b es un paquete de recompresión sin pérdida del modelo Ternary Bonsai 8B de Prism ML, publicado por Optimatech Labs. No es un modelo nuevo: es una redistribución del GGUF Q2_0 original de Ternary Bonsai 8B en un formato propietario (`.trits`) que reduce el tamaño del archivo de 2.182 GB a 1.624 GB, un ahorro del 25,59 % (558,45 MB) manteniendo la reconstrucción bit a bit de todos los pesos y escalas.
 
-El modelo subyacente es Ternary Bonsai 8B, derivado de Qwen3-8B y ternarizado por Prism ML. Al ser una ternarización, los pesos se representan con tres valores posibles, lo que reduce drásticamente el espacio frente a FP16, aunque en este caso el punto de partida ya era un Q2_0 GGUF de 2,12 GB. Ternzip añade una capa de compresión estadística sobre ese checkpoint ya cuantizado.
+El modelo subyacente, Ternary Bonsai 8B, es una versión ternaria (1,58 bits) derivada de Qwen3-8B, por lo que hereda la arquitectura transformer de Qwen3 con aproximadamente 8.000 millones de parámetros. Ternzip no altera el comportamiento del modelo; solo cambia cómo se almacenan los pesos en disco, lo que lo hace relevante para escenarios con restricciones de almacenamiento y ancho de banda, especialmente en Apple Silicon.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de compresión sin pérdida aplicada a pesos ternarios; por otro, advierte de que el artefacto publicado no es directamente consumible por las herramientas estándar de inferencia (llama.cpp, vLLM, Ollama). Su uso exige restaurar el GGUF original mediante el loader Ternzip v0.1.0, con CPython 3.14 y Rust estable instalados. El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 20 de noviembre de 2026.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica de compresión sin pérdida aplicada a pesos ternarios (emparejamiento de filas y columnas más codificación rANS); por otro, advierte de que el archivo no es directamente consumible por llama.cpp ni por otras herramientas estándar, ya que requiere un cargador propio. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ternario (derivado de Qwen3-8B, ternarizado por Prism ML); pesos con tres valores posibles |
-| Parametros totales | 8B (modelo base Ternary Bonsai 8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Ternario con escalas FP16 (formato Q2_0 GGUF); empaquetado propietario `.trits` con compresion rANS |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con NOTICE de Prism ML y licencia Qwen de Alibaba Cloud) |
-| Formato de pesos | `.trits` (archive Ternzip, 1.624 GB); restaurable a GGUF Q2_0 (2,12 GB) |
+| Arquitectura | Transformer (derivada de Qwen3-8B), pesos ternarios (1,58 bits) |
+| Parametros totales | Aproximadamente 8.000 millones (heredados de Qwen3-8B, no confirmado de forma explícita en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria Q2_0 (formato original de Prism ML); el paquete Ternzip conserva exactamente los pesos ternarios y las escalas FP16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.trits` (formato propio de Ternzip, requiere cargador específico); el GGUF Q2_0 original está disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Ternary Bonsai 8B, es una ternarizacion de Qwen3-8B desarrollada por Prism ML. Los pesos se almacenan con tres estados posibles y escalas FP16 por bloque, en el formato Q2_0 GGUF. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO durante la ternarizacion.
+El modelo subyacente es Ternary Bonsai 8B, desarrollado por Prism ML a partir de Qwen3-8B (copyright 2024 Alibaba Cloud). Se trata de un transformer con pesos ternarios (valores en {-1, 0, +1}) almacenados a 1,58 bits por peso, acompañados de escalas en FP16. La model card no detalla el proceso de entrenamiento, el número de tokens ni si hubo RLHF o DPO; esa información corresponde a la model card de Prism ML, no a la de Ternzip.
 
-La innovacion tecnica de esta release no reside en el modelo, sino en el metodo de compresion. Ternzip busca filas y columnas completas que coincidan entre capas seleccionadas, incluso cuando sus indices difieren o sus signos estan invertidos. Esas coincidencias alimentan un codificador entropico rapido basado en rANS, con probabilidades ajustadas especificamente a este checkpoint. La mayoria de tensores almacenan los indices de sus escalas FP16 como diferencias exactas respecto a predicciones de fila y columna. La decodificacion recupera cada peso y cada escala bit a bit, de ahi la calificacion de "sin perdida". El trabajo se apoya en referencias previas como TernaInfer, Intel BITCOS (arXiv:2609.16338), el empaquetado de cinco trits de llama.cpp TQ1_0 y el trabajo de Storer y Helfgott (1997) sobre block matching.
+La innovación de Ternzip es puramente de compresión. El codificador busca coincidencias de filas y columnas completas entre capas seleccionadas, incluso cuando los índices difieren o los signos están invertidos. Esas coincidencias alimentan un codificador entrópico rANS con probabilidades ajustadas a este checkpoint concreto. Además, la mayoría de los tensores almacenan los índices de sus escalas FP16 como diferencias exactas respecto a predicciones de fila y columna. La decodificación recupera cada peso y cada escala bit a bit, y el proceso de restauración verifica el SHA-256 publicado por Prism.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Ternary Bonsai 8B (derivado de Qwen3-8B).
-- Razonamiento y codigo: la model card cita ejecuciones de prueba de "story and code runs", lo que indica uso tanto narrativo como de generacion de codigo.
-- Inferencia en Apple Silicon: el loader Ternzip esta orientado a ejecucion local en hardware Apple (probado en un M4 Pro).
-- Restauracion byte-exacta del GGUF original, con verificacion del SHA-256 publicado por Prism.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles.
+- Generación de texto: el modelo subyacente es de tipo text-generation, según el pipeline declarado.
+- Razonamiento y código: hereda las capacidades de Qwen3-8B, aunque la model card de Ternzip no las detalla ni las cuantifica.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; los idiomas no están declarados.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión y audio: no disponibles; el pipeline es exclusivamente de texto.
+- Restauración del modelo: capacidad operativa destacada del paquete, con comando `./ternzip restore` y verificación de checksum.
 
 ## Casos de uso
 
-- Archivado y distribucion de checkpoints ternarios: Ternzip reduce el tamano del GGUF Q2_0 en 558,45 MB (25,59 %), util para almacenar o transferir el modelo con menos ancho de banda, siempre que el destinatario pueda restaurarlo con el loader.
-- Verificacion de integridad de pesos: el proceso de restauracion comprueba el SHA-256 publicado por Prism, lo que permite auditar que la recompresion no altero ningun bit del checkpoint original.
-- Investigacion en compresion de pesos: el metodo de block matching fila/columna combinado con rANS sirve como banco de pruebas para estudiar compresion sin perdida sobre modelos ternarios.
-- Inferencia local en Apple Silicon: con el loader Ternzip v0.1.0, el modelo se ejecuta en un M4 Pro con un tiempo de carga de aproximadamente 19 segundos y una mediana de 61,38 tokens/s de salida en diez ejecuciones greedy.
-- Desarrollo de tooling de conversion: sirve como referencia para implementar pipelines `trits` → GGUF dentro de flujos de CI que necesiten validar checkpoints antes de desplegarlos.
-- Reproduccion de benchmarks de terceros: permite comparar el rendimiento del GGUF restaurado con el TQ2_0 de 2,12 GB publicado por Minarut, usando el mismo checkpoint de origen.
+- Distribución de modelos en entornos con almacenamiento limitado: el paquete reduce el archivo en 558,45 MB frente al GGUF original, lo que facilita su transporte en dispositivos con poco espacio libre, a costa de requerir el cargador Ternzip.
+- Despliegue en Apple Silicon: el benchmark del autor sobre un M4 Pro reporta unos 19 segundos de carga y una mediana de 61,38 tokens/s de salida en diez ejecuciones greedy, con un uso de memoria física del proceso completo de 2,99 a 3,35 GB.
+- Archivado a largo plazo de checkpoints ternarios: al ser una recompresión sin pérdida con checksum SHA-256 verificado, sirve para conservar una copia compacta y comprobable del modelo original.
+- Investigación en compresión de pesos: el código fuente en GitHub documenta el emparejamiento de filas y columnas y el uso de rANS, lo que permite reproducir y extender la técnica a otros checkpoints.
+- Pipelines de CI que validan integridad de artefactos: el comando de restauración comprueba el SHA-256 publicado por Prism, útil como paso de verificación en la cadena de suministro de modelos.
+- Evaluación comparativa de formatos: permite medir el coste real de decodificación frente al GGUF TQ2_0 de 2,12 GB de Minarut en llama.cpp estándar.
+- Prototipado local de generación de texto en un portátil: con alrededor de 3 GB de memoria física total, el modelo cabe en equipos de consumo, siempre que se acepte la dependencia del cargador propietario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
-
-Los unicos datos de rendimiento publicados son de inferencia, medidos en un Apple M4 Pro con el loader Ternzip v0.1.0:
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son operativos, medidos por el autor en un Apple M4 Pro:
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de carga | ~19 s (dependencias ya instaladas) |
-| Throughput de salida (mediana, 10 ejecuciones greedy de story y code) | 61,38 tokens/s tras procesamiento del prompt |
-| Asignaciones relacionadas con el modelo (incluida reserva) | 1.999.704.327 bytes |
-| Memoria fisica del proceso completo tras generacion | 2,99–3,35 GB |
-| Tamano del archive `.trits` | 1.623.736.952 bytes (1,624 GB) |
-| Tamano del GGUF Q2_0 original | 2.182.184.672 bytes (2,12 GB) |
+| Tamano del archivo `.trits` | 1.623.736.952 bytes (1,624 GB) |
+| Tamano del GGUF Q2_0 original | 2.182.184.672 bytes (2,182 GB) |
 | Ahorro | 558,45 MB (25,59 %) |
+| Tiempo de carga | Aproximadamente 19 s |
+| Throughput de salida (mediana, 10 ejecuciones greedy) | 61,38 tokens/s |
+| Asignaciones del modelo (incluida reserva) | 1.999.704.327 bytes |
+| Memoria fisica del proceso tras generacion | 2,99–3,35 GB |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el proceso completo consume 2,99–3,35 GB de memoria fisica en Apple Silicon tras la generacion; las asignaciones ligadas al modelo suman 1.999.704.327 bytes.
-- GPU recomendadas: no hay datos para GPU NVIDIA o AMD en la informacion proporcionada; la unica medicion publicada es en Apple M4 Pro.
-- Cabe en GPU consumer: no confirmado. El unico entorno validado es Apple Silicon con memoria unificada.
-- Opciones de despliegue: el archive `.trits` requiere el loader Ternzip v0.1.0 (CPython 3.14 + Rust estable) para restaurar el GGUF. Una vez restaurado, el GGUF Q2_0 puede usarse con llama.cpp; existe tambien un GGUF TQ2_0 de 2,12 GB publicado por Minarut compatible con llama.cpp. No se documenta soporte para vLLM, Ollama ni TGI.
-- Latencia y throughput: ~19 s de carga y 61,38 tokens/s de salida mediana en M4 Pro (ver tabla anterior).
+- VRAM o memoria unificada estimada: alrededor de 2 GB para las asignaciones del modelo y entre 2,99 y 3,35 GB de memoria física del proceso completo, según la medición del autor en Apple M4 Pro.
+- GPU recomendadas: no hay datos para GPU discretas; el benchmark publicado es exclusivamente sobre Apple Silicon (M4 Pro).
+- Compatibilidad con GPU de consumo: por tamaño, el modelo debería caber en GPUs con 4 GB o más de VRAM, pero no se ha verificado con el cargador Ternzip.
+- Opciones de despliegue: el archivo `.trits` requiere el cargador propio de Ternzip v0.1.0 (CPython 3.14 y Rust estable). Para llama.cpp y Ollama existe el GGUF TQ2_0 de Minarut (2,12 GB), no el paquete Ternzip.
+- Latencia y throughput: 61,38 tokens/s de mediana en M4 Pro tras el procesamiento del prompt; no hay datos para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ternzip-8b (esta ficha) | 8B (ternario) | `.trits`, 1,624 GB | no disponible | Apache 2.0 | HF, requiere loader Ternzip |
-| Ternary Bonsai 8B Q2_0 (Prism ML) | 8B (ternario) | GGUF Q2_0, 2,12 GB | no disponible | Apache 2.0 (con NOTICE) | HF, uso directo con llama.cpp |
-| Ternary Bonsai 8B TQ2_0 (Minarut) | 8B (ternario) | GGUF TQ2_0, 2,12 GB | no disponible | no disponible | HF, compatible con llama.cpp |
-
-La comparativa se limita a variantes del mismo checkpoint, ya que no se dispone de datos de rendimiento frente a otros modelos de 8B. Ternzip gana en tamano de almacenamiento (25,59 % menos) pero pierde en usabilidad directa al exigir un loader propio; las dos variantes GGUF son consumibles por llama.cpp sin pasos previos.
+| Modelo | Parametros | Formato | Tamano en disco | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ternzip-8b (este) | Aproximadamente 8B | `.trits` (cargador propio) | 1,624 GB | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| Ternary Bonsai 8B Q2_0 (Prism ML) | Aproximadamente 8B | GGUF Q2_0 | 2,182 GB | No disponible | Apache 2.0 | Hugging Face (origen) |
+| Ternary Bonsai 8B TQ2_0 (Minarut) | Aproximadamente 8B | GGUF TQ2_0 compatible con llama.cpp | 2,12 GB | No disponible | Apache 2.0 | Hugging Face |
+| Qwen3-8B (modelo de partida) | 8B | Safetensors, GGUF | Variable según cuantizacion | No disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El archive `.trits` no es un formato estandar: no puede cargarse directamente en llama.cpp, vLLM, Ollama ni TGI. Requiere el loader Ternzip v0.1.0 con CPython 3.14 y Rust estable.
-- Es una release no oficial de terceros: Optimatech Labs solo cambio el formato de almacenamiento del checkpoint de Prism ML; no hay validacion independiente de calidad del modelo.
-- Licencia: Apache 2.0, pero con obligaciones de atribucion a Prism ML (NOTICE) y a Alibaba Cloud por Qwen3-8B (QWEN-LICENSE). Revisar ambos ficheros antes de uso comercial.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto; no pueden evaluarse sin restaurar el GGUF y ejecutar pruebas.
-- El rendimiento publicado se limita a un Apple M4 Pro; no hay datos de throughput en GPU NVIDIA, AMD ni en CPU x86.
-- El repo registra 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion o validacion por parte de la comunidad.
-- La restauracion verifica el SHA-256 de Prism, pero el proceso de decodificacion depende de una implementacion concreta; cualquier divergencia en el loader podria producir un GGUF corrupto sin deteccion temprana.
+- No es un modelo nuevo: es una recompresión de terceros, no oficial, de Ternary Bonsai 8B; Prism ML no la respalda.
+- El archivo `.trits` no es directamente utilizable por llama.cpp, Ollama, vLLM ni TGI; exige el cargador Ternzip v0.1.0 y dependencias concretas (CPython 3.14 y Rust estable).
+- La model card no documenta sesgos, tasas de alucinación ni comportamiento multilingüe del modelo subyacente.
+- No hay datos de benchmarks de calidad; no se puede afirmar que el modelo ternario mantenga el rendimiento de Qwen3-8B en tareas concretas.
+- El rendimiento medido (61,38 tokens/s) corresponde únicamente a un Apple M4 Pro; no hay datos para GPU NVIDIA, AMD ni para otros chips de Apple.
+- La licencia Apache 2.0 se aplica al paquete, pero el modelo base arrastra las condiciones de Qwen (Alibaba Cloud) y el aviso de Prism ML; conviene revisar `NOTICE.txt` y `QWEN-LICENSE.txt` antes de un uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en noviembre de 2026; no hay evidencia de uso en producción ni de mantenimiento a largo plazo.
+- La verificación de integridad depende del SHA-256 publicado por Prism; si el archivo original cambia de ubicación, la restauración puede fallar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/optimatechlabs/ternzip-8b
-- Archive `.trits`: https://huggingface.co/optimatechlabs/ternzip-8b/resolve/main/ternzip-8b.trits
-- Checksums: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/SHA256SUMS
+- Repositorio en Hugging Face: https://huggingface.co/optimatechlabs/ternzip-8b
+- Descarga del archivo `.trits`: https://huggingface.co/optimatechlabs/ternzip-8b/resolve/main/ternzip-8b.trits
+- Checksum SHA-256: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/SHA256SUMS
 - GGUF original de Prism ML: https://huggingface.co/prism-ml/Ternary-Bonsai-8B-gguf/blob/c2aefbeb4b24469cd11579c3384b990404c17a30/Ternary-Bonsai-8B-Q2_0.gguf
-- Repo del loader Ternzip v0.1.0: https://github.com/Optimatech-Labs-LLC/ternzip/tree/v0.1.0
-- Benchmark del loader: https://github.com/Optimatech-Labs-LLC/ternzip/blob/v0.1.0/benchmark.json
-- GGUF TQ2_0 de Minarut: https://huggingface.co/Minarut/Ternary-Bonsai-8B-GGUF-llamacpp-compatible
+- Código fuente y cargador Ternzip v0.1.0: https://github.com/Optimatech-Labs-LLC/ternzip/tree/v0.1.0
+- Mediciones de benchmark: https://github.com/Optimatech-Labs-LLC/ternzip/blob/v0.1.0/benchmark.json
+- GGUF TQ2_0 compatible con llama.cpp (Minarut): https://huggingface.co/Minarut/Ternary-Bonsai-8B-GGUF-llamacpp-compatible
 - TernaInfer: https://github.com/Gu-J/TernaInfer
 - Intel BITCOS (arXiv:2609.16338): https://arxiv.org/abs/2609.16338
-- llama.cpp TQ1_0 (PR 8151): https://github.com/ggml-org/llama.cpp/pull/8151
-- Storer and Helfgott, 1997: https://doi.org/10.1093/comjnl/40.2_and_3.137
-- Licencia Apache 2.0: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/LICENSE
-- NOTICE de Prism: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/NOTICE.txt
-- Licencia Qwen: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/QWEN-LICENSE.txt
+- Pull request de llama.cpp TQ1_0: https://github.com/ggml-org/llama.cpp/pull/8151
+- Storer y Helfgott, 1997: https://doi.org/10.1093/comjnl/40.2_and_3.137
+- Licencia Apache 2.0 del paquete: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/LICENSE
+- Aviso de Prism ML: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/NOTICE.txt
+- Licencia de Qwen: https://huggingface.co/optimatechlabs/ternzip-8b/blob/main/QWEN-LICENSE.txt

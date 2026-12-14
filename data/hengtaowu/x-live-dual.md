@@ -2,83 +2,78 @@
 
 ## Resumen
 
-X-Live-Dual es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por HengtaoWu, construido sobre la arquitectura Qwen3-MoE y afinado mediante LoRA a partir del modelo base X-Live-Base. Con aproximadamente 30.500 millones de parametros totales, esta orientado a generacion de texto conversacional y, de forma destacada, a function calling y uso de herramientas (tool-use), lo que lo situa en la categoria de modelos para agentes y pipelines automatizados.
+X-Live-Dual es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por HengtaoWu, publicado bajo la arquitectura `qwen3_moe` en la librería Transformers. Se distribuye como un adaptador LoRA sobre el modelo base X-Live-Base, lo que implica que su uso requiere cargar primero dicho base y aplicar después los pesos delta. El modelo está orientado a generación de texto conversacional con soporte explícito de function calling y uso de herramientas, según declaran sus etiquetas.
 
-El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, aunque el acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. Soporta los idiomas chino e ingles, y su publicacion incluye integracion con vLLM, lo que facilita el despliegue en produccion con inferencia de alto rendimiento.
+La información pública disponible es limitada: la model card no ha sido proporcionada en esta consulta y los datos de arquitectura, contexto o composición del entrenamiento no están accesibles más allá de lo que indican los metadatos de Hugging Face. El repositorio ocupa 61,1 GB y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en la plataforma antes de descargarlo. La licencia es Apache 2.0, lo que facilita su uso comercial una vez concedido el acceso.
 
-Su relevancia actual radica en la combinacion de una arquitectura MoE eficiente en coste de inferencia con un enfasis explicito en capacidades de llamada a funciones, un requisito cada vez mas demandado en sistemas de agentes. No obstante, la informacion publica disponible sobre el modelo es limitada: no se detallan el numero de parametros activos, la longitud de contexto ni los resultados de benchmarks.
+Su relevancia actual radica en la combinación de una arquitectura MoE eficiente (familia Qwen3) con un ajuste específico para agentes y tool use, un patrón cada vez más demandado en pipelines de automatización. No obstante, la ausencia de benchmarks publicados y el bajo número de descargas (28) y likes (2) en el momento de la consulta sugieren que se trata de un modelo reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (qwen3_moe) |
-| Parametros totales | 30.532.122.624 (~30,5 mil millones) |
+| Arquitectura | Transformer Mixture-of-Experts (familia `qwen3_moe`) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado y no debe inferirse del tamaño del repo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion via herramientas externas) |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (adaptador LoRA sobre `HengtaoWu/X-Live-Base`) |
 
 ## Arquitectura y entrenamiento
 
-X-Live-Dual emplea la arquitectura qwen3_moe, un transformer con capas de mezcla de expertos (Mixture-of-Experts), segun indica la etiqueta de arquitectura del repositorio. El modelo deriva del base model HengtaoWu/X-Live-Base, sobre el que se ha aplicado un ajuste fino mediante LoRA (adaptador), tal como reflejan las etiquetas base_model:adapter. El repositorio tiene un tamano de 61,1 GB, coherente con pesos en precision alta de un modelo de ~30,5 mil millones de parametros.
+El modelo emplea la arquitectura `qwen3_moe`, un transformer con capas de mezcla de expertos dispersas, según el campo `architectures` declarado en los metadatos de Transformers. Se distribuye como un adaptador LoRA (etiqueta `lora`, `base_model:adapter:HengtaoWu/X-Live-Base`), lo que significa que los pesos publicados son un delta de bajo rango que debe combinarse con el modelo base X-Live-Base para su uso en inferencia. El repositorio pesa 61,1 GB, un tamaño que corresponde probablemente al conjunto de adaptadores y artefactos asociados, no necesariamente al modelo completo.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el numero de parametros activos por token ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). La presencia de la etiqueta vllm sugiere compatibilidad con el motor de inferencia vLLM para despliegue eficiente.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado más allá del propio entrenamiento LoRA. La referencia al paper arXiv:2612.14829 en las etiquetas sugiere que existe documentación técnica asociada, pero su contenido no está incluido en la información proporcionada. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Function calling y tool-use: etiquetado explicitamente con function-calling y tool-use, orientado a la invocacion estructurada de herramientas.
-- Soporte para agentes y razonamiento multi-paso derivado de su enfoque en tool-use.
-- Capacidades multilingues limitadas a chino e ingles.
-- Integracion con vLLM para servir el modelo en produccion.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
+- Function calling y tool use: el modelo declara soporte explícito para invocar herramientas externas (`function-calling`, `tool-use`).
+- Integración con vLLM: la etiqueta `vllm` indica compatibilidad con el motor de inferencia de alto rendimiento.
+- Capacidades multilingües limitadas a chino e inglés.
+- No se declaran capacidades de visión, audio, modo thinking explícito ni razonamiento multi-paso más allá de lo que implica el tool use.
+- No hay información sobre soporte de agentes autónomos más allá del function calling declarado.
 
 ## Casos de uso
 
-- Agentes de automatizacion con herramientas: el modelo puede decidir que funcion invocar y construir los argumentos en formato estructurado, adecuado para orquestadores de agentes que encadenan APIs externas.
-- Asistentes conversacionales en chino e ingles: su naturaleza conversacional y su soporte bilingue lo hacen apto para atencion al cliente en mercados de habla china y anglosajona.
-- Integracion en pipelines de codigo con tool calling: puede conectarse a herramientas de ejecucion, busqueda o consulta de APIs dentro de flujos de CI/CD o asistentes de desarrollo.
-- Backend de agentes RAG: combinado con recuperacion documental, el modelo puede invocar funciones de busqueda y sintetizar respuestas a partir de los resultados.
-- Automatizacion de flujos empresariales: invocacion de funciones internas (consultas a bases de datos, envio de correos, gestion de tickets) mediante function calling.
-- Despliegue en produccion con vLLM: al estar etiquetado para vLLM, puede servirse con alta concurrencia en infraestructura GPU, adecuado para servicios con multiples usuarios simultaneos.
-- Prototipado de asistentes bilingues: util para equipos que necesitan un modelo Apache 2.0 con capacidades de herramientas sin restricciones de licencia comercial.
+- Asistentes conversacionales en chino e inglés: el modelo puede gestionar diálogos multi-turno con contexto conversacional, adecuado para atención al cliente en mercados bilingües zh/en.
+- Automatización de flujos con herramientas: gracias al soporte de function calling, puede conectarse a APIs externas (calendarios, bases de datos, servicios REST) para ejecutar acciones dentro de un pipeline de agentes.
+- Integración en servicios de inferencia de alto rendimiento: la compatibilidad con vLLM permite desplegarlo como backend en entornos de producción con requisitos de throughput, una vez aceptado el acceso gated.
+- Prototipado de agentes de investigación: el ajuste LoRA sobre un MoE permite experimentar con adaptaciones específicas de dominio sin reentrenar el modelo base completo.
+- Generación de respuestas en sistemas de soporte técnico bilingüe: la combinación zh/en cubre casos de documentación y asistencia en ambos idiomas.
+- Evaluación comparativa de arquitecturas MoE: útil para investigadores que quieran contrastar el comportamiento de un MoE ajustado con LoRA frente a modelos densos equivalentes en tareas de tool use.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~30,5 mil millones de parametros totales, en precision BF16 se requieren aproximadamente 61 GB de VRAM solo para los pesos, mas overhead de cache KV. En cuantizacion de 8 bits, en torno a 30-35 GB; en 4 bits, aproximadamente 16-18 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: A100 80 GB, H100 80 GB para precision completa; multiples GPU para servir en BF16.
-- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizacion agresiva (4 bits) y contexto reducido; en RTX 3090 similar. No cabe en GPUs de 8-12 GB.
-- Opciones de despliegue: vLLM (etiqueta oficial), transformers; llama.cpp u Ollama requeririan conversion a GGUF no publicada.
+- VRAM estimada: no disponible. No debe inferirse del tamaño del repo (61,1 GB) ni del recuento de parámetros no verificado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño real del modelo base y los parámetros activos.
+- Opciones de despliegue: vLLM (declarado en etiquetas), Transformers con PEFT para cargar el adaptador LoRA sobre X-Live-Base. No se confirma soporte de llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| X-Live-Dual | ~30,5 mil millones (MoE) | no disponible | Apache 2.0 | Conversacional + tool-use |
-| Qwen3-MoE (familia base) | varia por variante | no disponible | Apache 2.0 (segun variante) | Generacion general |
-| Modelos MoE de ~30B con tool calling | no disponible | no disponible | no disponible | Agentes |
-
-No se dispone de datos de rendimiento comparativo publicados para X-Live-Dual, por lo que la comparacion se limita a parametros, licencia y enfoque.
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoría (MoE con tool use, zh/en) ni benchmarks que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede complicar la automatizacion de pipelines.
-- Idiomas limitados a chino e ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- No se documentan sesgos conocidos, pero al ser un modelo afinado sobre un base sin informacion publica de dataset, el riesgo de sesgos y alucinaciones no puede evaluarse.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en function calling con esquemas complejos.
-- Ausencia de datos sobre longitud de contexto y parametros activos, lo que dificulta el dimensionamiento de infraestructura.
-- Licencia Apache 2.0 permite uso comercial, pero al estar gated conviene revisar las condiciones adicionales del autor.
-- Sin benchmarks publicados: no se puede validar su rendimiento frente a alternativas antes de desplegarlo en produccion.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede retrasar su adopción en producción.
+- Dependencia del modelo base: al ser un adaptador LoRA, requiere cargar `HengtaoWu/X-Live-Base` además de los pesos delta, duplicando los requisitos de almacenamiento y memoria.
+- Idiomas limitados a chino e inglés; no se declara soporte de castellano ni de otras lenguas.
+- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas estándar.
+- Riesgo de alucinación inherente a los modelos generativos, agravado por la falta de validación comunitaria (28 descargas, 2 likes).
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de desplegar.
+- No se dispone de información sobre sesgos conocidos, limitaciones de contexto o caveats específicos de producción.
+- El recuento de parámetros no está verificado; no deben extraerse conclusiones de tamaño o VRAM a partir del tamaño del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HengtaoWu/X-Live-Dual
 - Modelo base: https://huggingface.co/HengtaoWu/X-Live-Base
+- Paper (referencia en etiquetas): arXiv:2612.14829

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-RLDX-1-PT-IMG-p150 es un paquete de despliegue del modelo RLDX-1 PT-IMG de RLWRLD, una política visión-lenguaje-acción (VLA) de 6.900 millones de parámetros preentrenada sobre conjuntos públicos de manipulación robótica. El paquete, publicado por el usuario changh95, no modifica los pesos del modelo original (commit `d67fc642`): su aportación es el empaquetado para ejecutarse sobre hardware Tenstorrent p150 mediante la herramienta tt-model-manager 0.1.0, con el servidor HTTP propio del modelo y las rutinas de preprocesado y postprocesado de RLWRLD.
+RLDX-1-PT-IMG-p150 es un paquete de despliegue del modelo RLDX-1 PT-IMG de RLWRLD, una política visión-lenguaje-acción (VLA) de 6.900 millones de parámetros preentrenada sobre conjuntos públicos de manipulación robótica. El paquete, publicado por el usuario changh95, no modifica los pesos originales: los sirve empaquetados con tt-model-manager 0.1.0 para ejecutarse sobre hardware Tenstorrent p150, con el objetivo de facilitar la evaluación de la política preentrenada sin depender de GPUs.
 
-La arquitectura combina un backbone Qwen3-VL-8B truncado a 18 capas del modelo de lenguaje, que codifica tres cámaras, la instrucción de tarea y 64 tokens de cognición aprendidos, con un Multi-Stream Action Transformer (MSAT) de 4 bloques multi-stream y 8 bloques single-stream que genera, mediante flow matching en 4 pasos de Euler, un chunk de 16 acciones futuras. La implementación sirve únicamente el embodiment DROID (brazo Franka Panda): entra una imagen de 320x180 por cámara (`primary`, `secondary`, `wrist`), la pose del efector final de 7 valores y la instrucción; sale un chunk de 16 pasos de velocidades del efector final y objetivos de pinza.
+La arquitectura combina un backbone visión-lenguaje Qwen3-VL-8B truncado a 18 capas del modelo de lenguaje, que codifica tres cámaras, la instrucción de tarea y 64 tokens de cognición aprendidos, con un Multi-Stream Action Transformer (MSAT) de 4 bloques multi-stream y 8 single-stream que genera, mediante flow matching en 4 pasos de Euler, un chunk de 16 acciones futuras. La variante servida corresponde al embodiment DROID (brazo Franka Panda).
 
-Su relevancia es doble: por un lado, expone una política VLA preentrenada lista para evaluación offline sobre datos DROID; por otro, demuestra la portabilidad de un modelo de robótica de casi 7.000 millones de parámetros a aceleradores Tenstorrent, con el vision tower, el modelo de lenguaje y la cabeza de acción ejecutándose en el dispositivo y el preprocesado en CPU del host. La licencia es no comercial.
+Su relevancia actual es doble: por un lado, ofrece una política VLA preentrenada y reproducible para investigación en robótica; por otro, demuestra la portabilidad de cargas de trabajo de inferencia robótica a aceleradores Tenstorrent, con un servidor HTTP propio (no compatible con la API de chat de OpenAI) que incluye preprocesado y postprocesado del autor original. La licencia es no comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action: backbone Qwen3-VL-8B truncado a 18 capas + Multi-Stream Action Transformer (MSAT: 4 bloques multi-stream, 8 single-stream) con flow matching |
-| Parametros totales | 6.900 millones (6,9B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; presupuesto de instrucción de hasta 61 tokens tras el formateo de lenguaje de RLDX; 64 tokens de cognición aprendidos |
-| Tipos de cuantizacion | no disponible (pesos servidos en el formato del paquete para p150; el repo ocupa 7,4 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | VLA híbrida: backbone Qwen3-VL-8B truncado a 18 capas de lenguaje + Multi-Stream Action Transformer (MSAT) con flow matching |
+| Parámetros totales | 6.900 millones (6,9B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; presupuesto de instrucción de hasta 61 tokens tras el formateo de lenguaje de RLDX |
+| Tipos de cuantización | no disponible (el paquete sirve pesos en el formato del dispositivo para p150) |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural; el paquete no declara lista de idiomas) |
 | Licencia | RLWRLD Model License v1.0 (uso no comercial) |
-| Formato de pesos | no disponible explícitamente; pesos originales de `RLWRLD/RLDX-1-PT-IMG` (13,8 GB) más tensores preparados para dispositivo (5,0 GB) y kernels compilados (0,4 GB) |
+| Formato de pesos | pesos originales de RLWRLD/RLDX-1-PT-IMG (commit d67fc642) más tensores listos para dispositivo y kernels compilados; el repo ocupa 7,4 GB y las cachés en disco requieren unos 19 GB adicionales |
+| Hardware de destino | Tenstorrent p150 (mesh P150) |
+| Entrada | 3 frames RGB de 320x180 (primary, secondary, wrist), estado del efector final (posición, rotación, pinza) e instrucción |
+| Salida | chunk de 16 pasos de velocidad del efector final (3 posición + 3 rotación en [-1, 1]) y objetivos de pinza en [0, 1] |
+| Pasos de muestreo | 4 pasos de Euler (flow matching) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política VLA compuesta. Un backbone Qwen3-VL-8B, truncado a 18 capas del modelo de lenguaje, procesa las tres vistas de cámara (redimensionadas y recortadas a 160x256), la instrucción de la tarea y 64 tokens de cognición aprendidos. Sobre esas representaciones, un Multi-Stream Action Transformer con 4 bloques multi-stream y 8 bloques single-stream fusiona las características de cognición con el estado del robot y genera un chunk de 16 acciones mediante flow matching resuelto en 4 pasos de Euler. La salida son 3 componentes de velocidad de posición y 3 de rotación en [-1, 1] más objetivos de pinza en [0, 1].
+El modelo parte de un backbone visión-lenguaje Qwen3-VL-8B al que se le truncan las capas del modelo de lenguaje hasta 18. Este backbone procesa las tres vistas de cámara, la instrucción de tarea y 64 tokens de cognición aprendidos, que actúan como representación intermedia de la escena y la tarea. Sobre esas características, el MSAT (4 bloques multi-stream y 8 bloques single-stream) fusiona la información de cognición con el estado del robot y genera un chunk de 16 acciones mediante flow matching con 4 pasos de Euler. El paquete incluye el preprocesado del autor: redimensionado y recorte de imagen a 160x256, troceado en parches, formato de prompt y tokenizador, y normalización de estado y acciones con las estadísticas DROID del checkpoint; estas operaciones se ejecutan en CPU del host, mientras que la torre de visión, el modelo de lenguaje y la cabeza de acción se ejecutan en el dispositivo.
 
-El preentrenamiento se realizó sobre conjuntos públicos de manipulación robótica, según indica la model card del paquete, que remite al informe técnico RLDX-1 (arXiv:2605.03269) para los detalles de entrenamiento y evaluación. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO. El paquete incluye el preprocesado y postprocesado propios de RLWRLD: redimensionado y recorte de imagen, troceado en parches, formato de prompt y tokenizador, y normalización de estado y acciones con las estadísticas DROID del checkpoint. Estas rutinas corren en CPU del host; el vision tower, el modelo de lenguaje y la cabeza de acción se ejecutan en el dispositivo Tenstorrent p150.
+La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La model card indica que el preentrenamiento se realizó sobre conjuntos públicos de manipulación robótica y remite al informe técnico (arXiv:2605.03269) y al repositorio RLWRLD/RLDX-1 (tag v1.0.2) para los detalles de entrenamiento y evaluación. La innovación destacable del paquete es de despliegue: compilación de kernels para p150 en el primer arranque (varios minutos), tensores preparados para dispositivo y un servidor HTTP con endpoints propios (`/predict`, `/health`, `/info`, `/demo`).
 
 ## Capacidades
 
-- Generación de chunks de acción robótica: 16 pasos de comandos de velocidad del efector final (3 de posición, 3 de rotación, en [-1, 1]) y objetivos de pinza en [0, 1].
-- Percepción multi-cámara: consume una imagen RGB de 320x180 por cada una de tres cámaras (`primary`, `secondary`, `wrist`), que el servidor redimensiona y recorta a 160x256.
-- Condicionamiento por instrucción en lenguaje natural: acepta la instrucción como cadena o en el formato `annotation.human.action.task_description` de RLDX, con hasta 61 tokens tras el formateo.
-- Integración del estado proprioceptivo del robot: pose del efector final (posición y rotación) y posición de la pinza en unidades DROID.
-- Control de estocasticidad: parámetros `seed` o `noise` para fijar el ruido inicial del flow matching (por defecto, semilla 1000); ruido de forma 16 x 64.
-- Salida normalizada opcional: `return_normalized` devuelve también el chunk en espacio del modelo (`action_pred_...`).
-- Servicio HTTP propio del modelo: `POST /predict`, `GET /health`, `GET /info`, `GET /demo` y un stub `GET /v1/models`.
-- Protocolo cliente ZeroMQ de RLDX, según la sección de uso previsto.
-- No es una API de chat compatible con OpenAI: las formas de petición y respuesta son las del modelo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de audio.
+- Generación de chunks de acción robótica: a partir de tres frames de cámara, el estado del efector final y una instrucción, produce 16 pasos de comandos de velocidad y objetivos de pinza.
+- Percepción visual multi-cámara: procesa simultáneamente vistas exterior primaria, exterior secundaria y de muñeca, con redimensionado y recorte internos a 160x256.
+- Comprensión de instrucciones en lenguaje natural: acepta la instrucción como cadena o en el formato de anotación de RLDX, con un presupuesto de 61 tokens.
+- Control de flujo matching determinista o estocástico: permite fijar la semilla del ruido inicial (por defecto 1000) o pasar el ruido explícitamente (16x64 flotantes).
+- Salida normalizada opcional: el campo `return_normalized` devuelve también el chunk en espacio del modelo.
+- Servicio HTTP propio con endpoints de salud, información del modelo y observación de demostración con acciones esperadas en fp32.
+- Protocolo cliente ZeroMQ de RLDX, además de HTTP.
+- No expone una API de chat compatible con OpenAI; `/v1/models` es un stub.
 
 ## Casos de uso
 
-- Evaluación offline de la política preentrenada sobre datos DROID grabados: se envían observaciones paso a paso a `/predict` y se comparan los chunks generados con las acciones registradas, lo que permite medir el comportamiento del checkpoint sin robot físico.
-- Inspección y depuración de implementaciones: `GET /demo` devuelve una observación de ejemplo con ruido fijo y `expected`, las acciones que el código fp32 de RLDX calcula para ese ruido; sirve para verificar la paridad numérica de una implementación propia frente a la de referencia.
-- Validación de portabilidad en aceleradores Tenstorrent: el paquete permite comprobar que el vision tower, el modelo de lenguaje y la cabeza de acción producen resultados equivalentes ejecutándose en p150, útil para equipos que evalúan alternativas de hardware a GPU.
-- Comparación de backends de inferencia: al exponer un servidor HTTP con formas de petición estables, se puede integrar en un banco de pruebas que enfrente la ejecución en p150 con la de GPU sobre las mismas observaciones DROID.
-- Investigación en políticas VLA: el modelo sirve como punto de partida para estudiar el efecto de los tokens de cognición, el número de pasos de Euler o el tamaño del chunk de acciones en el rendimiento de la política.
-- Docencia y reproducción de resultados: con una sola petición HTTP y datos de ejemplo incluidos, un grupo de investigación puede reproducir la inferencia del informe técnico sin montar el pipeline completo de RLWRLD.
-- Integración en un bucle de control simulado: mediante el protocolo ZeroMQ de RLDX, se puede conectar el servidor a un simulador que envíe observaciones y reciba chunks de 16 acciones para estudiar el comportamiento de la política.
+- Evaluación offline de la política preentrenada: enviar observaciones grabadas de DROID al endpoint `/predict` y comparar los chunks generados con las acciones registradas, aprovechando que el paquete incluye el preprocesado y las estadísticas de normalización originales.
+- Verificación de implementaciones: usar `GET /demo` y su campo `expected` (acciones calculadas en fp32 por el código de RLWRLD) como referencia para validar portes a otros backends o frameworks.
+- Inspección del comportamiento del modelo ante instrucciones: probar distintas descripciones de tarea con la misma observación y semilla para analizar la sensibilidad de la política al lenguaje.
+- Investigación en hardware alternativo: estudiar el rendimiento y la fidelidad numérica de la inferencia VLA sobre aceleradores Tenstorrent p150 frente a GPU, con kernels compilados específicamente.
+- Integración en bancos de pruebas de robótica: conectar el servidor por HTTP o ZeroMQ a un simulador o a un entorno de grabación para generar acciones de forma iterativa, una petición a la vez.
+- Reproducibilidad de experimentos: fijar semilla o ruido inicial para obtener chunks deterministas y comparar resultados entre ejecuciones o entre versiones del paquete.
+- Docencia y divulgación: demostrar el ciclo completo de una política VLA (percepción, instrucción, estado, acción) con una única llamada y datos de ejemplo incluidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al informe técnico RLDX-1 (arXiv:2605.03269) para los detalles de entrenamiento y evaluación, pero no incluye cifras en el paquete.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: acelerador Tenstorrent p150 (malla `P150`). No se documenta soporte para GPU en este paquete.
-- VRAM estimada: no aplica; el modelo se ejecuta en memoria del dispositivo p150. Los pesos ocupan 13,8 GB, los tensores preparados para dispositivo 5,0 GB y los kernels compilados 0,4 GB.
-- Espacio en disco: unos 19 GB libres para cachés, además de la imagen Docker de 4,4 GB.
-- Software: Tenstorrent CLI (`tt`, instalable con `uv tool install tenstorrent`) o `tt-model` directamente, más Docker.
-- Despliegue: `tt serve changh95/RLDX-1-PT-IMG-p150` o `tt-model serve changh95/RLDX-1-PT-IMG-p150`; el servidor escucha en el puerto 20000 o el siguiente libre.
-- Arranque: la primera ejecución compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
-- Latencia y throughput: no disponibles. El uso previsto es de una petición a la vez.
-- No cabe en GPU de consumo: el paquete está atado a hardware Tenstorrent p150 y no se ofrecen opciones para llama.cpp, Ollama, vLLM ni TGI.
+- Hardware obligatorio: Tenstorrent p150 (mesh P150); no se describe soporte para GPU en este paquete.
+- Espacio en disco: imagen Docker de 4,4 GB más unos 19 GB de cachés (13,8 GB de pesos, 5,0 GB de tensores para dispositivo y 0,4 GB de kernels compilados).
+- VRAM: no aplica; el cómputo se ejecuta en el acelerador Tenstorrent y el preprocesado en CPU del host.
+- Primer arranque: la compilación de kernels tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Despliegue: `tt serve changh95/RLDX-1-PT-IMG-p150` (Tenstorrent CLI, instalable con `uv tool install tenstorrent`) o `tt-model serve` sin la CLI; requiere Docker.
+- Puerto: 20000 por defecto, o el siguiente libre.
+- Latencia y throughput: no disponibles; el servicio está pensado para una petición a la vez.
+- Alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este paquete.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RLDX-1-PT-IMG-p150 (este paquete) | 6,9B | no disponible; instrucción de hasta 61 tokens | VLA para DROID (Franka Panda), salida de chunks de 16 acciones | RLWRLD Model License v1.0 (no comercial) | Solo Tenstorrent p150 |
-| RLWRLD/RLDX-1-PT-IMG (modelo base) | 6,9B | no disponible; instrucción de hasta 61 tokens | VLA para DROID (Franka Panda) | RLWRLD Model License v1.0 (no comercial) | Pesos originales; ejecución vía código RLDX-1 v1.0.2 |
+| RLDX-1-PT-IMG-p150 (este paquete) | 6,9B | no disponible; instrucción de hasta 61 tokens | VLA para DROID (Franka Panda) | RLWRLD Model License v1.0, no comercial | Hugging Face, requiere p150 |
+| RLWRLD/RLDX-1-PT-IMG (modelo base) | 6,9B | no disponible | VLA para DROID | RLWRLD Model License v1.0, no comercial | Hugging Face |
 | Otros modelos VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento del modelo base ni de alternativas de la misma categoría que permitan una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada que permitan una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la RLWRLD Model License v1.0 restringe el uso a investigación y evaluación; no se permite uso comercial de los pesos.
+- Licencia no comercial: la RLWRLD Model License v1.0 restringe el uso comercial de los pesos; cualquier despliegue en producción requiere revisar el texto de la licencia.
 - Un solo embodiment: únicamente se sirve DROID (brazo Franka Panda); no hay soporte para otras morfologías en este paquete.
-- Entradas rígidas: tres cámaras concretas (`primary`, `secondary`, `wrist`) a 320x180, estado del efector final y de la pinza en unidades DROID, e instrucción de hasta 61 tokens; desviarse de este contrato puede producir resultados inválidos.
-- Dependencia de hardware: requiere un acelerador Tenstorrent p150; no hay ruta documentada para GPU ni CPU en este paquete.
-- No es una API de chat: `GET /v1/models` es un stub y las formas de petición y respuesta son las del modelo, no compatibles con OpenAI.
-- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse sobre conjuntos públicos de manipulación, cabe esperar sesgos hacia las distribuciones, tareas y entornos de esos datasets.
-- Riesgo de alucinación: no evaluado en la información disponible; en una política VLA, el equivalente es la generación de acciones no válidas o fuera de distribución ante observaciones novedosas.
-- Idiomas: no disponibles; el soporte multilingüe de la instrucción no está documentado.
-- Producción: el uso previsto es de una petición a la vez y para evaluación offline, no para control de robots en tiempo real; no se publican cifras de latencia ni de throughput.
-- El paquete no modifica los pesos, pero añade capas de preprocesado y postprocesado propias; conviene verificar la paridad con el código de referencia usando `GET /demo` antes de confiar en los resultados.
+- Entrada rígida: tres cámaras concretas (primary, secondary, wrist) a 320x180, estado del efector final con posición, rotación y pinza, e instrucción de hasta 61 tokens; desviarse de este formato provoca errores o degradación.
+- Servicio de una petición a la vez: no está diseñado para alto throughput ni para concurrencia.
+- API no estándar: no es compatible con OpenAI Chat Completions; las integraciones deben adaptarse a los esquemas propios de `/predict`.
+- Dependencia de hardware específico: requiere Tenstorrent p150 y Docker; no se documenta una ruta de ejecución en GPU para este paquete.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al tratarse de una política entrenada con datos públicos de manipulación, su comportamiento fuera de la distribución DROID es incierto.
+- Idiomas: no se declara lista de idiomas soportados; el rendimiento multilingüe de las instrucciones no está verificado.
+- Reproducibilidad: los resultados dependen de la semilla o del ruido inicial; sin fijarlos, los chunks pueden variar.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/changh95/RLDX-1-PT-IMG-p150
+- Modelo en Hugging Face: https://huggingface.co/changh95/RLDX-1-PT-IMG-p150
 - Modelo base: https://huggingface.co/RLWRLD/RLDX-1-PT-IMG
-- Licencia: https://huggingface.co/RLWRLD/RLDX-1-PT-IMG/blob/d67fc642a7e768049ba41ff8cf0dfe0ff17f556b/LICENSE.md
-- Informe técnico RLDX-1: https://arxiv.org/abs/2605.03269
-- Código upstream RLDX-1 (tag v1.0.2): https://github.com/RLWRLD/RLDX-1/tree/v1.0.2
+- Licencia del modelo base: https://huggingface.co/RLWRLD/RLDX-1-PT-IMG/blob/d67fc642a7e768049ba41ff8cf0dfe0ff17f556b/LICENSE.md
+- Informe técnico (arXiv): https://arxiv.org/abs/2605.03269
+- Código upstream: https://github.com/RLWRLD/RLDX-1/tree/v1.0.2
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI, requisitos previos: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

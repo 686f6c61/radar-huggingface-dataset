@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/?hl=es",
-      "snippet": "Descubre Gemini, el asistente de IA de Google. Puedes pedirle que te ayude a escribir, a hacer planes o a explorar ideas, entre …"
-    },
-    {
-      "title": "Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google’s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "Gemini: tu asistente de IA Google",
-      "url": "https://gemini.google/es/about/?hl=es",
-      "snippet": "Se trata del nuevo lenguaje de diseño funcional de Gemini, creado para la era de la IA, que abarca desde la tipografía hasta las …"
-    },
-    {
-      "title": "Gemini – Your AI assistant from Google",
-      "url": "https://gemini.google/us/about/?hl=en",
-      "snippet": "Start your day with a personalized digest from Gemini. Your Daily Brief understands your rhythms and personal preferences to deliver …"
-    },
-    {
-      "title": "Gemini — Google DeepMind",
-      "url": "https://deepmind.google/models/gemini/",
-      "snippet": "Our latest series of Gemini models combine frontier intelligence with action. Built to help you execute complex, multi-step workflows."
-    }
-  ]
+  "sources": []
 }

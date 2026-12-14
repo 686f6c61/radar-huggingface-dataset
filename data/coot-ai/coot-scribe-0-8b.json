@@ -5,7 +5,7 @@
   "author": "Coot-AI",
   "url": "https://huggingface.co/Coot-AI/coot-scribe-0.8b",
   "created_at": "2026-12-10T05:58:03.000Z",
-  "updated_at": "2026-12-10T06:20:40.000Z",
+  "updated_at": "2026-12-13T05:58:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,15 +33,16 @@
     "base_model:Qwen/Qwen3.5-0.8B",
     "base_model:finetune:Qwen/Qwen3.5-0.8B",
     "license:mit",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 630,
+  "downloads_30d": 641,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
-  "storage_bytes": 3072857221,
+  "storage_bytes": 3073157880,
   "storage_human": "3.1 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3.5-0.8B",
@@ -57,6 +58,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Coot dictation cleanup eval (internal, 30 cases)",
+      "metric": "Cases passed (of 30), Q4_K_M",
+      "value": 29
+    },
+    {
+      "task": null,
+      "dataset": "Coot dictation bench (internal, 20 cases)",
+      "metric": "Cases passed (of 20), Q4_K_M",
+      "value": 19
+    }
+  ],
   "sources": []
 }

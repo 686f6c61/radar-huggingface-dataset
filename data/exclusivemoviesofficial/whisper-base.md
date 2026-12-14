@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Whisper base es un modelo de reconocimiento automatico del habla (ASR) y traduccion de voz desarrollado originalmente por OpenAI, publicado en el paper "Robust Speech Recognition via Large-Scale Weak Supervision" (Radford et al., 2022). Se trata de un transformer encoder-decoder de tipo sequence-to-sequence entrenado sobre 680.000 horas de audio etiquetado mediante supervision debil a gran escala, lo que le permite generalizar a multiples dominios y datasets sin necesidad de fine-tuning adicional.
+Whisper-base es un modelo de reconocimiento automatico del habla (ASR) publicado en Hugging Face bajo el identificador `ExclusiveMoviesOfficial/whisper-base`. Se trata de una instancia del conocido modelo Whisper de OpenAI en su variante "base", redistribuida por el usuario ExclusiveMoviesOfficial. El modelo resuelve el problema de transcripcion de audio a texto multilingue, incluyendo deteccion de idioma y traduccion al ingles, y es relevante por su tamano reducido (72,6 millones de parametros) que lo hace apto para despliegues con recursos limitados.
 
-Esta ficha concreta corresponde a la republicacion del checkpoint oficial `openai/whisper-base` realizada por ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD). Segun la propia model card, los pesos son byte-identicos al repositorio original en la revision `e37978b90ca9030d5170a5c07aadb050351a65bb`: no se ha entrenado, ajustado, evaluado ni modificado nada. Es, por tanto, el mismo modelo que el original, con 72,6 millones de parametros reales (safetensors) y una ventana de contexto de audio de 30 segundos por segmento.
+La arquitectura subyacente es la de Whisper, un transformer encoder-decoder entrenado sobre 680.000 horas de audio supervisado procedente de internet. El repositorio incluye pesos en formatos PyTorch, TensorFlow, JAX y safetensors, lo que facilita su integracion en distintos ecosistemas. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Su relevancia practica reside en el equilibrio entre tamano reducido (apto para CPU y GPUs de consumo), soporte multilingue amplio (cerca de 100 idiomas) y calidad de transcripcion razonable para tareas de dictado, subtitulado y preprocesado de audio, con licencia Apache 2.0 que permite uso comercial sin restricciones adicionales.
+A pesar de su nombre generico, se trata de una redistribucion del checkpoint oficial de OpenAI, no de un modelo nuevo entrenado desde cero. Por tanto, sus capacidades y limitaciones coinciden con las del Whisper base original publicado en 2022.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (sequence-to-sequence) |
-| Parametros totales | 72.593.920 (72,6 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por segmento (ventana fija de Whisper) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (soporta conversion a GGUF/ONNX mediante herramientas externas) |
-| Idiomas soportados | 99 idiomas, entre ellos en, es, zh, de, ru, ko, fr, ja, pt, tr, ca, nl, ar, hi, it, sv, etc. |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, PyTorch, TensorFlow, JAX |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Parametros totales | 72.593.920 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventana de audio de 30 segundos por segmento |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | 99 idiomas, entre ellos en, zh, de, es, ru, ko, fr, ja, pt, tr, pl, ca, nl, ar, sv, it, id, hi, fi, vi, he, uk, el, ms, cs, ro, da, hu, ta, no, th, ur, hr, bg, lt, la, mi, ml, cy, sk, te, fa, lv, bn, sr, az, sl, kn, et, mk, br, eu, is, hy, ne, mn, bs, kk, sq, sw, gl, mr, pa, si, km, sn, yo, so, af, oc, ka, be, tg, sd, gu, am, yi, lo, uz, fo, ht, ps, tk, nn, mt, sa, lb, my, bo, tl, mg, as, tt, haw, ln, ha, ba, jw, su |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch, TensorFlow, JAX, safetensors |
 
 ## Arquitectura y entrenamiento
 
-Whisper base es un transformer encoder-decoder con atencion completa, disenado para mapear espectrogramas Mel de audio (ventanas de 30 segundos, 80 canales Mel) a secuencias de tokens de texto. El encoder procesa el espectrograma y el decoder genera la transcripcion de forma autorregresiva, condicionada por tokens especiales de tarea (idioma, transcripcion o traduccion, marcas de tiempo). El modelo base emplea 6 capas en encoder y 6 en decoder, con una dimension oculta de 512 y 8 cabezas de atencion.
+Whisper-base emplea una arquitectura transformer encoder-decoder. El encoder procesa espectrogramas Mel de 80 canales calculados sobre ventanas de 30 segundos, y el decoder genera tokens de texto de forma autorregresiva. El modelo base cuenta con 6 capas en encoder y 6 en decoder, con una dimension de modelo de 512 y 8 cabezas de atencion. El entrenamiento original de OpenAI se realizo sobre 680.000 horas de audio multilingue y multitarea, incluyendo transcripcion, traduccion al ingles y deteccion de idioma. No se dispone de informacion sobre procesos de RLHF o DPO en la informacion proporcionada. La innovacion principal de la familia Whisper es el entrenamiento conjunto multitarea sobre datos web a gran escala, que permite un rendimiento robusto sin fine-tuning especifico por dominio.
 
-El entrenamiento se realizo sobre 680.000 horas de audio etiquetado recopilado de internet y anotado mediante supervision debil, combinando datos en ingles y multilingues. Los modelos multilingues (como este) se entrenaron simultaneamente en reconocimiento del habla (transcribir en el mismo idioma) y traduccion del habla (transcribir a otro idioma). No se aplico RLHF ni DPO: es un modelo supervisado clasico. La innovacion principal del trabajo original es el enfoque de escala masiva con datos ruidosos, que produce una robustez notable a dominios y acentos sin fine-tuning.
+El repositorio redistribuye los pesos originales sin indicar modificaciones ni fine-tuning adicional. No se especifica en la informacion disponible si el autor realizo algun ajuste sobre el checkpoint original.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en unos 99 idiomas, con salida de texto y marcas de tiempo.
-- Traduccion del habla al ingles desde cualquiera de los idiomas soportados (tarea `translate`).
-- Deteccion automatica del idioma del audio (language identification).
-- Prediccion de marcas de tiempo a nivel de segmento para alineacion y subtitulado.
-- Robustez a ruido de fondo, acentos y condiciones de grabacion variables, gracias al entrenamiento con supervision debil a gran escala.
-- Manejo de audio de hasta 30 segundos por inferencia; audios mas largos requieren segmentacion o chunking.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es exclusivamente un modelo de audio a texto.
-- Capacidades multilingues amplias, aunque con calidad desigual (mejor en ingles y lenguas europeas mayoritarias; degradada en idiomas de bajos recursos como el hindi, segun los benchmarks declarados).
+- Transcripcion de audio a texto en 99 idiomas.
+- Deteccion automatica del idioma del audio.
+- Traduccion de audio en cualquier idioma soportado al ingles.
+- Segmentacion temporal con marcas de tiempo a nivel de palabra y de segmento (mediante `return_timestamps`).
+- Procesamiento de audio de hasta 30 segundos por ventana, con concatenacion para audios mas largos.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje generativo de proposito general).
+- No soporta razonamiento multi-paso ni modo de pensamiento.
+- No tiene capacidades de vision ni de audio mas alla del ASR.
 
 ## Casos de uso
 
-- Subtitulado automatico de video: el modelo puede transcribir pistas de audio y generar marcas de tiempo por segmento, utiles para producir ficheros SRT. Su tamano reducido permite procesar lotes grandes en CPU o GPUs modestas.
-- Dictado y transcripcion de reuniones: con segmentacion previa del audio en bloques de 30 segundos, se puede transcribir conversaciones multi-participante en tiempo casi real en hardware de consumo.
-- Preprocesado de datasets de audio para ML: transcripcion masiva de corpus de voz para generar etiquetas o filtrar datos antes de entrenar otros modelos, aprovechando su velocidad de inferencia.
-- Traduccion de voz a texto en ingles: para contenidos en otros idiomas que necesiten un primer borrador en ingles (tarea `translate`), util en localizacion de medios.
-- Atencion al cliente con voz: transcripcion de llamadas o mensajes de voz entrantes para su posterior analisis de sentimiento o enrutamiento, integrado en pipelines de backend.
-- Accesibilidad: generacion de transcripciones en vivo o diferidas para personas con discapacidad auditiva en aplicaciones web o moviles, desplegable con `transformers` o `faster-whisper`.
-- Investigacion linguistica: analisis de corpus orales multilingues, donde el soporte de casi 100 idiomas y la licencia permisiva facilitan estudios comparativos.
+- Transcripcion de reuniones y videoconferencias: el modelo puede convertir grabaciones de hasta 30 segundos por segmento en texto, encadenando ventanas para reuniones largas. Su tamano reducido permite ejecutarlo en CPU o GPU de gama baja.
+- Subtitulado automatico de videos: genera marcas de tiempo por segmento que pueden exportarse a formatos SRT o VTT, util para plataformas de contenido.
+- Asistentes de voz para aplicaciones moviles: al ser un modelo de 72 millones de parametros, puede desplegarse en dispositivos con recursos limitados o en el borde de la red.
+- Analisis de llamadas de atencion al cliente: transcripcion de grabaciones para su posterior analisis de sentimiento o extraccion de temas, con soporte multilingue para mercados internacionales.
+- Investigacion en lingüistica computacional: permite obtener transcripciones de corpus orales en 99 idiomas para estudios comparativos o anotacion de datasets.
+- Prototipado rapido de pipelines ASR: su integracion con la libreria `transformers` y su licencia Apache 2.0 facilitan la experimentacion en entornos academicos y comerciales.
+- Traduccion de audio a texto en ingles: util para consumir contenido en idiomas no dominados, aunque con la limitacion de que la salida es siempre en ingles.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados, `verified: false`) en el model-index de la model card:
+Los resultados declarados por el autor en la model card son los siguientes (no verificados):
 
-| Dataset | Idioma | Metrica | Valor |
-|---|---|---|---|
-| LibriSpeech (clean), test | en | WER | 5,01 % |
-| LibriSpeech (other), test | en | WER | 12,85 % |
-| Common Voice 11.0, test | hi | WER | 131 % |
+| Dataset | Configuracion | Idioma | Metrica | Valor |
+|---|---|---|---|---|
+| LibriSpeech | clean | en | Test WER | 5,01 % |
+| LibriSpeech | other | en | Test WER | 12,85 % |
+| Common Voice 11.0 | hi | hi | Test WER | 131 % |
 
-El WER de 131 % en hindi refleja un rendimiento muy degradado en ese idioma concreto, coherente con la menor representacion de idiomas de bajos recursos en el entrenamiento original. No se han publicado en la informacion disponible resultados comparativos adicionales (MMLU, HumanEval, GSM8K no aplican a un modelo ASR).
+El valor de WER del 131 % en hindi indica un rendimiento muy deficiente en ese idioma para esta variante, probablemente por la escasez de datos de entrenamiento para hindi en el modelo base o por un problema en la evaluacion declarada. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,3 GB de pesos mas overhead de activaciones; en la practica, menos de 1 GB.
-- En fp16: alrededor de 150 MB de pesos, con picos de memoria de 1-2 GB segun longitud de audio y batch.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090, A100, H100). En la practica, el modelo funciona bien incluso en CPU.
-- Cabe holgadamente en cualquier GPU de consumo, incluida una Raspberry Pi 4/5 con llama.cpp o whisper.cpp.
-- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), `faster-whisper` (CTranslate2, recomendado por velocidad), `whisper.cpp` (GGUF), `whisper` original de OpenAI, ONNX Runtime, vLLM no aplica (no es un LLM de texto), TGI no aplica.
-- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica, `faster-whisper` en una RTX 4090 procesa audio varias veces mas rapido que tiempo real.
+- VRAM estimada para inferencia en FP32: aproximadamente 290 MB solo para pesos, mas overhead de activaciones (tipicamente menos de 1 GB en total).
+- VRAM estimada en FP16: aproximadamente 145 MB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluyendo GTX 1050 Ti, RTX 3050, RTX 4090, A100 o H100. El modelo es extremadamente ligero.
+- Cabe en cualquier GPU de consumo actual e incluso en CPU con latencia aceptable para audios cortos.
+- Opciones de despliegue: `transformers` (PyTorch, TensorFlow, JAX), `whisper.cpp`, `faster-whisper`, `OpenAI Whisper` original, `vLLM` no aplica (no es un modelo de lenguaje), `Ollama` no soportado de forma nativa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En la practica, un audio de 30 segundos se transcribe en menos de un segundo en GPU moderna y en unos pocos segundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | WER LibriSpeech clean | Licencia |
+| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Whisper base (este) | 72,6 M | 30 s | ~99 | 5,01 % | Apache 2.0 |
-| Whisper tiny | 39 M | 30 s | ~99 | mayor que base (no disponible en esta ficha) | Apache 2.0 |
-| Whisper small | 244 M | 30 s | ~99 | menor que base (no disponible en esta ficha) | Apache 2.0 |
-| Whisper medium | 769 M | 30 s | ~99 | menor que small (no disponible en esta ficha) | Apache 2.0 |
+| whisper-base (este repo) | 72,6 M | 30 s | 99 | Apache 2.0 | Gated en HF |
+| whisper-small | 244 M | 30 s | 99 | Apache 2.0 | Abierto en HF |
+| whisper-tiny | 39 M | 30 s | 99 | Apache 2.0 | Abierto en HF |
+| whisper-base original (OpenAI) | 72,6 M | 30 s | 99 | Apache 2.0 | Abierto en HF |
 
-La comparativa detallada de WER entre tamanos no se ha publicado en la informacion disponible; los valores de tiny, small y medium deben consultarse en sus respectivas model cards oficiales. La eleccion entre ellos es un compromiso entre precision y recursos: base es el punto de entrada mas ligero con calidad aceptable en ingles.
+La diferencia principal con el checkpoint original de OpenAI es la disponibilidad: este repositorio esta restringido (gated) y requiere aceptar condiciones, mientras que el original es de acceso abierto. No se dispone de datos de rendimiento comparativo adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo republicado por un tercero: aunque los pesos son byte-identicos al original, la responsabilidad de la publicacion recae en ExclusiveMoviesOfficial, no en OpenAI.
-- Riesgo de alucinacion: Whisper puede generar texto plausible en silencios o segmentos ruidosos, y en ocasiones inventa frases completas cuando el audio es ininteligible.
-- Rendimiento muy desigual entre idiomas: el WER en hindi (131 %) evidencia que los idiomas de bajos recursos pueden ser practicamente inutilizables sin fine-tuning.
-- Ventana fija de 30 segundos: audios mas largos requieren segmentacion manual o mediante herramientas externas; la segmentacion incorrecta degrada la calidad.
-- Sin marcas de tiempo a nivel de palabra por defecto (solo a nivel de segmento), lo que limita el subtitulado fino.
-- No apto para tareas de texto, razonamiento, codigo o agentes: es exclusivamente un modelo de audio.
-- Sesgos: al entrenarse con datos de internet, puede heredar sesgos de acentos, generos y variedades dialectales; el rendimiento en ingles estadounidense suele superar al de otras variedades.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, pero conviene conservar la atribucion a OpenAI y al paper original.
-- Para produccion, verificar la calidad en el idioma y dominio concretos antes de desplegar, y considerar `faster-whisper` o `whisper.cpp` para reducir latencia.
+- El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Rendimiento muy deficiente en hindi segun los datos declarados (WER del 131 %), lo que sugiere que no debe usarse para ese idioma sin validacion previa.
+- Riesgo de alucinacion en segmentos de silencio o ruido: Whisper puede generar texto inventado cuando no hay habla clara.
+- La ventana de contexto de audio es de 30 segundos; audios mas largos requieren segmentacion manual o mediante la pipeline, lo que puede introducir errores en las fronteras.
+- No es un modelo de lenguaje generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- La licencia Apache 2.0 permite uso comercial, pero el autor del repositorio no ofrece garantias sobre los pesos redistribuidos.
+- Sesgos conocidos del modelo original de OpenAI: mejor rendimiento en ingles y en variedades estandar, con posibles sesgos de genero, acento y dialecto.
+- No se dispone de informacion sobre cuantizaciones oficiales ni sobre el proceso de creacion del repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/whisper-base
-- Modelo original: https://huggingface.co/openai/whisper-base
-- Paper: https://arxiv.org/abs/2212.04356
-- Repositorio de codigo original: https://github.com/openai/whisper
-- Documentacion de Whisper en Transformers: https://huggingface.co/docs/transformers/model_doc/whisper
-- Fichero de procedencia del republicador: https://huggingface.co/ExclusiveMoviesOfficial/whisper-base/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
-- Resto de checkpoints Whisper en el Hub: https://huggingface.co/models?search=openai/whisper
+- Paper original de Whisper: https://arxiv.org/abs/2212.04356
+- Repositorio original de OpenAI Whisper: https://github.com/openai/whisper
+- Checkpoint original en Hugging Face: https://huggingface.co/openai/whisper-base
+- Documentacion de Whisper en transformers: https://huggingface.co/docs/transformers/model_doc/whisper

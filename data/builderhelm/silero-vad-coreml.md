@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Silero VAD Core ML es una conversión reproducible a Core ML del detector de actividad de voz Silero VAD v6.2.1, desarrollada por BuilderHelm sobre el modelo original del equipo Silero. El modelo detecta presencia de voz en audio mono a 16 kHz y está optimizado para inferencia en dispositivo en Apple Silicon (macOS 14+ e iOS 15+), aprovechando la Neural Engine (ANE) y la GPU unificada de los chips M-series y A-series.
+Silero VAD v6.2.1 · Core ML es una conversión a Core ML del detector de actividad de voz (VAD) Silero VAD v6.2.1, desarrollada por BuilderHelm AI sobre el checkpoint original del equipo Silero. El modelo resuelve un problema muy concreto: ejecutar detección de voz en tiempo real sobre Apple Silicon (Neural Engine, CPU o GPU) sin dependencias de Python ni de PyTorch en tiempo de inferencia, integrándose de forma nativa en aplicaciones Swift para macOS 14+ e iOS 15+.
 
-La arquitectura combina una etapa de preprocesado STFT con un codificador CNN de 4 capas y un decodificador LSTM. El modelo procesa ventanas de 256 ms que descompone en 8 tramas secuenciales de 512 muestras (32 ms), con una ventana de contexto rodante de 64 muestras, y agrega las probabilidades por trama mediante noisy-OR. El resultado es una probabilidad de voz por ventana, con estado LSTM explícito que permite streaming incremental con memoria constante.
+La conversión unifica el grafo completo en una sola llamada Core ML: procesa 8 tramas secuenciales de 512 muestras (32 ms cada una) con una ventana de contexto móvil de 64 muestras y agrega las probabilidades mediante noisy-OR, entregando una probabilidad de voz por bloque de 256 ms. El bundle compilado ocupa 1,01 MB y, según el autor, alcanza 1.423× tiempo real sobre un Mac con chip M5 usando `CPU_AND_NE`, con una huella física máxima de 11,2 MB.
 
-Su relevancia radica en que ofrece paridad numérica exacta con la implementación PyTorch de referencia (drift de 0 muestras en 405 segmentos sobre una hora de audio) con un peso de tan solo ~1 MB y un footprint físico de 11,2 MB en memoria, lo que lo hace adecuado para gating de voz y pre-segmentación en pipelines de ASR y diarización en apps nativas de Apple.
+Es relevante para desarrolladores que necesitan VAD de baja latencia y bajo consumo en el ecosistema Apple: dictado, subtitulado, grabación activada por voz, preprocesado de ASR o agentes conversacionales on-device. No es un modelo nuevo: los pesos se exportan directamente del checkpoint TorchScript de Silero v6.2.1 sin reentrenamiento ni fine-tuning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | STFT + CNN encoder de 4 capas + LSTM decoder, ventana unificada de 256 ms con 8 tramas de 32 ms y agregacion noisy-OR |
-| Parametros totales | no disponible (peso del artefacto ~1,0 MB en FP32/FP16) |
+| Arquitectura | STFT + encoder CNN de 4 capas + decoder LSTM (unificado en un solo grafo Core ML) |
+| Parametros totales | no disponible (bundle compilado de 1,01 MB en FP32/FP16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 ms por ventana (4.160 muestras de entrada: 64 de contexto + 4.096 actuales); streaming indefinido con estado LSTM de 128 dimensiones |
-| Tipos de cuantizacion | FP32/FP16 MLProgram sin cuantizar (el autor indica que la cuantizacion no aporta ganancia significativa a este tamano) |
-| Idiomas soportados | en (deteccion de voz; el modelo es agnostico al idioma en la practica, pero la model card declara solo ingles) |
+| Longitud de contexto | 256 ms por inferencia (64 muestras de contexto + 4.096 muestras actuales a 16 kHz) |
+| Tipos de cuantizacion | FP32 / FP16 (MLProgram); no se documentan otras precisiones |
+| Idiomas soportados | en (el VAD es agnóstico al idioma en la práctica, pero la model card solo declara inglés) |
 | Licencia | MIT |
-| Formato de pesos | `.mlmodelc` (bundle precompilado) y `.mlpackage` (MLProgram sin compilar) |
+| Formato de pesos | `.mlmodelc` compilado (1,01 MB) y `.mlpackage` portable (0,99 MB) |
+| Frecuencia de muestreo | 16 kHz mono |
+| Estado recurrente | LSTM con hidden state y cell state de 128 dimensiones cada uno |
+| Plataformas | macOS 14+, iOS 15+, Apple Silicon (ANE/CPU/GPU) |
+| Version base | Silero VAD v6.2.1 (commit fijado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion del checkpoint PyTorch de Silero VAD v6.2.1 (tag `v6.2.1`, commit `7e30209a3e901f9842f81b225f3e93d8199902b1`). La arquitectura original combina una transformada STFT sobre audio mono a 16 kHz con un codificador convolucional de 4 capas y un decodificador LSTM. En la version Core ML, la ventana de 256 ms se descompone en 8 tramas secuenciales de 512 muestras (32 ms) con una ventana de contexto rodante de 64 muestras, y las probabilidades por trama se agregan mediante noisy-OR (`1 - Π(1 - p_i)`).
+El modelo es una conversión, no un entrenamiento nuevo. La arquitectura subyacente de Silero VAD combina una etapa de extracción de características tipo STFT, un encoder convolucional de 4 capas y un decoder LSTM que mantiene estado recurrente entre llamadas. La conversión a Core ML "desenrolla" 8 tramas de 512 muestras (32 ms) en un único grafo, con una ventana de contexto móvil de 64 muestras, y agrega las 8 probabilidades parciales mediante noisy-OR (`1 - Π(1 - p_i)`) para producir una única probabilidad de voz por bloque de 256 ms.
 
-El contrato de tensores expone `audio_input` de forma `[1, 4160]` en float32, junto con `hidden_state` y `cell_state` de forma `[1, 128]` que transportan el estado LSTM entre llamadas. Las salidas son `vad_output` (`[1, 1]`), `new_hidden_state` y `new_cell_state`. Este diseno permite streaming incremental con memoria O(1). No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; el modelo se distribuye como artefacto de inferencia, no como receta de entrenamiento. La conversion se realizo con `torch==2.7.0`, `coremltools==9.0` y `xcrun coremlcompiler` (Xcode 27.2), y se documenta trazabilidad SHA-256 en `provenance.json`.
+El contrato de tensores es explícito: entrada `audio_input` de forma `[1, 4160]` float32, `hidden_state` y `cell_state` de `[1, 128]` float32; salidas `vad_output` `[1, 1]`, `new_hidden_state` y `new_cell_state` `[1, 128]`. El estado recurrente se pasa explícitamente entre llamadas, lo que permite streaming con estado sin recálculo. No se realizó reentrenamiento ni fine-tuning: los pesos provienen directamente del checkpoint TorchScript de Silero v6.2.1. La model card no detalla la composición del dataset original de entrenamiento ni si hubo RLHF/DPO, por lo que esos datos no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Deteccion de actividad de voz (VAD) sobre audio mono a 16 kHz, con salida de probabilidad de voz por ventana de 256 ms.
-- Procesamiento de ficheros completos en modo offline con memoria de streaming constante.
-- Procesamiento en streaming por chunks con eventos `speechStart` / `speechEnd` y configuracion de umbral y silencio minimo.
-- Inferencia en dispositivo en Apple Silicon (ANE, GPU o CPU) mediante Core ML.
-- Ejecucion de baja latencia y bajo footprint (11,2 MB fisicos en M5 segun el autor).
-- No soporta tool calling, function calling, agentes, vision, audio generativo ni razonamiento multi-paso; es un clasificador binario/probabilistico de voz.
-- Capacidad multilingue no declarada: la model card solo lista `en`, aunque la tarea de VAD es intrinsecamente independiente del idioma.
+- Detección de actividad de voz (VAD) binaria por ventana de 256 ms con probabilidad asociada.
+- Inferencia con estado recurrente: mantiene hidden y cell state entre bloques para streaming continuo.
+- Procesamiento offline de ficheros con memoria acotada O(1) mediante el SDK BuilderHelmAudio.
+- Streaming en vivo desde micrófono con configuración de umbral y duración mínima de silencio.
+- Ejecución en Apple Neural Engine, CPU o GPU mediante selección de `computeUnits`.
+- Verificación de integridad: el SDK descarga un commit fijado y comprueba checksums SHA-256 por fichero.
+- No soporta tool calling, function calling, agentes, visión, audio generation ni razonamiento multi-step: es exclusivamente un clasificador de voz/no voz.
 
 ## Casos de uso
 
-- Gating de voz en apps de ASR en iOS y macOS: el detector filtra silencio antes de enviar audio al reconocedor, reduciendo coste computacional y consumo energetico en el dispositivo.
-- Pre-segmentacion para diarizacion: los rangos de voz detectados (`detectSpeech(file:)`) delimitan turnos de habla que alimentan un pipeline de speaker diarization.
-- Llamadas VoIP y videoconferencia: activacion por voz y supresion de transmision en silencio usando el modo streaming con eventos `speechStart` / `speechEnd`.
-- Asistentes de voz siempre activos: el modelo puede ejecutarse de forma continua en ANE con 11,2 MB de footprint, monitorizando el microfono sin agotar bateria ni memoria.
-- Transcripcion de reuniones en local: deteccion de fragmentos con voz en grabaciones de una hora (2,53 s de proceso para 1 hora de audio en M5, 1.422x tiempo real) para recortar y transcribir solo lo relevante.
-- Herramientas de accesibilidad: deteccion de actividad vocal para subtitulado en vivo o control por voz en apps nativas de Apple.
-- Investigacion en procesamiento de audio: uso como baseline reproducible con paridad exacta frente a PyTorch para validar pipelines de VAD en entornos Apple.
+- Dictado por voz en apps macOS/iOS: el VAD filtra silencios antes de enviar audio al ASR, reduciendo coste y latencia; encaja por su huella de 11,2 MB y su ejecución en ANE.
+- Grabación activada por voz: el detector abre y cierra segmentos de grabación según eventos de habla, con `minSilenceDurationSeconds` configurable para evitar cortes prematuros.
+- Preprocesado de pipelines ASR: segmentar audio largo en regiones con voz antes de transcribir, aprovechando el escaneo de ficheros en memoria O(1).
+- Subtitulado y transcripción de reuniones: detección de turnos de habla en audio de 1 hora a 1.423× tiempo real según el autor, lo que permite procesar reuniones completas en segundos.
+- Agentes conversacionales on-device: interrumpir la síntesis de voz cuando el usuario empieza a hablar, usando streaming con estado y latencia de bloque de 256 ms.
+- Ahorro energético en dispositivos: al ejecutarse en Neural Engine con un bundle de 1 MB, permite mantener el micrófono activo con consumo mínimo en comparación con modelos en Python/PyTorch.
+- Filtrado de ruido y control de calidad de audio: descartar grabaciones sin voz antes de almacenarlas o enviarlas a la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor (Apple M5, build Release) son los siguientes:
+Los datos disponibles provienen de la model card del autor y miden rendimiento de ejecución, no calidad de clasificación frente a otros VAD.
 
-| Carga de trabajo | Compute | Tiempo | Throughput | Peak RSS | Footprint fisico | Paridad vs. referencia |
-|---|---|---|---|---|---|---|
-| WAV de 1 hora (stream de fichero) | ANE | 2,53 s | 1.422x RT | 19,0 MB | 11,2 MB | 0 muestras de drift (405/405 segmentos) |
-| `speech.wav` de 6,07 s | CPU / ANE | 4,46 ms | 1.362x RT | no disponible | no disponible | 0,00000000 de diferencia maxima de probabilidad |
+| Metrica | Entorno | Resultado |
+|---|---|---|
+| Throughput en fichero de 1 hora | Mac M5, `CPU_AND_NE`, SDK BuilderHelmAudio | 1.423× tiempo real (2,53 s de reloj) |
+| Huella fisica maxima | Mac M5, `CPU_AND_NE` | 11,2 MB |
+| RSS maximo | Mac M5, `CPU_AND_NE` | 19,0 MB |
+| Deriva de fronteras | 405 segmentos de voz | 0 muestras de desviación (405/405) |
+| Paridad de decisión PyTorch vs Core ML | 32 bloques (silencio, ruido, voz) | 0 discrepancias; diferencia máxima de probabilidad 0,0015 en `speech_fixture` |
+| Tamano del bundle compilado | `.mlmodelc` | 1,01 MB |
+| Tamano del paquete portable | `.mlpackage` | 0,99 MB |
 
-El autor declara paridad muestra a muestra verificada en silencio, habla suave, enunciados cortos, habla multi-turno y una hora de audio continuo frente a PyTorch Silero v6.2.1. No se han publicado resultados de benchmarks comparativos con otros VAD (WebRTC VAD, Silero VAD en ONNX, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (como métricas de precisión/recall sobre datasets de referencia) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria: no aplica GPU dedicada; el modelo corre en Apple Silicon. Footprint fisico medido de 11,2 MB y peak RSS de 19,0 MB en M5.
-- GPU recomendadas: Neural Engine o GPU integrada de chips Apple M-series y A-series; no requiere A100, H100 ni RTX.
-- Cabe en cualquier dispositivo Apple con macOS 14+ o iOS 15+ que soporte Core ML.
-- Opciones de despliegue: Core ML nativo, integrado mediante el paquete Swift `BuilderHelmAudio` (`SpeechDetector.load(computeUnits: .neuralEngine)`); tambien puede cargarse directamente como `.mlmodelc`/`.mlpackage` desde Swift o Python (coremltools).
-- Latencia y throughput: 4,46 ms para 6,07 s de audio (1.362x RT) y 2,53 s para 1 hora de audio (1.422x RT) en M5, segun el autor.
+- VRAM/espacio: bundle de 1,01 MB; huella física máxima reportada de 11,2 MB y RSS de 19,0 MB en M5.
+- Plataformas: Apple Silicon Macs con macOS 14+ e iOS 15+; validado en un Mac físico con chip M5.
+- GPU/acceleradores: Apple Neural Engine, CPU o GPU mediante `computeUnits` (`.neuralEngine`, `CPU_AND_NE`, etc.).
+- No está pensado para GPU NVIDIA ni para ejecución en Linux/Windows: es un bundle Core ML.
+- Despliegue: Core ML nativo, SDK Swift BuilderHelmAudio; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: bloque de 256 ms por inferencia; throughput de 1.423× tiempo real en el hardware validado.
+- Memoria: escaneo de ficheros en O(1) gracias al estado recurrente explícito.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / ventana | Parametros / tamano | Licencia | Plataforma |
+| Modelo | Tipo | Parametros | Contexto/ventana | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Silero VAD Core ML (este) | VAD STFT+CNN+LSTM | 256 ms por ventana, streaming indefinido | ~1,0 MB | MIT | Core ML (Apple Silicon) |
-| Silero VAD v6.2.1 (original) | VAD STFT+CNN+LSTM | 256 ms por ventana | no disponible | MIT | PyTorch (CPU/GPU) |
-| WebRTC VAD | VAD clasico basado en GMM | tramas de 10/20/30 ms | no disponible | BSD | Multiplataforma (C/C++) |
+| BuilderHelm/silero-vad-coreml | VAD (STFT + CNN + LSTM) | no disponible (bundle 1,01 MB) | 256 ms por bloque | MIT | Apple Silicon (Core ML) |
+| snakers4/silero-vad v6.2.1 | VAD (STFT + CNN + LSTM) | no disponible | 32 ms por trama (original) | MIT | PyTorch, ONNX, multi-plataforma |
+| WebRTC VAD | VAD clásico (GMM) | no aplica | tramas de 10/20/30 ms | BSD | Multi-plataforma, CPU |
+| Silero VAD ONNX (comunidad) | VAD exportado | no disponible | variable | MIT | ONNX Runtime, multi-plataforma |
 
-El modelo original de Silero y este artefacto Core ML comparten arquitectura y pesos; la diferencia es el runtime y la paridad verificada. WebRTC VAD es una alternativa clasica mas ligera pero con menor robustez en ruido y sin probabilidad calibrada. No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+La ventaja principal frente al Silero original y a las exportaciones ONNX es la integración nativa en Apple Silicon con ejecución en ANE y un grafo unificado de 256 ms; la desventaja es que queda restringido al ecosistema Apple. Frente a WebRTC VAD, ofrece un modelo neuronal con mejor robustez en ruido, a costa de mayor complejidad de integración.
 
 ## Limitaciones y advertencias
 
-- Es un detector de voz, no un modelo generativo: no produce transcripciones ni razonamiento; su salida es una probabilidad por ventana.
-- La model card declara solo ingles como idioma; aunque la tarea de VAD es agnostica, no se han publicado evaluaciones en otros idiomas.
-- La paridad reportada se ha medido en Apple M5 con build Release; el rendimiento en dispositivos mas antiguos (A-series, M1) puede diferir.
-- Dependencia de Core ML y de las versiones de toolchain (`coremltools==9.0`, Xcode 27.2); cambios de version pueden alterar el comportamiento numerico.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
-- Licencia MIT permisiva para uso comercial, pero conviene verificar la licencia del modelo base (`snakers4/silero-vad`, MIT) y citar al equipo Silero segun la model card.
-- No se documentan sesgos especificos ni tasas de alucinacion (no aplica), pero como clasificador puede presentar falsos positivos en ruido no vocal y falsos negativos en habla muy suave.
+- Solo plataformas Apple: no ejecutable en Linux, Windows ni GPU NVIDIA.
+- Idioma declarado: únicamente inglés en la model card; el comportamiento en otros idiomas no está validado explícitamente.
+- Es un VAD, no un modelo de propósito general: no genera texto, no razona ni soporta tool calling.
+- Riesgo de falsos positivos/negativos en audio con ruido de fondo, música o habla solapada; la model card no reporta métricas de precisión/recall sobre datasets estándar.
+- Los benchmarks de rendimiento provienen del autor y de un único dispositivo (M5); pueden no reproducirse en otros chips.
+- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base Silero VAD v6.2.1 y mantener la atribución correspondiente.
+- El SDK BuilderHelmAudio descarga el bundle desde un commit fijado y verifica checksums; en entornos sin red o con proxies restrictivos puede requerir configuración adicional.
+- No se documenta cuantización INT8 ni otras precisiones; solo FP32/FP16.
+- El estado recurrente debe gestionarse correctamente entre llamadas; un mal manejo del `hidden_state`/`cell_state` degrada la detección.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BuilderHelm/silero-vad-coreml
-- Modelo base (GitHub): https://github.com/snakers4/silero-vad
-- Modelo base en Hugging Face: https://huggingface.co/snakers4/silero-vad
-- Autor de la conversion: https://huggingface.co/BuilderHelm
-- Provenance (SHA-256 y toolchain): `provenance.json` en el repositorio
+- Modelo base: https://github.com/snakers4/silero-vad/tree/v6.2.1
+- Repositorio del SDK: https://github.com/BuilderHelm/BuilderHelmAudio
+- Perfil del autor: https://huggingface.co/BuilderHelm
+- Producto del autor (ZenVoice): https://getzenvoice.com
+- Descarga ZenVoice para Mac: https://getzenvoice.com/download
+- Repositorio Silero VAD: https://github.com/snakers4/silero-vad

@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF es una compilación en formato GGUF de un ajuste fino en japonés sobre el modelo base Qwen/Qwen4-35B-A3B, desarrollado por AnyuLabs. Se trata de un canal de validación rodante ("canary") cuyo objetivo es publicar de forma continua checkpoints intermedios del post-entrenamiento japonés (registro literario, conversación cotidiana, keigo empresarial, explicación técnica y salida de razonamiento) antes de que estos se promocionen a los canales estables Preview o Mainline.
+Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF es un ajuste fino experimental en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicado por AnyuLabs. Se trata de un canal "Canary" (rolling snapshot) orientado al idioma japones, en el que AnyuLabs aplica post-entrenamiento sobre el modelo base para mejorar la conversacion multi-turno, el registro literario, el keigo empresarial y la explicacion tecnica en japones, incluyendo trazas de razonamiento en dicho idioma.
 
-El modelo conserva la arquitectura del base: un transformer de tipo MoE con 35.896.231.808 parámetros totales, capacidades multimodales (pipeline image-text-to-text) y soporte de tool calling, codificación y conversación. La cuantización empleada es AnyuLabs-KLC (calibración por divergencia KL), que preserva la precisión de las rutas de inferencia críticas, y se distribuye en dos variantes de pesos principales más un fichero de embeddings por capa (PLE) y un proyector multimodal BF16.
+El modelo hereda la arquitectura MoE del base, con aproximadamente 35.900 millones de parametros totales segun los metadatos del Hub, y anade una capa PLE (Per-Layer Embeddings) de tipo N-gram, de unos 20.000 millones de parametros, que en GGUF se distribuye como fichero separado. La cuantizacion emplea el esquema propio AnyuLabs-KLC (calibracion por divergencia KL) en dos variantes: KLC-Ultra IQ3_S e IQ2_XS. El pipeline declarado es image-text-to-text, por lo que conserva capacidad multimodal mediante un proyector mmproj.
 
-Su relevancia es doble: por un lado, ofrece a la comunidad hispanohablante y a los desarrolladores que trabajan con japonés un punto de acceso temprano a un modelo MoE grande con licencia Apache 2.0 y sin restricciones adicionales; por otro, su naturaleza experimental exige tratarlo como material de evaluación, no como componente de producción.
+Su relevancia es doble: por un lado, ofrece una via de ejecucion local en llama.cpp de un MoE de gran tamano con capa PLE y vision; por otro, es un checkpoint de desarrollo, no una version estable, por lo que su uso esta pensado para evaluacion y no para produccion. La licencia es Apache 2.0, aunque la model card anade advertencias de uso experimental.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con capas Per-Layer Embedding (PLE) y proyector multimodal |
-| Parametros totales | 35.896.231.808 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 32768`) |
-| Tipos de cuantizacion | KLC-Ultra IQ3_S (17,2 GiB), KLC-Ultra IQ2_XS (13,1 GiB); PLE en IQ4_NL (11,0 GiB); proyector multimodal en BF16 (861 MiB) |
-| Idiomas soportados | japonés (ja); el modelo base es multilingüe pero la model card solo declara ja |
+| Arquitectura | Transformer MoE con capa PLE (Per-Layer Embeddings) de tipo N-gram; pipeline multimodal image-text-to-text |
+| Parametros totales | 35.896.231.808 (core); PLE adicional de ~20B (fichero separado de 10,7 GiB en IQ4_NL) |
+| Parametros activos | no disponible (el identificador A3B sugiere ~3B activos, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | no disponible de forma explicita; la model card menciona pruebas con `-c 32768` |
+| Tipos de cuantizacion | KLC-Ultra IQ3_S (17,2 GiB) e IQ2_XS (13,1 GiB); PLE en IQ4_NL; proyector multimodal en BF16 |
+| Idiomas soportados | japones (ja); se reportan filtraciones ocasionales de chino e ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (llama.cpp); existe variante MLX de 3 bits en repositorio hermano |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de aproximadamente 35,9 mil millones de parámetros. Una particularidad arquitectónica relevante es la separación entre los pesos del núcleo (Core) y las capas Per-Layer Embedding (PLE), que se distribuyen como un fichero GGUF independiente y deben cargarse explícitamente con `--ple`; además, para evitar OOM se recomienda forzar `per_layer_token_embd.weight` a CPU mediante `-ot`. La multimodalidad se resuelve con un proyector BF16 separado (`mmproj`) que se activa solo cuando se introduce imagen.
+El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de unos 35,9B parametros en el core. La particularidad estructural es la capa PLE (Per-Layer Embeddings) de escala aproximada de 20B parametros, que en BF16 completa unos 106 GiB y que en GGUF se sirve como fichero aparte (`Qwen4-35B-A3B-PLE-IQ4_NL.gguf`, 10,7 GiB). El modelo conserva ademas un proyector multimodal BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`, 861 MiB) para entrada de imagen.
 
-El post-entrenamiento japonés lo realiza AnyuLabs sobre el checkpoint base, e incluye datos de conversación cotidiana, registro literario, keigo empresarial, explicación técnica y salida de razonamiento. La cuantización KLC (Kullback-Leibler Calibration) es una innovación propia del autor orientada a conservar la fidelidad de las rutas de inferencia más sensibles. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron RLHF o DPO. El desarrollo y la validación se llevaron a cabo sobre NVIDIA Blackwell y Apple GPU Family 9/10 (Metal/MLX).
+El post-entrenamiento de AnyuLabs se describe como un proceso de RL online continuo sobre el modelo base, orientado a japones: conversacion cotidiana, registro literario, keigo comercial, explicacion tecnica y generacion de trazas de razonamiento en japones. La model card indica que el checkpoint actual mejora la coherencia en dialogos de 16 turnos frente al base y que supera pruebas de humo de codigo, matematicas, retencion de contexto multi-turno y seguridad basica. La cuantizacion KLC (Kullback-Leibler Calibration) busca preservar las rutas de inferencia criticas frente a una cuantizacion uniforme de baja precision. No se detalla el volumen de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en japonés, con registro cotidiano, literario y empresarial (keigo).
-- Razonamiento con modo de pensamiento activable (Thinking-ON) y desactivable (Thinking-OFF), con parámetros de muestreo distintos recomendados para cada modo.
-- Codificación y explicación técnica en japonés, según declara el autor en el alcance del post-entrenamiento.
-- Tool calling / function calling, indicado por la etiqueta `tool-use`.
-- Capacidades multimodales de entrada imagen-texto mediante el proyector `mmproj` en BF16.
-- Integración con llama.cpp, Ollama y LM Studio gracias al formato GGUF.
-- Capacidades multilingües heredadas del modelo base, aunque la model card solo declara japonés y advierte de posible contaminación de caracteres de otros idiomas.
+- Generacion de texto conversacional en japones, con enfasis en registro natural y keigo empresarial.
+- Razonamiento con trazas de pensamiento en japones (modo thinking configurable mediante `--reasoning on` y niveles `low`, `high`, `xhigh`).
+- Generacion de codigo y explicacion tecnica, con soporte declarado de tool use / function calling.
+- Capacidad multimodal de entrada de imagen a texto mediante el proyector mmproj (pipeline image-text-to-text).
+- Razonamiento multi-turno: la model card reporta mejor retencion de contexto en cadenas de 16 turnos.
+- Calculo matematico basico y retencion de contexto en dialogos largos, con errores numericos ocasionales en el tramo final de conversaciones extensas.
+- Capacidad multilingue limitada: el entrenamiento se centra en japones y se detectan filtraciones esporadicas de chino e ingles.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp.
 
 ## Casos de uso
 
-- Evaluación temprana de calidad en japonés: usar el checkpoint para medir la naturalidad del tono, la continuidad en diálogos largos y la precisión de explicaciones técnicas antes de adoptar la versión Mainline.
-- Atención al cliente en japonés: el modelo puede gestionar conversaciones multi-turno con registro formal (keigo) y mantener contexto dentro de la ventana configurada (el ejemplo de arranque usa 32.768 tokens), lo que encaja en escenarios de soporte con historial extenso.
-- Asistencia a la redacción técnica: generación y revisión de documentación y explicaciones de código en japonés, aprovechando el modo Thinking-ON para tareas que requieren verificación lógica.
-- Prototipado de agentes con tool calling: integración en flujos multi-paso donde el modelo decide invocar funciones, adecuado para pruebas de concepto en local con llama.cpp u Ollama.
-- Procesamiento de documentos con imagen: extracción y descripción de contenido a partir de capturas o escaneos mediante el proyector multimodal, útil en tareas de digitalización con salida en japonés.
-- Investigación sobre cuantización: el par KLC-Ultra IQ3_S / IQ2_XS permite estudiar la degradación de calidad frente al tamaño en un MoE grande, comparando ambos ficheros sobre el mismo conjunto de evaluación.
-- Despliegue en hardware de gama alta para consumo: la variante IQ2_XS (13,1 GiB) más PLE en CPU permite ejecutar el modelo en equipos con 16-24 GB de memoria, lo que facilita pruebas locales sin infraestructura de centro de datos.
+- Evaluacion de calidad de post-entrenamiento en japones: el canal Canary sirve para comparar snapshots sucesivos y medir la mejora en naturalidad, coherencia multi-turno y registro antes de adoptar la version Mainline.
+- Asistente conversacional en japones para atencion al cliente: el modelo mantiene contexto en dialogos de hasta 16 turnos y emplea keigo, adecuado para respuestas de soporte con tono formal.
+- Generacion de documentacion tecnica en japones: puede redactar explicaciones y comentarios de codigo, aunque requiere revision por la tendencia a abusar de encabezados Markdown y a truncar respuestas largas.
+- Prototipado de agentes con tool calling en llama.cpp: el soporte de function calling y su formato GGUF permiten integrarlo en pipelines locales de automatizacion sin depender de APIs externas.
+- Analisis de imagenes con salida en japones: mediante `--mmproj` puede describir o interpretar imagenes y responder en japones, util para prototipos de accesibilidad o catalogacion.
+- Despliegue local en hardware de consumo: las variantes IQ2_XS e IQ3_S permiten ejecutar el modelo en GPUs de 16-24 GB de VRAM con offload de la capa PLE a CPU, lo que facilita pruebas en estaciones de trabajo sin cluster.
+- Investigacion sobre cuantizacion KLC: util para estudiar la degradacion de calidad entre IQ2_XS e IQ3_S en tareas japonesas y comparar con esquemas de cuantizacion convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pruebas de humo cualitativas (coherencia en 16 turnos, ausencia de caracteres corruptos en las trazas de pensamiento en japones, paso de pruebas basicas de codigo, matematicas y seguridad), sin cifras numericas comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante KLC-Ultra IQ3_S ocupa 17,2 GiB y está pensada para 24 GB o más de VRAM o memoria unificada; la IQ2_XS ocupa 13,1 GiB y apunta a equipos de 16-24 GB.
-- El fichero PLE (11,0 GiB) se recomienda offloadear a CPU; el proyector multimodal añade 861 MiB solo si se usa entrada de imagen.
-- GPU recomendadas: el autor cita NVIDIA Blackwell y Apple GPU Family 9/10 (Metal/MLX) como entornos de desarrollo y validación. No se detallan modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo con memoria suficiente: la IQ2_XS más PLE en CPU es la opción para equipos de 16-24 GB; la IQ3_S requiere 24 GB o más.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y LM Studio. No se mencionan vLLM ni TGI para esta variante GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 16-24 GB para la variante IQ2_XS (13,1 GiB de pesos core) y 24 GB o mas para IQ3_S (17,2 GiB).
+- La capa PLE debe descargarse aparte (10,7 GiB) y, en GPUs discretas, offloadearse a CPU con `--ple Qwen4-35B-A3B-PLE-IQ4_NL.gguf -ot per_layer_token_embd.weight=CPU` para evitar OOM.
+- RAM del sistema: 24 GB minimo, 32 GB recomendado para configuraciones con GPU discreta.
+- Memoria unificada (Apple Silicon y similares): 32 GB o mas para IQ2_XS con contexto corto o medio; 36 GB o mas para IQ3_S, y 48 GB o mas si se usa `-c 32768` o el proyector multimodal.
+- Proyector multimodal opcional: 861 MiB adicionales en BF16 al usar `--mmproj`.
+- GPUs recomendadas: RTX 4090 (24 GB) para IQ3_S con offload de PLE; RTX 4080/4070 Ti Super (16 GB) para IQ2_XS; A100/H100 no son necesarias para este formato, pero permitirian contexto mas largo sin offload.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con endpoints; existe variante MLX de 3 bits para Metal.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF | 35,9 B (MoE) | no disponible | Apache 2.0 | GGUF | Canal canary, ajuste japonés, multimodal |
-| Qwen/Qwen4-35B-A3B (base) | 35,9 B (MoE) | no disponible | Apache 2.0 | safetensors | Modelo base sin post-entrenamiento japonés |
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0 | 35,9 B (MoE) | no disponible | Apache 2.0 | BF16 | Canal estable Mainline del mismo autor |
-| AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF | 35,9 B (MoE) | no disponible | Apache 2.0 | GGUF | Canal estable en GGUF, recomendado para uso continuado |
+| AnyuLabsCanary-JA (este) | 35,9B core + ~20B PLE | no disponible (pruebas a 32k) | Apache 2.0 | GGUF, MLX | Checkpoint experimental en japones |
+| Qwen/Qwen4-35B-A3B (base) | 35,9B core + ~20B PLE | no disponible | Apache 2.0 | safetensors y derivados | Sin post-entrenamiento en japones; referencia de calidad |
+| AnyuLabsEdition1.0 (Mainline) | 35,9B core + ~20B PLE | no disponible | Apache 2.0 | BF16, GGUF | Version estable del mismo autor, recomendada para uso real |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo entre estas variantes.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: el propio autor advierte de variaciones de calidad entre snapshots e incluso de retrocesos puntuales respecto al snapshot anterior; para uso estable recomienda la edición Mainline.
-- No apto para producción: la model card desaconseja explícitamente su integración en entornos de producción, ámbitos médico, legal, financiero o de seguridad crítica, y en sistemas automatizados sin verificación humana.
-- Riesgo de alucinación y de código defectuoso o vulnerable, según la cláusula de exención de responsabilidad del autor.
-- Posible contaminación de caracteres de otros idiomas en la salida japonesa, señalada como área de feedback abierta.
-- Idiomas declarados limitados a japonés; el rendimiento en castellano no está documentado.
-- Licencia Apache 2.0 sin restricciones adicionales de uso comercial ni obligación de atribución más allá de la propia licencia, pero con exención total de garantías por parte de AnyuLabs.
-- La longitud de contexto no se declara formalmente; el valor de 32.768 del ejemplo de arranque es una configuración de servidor, no una especificación confirmada.
-- El uso de imagen requiere cargar el proyector `mmproj`; sin él, el modelo opera solo con texto.
+- Checkpoint experimental: la model card lo describe como build de desarrollo con validacion automatica basica; el comportamiento puede variar o retroceder entre snapshots.
+- En respuestas largas de una sola vuelta (por ejemplo, explicacion tecnica en japones) se observan abuso de encabezados Markdown, truncamiento cerca del limite de salida y, ocasionalmente, cambios de estilo o bucles de repeticion.
+- Errores de calculo numerico en el tramo final de conversaciones largas y repeticion de simbolos (por ejemplo, puntos suspensivos) con `presence_penalty = 0.0` en ciertas semillas.
+- Filtraciones de vocabulario y simbolos de chino e ingles en dialogo libre, creatividad y respuestas de rechazo; en IQ2_XS puede aparecer la etiqueta think literal en el texto de respuesta.
+- El modelo base incorpora una capa PLE de gran tamano que complica el despliegue: requiere fichero adicional y offload a CPU en GPUs discretas.
+- El template de chat activa el modo thinking por defecto; es necesario pasar `--reasoning off` para respuestas normales y evitar combinaciones contradictorias como thinking activo con `reasoning_effort: "off"`.
+- La model card desaconseja explicitamente el uso en produccion, en dominios medicos, legales, financieros o de seguridad critica, y en sistemas automatizados sin supervision humana.
+- Aunque la licencia es Apache 2.0, la model card incluye una clausula de exencion de responsabilidad amplia sobre los outputs; conviene revisarla antes de un uso comercial.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el ajuste esta centrado en japones y puede degradar el rendimiento en otros idiomas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
+- Repositorio Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Canal Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
-- Canal Mainline GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
+- Version Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Version Mainline GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-GGUF
+- Variante MLX 3 bits: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit
+- Variante Canary en coreano: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF
+- Discusiones del repositorio: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF/discussions

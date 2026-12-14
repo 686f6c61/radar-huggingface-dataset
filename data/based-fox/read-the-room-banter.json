@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "based-fox/read-the-room-banter",
+  "slug": "based-fox-read-the-room-banter",
+  "author": "based-fox",
+  "url": "https://huggingface.co/based-fox/read-the-room-banter",
+  "created_at": "2026-12-13T22:03:32.000Z",
+  "updated_at": "2026-12-13T22:08:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "moderation",
+    "halo",
+    "ministral",
+    "en",
+    "dataset:based-fox/read-the-room-banter",
+    "base_model:mistralai/Ministral-3-3B-Instruct-2512-BF16",
+    "base_model:adapter:mistralai/Ministral-3-3B-Instruct-2512-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9772683,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": "mistralai/Ministral-3-3B-Instruct-2512-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Débit injustifié de la part d'Amazon sur mon compte bancaire.",
+      "url": "https://forum.quechoisir.org/debit-injustifie-de-la-part-d-amazon-sur-mon-compte-bancaire-t130140.html",
+      "snippet": "Dec 15, 2017 · D'après leurs investigations, ces sommes, initialement en USD, correspondent à un abonnement Amazon Prime aux …Read more"
+    },
+    {
+      "title": "黑五和网一如何申报？人人都可以参加吗？ - 知乎",
+      "url": "https://www.zhihu.com/question/486193859",
+      "snippet": "黑五网一等打折季是人人都可以参与的。 1，如果你的后台在这个时间段有秒杀可以提报，则直接提报就可以参与了。 如果没有秒杀 …Read more"
+    },
+    {
+      "title": "Compte amazon verrouillé - Amazon - Forum Que Choisir",
+      "url": "https://forum.quechoisir.org/compte-amazon-verrouille-t353014.html",
+      "snippet": "May 20, 2024 · Mon compte Amazon a été verrouillé depuis jeudi dernier. Cela fait suite à l'ajout de mon numéro de téléphone. J'ai …Read more"
+    },
+    {
+      "title": "Amazon Business是什么意思?它是如何帮助亚马逊卖家的？",
+      "url": "https://www.zhihu.com/question/589038392?write",
+      "snippet": "在2015年，亚马逊就正式推出了amazon business（亚马逊企业购）——亚马逊上面向企业及机构买家的一站式商业采购站点，吸引 …Read more"
+    },
+    {
+      "title": "Bei Amazon reduziert: LEGO Super Mario Game Boy für nur 48,36",
+      "url": "https://www.dvd-forum.at/bei-amazon-reduziert-lego-super-mario-game-boy-fuer-nur-4836-e",
+      "snippet": "Oct 22, 2025 · Aktuell gibt es bei Amazon das beeindruckende LEGO Super Mario Game Boy Set zum reduzierten Preis von 48,36 € …Read more"
+    }
+  ]
+}

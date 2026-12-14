@@ -2,120 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de la familia Qwen (Alibaba) publicado a finales de 2026, con arquitectura Mixture-of-Experts (MoE) y capacidad multimodal image-text-to-text. Este repositorio concreto, `Gamb3/Qwen4-35B-A3B-GGUF`, no es el modelo original sino una cuantizacion GGUF optimizada para llama.cpp, orientada específicamente a preservar la calidad en codigo y razonamiento. El autor, Gamb3, parte de los pesos oficiales sin modificar (incluida la actualizacion MTP del 7 de diciembre de 2026) y genera dos variantes: una de 30 GB (Q4-code) y otra de 20 GB (IQ2-code).
+Qwen4-35B-A3B es un modelo de lenguaje multimodal (texto e imagen) con arquitectura Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen. Este repositorio concreto, Gamb3/Qwen4-35B-A3B-GGUF, es una cuantizacion GGUF realizada por el usuario Gamb3 sobre los pesos oficiales sin modificar, pensada para ejecucion en llama.cpp. El modelo completo en bf16 ocupa 113 GB; esta cuantizacion lo reduce a un unico fichero de 30 GB que cabe en una GPU de 16 GB manteniendo los pesos de algunos expertos en RAM del sistema.
 
-La relevancia de esta ficha radica en que demuestra que un MoE de gran tamano puede ejecutarse en hardware de consumo (16 GB de VRAM) gracias a la tecnica `--n-cpu-moe`, que mantiene los expertos enrutados en RAM del sistema mientras el resto del modelo reside en GPU. El repositorio incluye matrices de importancia (imatrix) generadas a partir de las propias salidas del modelo, lo que permite cuantizaciones agresivas con perdida de calidad medida y acotada.
+La relevancia practica del artefacto es que permite ejecutar un MoE de 35B parametros totales con solo 3B activos por token en hardware de consumo, con una divergencia KL de 0,048 frente a bf16 y una coincidencia del 93,5% en el token mas probable. La matriz de importancia (imatrix) se ha calculado con 1,15 millones de tokens de conversaciones de codigo y razonamiento del propio modelo, incluyendo trazas de pensamiento, lo que orienta la cuantizacion hacia esos dominios.
 
-El modelo base declara 56.376.690.560 parametros totales segun los safetensors, aunque el nombre comercial "35B-A3B" sugiere aproximadamente 35 mil millones de parametros con unos 3 mil millones activos por token. La licencia es Apache 2.0, lo que facilita su uso comercial.
+El modelo base incluye capacidad de vision a traves de un proyector multimodal opcional (mmproj) y soporta modo de razonamiento extendido, con presupuestos de hasta 95k tokens de pensamiento. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion lineal, hyper-connections y cabeza MTP; multimodal (vision) |
-| Parametros totales | 56.376.690.560 (segun safetensors del modelo base); nombre comercial 35B |
-| Parametros activos | aproximadamente 3B (segun denominacion A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en los comandos de ejemplo; maximo nativo no disponible) |
-| Tipos de cuantizacion | GGUF: Q4-code (4.25 bpw), IQ2-code (2.83 bpw); proyector vision f16; imatrix incluida |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; modelo base Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (aproximadamente 56,4B segun metadatos del Hub) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | Hasta 95k tokens de presupuesto de razonamiento en benchmarks; configuracion de ejemplo a 32k (`-c 32768`); contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | GGUF IQ4_XS (fichero principal); proyector de vision en f16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
+| Formato de pesos | GGUF (fichero unico de 30 GB, sin shards); mmproj separado en f16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con componentes de atencion lineal, hyper-connections y una cabeza MTP (multi-token prediction) incluida en la actualizacion oficial del 7 de diciembre de 2026. La presencia de una tabla de embeddings n-gram (PLE, probablemente "positional/lexical embedding") y de expertos enrutados confirma el diseno MoE con enrutamiento disperso. El repositorio es multimodal: incluye un proyector de vision (`mmproj-Qwen4-35B-A3B-f16.gguf`) que habilita entrada image-text-to-text.
+El modelo base es un transformer con capas MoE de 35B parametros totales y 3B activos por token (segun la nomenclatura A3B). Incluye una cabeza MTP (multi-token prediction) incorporada en la actualizacion oficial del 7 de diciembre de 2026, y un proyector de vision que habilita la entrada image-text-to-text. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original. Lo que si documenta el autor de la cuantizacion es el proceso de calibracion: una importance matrix generada con 1,15 millones de tokens de conversaciones producidas por el propio modelo original, con 615 conversaciones de codigo (Python, JS/TS, SQL, Java, C/C++, Rust, Go, shell, C#, PHP) y 390 generales ponderadas hacia razonamiento (150 de matematicas estilo GSM8K, 60 de ciencia ARC-Challenge, 160 instrucciones generales, 20 historias). Aproximadamente la mitad uso esfuerzo de razonamiento alto (515 alto / 286 bajo / 204 desactivado), de modo que las trazas de pensamiento estan bien representadas en la calibracion.
-
-La innovacion tecnica destacable es la cuantizacion por tensor con tipos mixtos elegidos mediante `llama-quantize --target-size` y optimizados contra la imatrix. En Q4-code, atencion, atencion lineal, hyper-connections y experto compartido se fijan en Q8_0; la tabla PLE en IQ4_NL; los expertos enrutados gate/up mayoritariamente en IQ3_S y down en IQ4_XS. En IQ2-code los mismos tensores se fijan en Q6_K (mejor que Q8_0 a ese tamano: divergencia KL 0,137 frente a 0,145), la tabla PLE en Q2_0 y los expertos enrutados gate/up en IQ2_XS/IQ2_S y down en IQ3_S. El embedding de tokens y la cabeza de salida van en Q8_0 en ambas variantes.
+La cuantizacion de Gamb3 emplea una importance matrix generada a partir de 1,15 millones de tokens de conversaciones de codigo y razonamiento del propio modelo, incluidas las trazas de pensamiento. El resultado es un unico fichero GGUF de 30 GB que, segun el autor, mantiene una divergencia KL de 0,048 en codigo reservado, coincide con bf16 en el top token el 93,5% de las veces y obtiene HumanEval 83,5 frente a 86,3 de bf16. La ejecucion usa `--n-cpu-moe 16` para mantener los pesos de algunos expertos en RAM del sistema, con 13,7 GiB de VRAM a 32k de contexto incluyendo el proyector de vision.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en formato chat.
-- Razonamiento con modo de pensamiento (etiquetas think) y control de esfuerzo mediante `reasoning_effort` (high, low, off).
-- Generacion y completado de codigo en multiples lenguajes: Python, JavaScript/TypeScript, SQL, Java, C/C++, Rust, Go, shell, C#, PHP.
-- Razonamiento matematico (evaluado en MATH-500 y GSM8K).
-- Comprension de imagenes mediante el proyector de vision (pipeline image-text-to-text).
-- Capacidad multimodal integrada con el modelo de lenguaje.
-- Soporte de decodificacion especulativa implicita via cabeza MTP (multi-token prediction).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no confirmado en la informacion disponible.
+- Generacion de texto y razonamiento extendido con modo de pensamiento (etiquetas think) y esfuerzo de razonamiento configurable (por defecto alto; existe modo xhigh).
+- Generacion de codigo y resolucion de problemas de programacion competitiva.
+- Razonamiento matematico de competicion (AIME).
+- Razonamiento cientifico de nivel de posgrado (GPQA Diamond).
+- Entrada multimodal image-text-to-text mediante el fichero mmproj opcional.
+- Soporte de conversacion multi-turno (tag conversational) y plantilla Jinja (`--jinja`).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de programacion en local: con la variante Q4-code (30 GB) y `--n-cpu-moe 16` en una GPU de 16 GB, el modelo completa funciones y resuelve tareas de codigo con HumanEval pass@1 de 0,835, practicamente identico al bf16 original (0,863), lo que lo hace viable para entornos sin acceso a la nube.
-- Razonamiento matematico asistido: con MATH-500 al 96,6% y GSM8K al 86,0% en modo low effort, es adecuado para tutoria o verificacion de calculos en pipelines educativos.
-- Generacion de codigo en produccion con restricciones de memoria: la variante IQ2-code (20 GB) permite desplegar en 16 GB de VRAM con `--n-cpu-moe 8`, a costa de una caida medible en HumanEval (0,729) que sigue siendo util para tareas de baja exigencia.
-- Procesamiento de documentacion tecnica con imagenes: el proyector de vision permite extraer y razonar sobre diagramas, capturas de pantalla o figuras en manuales, combinando entrada image-text-to-text con contexto de 32k tokens.
-- Analisis de codigo legacy multi-lenguaje: la calibracion incluye diez lenguajes distintos (Python, JS/TS, SQL, Java, C/C++, Rust, Go, shell, C#, PHP), lo que reduce la degradacion de cuantizacion en tareas de migracion o refactorizacion entre lenguajes.
-- Agente de razonamiento de bajo consumo: con esfuerzo bajo, IQ2-code responde en una mediana de 2,3k tokens en tareas de codigo dificiles (12/12 resueltas), adecuado para agentes que necesitan latencia moderada en hardware limitado.
-- Evaluacion de calidad de cuantizaciones: el repositorio sirve como referencia metodologica para investigadores que quieran replicar el proceso de imatrix y comparacion de divergencia KL en sus propios modelos.
+- Razonamiento de codigo en local: el modelo resuelve problemas de programacion competitiva y tareas de codigo complejas con un presupuesto de pensamiento de hasta 95k tokens, ejecutable en una GPU de 16 GB, adecuado para equipos que no pueden enviar codigo a APIs externas.
+- Asistente de desarrollo integrado en el IDE: con 3B parametros activos por token, la latencia por token es baja y permite autocompletado y explicacion de codigo en una estacion de trabajo con 32 GB de RAM y una GPU de consumo.
+- Analisis de imagenes tecnicas: con el proyector mmproj cargado, el modelo procesa capturas de pantalla, diagramas o imagenes de error junto a texto, util para soporte tecnico o documentacion.
+- Razonamiento matematico y cientifico asistido: adecuado para verificacion de derivaciones, problemas de fisica o quimica de nivel avanzado, dado su rendimiento en AIME y GPQA Diamond.
+- Prototipado de agentes con razonamiento multi-paso: el modo de pensamiento extendido y la plantilla Jinja permiten construir pipelines de varios pasos en llama.cpp sin dependencia de la nube.
+- Evaluacion e investigacion de cuantizaciones: el repositorio publica scripts, salidas crudas y metodologia en `benchmarks/`, lo que lo convierte en una referencia reproducible para estudiar el impacto de IQ4_XS en un MoE.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local con licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir de la infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando las cuantizaciones con el bf16 original (llama.cpp `b3dceab`, decodificacion greedy, medias de 2 ejecuciones):
+Resultados medidos sobre este mismo fichero GGUF por el autor:
 
-| Metrica | bf16 original | Q4-code (30 GB) | IQ2-code (20 GB) |
-|---|---|---|---|
-| Divergencia KL en codigo retenido (con trazas de pensamiento) | 0 | 0,048 | 0,137 |
-| Mismo token top que bf16 | 100% | 93,5% | 89,2% |
-| Perplejidad en codigo retenido | 1,768 | +2,8% | +9,7% |
-| HumanEval pass@1 | 0,863 | 0,835 | 0,729 |
-| MBPP pass@1, 3-shot | 0,577 | 0,576 | 0,567 |
-| GSM8K 5-shot, estricto / flexible | 0,868 / 0,850 | 0,860 / 0,851 | 0,822 / 0,802 |
-| Tareas de codigo dificiles, esfuerzo alto: respondidas / terminadas en 12k tokens | 11/12 / 5/12 | 11/12 / 10/12 | 7/12 / 4/12 |
-| Mismas tareas, esfuerzo bajo | — | — | 12/12 / 11/12 (mediana 2,3k tokens) |
+| Benchmark | Presupuesto 95k tokens | Presupuesto 38k tokens |
+|---|---|---|
+| LiveCodeBench v6 (175 problemas) | 68,0 (facil 93,0 / medio 71,2 / dificil 52,5) | 60,0 |
+| AIME 2025 + 2026 (60 problemas) | 95,8 | 88,3 |
+| GPQA Diamond (198 preguntas) | 81,8 | 79,8 |
 
-Errores estandar: HumanEval ±2,8 puntos, MBPP ±2,2, GSM8K ±1,0. Q4-code esta dentro del ruido respecto a bf16 en todas las pruebas; las caidas de IQ2-code en HumanEval y GSM8K son reales. El test de tareas dificiles muestrea a temperatura 0,6 sobre 12 ejecuciones; diferencias de 1-3 ejecuciones son ruido.
+Comparativa en LiveCodeBench v6 sobre los mismos 175 problemas (leaderboard oficial):
 
-Comparacion con modelos conocidos (Q4-code con llama.cpp, esfuerzo bajo, frente a puntuaciones reportadas por los fabricantes; harness y prompts distintos, referencia aproximada):
+| Modelo | LiveCodeBench v6 |
+|---|---|
+| Este GGUF (3B activos) | 68,0 |
+| DeepSeek-R1-0528 (37B activos) | Referencia superior segun el autor; cifra exacta no disponible |
+| Modelos densos de razonamiento de 32B | Referencia inferior segun el autor; cifra exacta no disponible |
+| Qwen3-235B-A22B | 58,9 |
+| Claude Opus 4 (thinking) | 51,4 |
+| o3 | 72,0 |
 
-| Benchmark | Este GGUF (Q4-code) | Claude 3 Opus | Claude 3.5 Sonnet (jun 2024) | Claude 3.5 Sonnet (oct 2024) | GPT-4o | Gemini 1.5 Pro (002) | Llama 3.1 405B |
-|---|---|---|---|---|---|---|---|
-| MATH | 96,6 (MATH-500) | 60,1 | 71,1 | 78,3 | 76,6 | 86,5 (4-shot CoT) | 73,8 |
-| MMLU-Pro | 84,3 (subconjunto de 560 preguntas) | 67,9 | 75,1 | 78,0 | — | 75,8 | 73,3 |
-| HumanEval | 83,5 (sin pensamiento) | 84,9 | 92,0 | 93,7 | 90,2 | — | 89,0 |
-
-Notas de la model card: MATH-500 es el subconjunto estandar de 500 problemas, 0-shot, respuesta final en `\boxed{}`, corregido con `math-verify`; 483/500 aciertos, 7 de los 17 fallos alcanzaron el limite de 8k tokens; mediana de longitud de respuesta 446 tokens. MMLU-Pro usa 40 preguntas aleatorias de cada una de las 14 materias (semilla 0), 10 opciones, 0-shot, ±1,5 puntos de error estandar; materias mas debiles: historia 25/40, derecho 29/40, ingenieria y salud 30/40. HumanEval aqui es estilo completado sin pensamiento, mientras que los modelos de referencia se evaluaron como chat, lo que infravalora a este modelo en la comparacion. Ambas pruebas de razonamiento usaron `reasoning_effort: "low"`, temperatura 0,6, top-p 0,95, maximo 8192 tokens.
+Cifras de terceros (Vals AI, seleccion de problemas distinta, archivado 2026-09-01): Claude Opus 4.8 87,8; Inkling Small 85,9; Qwen3.8-27B 84,0; gpt-oss-120B 83,2; gpt-oss-20B 80,4. El autor advierte que estas cifras no son comparables con las del leaderboard oficial (los modelos presentes en ambas listas puntuan 12-19 puntos mas alto en Vals AI).
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4-code entre 5,3 GiB (todos los expertos en RAM) y 15,1 GiB (12 capas de expertos en CPU); IQ2-code entre 4,9 y 15,2 GiB segun `--n-cpu-moe`.
-- Configuracion recomendada para 16 GB de VRAM: Q4-code con `--n-cpu-moe 16` (13,7 GiB) o IQ2-code con `--n-cpu-moe 8` (13,3 GiB).
-- GPU recomendadas: cualquier GPU con 16 GB o mas para las configuraciones recomendadas; para carga completa en GPU se necesita mas VRAM (IQ2-code con todo en GPU usa 15,2 GiB, "demasiado justo junto a un escritorio" segun el autor). No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
-- Cabe en GPU de consumo: si, con 16 GB de VRAM usando `--n-cpu-moe`; requiere RAM del sistema suficiente para alojar los expertos enrutados.
-- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de flash attention (`-fa on`), `--jinja` y proyector de vision. Otros motores (vLLM, Ollama, TGI) no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles como cifras absolutas; la model card indica que menos expertos en CPU implica generacion mas rapida pero mas VRAM. En tareas dificiles con esfuerzo bajo, IQ2-code responde en una mediana de 2,3k tokens.
-- Contexto medido: 32k tokens con flash attention y proyector de vision cargado.
+- VRAM: 13,7 GiB a 32k de contexto con el proyector de vision cargado y `--n-cpu-moe 16`.
+- RAM del sistema: 32 GB recomendados para alojar los expertos que no caben en VRAM.
+- GPU: cabe en tarjetas de 16 GB (por ejemplo RTX 4080, RTX 4060 Ti 16 GB, RTX 5070 Ti); en A100 o H100 se puede aumentar `-ngl` y reducir el offload de expertos a CPU.
+- Almacenamiento: 30 GB para el fichero GGUF principal mas el mmproj f16.
+- Despliegue: llama.cpp (compilacion con soporte Qwen4, medida en `b3dceab`), mediante `llama-server`; compatible con endpoints.
+- Flags recomendados: `-ngl 99 --n-cpu-moe 16 -c 32768 -fa on --jinja`; omitir `--mmproj` para uso solo de texto.
+- Throughput y latencia exactos: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval | MATH | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (Q4-code, este repo) | 56,4B totales / ~3B activos | 32k | 83,5 | 96,6 (MATH-500) | Apache 2.0 | GGUF en HF |
-| Llama 3.1 405B | 405B | no disponible | 89,0 | 73,8 | Llama 3.1 Community | pesos abiertos |
-| Claude 3.5 Sonnet (oct 2024) | no disponible | no disponible | 93,7 | 78,3 | propietaria | API |
-| GPT-4o | no disponible | no disponible | 90,2 | 76,6 | propietaria | API |
-
-La comparacion con modelos propietarios debe leerse con cautela: los harness y prompts difieren y el HumanEval de este modelo es estilo completado sin pensamiento, lo que lo infravalora. Frente a Llama 3.1 405B, este modelo ofrece un rendimiento en MATH muy superior con una fraccion de los parametros activos, a costa de un HumanEval algo inferior. No se dispone de comparaciones con otros MoE de tamano similar (por ejemplo, variantes de Qwen3 o Mixtral) en la informacion proporcionada.
+| Modelo | Parametros | Activos | Contexto | LiveCodeBench v6 | Licencia |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B GGUF (este) | 56,4B | 3B | 95k presupuesto | 68,0 | Apache 2.0 |
+| Qwen3-235B-A22B | 235B | 22B | No disponible | 58,9 | No disponible |
+| Modelos densos de razonamiento 32B | 32B | 32B | No disponible | Inferior a 68,0 segun el autor | No disponible |
+| Claude Opus 4 (thinking) | No disponible | No disponible | No disponible | 51,4 | Propietaria |
 
 ## Limitaciones y advertencias
 
-- La variante IQ2-code pierde calidad de forma medible: HumanEval cae 11 puntos frente a bf16 (0,729 frente a 0,863) y GSM8K estricto baja a 0,822; la model card la desaconseja para tareas de codigo exigentes.
-- IQ2-code "tiende a pensar en circulos" (texto truncado en la model card) y requiere esfuerzo de razonamiento bajo para ser practica; con esfuerzo alto solo resuelve 7/12 tareas dificiles y termina 4/12 en 12k tokens.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir codigo o respuestas plausibles pero incorrectas, especialmente en IQ2-code.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingue mas alla del ingles tecnico de los benchmarks.
-- Materias debiles en MMLU-Pro: historia (25/40), derecho (29/40), ingenieria y salud (30/40), lo que sugiere menor fiabilidad en dominios no tecnicos.
-- En MATH-500, 7 de los 17 fallos se debieron al limite de 8k tokens, lo que indica que tareas de razonamiento muy largo pueden truncarse con la configuracion de ejemplo.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero el autor de la cuantizacion no anade restricciones adicionales segun la model card; conviene verificar la licencia del modelo base Qwen/Qwen4-35B-A3B.
-- El repositorio tiene solo 1 like y 1643 descargas en el momento de la consulta, lo que limita la validacion independiente de los resultados.
-- El uso de `--n-cpu-moe` requiere RAM del sistema suficiente; con todos los expertos en RAM (n-cpu-moe 40) la VRAM baja a 5,3 GiB pero el rendimiento depende del ancho de banda de memoria del sistema.
-- No se confirma soporte de tool calling ni de agentes multi-paso en la informacion disponible.
+- Riesgo de contaminacion de benchmarks: los problemas de LiveCodeBench, AIME y GPQA son anteriores al lanzamiento del modelo (diciembre de 2026), por lo que pueden estar en sus datos de entrenamiento. Las cifras deben leerse como "competitivo con modelos de razonamiento de mediados de 2025 en estos problemas", no como prueba de superioridad.
+- Los resultados de GPQA Diamond del modelo base y de Claude Opus 4.8 estan reportados por sus fabricantes con ajustes no declarados; la barra de este GGUF se midio con una sola muestra, temperatura 0,6 y presupuesto de 95k, mientras Qwen recomienda temperatura 1,0 en modo pensamiento. Parte de la diferencia puede deberse al arnes de evaluacion y no a la cuantizacion.
+- La cuantizacion IQ4_XS introduce perdida respecto a bf16: HumanEval 83,5 frente a 86,3, divergencia KL de 0,048 y coincidencia del 93,5% en el token mas probable.
+- El modelo necesita presupuestos de contexto muy altos para rendir en problemas dificiles: con 38k tokens pierde 15 puntos en codigo dificil y 7,5 en AIME respecto a 95k.
+- El rendimiento depende de la compilacion de llama.cpp; se requiere una version con soporte Qwen4.
+- Idiomas soportados no declarados; no se puede garantizar calidad fuera de los idiomas del modelo base.
+- Soporte de tool calling no confirmado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Gamb3/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Claude 3 model card addendum (octubre 2024, tabla 7): https://assets.anthropic.com/m/61e7d27f8c8f5919/original/Claude-3-Model-Card.pdf
+- Leaderboard oficial de LiveCodeBench: https://livecodebench.github.io/leaderboard.html
+- Benchmarks y salidas crudas del autor: benchmarks/README.md dentro del repositorio

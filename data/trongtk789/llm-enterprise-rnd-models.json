@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "trongtk789/llm-enterprise-rnd-models",
+  "slug": "trongtk789-llm-enterprise-rnd-models",
+  "author": "trongtk789",
+  "url": "https://huggingface.co/trongtk789/llm-enterprise-rnd-models",
+  "created_at": "2026-12-14T02:29:17.000Z",
+  "updated_at": "2026-12-14T03:02:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 1190101056,
+  "storage_human": "1.2 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Wuji-tracking-policy es una política de control entrenada mediante aprendizaje por refuerzo para tareas de manipulación diestra en robótica. El modelo, publicado por el usuario liang12121 en Hugging Face, se distribuye como un artefacto de política (policy) destinado a ser ejecutado en entornos de simulación compatibles con MuJoCo, tal como indican sus etiquetas. No se trata de un modelo de lenguaje ni de un modelo generativo de propósito general, sino de un controlador especializado que mapea observaciones del entorno robótico a acciones de control.
+Wuji-tracking-policy es una política de control entrenada mediante aprendizaje por refuerzo para tareas de manipulación diestra en robótica, publicada por el usuario liang12121 en Hugging Face. El modelo se distribuye con el pipeline `reinforcement-learning` y las etiquetas `robotics`, `dexterous-manipulation` y `mujoco`, lo que indica que ha sido entrenado y validado en el simulador físico MuJoCo. Su función es generar acciones de control (posiciones, velocidades o pares articulares) a partir del estado del robot y de una referencia de trayectoria a seguir, de ahí el término "tracking policy".
 
-El repositorio tiene un tamaño de 0,3 GB y está etiquetado con los idiomas chino (zh) e inglés (en), lo que sugiere que la documentación o los metadatos asociados están en ambos idiomas. El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. No se especifican la arquitectura interna, el número de parámetros ni la longitud de contexto, ya que estos conceptos no aplican directamente a una política de control.
+El repositorio tiene un tamaño de 0,6 GB, coherente con una política neuronal de tamaño moderado (del orden de decenas a pocos cientos de millones de parámetros) más los ficheros asociados de configuración y normalización. No se especifica en la información disponible la arquitectura exacta, el número de parámetros ni la longitud de contexto, por lo que estos datos se marcan como no disponibles.
 
-La relevancia de este artefacto radica en su pertenencia al ámbito de la manipulación diestra con aprendizaje por refuerzo, un área activa de investigación en robótica. Sin embargo, la ausencia de documentación técnica publicada, de resultados de benchmarks y de licencia explícita limita seriamente su evaluabilidad y su uso en producción sin un análisis adicional por parte del integrador.
+La relevancia del modelo es acotada: se trata de una publicación con cero descargas y cero likes en el momento de la consulta, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face, y sin licencia declarada. Resulta útil como referencia para investigadores que trabajen en control de robots con RL en MuJoCo, pero no debe considerarse un modelo listo para producción sin una evaluación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de control para robótica; no se especifica la red) |
+| Arquitectura | no disponible (política de RL para control robótico; probable MLP o red recurrente, sin confirmar) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica / no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zh, en (según etiquetas del repositorio) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,3 GB; no se detalla el formato) |
+| Formato de pesos | no disponible (el repositorio ocupa 0,6 GB; no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica únicamente que se trata de una política de seguimiento (tracking policy) entrenada con aprendizaje por refuerzo para manipulación diestra, con MuJoCo como entorno de simulación de referencia según las etiquetas. No se especifica si la política se basa en un perceptrón multicapa, en una red recurrente, en un transformer o en otra familia de arquitecturas. Tampoco se detallan el número de parámetros, la composición del dataset de entrenamiento, el número de pasos de simulación, la función de recompensa ni si se emplearon técnicas de imitación, RL puro o una combinación de ambas.
+La información disponible no describe la arquitectura interna de la política. Las etiquetas indican aprendizaje por refuerzo y manipulación diestra en MuJoCo, lo que sugiere un entrenamiento en simulación con observaciones del estado del robot y de la referencia a seguir, y una función de recompensa basada en el error de seguimiento de trayectoria o de pose. No se especifica si se emplea PPO, SAC u otro algoritmo, ni el número de pasos de entrenamiento, la composición del dataset ni si hubo fases de ajuste fino o destilación.
 
-No hay información publicada sobre innovaciones técnicas concretas, como decodificación especulativa, atención lineal o mecanismos híbridos. Dado que el artefacto es una política de control y no un modelo de lenguaje, conceptos como tokens de entrenamiento o ajuste por RLHF/DPO no resultan directamente aplicables. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa y, por tanto, se omite.
+Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos, que en cualquier caso resultan ajenos a una política de control de este tipo. La ausencia de model card detallada impide confirmar la dimensionalidad de las observaciones y acciones, el régimen de control (frecuencia) y el alcance de la generalización a distintas tareas.
 
 ## Capacidades
 
-- Control robótico para manipulación diestra: la política está diseñada para generar acciones de control a partir de observaciones del entorno, orientada a tareas de seguimiento (tracking).
-- Ejecución en simulación con MuJoCo: las etiquetas del repositorio vinculan el artefacto al ecosistema MuJoCo, lo que sugiere compatibilidad con entornos simulados de este motor físico.
-- Aprendizaje por refuerzo: el pipeline declarado es `reinforcement-learning`, lo que indica que la política fue obtenida mediante optimización de recompensa en un entorno de simulación.
-- Multilingüismo documental: las etiquetas zh y en apuntan a metadatos o documentación en chino e inglés, no a capacidades lingüísticas del modelo.
-- No se dispone de información sobre soporte de tool calling, razonamiento multi-paso, visión, audio, modo thinking ni otras capacidades propias de modelos generativos.
+- Generación de acciones de control para robots manipuladores diestros a partir de observaciones del estado y de una referencia de seguimiento.
+- Seguimiento de trayectorias o poses de referencia en entornos simulados de MuJoCo.
+- Entrenamiento y evaluación en el dominio de la manipulación diestra con aprendizaje por refuerzo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: las etiquetas declaran zh y en, aunque en una política de control el idioma no es una capacidad funcional del modelo.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en manipulación diestra: el artefacto puede emplearse como política de referencia o punto de partida para experimentos de aprendizaje por refuerzo en entornos MuJoCo, comparando curvas de recompensa y estabilidad del control.
-- Seguimiento de trayectorias en simulación: dado su nombre (tracking-policy), encaja en tareas donde un robot debe seguir una referencia de movimiento o una trayectoria objetivo dentro del simulador.
-- Evaluación de robustez de políticas: integrado en un pipeline de simulación, permite medir la degradación del control ante perturbaciones, cambios de fricción o variaciones de masa de los objetos.
-- Docencia y reproducción de experimentos: útil en cursos o laboratorios de robótica y RL donde se necesite una política preentrenada para ilustrar el ciclo observación-acción en MuJoCo.
-- Base para ajuste fino con RL: un equipo puede partir de esta política y reentrenarla con su propia función de recompensa o su propio entorno simulado, siempre que la licencia lo permita (actualmente no disponible).
-- Transferencia sim-a-real como fase de exploración: aunque no hay evidencia publicada de despliegue en hardware físico, la política puede servir como candidata inicial en estudios de transferencia, previa validación en simulación y análisis de seguridad.
+- Investigación en manipulación diestra: usar la política como línea base para comparar algoritmos de RL en tareas de seguimiento de referencia dentro de MuJoCo, aprovechando que el repositorio incluye los pesos entrenados.
+- Seguimiento de trayectorias en simulación: integrar la política en un bucle de control que reciba el estado del robot y la referencia deseada y devuelva las acciones articulares, para validar el comportamiento antes de transferir a hardware.
+- Generación de datos sintéticos: ejecutar la política en el simulador para producir rollouts que alimenten el entrenamiento de otros modelos o el ajuste de recompensas.
+- Evaluación de robustez: someter la política a perturbaciones en el simulador (ruido en observaciones, cambios de masa o fricción) para medir su degradación y decidir si requiere reentrenamiento con domain randomization.
+- Docencia y prototipado: servir como ejemplo práctico de un pipeline completo de RL para robótica, desde el entorno MuJoCo hasta la política entrenada.
+- Comparación de políticas: emplear los pesos como referencia en estudios que comparen políticas de seguimiento entrenadas con distintos algoritmos o presupuestos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -50,25 +52,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,3 GB) incluye pesos y posiblemente otros artefactos, pero no permite derivar con fiabilidad la VRAM necesaria sin conocer la arquitectura.
-- GPU recomendadas: no disponible. Al tratarse de una política de control de pequeño tamaño probablemente pueda ejecutarse en CPU o en GPU de gama media, pero no hay datos publicados que lo confirmen.
-- Viabilidad en GPU de consumo: no confirmada. No se especifican requisitos mínimos.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son adecuadas para políticas de control robótico. El despliegue esperado sería mediante un runtime de RL compatible con MuJoCo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; con un repositorio de 0,6 GB, una política de este tamaño cabe holgadamente en GPUs de consumo, pero no se confirma la arquitectura ni el consumo real.
+- GPU recomendadas: no disponible. Para inferencia en simulación, una GPU de consumo reciente (por ejemplo, RTX 3060 o superior) sería suficiente en la mayoría de escenarios, aunque no hay datos que lo confirmen.
+- ¿Cabe en GPU de consumo? Muy probablemente sí por el tamaño del repositorio, sin confirmación oficial.
+- Opciones de despliegue: no disponible. Al ser una política de RL, el despliegue típico sería mediante un script de inferencia en Python cargando los pesos y ejecutándolos en un bucle con MuJoCo; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas de manipulación diestra con RL en MuJoCo) con datos verificables de parámetros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye modelos comparables de manipulación diestra con RL publicados en Hugging Face, ni datos de rendimiento que permitan establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: no se especifica la licencia, lo que impide determinar si el uso comercial está permitido. Cualquier uso en producción requiere aclarar este punto con el autor.
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face, lo que añade una dependencia operativa para la descarga y el despliegue.
-- Documentación insuficiente: no se publican arquitectura, número de parámetros, datos de entrenamiento ni métricas, lo que dificulta la reproducibilidad y la evaluación técnica.
-- Riesgo de sobreajuste al simulador: al estar vinculada a MuJoCo, es probable que el rendimiento en el mundo real difiera; no hay evidencia de transferencia sim-a-real.
-- Sesgos y alucinaciones: no aplican en el sentido de los modelos de lenguaje, pero sí existe el riesgo de comportamientos no seguros o fuera de distribución en el control robótico, sin que se documenten medidas de seguridad.
-- Idiomas: las etiquetas zh/en se refieren a la documentación, no a capacidades del modelo; no debe interpretarse como soporte multilingüe funcional.
-- Madurez: con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de uso comunitario ni de validación externa.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia no declarada: no se especifican los términos de uso, por lo que no puede confirmarse la viabilidad de uso comercial.
+- Sin model card detallada: se desconocen arquitectura, parámetros, datos de entrenamiento y procedimiento de evaluación, lo que impide validar su calidad.
+- Riesgo de sobreajuste al simulador: al estar entrenada en MuJoCo, es probable que la política no transfiera directamente a un robot físico sin técnicas de domain randomization o ajuste fino.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica en el sentido habitual; el riesgo equivalente es generar acciones erráticas fuera de la distribución de entrenamiento.
+- Limitaciones de idioma: las etiquetas zh y en no implican capacidades lingüísticas; el modelo no procesa lenguaje natural como función principal.
+- Cero adopción verificable: sin descargas ni likes, no existen señales de validación por parte de la comunidad.
+- Caveat para producción: no debe desplegarse en un robot real sin una evaluación exhaustiva en simulación y en entornos controlados.
 
 ## Enlaces
 

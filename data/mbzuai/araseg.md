@@ -2,59 +2,50 @@
 
 ## Resumen
 
-MBZUAI/araseg es un repositorio alojado en Hugging Face por MBZUAI (Mohamed bin Zayed University of Artificial Intelligence). En el momento de la consulta, el repositorio cuenta con 0 descargas y 0 "likes", no tiene pipeline declarado y su model card únicamente contiene la declaración de licencia (`license: mit`), sin ningún otro texto, tabla o referencia técnica.
+AraSeg no es un modelo generativo, sino un punto de entrada (puntero) al ecosistema de segmentación de frases en árabe desarrollado por MBZUAI. El repositorio `MBZUAI/araseg` redirige a una colección de Hugging Face que agrupa el benchmark AraSEG y cuatro modelos derivados de CAMeLBERT-MSA afinados para la tarea de segmentación de frases. La tarea consiste en dividir texto árabe en frases, una operación previa esencial para tareas posteriores como traducción automática, análisis sintáctico o recuperación de información.
 
-No se dispone de información verificable sobre el modelo en sí: ni arquitectura, ni número de parámetros, ni longitud de contexto, ni datos de entrenamiento, ni idiomas soportados. El identificador del repositorio no permite confirmar la tarea a la que está destinado ni el dominio de aplicación, y los resultados de la búsqueda web no aportan ninguna referencia relacionada (solo devuelven enlaces genéricos a YouTube, sin conexión con el modelo).
+El trabajo se presenta en el artículo *Arabic Sentence Segmentation Across Genres and Punctuation Conditions* (Findings of EMNLP 2026), firmado por Elkholy, Elmadani, Habash y Alhafni. El benchmark AraSEG contiene 2.187 documentos, 121.623 frases y 8 géneros, con cuatro subconjuntos que combinan la presencia o ausencia de fronteras de párrafo y de puntuación. Los modelos se distribuyen en cuatro variantes según esas mismas condiciones.
 
-Por tanto, esta ficha se limita a documentar el estado de disponibilidad del repositorio y a marcar explícitamente como "no disponible" todo dato que no puede contrastarse. Cualquier evaluación técnica, comparativa o estimación de recursos sería especulativa y no debe usarse para decisiones de producción.
+La relevancia actual del recurso radica en que cubre una laguna para el árabe: la segmentación de frases se ha estudiado poco en esta lengua, y la ausencia de puntuación en muchos textos (especialmente en redes sociales o transcripciones) complica la tarea. AraSeg proporciona tanto datos anotados manualmente como modelos de referencia listos para usar bajo licencia MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (los modelos derivados se basan en CAMeLBERT-MSA, un transformer BERT) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (ar) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
-
-Datos adicionales del repositorio: autor/organización MBZUAI, tags `license:mit` y `region:us`, 0 descargas, 0 likes, sin pipeline declarado, fecha de creación y última actualización 2026-10-08T14:57:53Z (mismo instante para ambas, lo que sugiere que el repositorio no se ha modificado desde su creación).
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe arquitectura, composición del dataset, número de tokens de entrenamiento, ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. Tampoco se indica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un híbrido.
+El repositorio `MBZUAI/araseg` es un puntero: no contiene pesos ni código de entrenamiento. Los modelos a los que remite son cuatro ajustes finos de CAMeLBERT-MSA (un BERT preentrenado sobre árabe moderno estándar) para segmentación de frases. Cada variante se entrena para una combinación distinta de condiciones: con o sin fronteras de párrafo (PA/NP) y con o sin puntuación (NoPnx-PA/NoPnx-NP). El benchmark asociado, AraSEG, consta de 2.187 documentos y 121.623 frases anotadas manualmente, repartidas en 8 géneros, lo que permite evaluar la robustez del modelo ante dominios diversos.
 
-No hay publicaciones, papers ni entradas de blog vinculadas en la información proporcionada que permitan reconstruir el proceso de entrenamiento o las innovaciones técnicas del modelo.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se especifican hiperparámetros ni el procedimiento de ajuste fino.
 
 ## Capacidades
 
-No disponible. Al no existir documentación técnica ni ejemplos de uso en la model card, no es posible confirmar ninguna capacidad concreta. En particular, no se puede verificar:
-
-- Generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling o function calling.
-- Capacidades de agente o razonamiento multi-paso.
-- Cobertura multilingüe.
-- Modos especiales (thinking mode, visión, audio, decodificación especulativa).
-
-Cualquier afirmación al respecto sería una inferencia sin base documental.
+- Segmentación de frases en árabe: divide un texto en unidades oracionales.
+- Cuatro variantes según condiciones de entrada: con/sin fronteras de párrafo y con/sin puntuación.
+- Manejo de texto sin puntuación (variantes NoPnx), útil para redes sociales y transcripciones.
+- Cobertura de 8 géneros textuales según el benchmark AraSEG.
+- No es un modelo generativo: no produce texto libre, no razona, no escribe código ni hace matemáticas.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingües más allá del árabe.
+- No se documentan capacidades de visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas porque se desconoce por completo la tarea del modelo, su tamaño, su contexto y sus capacidades. Listar aplicaciones sin esos datos equivaldría a inventar prestaciones.
-
-A modo de orientación metodológica, y sin ninguna garantía de aplicabilidad, un evaluador debería resolver antes estas preguntas mediante pruebas directas sobre los pesos o la demo:
-
-1. Comprobar la tarea declarada ejecutando el modelo con una entrada de prueba y observando el formato de salida.
-2. Verificar la ventana de contexto real midiendo degradación en entradas de longitud creciente.
-3. Determinar el número de parámetros inspeccionando los ficheros de pesos y sus configuraciones.
-4. Identificar los idiomas soportados con un conjunto de prompts paralelos.
-5. Comprobar si acepta plantillas de chat o instrucciones (chat template en el tokenizador).
-6. Evaluar la licencia MIT frente a los requisitos del caso de uso previsto, dado que es la única información contractual disponible.
-
-Hasta que esas comprobaciones existan, no se recomienda integrar este repositorio en ningún flujo de producción.
+- Preprocesado para traducción automática: segmentar texto árabe en frases antes de alimentar un sistema de traducción, mejorando la alineación y la calidad de la salida.
+- Análisis sintáctico y morfológico: dividir documentos en oraciones para que los parsers y etiquetadores trabajen con unidades manejables.
+- Procesamiento de redes sociales y transcripciones: usar las variantes NoPnx para segmentar texto sin puntuación, frecuente en tuits, comentarios y ASR.
+- Construcción de corpus y datasets: generar corpus paralelos o anotados a nivel de frase a partir de documentos largos en árabe.
+- Recuperación de información y búsqueda: indexar documentos por frases para mejorar la precisión de motores de búsqueda en árabe.
+- Resumen extractivo: seleccionar frases relevantes de un documento tras la segmentación, como paso previo a un resumidor.
+- Evaluación de sistemas NLP: emplear el benchmark AraSEG para medir la calidad de segmentadores propios en 8 géneros y 4 condiciones.
 
 ## Benchmarks y rendimiento
 
@@ -62,28 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el número de parámetros, la arquitectura ni los formatos de pesos publicados, no es posible estimar VRAM, GPU recomendadas, encaje en GPUs de consumo ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, entre otras). Tampoco hay datos de latencia o throughput.
-
-Recomendación operativa: antes de planificar hardware, inspeccionar el tamaño total de los ficheros del repositorio y el fichero de configuración del modelo, si existe, para deducir el orden de magnitud de parámetros.
+- No se dispone de estimaciones de VRAM en la información proporcionada; al tratarse de variantes de CAMeLBERT (tipo BERT), es razonable esperar requisitos modestos, pero no se confirma con datos.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible con datos; por la familia del modelo base, probablemente sí, pero sin confirmación.
+- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información suficiente para identificar la categoría del modelo (tamaño, tarea, modalidad) y, por tanto, no es posible seleccionar alternativas comparables ni contrastar parámetros, contexto, rendimiento, licencia o disponibilidad.
+No disponible. La información proporcionada no incluye modelos comparables de segmentación de frases en árabe ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card solo declara la licencia. No hay información sobre entrenamiento, datos, sesgos ni evaluación.
-- Riesgo de alucinación: no evaluable, ya que no se conocen las capacidades reales ni los datos de entrenamiento.
-- Sesgos conocidos: no disponibles; no se ha publicado ninguna auditoría.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: el repositorio declara licencia MIT, lo que en principio permitiría uso comercial con atribución, pero al no existir fichero de licencia verificado ni documentación adicional, conviene confirmar los términos exactos en el repositorio antes de cualquier uso comercial.
-- Señales de escasa madurez: 0 descargas, 0 likes, sin pipeline declarado y sin actualizaciones desde su creación. Un repositorio sin validación por parte de la comunidad no ofrece garantías de calidad ni de reproducibilidad.
-- Fechas de creación y actualización idénticas (2026-10-08), lo que indica ausencia de mantenimiento posterior.
-- No apto para producción sin una evaluación independiente previa.
-- La búsqueda web no devolvió ninguna fuente relacionada con el modelo, por lo que no existe literatura externa que permita contrastar su comportamiento.
+- El repositorio `MBZUAI/araseg` no contiene el modelo ni los datos: es un puntero a otros repositorios; quien quiera usarlo debe acudir a la colección y a los modelos individuales.
+- Solo cubre árabe; no se documentan otros idiomas.
+- Es un modelo discriminativo de segmentación, no generativo: no sirve para tareas de generación, razonamiento o código.
+- No se dispone de datos sobre sesgos, tasas de alucinación (no aplica en sentido estricto) ni comportamiento fuera de los 8 géneros del benchmark.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base CAMeLBERT-MSA en su propio repositorio.
+- La información sobre contexto máximo, cuantización y formatos de pesos no está disponible, lo que limita la planificación de despliegue en producción.
+- Fechas de creación y actualización del repositorio posteriores a la publicación del artículo: conviene comprobar la versión vigente de los modelos antes de integrarlos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MBZUAI/araseg
-- Organización en Hugging Face: https://huggingface.co/MBZUAI
-- Papers, blogs, repositorios o demos relacionados: no disponible. Los resultados de la búsqueda web devolvieron únicamente páginas genéricas de YouTube sin relación con el modelo.
+- Repositorio puntero: https://huggingface.co/MBZUAI/araseg
+- Colección Arabic Sentence Segmentation: https://huggingface.co/collections/MBZUAI/arabic-sentence-segmentation-6ad88b20f292ee0299a6cc46
+- Dataset AraSEG: https://huggingface.co/datasets/MBZUAI/AraSEG
+- Modelo sentseg-camelbert-PA: https://huggingface.co/MBZUAI/sentseg-camelbert-PA
+- Modelo sentseg-camelbert-NP: https://huggingface.co/MBZUAI/sentseg-camelbert-NP
+- Modelo sentseg-camelbert-NoPnx-PA: https://huggingface.co/MBZUAI/sentseg-camelbert-NoPnx-PA
+- Modelo sentseg-camelbert-NoPnx-NP: https://huggingface.co/MBZUAI/sentseg-camelbert-NoPnx-NP

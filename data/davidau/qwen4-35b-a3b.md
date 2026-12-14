@@ -2,92 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba), con 56.376 millones de parámetros totales y aproximadamente 35.000 millones de parámetros activos por token (de ahí la denominación A3B). Emplea una arquitectura transformer con atención multimodal (pipeline image-text-to-text) y un contexto máximo declarado de 1 millón de tokens. La versión aquí descrita es una cuantización GGUF publicada por DavidAU bajo el nombre comercial "Turbo-Brilliance V 2.0 200x NEO", que no modifica los pesos del modelo base sino que añade un sistema de prompts y constructos para controlar el modo de razonamiento.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el usuario DavidAU a partir de la familia Qwen4. Se distribuye como un conjunto de cuantizaciones GGUF bajo el paraguas "Turbo-Brilliance V2.0 200x", una capa de personalización que añade decenas de modos de instrucción y razonamiento sobre el modelo base. El modelo está pensado para despliegue local en estaciones de trabajo y tarjetas de consumo, con un enfoque explícito en velocidad (el autor reporta más de 200 tokens por segundo en cuantización Q4_K_M) y en la flexibilidad de modos de razonamiento.
 
-El modelo base resuelve tareas de generación de texto, razonamiento multi-paso, código, matemáticas y comprensión de imágenes, con soporte de tool calling y flujos agénticos. La edición de DavidAU añade capas de instrucciones predefinidas ("constructos" AI, Super AI y AGI) y modos de razonamiento (instruct, low, high y xhigh) que se activan mediante etiquetas en el prompt o vía API, con el objetivo de ajustar el equilibrio entre latencia, número de tokens de razonamiento y calidad de la respuesta.
+El modelo base declarado es DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x, que a su vez deriva de la arquitectura Qwen4 MoE. Los metadatos del Hub indican 56.376.690.560 parámetros totales, aunque el nombre comercial "35B-A3B" sugiere aproximadamente 35 mil millones de parámetros totales con unos 3 mil millones activos por token, una discrepancia que conviene tener en cuenta. El repositorio ocupa 346 GB e incluye múltiples cuantizaciones, ficheros de proyección multimodal (mmproj) y tensores "ngram" intercambiables en caliente.
 
-Es relevante ahora porque combina un MoE de gran tamaño con cuantizaciones que caben en GPUs de consumo (24 GB para Q4_K_M con offload parcial) y porque el ecosistema GGUF permite desplegarlo en llama.cpp, LM Studio o llama-server sin infraestructura dedicada. La licencia Apache 2.0 facilita su uso comercial, aunque la edición concreta de DavidAU incluye abundante texto promocional que conviene contrastar con la model card oficial de Qwen.
+La relevancia de esta ficha radica en que combina una arquitectura MoE eficiente con un ecosistema de cuantizaciones orientado a inferencia local, soporte multimodal image-text-to-text, tool calling y una ventana de contexto declarada de hasta un millón de tokens. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque la capa de personalización añadida por el autor introduce caveats que se detallan más abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal image-text-to-text |
-| Parametros totales | 56.376.690.560 (56,38 B) |
-| Parametros activos | 35 B (denominacion A3B del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (maximo declarado); se recomienda minimo 32k y 100k+ para casos complejos |
-| Tipos de cuantizacion | GGUF: IQ2_S, Q4_K_M, Q6, Q8, BF16, ademas de cuantizaciones GSQ-RCO y NEO (dos ficheros por cuantizacion) |
-| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer, base Qwen4 |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica "35B" |
+| Parametros activos | Aproximadamente 3B por token (según el sufijo "A3B"); cifra exacta no disponible |
+| Longitud de contexto | Hasta 1.000.000 de tokens según la model card; se recomienda un mínimo de 32.000 |
+| Tipos de cuantizacion | GGUF: IQ2_S, Q4_K_M, Q6, Q8, además de cuantizaciones GSQ-RCO (4 variantes) y NEO; también bfloat16 |
+| Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas declarados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con ficheros mmproj para imagen); el modelo base en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capas de mezcla de expertos: de los 56,38 mil millones de parámetros totales, aproximadamente 35 mil millones se activan por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. El pipeline declarado es image-text-to-text, lo que implica un codificador visual acoplado al decoder de lenguaje; para usar imágenes en la versión GGUF es necesario descargar el fichero `mmproj` y colocarlo junto a los pesos. El contexto máximo anunciado es de 1 millón de tokens, aunque el autor recomienda ventanas de 32k como mínimo y 100k o más para prompts complejos o conversaciones multi-turno.
+La arquitectura es un transformer con capas de Mezcla de Expertos (MoE), heredada de la familia Qwen4. El sufijo "A3B" indica que, pese al tamaño total, solo se activan aproximadamente 3 mil millones de parámetros por token, lo que reduce el coste computacional de la inferencia frente a un modelo denso de tamaño equivalente. El modelo incorpora una torre de visión, ya que la pipeline declarada es image-text-to-text y se distribuyen ficheros mmproj para el procesamiento de imágenes.
 
-La edición de DavidAU no reentrena el modelo: redistribuye los pesos en GGUF y añade un sistema de prompts ("Turbo-Brilliance V 2.0") con 54 modos instruct, 54 de razonamiento bajo, 54 de razonamiento alto y 54 xhigh, más 15 constructos AI, 5 Super AI y 21 AGI (Brainstorm, Universal Teacher, Agent, Coder, entre otros). Estos constructos se activan escribiendo etiquetas de razonamiento en el prompt o mediante parámetros de API, y el modelo base conserva sus cuatro modos de razonamiento nativos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La capa "Turbo-Brilliance V2.0 200x" añadida por DavidAU consiste en un conjunto de modos de instrucción y razonamiento (54 modos instruct, 54 de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento extra alto, además de constructos de tipo AI, Super AI y AGI) que se activan mediante etiquetas en el prompt o a nivel de API. El autor menciona también un sistema de ayuda interactivo que se invoca escribiendo "help" en un chat nuevo. No hay información publicada sobre el proceso exacto de ajuste fino ni sobre los datos utilizados para construir estos modos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventanas de contexto de hasta 1 millón de tokens.
-- Razonamiento multi-paso con modos conmutables (instruct sin tokens de razonamiento, low, high y xhigh) mediante etiquetas think o parámetros de API.
-- Generación y edición de código, con constructos específicos ("Coder AI Construct") orientados a tareas de programación.
-- Tool calling y function calling, con recomendación de temperatura 0,6-0,7 y cuantizaciones Q6 o Q8 para mayor fiabilidad.
-- Flujos agénticos: constructos "Agent AI Construct" y "007" (incluidas versiones AGI) para tareas de varios pasos con herramientas.
-- Comprensión de imágenes (image-text-to-text) previa descarga del fichero `mmproj`.
-- Capacidades multilingües en 16 idiomas, incluidos español, inglés, chino, árabe, hindi, japonés y coreano.
-- Escritura creativa, narrativa, ficción y roleplay, con constructos dedicados a brainstorming y enseñanza.
-- Sistema de ayuda interactivo: al escribir "help" en un chat nuevo se despliega la guía de modos y ajustes.
+- Generación de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 1M de tokens, recomendado 32k como mínimo).
+- Razonamiento en varios niveles: modos instruct (sin tokens de razonamiento), low, high y xhigh, seleccionables por prompt o API.
+- Generación de código y tareas de programación, con un "Coder AI Construct" específico.
+- Capacidades multimodales de imagen a texto gracias a la torre de visión y los ficheros mmproj.
+- Tool calling y function calling, con recomendación de usar cuantizaciones Q6 o Q8 y modos de razonamiento medio o alto.
+- Soporte de agentes y razonamiento multi-paso, con constructos dedicados como "Agent AI Construct" y "(Agent) 007".
+- Escritura creativa, ficción, roleplaying y generación literaria en múltiples géneros.
+- Capacidades multilingües en 16 idiomas, incluyendo español, inglés, chino, árabe, hindi y tailandés, entre otros.
+- Constructos especializados declarados: Brainstorm AI, Brainstorm Business, Universal Teacher, Agent y Coder.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno con historial largo gracias a su ventana de hasta 1 millón de tokens, y el modo instruct permite respuestas rápidas sin tokens de razonamiento visibles para reducir latencia.
-- Generación de código en producción: el constructo Coder y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletar, revisar parches o generar tests, usando cuantizaciones Q6/Q8 para minimizar errores de sintaxis.
-- Agentes autónomos con herramientas: los constructos Agent y 007 habilitan planificación multi-paso con llamadas a APIs externas; conviene validar el comportamiento con pruebas controladas por la posible pérdida de velocidad que el autor advierte.
-- Análisis de documentos extensos con imágenes: al ser image-text-to-text, puede procesar informes con gráficos o capturas junto a texto largo, útil en auditoría, legal o investigación, con contexto de 100k o superior.
-- Asistencia educativa: el constructo Universal Teacher está pensado para explicaciones graduadas y preguntas de seguimiento, aprovechando el modo high reasoning para problemas de matemáticas o ciencias.
-- Escritura creativa y guiones: los modos de ficción y roleplay permiten generar narrativa larga y coherente con control de estilo mediante los modos de razonamiento, útil para editoriales o estudios de contenido.
-- Prototipado en estación de trabajo: con Q4_K_M cabe en una GPU de 24 GB con offload parcial a SSD/RAM, lo que permite a un desarrollador individual probar flujos agénticos sin clúster.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 1M de tokens y a los modos instruct de baja latencia, adecuados para respuestas rápidas sin tokens de razonamiento.
+- Generación de código en producción: el "Coder AI Construct" y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletar, revisar o generar pruebas, usando cuantizaciones Q6/Q8 para mayor fidelidad.
+- Agentes autónomos con razonamiento multi-paso: los constructos de tipo Agent y AGI, junto con los modos xhigh, permiten orquestar tareas que requieren planificación y uso de herramientas, aunque el autor advierte de posible reducción de velocidad.
+- Análisis de documentos extensos con imágenes: la combinación de contexto de 1M de tokens y la torre de visión permite procesar informes, contratos o manuales que mezclan texto y figuras en una sola pasada.
+- Asistencia educativa: el "Universal Teacher AI Construct" está orientado a explicaciones didácticas y tutorización, aprovechando los modos de razonamiento alto para desglosar conceptos complejos.
+- Escritura creativa y narrativa: los modos de instrucción y los constructos de brainstorming permiten generar ficción, guiones o material de roleplaying con control fino del tono y el género.
+- Despliegue local en estación de trabajo: con cuantización Q4_K_M cabe en una GPU de 24 GB (con offload parcial a SSD/RAM) y ofrece velocidades superiores a 170 tokens por segundo en una RTX 5090, lo que lo hace viable para prototipado rápido sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara cifras de throughput aproximado: 170-195 tokens por segundo en una RTX 5090 con Q4_K_M, y más de 200 t/s en la misma cuantización según el texto promocional. No se aportan resultados de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de velocidad de inferencia: más de 200 tokens por segundo en Q4_K_M, y entre 170 y 195 tokens por segundo en una RTX 5090. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M con contexto de 100k en BF16 sin comprimir ocupa aproximadamente 23,3 GB, con unos 14 GB del tensor ngram offloaded a SSD o RAM.
-- IQ2_S cabe en una GPU de 16 GB con la misma estrategia de offload y contexto de 50k a 100k.
-- GPU recomendadas: RTX 5090 (170-195 t/s con Q4_K_M), RTX 4090 y GPUs de 24 GB para Q4_K_M; A100/H100 para BF16 y contextos completos de 1M.
-- Cabe en GPU de consumo: sí, con cuantizaciones IQ2_S (16 GB) y Q4_K_M (24 GB) usando offload parcial del tensor ngram.
-- Opciones de despliegue: llama.cpp, llama-server, LM Studio, Unsloth Studio y cualquier runtime compatible con GGUF actualizado; los endpoints son compatibles con la API de OpenAI según los tags.
-- Latencia y throughput: 170-195 t/s en RTX 5090 con Q4_K_M según el autor; el resto de configuraciones no dispone de cifras publicadas.
+- VRAM estimada: Q4_K_M con contexto de 100k en bfloat16 (sin comprimir) requiere aproximadamente 23,3 GB de VRAM, con unos 14 GB offloaded a SSD/RAM. La cuantización IQ2_S cabe en una tarjeta de 16 GB con contexto de 50k a 100k, también con offload.
+- GPU recomendadas: RTX 5090 (170-195 t/s en Q4_K_M), GPU de 24 GB como la RTX 4090 para Q4_K_M con offload; para tool calling se recomiendan cuantizaciones Q6 o Q8, que requieren más VRAM.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con Q4_K_M y offload parcial, y en tarjetas de 16 GB con IQ2_S.
+- Opciones de despliegue: llama.cpp, llama-server, LM Studio, Unsloth Studio y cualquier runtime compatible con GGUF actualizado. No se menciona soporte explícito de vLLM o TGI.
+- Latencia y throughput: más de 200 t/s en Q4_K_M según el autor; 170-195 t/s en RTX 5090. No se proporcionan latencias de primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (este, GGUF DavidAU) | 56,38 B / 35 B | 1 M tokens | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (base oficial) | 56,38 B / 35 B | 1 M tokens | Apache 2.0 | Safetensors en Hugging Face |
-| Alternativas MoE de tamano comparable | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables que permitan una comparación cuantitativa fiable.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x del mismo autor podría considerarse la referencia inmediata, pero no se ofrecen datos comparativos de rendimiento frente a otras familias. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- La model card de DavidAU contiene afirmaciones promocionales ("SOTA", "AGI", "200x") sin respaldo en benchmarks publicados; conviene tratar esas etiquetas como nombres comerciales, no como métricas.
-- Los constructos y modos de razonamiento son instrucciones de prompt, no capacidades entrenadas: su efecto depende de la ventana de contexto y del cumplimiento del modelo base, y puede degradarse en contextos muy largos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el modo instruct sin tokens de razonamiento puede aumentar la tasa de errores en tareas de matemáticas o código.
-- El uso de tool calling requiere cuantizaciones Q6 o Q8 para mayor fiabilidad; con IQ4 o Q4_K_M el autor advierte que solo funciona "en algunos casos".
-- El contexto máximo de 1 M tokens no está validado de forma independiente en esta ficha; el propio autor recomienda 32k como mínimo y 100k+ para casos complejos, lo que sugiere degradación fuera de esas ventanas.
-- La licencia Apache 2.0 permite uso comercial, pero la redistribución GGUF de DavidAU añade texto y ficheros auxiliares cuya licencia conviene verificar por separado.
-- El offload del tensor ngram a SSD/RAM introduce dependencia del almacenamiento y puede aumentar la latencia en equipos con discos lentos.
-- No se han publicado evaluaciones de sesgo ni de seguridad para esta edición concreta.
+- La model card está redactada en tono promocional y contiene afirmaciones no verificadas ("ULTIMATE SOTA", "AGI constructs", "200x"), por lo que conviene tratar las capacidades declaradas con cautela.
+- Existe una discrepancia entre el nombre comercial "35B" y los 56.376.690.560 parámetros reportados en los metadatos del Hub; el número real de parámetros activos no está confirmado.
+- No se han publicado benchmarks estándar, lo que impide evaluar objetivamente su calidad frente a alternativas.
+- El modelo incorpora una capa de personalización (Turbo-Brilliance) con decenas de modos y constructos cuya composición y entrenamiento no se documentan; esto puede introducir comportamientos impredecibles.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la falta de evaluaciones publicadas.
+- El contexto máximo de 1M de tokens no está validado de forma independiente; el autor recomienda 32k como mínimo y 100k para casos complejos.
+- El uso de tool calling requiere cuantizaciones altas (Q6/Q8) y puede reducir la velocidad; los constructos de agente pueden ralentizar la inferencia.
+- Aunque la licencia es Apache 2.0, la model card no aclara si los datos de ajuste fino o los constructos añadidos imponen restricciones adicionales; conviene revisar los términos antes de uso comercial.
+- La información sobre idiomas procede de las etiquetas de la model card; no hay evaluación publicada de calidad por idioma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DavidAU/Qwen4-35B-A3B
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x
 - Perfil del autor: https://huggingface.co/DavidAU
 - Colecciones del autor: https://huggingface.co/DavidAU/collections
-- Página de soporte y FAQ: https://huggingface.co/DavidAU/support
+- FAQs y soporte: https://huggingface.co/DavidAU/support
 - Modelo de referencia citado en la model card: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Speedtest by Ookla - The Global Broadband Speed Test",
-      "url": "https://www.speedtest.net/",
-      "snippet": "Use Speedtest on all your devices with our free desktop and mobile apps."
-    },
-    {
-      "title": "Internet Speed Test | Fast.com",
-      "url": "https://fast.com/",
-      "snippet": "How fast is your download speed? In seconds, FAST.com's simple Internet speed test will estimate your ISP speed."
-    },
-    {
-      "title": "Internet Speed Test | Check Download & Upload Speeds",
-      "url": "https://www.highspeedinternet.com/tools/speed-test?msockid=2c162aa4f31b6a57125f3d7cf2d46b71",
-      "snippet": "Check your internet speed with our simple and fast speed test. Get detailed results for your download speed, upload speed, and …"
-    },
-    {
-      "title": "Speedtest by Ookla - The Global Broadband Speed Test",
-      "url": "https://www.speedtest.net/run",
-      "snippet": "Use Speedtest on all your devices with our free desktop and mobile apps."
-    },
-    {
-      "title": "Internet Speed Test - Measure Network Performance | Cloudflare",
-      "url": "https://speed.cloudflare.com/",
-      "snippet": "Test your Internet connection. Check your network performance with our Internet speed test. Powered by Cloudflare's global edge …"
-    }
-  ]
+  "sources": []
 }

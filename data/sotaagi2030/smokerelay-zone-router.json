@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SOTAagi2030 (sota) - Hugging Face",
-      "url": "https://huggingface.co/SOTAagi2030",
-      "snippet": "AI & ML interests ... Recent Activity updated a dataset 5 minutes ago ... updated a dataset 5 minutes ago"
-    },
-    {
-      "title": "SOTAagi2030 (sota) - Hugging Face",
-      "url": "https://huggingface.co/SOTAagi2030/datasets",
-      "snippet": "AI & ML interests ... Recent Activity a model about 1 hour ago ... a model about 1 hour ago ... activity about 5 hours ago"
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "AI API Model Tester — Check Which Model Your API Actually Runs ...",
-      "url": "https://apimaster.ai/ai-api-model-tester",
-      "snippet": "Free AI API model tester. Paste any OpenAI, Claude or Gemini endpoint and see which model it really runs — fingerprint detection exposes substituted or fake models in seconds. No key stored."
-    },
-    {
-      "title": "AI API Gateway, Model Router & Marketplace | SubRouter",
-      "url": "https://subrouter.ai/",
-      "snippet": "Access GPT, Claude, Gemini, DeepSeek and more through one OpenAI-compatible AI API gateway. Compare pricing, route by availability, and track usage."
-    }
-  ]
+  "sources": []
 }

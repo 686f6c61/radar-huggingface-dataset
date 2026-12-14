@@ -2,92 +2,94 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-32B-GGUF es una cuantización en formato GGUF del modelo DeepSeek-R1-Distill-Qwen-32B, un modelo de lenguaje de 32.763.876.352 parámetros derivado del Qwen2.5-32B y destilado a partir de DeepSeek-R1. El modelo original lo desarrolla DeepSeek y combina la arquitectura transformer densa de Qwen con el proceso de destilación de razonamiento de DeepSeek-R1. Esta ficha concreta corresponde a una republicación no oficial realizada por el usuario ExclusiveMoviesOfficial, que ha re-codificado los pesos a 4 bits por peso en formato GGUF para llama.cpp.
+DeepSeek-R1-Distill-Qwen-32B-GGUF es una distribucion cuantizada en formato GGUF del modelo DeepSeek-R1-Distill-Qwen-32B, publicada por el usuario ExclusiveMoviesOfficial en Hugging Face. Se trata de una destilacion de la familia DeepSeek-R1 sobre la arquitectura Qwen2.5-32B, reempaquetada para su uso con llama.cpp y otros runtimes compatibles con GGUF. El repositorio ocupa 19,9 GB y contiene los pesos cuantizados del modelo original de 32.763.876.352 parametros.
 
-El interés de esta entrada es doble. Por un lado, documenta una cuantización Q4_K_M de un modelo de razonamiento de 32B que, en teoria, cabe en máquinas con 20 GB de VRAM o RAM. Por otro, y de forma crítica, la propia model card declara un defecto de integridad en el fichero de origen: uno de los ocho shards safetensors del repositorio re-alojado no coincide con el hash registrado y difiere del fichero canónico de DeepSeek en 28.879.938 bytes dentro de un único tensor (`model.layers.61.mlp.up_proj.weight`). La cuantización hereda ese defecto, por lo que no debe considerarse una reproducción fiel del modelo original.
+El modelo hereda las capacidades de razonamiento de DeepSeek-R1 mediante destilacion: genera cadenas de razonamiento extensas antes de emitir la respuesta final, usando las etiquetas think que la model card original describe. Esta pensado para tareas de matematicas, codigo y razonamiento multi-paso donde un modelo de 32B denso puede competir con alternativas de mayor tamano gracias al entrenamiento por destilacion.
 
-Se trata, por tanto, de un artefacto útil como caso de estudio sobre verificación de integridad en pipelines de cuantización, pero no recomendable para uso en producción sin re-derivar los pesos desde una fuente verificada. El modelo base es relevante por su capacidad de razonamiento en cadena (etiquetas think) y por su rendimiento en matemáticas y código dentro de la gama de 32B.
+La relevancia de esta publicacion concreta es limitada y conviene advertirlo: no es la version oficial de DeepSeek, sino un reempaquetado de terceros con licencia propietaria ("proprietary-exclusive-movies-ltd"), acceso restringido mediante gating y solo 435 descargas en el momento de la consulta. Para uso en produccion es preferible acudir a los repositorios oficiales de DeepSeek o a las cuantizaciones de la comunidad con licencia clara.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5-32B), destilado de DeepSeek-R1 |
-| Parametros totales | 32.763.876.352 |
+| Arquitectura | Transformer denso (base Qwen2.5-32B), destilado de DeepSeek-R1 |
+| Parametros totales | 32.763.876.352 (~32,8B) |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta hasta 131.072 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | Q4_K_M (4 bits por peso); el repositorio solo publica ese fichero |
-| Idiomas soportados | en (segun la model card y los tags del repositorio) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (fichero unico de 19.851.335.680 bytes) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5 soporta 32.768 tokens nativos, ampliable; verificar en la model card original) |
+| Tipos de cuantizacion | GGUF (el repositorio contiene pesos cuantizados; los niveles concretos no se detallan en la informacion disponible) |
+| Idiomas soportados | en (ingles, segun metadatos del Hub) |
+| Licencia | proprietary-exclusive-movies-ltd (propietaria, acceso gated) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-R1-Distill-Qwen-32B es un transformer denso de 32B parámetros construido sobre la arquitectura Qwen2.5-32B. DeepSeek lo obtuvo mediante destilación de conocimiento desde DeepSeek-R1: se entrenó al modelo Qwen para imitar las trayectorias de razonamiento (cadenas de pensamiento con etiquetas think) generadas por el modelo profesor. No se trata de un modelo MoE ni de una arquitectura híbrida SSM; es un transformer clásico con atención completa.
+La arquitectura subyacente es un transformer denso de tipo decoder-only correspondiente a Qwen2.5-32B, sobre el que DeepSeek aplico un proceso de destilacion a partir de DeepSeek-R1. La destilacion transfiere el comportamiento de razonamiento del modelo profesor (un MoE de gran escala) a un modelo alumno denso de 32B, de modo que el alumno aprende a producir cadenas de razonamiento largas antes de responder. No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, la composicion del dataset ni los detalles de las fases de RLHF o DPO aplicadas en la destilacion.
 
-Esta entrada concreta no añade entrenamiento alguno: es una re-codificación de pesos a 4 bits mediante `llama-quantize` de llama.cpp (commit `307ffd87481d64aea413003ac9e798669f06d4ce`). El proceso se ejecutó en una máquina de 1 vCPU y 1.993 MB de RAM sin swap, usando `--max-buffer-size 256` para limitar las filas mantenidas en memoria y `CHUNK_TENSORS=1` en la conversión a f16 para escribir el embedding por bloques. La model card documenta que la memoria anónima se mantuvo plana en 227.696 kB durante toda la cuantización, lo que evidencia un procesamiento en streaming. El fichero resultante nunca se ha ejecutado: no cabe en los ~1,6 GB disponibles en la máquina que lo produjo, por lo que no hay ninguna salida observada de esta cuantización.
+Esta publicacion concreta no aporta innovaciones tecnicas propias: es un reempaquetado en GGUF del checkpoint destilado, orientado a inferencia en llama.cpp. El valor anadido es la cuantizacion, que reduce el peso en disco y en memoria respecto al checkpoint en safetensors, a costa de una perdida de precision que no se cuantifica en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en cadena mediante etiquetas think, heredadas de la destilación de DeepSeek-R1.
-- Razonamiento matemático y resolución de problemas de varios pasos, capacidad principal del modelo base.
-- Generación de código y asistencia en tareas de programación.
-- Conversación multi-turno (el repositorio incluye el tag `conversational`).
-- Soporte de tool calling y function calling: no confirmado en la información proporcionada para esta cuantización concreta; el modelo base Qwen2.5 lo soporta, pero no se verifica aquí.
-- Capacidades de agente y razonamiento multi-paso: plausibles por herencia del modelo base, no verificadas en esta ficha.
-- Multilingüe: limitado a inglés según la model card y los tags (`language: en`).
-- Modo thinking: sí, mediante etiquetas think en la generación.
+- Generacion de texto conversacional en ingles.
+- Razonamiento multi-paso mediante cadenas de pensamiento explicitas (etiquetas think), heredadas de DeepSeek-R1.
+- Resolucion de problemas matematicos y de logica, principal punto fuerte de la familia R1.
+- Generacion y comprension de codigo, incluyendo explicaciones paso a paso.
+- Razonamiento con contexto conversacional multi-turno.
+- No se documenta en la informacion disponible soporte de tool calling o function calling.
+- No se documenta soporte de vision ni audio.
+- Capacidades multilingues limitadas: los metadatos solo declaran ingles.
 
 ## Casos de uso
 
-- Estudio de integridad de pipelines de cuantización: este repositorio sirve como caso documentado de cómo un defecto en un shard de origen se propaga a la cuantización y de por qué conviene verificar hashes en la ingesta. Adecuado para equipos de MLOps que diseñan controles de calidad.
-- Razonamiento matemático en local: con ~20 GB de VRAM o RAM, el Q4_K_M permite ejecutar un modelo de razonamiento de 32B en una estación de trabajo con una RTX 4090 (24 GB) o una A6000, útil para prototipos de resolución de problemas paso a paso.
-- Generación de código asistida en entornos sin conectividad: desplegado con llama.cpp u Ollama, puede servir para autocompletado y explicación de código en máquinas aisladas, siempre que se acepte el riesgo de pesos alterados.
-- Experimentación académica con destilación de razonamiento: permite estudiar el comportamiento de las cadenas de pensamiento de DeepSeek-R1 en un modelo denso de 32B sin necesidad de infraestructura de datacenter.
-- Docencia y formación: útil para demostrar el formato GGUF, el proceso de cuantización con llama.cpp y las diferencias entre cuantizaciones en un curso de IA open source.
-- Evaluación comparativa de cuantizaciones: sirve para medir la degradación de calidad entre Q4_K_M y otras cuantizaciones del mismo modelo base, aunque en este caso la comparación está contaminada por el defecto del tensor.
-- No recomendado para atención al cliente, producción crítica ni aplicaciones donde la fidelidad de los pesos sea requisito, hasta que se re-derive desde la fuente canónica.
+- Asistencia en resolucion de problemas matematicos: el modelo genera el desarrollo completo del razonamiento antes de la respuesta, lo que facilita auditar cada paso en entornos educativos o de investigacion.
+- Generacion de codigo con explicacion: util para prototipado y para producir codigo comentado donde el razonamiento intermedio sirve como documentacion del diseno.
+- Analisis y depuracion de codigo existente: el modo de razonamiento permite trazar la causa de un fallo paso a paso antes de proponer el parche.
+- Experimentacion local con llama.cpp: al estar en GGUF, se puede ejecutar en estaciones de trabajo sin GPU de datacenter, lo que lo hace adecuado para pruebas de concepto y evaluacion interna.
+- Investigacion sobre destilacion y razonamiento: comparar las cadenas de pensamiento de este modelo destilado frente al R1 completo es un caso de estudio util en papers de imitacion de razonamiento.
+- Generacion de documentacion tecnica razonada: redaccion de explicaciones largas donde se requiere justificar decisiones tecnicas con pasos intermedios.
+- No recomendado para atencion al cliente en produccion ni para pipelines criticos, dada la licencia propietaria y el acceso restringido del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna evaluación del modelo base ni de esta cuantización, y declara explícitamente que el fichero nunca se ha ejecutado.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tabla de evaluaciones y el autor no documenta metricas propias de la cuantizacion. Los benchmarks del modelo base DeepSeek-R1-Distill-Qwen-32B pueden consultarse en la model card oficial de DeepSeek, pero no se trasladan necesariamente a esta cuantizacion concreta.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el fichero GGUF ocupa 19.851.335.680 bytes (~19,9 GB). Para cargarlo completo en memoria se necesitan aproximadamente 20 GB de VRAM o RAM unificada, más overhead de contexto (del orden de 1-2 GB adicionales según longitud de contexto).
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para carga completa en VRAM; A6000 (48 GB) o A100 (40/80 GB) para mayor contexto y throughput.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 de 24 GB. En GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) requeriría offloading parcial a RAM del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; se requeriría el modelo en safetensors.
-- Latencia y throughput: no disponibles. No se ha ejecutado el fichero, por lo que no hay mediciones.
+- VRAM estimada: para 32,8B parametros, en cuantizacion Q4 el peso ronda los 18-20 GB; en Q8 se aproxima a 33-35 GB; en FP16 requeriria unos 65 GB. Los niveles exactos incluidos en el repo no se detallan.
+- El repositorio completo ocupa 19,9 GB, lo que sugiere cuantizaciones de 4-5 bits por peso.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para cuantizaciones altas; RTX 4090 (24 GB) puede alojar cuantizaciones Q4 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4 y contexto limitado; en GPUs de 16 GB solo con cuantizaciones muy agresivas (Q2/Q3) y perdida notable de calidad.
+- Despliegue: llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python). vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan el checkpoint en safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Acceso |
 |---|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-32B (original) | 32,8B | no disponible | safetensors | MIT | Fuente canónica, verificada por hash |
-| Este repositorio (Q4_K_M) | 32,8B | no disponible | GGUF | MIT | Defecto documentado en un tensor |
-| Qwen2.5-32B-Instruct | 32,8B | 131.072 tokens | safetensors, GGUF | Apache 2.0 | Modelo base sin destilación de razonamiento |
-| DeepSeek-R1-Distill-Llama-70B | 70B | no disponible | safetensors, GGUF | MIT | Mayor tamaño, mayor demanda de hardware |
+| Este repositorio (DeepSeek-R1-Distill-Qwen-32B-GGUF) | 32,8B | no disponible | GGUF | propietaria (terceros) | gated |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B (oficial) | 32,8B | 32.768 (ampliable) | safetensors | MIT | abierto |
+| Qwen2.5-32B-Instruct | 32,8B | 32.768 (ampliable) | safetensors, GGUF | Apache 2.0 | abierto |
+| deepseek-ai/DeepSeek-R1-Distill-Llama-70B | 70B | 128.000 | safetensors | MIT | abierto |
 
-La comparación directa con el original es la más relevante: este repositorio debería ser funcionalmente idéntico al modelo canónico en Q4_K_M, pero la model card documenta que no lo es. Frente a Qwen2.5-32B-Instruct, la diferencia principal es la destilación de razonamiento; frente a la variante de 70B, el coste de hardware es aproximadamente la mitad.
+La comparativa deja clara la conclusion practica: el modelo oficial de DeepSeek ofrece la misma arquitectura con licencia MIT y sin gating, por lo que este reempaquetado solo tiene sentido si se necesita especificamente el GGUF de este autor, algo dificil de justificar.
 
 ## Limitaciones y advertencias
 
-- Defecto de integridad documentado: el shard `model-00008-of-000008.safetensors` del repositorio de origen no coincide con su hash registrado y difiere del canónico en 28.879.938 bytes dentro del tensor `model.layers.61.mlp.up_proj.weight`. La cuantización hereda esos valores incorrectos.
-- No verificado en ejecución: el fichero nunca se ha cargado ni ejecutado. No hay evidencia empírica de que funcione correctamente.
-- No es una reproducción fiel del modelo original: no debe usarse como sustituto de DeepSeek-R1-Distill-Qwen-32B en evaluaciones o producción.
-- Riesgo de alucinación: inherente a los modelos de razonamiento destilados, agravado aquí por el tensor alterado.
-- Idioma: limitado a inglés según la model card; el rendimiento en castellano no está garantizado.
-- Contexto: no confirmado en esta ficha; el modelo base Qwen2.5 soporta hasta 131.072 tokens, pero la cuantización no documenta la longitud efectiva.
-- Licencia MIT: permite uso comercial, pero la licencia no exime de la responsabilidad sobre la calidad de los pesos.
-- Procedencia dudosa: el autor del repositorio no es DeepSeek ni el equipo original de Qwen; es una republicación de un tercero con un proceso de verificación fallido en la ingesta.
-- Recomendación: re-derivar la cuantización desde `deepseek-ai/DeepSeek-R1-Distill-Qwen-32B` verificado por hash antes de cualquier uso.
+- Licencia propietaria ("proprietary-exclusive-movies-ltd"): no es una licencia open source y las condiciones de uso comercial no estan claras; hay que leer los terminos del gating antes de cualquier uso.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que impide su uso en pipelines automatizados sin gestion de credenciales.
+- Autor de terceros sin reputacion verificable: no es un repositorio oficial de DeepSeek ni de Qwen; no hay garantia sobre la integridad de la cuantizacion.
+- Solo declara ingles; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- Riesgo de alucinacion: los modelos de razonamiento pueden producir cadenas de pensamiento plausibles pero incorrectas, especialmente en matematicas avanzadas.
+- La cuantizacion introduce degradacion de calidad respecto al checkpoint original, no cuantificada en la informacion disponible.
+- No se documenta soporte de tool calling, lo que limita su uso en agentes y pipelines con herramientas.
+- Sesgos: no documentados en la informacion disponible; hereda los del dataset de destilacion de DeepSeek.
+- Para produccion se recomienda usar el modelo oficial con licencia MIT y cuantizaciones de la comunidad con historial verificable.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B-GGUF
-- Modelo base re-alojado: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B
-- Modelo canónico upstream: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
-- Repositorio llama.cpp (herramienta de cuantización): https://github.com/ggml-org/llama.cpp
-- Paper de DeepSeek-R1: no disponible en la informacion proporcionada
-- Blog de DeepSeek: no disponible en la informacion proporcionada
+- Modelo base en el Hub: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B
+- Modelo oficial DeepSeek-R1-Distill-Qwen-32B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
+- Repositorio oficial DeepSeek-R1: https://github.com/deepseek-ai/DeepSeek-R1
+- Paper DeepSeek-R1 (arXiv): https://arxiv.org/abs/2501.12948
+- Modelo base Qwen2.5-32B: https://huggingface.co/Qwen/Qwen2.5-32B
+- llama.cpp: https://github.com/ggml-org/llama.cpp

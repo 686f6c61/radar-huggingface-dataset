@@ -2,116 +2,108 @@
 
 ## Resumen
 
-laya-omni es un modelo de decisión multimodal desarrollado por el usuario zheqiushui, publicado en Hugging Face bajo licencia Apache-2.0. No es un modelo generativo: responde a preguntas tipadas (elegir una opción entre varias, emitir una puntuación o contestar sí/no) devolviendo probabilidades calibradas. Sobre la base del modelo Laya —que solo procesa texto— añade entradas opcionales de imagen y audio, de modo que sin imagen ni audio la salida es bit a bit idéntica a la de Laya.
+laya-omni es un modelo de decisión multimodal desarrollado por el usuario zheqiushui que extiende la familia Laya (de Convai Innovations) con entradas opcionales de imagen y audio. A diferencia de los modelos generativos convencionales, laya-omni no produce texto libre: responde a preguntas tipadas (elección entre opciones, puntuación o sí/no) devolviendo probabilidades calibradas. El repositorio aloja únicamente la capa de fusión entrenada (unos 7M de parámetros, 28 MB) y el codificador de audio extraído de Qwen3-ASR-0.6B, mientras que los modelos base (Laya multilingual, SigLIP 2 y el codificador de audio) se descargan por separado y permanecen congelados.
 
-La relevancia del modelo está en su planteamiento de eficiencia: en lugar de un VLM generativo de miles de millones de parámetros, combina tres codificadores congelados de tamaño pequeño (Laya multilingual con backbone mmBERT-base, ~310 M; SigLIP 2 base/16-256, ~93 M; y el codificador de audio de Qwen3-ASR-0.6B, 186 M) y entrena únicamente una fusión de unos 7 M de parámetros (28 MB). El resultado cabe en un repositorio de 0,4 GB y responde una pregunta con imagen o un clip de 10 segundos en 30-120 ms en una RTX 4090, codificadores incluidos.
+La relevancia del modelo reside en su enfoque: en lugar de competir en precisión con modelos generativos grandes, apuesta por latencias de 14-20 ms por pregunta en una RTX 4090 y por una interfaz de decisión estructurada que facilita la integración en pipelines de clasificación y enrutamiento. La versión `formal-v3` añade la fusión imagen/audio; sin estas entradas, la salida es idéntica bit a bit a la de Laya.
 
-El modelo soporta preguntas sobre imágenes, audio y combinaciones de ambos, con calibración de probabilidades por modalidad y tipo de pregunta. Está pensado para escenarios de clasificación y enrutado (intenciones de voz, eventos sonoros, OCR, gráficos, documentos) más que para generación libre, y admite ajuste fino con unos pocos cientos de ejemplos etiquetados.
+La licencia es de investigación y uso no comercial, y el modelo se distribuye con la librería `laya-omni` (código Apache-2.0), lo que condiciona su adopción en producción comercial sin reentrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión multimodal de codificadores congelados (Laya mmBERT-base para texto, SigLIP 2 base/16-256 para imagen, Qwen3-ASR-0.6B para audio) con cabecera de decisión calibrada |
-| Parámetros totales | ~596 M en total: ~310 M (Laya multilingual) + ~93 M (SigLIP 2 base/16-256) + 186 M (codificador de audio Qwen3-ASR) + ~7 M (fusión entrenada) |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
+| Arquitectura | Fusión multimodal sobre encoders congelados: Laya multilingual (mmBERT-base), SigLIP 2 base/16-256 y codificador de audio Qwen3-ASR |
+| Parametros totales | Aproximadamente 7M en la fusión entrenada (28 MB); encoders congelados: Laya ~310M, SigLIP 2 ~93M, codificador de audio 186M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el autor no documenta cuantizaciones oficiales) |
-| Idiomas soportados | Multilingüe; etiquetado explícitamente como inglés (en) y chino (zh). Evaluado en intenciones habladas en 14 idiomas (MINDS-14) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors; repositorio de 0,4 GB (fusión de ~28 MB + `audio_encoder/` con los pesos de Qwen/Qwen3-ASR-0.6B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Multilingüe, con inglés y chino documentados explícitamente |
+| Licencia | Research-non-commercial (`fusion.safetensors`); código Apache-2.0; codificador de audio Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-laya-omni no entrena de cero: congela tres codificadores preentrenados y entrena únicamente una capa de fusión de ~7 M de parámetros que combina sus representaciones y alimenta el mecanismo de decisión tipada de Laya. La rama de texto es Laya multilingual (backbone mmBERT-base, ~310 M), la de visión es SigLIP 2 base/16-256 (~93 M) y la de audio es el codificador extraído del modelo ASR Qwen3-ASR-0.6B (186 M, pesos sin modificar). Las imágenes se codifican por defecto en 64 tokens; con `detail=True` se emplean 256 tokens, lo que mejora el rendimiento en texto, documentos y preguntas espaciales. La entrada de imagen admite varias imágenes simultáneas (`image=[a, b]`).
+laya-omni no es un transformer generativo, sino un modelo de decisión que combina representaciones de tres encoders congelados. Laya multilingual (basado en mmBERT-base, ~310M de parámetros) procesa el texto y las instrucciones; SigLIP 2 base/16-256 (~93M) codifica las imágenes, usando 256 tokens por imagen por defecto (64 con `detail=False`); y el codificador de audio de Qwen3-ASR-0.6B (186M) procesa los clips de audio. Sobre estas representaciones se entrena una capa de fusión de aproximadamente 7M de parámetros que produce las probabilidades por opción.
 
-El modelo está entrenado sobre conjuntos de datos públicos, cada uno bajo su propia licencia (el detalle se documenta en `docs/training.md`). La salida no es texto libre, sino probabilidades sobre opciones definidas por el usuario; el autor indica que estas probabilidades están calibradas por modalidad y tipo de pregunta mediante el parámetro `temperature_by_modality` de `fusion_config.json`. El ajuste a un escenario nuevo requiere unos pocos cientos de imágenes o clips etiquetados, con una carpeta por respuesta y un único comando.
+En el momento de la carga, los deltas LoRA se pliegan en una copia del encoder de Laya para peticiones con imagen o audio (mismos resultados, alrededor de un 25% más rápido; se puede desactivar con `merge=False`). La calibración es específica por modalidad y tipo de pregunta, controlada mediante `temperature_by_modality` en `fusion_config.json`. Los datos de entrenamiento incluyen conjuntos públicos no redistribuidos, preguntas generadas a partir de cajas de COCO 2017 (CC BY 4.0) y probabilidades de opción generadas por Qwen3.8-27B (Apache-2.0); entre los conjuntos usados figuran ScienceQA (CC BY-NC-SA 4.0), ESC-50 (CC BY-NC 3.0) y Hateful Memes (licencia de investigación). No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Decisión tipada con probabilidades calibradas: elección entre opciones (`choice`), puntuación y respuesta sí/no (`noul`).
-- Comprensión de imágenes: preguntas sobre fotografías (VQAv2, GQA), lectura de texto en imágenes (TextVQA, OCR-VQA), gráficos (ChartQA) y documentos (DocVQA).
-- Capacidades de OCR y de interpretación de gráficos y documentos, con modo de alta resolución (`detail=True`, 256 tokens de imagen).
-- Conteo de objetos en imágenes: 0,88 en TallyQA.
-- Reconocimiento de eventos sonoros: ESC-50 (0,96), FSD50K (0,86) y VGGSound (0,84).
-- Comprensión de intenciones habladas multilingües: SLURP 0,96 y MINDS-14 0,95 en 14 idiomas.
-- Razonamiento conjunto imagen + audio sobre el conjunto OmniInstruct (0,85).
-- Generalización cero disparo a Mini-ImageNet (0,79), MMAU (0,45) y Song Describer (0,68).
-- Compatibilidad de salida con el modelo base Laya: sin imagen ni audio, la salida es bit a bit idéntica.
-- No dispone de generación de texto libre, tool calling, function calling ni capacidades de agente: la interfaz es de preguntas tipadas, no de diálogo generativo.
+- Decisión tipada con probabilidades calibradas: elección entre opciones (`choice`), sí/no (`noul`) y puntuaciones.
+- Entrada de imagen opcional mediante SigLIP 2, con soporte de varias imágenes en una misma petición (`image=[a, b]`).
+- Entrada de audio opcional mediante el codificador de Qwen3-ASR-0.6B.
+- Localización de objetos en imágenes (0.85 con 4 opciones en COCO), relaciones espaciales básicas como izquierda/derecha/arriba (0.85) y comparación de tamaños (0.94).
+- Detección de presencia de objetos (0.96 en COCO).
+- Comprensión de escenas y actividades en imagen (deporte, presencia de público).
+- Clasificación de intención en audio (por ejemplo, motivo de una llamada).
+- Capacidades multilingües en inglés y chino, con soporte multilingüe declarado.
+- Sin soporte documentado de tool calling, function calling ni razonamiento agéntico multi-paso.
+- Sin modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Enrutado de intenciones en centros de contacto: con 0,96 en SLURP y 0,95 en MINDS-14, el modelo clasifica en 30-120 ms si una llamada quiere consultar el saldo, bloquear una tarjeta o pagar una factura, y permite derivar la llamada al flujo correcto antes de que intervenga un agente humano.
-- Digitalización y validación documental: con 0,89 en OCR-VQA y 0,72 en DocVQA, se puede usar para responder preguntas tipadas sobre facturas o formularios escaneados (por ejemplo, comprobar sí/no la presencia de un campo) dentro de un pipeline de captura masiva.
-- Extracción de datos de gráficos financieros: 0,82 en ChartQA permite responder cuestiones del tipo «¿la serie A supera a la B en este trimestre?» directamente sobre la imagen del gráfico, sin parsear la fuente de datos subyacente.
-- Moderación y etiquetado de contenido multimedia: clasificación sí/no o por categorías sobre imágenes y audio combinados (0,85 en OmniInstruct) para triaje previo a revisión humana.
-- Vigilancia acústica y monitorización industrial: con 0,96 en ESC-50, el modelo detecta eventos sonoros concretos (alarmas, cristales rotos, maquinaria anómala) y puede emitir una decisión tipada por clip.
-- Control de calidad en líneas de producción con señal de vídeo y audio: preguntas del tipo «¿hay un operario en la zona?» o «¿se oye un aviso de parada?» con latencia compatible con procesos en tiempo real.
-- Accesibilidad y descripción de escenas: dado que no genera texto libre, encaja mejor como clasificador de apoyo que decide entre opciones predefinidas (por ejemplo, seleccionar la categoría de escena para un sistema de aviso).
-- Creación de etiquetas de bajo coste (weak supervision): preetiquetar grandes volúmenes de imágenes y clips con probabilidades calibradas y revisar después solo los casos de baja confianza, reduciendo el coste de anotación.
+- Enrutamiento de intenciones en centros de contacto: el modelo clasifica el motivo de una llamada de audio en opciones predefinidas (consultar saldo, bloquear tarjeta, pagar factura) con latencias de ~20 ms, adecuado para triaje en tiempo real antes de derivar a un agente humano o a un sistema de voz.
+- Moderación de contenido visual: clasificación de imágenes o memes en categorías de política con probabilidades calibradas, útil para priorizar revisiones humanas según el nivel de confianza.
+- Etiquetado automático de datasets de visión: generación de etiquetas de presencia de objetos, posición relativa y comparación de tamaños sobre imágenes de COCO, con un coste computacional mínimo.
+- Verificación de accesibilidad en imágenes: responder preguntas de sí/no sobre si hay público, personas u objetos concretos en una fotografía, integrable en pipelines de control de calidad.
+- Clasificación de clips de audio en entornos de investigación: detección de eventos o intenciones a partir de audio con el codificador de Qwen3-ASR, útil en estudios acústicos o de interacción.
+- Sistemas de decisión de baja latencia en edge o servidor: al ocupar la fusión solo 28 MB y ejecutarse sobre encoders congelados, puede desplegarse en GPUs de consumo para tareas de clasificación de alto volumen.
+- Adaptación rápida a dominios nuevos: con unos cientos de imágenes o clips etiquetados, un directorio por respuesta y un comando de fine-tuning, se puede especializar el modelo en escenarios verticales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre preguntas de test nunca vistas en entrenamiento, comparando contra Laya interrogado con la misma pregunta pero solo texto (sin imagen ni audio):
+Resultados publicados en la model card, una RTX 4090, una pregunta a la vez desde el archivo de imagen o audio hasta la respuesta (precisión / latencia mediana):
 
-| Conjunto | Laya (solo texto) | laya-omni |
-|---|---:|---:|
-| Preguntas sobre fotos (VQAv2 / GQA) | 0,45 / 0,55 | 0,78 / 0,78 |
-| Lectura de texto en imágenes (TextVQA / OCR-VQA) | 0,36 / 0,44 | 0,82 / 0,89 |
-| Gráficos y documentos (ChartQA / DocVQA) | 0,36 / 0,40 | 0,82 / 0,72 |
-| Diagramas científicos (ScienceQA / AI2D) | 0,41 / 0,25 | 0,80 / 0,62 |
-| Conteo (TallyQA) | 0,26 | 0,88 |
-| Eventos sonoros (ESC-50 / FSD50K / VGGSound) | 0,43 / 0,45 / 0,43 | 0,96 / 0,86 / 0,84 |
-| Intenciones habladas (SLURP / MINDS-14, 14 idiomas) | 0,34 / 0,41 | 0,96 / 0,95 |
-| Imagen + audio juntos (OmniInstruct) | 0,46 | 0,85 |
-| Reservados: TQA / VQA-RAD / GTZAN | 0,26 / 0,43 / 0,41 | 0,39 / 0,52 / 0,64 |
-| Cero disparo: Mini-ImageNet / MMAU / Song Describer | 0,52 / 0,29 / 0,46 | 0,79 / 0,45 / 0,68 |
+| Benchmark | laya-omni | Qwen3.5-0.8B | Qwen3.5-2B | Valen-Preview-0923 | Qwen2.5-Omni-3B |
+|---|---:|---:|---:|---:|---:|
+| MMBench-EN dev | 0.66 / 14 ms | 0.75 / 42 ms | 0.84 / 46 ms | 0.73 / 70 ms | – |
+| MMBench-CN dev | 0.60 / 14 ms | 0.75 / 42 ms | 0.82 / 45 ms | 0.73 / 70 ms | – |
+| MMStar | 0.37 / 14 ms | 0.46 / 42 ms | 0.53 / 46 ms | 0.44 / 70 ms | – |
+| MME (yes/no) | 0.68 / 17 ms | 0.76 / 48 ms | 0.82 / 62 ms | 0.61 / 105 ms | – |
+| POPE | 0.84 / 16 ms | 0.88 / 44 ms | 0.90 / 51 ms | 0.82 / 88 ms | – |
+| SEED-Bench (imagen) | 0.57 / 20 ms | 0.72 / 61 ms | 0.77 / 82 ms | 0.66 / 222 ms | – |
+| OmniBench (imagen + audio) | 0.38 / 50 ms | – | – | – | 0.42 / 321 ms |
+| MMAU test-mini (audio) | 0.45 / 20 ms | – | – | – | 0.67 / 91 ms |
 
-Advertencia del propio autor: la mayoría de los conjuntos se convirtieron al formato de opción múltiple y sí/no de Laya, con opciones distractoras, por lo que estas cifras no son directamente comparables con las tablas de líderes de VLM generativos. El repositorio incluye 43 conjuntos, calibración y ablaciones en `docs/results.md`, con los números crudos en `eval.json`.
+Según el autor, laya-omni es unas tres veces más rápido que el Qwen3.5 más pequeño y entre 4 y 15 puntos menos preciso en los benchmarks de imagen; Qwen2.5-Omni-3B está claramente por delante en audio. En imágenes de COCO reservadas, el modelo localiza objetos (0.85 con 4 opciones), determina izquierda/derecha/arriba (0.85), cuál es más grande (0.94) y qué objetos están presentes (0.96).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,2 GB para los pesos en fp16 (~596 M de parámetros) y del orden de 2-3 GB contando activaciones y overhead del runtime. En int8 bajaría a ~0,6 GB y en int4 a ~0,3 GB, aunque el autor no publica cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM. La referencia de latencia publicada es una RTX 4090.
-- Cabe en GPU de consumo: sí, de forma holgada; una RTX 3060 de 6 GB o superior es suficiente para los pesos, y también es viable en CPU, aunque la latencia publicada corresponde a GPU.
-- Opciones de despliegue: la vía documentada es el paquete Python `laya-omni` (`pip install "laya-omni @ git+https://github.com/ZHEQIUSHUI/laya-omni"`) junto con la descarga de los pesos vía `hf download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 30-120 ms por pregunta con una imagen o un clip de 10 segundos en una RTX 4090, incluyendo los codificadores.
-- Throughput: no publicado de forma explícita; como estimación derivada de la latencia anterior, equivaldría a un rango aproximado de 8 a 33 consultas por segundo en un único flujo secuencial.
+- VRAM estimada: la fusión entrenada ocupa 28 MB; sumando los encoders congelados (Laya ~310M, SigLIP 2 ~93M, codificador de audio 186M) el total ronda los 600M de parámetros, lo que en fp32 supone aproximadamente 2,4 GB y en fp16 unos 1,2 GB, sin contar overhead de activaciones.
+- GPU recomendadas: RTX 4090 para las latencias publicadas (14-20 ms por pregunta con imagen, 50 ms en imagen + audio); GPUs de consumo de gama media deberían ser suficientes dado el tamaño, aunque no se han publicado cifras para ellas.
+- Cabe en GPU de consumo: sí, por el reducido tamaño de los encoders y de la fusión.
+- Opciones de despliegue: librería `laya-omni` (instalable vía pip desde el repositorio de GitHub) con descarga de pesos mediante `hf download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con su naturaleza de modelo de decisión y no generativo.
+- Latencia y throughput: 14-20 ms por pregunta con imagen en RTX 4090 (encoders incluidos), 50 ms en OmniBench (imagen + audio) y 20 ms en MMAU (audio). El plegado de LoRA reduce el tiempo en aproximadamente un 25%.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo de salida | Contexto | Licencia | Datos comparativos |
-|---|---|---|---|---|---|
-| laya-omni | ~596 M (7 M entrenados) | Probabilidades calibradas sobre opciones tipadas | No disponible | Apache-2.0 | Tabla de benchmarks de este documento |
-| Laya multilingual (texto) | ~310 M | Probabilidades calibradas sobre opciones tipadas | No disponible | Apache-2.0 | 0,45 VQAv2; 0,36 TextVQA; 0,34 SLURP |
-| Qwen3-ASR-0.6B (componente) | 186 M (codificador usado) | Transcripción ASR | No disponible | Apache-2.0 | No disponible |
-| VLM/omni generativos de la misma categoría (familias Qwen-Omni, MiniCPM-o) | No disponible | Texto generado | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | MMBench-EN | Latencia (imagen) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| laya-omni | ~7M fusión + ~590M encoders congelados | No disponible | 0.66 | 14 ms (RTX 4090) | Research-non-commercial | Hugging Face |
+| Qwen3.5-0.8B | 0.8B | No disponible | 0.75 | 42 ms | No disponible en la información | No disponible |
+| Qwen3.5-2B | 2B | No disponible | 0.84 | 46 ms | No disponible en la información | No disponible |
+| Qwen2.5-Omni-3B | 3B | No disponible | – | – (0.67 en MMAU audio) | No disponible en la información | No disponible |
 
-La model card no incluye comparaciones con modelos omni generativos. La diferencia de planteamiento es sustancial: las alternativas generativas producen texto libre y se evalúan en tablas de VLM, mientras que laya-omni emite probabilidades calibradas sobre un conjunto cerrado de opciones, con un coste de cómputo y de memoria entre uno y dos órdenes de magnitud menor.
+laya-omni se posiciona como la opción de menor latencia (3-5 veces más rápido que los Qwen3.5 comparados) a costa de 4-15 puntos de precisión en benchmarks de imagen. Frente a Qwen2.5-Omni-3B, queda por detrás en audio (0.45 frente a 0.67 en MMAU) aunque con una latencia muy inferior (20 ms frente a 91 ms).
 
 ## Limitaciones y advertencias
 
-- Rendimiento débil en diagramas científicos (AI2D, TQA), imágenes médicas (VQA-RAD, 0,52) y relaciones espaciales.
-- Mala respuesta ante preguntas sobre lo que ocurrirá después (por ejemplo, movimientos de juego) en lugar de sobre lo que se ve en la imagen.
-- Sobreajuste aparente a preguntas de diagramas no familiares: el modelo se muestra seguro cuando se equivoca (comportamiento señalado explícitamente por el autor a propósito de TQA).
-- Las probabilidades están calibradas por modalidad y tipo de pregunta; usarlas fuera de esa configuración (`temperature_by_modality` en `fusion_config.json`) degrada la calibración.
-- No genera texto libre, no soporta tool calling ni flujos de agente: la única interfaz es la formulación de decisiones tipadas.
-- Idiomas: la etiqueta oficial cubre multilingüe, inglés y chino; no hay garantía documentada de rendimiento en castellano más allá de la evaluación en 14 idiomas de MINDS-14 para intenciones habladas.
-- Longitud de contexto no documentada, lo que dificulta planificar entradas de texto largas junto con imagen o audio.
-- Licencia Apache-2.0 para el modelo, pero los datos de entrenamiento proceden de conjuntos públicos con licencias propias; conviene revisar `docs/training.md` antes de un uso comercial.
-- El repositorio no declara descargas ni valoraciones y no se documentan cuantizaciones oficiales ni pipelines de despliegue en servidores de inferencia, por lo que la puesta en producción requiere trabajo adicional de integración.
-- La búsqueda web realizada no devolvió ninguna fuente relevante sobre este modelo: los resultados obtenidos fueron páginas no relacionadas (foros, guías de plataformas de vídeo), por lo que no hay prensa, papers ni análisis independientes que verifiquen las cifras publicadas.
+- Punto débil en diagramas científicos (AI2D, TQA), imágenes médicas, relaciones espaciales complejas y preguntas sobre lo que ocurrirá después (por ejemplo, movimientos de juego) en lugar de lo que hay.
+- Se muestra confiado cuando se equivoca en preguntas sobre diagramas no familiares (TQA), lo que puede engañar a sistemas que confíen ciegamente en las probabilidades.
+- Las probabilidades están calibradas por modalidad y tipo de pregunta; aplicar el modelo fuera de esos tipos puede degradar la calibración.
+- Licencia `fusion.safetensors` de investigación y uso no comercial: algunos datasets de entrenamiento (ScienceQA CC BY-NC-SA 4.0, ESC-50 CC BY-NC 3.0, Hateful Memes) no permiten uso comercial. Para uso comercial es necesario reentrenar con las recetas del repositorio sobre datos con licencias compatibles.
+- Riesgo de sesgos derivados de los datasets de entrenamiento (COCO, ScienceQA, Hateful Memes, ESC-50), no evaluados explícitamente en la información disponible.
+- No es un modelo generativo: no produce texto libre ni admite tool calling ni razonamiento multi-paso, por lo que no sirve para tareas conversacionales abiertas.
+- Idiomas documentados limitados a inglés y chino, con soporte multilingüe declarado pero sin evaluación detallada.
+- Sin resultados publicados para cuantizaciones ni para GPUs distintas de la RTX 4090.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zheqiushui/laya-omni
-- Repositorio de código, documentación y herramienta de ajuste fino: https://github.com/ZHEQIUSHUI/laya-omni
-- Resultados completos (43 conjuntos, calibración y ablaciones): https://github.com/ZHEQIUSHUI/laya-omni/blob/main/docs/results.md
-- Guía de ajuste fino: https://github.com/ZHEQIUSHUI/laya-omni/blob/main/docs/finetune.md
-- Documentación de entrenamiento y licencias de los datos: https://github.com/ZHEQIUSHUI/laya-omni/blob/main/docs/training.md
-- Proyecto Laya original: https://github.com/NandhaKishorM/laya
-- Modelo base de texto: https://huggingface.co/convaiinnovations/laya-multilingual
-- Codificador de imagen: https://huggingface.co/google/siglip2-base-patch16-256
-- Codificador de audio: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Búsqueda web: no se han encontrado enlaces adicionales relevantes sobre este modelo.
+- Repositorio de código, documentación y herramienta de fine-tuning: https://github.com/ZHEQIUSHUI/laya-omni
+- Documentación de resultados y ablaciones: https://github.com/ZHEQIUSHUI/laya-omni/blob/main/docs/results.md
+- Documentación de fine-tuning: https://github.com/ZHEQIUSHUI/laya-omni/blob/main/docs/finetune.md
+- Repositorio de Laya (Convai Innovations): https://github.com/NandhaKishorM/laya
+- Modelo base Laya multilingual: https://huggingface.co/convaiinnovations/laya-multilingual
+- Codificador de imagen SigLIP 2: https://huggingface.co/google/siglip2-base-patch16-256
+- Codificador de audio Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B

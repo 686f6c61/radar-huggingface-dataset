@@ -2,89 +2,91 @@
 
 ## Resumen
 
-BoccaccioAI es un modelo de lenguaje decoder-only de aproximadamente 700 millones de parámetros desarrollado por De Lauretis Tech (publicado bajo el identificador `lollix91/boccaccioAI`). Se trata de un modelo entrenado íntegramente desde cero sobre texto en italiano extraído de CulturaX, Wikipedia IT y mC4 Italian, y está optimizado para generación de texto y Question & Answering en lengua italiana. Su propuesta diferencial es cubrir el hueco de modelos nativos italianos de tamano medio con una arquitectura moderna y un pipeline completo de entrenamiento e inferencia reproducible.
+BoccaccioAI es un modelo de lenguaje decoder-only de aproximadamente 700 millones de parámetros, entrenado desde cero íntegramente en italiano por Lorenzo De Lauretis (usuario lollix91). El modelo se ha entrenado sobre texto italiano extraído de CulturaX, Wikipedia IT y mC4 Italian, y está orientado a generación de texto y Question & Answering en lengua italiana. Su interés radica en ser un esfuerzo "from scratch" para un idioma con poca representación en modelos abiertos de gran escala, con un tokenizer BPE específico para italiano de 32.000 tokens.
 
-El modelo incorpora elementos de diseno actuales —tokenizer BPE propio de 32.000 tokens entrenado sobre italiano, Grouped Query Attention (GQA) con ratio 3:1, SwiGLU, RoPE y compatibilidad con Flash Attention 2— sobre una escala de 700M parámetros escalada según las Chinchilla Scaling Laws (ratio tokens/parámetros ~14:1). El contexto máximo es de 2.048 tokens. El proyecto incluye además una capa de RAG sobre Wikipedia IT (índice FAISS exacto sobre 3,2 millones de chunks) y un despliegue serverless en Modal.com sobre GPU L4.
+La arquitectura sigue un transformer decoder-only convencional con Grouped Query Attention (GQA) en ratio 3:1 (12 cabezas de atención, 4 KV heads), activación SwiGLU, RoPE con theta 10000 y RMSNorm. El contexto es de 2048 tokens, el hidden size de 1536 y consta de 26 capas, con embeddings de entrada compartidos con la LM head. El entrenamiento sigue las Chinchilla Scaling Laws con un ratio tokens/parámetros de ~15:1 sobre un schedule de 10,7B tokens (~18:1 contando el warm start, 12,8B tokens procesados en total).
 
-Su relevancia actual reside en ser un artefacto "from-scratch" completamente abierto (licencia Apache 2.0) que documenta todo el ciclo de vida: tokenizer, preentrenamiento, varios fine-tunings (V1, V2, V3), destilación desde un teacher Qwen3-235B sobre 98k ejemplos SQuAD-IT e instrucciones generales, y la infraestructura de RAG y despliegue. Es un caso de interés para investigadores que quieran estudiar un LLM italiano de punta a punta sin depender de pesos derivados de modelos multilingües.
+La versión en producción no es el fine-tuning directo sino una destilación desde el teacher Qwen3-235B sobre 65.855 ejemplos (SQuAD-IT con contexto más instrucciones generales), partiendo del modelo pre-entrenado. El proyecto incluye además una pipeline RAG con índice FAISS exacto sobre 5,67 millones de pasajes de Wikipedia IT, retrieval híbrido bi-encoder + reranker cross-encoder, y despliegue serverless en Modal.com sobre GPU L4 con scale-to-zero.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, SwiGLU, RoPE y RMSNorm |
-| Parametros totales | ~700M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | Pesos publicados en BF16 (safetensors); no se publican versiones cuantizadas (GGUF/GPTQ/AWQ): no disponible |
+| Arquitectura | Transformer decoder-only con GQA 3:1, SwiGLU, RoPE, RMSNorm |
+| Parámetros totales | ~700M |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantización | no disponible (pesos publicados en BF16 safetensors) |
 | Idiomas soportados | Italiano (it) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); incluye `model.pt` de checkpoints Lightning y scripts de conversion |
+| Formato de pesos | safetensors (BF16) |
 
-Otros datos de arquitectura: hidden size 1536, 26 capas, 12 cabezas de atencion con 4 KV heads (GQA 3:1), FFN SwiGLU con intermediate 4096, RoPE con theta 10000, RMSNorm con eps 1e-5, vocabulario de 32.000 tokens, embedding de entrada y LM head compartidos, dropout 0.0.
+Especificaciones adicionales de arquitectura: hidden size 1536, 26 capas, 12 cabezas de atención con 4 KV heads (GQA 3:1), FFN SwiGLU con intermediate size 4096, RoPE theta 10000, RMSNorm con epsilon 1e-5, vocabulario de 32.000 tokens (BPE italiano), embeddings de entrada compartidos con la LM head, dropout 0.0.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de ~700M parámetros. Usa Grouped Query Attention con ratio 3:1 (12 cabezas de atencion y 4 KV heads) para reducir la memoria del KV cache en inferencia, activacion SwiGLU en la FFN (intermediate 4096) y Rotary Position Embeddings (RoPE, theta 10000) para codificacion posicional relativa. La normalizacion es RMSNorm (eps 1e-5) y el modelo es compatible con Flash Attention 2. El tokenizer es un BPE propio de 32.000 tokens entrenado especificamente sobre texto italiano. La escala sigue las Chinchilla Scaling Laws con un ratio tokens/parámetros de aproximadamente 14:1.
+El modelo es un transformer decoder-only denso de ~700M parámetros con las innovaciones estándar de la familia Llama: GQA para reducir la memoria de la KV cache en inferencia, SwiGLU en la FFN, RoPE para codificación posicional relativa y RMSNorm. La compatibilidad con Flash Attention 2 está indicada en la model card. El tokenizer es un BPE custom de 32.000 tokens entrenado específicamente sobre texto italiano.
 
-El entrenamiento se realizo desde cero sobre texto italiano de CulturaX, Wikipedia IT y mC4 Italian, e incluye varias fases de ajuste: un preentrenamiento base, un continued pretraining sobre Wiki y mC4, y fine-tunings sucesivos de instruction following con refusal training (honesty) sobre 270k ejemplos italianos (V1), un V3 con dataset nativo rebalanceado de 116k ejemplos procedentes de 5 fuentes, y una fase de destilacion desde el teacher Qwen3-235B sobre 98k ejemplos SQuAD-IT mas instrucciones generales. El repositorio documenta scripts reproducibles para cada fase (tokenizer, preprocesado, preentrenamiento, fine-tunings, evaluacion y conversion a safetensors BF16).
+El pre-entrenamiento se realizó desde cero sobre CulturaX, Wikipedia IT y mC4 Italian, con un schedule de 10,7B tokens y un total de 12,8B tokens procesados contando el warm start, siguiendo las Chinchilla Scaling Laws. Posteriormente se aplicó un fine-tuning de instruction following con refusal training (honesty) sobre 270.000 ejemplos italianos, con ramas experimentales V1, V2 y V3 no destinadas a producción. La versión en producción es una destilación desde el teacher Qwen3-235B sobre 65.855 ejemplos (SQuAD-IT con contexto más instrucciones generales), generados vía API de OpenAI y filtrados por calidad. El proyecto incluye además una pipeline RAG completa con índice FAISS exacto (IndexFlatIP) sobre 5.674.447 pasajes de Wikipedia IT, con retrieval híbrido bi-encoder (e5-small) más reranker cross-encoder.
 
 ## Capacidades
 
-- Generacion de texto en italiano con coherencia multioracion y contexto de hasta 2.048 tokens.
-- Question & Answering en italiano, incluyendo QA sobre contexto recuperado (integracion RAG con Wikipedia IT).
-- Instruction following mediante fine-tuning especifico sobre ejemplos de instrucciones italianas.
-- Refusal training (honesty): entrenado para rechazar o matizar respuestas cuando no dispone de informacion fiable.
-- Destilacion de conocimiento desde un teacher grande (Qwen3-235B) sobre SQuAD-IT e instrucciones generales, lo que refuerza el QA extractivo y de comprension.
-- Soporte de RAG de extremo a extremo: retrieval hibrido con bi-encoder e5-small mas reranker cross-encoder, indice FAISS exacto (IndexFlatIP) sobre 3,2M chunks de Wikipedia IT.
-- Generacion con pipeline propio de inferencia incluido en el repositorio (`src/inference/`, `rag/rag_chat.py`, `scripts/chat_distill.py`).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo "thinking" en la informacion disponible.
+- Generación de texto en italiano con foco en fluidez y coherencia dentro de la ventana de 2048 tokens.
+- Question & Answering en italiano, especialmente con contexto (SQuAD-IT) gracias a la fase de destilación.
+- Instruction following tras el fine-tuning sobre 270.000 ejemplos italianos.
+- Refusal training (honesty): el modelo está entrenado para rechazar peticiones inapropiadas o fuera de alcance.
+- Integración con pipeline RAG propia: retrieval sobre Wikipedia IT con FAISS y reranking cross-encoder para desambiguar entidades similares.
+- Capacidad de responder con contexto recuperado (grounded QA) al combinarse con la pipeline RAG incluida en el repositorio.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes multi-step ni modo thinking.
+- No se documenta capacidad de visión ni audio.
 
 ## Casos de uso
 
-- Asistente de QA en italiano sobre base documental: usando la pipeline RAG incluida (FAISS sobre 3,2M chunks de Wikipedia IT mas reranker), el modelo responde preguntas ancladas a fuentes recuperadas, lo que reduce alucinaciones en consultas factuales.
-- Atencion al cliente en italiano: con 2.048 tokens de contexto y fine-tuning de instruction following, puede gestionar conversaciones multi-turno acotadas para soporte de producto o FAQ, con refusal training para escalar consultas fuera de alcance.
-- Generacion asistida de texto en italiano: redaccion de borradores, resumenes y parafraseo en aplicaciones editoriales donde se requiere un modelo nativo italiano y licencia permisiva.
-- Base para investigacion en NLP italiano: al ser from-scratch y Apache 2.0, sirve como punto de partida reproducible para estudiar tokenizacion BPE italiana, efectos del destilado y curvas de escalado a 700M.
-- Prototipado de sistemas RAG de bajo coste: el despliegue serverless en Modal.com (GPU L4, scale-to-zero, memory snapshot) permite montar un endpoint de QA italiano con coste controlado y sin infraestructura fija.
-- Filtrado y clasificacion de texto italiano: puede emplearse para tareas de extraccion o respuesta corta en pipelines de procesamiento de documentacion en italiano, apoyandose en su QA extractivo destilado de SQuAD-IT.
-- Fine-tuning especifico de dominio: al incluir todo el codigo de entrenamiento y conversion a safetensors BF16, es viable reentrenar o ajustar el modelo sobre corpus sectoriales italianos (legal, sanitario, administrativo).
+- Asistente de QA sobre Wikipedia en italiano: usando la pipeline RAG incluida (FAISS IndexFlatIP sobre 5,67M pasajes + reranker cross-encoder), el modelo responde preguntas factuales con contexto recuperado, reduciendo alucinaciones al anclar la respuesta en pasajes verificables.
+- Chatbot de atención al cliente en italiano: el modelo puede mantener conversaciones multi-turno dentro de los 2048 tokens de contexto y ha sido entrenado con refusal training para evitar respuestas inapropiadas, lo que encaja en despliegues de soporte con requisitos de honestidad.
+- Generación de texto asistida en italiano: redacción de borradores, resúmenes y paráfrasis en dominios donde un modelo nativo italiano de 700M es suficiente y se prefiere no depender de APIs externas.
+- Despliegue serverless de bajo coste: la model card documenta despliegue en Modal.com sobre GPU L4 con memory snapshot y scale-to-zero, adecuado para cargas intermitentes donde el coste por inactividad debe ser cero.
+- Fine-tuning específico de dominio: al ser un modelo de 700M con licencia Apache 2.0 y pesos en safetensors BF16, es viable reentrenar o adaptar (LoRA, SFT) sobre corpus italianos especializados (legal, médico, administrativo) en hardware modesto.
+- Investigación en modelos "from scratch" para lenguas minorizadas: el repositorio incluye scripts de tokenizer, preprocesado, pre-entrenamiento, fine-tuning, evaluación y destilación, lo que lo convierte en una base reproducible para estudiar el entrenamiento de LLMs en italiano.
+- Evaluación comparativa de checkpoints: el script `benchmark_v3.py` permite comparar checkpoints (pre-entrenado, V1/V2/V3, destilado) en tareas italianas, útil para investigación sobre destilación y fine-tuning.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el proceso de entrenamiento y las distintas fases de fine-tuning, pero no incluye tablas con metricas (MMLU, HumanEval, GSM8K u otras) ni comparaciones numericas con modelos de referencia.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona un script `benchmark_v3.py` para comparación entre checkpoints, pero no se aportan cifras de MMLU, HumanEval, GSM8K ni de evaluaciones italianas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculos orientativos a partir de 700M parámetros; cifras no publicadas por el autor): en BF16/FP16 el peso ronda 1,4 GB; en INT8 ~0,7 GB; en INT4 ~0,35 GB. A ello se suma el KV cache para 2.048 tokens (reducido por GQA 3:1), tipicamente por debajo de 1 GB adicional en la mayoria de configuraciones.
-- GPU recomendadas: el autor documenta despliegue en GPU L4 (24 GB) via Modal.com. Por tamano, cabe holgadamente en RTX 4090 (24 GB), RTX 3090 (24 GB) y cualquier GPU con 8 GB o mas en BF16.
-- Cabe en GPU de consumo: si, en BF16 en GPUs de 8-12 GB o superiores; en cuantizaciones de 4 bits cabria en GPUs de 4-6 GB (si bien no se publican versiones cuantizadas listas para usar).
-- Opciones de despliegue: el repositorio incluye su propio codigo de inferencia (`src/inference/`) y el despliegue serverless en Modal.com con memory snapshot y scale-to-zero. Al ser una arquitectura from-scratch con tokenizer BPE propio, motores estandar como vLLM, TGI, llama.cpp u Ollama requeririan adaptacion o conversion a GGUF no documentada en la informacion disponible.
-- Latencia y throughput: no disponible (no se publican mediciones en la model card).
+- VRAM estimada para inferencia: ~1,4 GB en BF16 (700M parámetros × 2 bytes) para los pesos; en FP16 idéntico. En cuantización de 8 bits ~0,7 GB y en 4 bits ~0,35 GB (estimaciones teóricas; no se documentan cuantizaciones oficiales).
+- GPU recomendadas: la model card documenta despliegue en GPU L4 (24 GB) en Modal.com. Cualquier GPU con al menos 4-6 GB de VRAM libre puede alojar el modelo en BF16 con overhead de activaciones y KV cache.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB, e incluso en GPUs de 8 GB en BF16 con contexto reducido.
+- Opciones de despliegue: el repositorio proporciona scripts de inferencia propios (`src/inference/`), chat interactivo (`chat_distill.py`) y despliegue serverless en Modal.com con memory snapshot y scale-to-zero. No se documenta integración con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| BoccaccioAI | ~700M | 2.048 | Italiano | Apache 2.0 | safetensors (BF16) | From-scratch, RAG incluido, benchmarks no publicados |
-| TinyLlama 1.1B | 1.100M | 2.048 | Ingles | Apache 2.0 | safetensors / GGUF | Mayor tamano; foco en ingles; benchmarks publicos |
-| Qwen2.5-0.5B | ~500M | 32.768 | Multilingue | Apache 2.0 | safetensors / GGUF | Mayor contexto y soporte multilingue; no especifico de italiano |
-| Llama 3.2 1B | ~1.200M | 131.072 | Multilingue | Llama 3.2 Community | safetensors / GGUF | Mucho mayor contexto; licencia con restricciones de uso |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BoccaccioAI | ~700M | 2048 | Italiano | Apache 2.0 | Hugging Face (repo 83,1 GB) |
+| Qwen3-235B (teacher) | 235B (MoE) | no disponible | Multilingüe | no disponible | no disponible |
+| Modelos italianos "from scratch" de ~700M | no disponible | no disponible | Italiano | no disponible | no disponible |
 
-Nota: no se dispone de resultados de benchmarks de BoccaccioAI para una comparacion cuantitativa fiable; los datos de los modelos alternativos se ofrecen a titulo orientativo (tamano, contexto y licencia) y no se comparan cifras de rendimiento. No se conocen modelos comparables especificamente italianos y from-scratch de este tamano en la informacion disponible.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas de la misma categoría. El único punto de referencia documentado es Qwen3-235B, usado como teacher en la fase de destilación, pero no se aportan métricas comparativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos: al entrenarse sobre CulturaX, Wikipedia IT y mC4 Italian, puede heredar sesgos presentes en esos corpus web y enciclopedicos; no se documenta evaluacion de sesgo en la model card.
-- Alucinacion: es un modelo de 700M con contexto de 2.048 tokens; fuera de tareas ancladas por RAG el riesgo de inventar hechos es elevado, especialmente en conocimiento factual no cubierto en preentrenamiento.
-- Contexto limitado: la ventana de 2.048 tokens restringe conversaciones largas y documentos extensos; no admite prompts de gran tamano sin truncado o chunking.
-- Idioma: soporte unicamente de italiano; no se garantiza calidad en castellano ni en otros idiomas.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre precision, sesgos ni idoneidad para usos de alto riesgo; conviene validar antes de produccion.
-- Madurez: el modelo registra 0 descargas y 1 "like" en el momento de la consulta, y no publica benchmarks; carece de validacion externa y de ecosistema de herramientas (no hay versiones GGUF/GPTQ/AWQ publicadas).
-- Despliegue: al tratarse de una arquitectura from-scratch con tokenizer propio, la integracion con vLLM, TGI, llama.cpp u Ollama no esta estandarizada en la informacion disponible; el soporte documentado se limita al codigo propio y a Modal.com.
-- Repositorio de gran tamano: 83,1 GB en el repositorio (incluye checkpoints y artefactos de entrenamiento), lo que complica su descarga y gestion.
+- Ventana de contexto muy limitada (2048 tokens), insuficiente para documentos largos o conversaciones extensas sin truncado o chunking.
+- Modelo monolingüe italiano: no se documenta capacidad en otros idiomas, por lo que no debe usarse en entornos multilingües.
+- Tamaño de 700M: capacidad de razonamiento, matemáticas y código limitada en comparación con modelos de varios miles de millones de parámetros; no se documentan capacidades de código ni matemáticas.
+- Riesgo de alucinación inherente a un modelo de este tamaño; el uso de la pipeline RAG incluida mitiga pero no elimina el problema.
+- Sesgos: al entrenarse sobre CulturaX, Wikipedia IT y mC4 Italian, puede heredar sesgos de esos corpus; no se documenta ninguna evaluación de sesgo.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se publica como proyecto de investigación personal.
+- La versión en producción es la destilada desde Qwen3-235B; las ramas V1, V2 y V3 son experimentales y no deben usarse en producción según la model card.
+- Repositorio de 83,1 GB: incluye checkpoints, índices y artefactos auxiliares; la descarga completa puede ser costosa en almacenamiento.
+- No se documentan cuantizaciones oficiales (GGUF, GPTQ, AWQ) ni integración con runtimes estándar de inferencia, lo que puede complicar el despliegue fuera de los scripts propios.
+- El modelo se creó en 2026-07-09 y se actualizó en 2026-12-10; con 0 descargas y 1 like, no hay evidencia de uso comunitario ni validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lollix91/boccaccioAI
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos del modelo.
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.

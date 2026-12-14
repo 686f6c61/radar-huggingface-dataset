@@ -2,116 +2,105 @@
 
 ## Resumen
 
-Pianoscript-keyboards es un ajuste fino (fine-tune) del modelo de transcripcion de piano de alta resolucion de ByteDance (Kong et al., 2021), especializado en las partes de teclado de grabaciones de bandas de worship y gospel, donde conviven organo, piano electrico y pads junto al piano acustico. Lo desarrolla el autor Willdev61 dentro del proyecto PianoScript, cuyo objetivo es convertir grabaciones de musicos de iglesia en partituras de piano. El problema que resuelve es concreto: el checkpoint original solo se entreno con piano solista y, sobre organo y pads, detecta ataques falsos en acordes mantenidos (un acorde sostenido sale como una ristra de notas repetidas) y pierde buena parte de la armonia.
+Pianoscript-keyboards es una coleccion de checkpoints de ajuste fino (fine-tuning) del modelo de transcripcion de piano de alta resolucion de ByteDance (Kong et al., 2021), orientados especificamente a la transcripcion de las partes de teclado en grabaciones de banda, con especial enfasis en musica gospel y de adoracion. El autor, Willdev61, los desarrollo para PianoScript, una herramienta que convierte grabaciones de musicos en partituras de piano. El problema que resuelven es concreto: el modelo original fue entrenado solo con piano solista y, ante organos, pads o cuerdas mantenidas, detecta ataques inexistentes y genera rachas de notas repetidas, ademas de perder gran parte de la armonia.
 
-El modelo conserva la arquitectura y el formato de fichero del checkpoint original `Note_pedal`, por lo que es un reemplazo directo en los pipelines que ya usan `piano_transcription_inference`. Se entreno adicionalmente con 1.500 canciones sinteticas generadas (unas 15 horas) con todas las notas conocidas y progresiones armonicas de gospel, mas 4,35 horas de piano solista real de Wikimedia Commons usadas como destilacion para no desviarse del dominio original.
+La relevancia de esta ficha es limitada en el contexto de modelos de lenguaje: no se trata de un LLM ni de un modelo multimodal de proposito general, sino de un modelo de transcripcion musical automatica (AMT) de dominio muy especifico. Su interes radica en que documenta un caso de ajuste fino sobre una arquitectura existente para corregir un sesgo de dominio (piano solista frente a teclados en banda), con evaluaciones cuantitativas honestas y versionado incremental (v1 a v5) en apenas dos meses.
 
-Es relevante ahora porque ataca un nicho poco cubierto por los modelos de transcripcion automatica de musica (AMT): la polifonia densa de teclados en contexto de banda, donde el stem de teclados no es piano puro. El repositorio ocupa 0,2 GB, se publica bajo licencia CC BY 4.0 y su inferencia puede ejecutarse en CPU.
+El repositorio ocupa 0,9 GB y contiene seis archivos de pesos en formato PyTorch (`.pth`). La version actual es v5, publicada el 2026-12-10, que anade un modelo auxiliar (`note_families_v1.pth`) para asignar cada nota detectada al teclado que la interpreta. La licencia es CC-BY-4.0 y el modelo se distribuye sin pipeline declarado en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; el autor indica que mantiene la arquitectura del checkpoint original de Kong et al. (2021), que regresa tiempos de onset y offset |
+| Arquitectura | No disponible (hereda la del checkpoint original `Note_pedal` de Kong et al., 2021) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de audio, no textual) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio, no de texto) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (entrada de audio; la salida es un fichero MIDI) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | Checkpoint PyTorch (`.pth`) con un diccionario cuya entrada `model` contiene `note_model` y `pedal_model` |
-| Libreria | PyTorch |
-| Tarea | Automatic music transcription, subtarea piano/teclados |
-| Tamano del repositorio | 0,2 GB |
-| Entrada esperada | Audio mono a la frecuencia de muestreo de `piano_transcription_inference`, con voces y bateria ya eliminadas |
-| Salida | Fichero MIDI |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | `.pth` (PyTorch, dict con entradas `model` que contiene `note_model` y `pedal_model`) |
 
 ## Arquitectura y entrenamiento
 
-El autor no describe la arquitectura en la model card: solo afirma que se conserva la del checkpoint original `Note_pedal` de Kong et al. (2021), publicada en el articulo *High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times* (IEEE/ACM TASLP, vol. 29, 2021). Ese trabajo aborda la transcripcion de piano de alta resolucion regresando directamente los tiempos de onset y offset, e incluye deteccion de pedal. El checkpoint resultante mantiene el mismo formato de fichero, con los submodelos `note_model` y `pedal_model`, de modo que se carga sin cambios con `piano_transcription_inference` 0.0.6.
+Los checkpoints conservan la arquitectura y el formato de archivo del modelo original de transcripcion de piano de alta resolucion de ByteDance (Kong et al., 2021). No se detalla en la informacion disponible la composicion interna de esa arquitectura, aunque el modelo original combina una red convolucional con atencion para la deteccion de onsets, offsets y notas, junto con un modelo de pedal independiente. La entrada esperada son las pistas de teclado aisladas: PianoScript alimenta al modelo los stems `other` y `bass` de Demucs `htdemucs`, con voces y bateria ya eliminadas.
 
-El entrenamiento parte del checkpoint original (registro Zenodo 4034264, con F1 de notas 0,9677) y anade dos bloques de datos. El primero son 1.500 canciones generadas (aproximadamente 15 horas) con todas las notas conocidas, basadas en progresiones de acordes de gospel con acordes extendidos y de paso, y acompanamiento en forma de block chords, pushes, arpegios o runs; el organo y los pads sostienen las notas compartidas entre acordes. Los timbres proceden de las fuentes de sonido FluidR3_GM y MuseScore_General, mas un organo tonewheel procedural (drawbars, percusion, key click, overdrive, Leslie), un piano electrico FM, pads y bajo de sintetizador. Cada cancion se mezcla con bajo, bateria, voz principal y coros, se le aplica reverb, la mitad de las veces se codifica en MP3 y despues se separa con Demucs `htdemucs`, replicando el pipeline de produccion.
-
-El segundo bloque son 4,35 horas de grabaciones de piano solista de Wikimedia Commons (mayoritariamente Musopen, con licencias de dominio publico, CC0 y CC BY 3.0), usando como objetivo la salida del modelo original (destilacion) para evitar que el ajuste fino se aleje del dominio de piano real. La optimizacion consistio en 4.000 pasos de 8 segmentos de diez segundos, con Adam (AMSGrad), learning rate 1e-4, 300 pasos de warm-up y decaimiento coseno hasta 1e-5, BatchNorm congelado y precision mixta; aproximadamente 3 horas en una unica RTX 3060 Laptop. No se menciona RLHF ni DPO, que no aplican a esta tarea. La innovacion destacable no es arquitectonica sino de datos: generacion sintetica con anotacion exacta y separacion de fuentes identica a la de produccion.
+El entrenamiento es incremental por versiones. v3 se entreno con 1.500 canciones de banda generadas sinteticamente mas piano real, solo y dentro de banda. v4 parte del checkpoint original y anade 2.000 canciones generadas (19,6 horas), de las cuales cuatro de cada cinco incorporan una segunda parte de teclado (lead de sintetizador, seccion de metales o cuerdas), usando dos fuentes de sonido General MIDI adicionales en las ultimas 500. v5 parte de v4 y anade 600 canciones generadas (6 horas) con solos rapidos de sintetizador: rachas de 4 a 24 notas separadas entre 0,07 y 0,14 s que aterrizan sobre una nota de acorde mantenida, con un 62 % de notas seguidas a menos de 0,11 s. v5 usa una tasa de aprendizaje de 5e-5 y el checkpoint publicado corresponde al paso 800 de 2.400. El entrenamiento completo de v5 requirio dos horas en una unica GPU RTX 3060 Laptop. No se menciona RLHF ni DPO, por tratarse de un modelo de regresion/clasificacion de eventos musicales.
 
 ## Capacidades
 
-- Transcripcion automatica de piano/teclados a MIDI a partir de audio mono.
-- Deteccion de notas con regresion de tiempos de onset y offset, lo que permite estimar la duracion de cada nota.
-- Manejo de acordes mantenidos en organo y pads sin fragmentarlos en notas repetidas: las notas repetidas en exceso bajan de 362 a 72 en el banco sintetico de evaluacion.
-- Mejor recuperacion de la armonia en contextos de banda: la precision pasa de 0,65 a 0,80 y el recall de 0,75 a 0,83 en el conjunto sintetico de 16 canciones.
-- Adaptacion a texturas de acompanamiento concretas: block chords, pushes, arpegios y runs, con organo y pads.
-- Salida en formato MIDI, apta para notacion posterior.
-- Inferencia en CPU soportada explicitamente por el ejemplo de uso del autor.
-- No incluye soporte de tool calling, function calling, agentes, capacidades multilingues ni modo de razonamiento (thinking): es un modelo de transcripcion, no un modelo de lenguaje.
-- La deteccion de pedal se hereda del modelo original; no se reentreno ni se evaluo en este checkpoint.
+- Transcripcion de audio musical a eventos de nota (onset, offset, pitch) y salida en formato MIDI.
+- Transcripcion de partes de piano, organo, sintetizador, metales y cuerdas en grabaciones de banda.
+- Deteccion de pedal (modelo `pedal_model` dentro del checkpoint).
+- Modelo auxiliar `note_families_v1.pth` que asigna cada nota detectada por v4 o v5 al teclado que la interpreta (familia de instrumento).
+- Manejo de pasajes rapidos de sintetizador (rachas de hasta 24 notas a 0,07-0,14 s de separacion) en v5.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No soporta vision, audio general ni capacidades multilingues mas alla de la musica.
 
 ## Casos de uso
 
-- Generacion de partituras para musicos de iglesia: es el caso de uso de diseno del proyecto PianoScript, que toma la grabacion de una banda de worship y devuelve una partitura de piano. El modelo es adecuado porque esta entrenado con el stem de teclados aislado, no con la mezcla completa.
-- Integracion en un pipeline de separacion de fuentes: alimentando al modelo con los stems `other` + `bass` de Demucs `htdemucs`, tal como hace el autor en produccion, para obtener el MIDI de teclados de una grabacion completa de banda.
-- Creacion de partituras de acompanamiento para ensayos: transcribir una grabacion de ensayo con organo, piano electrico y pads para distribuir la partitura entre los musicos del grupo.
-- Archivo y catalogacion de repertorio: convertir un catalogo de grabaciones de gospel en MIDI indexable y buscable por progresion armonica, aprovechando la mejora de recall en la armonia.
-- Analisis armonico asistido: al obtener MIDI con onsets mas precisos, es posible extraer progresiones de acordes para analisis o para rearmonizaciones, aunque conviene validar manualmente.
-- Educacion musical: transcripcion de grabaciones de referencia para que estudiantes de teclado estudien voicings de gospel, con la salvedad de que el autor advierte que sobre grabaciones reales de gospel la mejora es menor que en el banco sintetico.
-- Prototipado en CPU: al poder ejecutarse en CPU, permite montar demos o scripts de transcripcion en estaciones de trabajo sin GPU, util para pruebas de concepto antes de escalar.
-- Generacion de datos de entrenamiento para otros modelos de AMT: el propio enfoque del autor (canciones sinteticas con notas conocidas) puede reproducirse para crear pares audio-MIDI etiquetados.
+- Generacion de partituras para musicos de gospel: PianoScript usa el modelo para convertir la grabacion de una banda en una partitura de piano, aprovechando que v5 mantiene la precision en piano real dentro de banda (0,77) y reduce notas repetidas en exceso (175 frente a 186 de v4).
+- Separacion y transcripcion de partes de teclado en produccion musical: con los stems `other` y `bass` de Demucs como entrada, el modelo aísla la interpretacion de teclados y produce un MIDI editable para su reorquestacion.
+- Analisis musicologico de grabaciones de adoracion: el modelo auxiliar de familias de notas permite estudiar que teclado (piano, organo, sintetizador, metales, cuerdas) toca cada nota, con una cobertura del 99 % en piano, organo, sintetizador y metales y del 50 % en cuerdas.
+- Creacion de librerias MIDI de referencia para iglesias y coros: transcripcion masiva de grabaciones de culto para construir un archivo consultable de arreglos de teclado.
+- Entrenamiento de modelos de transcripcion especificos de dominio: los checkpoints v1-v5 sirven como punto de partida documentado para ajustar el modelo de Kong et al. a otros generos con instrumentacion densa.
+- Investigacion en AMT (automatic music transcription): el repositorio publica tablas de evaluacion por version con la misma metrica y codigo de puntuacion, lo que facilita la reproducibilidad de experimentos de ajuste fino.
+- Herramienta de practica para teclistas: dado un solo de sintetizador real de 5 min 48 s, v5 encuentra el 65 % de las notas escritas (frente al 63 % de v4), util para transcribir solos y estudiarlos.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluacion publicados por el autor no son benchmarks estandar (MMLU, HumanEval, GSM8K), sino metricas propias de transcripcion. Se reproducen tal cual.
+Los resultados publicados corresponden a la evaluacion propia del autor. Una nota cuenta como acierto si su onset esta dentro de 50 ms; en el solo real de sintetizador, si se encuentra dentro de 0,6 s.
 
-Canciones de banda: 16 canciones sinteticas renderizadas con una fuente de sonido no vista en entrenamiento (GeneralUser GS), pasadas por el pipeline completo de PianoScript (separacion, notas, linea de bajo). Una nota cuenta como acierto si su onset esta dentro de 50 ms.
+| Metrica | v4 | v5 (paso 800) | paso 1.600 | paso 2.400 |
+|---|---:|---:|---:|---:|
+| Canciones de banda sinteticas: precision | 0,78 | 0,78 | 0,77 | 0,78 |
+| Notas de piano encontradas | 0,78 | 0,78 | 0,80 | 0,80 |
+| Notas de organo encontradas | 0,48 | 0,47 | 0,54 | 0,52 |
+| Notas de sintetizador encontradas | 0,86 | 0,88 | 0,92 | 0,92 |
+| Notas de metales encontradas | 0,66 | 0,75 | 0,82 | 0,79 |
+| Notas de cuerdas encontradas | 0,38 | 0,36 | 0,48 | 0,47 |
+| Notas repetidas en exceso | 107 | 105 | 138 | 128 |
+| Gospel real en banda: precision | 0,77 | 0,77 | 0,75 | 0,76 |
+| Gospel real en banda: recall | 0,42 | 0,42 | 0,44 | 0,43 |
+| Gospel real en banda: notas repetidas en exceso | 186 | 175 | 218 | 217 |
+| Piano real en banda: F1 | 0,60 | 0,60 | 0,61 | 0,61 |
+| Piano real en banda: notas repetidas en exceso | 209 | 199 | 240 | 224 |
+| Solo real de sintetizador: notas escritas encontradas | 0,63 | 0,65 | 0,67 | 0,66 |
 
-| Metrica | Original | Este checkpoint |
-|---|---:|---:|
-| Precision | 0,65 | 0,80 |
-| Recall | 0,75 | 0,83 |
-| Recall de teclados | 0,72 | 0,81 |
-| Notas repetidas en exceso | 362 | 72 |
-| Armonicos en exceso | 1.005 | 681 |
-
-En las canciones de organo por separado, el recall sube de 0,33-0,51 a 0,63-0,78.
-
-Piano solista real: seis grabaciones de Chopin excluidas del entrenamiento, sin partitura. La concordancia con el modelo original (F1 de onsets) esta entre 0,85 y 0,98. Las notas que este checkpoint conserva son casi todas las que el original tambien encontraba (precision 0,93-0,99), pero encuentra entre un 1% y un 17% menos de notas. La mayor perdida se produce en un nocturno lento y con pedal.
+En resumen, v5 mejora las notas de metales (0,66 a 0,75) y ligeramente las de sintetizador (0,86 a 0,88), mantiene el piano en el nivel de v4 y reduce las notas repetidas en exceso. Los pasos posteriores (1.600 y 2.400) encuentran mas notas pero generan mas repeticiones en piano real, motivo por el que el autor publica el paso 800.
 
 ## Requisitos de hardware
 
-- El repositorio de pesos ocupa 0,2 GB, por lo que el almacenamiento necesario es minimo.
-- El ejemplo oficial de uso ejecuta la inferencia con `device="cpu"`, de modo que es funcional sin GPU.
-- El autor no publica cifras de VRAM ni de latencia en la informacion disponible.
-- Dado el tamano del checkpoint y que el entrenamiento completo cupo en una RTX 3060 Laptop (aproximadamente 3 horas), es razonable esperar que la inferencia quepa holgadamente en GPUs de consumo, pero no hay mediciones confirmadas por el autor.
-- Opciones de despliegue: la via documentada es la libreria `piano_transcription_inference` 0.0.6 (Kong), que carga el checkpoint y produce el MIDI. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Dependencia de pipeline: se asume que la entrada ya ha pasado por separacion de fuentes (Demucs `htdemucs`, stems `other` + `bass`) y que las voces y la bateria estan eliminadas.
-- Throughput y latencia: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 0,9 GB, lo que sugiere un modelo pequeno que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor entreno v5 en una unica RTX 3060 Laptop, por lo que una GPU de ese rango es suficiente tanto para entrenamiento como para inferencia.
+- Cabe en GPU de consumo: si, segun la evidencia del entrenamiento en RTX 3060 Laptop.
+- Opciones de despliegue: el paquete `piano_transcription_inference` 0.0.6 (ejemplo con `device="cpu"`), que carga el checkpoint mediante `PianoTranscription`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dominio | Entrada esperada | Precision (banco sintetico) | Recall (banco sintetico) | Licencia |
-|---|---|---:|---:|---:|---|
-| Pianoscript-keyboards (este) | Teclados en banda (piano, organo, pads) | Stem de teclados aislado | 0,80 | 0,83 | CC BY 4.0 |
-| Checkpoint original `Note_pedal` (Kong et al., 2021) | Piano solista | Piano solo | 0,65 | 0,75 | CC BY 4.0 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pianoscript-keyboards v5 | No disponible | No aplica (audio) | F1 0,60 en piano real en banda; 0,65 en solo real de sintetizador | CC-BY-4.0 | Hugging Face |
+| Modelo original de Kong et al. (2021) | No disponible | No aplica (audio) | Entrenado solo con piano solista; no evaluado en banda en la informacion disponible | No disponible en la informacion | Checkpoint `Note_pedal` referenciado |
+| Alternativas AMT de proposito general | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-En piano solista real, el propio autor recomienda usar el checkpoint original: la concordancia entre ambos es alta (F1 de onsets 0,85-0,98), pero este checkpoint omite entre un 1% y un 17% de las notas. Para el resto de alternativas de transcripcion automatica de piano del ecosistema open source no se dispone de datos comparativos en la informacion proporcionada: no disponible.
+La informacion proporcionada no incluye comparaciones con otros modelos de transcripcion mas alla del checkpoint original de ByteDance, por lo que la comparativa con alternativas de la misma categoria queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento principal se hizo con canciones sinteticas. En cuatro grabaciones reales de gospel, sin partitura, la proporcion de notas atacadas de nuevo justo cuando se libera la misma tecla bajo en tres de ellas (por ejemplo, del 40% al 31%) y se mantuvo igual en la cuarta; la mejora es muy inferior a la observada en el banco sintetico.
-- El recall sobre organo sigue muy por debajo del recall sobre piano, pese a la mejora (de 0,33-0,51 a 0,63-0,78).
-- La deteccion de pedal no se reentreno y no se evaluo en este checkpoint, por lo que su comportamiento sobre grabaciones con pedal extensivo no esta caracterizado.
-- En piano solista real rinde peor que el modelo original en cobertura de notas: pierde entre un 1% y un 17% de las notas, con el peor caso en un nocturno lento y pedaleado. El autor recomienda explicitamente usar el checkpoint original para piano solista.
-- Requiere un paso previo de separacion de fuentes y espera un stem de teclados sin voces ni bateria; usarlo sobre mezclas completas degradara los resultados.
-- Riesgo de notas espurias y de armonicos en exceso: en el banco sintetico se contabilizan 681 armonicos en exceso, aunque menos que los 1.005 del original.
-- Sesgo de dominio: los timbres de entrenamiento provienen de fuentes de sonido concretas (FluidR3_GM, MuseScore_General) y de sintesis procedural, lo que puede no cubrir todos los instrumentos reales.
-- Al derivar de un checkpoint con licencia CC BY 4.0, el uso comercial esta permitido siempre que se cumpla la atribucion a los autores originales (Kong et al.), tal como recoge la propia model card.
-- No hay informacion sobre idiomas ni sobre sesgos sociales, que no aplican a un modelo de audio, pero tampoco hay evaluacion de sesgo por genero o estilo musical.
-- Cero descargas registradas en Hugging Face en el momento de redactar esta ficha: no hay evidencia de uso en produccion por terceros.
+- El modelo espera las pistas de teclado aisladas; requiere un paso previo de separacion de fuentes (Demucs `htdemucs`, stems `other` + `bass`). Con la mezcla completa el rendimiento no esta documentado.
+- Para piano solista el autor recomienda explicitamente usar el checkpoint original, no estos fine-tunes.
+- El recall en gospel real dentro de banda es bajo (0,42), por lo que se pierden mas de la mitad de las notas reales en ese escenario.
+- Persisten notas repetidas en exceso en piano real en banda (175 en v5), un artefacto heredado del modelo original ante sonidos mantenidos.
+- La cobertura del modelo auxiliar de familias es del 50 % en cuerdas (12 de 24 notas), muy inferior al resto de familias.
+- Los benchmarks son evaluaciones propias del autor con codigo de puntuacion propio; no hay validacion independiente publicada en la informacion disponible.
+- El modelo no es un LLM: no procesa texto, no soporta agentes, tool calling ni capacidades multilingues, y no debe evaluarse con metricas tipo MMLU o HumanEval.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base de ByteDance del que deriva.
+- Riesgo de sobreajuste a los datos sinteticos generados (canciones de banda con fuentes General MIDI), que pueden no representar la variabilidad de grabaciones reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Willdev61/pianoscript-keyboards
-- Libreria de inferencia `piano_transcription_inference` (Qiuqiang Kong): https://github.com/qiuqiangkong/piano_transcription_inference
-- Checkpoint original en Zenodo (registro 4034264): https://zenodo.org/records/4034264
-- Referencia del modelo base: Qiuqiang Kong, Bochen Li, Xuchen Song, Yuan Wan y Yuxuan Wang, *High-resolution Piano Transcription with Pedals by Regressing Onset and Offset Times*, IEEE/ACM Transactions on Audio, Speech, and Language Processing, 29, 3707-3717, 2021
-- Grabaciones de piano real: Wikimedia Commons (dominio publico, CC0 y CC BY 3.0), mayoritariamente Musopen
-- Los resultados de la busqueda web realizada no aportaron enlaces relevantes al modelo: contenian unicamente paginas de inicio de sesion de Outlook y servicios de correo, sin relacion con el modelo ni con transcripcion musical.
+- Hugging Face: https://huggingface.co/Willdev61/pianoscript-keyboards
+- Repositorio de inferencia `piano_transcription_inference`: https://github.com/qiuqiangkong/piano_transcription_inference
+- Modelo original de Kong et al. (2021), referencia citada en la model card: no disponible como enlace directo en la informacion proporcionada.

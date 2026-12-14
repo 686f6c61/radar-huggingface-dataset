@@ -2,112 +2,97 @@
 
 ## Resumen
 
-Muse Glimmer-30B es un modelo de lenguaje causal denso de aproximadamente 29,6 mil millones de parámetros con un codificador de percepción dedicado, desarrollado por Meta Superintelligence Lab y publicado en agosto de 2026 bajo licencia Apache 2.0. El repositorio analizado (`empiriolabsai/Muse-Glimmer-30B`) es un mirror sin modificaciones del original `meta-models/Muse-Glimmer-30B`, con los mismos ficheros, tamanos y hashes SHA-256. El modelo esta disenado especificamente para tareas agenticas autonomas que se ejecutan en hardware de consumo, sin necesidad de infraestructura en la nube ni acceso a red.
+Muse Glimmer-30B es un modelo de lenguaje causal de aproximadamente 29,6 mil millones de parámetros con un codificador de percepción dedicado, desarrollado por Meta Superintelligence Lab y publicado en agosto de 2026 bajo licencia Apache 2.0. Está destilado a partir de Muse Spark y diseñado específicamente para tareas agénticas autónomas en hardware de consumo, integrando razonamiento multi-paso, uso fiable de herramientas, comprensión multimodal y recuperación ante fallos en un único modelo que funciona localmente sin infraestructura en la nube.
 
-La propuesta central es integrar en un unico modelo el razonamiento multi-paso, el uso fiable de herramientas, la comprension multimodal (texto e imagen intercalados) y la recuperacion ante fallos, con una ventana de contexto de 131.072+ tokens. Para ello combina un transformer causal denso con atencion por patron local/global y un encoder ViT-G/14 de aproximadamente 1,8B parametros. Incorpora ademas decodificacion especulativa mediante un drafter basado en DFlash que predice bloques de 16 tokens en una sola pasada.
+El repositorio de Hugging Face analizado (`empiriolabsai/Muse-Glimmer-30B`) es un espejo sin modificaciones del original `meta-models/Muse-Glimmer-30B`, con archivos idénticos en nombre, tamaño y SHA-256. El modelo emplea una arquitectura transformer causal densa con atención local/global intercalada, ventana deslizante de 2048 tokens y un contexto máximo superior a 131.072 tokens. Incorpora un codificador visual ViT-G/14 de ~1,8B parámetros, lo que permite entrada intercalada de texto e imagen.
 
-Su relevancia actual radica en la optimizacion para despliegue local: segun la model card, la cuantizacion a 4 bits reduce el modelo a menos de 20 GB, permitiendo ejecutarlo dentro de un envelope de 24 GB o 32 GB de VRAM con una degradacion minima en tareas agenticas (0,2% con K-Quant-Dynamic y 1,0% con K-Quant-17GB sobre 15 benchmarks). El corte de conocimiento declarado es el 4 de enero de 2026.
+Su relevancia actual radica en que demuestra que un modelo agéntico multimodal de 30B puede ejecutarse en GPUs de consumo de 24-32 GB mediante cuantización a 4 bits, con degradación mínima (0,2-1,0% en 15 benchmarks) y aceleración por decodificación especulativa con un modelo borrador basado en DFlash.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con encoder de percepcion (ViT-G/14) |
-| Parametros totales | 29.776.626.688 (~29,6B, incluye encoder de vision) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer causal denso con codificador de percepción (ViT-G/14) |
+| Parámetros totales | ~29,6B (29.776.626.688 según metadatos del Hub) |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | 131.072+ tokens |
-| Tipos de cuantizacion | Full precision, K-Quant-Dynamic (32 GB VRAM), K-Quant-17GB (24 GB VRAM); pesos comprimidos a ~4 bits |
-| Idiomas soportados | Entrenado con datos de mas de 100 idiomas (lista explicita no disponible) |
+| Tipos de cuantización | Full precision, K-Quant-Dynamic (32 GB VRAM), K-Quant-17GB (24 GB VRAM) |
+| Idiomas soportados | Más de 100 idiomas (según model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Dimension oculta | 6656 |
-| Capas | 52 |
-| Patron de atencion | [Local, Local, Local, Global] repetido; ventana deslizante de 2048 |
-| Gated attention | Si |
-| Cabezas de atencion (Q / KV) | 32 / 2 (GQA ratio 16:1) |
-| Dimension de cabeza | 128 |
-| Tipo de FFN | SwiGLU |
-| Dimension intermedia FFN | 19.968 |
-| Codificacion posicional | RoPE (theta = 500.000), solo en capas locales |
-| Encoder de percepcion | ViT-G/14 de ~1,8B parametros, 50 capas, anchura 1536, patch 14 |
-| Vocabulario | 202.048 (200.000 tokens BPE + 2.048 especiales) |
-| Tokens visuales maximos por imagen | 4.096 |
-| Modalidades | Entrada: texto + imagen; salida: texto |
-| Fecha de corte de conocimiento | 4 de enero de 2026 |
-| Tamano del repo | 59,6 GB |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de transformer causal denso con 52 capas y dimension oculta de 6656. El patron de atencion alterna tres capas locales con ventana deslizante de 2048 tokens y una capa global, lo que reduce el coste computacional en contextos largos manteniendo acceso global periodico. Usa GQA con ratio 16:1 (32 cabezas de query, 2 de clave/valor), gated attention y FFN SwiGLU con dimension intermedia de 19.968. La codificacion posicional RoPE con theta de 500.000 se aplica solo en las capas locales. El encoder de percepcion es un ViT-G/14 de aproximadamente 1,8B parametros, 50 capas, anchura 1536 y patch de 14, que admite hasta 4.096 tokens visuales por imagen.
+El modelo es un transformer causal denso de 52 capas con dimensión oculta de 6656, patrón de atención [Local, Local, Local, Global] repetido, ventana deslizante de 2048 tokens y atención con compuertas (gated attention). Usa GQA con 32 cabezas de consulta y 2 de clave/valor (ratio 16:1), dimensión de cabeza 128, FFN de tipo SwiGLU con dimensión intermedia de 19.968 y codificación posicional RoPE (θ = 500.000) solo en las capas locales. El vocabulario es de 202.048 tokens (200.000 BPE + 2.048 especiales). El codificador de percepción es un ViT-G/14 de ~1,8B parámetros, 50 capas, anchura 1536 y patch size 14, con hasta 4.096 tokens visuales por imagen.
 
-El modelo se destila a partir de Muse Spark y se entrena con contenido multimodal procedente de datos publicos, datos de terceros e informacion de productos y servicios de Meta, curado y enriquecido por redes de proveedores externos y personal de Meta. La model card no detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset, ni especifica si se aplicaron fases de RLHF o DPO. Como innovaciones tecnicas destacan la decodificacion especulativa con un drafter DFlash de 5 capas que predice bloques de 16 tokens por pasada (verificados en paralelo por el modelo principal), el control de esfuerzo de razonamiento y la compatibilidad con scaffolds de agentes como OpenClaw y Hermes Agent.
+Los datos de entrenamiento provienen de contenido multimodal de fuentes públicas, datos de terceros e información de productos y servicios de Meta, curado y enriquecido por redes de proveedores externos y personal de Meta. El corte de conocimiento es el 4 de enero de 2026. La model card no detalla el número de tokens de entrenamiento ni si hubo RLHF/DPO. Como innovaciones técnicas destacan la decodificación especulativa mediante un modelo borrador DFlash (5 capas, bloque de 16 tokens, atención deslizante de 2048 en todas las capas, 32 cabezas Q / 8 KV, capas de características en las posiciones 1, 13, 25, 37 y 49 de las 52 del modelo principal) y la compatibilidad con scaffolds agénticos como OpenClaw y Hermes Agent.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con cadenas de razonamiento sobre horizontes largos.
-- Comprension multimodal de entrada: texto e imagenes intercaladas (capturas de pantalla, graficos, documentos).
+- Generación de texto y razonamiento multi-paso con cadenas de razonamiento sobre horizontes largos.
+- Comprensión multimodal de entrada: texto e imágenes intercaladas (capturas de pantalla, gráficos, documentos) mediante el codificador de percepción.
 - Uso fiable de herramientas y function calling con esquemas precisos a lo largo de flujos extendidos.
-- Recuperacion ante fallos: diagnostica errores de llamadas a herramientas y reintenta en lugar de detenerse.
-- Finalizacion de tareas agenticas de extremo a extremo dentro de scaffolds (evaluado en DeepSearch QA, MCP-Atlas, tau3-Bench y SWE-Bench).
-- Capacidades multilingues sobre mas de 100 idiomas.
-- Control de esfuerzo de razonamiento para equilibrar calidad y velocidad.
-- Compatibilidad con patrones de orquestacion agentica (OpenClaw, Hermes Agent y otros).
-- Modo de razonamiento controlable (etiquetas think segun la model card).
+- Recuperación ante fallos: diagnostica errores de llamadas a herramientas y reintenta en lugar de detenerse.
+- Compatibilidad con scaffolds de orquestación agéntica (OpenClaw, Hermes Agent y otros patrones).
+- Esfuerzo de razonamiento controlable: distintas intensidades para equilibrar calidad y velocidad.
+- Capacidades multilingües entrenadas en más de 100 idiomas.
+- Finalización de tareas agénticas de extremo a extremo evaluada en DeepSearch QA, MCP-Atlas, τ3-Bench y SWE-Bench.
 
 ## Casos de uso
 
-- Agentes autonomos locales: el modelo puede ejecutar flujos multi-paso con llamadas a herramientas y recuperacion ante errores en hardware de consumo, sin depender de la nube, gracias a su contexto de 131.072+ tokens y su envelope de 24-32 GB.
-- Automatizacion de soporte tecnico: gestiona conversaciones multi-turno largas, interpreta capturas de pantalla o documentos adjuntos mediante el encoder de percepcion y mantiene coherencia en planes extendidos.
-- Ingenieria de software asistida: con soporte de tool calling y evaluacion en SWE-Bench, puede integrarse en pipelines para escribir, depurar y corregir codigo dentro de scaffolds de agentes.
-- Analisis de documentos y graficos: la entrada multimodal permite extraer e interpretar informacion de charts, PDFs renderizados e imagenes junto al texto de la conversacion.
-- Busqueda profunda y respuesta a preguntas: su evaluacion en DeepSearch QA y su ventana de contexto lo hacen adecuado para tareas de investigacion que requieren encadenar consultas y sintetizar fuentes.
-- Orquestacion de herramientas empresariales: con MCP-Atlas como referencia, puede invocar funciones con esquemas precisos en flujos de trabajo largos, reintentando ante respuestas inesperadas.
-- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion K-Quant-17GB y el drafter cuantizado permiten inferencia local acelerada en RTX 5090 o Apple Silicon M4/M5 Max.
+- Agentes autónomos de resolución de incidencias de software: el modelo puede escribir, depurar y corregir código dentro de un scaffold (evaluado en SWE-Bench), con recuperación ante fallos de herramientas y contexto de 131k tokens para mantener el estado del repositorio.
+- Automatización de flujos con herramientas externas: gracias al function calling con esquemas precisos y a MCP-Atlas, puede orquestar llamadas a APIs y servicios en pipelines multi-paso.
+- Análisis de documentos y capturas de pantalla: el codificador ViT-G/14 permite interpretar gráficos, tablas e interfaces junto al texto de la conversación, útil para agentes de soporte que leen pantallas de usuario.
+- Búsqueda profunda y síntesis de información: entrenado en DeepSearch QA, puede encadenar consultas, leer resultados y sintetizar respuestas con razonamiento multi-paso.
+- Despliegue local en estación de trabajo: con cuantización K-Quant-17GB cabe en 24 GB de VRAM (por ejemplo, RTX 4090) manteniendo tareas agénticas con degradación del 1,0%, sin depender de la nube.
+- Asistencia multilingüe en atención al cliente: con más de 100 idiomas de entrenamiento y contexto largo, gestiona conversaciones multi-turno con historial extenso.
+- Prototipado de agentes en portátiles Apple Silicon: la model card menciona mediciones de velocidad en MacBook M4-Max y M5-Max con el drafter cuantizado.
 
 ## Benchmarks y rendimiento
 
-La model card menciona evaluacion en DeepSearch QA, MCP-Atlas, tau3-Bench y SWE-Bench, pero no proporciona cifras numericas de resultados en la informacion disponible. Los unicos datos cuantitativos publicados son las tasas de degradacion por cuantizacion:
+La model card menciona evaluación en DeepSearch QA, MCP-Atlas, τ3-Bench y SWE-Bench, pero no publica cifras numéricas de resultados en la información disponible. Sí se publican métricas de degradación por cuantización:
 
-| Configuracion | Precision completa | K-Quant-Dynamic | K-Quant-17GB |
-|---|---|---|---|
-| Degradacion media (15 benchmarks) | - | 0,2% | 1,0% |
-| Hardware objetivo | 64 GB VRAM | 32 GB VRAM | 24 GB VRAM |
+| Configuración | Degradación media (15 benchmarks) | Hardware objetivo |
+|---|---|---|
+| Full precision | — | 64 GB VRAM |
+| K-Quant-Dynamic | 0,2% | 32 GB VRAM |
+| K-Quant-17GB | 1,0% | 24 GB VRAM |
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 64 GB para precision completa; 32 GB con K-Quant-Dynamic; 24 GB con K-Quant-17GB (pesos a ~4 bits, menos de 20 GB para el modelo de lenguaje).
-- El envelope de 24-32 GB debe acomodar simultaneamente los pesos, la cache KV, el encoder de percepcion y el drafter de decodificacion especulativa.
-- GPU recomendadas: RTX 5090 (medida en la model card), GPUs profesionales tipo A100/H100 para precision completa; Apple Silicon M4-Max y M5-Max medidos con el modelo cuantizado.
-- Cabe en GPU de consumo de gama alta: si, con cuantizacion K-Quant-17GB en 24 GB y K-Quant-Dynamic en 32 GB.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles (tag `endpoints_compatible`); otros motores como vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: la model card indica que se midio la velocidad del modelo K-Quant-17GB con drafter cuantizado en M4-Max, M5-Max y RTX 5090, pero las cifras concretas no estan disponibles en el texto proporcionado.
+- VRAM estimada: 64 GB en precisión completa; 32 GB con K-Quant-Dynamic; 24 GB con K-Quant-17GB (pesos del LM por debajo de 20 GB, dejando margen para KV cache, codificador de percepción y drafter).
+- GPU recomendadas: A100/H100 de 80 GB para precisión completa; GPUs de 32 GB (p. ej. RTX 5090 o A100 de 40 GB) para K-Quant-Dynamic; GPUs de 24 GB (RTX 4090) para K-Quant-17GB.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con K-Quant-17GB y en GPUs de 32 GB con K-Quant-Dynamic.
+- Despliegue: librería transformers con safetensors; la model card menciona compatibilidad con endpoints; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: la model card anuncia aceleración mediante decodificación especulativa DFlash (bloques de 16 tokens por pasada) y mediciones en MacBook M4-Max y M5-Max, pero las cifras concretas no están disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+No se dispone de datos de benchmarks numéricos ni de especificaciones de modelos comparables en la información proporcionada que permitan una comparación rigurosa. Como referencia estructural, se indica lo conocido de este modelo frente a la categoría:
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia |
 |---|---|---|---|---|
-| Muse Glimmer-30B | ~29,6B (denso + encoder vision) | 131.072+ | Apache 2.0 | Agentes locales, multimodal, decodificacion especulativa |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Muse Glimmer-30B | ~29,6B | 131.072+ | Texto + imagen | Apache 2.0 |
+| Alternativas de ~30B densas | no disponible | no disponible | no disponible | no disponible |
+
+No disponible para una comparativa detallada con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos conocidos en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la model card no cuantifica tasas de alucinacion.
-- La lista explicita de idiomas soportados no esta disponible, solo la referencia a mas de 100 idiomas de entrenamiento.
-- La degradacion por cuantizacion es minima pero no nula (hasta 1,0% con K-Quant-17GB), lo que puede afectar a tareas sensibles a la precision.
-- El repositorio es un mirror no oficial de terceros; conviene verificar la integridad y procedencia frente al repositorio original `meta-models/Muse-Glimmer-30B`.
-- El corte de conocimiento es el 4 de enero de 2026; informacion posterior no esta cubierta.
-- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo original y las condiciones de uso de datos de terceros citadas en la model card antes de un despliegue comercial.
-- La ventana de contexto efectiva puede degradarse mas alla de los 131.072 tokens declarados; no se publican curvas de rendimiento por longitud.
+- Riesgo de alucinación inherente a los modelos de lenguaje; la model card no documenta tasas específicas.
+- Sesgos conocidos: no documentados en la información disponible; los datos de entrenamiento incluyen contenido de productos de Meta y proveedores externos, lo que puede introducir sesgos no caracterizados.
+- El repositorio analizado es un espejo no oficial de terceros (`empiriolabsai`); para producción conviene verificar contra el repositorio original `meta-models/Muse-Glimmer-30B` y el commit referenciado.
+- La cuantización K-Quant-17GB introduce una degradación media del 1,0% en 15 benchmarks; aceptable para muchas tareas pero a validar en el caso de uso concreto.
+- El corte de conocimiento es el 4 de enero de 2026; no hay información sobre actualizaciones posteriores.
+- Aunque la licencia es Apache 2.0, la model card no detalla restricciones adicionales de uso comercial; conviene revisar los términos del repositorio original.
+- No se detallan limitaciones específicas de idioma dentro de los más de 100 soportados, ni el rendimiento relativo por idioma.
 
 ## Enlaces
 
-- Repositorio Hugging Face (mirror): https://huggingface.co/empiriolabsai/Muse-Glimmer-30B
+- Repositorio espejo en Hugging Face: https://huggingface.co/empiriolabsai/Muse-Glimmer-30B
 - Repositorio original: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Paper del encoder de percepcion: https://arxiv.org/abs/2504.13181
-- Paper de DFlash (drafter de decodificacion especulativa): https://arxiv.org/abs/2602.06036
+- Paper del codificador de percepción: https://arxiv.org/abs/2504.13181
+- Paper de DFlash (decodificación especulativa por difusión de bloques): https://arxiv.org/abs/2602.06036
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

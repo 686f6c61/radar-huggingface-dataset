@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Goghor/Cyber-Frost-35B-INT6-DenseINT8-QEngine",
+  "slug": "goghor-cyber-frost-35b-int6-denseint8-qengine",
+  "author": "Goghor",
+  "url": "https://huggingface.co/Goghor/Cyber-Frost-35B-INT6-DenseINT8-QEngine",
+  "created_at": "2026-12-14T00:02:29.000Z",
+  "updated_at": "2026-12-14T01:14:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "qengine",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30503845219,
+  "parameters_human": "30.50B",
+  "storage_bytes": 94419787294,
+  "storage_human": "94.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

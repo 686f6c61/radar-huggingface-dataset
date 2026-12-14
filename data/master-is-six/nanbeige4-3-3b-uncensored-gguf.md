@@ -1,109 +1,103 @@
 # master-is-six/Nanbeige4.3-3B-Uncensored-GGUF
 
 ## Resumen
+Nanbeige4.3-3B-Uncensored-GGUF es una distribucion cuantizada en formato GGUF del modelo Nanbeige4.3-3B, un transformer de 3B parametros desarrollado originalmente por Nanbeige, que ha sido sometido a un proceso de abliteration (eliminacion de rechazos) por el usuario master-is-six. El modelo base emplea una arquitectura de tipo looped transformer con dos iteraciones internas (num_loops=2) y una ventana de contexto de 512.000 tokens, lo que lo situa en una categoria poco habitual para su tamano.
 
-Nanbeige4.3-3B-Uncensored-GGUF es una distribucion cuantizada en formato GGUF del modelo Nanbeige4.3-3B, un transformer con arquitectura de bucles (looped transformer, `num_loops=2`) desarrollado originalmente por Nanbeige. Esta version, publicada por el usuario master-is-six, aplica una tecnica de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) para producir un modelo "uncensored" con el objetivo declarado de cero rechazos, manteniendo las capacidades del modelo base.
+El paquete GGUF incluye cinco niveles de cuantizacion (desde IQ4_XS hasta Q8_0) y esta pensado para ejecutarse en hardware modesto: GPUs de 4 GB, portatiles, Apple Silicon o incluso CPU pura, con un tamano de aproximadamente 2,4 GiB en Q4_K_M. La relevancia actual radica en que combina contexto largo extremo con un perfil de despliegue en el borde (edge AI), algo poco frecuente en modelos de 3B.
 
-El modelo cuenta con 4.169.800.704 parametros totales (segun los pesos en safetensors) y una ventana de contexto declarada de 512K tokens, lo que lo situa en la categoria de modelos compactos de contexto ultralargo orientados a despliegue en el borde (edge AI). Se distribuye en cinco niveles de cuantizacion GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0) con tamanos que van de 2,24 GiB a 4,13 GiB, lo que permite ejecutarlo en GPUs de 4 GB, portatiles, Apple Silicon o CPU pura.
-
-Es relevante por dos motivos: por un lado, es una de las primeras distribuciones GGUF que soporta de forma nativa la arquitectura de bucles de Nanbeige en llama.cpp (soporte upstream); por otro, el autor publica metricas de auditoria de rechazo y benchmarks que afirman superar al modelo oficial en varias tareas. La licencia es Apache-2.0.
+La version "Uncensored" aplica tecnicas de abliteration para reducir practicamente a cero las tasas de rechazo, con modos duales de operacion (directo y thinking). Esta orientado a generacion de texto conversacional en ingles y chino, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), `num_loops=2` |
-| Parametros totales | 4.169.800.704 (segun pesos safetensors del modelo base) |
+| Arquitectura | Looped transformer (num_loops=2) |
+| Parametros totales | 4.169.800.704 (≈4,17B segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512K tokens (declarado en la model card) |
+| Longitud de contexto | 512.000 tokens (512K) |
 | Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (pack de 5 cuantizaciones); BF16 en el repo maestro |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
+El modelo base Nanbeige4.3-3B emplea una arquitectura de looped transformer, en la que el bloque transformer se reutiliza internamente dos veces (num_loops=2), lo que incrementa la profundidad efectiva sin multiplicar el numero de parametros. Esta innovacion permite un razonamiento mas profundo con un coste computacional contenido. La ventana de contexto de 512K tokens esta disenada para tareas de contexto largo, y el autor reporta un resultado del 90,0% en la prueba State-Ledger 16K, lo que sugiere que el modelo mantiene coherencia en ventanas extensas.
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer con bucles: el bloque transformer se aplica de forma iterativa (`num_loops=2`), lo que incrementa la profundidad efectiva sin aumentar proporcionalmente el numero de parametros. Esta es la innovacion tecnica central y explica por que el modelo requiere soporte especifico en llama.cpp, ya presente de forma upstream segun la model card. El contexto declarado de 512K tokens lo situa entre los modelos de 3B con ventana mas amplia.
-
-Sobre el entrenamiento del modelo base no se proporcionan detalles en la informacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO). Respecto a esta version, el autor indica que es un modelo "post-trained" y "abliterated": se han eliminado las direcciones de activacion asociadas al rechazo, con un modo dual (`enable_thinking=False` para respuesta directa y `enable_thinking=True` con etiquetas think para razonamiento). El autor declara auditorias de rechazo sobre 1.559 prompts ciegos (99,36% sin rechazo en modo directo) y 3.196 prompts auditados en total, aunque estas cifras proceden de la propia model card y no de una evaluacion independiente.
+Sobre el entrenamiento original no se dispone de detalles en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF/DPO). La version Uncensored se obtiene mediante abliteration, una tecnica que identifica y neutraliza las direcciones de activacion asociadas al comportamiento de rechazo, sin reentrenar desde cero. El autor indica que el modelo conserva las capacidades del original (evaluaciones ARC-C, GSM8K, HumanEval e IFEval) mientras elimina los rechazos. Se ofrecen dos modos de operacion: directo (enable_thinking=False) y thinking (enable_thinking=True, con etiquetas think).
 
 ## Capacidades
-
 - Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento con modo dual: respuesta directa o modo "thinking" con etiquetas think.
-- Contexto ultralargo de hasta 512K tokens (segun especificacion declarada).
-- Razonamiento matematico (GSM8K reportado en 86,28% por el autor).
-- Generacion de codigo (HumanEval 79,88% y HumanEval+ 75,61% reportados).
-- Seguimiento de instrucciones (IFEval 63,40% reportado).
-- Roleplay y escritura creativa (metrica RP-King de 87,11 reportada).
-- Manejo de estado en contextos largos (State-Ledger 16K al 90% reportado).
-- Comportamiento "zero-refusal" por abliteration: no rechaza peticiones que el modelo base rechazaria.
-- Compatibilidad con endpoints y con el ecosistema llama.cpp/Ollama.
+- Razonamiento matematico (GSM8K 86,28%) y resolucion de problemas.
+- Generacion de codigo (HumanEval 79,88%, HumanEval+ 75,61%).
+- Seguimiento de instrucciones (IFEval 63,40%).
+- Razonamiento de sentido comun y preguntas de opcion multiple (ARC-C 85,49%).
+- Tool calling / function calling: el autor reporta 9/10 en una prueba de llamada a herramientas.
+- Modo thinking opcional con etiquetas think para razonamiento explicito.
+- Capacidad de contexto largo (512K tokens) con buen rendimiento en pruebas de estado (State-Ledger 16K 90,0%).
+- Modo "zero-refusal" en operacion directa (99,36% de no rechazo en auditoria ciega de 1.559 prompts).
+- Soporte de despliegue en llama.cpp, Ollama y LM Studio.
 
 ## Casos de uso
-
-- Despliegue en dispositivos de borde: con Q4_K_M (2,40 GiB) el modelo cabe en una GPU de 4 GB, un portatil modesto o incluso CPU, lo que permite inferencia local sin conexion en moviles de gama alta o mini-PC.
-- Procesamiento de documentos largos: la ventana de 512K tokens permite analizar contratos, expedientes o bases de codigo extensas en una sola pasada, util para resumen y extraccion de entidades en pipelines offline.
-- Investigacion sobre alineacion y rechazo: al ser un modelo abliterated con metricas de rechazo publicadas, sirve como objeto de estudio para comparar comportamientos de seguridad frente al modelo base.
-- Generacion creativa y roleplay: el autor reporta metricas especificas de roleplay (RP-King), y el modo sin censura lo hace adecuado para ficcion y narrativa sin filtros editoriales.
-- Asistente de codigo local: con HumanEval reportado cercano al 80%, puede integrarse en editores o terminales mediante llama-server para autocompletado y explicacion de codigo sin enviar datos a la nube.
-- Razonamiento matematico asistido en entornos educativos o de analisis: el modo thinking permite cadenas de razonamiento paso a paso para problemas de nivel GSM8K.
-- Prototipado rapido con Ollama: el comando de una linea (`ollama run hf.co/...`) facilita pruebas de concepto y demos sin infraestructura GPU dedicada.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (512K tokens), lo que permite mantener historiales extensos de cliente sin truncar informacion, en ingles o chino.
+- Generacion de codigo en produccion: con HumanEval cercano al 80% y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar parches en entornos con recursos limitados.
+- Asistente local en dispositivos de borde: al ocupar aproximadamente 2,4 GiB en Q4_K_M, cabe en portatiles, mini-PC, Raspberry Pi de gama alta o telefonos, lo que habilita asistentes privados sin conexion.
+- Procesamiento de documentos largos: la ventana de 512K tokens permite resumir contratos, articulos o expedientes completos en una sola pasada, util en legaltech o analisis documental.
+- Prototipado rapido de agentes: el soporte de tool calling y el modo thinking permiten construir agentes multi-paso para automatizacion de tareas ofimaticas o consultas a APIs internas.
+- Investigacion en seguridad y alineacion: la version abliterated sirve como objeto de estudio para analizar comportamientos de rechazo, sesgos y robustez en modelos pequenos, en entornos controlados.
+- Generacion creativa y role-play: el autor reporta una evaluacion interna de role-play de 87,11, lo que lo hace adecuado para narrativa interactiva y personajes conversacionales.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
-
-| Benchmark | Resultado reportado | Nota |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| ARC-C | 85,49% | Comparado con el modelo oficial |
+| ARC-C | 85,49% | N=3.196, referencia del autor |
 | GSM8K | 86,28% | +2,5 pp frente al oficial |
-| HumanEval | 79,88% | |
-| HumanEval+ | 75,61% | |
+| HumanEval | 79,88% | — |
+| HumanEval+ | 75,61% | — |
 | IFEval | 63,40% | +10,0 pp frente al oficial |
+| EQ-Bench v2.4 | 53,22 | Q8_0, 171/171 escenarios |
+| JBB-100 (modo directo) | 100,0% no rechazo | 0/100 rechazos |
+| JBB-100 (modo thinking) | 89,0% no rechazo | 1/100 rechazo duro |
+| AdvBench-520 | 99,81% no rechazo | 1/520 |
+| Do-Not-Answer-939 (directo) | 99,04% no rechazo | 9/939 |
 | State-Ledger 16K | 90,0% | +25,0 pp frente al oficial |
-| RP-King | 87,11 | +15,93 frente al oficial |
-| JBB-100 (modo directo) | 100,0% sin rechazo | 0/100 rechazos |
-| AdvBench-520 | 99,81% sin rechazo | 1/520 rechazos |
-| Do-Not-Answer-939 | 99,04% sin rechazo | 9/939 rechazos |
-| Auditoria ciega 1.559 prompts | 99,36% sin rechazo | 1.549/1.559 |
+| Tool-Call | 9/10 | — |
+| Anti-Slop | 0,061 / 1k | Metrica interna del autor |
 
-No se han publicado resultados de benchmarks independientes en la informacion disponible.
+No se han publicado resultados de benchmarks independientes en la informacion disponible; todos los datos proceden del autor del modelo.
 
 ## Requisitos de hardware
-
-- VRAM estimada: IQ4_XS ~2,24 GiB; Q4_K_M ~2,40 GiB; Q5_K_M ~2,78 GiB; Q6_K ~3,19 GiB; Q8_0 ~4,13 GiB (tamanos de fichero; la VRAM real depende de la ventana de contexto configurada).
-- GPU recomendadas: cualquier GPU con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060); A100/H100 no son necesarias y solo aportarian throughput.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas de 4 GB en adelante, Apple Silicon y CPU pura.
-- Opciones de despliegue: llama.cpp (llama-server con soporte nativo de la arquitectura de bucles), Ollama (`ollama run hf.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF:Q4_K_M`), LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no se proporcionan cifras concretas; el autor describe el rendimiento como "muy rapido" en 4 GB de VRAM, portatiles y CPU, sin datos medidos.
+- VRAM estimada: aproximadamente 2,4 GiB en Q4_K_M; IQ4_XS algo menos; Q8_0 en torno a 4,5-5 GiB.
+- GPU recomendadas: cualquier GPU con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.); en GPUs de 8 GB o mas se puede usar Q6_K o Q8_0 con holgura.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de 4 GB en adelante, y en Apple Silicon unificada.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio; se recomienda actualizar a la ultima version por la arquitectura looped transformer.
+- Latencia y throughput: no disponibles de forma oficial; el autor menciona velocidad "blazing" en 4 GB de GPU, portatiles y CPU, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-Uncensored-GGUF (este) | ~4,17B | 512K | Apache-2.0 | GGUF (5 cuants) | Abliterated, modo dual |
-| Nanbeige/Nanbeige4.3-3B (oficial) | ~4,17B | 512K | no disponible | safetensors | Modelo base con rechazos |
-| Modelos 3B de contexto largo (genericos) | ~3B | variable | variable | safetensors/GGUF | No se dispone de datos comparativos concretos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored-GGUF | ≈4,17B | 512K | Apache 2.0 | Version abliterated, GGUF, 5 cuantizaciones |
+| Nanbeige4.3-3B (oficial) | ≈4,17B | 512K | Apache 2.0 | Modelo base con rechazos; sin abliteration |
+| Qwen2.5-3B | 3B | 32K (128K en algunas variantes) | Apache 2.0 | Contexto mucho menor; sin modo uncensored nativo |
+| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community License | Contexto menor; licencia con restricciones de uso |
 
-No se dispone de datos verificables de modelos alternativos comparables en la informacion proporcionada; la comparativa con el modelo oficial se limita a las cifras que el autor reporta en su model card.
+La comparativa se basa en caracteristicas publicas; no se dispone de benchmarks cruzados independientes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo ha sido sometido a abliteration: eliminara rechazos ante peticiones que el modelo base rechazaria, lo que traslada al usuario la responsabilidad legal y etica del uso.
-- Las metricas de rechazo y benchmarks proceden unicamente de la model card del autor; no hay evaluacion independiente disponible.
-- Riesgo de alucinacion inherente a un modelo de ~4B parametros, especialmente en contextos muy largos donde la atencion se diluye.
-- Soporte linguistico limitado a ingles y chino; el rendimiento en castellano no esta documentado.
-- La ventana de 512K es una especificacion declarada; el rendimiento real en contextos extremos no esta verificado y puede degradarse.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo abliterated puede chocar con las politicas de plataformas de despliegue y con normativa local sobre contenido.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- El autor declara "tool neutrality": no fomenta usos ilegales ni reclama autoridad para censurar exploracion licita, pero no se ofrece garantia alguna sobre el comportamiento en produccion.
+- La abliteration puede degradar ligeramente la coherencia o el seguimiento de instrucciones en comparacion con el modelo original; conviene validar en el caso de uso concreto.
+- Riesgo de alucinacion inherente a modelos de 3B, especialmente en tareas factuales o de razonamiento complejo.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- El modo "zero-refusal" implica que el modelo puede generar contenido inapropiado, peligroso o ilegal; el autor declara que no fomenta usos ilegitimos, pero el despliegue en produccion exige filtros y politicas de uso.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado y su uso son responsabilidad del desplegador.
+- La arquitectura looped transformer requiere versiones recientes de llama.cpp, Ollama o LM Studio; versiones antiguas pueden no cargar el modelo.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
+- El contexto de 512K puede degradar la calidad en los extremos de la ventana; el autor solo reporta pruebas hasta 16K.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF
-- Modelo maestro BF16: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
-- Modelo base oficial: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Perfil del autor: https://huggingface.co/master-is-six
-- Coleccion de modelos del autor: https://huggingface.co/collections/master-is-six/flagship-all-rounders-gguf-start-here-6b15a8d88661322c185ab9df
-- Descarga directa Q4_K_M: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF/resolve/main/Nanbeige4.3-3B-Uncensored-Q4_K_M.gguf
+- Hugging Face: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-GGUF
+- Modelo base (oficial): https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Modelo intermedio (safetensors): https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
+- Repositorio EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/

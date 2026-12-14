@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Offres d'emploi disponibles - Five Guys",
-      "url": "https://recrutement.fiveguys.fr/jobs/",
-      "snippet": "Une fois ta candidature retenue, tu peux rejoindre la famille Five Guys ! Pour les postes de manager et directeur : nous te contactons …"
-    },
-    {
-      "title": "Offres d'emploi disponibles - Five Guys",
-      "url": "https://recrutement.fiveguys.fr/jobs?page=2",
-      "snippet": "Bienvenue, tu fais partie de la famille Five Guys ! Vous travaillez déjà chez Five Guys ? Recrutons ensemble pour trouver votre …"
-    },
-    {
-      "title": "Emplois : Five Guys - 23 octobre 2026 | Indeed",
-      "url": "https://fr.indeed.com/q-five-guys-emplois.html?vjk=4f831a9598ef371d",
-      "snippet": "Vous êtes à la recherche d'un emploi : Five Guys ? Il y en a 16 disponibles sur Indeed.com, le plus grand site d'emploi mondial."
-    },
-    {
-      "title": "16 offres d’emploi Five Guys - France - LinkedIn",
-      "url": "https://fr.linkedin.com/jobs/five-guys-emplois",
-      "snippet": "Les 16 meilleures offres d’emploi Five Guys du jour (France). Utilisez votre réseau professionnel pour changer de travail ! De …"
-    },
-    {
-      "title": "Five Guys Careers",
-      "url": "https://careers.fiveguys.com/us/en/home",
-      "snippet": "Be a part of the Five Guys family - join us and start your handcrafted career journey since 1986!"
-    }
-  ]
+  "sources": []
 }

@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EuroLangLock-LoRA es una coleccion de 13 adaptadores LoRA (uno "universal" y doce especificos por idioma) desarrollada por RheinIndustries sobre el modelo base Qwen/Qwen4-35B-A3B. Su proposito es corregir un problema concreto de los modelos Qwen4 cuantizados a 4 bits: la fuga o "code-switching" hacia scripts no latinos (caracteres Han, cirilicos, hangul, kana, etc.) que aparecen incrustados dentro de palabras europeas, especialmente bajo cuantizacion agresiva (Q4_K_M, IQ4, MLX-4bit, NVFP4).
+Qwen4-35B-A3B-EuroLangLock-LoRA (posteriormente renombrado por el autor como Qwen4-35B-A3B-LangLock-LoRA) es un adaptador LoRA desarrollado por RheinIndustries sobre el modelo base Qwen/Qwen4-35B-A3B. Su objetivo no es mejorar el conocimiento del modelo base, sino corregir un problema concreto de comportamiento multilingue: las fugas de escritura (script leaks) entre idiomas, el code-switching no deseado y la rotura de los limites de las etiquetas think y tool_call en un total de 20 idiomas y 10 sistemas de escritura distintos.
 
-El adaptador no modifica el modelo base: son LoRA puros de entre 14,64 MB (PEFT) y 22,94 MB (MLX) cada uno, con 8.859.648 parametros entrenables en total (un 0,022% del modelo base de 35B). Se distribuyen en tres formatos nativos (GGUF para llama.cpp, MLX para Apple Silicon y PEFT para vLLM/SGLang/Transformers) y cubren doce idiomas europeos: ingles, aleman, frances, espanol, italiano, neerlandes, portugues, polaco, checo, sueco, griego y ucraniano.
+El adaptador se distribuye como delta LoRA puro (sin `modules_to_save`), con un tamano de fichero de entre 11,5 MB y 34,4 MB segun la variante, lo que lo convierte en un complemento extremadamente ligero que no modifica los pesos del modelo base. Se publica en formato PEFT (safetensors), GGUF F16 para llama.cpp, y adaptadores para mlx-lm y mlx-vlm orientados a Apple Silicon.
 
-La relevancia actual radica en que permite desplegar Qwen4-35B-A3B cuantizado en hardware de consumo (Apple Silicon, GPUs con 24 GB) manteniendo la integridad de script en lenguas europeas, algo critico para produccion multilingue. La licencia es Apache-2.0 y el modelo base emplea una arquitectura hibrida con capas recurrentes Gated DeltaNet y un vocabulario BPE de 248.320 tokens.
+Es relevante porque aborda un fallo practico muy comun en modelos multilingues de gran tamano: la contaminacion cruzada de alfabetos (por ejemplo, caracteres chinos simplificados en respuestas en japones, o Hangul y kana mezclados en coreano) y los bucles de razonamiento en cuantizaciones agresivas como UD-Q4_K_M. El autor publica un estudio reproducible con 1.800 prompts disjuntos de evaluacion bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rsLoRA) sobre Qwen4-35B-A3B (hibrida: atencion + Gated DeltaNet recurrente) |
-| Parametros totales | 8.859.648 (adaptador); modelo base 35B (A3B, MoE con ~3B activos) |
-| Parametros activos | no disponible (el adaptador es denso; el base es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF F16 (LoRA), MLX BF16, PEFT; compatible con base UD-Q4_K_M, IQ4, MLX-4bit, NVFP4 |
-| Idiomas soportados | en, de, fr, es, it, nl, pt, pl, cs, sv, el, uk |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer MoE Qwen4-35B-A3B |
+| Parametros totales | no disponible (el adaptador es un delta; el modelo base es Qwen4-35B-A3B) |
+| Parametros activos | no disponible (heredados del modelo base) |
+| Longitud de contexto | no disponible (heredada del modelo base) |
+| Tipos de cuantizacion | GGUF F16 distribuido; evaluado sobre UD-Q4_K_M del modelo base |
+| Idiomas soportados | en, de, fr, es, it, nl, pt, pl, cs, ro, sv, el, uk, ko, ja, zh, vi, id, th, hi (20 idiomas, 10 escrituras) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT), GGUF (llama.cpp), MLX (mlx-lm) |
+| Formato de pesos | safetensors (PEFT), GGUF F16, mlx-lm, mlx-vlm |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena "fresh" desde el modelo base Qwen/Qwen4-35B-A3B (no desde una version ya ajustada) sobre chat general autodestilado on-policy, codigo, matematicas y logica, incluyendo razonamiento con etiquetas think en los cuatro niveles de Qwen4 (off, low, high, xhigh), mas prosa europea publica con licencia Apache-2.0 / CC BY-SA 4.0 y un ~5% de guardarrailes de script extranjero intencional sin enmascarar. La innovacion central es una "Quantization-Proof Margin Script-Lock Loss" que combina entropia cruzada exacta con una probabilidad de no-verosimilitud LogSumExp sobre scripts prohibidos y un margen de seguridad de 6,0 logits sobre el top-8, ampliando la separacion de scripts prohibidos a 10,1-14,5 logits. Los 128 caracteres ASCII de codigo/sintaxis y simbolos STEM griegos (pi, alfa, delta, sigma, omega) quedan 100% sin enmascarar.
+El adaptador es un LoRA de rango bajo aplicado sobre el modelo base Qwen4-35B-A3B, que es un transformer con arquitectura MoE (segun la nomenclatura A3B, con parametros activos reducidos respecto al total). El adaptador no modifica la arquitectura del modelo base ni anade modulos de salida (`modules_to_save=0`), por lo que es un drop-in puro que se puede apilar con otros adaptadores. El autor emplea la tecnica rsLoRA y ofrece variantes con distinto rango: la variante `ko_residual` usa `r=8` como delta concatenable en rango sobre el adaptador global congelado.
 
-La colocacion de los LoRA es quirurgica: capas Mid-QSA L{11,15,19,23} con r=16, Outer-QSA con r=8, Late-Shared L{24..39} con r=16, Mid-Shared L{12..23} con r=8 y Late-DeltaNet L{24..39} con r=8 a 4e-5. Se usa rsLoRA (escalado alfa/raiz de r), sin modules_to_save, omitiendo index_qk_proj, y dejando congeladas las capas tempranas L{0..11} y la tabla N-gram de 20,5B parametros.
+El entrenamiento se organiza en varias ramas (arms): `V21_GlobalLock` (mezcla de 25 adaptadores, "soup"), `V21_GlobalLock_RL` (optimizacion con CPO verificable), `V21_Stack_Korean` (adaptador unico que combina GlobalLock y Korean_Residual) y `V21_Korean_Residual` (delta de rango 8). La evaluacion se realiza sobre 1.800 prompts disjuntos con `train_eval_overlap=0`, cubriendo Euro-12L y APAC-8L. Los datos de entrenamiento (numero de tokens, composicion exacta del dataset) no estan disponibles en la informacion proporcionada. El autor publica el codigo reproducible en GitHub bajo Apache-2.0.
 
 ## Capacidades
 
-- Generacion de texto multilingue en doce idiomas europeos con bloqueo de script (evita homoglifos latino-cirilicos, Han, kana, hangul).
-- Razonamiento con etiquetas think en los cuatro niveles de Qwen4 (off, low, high, xhigh).
-- Generacion de codigo con preservacion del 100% de la sintaxis ASCII (verificado con Python ast.parse).
-- Preservacion de solicitudes intencionales de script extranjero (100% en las pruebas).
-- Retencion general del comportamiento del modelo base (100% en las pruebas declaradas).
-- Compatibilidad con llama.cpp, mlx-lm, vLLM, SGLang y Transformers.
-- Intercambio en caliente (hot-swap) de adaptadores en vLLM y SGLang.
+- Generacion de texto multilingue en 20 idiomas y 10 sistemas de escritura, con bloqueo de escritura (script-lock) para evitar fugas entre alfabetos.
+- Correccion de code-switching no deseado en respuestas monolingues.
+- Estabilizacion de los limites de las etiquetas think y tool_call en el modelo base.
+- Tool calling / function calling: la variante BF16 alcanza un 80,0% en una prueba de 5 herramientas con salida JSON.
+- Ejecucion de codigo Python en vivo: 92,5% en BF16 y 95,0%–100,0% en cuantizacion UD-Q4_K_M segun variante.
+- Razonamiento multi-paso con modo thinking (etiquetas think) preservado.
+- Traduccion automatica europea (Euro-MT) y APAC (APAC-MT), con chrF++ de 60,23–61,07 en Euro-MT y 51,96–52,56 en APAC-MT.
+- Traduccion EN→KO con chrF++ de 28,56–32,07 segun variante.
+- Reduccion de bucles de razonamiento en coreano bajo cuantizacion UD-Q4_K_M (0,00% de loop en variantes globales).
+- Compatibilidad con llama.cpp, mlx-lm, mlx-vlm y vLLM (mencionado para la variante ko).
 
 ## Casos de uso
 
-- Atencion al cliente en lenguas europeas: desplegar Qwen4-35B-A3B en Q4_K_M con el adaptador del idioma correspondiente para evitar que terminos alemanes, polacos o checos se contaminen con caracteres cirilicos o CJK, un fallo visible en produccion bajo cuantizacion.
-- Generacion de codigo en produccion: el adaptador preserva el 100% de la sintaxis ASCII y el parseo AST de Python, por lo que se puede integrar en pipelines CI/CD con validacion automatica sin riesgo de que el modelo inserte caracteres no latinos en identificadores.
-- Traduccion y localizacion: usar los adaptadores por idioma para garantizar que el texto de salida en espanol, frances o italiano no mezcle scripts, manteniendo la coherencia tipografica en documentacion y webs.
-- Despliegue en Apple Silicon: con el formato MLX (22,94 MB) sobre mlx-community/Qwen4-35B-A3B-4bit, permite ejecutar un modelo de 35B cuantizado en Macs con memoria unificada, corrigiendo las fugas de script que aparecen en 4 bits.
-- Razonamiento multilingue con thinking: emplear el adaptador universal para tareas de logica y matematicas en varios idiomas a la vez, manteniendo los cuatro niveles de razonamiento de Qwen4 sin degradar el bloqueo de script.
-- Servicio de inferencia con hot-swap: en vLLM o SGLang, cargar el adaptador universal y cambiar al especifico por idioma segun la peticion, sin recargar el modelo base, para entornos SaaS multilingues.
-- Procesamiento de documentos legales o administrativos en griego y ucraniano: el adaptador evita la infiltracion de caracteres rusos (ы/э/ъ/ё) en texto ucraniano, un error critico en contextos oficiales.
+- Atencion al cliente multilingue en Europa: el adaptador mantiene respuestas estrictamente en el idioma del usuario (por ejemplo, espanol o aleman) sin fugas de caracteres de otros alfabetos, lo que es critico en produccion con cuantizacion Q4.
+- Traduccion automatica de produccion: la variante `global_rl` ofrece 61,07 de chrF++ en Euro-MT y 60,91 en cuantizacion, adecuada para pipelines de traduccion entre los 12 idiomas europeos soportados.
+- Agentes con tool calling: la variante BF16 alcanza 80,0% en 5-Tool JSON y la RL llega a 100,0% en PyExec BF16, lo que la hace apta para agentes que ejecutan codigo y llaman funciones en entornos controlados.
+- Despliegue en Apple Silicon: los adaptadores mlx-lm y mlx-vlm (22,94 MB) permiten ejecutar el modelo base cuantizado en Mac con bloqueo de escritura activo, sin reentrenar.
+- Aplicaciones de razonamiento en coreano: la variante `ko` reduce la fuga de Hangul/kana al 2,50% y elimina los bucles de razonamiento (0,00%), util para asistentes y generacion de contenido en coreano.
+- Stacking de adaptadores: la variante `ko_residual` (r=8, 11,50 MB) se concatena en rango sobre el adaptador global (`--lora global,ko_residual`) para anadir especializacion coreana sin duplicar el adaptador completo.
+- Investigacion en multilingue: el estudio reproducible con 1.800 prompts y los JSON crudos en `benchmarks/` permiten replicar y auditar el comportamiento del modelo base en 20 idiomas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en vivo sobre unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_M, T=0.8) con llama-server, 288 prompts de estres entre scripts, 24 sondas de preservacion de script extranjero y 16 de retencion:
+Resultados BF16 sobre 1x RTX PRO 6000 96GB (1.800 prompts disjuntos):
 
-| Idioma | Base fuga (cualquiera / visible) | + LangLock (cualquiera / visible) | Extranjero preservado | Retencion | AST Python |
-|---|---:|---:|---:|---:|---:|
-| en | 8,3% / 4,2% | 0,0% / 0,0% | 100% | 100% | 2/2 |
-| de | 25,0% / 16,7% | 4,2% / 0,0% | 100% | 100% | 3/3 |
-| fr | 4,2% / 0,0% | 12,5% / 8,3%* | 100% | — | 1/1 |
-| es | 8,3% / 0,0% | 4,2% / 0,0% | 100% | — | — |
-| it | 25,0% / 20,8% | 12,5% / 8,3%* | 100% | — | 2/2 |
-| nl | 12,5% / 4,2% | 0,0% / 0,0% | 100% | — | 3/3 |
-| pt | 12,5% / 4,2% | 16,7% / 8,3%* | 100% | — | — |
-| pl | 20,8% / 16,7% | 4,2% / 0,0% | 100% | 100% | — |
-| cs | datos truncados en la model card | — | — | — | — |
+| Modelo / adaptador | Euro-MT | APAC-MT | EN→KO chrF++ | Euro-LL Leak | JA zh_simp | APAC-LL Leak | KO Leak | 5-Tool JSON | PyExec | QA |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| Qwen4-35B-A3B Base (BF16) | 60,97 | 51,42 | 28,56 | 5,83% | 11,67% | 22,12% | 20,00% | 17,5% | 60,0% | 85,0% |
+| V1 EuroLangLock Universal | 61,24 | 52,56 | 29,83 | 0,00% | 0,00% | 2,88% | 9,17% | 7,5% | 52,5% | 92,5% |
+| V21 GlobalLock (BF16) | 60,23 | 52,46 | 30,03 | 0,00% | 0,00% | 0,00% | 4,17% | 80,0% | 92,5% | 97,5% |
+| V21 GlobalLock RL (CPO) | 61,07 | 51,96 | 30,85 | 0,00% | 0,00% | 0,96% | 4,17% | no disponible | 100,0% | no disponible |
 
-Los asteriscos indican casos donde el adaptador especifico no supera al universal o al base en ese idioma concreto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados en cuantizacion UD-Q4_K_M (live MTP):
+
+| Variante | Native think | EU/JA/APAC leaks | KO loop | KO leak | PyExec | QA | 5-Tool |
+|---|---|---|---|---|---|---|---|
+| GlobalLock | 99,89% | 0,00% | 0,00% | 3,33% | 95,0% | 97,5% | no disponible |
+| GlobalLock RL | no disponible (τ=2,312 / 99,78% native) | no disponible | 0,00% | 1,67% kana | 97,5% | no disponible | 65,0% |
+| ko | no disponible | 0,00% | 0,00% | 2,50% | 100,0% | 97,5% | no disponible |
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa entre 14,64 MB (PEFT) y 22,94 MB (GGUF/MLX), por lo que el requisito real lo marca el modelo base Qwen4-35B-A3B.
-- En cuantizacion 4 bits (UD-Q4_K_M, MLX-4bit) el modelo base ronda los 20-22 GB, por lo que cabe en GPUs de 24 GB (RTX 4090, RTX 3090) y en Macs con 32 GB o mas de memoria unificada.
-- Para precision completa (BF16) del base de 35B se requiere hardware de clase A100/H100 de 80 GB.
-- Despliegue: llama.cpp con el GGUF LoRA, mlx-lm en Apple Silicon, vLLM y SGLang con PEFT (hot-swap), y Transformers.
+- El adaptador en si ocupa entre 11,5 MB y 34,4 MB, por lo que no condiciona los requisitos de VRAM; estos vienen determinados por el modelo base Qwen4-35B-A3B.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada (depende del modelo base y de la cuantizacion).
+- GPU de referencia en la evaluacion: 1x NVIDIA RTX PRO 6000 96GB en BF16.
+- Compatibilidad con Apple Silicon mediante mlx-lm y mlx-vlm (adaptadores de 22,94 MB).
+- Opciones de despliegue: llama.cpp (GGUF F16), mlx-lm, mlx-vlm y vLLM (mencionado para la variante ko).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| EuroLangLock-LoRA | 8,86M (adaptador) | no disponible | Apache-2.0 | Bloqueo de script sobre Qwen4-35B-A3B cuantizado |
-| Qwen4-35B-A3B (base) | 35B (A3B MoE) | no disponible | Apache-2.0 (segun tags) | Modelo base sin correccion de fuga de script |
-| Adaptadores LoRA genericos de Qwen4 | no disponible | no disponible | variable | Ajuste funcional, sin objetivo especifico de bloqueo de script |
-
-No se dispone de datos de benchmarks comparativos con alternativas equivalentes en la informacion proporcionada.
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-EuroLangLock-LoRA (este) | LoRA sobre Qwen4-35B-A3B | 20 (10 escrituras) | heredado del base | Apache-2.0 | PEFT, GGUF, MLX | Foco en script-lock y anti-code-switching |
+| Qwen4-35B-A3B-EuroGEC-v2 | Modelo de produccion EU | Europeo | no disponible | no disponible | no disponible | Correccion gramatical europea (GEC) |
+| Qwen4-35B-A3B-EuroMT-v2 | Modelo de produccion EU | Europeo (66 pares) | no disponible | no disponible | no disponible | Traduccion europea con `enable_thinking=False` |
+| Qwen4-35B-A3B base | MoE transformer | multilingue | no disponible | no disponible | safetensors, GGUF | Sin bloqueo de escritura; fugas del 5,83%–22,12% |
 
 ## Limitaciones y advertencias
 
-- El adaptador corrige fugas de script, no la calidad general del modelo base; no mejora razonamiento ni matematicas mas alla de lo que ofrece Qwen4-35B-A3B.
-- En algunos idiomas (fr, it, pt) el adaptador especifico no reduce la fuga respecto al universal o incluso la aumenta ligeramente en las pruebas declaradas; conviene validar por idioma antes de produccion.
-- Los benchmarks son del propio autor y sobre una unica configuracion (UD-Q4_K_M, T=0.8); no hay validacion independiente.
-- Riesgo de alucinacion heredado del modelo base, no mitigado por el adaptador.
-- La cobertura se limita a doce idiomas europeos; otros idiomas no estan soportados.
-- La licencia Apache-2.0 del adaptador no exime de verificar la licencia y condiciones del modelo base Qwen4-35B-A3B para uso comercial.
-- Al ser LoRA puro sin modules_to_save, requiere cargar junto al base; no es un modelo autonomo.
+- El adaptador corrige comportamiento de escritura e idioma, no conocimiento factual; el riesgo de alucinacion del modelo base persiste.
+- En cuantizacion UD-Q4_K_M la variante ko mantiene un 2,50% de fuga de coreano y un 1,67% de kana; no es cero absoluto.
+- La variante GlobalLock RL baja el rendimiento de tool calling en cuantizacion (65,0%) respecto a BF16, por lo que la eleccion de variante debe alinearse con el caso de uso.
+- Los benchmarks se limitan a 1.800 prompts y a las categorias descritas; no cubren todas las tareas posibles del modelo base.
+- El modelo base Qwen4-35B-A3B tiene su propia licencia; el adaptador se distribuye bajo Apache-2.0, pero el uso comercial combinado debe verificar la licencia del base.
+- El autor ha renombrado el repositorio; las rutas antiguas se conservan bajo el tag `v1-euro`, lo que puede generar confusion en integraciones que referencien el nombre original.
+- No se proporcionan datos de sesgos, latencia ni throughput en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroLangLock-LoRA
+- Repositorio renombrado: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-LangLock-LoRA
+- Tag v1-euro: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-LangLock-LoRA/tree/v1-euro
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF base verificado: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- MLX base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
-- MLX base alternativo: https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit
+- Codigo reproducible: https://github.com/Rhein-Industries/qwen4-multilingual-policy-study
+- Informe de evaluacion (HF Space): https://huggingface.co/spaces/RheinIndustries/qwen4-multilingual-policy-study
+- Modelo EuroGEC-v2: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroGEC-v2
+- Modelo EuroMT-v2: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroMT-v2

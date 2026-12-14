@@ -2,58 +2,52 @@
 
 ## Resumen
 
-rupsaa es un modelo publicado en Hugging Face por el usuario rstudioModel bajo licencia Apache 2.0. La informacion disponible es minima: la model card del repositorio no contiene mas que el bloque de metadatos de licencia, sin descripcion, sin arquitectura declarada y sin datos de entrenamiento. El repositorio ocupa 0,2 GB y contiene pesos en formato safetensors, pero no se especifica el numero de parametros ni la longitud de contexto.
+rupsaa es un modelo publicado en Hugging Face por el usuario rstudioModel bajo licencia Apache 2.0. La informacion disponible es minima: el repositorio contiene pesos en formato safetensors con un tamano total de 0,4 GB, lo que sugiere un modelo de pequeno tamano (posiblemente en el rango de cientos de millones de parametros, aunque no se confirma en la model card). No se especifica arquitectura, pipeline, idiomas ni proposito.
 
-No se ha declarado pipeline de inferencia, idiomas soportados ni resultados de evaluacion. El modelo no acumula descargas ni interacciones en el momento de la consulta, por lo que se trata de un artefacto recien creado y sin validacion publica por parte de la comunidad.
+La model card publicada por el autor se limita a la declaracion de licencia, sin descripcion tecnica, datos de entrenamiento, benchmarks ni instrucciones de uso. El repositorio no registra descargas ni interacciones, y fue creado en septiembre de 2026 con una actualizacion posterior en octubre del mismo ano.
 
-Dada la ausencia de documentacion tecnica, esta ficha recoge unicamente los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier parametro que no pueda confirmarse. Se recomienda precaucion antes de evaluar su uso en produccion.
+Dada la ausencia de documentacion, esta ficha recoge unicamente los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier parametro que no pueda confirmarse. Se recomienda precaucion antes de evaluar o desplegar el modelo en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Parametros totales | no disponible (repo de 0,4 GB en safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-09-24 |
-| Fecha de ultima actualizacion | 2026-09-24 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco se detalla la funcion de activacion, el tipo de atencion ni la estrategia de tokenizacion.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante.
 
-No hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre tecnicas de optimizacion como decodificacion especulativa, atencion lineal o cuantizacion durante el entrenamiento. El unico dato estructural verificable es el formato de pesos (safetensors) y el tamano del repositorio (0,2 GB), que sugiere un modelo de pequeno tamano, aunque esto no puede confirmarse sin los ficheros de configuracion.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato estructural disponible es el tamano del repositorio (0,4 GB), que orienta hacia un modelo de pequena escala, pero no permite inferir parametros exactos.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de capacidades en la informacion disponible. No puede confirmarse:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Modo de razonamiento explicito (thinking mode), vision o audio.
-- Cualquier otra capacidad especial declarada por el autor.
-
-Todos los puntos anteriores deben considerarse "no disponible" a falta de documentacion o de una evaluacion directa del modelo.
+- Generacion de texto: no confirmada en la documentacion disponible.
+- Razonamiento, codigo y matematicas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la arquitectura, el tamano, el contexto ni las capacidades del modelo. Cualquier escenario de aplicacion seria especulativo. Se recomienda, antes de plantear un caso de uso:
+No es posible recomendar casos de uso concretos sin documentacion tecnica que describa las capacidades del modelo. A modo orientativo, y siempre sujeto a validacion previa:
 
-- Inspeccionar los ficheros de configuracion del repositorio para determinar parametros y contexto.
-- Ejecutar una evaluacion basica de generacion de texto y de seguimiento de instrucciones.
-- Verificar el tokenizador y los idiomas realmente cubiertos.
-- Comprobar la licencia efectiva de los pesos y de los datos de entrenamiento, si se publican.
+- Prototipado experimental: el reducido tamano del repositorio (0,4 GB) permite descargarlo y cargarlo rapidamente en entornos de prueba para inspeccionar su comportamiento.
+- Investigacion de pesos: util para analizar la estructura interna de los tensores safetensors publicados.
+- Pruebas de integracion en pipelines: puede servir para validar herramientas de carga de safetensors antes de sustituirlo por un modelo documentado.
+- Fine-tuning exploratorio: si el modelo resulta ser una base pequena, podria emplearse como punto de partida en experimentos de ajuste supervisado.
+- Evaluacion comparativa interna: util como referencia en pruebas de calidad frente a modelos con documentacion completa.
+- Docencia y formacion: adecuado para ilustrar el flujo de publicacion y carga de modelos en Hugging Face.
 
-Hasta entonces, los casos de uso quedan como "no disponible".
+En todos los casos anteriores se requiere una evaluacion previa del modelo, ya que no hay garantias sobre su calidad, sesgos o comportamiento.
 
 ## Benchmarks y rendimiento
 
@@ -61,32 +55,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,2 GB) sugiere un modelo de pequeno tamano que probablemente quepa en GPUs de consumo, pero no puede confirmarse sin conocer el numero de parametros y la precision de los pesos.
+- VRAM estimada: no disponible con precision; un repositorio de 0,4 GB en safetensors sugiere que la inferencia en precision completa cabria en GPUs de consumo con 8-16 GB, pero es una estimacion no confirmada.
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible, aunque por el tamano del repositorio es plausible en tarjetas con 8-16 GB de VRAM si el modelo es de menos de 1.000 millones de parametros. Dato no confirmado.
-- Opciones de despliegue: no disponible. Si los pesos son compatibles, las rutas habituales serian vLLM o TGI para servicio en GPU, y llama.cpp u Ollama para ejecucion local, previa conversion a GGUF.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: probable por el tamano del repositorio, sin confirmar.
+- Opciones de despliegue: al estar en safetensors, podria cargarse con bibliotecas estandar como transformers o vLLM, aunque no se ha verificado la compatibilidad con ninguna de ellas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el numero de parametros, la arquitectura ni la longitud de contexto, no es posible seleccionar alternativas comparables de la misma categoria ni establecer una comparacion rigurosa.
+No disponible. No se conocen modelos comparables porque se desconoce la arquitectura, el tamano y la tarea del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, ni paper, ni repositorio de codigo asociado.
-- Sesgos conocidos: no disponible, al no existir informacion sobre los datos de entrenamiento.
-- Riesgo de alucinacion: no evaluado. Al no haber benchmarks ni pruebas publicadas, se desconoce el comportamiento del modelo en tareas factuales.
-- Limitaciones de contexto e idioma: no disponible.
-- Licencia: Apache 2.0, que en principio permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indique los cambios. No obstante, el autor no declara la procedencia de los datos ni de los pesos base, por lo que la cadena de licencias no puede verificarse.
-- Sin validacion de la comunidad: cero descargas y cero interacciones registradas, lo que implica ausencia de pruebas independientes.
-- Fecha de publicacion futura (2026-09-24) en los metadatos, un dato anomalo que conviene contrastar.
-- Recomendacion para produccion: no desplegar sin una evaluacion propia previa de calidad, seguridad y cumplimiento de licencia.
+- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni evaluacion.
+- Riesgo de alucinacion y sesgos: imposible de evaluar sin documentacion.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el modelo.
+- Idiomas y contexto: no confirmados, por lo que no se puede asegurar su comportamiento en castellano ni en conversaciones largas.
+- Sin descargas ni validacion comunitaria: no hay evidencia de uso real ni de calidad contrastada.
+- No apto para produccion sin una evaluacion exhaustiva previa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rstudioModel/rupsaa
-- Perfil del autor: https://huggingface.co/rstudioModel
-- Paper: no disponible
-- Blog o articulo tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/rstudioModel/rupsaa

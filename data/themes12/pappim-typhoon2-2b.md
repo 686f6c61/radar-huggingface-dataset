@@ -2,123 +2,117 @@
 
 ## Resumen
 
-Pappim-Typhoon2-2B es un modelo de visión-lenguaje (VLM) especializado en OCR de línea para libros históricos impresos en escritura Lanna Tai Tham (rango Unicode U+1A20-U+1AAF), publicados entre 1896 y 1964 en el norte de Tailandia. Lo desarrolla el usuario themes12 y parte como fine-tuning del modelo base typhoon-ai/typhoon-ocr2-2b, un checkpoint de 2B parámetros de la familia Typhoon. Su propósito es transcribir líneas de texto impresas con tipos móviles de plomo de la región de Chiang Mai, un patrimonio documental que hasta ahora carecía de herramientas OCR específicas.
+Pappim-Typhoon2-2B es un modelo de visión-lenguaje (image-text-to-text) especializado en OCR de documentos históricos impresos en escritura tai tham (Lanna), empleada en el norte de Tailandia. Lo desarrolla el usuario themes12 y parte del modelo base typhoon-ai/typhoon-ocr2-2b, un VLM de aproximadamente 2B parámetros. Resuelve un problema muy concreto: transcribir líneas de libros impresos con tipos móviles de plomo entre 1896 y 1964, un material escaso en digitalizaciones de calidad y prácticamente ausente en los corpus OCR generalistas.
 
-El modelo resuelve un problema concreto: la transcripción fiable de escritura Tai Tham histórica impresa, que combina glifos de tipos móviles con una gramática de apilamiento compleja (consonante, marca medial, vocal, tono, final). Para ello emplea una salida de doble cabeza en un solo paso: una transcripción "diplomatic" que reproduce fielmente los glifos originales (actuando como cadena de pensamiento visual) y una transcripción "normalized" que aplica la forma canónica moderna C-M-V-T-F con normalización NFC.
+El modelo implementa una salida de doble cabeza en una sola pasada: primero emite una transcripción diplomática (1:1 con los glifos originales, actuando como cadena de pensamiento visual) y después una versión normalizada en Unicode tai tham moderno con orden canónico C-M-V-T-F y normalización NFC. Esta separación permite conservar la fidelidad paleográfica y, a la vez, obtener texto limpio para búsqueda y análisis lingüístico.
 
-Con 2.213.241.664 parámetros y aproximadamente 4,8 GB de VRAM en bfloat16, el modelo está pensado para entornos con recursos limitados, incluidas GPU de consumo y Google Colab. Su licencia Apache 2.0 y su tamaño compacto lo hacen accesible para proyectos de digitalización de archivos, bibliotecas y colecciones patrimoniales sin necesidad de infraestructura de gran escala.
+Es relevante porque demuestra que un modelo de 2B parámetros, ajustado con LoRA sobre un VLM pequeño, puede alcanzar precisión competitiva en un dominio tan específico como el OCR histórico del norte de Tailandia, con un consumo de VRAM en bfloat16 de aproximadamente 4,8 GB, lo que lo hace viable en GPU de consumo y en entornos tipo Colab.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Model (ViT + Patch Merger + decodificador de lenguaje), basado en typhoon-ocr2-2b |
-| Parámetros totales | 2.213.241.664 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-language transformer (ViT + patch merger + decoder de lenguaje), base typhoon-ocr2-2b |
+| Parametros totales | ~2B (según nombre del modelo y model card) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bfloat16 (pesos publicados); el adaptador LoRA se distribuye por separado |
-| Idiomas soportados | nod (tai del norte/kam mueang), th (tailandés), pi (pali), en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); incluye adaptador PEFT en lora_adapter/ |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; adapter LoRA incluido) |
+| Idiomas soportados | nod (tai tham / lanna), th (tailandés), pi (pali), en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers), con adapter PEFT/LoRA en lora_adapter/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre typhoon-ai/typhoon-ocr2-2b, un VLM de 2B parámetros con un codificador visual ViT, un módulo Patch Merger y un decodificador de lenguaje. El fine-tuning se realizó con LoRA de rango completo sobre todas las capas lineales (all-linear), abarcando el ViT, el Patch Merger y el decodificador de lenguaje, y posteriormente se fusionó en pesos bfloat16 autónomos. El preprocesador incluye una resolución visual precalibrada en preprocessor_config.json.
+El modelo parte de typhoon-ai/typhoon-ocr2-2b, un VLM compuesto por un codificador visual ViT, un módulo patch merger y un decoder de lenguaje. Sobre esta base se aplicó un fine-tuning con LoRA de tipo all-linear que cubre las tres partes (ViT, patch merger y decoder), y posteriormente se fusionaron los adaptadores en pesos bfloat16 independientes. La resolución visual está precalibrada en preprocessor_config.json.
 
-El entrenamiento se apoya en el dataset themes12/Pappim-Lanna, orientado a líneas de libros históricos impresos en Lanna Tai Tham. La innovación principal es la salida de doble cabeza en un solo paso: el modelo genera primero la transcripción diplomatic (glifos 1:1, que sirve como razonamiento visual) y después la normalized (forma canónica C-M-V-T-F con NFC). Según la model card, esta segunda salida alcanza un 100,0 % de tasa de gramática válida en el benchmark. Se incluye además el checkpoint LoRA en bruto para inspección o adaptación continua a otros dominios.
+El entrenamiento se realizó sobre el dataset themes12/Pappim-Lanna, un corpus de 34 volúmenes históricos con líneas verificadas manualmente. La evaluación reportada usa 373 líneas human-verificadas (16.874 caracteres diplomáticos) repartidas en 8 libros, dos familias tipográficas (1906 y 1954) y condiciones de escaneo nítidas, pesadas y de microfilm. La innovación técnica destacable es la salida dual en una sola pasada: la transcripción diplomática sirve como cadena de pensamiento visual y alimenta la normalización canónica C-M-V-T-F con NFC, alcanzando un 100 % de gramática válida según la model card. No se detallan en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- OCR de línea de libros históricos impresos en Lanna Tai Tham (U+1A20-U+1AAF), incluyendo tipos móviles de plomo de las familias de 1906 y 1954.
-- Transcripción diplomatic: reproducción 1:1 de los glifos originales, útil para estudios filológicos y paleográficos.
-- Transcripción normalized: salida canónica moderna en Unicode Tai Tham con orden C-M-V-T-F y normalización NFC.
-- Salida dual en un solo paso de inferencia (diplomatic + normalized), sin necesidad de dos pasadas.
-- Procesamiento de imágenes en condiciones de escaneo diversas: nítidas, con tinta pesada y microfilm.
-- Manejo de documentos de varias columnas (p. ej. geografía a dos columnas de 1896).
-- Soporte multilingüe para tai del norte, tailandés, pali e inglés en el contexto de los documentos históricos.
-- Compatible con la API de transformers mediante AutoModelForImageTextToText y AutoProcessor.
-- Incluye adaptador PEFT (LoRA) para inspección y ajuste continuado.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso de agentes en la información disponible.
+- OCR de líneas de texto impreso en escritura tai tham (rango Unicode U+1A20–U+1AAF) sobre imágenes de libros históricos.
+- Salida dual en una sola pasada: transcripción diplomática 1:1 y normalización canónica C-M-V-T-F con NFC.
+- Manejo de distintas familias tipográficas de imprenta (1906, 1954) y de condiciones de escaneo variables (nítidas, con tinta pesada, microfilm).
+- Procesamiento de documentos multi-idioma del corpus: tai tham/lanna, tailandés, pali e inglés (por ejemplo, diccionarios inglés-lao).
+- Salida estructurada por línea, apta para tareas de extracción y catalogación.
+- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo de razonamiento extendido más allá de la cadena diplomática.
 
 ## Casos de uso
 
-- Digitalización de archivos patrimoniales: procesar lotes de líneas escaneadas de libros Lanna impresos entre 1896 y 1964 para generar transcripciones diplomatic y normalized, facilitando la creación de corpus digitales consultables.
-- Investigación filológica y paleográfica: la salida diplomatic permite a los investigadores comparar variantes tipográficas de las imprentas de Chiang Mai sin perder información de los glifos originales.
-- Preservación de microfilm: el modelo ha sido evaluado en condiciones de microfilm (libro E-60--59, CER estricto del 4,07 %), lo que lo hace adecuado para recuperar contenido de copias de baja calidad.
-- Digitalización de diccionarios bilingües históricos: en el diccionario inglés-lao de 1906 alcanza un 66,0 % de coincidencia exacta de entrada, útil para indexar entradas léxicas automáticamente.
-- Procesamiento de textos legales y religiosos: los códigos legales Lanna (1950) y la prosa dhármica (1932) se transcriben con CER estrictos del 5,39 % y 4,46 % respectivamente, lo que permite construir ediciones críticas asistidas.
-- Despliegue en entornos con recursos limitados: con ~4,8 GB de VRAM en bfloat16, puede ejecutarse en GPU de consumo y en Google Colab, lo que democratiza el acceso a herramientas OCR para instituciones con presupuesto reducido.
-- Integración en pipelines de bibliotecas digitales: al ser compatible con transformers y Apache 2.0, puede incorporarse en flujos de digitalización existentes sin restricciones de licencia para uso comercial.
+- Digitalización de fondos bibliográficos históricos: el modelo transcribe líneas de libros impresos entre 1896 y 1964, lo que permite convertir catálogos de imprentas de Chiang Mai en texto buscable sin intervención manual línea a línea.
+- Investigación filológica y paleográfica: la salida diplomática conserva la forma exacta de los glifos, útil para estudiar variantes tipográficas y evolución de la escritura tai tham.
+- Construcción de corpus lingüísticos normalizados: la salida canónica C-M-V-T-F con NFC facilita el análisis morfológico y la búsqueda en bases de datos de texto.
+- Lectura asistida de microfilm: el modelo mantiene un CER estricto bajo (alrededor del 4 % en la línea de microfilm del benchmark) en escaneos de baja calidad, un escenario habitual en archivos.
+- Catalogación de diccionarios y materiales bilingües: con un 66 % de coincidencia exacta de entrada en el diccionario inglés-lao del benchmark, sirve como primer paso para extraer entradas léxicas.
+- Despliegue en entornos con recursos limitados: con unos 4,8 GB de VRAM en bfloat16, puede ejecutarse en una GPU de consumo o en Colab para prototipos de digitalización a pequeña escala.
+- Integración en visores web de archivo: el modelo alimenta lectores interactivos como pappim-lanna.t3m.dev, donde se muestran transcripciones alineadas con recortes de página.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el benchmark de themes12/Pappim-Lanna (373 líneas verificadas manualmente, 16.874 caracteres diplomatic, 8 libros, sin solapamiento de páginas):
+Resultados reportados en la model card sobre Pappim-Bench Extended (373 líneas) y Core-74 (74 líneas), con cero solapamiento de páginas:
 
-| Categoría | Subconjunto | Métrica | Pappim ROVER | Pappim-Qwen3.8-27B | Pappim-Qwen3.5-4B | Pappim-Typhoon2-2B | Pappim-Ministral3-3B |
-|---|---|---|---|---|---|---|---|
-| Global (373 líneas) | Pappim-Bench Extended | Precisión de carácter diplomatic (%) | 96,32 | 94,94 | 94,84 | 94,59 | 94,26 |
-| Global (373 líneas) | Pappim-Bench Extended | CER estricto diplomatic (%) | 3,68 | 5,06 | 5,16 | 5,41 | 5,74 |
-| Global (373 líneas) | Pappim-Bench Extended | CER normalizado equivalente (%) | 4,10 | 5,36 | 5,60 | 5,92 | 6,19 |
-| Global (373 líneas) | Pappim-Bench Extended | Coincidencia exacta de línea (%) | 38,87 | 30,83 | 31,37 | 29,22 | 26,54 |
-| Global (373 líneas) | Pappim-Bench Extended | C-M-V-T-F válido (%) | 100,0 | 100,0 | 100,0 | 100,0 | 100,0 |
-| Conjunto difícil (74 líneas) | Pappim-Bench Core-74 | Precisión de carácter diplomatic (%) | 94,60 | 94,12 | 93,72 | 93,69 | 93,75 |
-| Conjunto difícil (74 líneas) | Pappim-Bench Core-74 | CER estricto diplomatic (%) | 5,40 | 5,88 | 6,28 | 6,31 | 6,25 |
-| Conjunto difícil (74 líneas) | Pappim-Bench Core-74 | CER normalizado equivalente (%) | 5,47 | 5,93 | 6,57 | 6,54 | 6,54 |
-
-Desglose por libro (CER estricto diplomatic, %):
-
-| Libro | Descripción | Pappim ROVER | Qwen3.8-27B | Qwen3.5-4B | Typhoon2-2B | Ministral3-3B |
+| Categoria | Metrica | Pappim ROVER | Qwen3.8-27B | Qwen3.5-4B | Typhoon2-2B | Ministral3-3B |
 |---|---|---|---|---|---|---|
-| E-60--01 | Prosa dhármica (1932) | 3,85 | 4,20 | 5,50 | 4,46 | 5,50 |
-| E-60--02 | Lección de derecho civil (c. 1897) | 3,48 | 4,34 | 4,38 | 4,81 | 4,65 |
-| E-60--03 | Segundo lector lao (1913) | 4,76 | 5,01 | 6,29 | 6,24 | 6,96 |
-| E-60--46 | Diccionario inglés-lao (1906) | 3,56 | 5,93 | 5,34 | 5,64 | 5,04 |
-| E-60--48 | Cartilla tai del norte (1952-1954) | 3,50 | 6,80 | 5,02 | 8,04 | 9,28 |
-| E-60--49 | Código legal Lanna (1950) | 3,45 | 5,21 | 5,06 | 5,39 | 5,10 |
-| E-60--55 | Geografía a dos columnas (1896) | 3,99 | 6,36 | 5,40 | 6,19 | 6,03 |
-| E-60--59 | Periódico en microfilm (1906-1926) | 3,06 | 4,11 | 4,72 | 4,07 | 4,79 |
+| Overall (373 lineas) | Diplomatic Char Acc (%) | 96,32 | 94,94 | 94,84 | 94,59 | 94,26 |
+| Overall (373 lineas) | Strict Dip CER (%) | 3,68 | 5,06 | 5,16 | 5,41 | 5,74 |
+| Overall (373 lineas) | Equiv Norm CER (%) | 4,10 | 5,36 | 5,60 | 5,92 | 6,19 |
+| Overall (373 lineas) | Exact Line Match (%) | 38,87 | 30,83 | 31,37 | 29,22 | 26,54 |
+| Overall (373 lineas) | Valid C-M-V-T-F (%) | 100,0 | 100,0 | 100,0 | 100,0 | 100,0 |
+| Core Hard Set (74 lineas) | Diplomatic Char Acc (%) | 94,60 | 94,12 | 93,72 | 93,69 | 93,75 |
+| Core Hard Set (74 lineas) | Strict Dip CER (%) | 5,40 | 5,88 | 6,28 | 6,31 | 6,25 |
 
-Este checkpoint (Pappim-Typhoon2-2B) registra 5,41 % de CER estricto, 5,92 % de CER normalizado equivalente y 29,22 % de coincidencia exacta de línea en el benchmark global.
+Desglose por libro (Strict Dip CER, %):
+
+| Libro | Pappim ROVER | Qwen3.8-27B | Qwen3.5-4B | Typhoon2-2B | Ministral3-3B |
+|---|---|---|---|---|---|
+| E-60--01 Dharma Prose (1932) | 3,85 | 4,20 | 5,50 | 4,46 | 5,50 |
+| E-60--02 Civil Law Lecture (c. 1897) | 3,48 | 4,34 | 4,38 | 4,81 | 4,65 |
+| E-60--03 Lao Second Reader (1913) | 4,76 | 5,01 | 6,29 | 6,24 | 6,96 |
+| E-60--46 English-Lao Dictionary (1906) | 3,56 | 5,93 | 5,34 | 5,64 | 5,04 |
+| E-60--48 Northern Thai Primer (1952-1954) | 3,50 | 6,80 | 5,02 | 8,04 | 9,28 |
+| E-60--49 Lanna Legal Code (1950) | 3,45 | 5,21 | 5,06 | 5,39 | 5,10 |
+| E-60--55 Two-Column Geography (1896) | 3,99 | 6,36 | 5,40 | 6,19 | 6,03 |
+| E-60--59 Microfilm Newspaper (1906-1926) | 3,06 | 4,11 | 4,72 | 4,07 | 4,79 |
+
+En coincidencia exacta de entrada del diccionario inglés-lao, Typhoon2-2B obtiene un 66 %, frente al 80 % de Qwen3.5-4B y ROVER, y el 72 % de Qwen3.8-27B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,8 GB en bfloat16, según la model card.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el modelo está diseñado para ser compatible con Colab y GPU de consumo.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares con 8 GB o más de VRAM.
-- Opciones de despliegue: transformers con AutoModelForImageTextToText y AutoProcessor; el adaptador LoRA está disponible en lora_adapter/ para despliegues PEFT.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: aproximadamente 4,8 GB en bfloat16 según la model card.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el modelo en bfloat16; A100 y H100 quedan sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060/4060 con 8 GB o superiores, y en entornos Colab.
+- Opciones de despliegue: transformers con AutoModelForImageTextToText; el adapter LoRA incluido permite inspección o adaptación adicional. No se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparación con los otros miembros de la familia Pappim, según datos de la model card:
+| Modelo | Parametros | Contexto | Strict Dip CER (%) | Exact Line Match (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Pappim-Typhoon2-2B | ~2B | no disponible | 5,41 | 29,22 | apache-2.0 | Hugging Face |
+| Pappim-Qwen3.5-4B | 4B | no disponible | 5,16 | 31,37 | no disponible | Hugging Face |
+| Pappim-Ministral3-3B | 3B | no disponible | 5,74 | 26,54 | no disponible | Hugging Face |
+| Pappim-Qwen3.8-27B | 27B | no disponible | 5,06 | 30,83 | no disponible | Hugging Face |
 
-| Modelo | Parámetros | CER estricto (%) | CER normalizado (%) | Coincidencia exacta (%) | Licencia |
-|---|---|---|---|---|---|
-| Pappim ROVER (ensemble) | no disponible | 3,68 | 4,10 | 38,87 | no disponible |
-| Pappim-Qwen3.8-27B | 27B | 5,06 | 5,36 | 30,83 | no disponible |
-| Pappim-Qwen3.5-4B | 4B | 5,16 | 5,60 | 31,37 | no disponible |
-| Pappim-Typhoon2-2B | 2B | 5,41 | 5,92 | 29,22 | Apache 2.0 |
-| Pappim-Ministral3-3B | 3B | 5,74 | 6,19 | 26,54 | no disponible |
-
-Respecto a modelos generalistas de OCR, no se dispone de resultados comparativos en la información proporcionada.
+Typhoon2-2B es la variante más ligera de la familia Pappim; queda por detrás de Qwen3.5-4B y Qwen3.8-27B en CER estricto y coincidencia exacta, pero con un tamaño y unos requisitos de VRAM notablemente menores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no cuantificado en la model card; como todo modelo generativo, puede producir transcripciones plausibles pero incorrectas, especialmente en glifos dañados o poco frecuentes.
-- Limitaciones de contexto o idioma: el modelo está especializado en líneas de libros Lanna Tai Tham impresos entre 1896 y 1964; no está pensado para escritura manuscrita ni para otros sistemas de escritura.
-- Rendimiento variable por documento: en la cartilla tai del norte (E-60--48) el CER estricto sube al 8,04 %, muy por encima de la media, lo que indica dificultades con ciertos tipos de impresión.
-- La coincidencia exacta de línea es baja (29,22 %), por lo que en aplicaciones que requieran transcripción perfecta se necesitará revisión humana.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base typhoon-ocr2-2b y del dataset.
-- El modelo está orientado a OCR de línea, no a páginas completas; se requiere segmentación previa de las líneas.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para flujos autónomos complejos.
+- Dominio muy restringido: está entrenado para líneas de texto impreso en tai tham entre 1896 y 1964; no es un OCR generalista ni cubre manuscritos.
+- El rendimiento varía mucho por libro: el CER estricto va del 3,06 % en el periódico en microfilm al 8,04 % en el manual de tailandés del norte.
+- La coincidencia exacta de línea es baja (29,22 %), por lo que la salida requiere revisión o postprocesado en flujos de producción.
+- Riesgo de alucinación en glifos poco frecuentes o imágenes degradadas; no se documentan sesgos específicos en la información disponible.
+- Idiomas limitados a nod, th, pi y en; no se garantiza comportamiento fuera de ese conjunto.
+- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base typhoon-ocr2-2b y de los datos de entrenamiento.
+- No se documentan la longitud de contexto ni los formatos de cuantización, lo que limita la planificación de despliegues optimizados.
+- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño exacto de los pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/themes12/Pappim-Typhoon2-2B
-- Dataset Pappim-Lanna: https://huggingface.co/datasets/themes12/Pappim-Lanna
-- Modelo base typhoon-ocr2-2b: https://huggingface.co/typhoon-ai/typhoon-ocr2-2b
-- Pappim-Qwen3.5-4B: https://huggingface.co/themes12/Pappim-Qwen3.5-4B
-- Pappim-Ministral3-3B: https://huggingface.co/themes12/Pappim-Ministral3-3B
-- Pappim-Qwen3.8-27B: https://huggingface.co/themes12/Pappim-Qwen3.8-27B
-- Adaptador LoRA: https://huggingface.co/themes12/Pappim-Typhoon2-2B/tree/main/lora_adapter
+- Modelo base: https://huggingface.co/typhoon-ai/typhoon-ocr2-2b
+- Dataset: https://huggingface.co/datasets/themes12/Pappim-Lanna
+- Variante Qwen3.5-4B: https://huggingface.co/themes12/Pappim-Qwen3.5-4B
+- Variante Ministral3-3B: https://huggingface.co/themes12/Pappim-Ministral3-3B
+- Variante Qwen3.8-27B: https://huggingface.co/themes12/Pappim-Qwen3.8-27B
+- Lector web interactivo: https://pappim-lanna.t3m.dev/
+- Catálogo de 34 volúmenes: https://pappim-lanna.t3m.dev/catalog
+- Información y datasets: https://pappim-lanna.t3m.dev/about

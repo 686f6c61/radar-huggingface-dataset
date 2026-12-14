@@ -2,47 +2,49 @@
 
 ## Resumen
 
-`statsmaths/dvt-models` es un repositorio de pesos auxiliares del Distant Viewing Toolkit (DVT), una herramienta de codigo abierto desarrollada por el Distant Viewing Lab (Taylor Arnold y Lauren Tilton) para el analisis computacional de grandes corpus visuales. No se trata de un modelo de lenguaje ni de un modelo fundacional generativo, sino de un conjunto heterogeneo de pesos especializados que el toolkit descarga automaticamente para tareas concretas de vision por computador aplicada a video: deteccion de cortes de plano, deteccion de cabezas humanas y anotacion de risas.
+`statsmaths/dvt-models` es un repositorio de pesos auxiliares para el Distant Viewing Toolkit (DVT), una herramienta de código abierto desarrollada por Taylor Arnold y Lauren Tilton para el análisis computacional de grandes corpus visuales. No se trata de un modelo de lenguaje ni de un modelo fundacional único, sino de una colección de cuatro artefactos de distinto tipo que el toolkit descarga desde este repositorio porque sus fuentes originales no los publican de forma fiable o no los alojan en Hugging Face.
 
-El repositorio agrupa cuatro artefactos que no se publican en ningun otro sitio: los pesos de TransNetV2 para segmentacion de planos (`detect_shots.pt`), un detector YOLO26-large entrenado especificamente para localizar cabezas (`yolo26l_heads.pt`), y dos ficheros del anotador de risas (una red neuronal y un clasificador de 200 arboles serializado en JSON). El tamano total del repositorio es de aproximadamente 0,1 GB, coherente con pesos de vision de tamano pequeno y medio.
+Los pesos cubren tres tareas de visión por computador orientadas al análisis de vídeo: detección de cortes de plano (TransNetV2), detección de cabezas humanas (YOLO26-large) y anotación de risas (una red neuronal más un clasificador de 200 árboles en JSON). El repositorio ocupa aproximadamente 0,1 GB, no registra descargas ni interacciones en el momento de la consulta y no expone una pipeline declarada.
 
-Su relevancia es instrumental: quien utilice el DVT para analizar corpus audiovisuales (cine, television, archivos digitalizados) depende de estos ficheros para que los modulos `frames`, `yolo` y `laughter` funcionen. No obstante, la licencia es mixta y uno de los pesos (el detector YOLO) arrastra las obligaciones de AGPL-3.0 de la libreria Ultralytics con la que fue entrenado, lo que condiciona su uso en productos no abiertos.
+Su relevancia es acotada pero práctica: quien use el DVT para investigaciones en humanidades digitales o análisis de medios audiovisuales necesita estos ficheros para que el toolkit funcione sin depender de LFS saturados o de repositorios externos. La licencia es mixta y conviene revisarla archivo por archivo antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixta: TransNetV2 (red convolucional para deteccion de cortes), YOLO26-large (detector de objetos), red neuronal para risas y clasificador de 200 arboles |
+| Arquitectura | Coleccion heterogenea: TransNetV2 (red convolucional para deteccion de cortes), YOLO26-large (detector de objetos), red neuronal para clasificacion de risas y un clasificador de 200 arboles en JSON |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | Mixta: MIT (TransNetV2 y ficheros de risas), AGPL-3.0 (pesos YOLO26 entrenados con Ultralytics) |
-| Formato de pesos | PyTorch state dict (`.pt`) y JSON (`.json`) |
+| Tipos de cuantizacion | no disponible; los pesos se distribuyen en punto flotante PyTorch (`.pt`) |
+| Idiomas soportados | no disponible (procesan senal visual y audio, no texto) |
+| Licencia | mixta: MIT para `detect_shots.pt` y los dos ficheros de risa; AGPL-3.0 para `yolo26l_heads.pt` |
+| Formato de pesos | PyTorch state dict (`.pt`) y JSON (`laughter_classifier.json`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un unico modelo sino tres componentes independientes. `detect_shots.pt` son los pesos de TransNetV2, una red convolucional disenada para detectar fronteras de plano en video, publicada originalmente por Soucek y Lokoc bajo licencia MIT. `yolo26l_heads.pt` es un detector YOLO26 en variante large, entrenado por el equipo del DVT para la clase especifica "cabeza" mediante la libreria Ultralytics; no se documentan en la model card el dataset de entrenamiento, el numero de imagenes ni el regimen de aumento de datos. Los dos ficheros de `laughter/` corresponden a un anotador de risas propio del Distant Viewing Lab: una red neuronal (`laughter_net.pt`) y un clasificador de 200 arboles exportado a JSON (`laughter_classifier.json`).
+El repositorio agrupa cuatro componentes independientes. `detect_shots.pt` contiene los pesos de TransNetV2 de Souček y Lokoč, convertidos al formato PyTorch que espera el script `inference-pytorch/convert_weights.py` del repositorio original; se aloja aquí porque el repositorio de origen guarda los pesos en Git LFS y su cuota se agota con frecuencia. `yolo26l_heads.pt` es un detector YOLO26-large entrenado con la librería Ultralytics a partir de `yolo26l.pt`, especializado en localizar cabezas humanas en fotogramas de vídeo.
 
-No se especifican en la informacion disponible detalles sobre volumen de datos de entrenamiento, composicion del dataset, tecnicas de regularizacion ni procesos de ajuste fino con refuerzo. La unica referencia metodologica es la cita academica de Arnold y Tilton (2019) sobre el analisis de grandes corpus visuales, que describe el marco general del toolkit pero no los pormenores de cada peso.
+Los dos ficheros de risa proceden del propio Distant Viewing Lab: una red neuronal (`laughter_net.pt`) y un clasificador de 200 árboles serializado en JSON (`laughter_classifier.json`). No se documentan en la model card el número de tokens, la composición del dataset de entrenamiento, ni si hubo ajuste fino con RLHF o DPO, algo que en cualquier caso no aplica a estos modelos de visión y clasificación. Tampoco se detallan innovaciones técnicas más allá del uso de TransNetV2 para segmentación temporal de planos y de YOLO26 para detección de objetos.
 
 ## Capacidades
 
-- Deteccion de fronteras de plano en video mediante TransNetV2, util para segmentar automaticamente material audiovisual en unidades de montaje.
-- Deteccion de cabezas humanas en fotogramas mediante un detector YOLO26-large especializado, orientado a analisis de encuadre y presencia de personas.
-- Anotacion de risas en pistas de audio o segmentos multimedia mediante una red neuronal combinada con un clasificador de arboles.
-- Integracion como dependencia automatica del Distant Viewing Toolkit: los modulos `frames`, `yolo` y `laughter` descargan estos pesos sin intervencion del usuario.
-- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, capacidades de agente ni soporte multilingue: es exclusivamente un conjunto de pesos de vision y audio para analisis.
+- Detección de cortes de plano en vídeo mediante TransNetV2, útil para segmentar automáticamente material audiovisual en planos.
+- Detección de cabezas humanas en fotogramas mediante un YOLO26-large ajustado, orientada a análisis de presencia y composición de escena.
+- Anotación automática de risas a partir de audio, combinando una red neuronal con un clasificador de árboles.
+- Integración con el pipeline del Distant Viewing Toolkit, que orquesta estas tareas sobre corpus visuales grandes.
+- No incluye generación de texto, razonamiento, código, matemáticas ni capacidades multilingües.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de modo thinking, visión generativa ni audio generativo.
 
 ## Casos de uso
 
-- Segmentacion de corpus cinematograficos: el modulo `frames` carga `detect_shots.pt` para dividir peliculas o series en planos, permitiendo medir duracion media de plano, ritmo de montaje y cambios de escena a escala de miles de horas.
-- Analisis de encuadre y composicion: `yolo26l_heads.pt` detecta cabezas en fotogramas muestreados, lo que permite estudiar planos medios, primeros planos y densidad de figuras humanas en un corpus televisivo.
-- Estudios de humor y recepcion: el anotador de risas (`laughter/laughter_net.pt` junto con `laughter_classifier.json`) marca segmentos con risa, util para analizar comedias de situacion, programas de entretenimiento o discursos con publico.
-- Investigacion en humanidades digitales: el DVT y sus pesos permiten construir metricas cuantitativas sobre archivos audiovisuales (frecuencia de cortes, presencia de personas, densidad de risas) sin entrenar modelos propios.
-- Docencia y prototipado: al ser pesos ligeros (repo de 0,1 GB) y descargarse automaticamente, sirven para montar talleres de analisis de video en entornos con recursos limitados.
-- Auditoria de archivos de television: combinar la deteccion de planos con la de cabezas permite detectar patrones de produccion (por ejemplo, cambios de formato o de estilo de realizacion) a lo largo de decadas de emisiones.
+- Segmentación de archivos audiovisuales en humanidades digitales: `detect_shots.pt` permite dividir un corpus de vídeo en planos para analizar ritmo de montaje, duración media de plano o cambios de escena a lo largo de una filmografía.
+- Análisis de composición y presencia en medios: `yolo26l_heads.pt` detecta cabezas en fotogramas para medir cuántas personas aparecen, su distribución en el encuadre o la frecuencia de primeros planos en un noticiario.
+- Estudio de la risa en televisión o radio: los ficheros de `laughter/` permiten marcar automáticamente risas en pistas de audio y correlacionarlas con momentos del guion o con la presencia de público en plató.
+- Investigación sobre representación visual: combinando detección de cabezas y segmentación de planos se pueden construir métricas de diversidad de encuadre o de exposición de personas a lo largo de un corpus.
+- Docencia y prototipado en análisis de medios: el toolkit con estos pesos permite montar un laboratorio de análisis visual sin depender de servicios en la nube ni de descargas desde LFS inestables.
+- Reproducibilidad de estudios publicados: al fijar los pesos en este repositorio, un artículo que use el DVT puede indicar exactamente qué artefactos se emplearon y desde dónde se obtuvieron.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; por el tamano del repositorio (0,1 GB) y la naturaleza de los modelos (TransNetV2 y YOLO26-large), es plausible que quepan en GPUs de consumo, pero no se confirma con datos del autor.
-- GPU recomendadas: no disponible. Para inferencia de YOLO26-large y TransNetV2 suele ser suficiente una GPU consumer moderna (gama RTX xx60/xx70 o superior), pero no se documenta en la informacion proporcionada.
-- Cabe en consumer GPU: no confirmado oficialmente; el tamano de los pesos sugiere que si, aunque no hay especificacion del autor.
-- Opciones de despliegue: el consumo previsto es a traves del propio Distant Viewing Toolkit (Python, PyTorch y Ultralytics); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la model card; el repositorio completo ocupa 0,1 GB, por lo que los pesos individuales son ligeros y probablemente quepan en GPU de consumo, aunque no se confirma.
+- GPU recomendadas: no disponible. Por el tipo de modelos (TransNetV2 y YOLO26-large) es razonable esperar que funcionen en GPU consumer tipo RTX 3060 o superiores, pero no hay datos oficiales.
+- Cabe en GPU consumer: probablemente sí, sin confirmación oficial.
+- Opciones de despliegue: el consumo previsto es a través del propio Distant Viewing Toolkit; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a modelos de visión de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `statsmaths/dvt-models` | Pesos de vision y audio para DVT | no disponible | no aplica | Mixta (MIT + AGPL-3.0) | Hugging Face |
-| TransNetV2 (original) | Deteccion de cortes de plano | no disponible | no aplica | MIT | Repositorio propio de los autores |
-| YOLO26 (Ultralytics) | Deteccion de objetos generica | no disponible | no aplica | AGPL-3.0 | Ultralytics / Hugging Face |
-| PySceneDetect | Deteccion de escenas por contenido | no aplica (algoritmico) | no aplica | BSD-3-Clause | PyPI / GitHub |
+| `statsmaths/dvt-models` | Coleccion de pesos de vision y audio | no disponible | no aplica | Mixta (MIT + AGPL-3.0) | Hugging Face, 0 descargas |
+| `soCzech/TransNetV2` | Deteccion de cortes de plano | no disponible | no aplica | MIT | GitHub con pesos en LFS |
+| Ultralytics YOLO26 | Deteccion de objetos | no disponible | no aplica | AGPL-3.0 (o licencia Enterprise) | Repositorio oficial de Ultralytics |
 
-La comparativa es aproximada: el repositorio de DVT no es un modelo unico sino un agregado de pesos, por lo que la comparacion directa solo tiene sentido componente a componente. Frente a TransNetV2 original, estos pesos son los mismos con el empaquetado del DVT; frente a YOLO26 generico, la variante de DVT esta especializada en cabezas; frente a PySceneDetect, TransNetV2 suele ofrecer deteccion mas robusta en material con transiciones graduales, aunque no se aportan metricas en la informacion disponible.
+La comparativa se limita a las fuentes originales de los componentes, ya que no se conocen alternativas empaquetadas equivalentes para el flujo completo del Distant Viewing Toolkit.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: `yolo26l_heads.pt` se entreno con Ultralytics y hereda AGPL-3.0, lo que puede obligar a liberar el codigo de aplicaciones que lo integren si se distribuyen como servicio en red. Revisar terminos antes de uso comercial cerrado.
-- Los pesos de TransNetV2 y los ficheros de risas son MIT, pero el conjunto del repositorio no comparte una unica licencia; hay que tratar cada fichero por separado.
-- No hay informacion sobre sesgos del detector de cabezas: al ser un YOLO entrenado para una clase concreta, puede fallar en encuadres no convencionales, material de baja resolucion, animacion o personas parcialmente ocultas.
-- El anotador de risas puede confundirse con otros sonidos (aplausos, musica, ruido) y su clasificador de 200 arboles es un componente ligero, no un modelo acustico de gran escala.
-- No es un modelo de lenguaje: no admite prompts, no genera texto y no tiene contexto conversacional; cualquier uso fuera de los modulos del DVT requiere adaptacion manual.
-- No se documentan idiomas, datos de entrenamiento ni evaluacion cuantitativa, lo que dificulta estimar su robustez en dominios distintos al corpus con el que se desarrollo.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en las detecciones, que deben validarse en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion externa por parte de la comunidad.
+- La licencia es mixta: `yolo26l_heads.pt` está bajo AGPL-3.0, lo que impone obligaciones de copyleft sobre el software que lo integre; Ultralytics vende una licencia Enterprise para evitarlas.
+- `detect_shots.pt` y los ficheros de risa son MIT, pero el usuario debe verificar cada archivo por separado antes de redistribuirlo.
+- No hay información sobre sesgos de los detectores: un modelo de detección de cabezas entrenado con un dataset concreto puede fallar en encuadres, iluminaciones o demografías poco representadas.
+- Riesgo de falsos positivos y negativos en la detección de risas y de cabezas; la model card no reporta métricas de precisión o recall.
+- No se documentan limitaciones de idioma porque los modelos no procesan texto, pero el rendimiento en audio puede depender del idioma y del tipo de risa.
+- El repositorio no declara pipeline ni idiomas soportados, y no registra descargas, lo que dificulta evaluar su madurez y mantenimiento.
+- Para producción, conviene fijar versiones concretas de los pesos y revisar los términos de Ultralytics si el uso es comercial.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/statsmaths/dvt-models
-- Distant Viewing Toolkit (GitHub): https://github.com/distant-viewing/dvt
-- Cita: Arnold, Taylor y Lauren Tilton. "Distant Viewing: Analyzing Large Visual Corpora." *Digital Scholarship in the Humanities*, 2019.
+- Distant Viewing Toolkit en GitHub: https://github.com/distant-viewing/dvt
+- TransNetV2 original: https://github.com/soCzech/TransNetV2
+- Ultralytics (YOLO): https://github.com/ultralytics/ultralytics
+- Cita: Arnold, Taylor and Lauren Tilton. "Distant Viewing: Analyzing Large Visual Corpora." *Digital Scholarship in the Humanities*, 2019.

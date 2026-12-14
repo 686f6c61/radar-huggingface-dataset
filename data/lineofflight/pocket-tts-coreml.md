@@ -2,113 +2,87 @@
 
 ## Resumen
 
-Pocket TTS for Core ML es la conversión a Core ML de Pocket TTS, el modelo de síntesis de voz de Kyutai, empaquetada por el usuario lineofflight para su ejecución en Macs con Apple Silicon. El repositorio no contiene un modelo nuevo, sino tres paquetes de inferencia listos para producción derivados de los checkpoints de Kyutai: neerlandés (6 capas), francés (6 capas) e inglés en la variante `english_2026-10`. Cada paquete incluye los cuatro submodelos Core ML necesarios (prefill de condicionamiento, paso del transformer FlowLM, decoder de flujo con los 8 pasos de Euler fusionados y decoder Mimi), el tokenizador SentencePiece y las instantáneas de caché KV de las voces.
+Pocket TTS Core ML es una conversión a Core ML del modelo de síntesis de voz Pocket TTS de Kyutai, orientada a ejecución local en Macs con Apple Silicon. El paquete lo publica el usuario independiente `lineofflight` y reutiliza la receta de conversión del proyecto FluidInference (repositorio `mobius`), añadiendo idiomas y revisiones que los packs de FluidInference no cubren: neerlandés, francés de 6 capas, inglés de octubre de 2026 y los modelos de español, portugués, alemán e italiano publicados por Kyutai a partir de octubre de 2026.
 
-El interés práctico está en la ejecución totalmente local: el transformer y el decoder de flujo computan en float16 sobre la Neural Engine (`_ane`), mientras que Mimi lo hace en float32, y cada llamada al decoder Mimi produce 1920 muestras a 24 kHz, es decir, 80 ms de audio. Esto permite integrar voz en herramientas locales de macOS sin backend, sin red y sin enviar texto a terceros. Los paquetes siguen el layout, nombres y formas de `v2.1` de FluidInference (`pocket-tts-coreml`), lo que los hace intercambiables con los paquetes ingleses ya publicados por ese proyecto.
+El modelo base es un TTS de Kyutai con arquitectura de transformer de 6 capas más un decoder Mimi (codec neuronal) que convierte latentes en audio a 24 kHz. La conversión divide la inferencia en cuatro submodelos Core ML (`cond_prefill_ane`, `flowlm_step_ane`, `flow_decoder_fused` y `mimi_decoder`), de modo que el flujo completo —prefill de la voz, paso autorregresivo del transformer, decoder de flujo con 8 pasos de Euler y decodificación Mimi— se ejecuta en el dispositivo sin dependencias de Python.
 
-La relevancia es doble: por un lado cubre huecos que el repositorio de FluidInference no ofrecía (neerlandés, francés de 6 capas y el inglés `2026-10`, reentrenado con una corrección de cargador para leer números al final de frase); por otro, documenta con detalle el proceso de conversión (receta `mobius`, versiones de torch y coremltools, hashes sha256 de los pesos originales), lo que facilita reproducirlo con otros idiomas o checkpoints de Kyutai. El repositorio es de reciente creación, con cero descargas y cero likes en el momento de la consulta.
+Su relevancia es práctica: permite integrar un TTS multilingüe de calidad en aplicaciones macOS nativas (o en herramientas de agentes de código) sin enviar texto a la nube y sin GPU dedicada, con packs de unos 500 MB por idioma. La licencia es CC BY 4.0, lo que facilita el uso comercial con atribución.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo de flow matching (FlowLM, 6 capas, d_model 1024, 16 cabezas de 64) + decoder de flujo con 8 pasos de Euler fusionados + decoder Mimi (codec neuronal); exportado a Core ML |
-| Parámetros totales | No disponible (el repositorio no publica recuento; los paquetes ocupan 484-487 MB con pesos, tablas y voces incluidas) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Caché KV de 512 posiciones por capa y 6 capas; condicionamiento de entrada `[1, 256, 1024]` |
-| Tipos de cuantización | No se distribuyen variantes cuantizadas (INT8/INT4); cómputo float16 en `cond_prefill_ane`, `flowlm_step_ane` y `flow_decoder_fused`, y float32 en Mimi y en las tablas de embeddings; entradas y salidas siempre float32 |
-| Idiomas soportados | Neerlandés, francés, inglés (variante `english_2026-10`) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | `.mlmodelc` (Core ML compilado con `xcrun coremlc`), `.safetensors` (instantáneas de caché KV de cada voz), `.bin` (tablas float32: `text_embed_table.bin`, `bos_emb.bin`, `bos_before_voice.bin`, estado inicial de Mimi) y `tokenizer.model` (SentencePiece) |
-| Vocabulario de texto | 4001 tokens (tabla de embeddings `[4001, 1024]`) |
-| Frecuencia de muestreo de audio | 24 kHz, 1920 muestras por frame (80 ms) |
-| Voces incluidas | 20 en el paquete `dutch`, 20 en `french`, 19 en `english_2026-10` (incluye la voz `daan` en los dos primeros) |
-| Tamaño por paquete | 487 MB (dutch), 487 MB (french), 484 MB (english_2026-10); repositorio completo 1,5 GB |
-| Modelo base | `kyutai/pocket-tts` (relación declarada: quantized); pesos procedentes de `kyutai/pocket-tts-without-voice-cloning`, revisión `a7056f505a4a8ca72d8b5fb1440071d6f1a35739` |
-| Librería / runtime | `coreml` (Core ML, Apple Silicon) |
+| Arquitectura | Transformer de 6 capas (FlowLM) + decoder de flujo con 8 pasos de Euler + decoder Mimi (codec neuronal) |
+| Parametros totales | no disponible (repo de 3,4 GB con 7 packs; cada pack ~496-499 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Pesos en float32 para embeddings y constantes; cómputo en float16 en los tres primeros submodelos y float32 en Mimi |
+| Idiomas soportados | neerlandés, francés, inglés, español, portugués, alemán, italiano |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | `.mlmodelc` (Core ML compilado), `.safetensors` para snapshots de voz, `.bin` float32 para embeddings y tokenizer SentencePiece |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es el de Pocket TTS de Kyutai y consta de cuatro etapas encadenadas. `cond_prefill_ane` procesa el condicionamiento `[1, 256, 1024]` y la longitud válida, y devuelve las claves y valores iniciales de las 6 capas junto con las posiciones. `flowlm_step_ane` es el transformer autoregresivo: recibe el latente de un solo paso (`[1, 1, 32]`, el latente BOS en el primer paso) más las cachés y posiciones, y emite `transformer_out` `[1, 1, 1024]`, un logit `is_eos` `[1, 1, 1]` (se detiene por encima de -4) y las cachés actualizadas. `flow_decoder_fused` aplica los 8 pasos de Euler del decoder de flujo en una sola llamada, de `latent_init` `[1, 32]` a `latent_final` `[1, 32]`. Por último, `mimi_decoder` convierte un latente de 32 dimensiones en 1920 muestras de audio, manteniendo 24 tensores de estado entre llamadas.
+El modelo base de Kyutai es un TTS en dos etapas. La primera es un transformer de 6 capas que, condicionado por el texto tokenizado y por un snapshot de KV-cache de la voz, genera latentes de 32 dimensiones paso a paso; la segunda es un decoder de flujo que refina cada latente con 8 pasos de Euler y un decoder Mimi que lo convierte en 80 ms de audio a 24 kHz. La conversión a Core ML separa estas etapas en cuatro grafos: `cond_prefill_ane` (prefill de claves y valores de la voz y el texto en una sola llamada), `flowlm_step_ane` (un frame por llamada, con salida `is_eos` para detener la generación), `flow_decoder_fused` (los 8 pasos de Euler fusionados) y `mimi_decoder` (latente a audio con 24 tensores de estado).
 
-La conversión se realizó con la receta `mobius` de FluidInference (`models/tts/pocket_tts/coreml`, Apache-2.0), en la rama `feat/pocket-tts-flowlm-ane` en el commit `210d6b6d21177115babfece0de5e1795cffec2a2`, que añade los conversores `_ane` y fusionados. El entorno de conversión fue torch 2.9.1, coremltools 9.0 y `pocket-tts` 4.0.1, compilado con `xcrun coremlc` de Xcode 27.1. El autor documenta cinco modificaciones a la receta: admisión de los idiomas `dutch`, `french` y `english_2026-10` en `_language_arg.py`; tres cambios en `traceable_mimi_decoder.py` para `pocket-tts` 4 (exclusión del nuevo estado `pad`, omisión de `decode_from_latent` en el latente cuantizado y paso de `attn_mask`); supresión del renombrado de salidas de Mimi en `convert_mimi_decoder.py` para conservar los nombres `var_` de los paquetes de FluidInference; y compilación de los tres modelos `_ane`/fusionados en `mlmodelc_all.sh`. Fuera de la receta quedan solo dos artefactos: `bos_before_voice.bin` (el tensor `flow_lm.bos_before_voice` en float32) y el estado inicial de Mimi, derivado de `TraceableMimiDecoder` con el relleno NaN de la caché a 0.
-
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO; el único dato sobre el entrenamiento es que `english_2026-10` es la receta `english_2026-09_2` de Kyutai reentrenada con una corrección de cargador para palabras finales desalineadas, de modo que lee correctamente números al final de frase. Los tokenizadores y las voces son archivos de Kyutai copiados sin cambios desde la misma revisión.
+Los pesos provienen de `kyutai/pocket-tts-without-voice-cloning` en la revisión `a7056f50`, verificados por sha256, y los tokenizers y voces son ficheros de Kyutai copiados sin cambios. La conversión usó la receta `models/tts/pocket_tts/coreml` del repositorio `mobius` de FluidInference (Apache-2.0), rama `feat/pocket-tts-flowlm-ane` en el commit `210d6b6d`, con torch 2.9.1, coremltools 9.0 y `pocket-tts` 4.0.1, compilado con `xcrun coremlc` de Xcode 27.1. No se detallan en la información disponible los datos de entrenamiento originales de Kyutai (número de tokens, composición del dataset, uso de RLHF/DPO).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en neerlandés, francés e inglés, con 20, 20 y 19 voces respectivamente, todas predefinidas.
-- Generación de audio a 24 kHz en frames de 80 ms (1920 muestras), apta para reproducción en streaming por fragmentos.
-- Ejecución completamente local y offline sobre la Neural Engine de Apple Silicon; no requiere servicio externo ni conexión de red.
-- Condicionamiento por voz mediante instantáneas de caché KV en `.safetensors`: cambiar de voz es cargar otro archivo, sin reentrenar ni recompilar.
-- Parada controlada por el logit `is_eos` (umbral -4), lo que permite longitudes de frase variables sin temporizadores externos.
-- Interfaz tensorial estable (formas y nombres idénticos a `v2.1/english` de FluidInference), lo que facilita sustituir paquetes en un pipeline existente.
-- No soporta tool calling ni function calling: es un modelo acústico, no un LLM.
-- No soporta razonamiento multi-paso, agentes, visión, audio de entrada ni clonación de voz (el checkpoint de origen es explícitamente `without-voice-cloning`).
-- Capacidad multilingüe limitada a los tres idiomas empaquetados; no hay detección automática de idioma ni transliteración.
+- Síntesis de voz (text-to-speech) en siete idiomas: neerlandés, francés, inglés, español, portugués, alemán e italiano.
+- Ejecución completamente local en Apple Silicon mediante Core ML, sin llamadas a servicios externos.
+- Soporte de múltiples voces: 27 voces compartidas más la voz `daan` en varios packs, mediante snapshots de KV-cache en `.safetensors`.
+- Detección de fin de secuencia integrada en el transformer (`is_eos`), lo que permite generar audio de longitud variable sin heurísticas externas.
+- Tokenizer SentencePiece específico por idioma, incluido en cada pack.
+- Salida de audio a 24 kHz en formato float32.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada; el modelo es exclusivamente TTS.
 
 ## Casos de uso
 
-- Herramientas de codificación con salida hablada en Mac: un agente local de programación puede leer sus respuestas y avisos mediante el paquete inglés o neerlandés, sin enviar el código ni los mensajes a ninguna API, algo relevante cuando el contexto contiene credenciales o código propietario.
-- Accesibilidad y lectura de pantalla: lectura en voz alta de texto seleccionado, notificaciones y documentación en macOS para usuarios con discapacidad visual, con la ventaja de funcionar sin red y con latencia independiente de la conectividad.
-- Asistentes de voz para aplicaciones de escritorio: prototipado de interfaces conversacionales en macOS o en apps Catalyst, usando la API de Core ML directamente y aprovechando que los cuatro submodelos tienen formas de entrada fijas y verificadas.
-- Localización de contenido editorial: generación de versiones en neerlandés y francés de boletines, resúmenes o artículos con una voz coherente por publicación, al poder elegir entre 20 voces por idioma.
-- Avisos operativos en entornos sin conectividad: kioscos, plantas industriales o equipos de campo donde el audio debe generarse en el propio dispositivo y no se puede depender de un servicio en la nube.
-- Pruebas de regresión de pipelines de audio: al estar los modelos compilados y con hashes documentados (`FILES.txt` con sha256 y tamaño de cada archivo), sirven como referencia reproducible para comparar salidas antes y después de cambios en el código de integración.
-- Generación de pistas de voz para prototipos de videojuegos o demos: frases cortas en tres idiomas con 80 ms por frame, suficientes para diálogos de barras de carga, tutoriales o menús, sin coste por carácter.
-- Investigación en conversión de modelos: la receta y las modificaciones documentadas permiten reproducir el proceso con otros checkpoints de Kyutai o añadir idiomas, usando este repositorio como caso de referencia verificado contra los paquetes de FluidInference.
+- **Lectura de código y documentación en herramientas de agentes**: el pack está pensado explícitamente como "speech tool for coding agents" en Mac; un agente puede narrar resultados de compilación, diffs o explicaciones mientras el desarrollador trabaja en otro contexto.
+- **Accesibilidad en aplicaciones macOS nativas**: integración directa vía Core ML en apps Swift para leer contenido de pantalla o documentos, sin depender de la nube y con latencia local.
+- **Asistentes de voz offline**: un asistente de escritorio puede sintetizar respuestas en neerlandés, francés o inglés sin conexión, útil en entornos con requisitos de privacidad.
+- **Generación de audiolibros o podcasts multilingües**: los packs de español, portugués, alemán e italiano permiten producir narraciones en varios idiomas con las mismas 27 voces, manteniendo consistencia de timbre entre idiomas.
+- **Prototipado de interfaces conversacionales**: al ejecutarse en un Mac de desarrollo sin GPU dedicada, permite iterar sobre UX de voz antes de desplegar en servidores.
+- **Localización de contenido**: conversión de guiones en inglés a audio en francés o neerlandés usando el mismo pipeline, útil para equipos que publican material en varios mercados europeos.
+- **Sistemas de anuncios o notificaciones habladas**: integración en utilidades de línea de comandos o apps de menú que necesitan leer mensajes cortos con baja latencia y sin coste por petición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay cifras de MOS, WER, similitud de hablante, RTF ni comparaciones con otros sistemas TTS.
-
-Sí existe una verificación numérica de la conversión, útil como control de fidelidad pero no como benchmark de calidad:
-
-| Comprobación | Resultado |
-|---|---|
-| Reconstrucción de `v2.1/english` de FluidInference desde `english_2026-04` | Pesos idénticos en `cond_prefill_ane`, `flowlm_step_ane` y `mimi_decoder` |
-| Salidas de los cuatro submodelos frente a los paquetes de referencia | Idénticas, salvo Mimi con una diferencia máxima de 2e-4 |
-| Integridad de los pesos de origen | Verificada por sha256: `59b5c324...612aeb` (dutch), `56366cfe...bc699` (french), `4c56cbd1...c931d` (english_2026-10) |
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, WER, RTF) ni comparaciones numéricas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- Hardware: Mac con Apple Silicon (los modelos `_ane` están pensados para la Neural Engine); el autor indica explícitamente "Apple Silicon Macs". No se documenta soporte para GPU Intel, CUDA ni ROCm.
-- Memoria: no se publica consumo de VRAM ni de memoria unificada. Como referencia de tamaño, cada paquete pesa 484-487 MB y el repositorio completo 1,5 GB, a lo que hay que sumar el estado inicial de Mimi compartido y las cachés de inferencia (6 capas × `[1, 512, 16, 64]` en float16 por caché K y V).
-- GPU recomendadas: no aplica en el sentido habitual; el hardware objetivo es el SoC Apple (M1 y posteriores). No hay datos de rendimiento por generación de chip.
-- Cabe en GPU de consumo: sí, en el sentido de que está diseñado para portátiles y equipos de sobremesa Apple Silicon; no hay artefactos para RTX 4090, A100 ni H100.
-- Opciones de despliegue: API de Core ML en macOS, modelos `.mlmodelc` ya compilados (no requiere `coremlc` en el equipo de inferencia), o la receta `mobius` para regenerarlos. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, que no cargan `.mlmodelc`.
-- Herramientas del entorno de conversión (no de inferencia): torch 2.9.1, coremltools 9.0, `pocket-tts` 4.0.1 y Xcode 27.1.
-- Latencia y throughput: no publicados. Como cota estructural, cada llamada a `mimi_decoder` produce 80 ms de audio y cada frame requiere una llamada a `flowlm_step_ane` más otra a `flow_decoder_fused` con 8 pasos de Euler internos; el factor de tiempo real dependerá del chip y no puede deducirse de la información disponible.
+- **VRAM/espacio**: cada pack ocupa entre 496 y 499 MB; el repositorio completo son 3,4 GB. Al ejecutarse en Core ML sobre Apple Silicon, la memoria se comparte con el sistema (memoria unificada), no hay VRAM dedicada.
+- **GPU recomendadas**: Apple Silicon (M1 y posteriores). Los submodelos con sufijo `_ane` están diseñados para la Neural Engine; el resto se ejecuta en GPU/CPU según la política de Core ML.
+- **Consumer GPU**: no aplica a GPU NVIDIA/AMD; el formato `.mlmodelc` es específico del ecosistema Apple. No hay indicación de que exista versión GGUF o para llama.cpp.
+- **Opciones de despliegue**: Core ML nativo (Swift, Objective-C, Python con `coremltools`), integración en apps macOS/iOS. No se mencionan vLLM, TGI, llama.cpp ni Ollama.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Arquitectura / formato | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| `lineofflight/pocket-tts-coreml` (este) | nl, fr, en | FlowLM 6 capas + Mimi, Core ML `.mlmodelc` | caché KV de 512 posiciones | CC-BY-4.0 | 3 paquetes, 20/20/19 voces, 0 descargas |
-| `FluidInference/pocket-tts-coreml` | en | Mismo pipeline, Core ML, layout `v2.1` | ídem | no disponible en la información | Paquetes `v2.1` de referencia; sin neerlandés, sin francés de 6 capas y sin inglés `2026-10` |
-| `kyutai/pocket-tts` (modelo base) | no disponible en la información | PyTorch original, pesos `.safetensors` | no disponible | no disponible en la información | Pesos originales; requiere el stack de Kyutai, no Core ML |
-| `kyutai/pocket-tts-without-voice-cloning` (origen de pesos) | en, nl, fr entre otros (`languages/*`) | PyTorch, revisión `a7056f5` | no disponible | no disponible en la información | Fuente de los tres checkpoints convertidos aquí |
+| Pocket TTS Core ML (este) | no disponible (6 capas) | no disponible | 7 | CC BY 4.0 | Core ML |
+| FluidInference/pocket-tts-coreml v2.1 | no disponible (6 capas) | no disponible | inglés, francés (sin 6 capas), español/portugués/alemán/italiano (abril 2026) | no disponible en la información | Core ML |
+| kyutai/pocket-tts-without-voice-cloning | no disponible (6 capas) | no disponible | varios (incluye los 7 de este pack) | no disponible en la información | safetensors |
 
-No se incluyen comparaciones con otras familias de TTS abiertas (por ejemplo Piper, Kokoro o XTTS) porque la información proporcionada no contiene sus especificaciones verificables y no se han inventado cifras.
+La diferencia principal frente a los packs de FluidInference es la cobertura de idiomas y revisiones: este repositorio añade neerlandés, francés de 6 capas, inglés de octubre de 2026 y las versiones de octubre de 2026 de español, portugués, alemán e italiano. La estructura de nombres y formas de tensores es idéntica a la de FluidInference `v2.1`, lo que facilita sustituir unos packs por otros en una integración existente.
 
 ## Limitaciones y advertencias
 
-- Sin clonación de voz: el checkpoint de origen es `without-voice-cloning` y las voces son instantáneas de caché KV precalculadas; no se puede imitar una voz nueva sin material adicional del que este repositorio no dispone.
-- Cobertura lingüística reducida: solo neerlandés, francés e inglés, y en paquetes separados. No hay detección de idioma; enviar texto en otro idioma producirá una pronunciación incorrecta sin aviso.
-- Riesgo de alucinación acústica y de errores de pronunciación: como todo TTS neuronal, puede omitir, repetir o alterar fragmentos, especialmente con números, siglas, nombres propios y puntuación ambigua. La parada depende de un umbral heurístico sobre el logit `is_eos` (-4) que puede truncar frases largas.
-- Ventana limitada: la caché KV es de 512 posiciones por capa y el condicionamiento de `[1, 256, 1024]`; no se documenta comportamiento para textos que excedan esos límites, por lo que conviene segmentar las entradas.
-- Acoplamiento a plataforma: los artefactos son `.mlmodelc` para Apple Silicon. No hay pesos GGUF, safetensors completos ni ruta de inferencia en Linux, Windows o CUDA dentro de este repositorio, lo que limita su uso en servidores.
-- Precisión mixta fija: no se ofrecen variantes cuantizadas a INT8/INT4 ni opción de ejecutar Mimi en float16, de modo que no se puede reducir el consumo a costa de calidad sin reconvertir.
-- Licencia CC-BY-4.0: permite uso comercial con atribución obligatoria; hay que citar al autor de la conversión y a Kyutai como origen de los pesos. Conviene revisar también las condiciones del modelo base y del repositorio de pesos original, cuya licencia no figura en la información disponible.
-- Madurez: repositorio creado y actualizado el mismo día, con 0 descargas y 0 likes; no hay informes de terceros sobre calidad, estabilidad ni regresiones. La validación documentada se limita a la fidelidad numérica de la conversión.
-- Idiomas y voces heredados: la calidad por voz no está medida (no hay MOS ni WER publicados), por lo que la elección entre las 19-20 voces de cada paquete es a ciegas.
-- La búsqueda web realizada no devolvió ninguna fuente relacionada con el modelo (los resultados obtenidos eran contenido no pertinente), así que no hay documentación externa, papers ni demos que corroboraren las afirmaciones de la model card.
+- **Exclusivo de Apple Silicon**: los `.mlmodelc` no son portables a Linux, Windows ni GPU NVIDIA; no hay conversión a GGUF ni ONNX en la información disponible.
+- **Modelo derivado, no original**: los pesos son de Kyutai; los sesgos y limitaciones del modelo base se heredan. No se documentan evaluaciones de sesgo ni de alucinación (en TTS, errores de pronunciación o prosodia).
+- **Sin clonación de voz**: el modelo base es la variante `without-voice-cloning`; las voces disponibles son las 27 predefinidas más `daan`, no voces arbitrarias del usuario.
+- **Idiomas limitados a siete**: no se cubren otras lenguas; para idiomas fuera de la lista no hay tokenizer ni pack.
+- **Licencia CC BY 4.0**: permite uso comercial, pero exige atribución a Kyutai y al autor de la conversión; conviene revisar también la licencia del modelo base y de la receta `mobius` (Apache-2.0) al redistribuir.
+- **Repositorio con 0 descargas y 0 likes**: sin validación comunitaria; la calidad de la conversión no está contrastada por terceros.
+- **Documentación incompleta**: no hay datos de parámetros totales, contexto, latencia ni benchmarks; la evaluación en producción requiere pruebas propias.
+- **Dependencia de versiones concretas**: la receta se validó con torch 2.9.1, coremltools 9.0 y Xcode 27.1; reproducir la conversión con otras versiones puede requerir ajustes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lineofflight/pocket-tts-coreml
-- Modelo base declarado: https://huggingface.co/kyutai/pocket-tts
-- Pesos de origen (revisión `a7056f505a4a8ca72d8b5fb1440071d6f1a35739`): https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
-- Paquetes Core ML de referencia (`v2.1`): https://huggingface.co/FluidInference/pocket-tts-coreml
-- Receta de conversión `mobius` (Apache-2.0): https://github.com/FluidInference/mobius
-- Paper, blog o demo oficiales: no disponible en la información proporcionada.
+- Modelo base (Kyutai): https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+- Packs de referencia de FluidInference: https://huggingface.co/FluidInference/pocket-tts-coreml
+- Receta de conversión `mobius`: https://github.com/FluidInference/mobius

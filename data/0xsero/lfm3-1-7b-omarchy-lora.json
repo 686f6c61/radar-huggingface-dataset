@@ -5,7 +5,7 @@
   "author": "0xSero",
   "url": "https://huggingface.co/0xSero/LFM3-1.7B-Omarchy-LoRA",
   "created_at": "2026-12-13T17:53:23.000Z",
-  "updated_at": "2026-12-13T17:53:29.000Z",
+  "updated_at": "2026-12-13T17:57:19.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

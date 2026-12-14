@@ -2,82 +2,91 @@
 
 ## Resumen
 
-SPDE-GMRF lane perception es un artefacto de inferencia publicado en Hugging Face por el desarrollador independiente itsdhruvsetty. No se trata de un modelo de lenguaje ni de un modelo fundacional al uso, sino de un paquete de inferencia para percepción de carriles en conducción autónoma que combina dos componentes: una factorización de precisión dispersa (sparse precision factorisation) de un campo gaussiano de Markov (GMRF) resuelta mediante ecuaciones diferenciales estocásticas parciales (SPDE) sobre GPU, y un filtro forward en int8 que se ejecuta en un microcontrolador Arm Cortex-M mediante CMSIS-NN.
+SPDE-GMRF lane perception es un artefacto de inferencia dividida (split inference) para el seguimiento de posición de carril en conducción autónoma, publicado por el usuario itsdhruvsetty. No es un modelo de lenguaje ni una red neuronal profunda convencional: combina la estimación de un campo espacial mediante factorización de precisión dispersa (SPDE) sobre GMRF (Gaussian Markov Random Field) ejecutada en GPU con cuSPARSE y cuDSS, junto con un clasificador int8 que se ejecuta en un microcontrolador Arm Cortex-M4F mediante CMSIS-NN.
 
-La propuesta arquitectónica es un reparto de carga entre host y dispositivo: el trabajo pesado (estimación del campo espacial) se ejecuta en la GPU con cuSPARSE y cuDSS, mientras que el dispositivo embebido mantiene únicamente una recursión pequeña para seguir el modo de comportamiento por muestra. Esta división busca hacer viable la percepción de carriles en plataformas con recursos muy limitados, donde no cabe un modelo de segmentación completo.
+El problema que aborda es la separación de cargas de trabajo entre un host con GPU y un dispositivo embebido de bajos recursos: el host realiza el trabajo pesado de estimación del campo espacial y envía al dispositivo una corrección int16 por sitio, mientras el dispositivo ejecuta una pequeña recursión (un filtro forward int8) que etiqueta cada muestra de posición de carril como calm, alert, stressed o panic. El clasificador int8 requiere 40 multiplicaciones-acumulaciones y 1.802 bytes de flash.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card es extremadamente escueta: no incluye especificaciones de parámetros, contexto, idiomas ni resultados de benchmarks. La información disponible se limita a los tags, la licencia MIT y los enlaces al repositorio de código y al blog del autor.
+Es relevante por su enfoque en eficiencia extrema en el borde y por la validación cuantitativa que acompaña al artefacto, aunque todos los datos son simulados. No se trata de un modelo generativo ni de propósito general: es un componente de percepción para un pipeline concreto de detección de carril.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Campo gaussiano de Markov (GMRF) con formulación SPDE; factorización de precisión dispersa en GPU (cuSPARSE, cuDSS) más filtro forward int8 en Cortex-M (CMSIS-NN) |
+| Arquitectura | Inferencia dividida: campo espacial SPDE-GMRF en GPU (cuSPARSE, cuDSS) + filtro forward int8 en Cortex-M4F (CMSIS-NN) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
-| Tipos de cuantizacion | int8 para el filtro forward en el dispositivo Cortex-M; precisión nativa para la factorización dispersa en GPU |
-| Idiomas soportados | no disponible (no aplica: tarea de percepción visual) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa muestras secuenciales de posición de carril) |
+| Tipos de cuantizacion | int8 (clasificador en dispositivo); int16 (correcciones enviadas al dispositivo); float (referencia en host) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio apunta a código fuente, tests y clips de demo en GitHub) |
+| Formato de pesos | no disponible (código fuente y artefactos de despliegue; no se especifican safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card es un esquema de inferencia dividida. El componente principal estima un campo espacial mediante un GMRF formulado como SPDE, cuya matriz de precisión dispersa se factoriza en GPU usando las bibliotecas cuSPARSE y cuDSS de NVIDIA. El segundo componente es un filtro forward cuantizado a int8 que se ejecuta en un microcontrolador Arm Cortex-M a través de CMSIS-NN, y que rastrea el modo de comportamiento (behavioural mode) por muestra.
+La arquitectura se divide en dos etapas. En el host, la factorización de precisión dispersa (SPDE) sobre un campo gaussiano de Markov (GMRF) estima el campo espacial que modela cómo cada tramo de la ruta desplaza la posición de carril; esta etapa se ejecuta en GPU con cuSPARSE y cuDSS. El host envía al dispositivo una corrección int16 por sitio. En el dispositivo, un filtro forward int8 clasifica cada muestra de posición de carril en una de cuatro categorías (calm, alert, stressed, panic) con 40 multiplicaciones-acumulaciones y 1.802 bytes de flash.
 
-No se proporciona información sobre el proceso de entrenamiento: no se indica el conjunto de datos, el número de tokens o muestras, la composición del dataset, ni si hubo ajuste fino supervisado, RLHF o DPO. Tampoco se detalla si los parámetros del GMRF se aprenden o se fijan analíticamente. La innovación técnica declarada es el reparto de cómputo: el trabajo pesado permanece en el host y el dispositivo solo ejecuta una recursión pequeña, lo que reduce el coste energético y de memoria en el extremo embebido.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni el uso de RLHF o DPO; el artefacto no es un modelo de lenguaje y la model card no describe un proceso de entrenamiento supervisado convencional. La innovación técnica destacable es la división de la carga de trabajo entre host y dispositivo, con una recursión mínima en el borde, y la validación de que el filtro int8 y el de referencia float coinciden en el 99,66% de las muestras. Todos los datos empleados en los estudios son simulados.
 
 ## Capacidades
 
-- Percepción de carriles (lane detection) a partir de la estimación de un campo espacial modelado como GMRF/SPDE.
-- Seguimiento del modo de comportamiento por muestra mediante un filtro forward int8 en Cortex-M.
-- Inferencia dividida entre GPU (host) y microcontrolador (dispositivo).
-- Ejecución en plataformas embebidas Arm Cortex-M con CMSIS-NN.
-- Aceleración en GPU mediante cuSPARSE y cuDSS para la factorización dispersa.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales (thinking mode, visión, audio): no disponible más allá de la percepción de carriles descrita.
+- Clasificación de muestras de posición de carril en cuatro modos de comportamiento: calm, alert, stressed y panic.
+- Filtro forward int8 en Arm Cortex-M4F con 40 multiplicaciones-acumulaciones y 1.802 bytes de flash.
+- Estimación de campo espacial SPDE-GMRF en GPU mediante cuSPARSE y cuDSS.
+- Envío de correcciones int16 por sitio desde el host al dispositivo.
+- Detección de episodios de pánico: 151 de 157 episodios simulados detectados, con una tasa de falsos positivos del 0,64%.
+- Recuperación de parámetros del campo: mediana de kappa_hat/kappa_true de 0,983 y de tau_hat/tau_true de 1,013 en 40 campos simulados.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Percepción de carriles en vehículos con hardware embebido limitado: el filtro int8 en Cortex-M permite mantener el seguimiento del carril en el propio microcontrolador, mientras la GPU del vehículo o de una unidad central resuelve el campo espacial. Es adecuado porque evita desplegar un modelo de segmentación completo en el extremo.
-- Sistemas ADAS de bajo consumo: al delegar la recursión pequeña al dispositivo, el consumo energético del subsistema de percepción se reduce frente a ejecutar toda la inferencia en la GPU.
-- Prototipado en robótica móvil y vehículos a escala: el repositorio incluye tests y clips de demo que permiten validar la tubería de percepción antes de integrarla en un vehículo real.
-- Investigación en modelos gráficos probabilísticos para visión: la formulación SPDE-GMRF sirve como base para experimentar con campos gaussianos de Markov en tareas de percepción estructurada.
-- Integración en pipelines de conducción autónoma con separación host/dispositivo: útil cuando la arquitectura del vehículo ya distingue entre una unidad de cómputo central y microcontroladores de bajo nivel.
-- Docencia y reproducción de resultados: al ser código abierto con licencia MIT y acompañarse de tests, permite reproducir el esquema de inferencia dividida en laboratorio.
+- Percepción de carril en vehículos con hardware embebido limitado: el clasificador int8 en Cortex-M4F permite ejecutar el seguimiento de posición de carril en el propio vehículo, delegando la estimación del campo espacial a un host con GPU cuando hay conectividad.
+- Sistemas de alerta de fatiga o estrés del conductor: la clasificación en calm, alert, stressed y panic permite disparar avisos o ajustar la asistencia de conducción según el modo detectado.
+- Detección temprana de pérdida de control: la capacidad de detectar 151 de 157 episodios de pánico simulados con 0,28 muestras de retardo medio permite activar protocolos de seguridad con antelación.
+- Prototipado de conducción autónoma en simulación: los configs `noise_detection` y `recovery` del dataset permiten reproducir los estudios de robustez al ruido y recuperación de parámetros.
+- Despliegue en microcontroladores de bajo consumo: con 1.802 bytes de flash y 40 MACs por muestra, encaja en dispositivos Cortex-M4F con recursos muy restringidos.
+- Investigación en inferencia dividida host-dispositivo: sirve como referencia para arquitecturas que separan el cómputo pesado en GPU del cómputo ligero en el borde.
+- Validación de robustez frente a ruido de sensores: los estudios con ruido de emisión escalado de 0,5 a 2 veces permiten evaluar el comportamiento del filtro en condiciones degradadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos disponibles son estudios simulados, no benchmarks estándar de la comunidad (MMLU, HumanEval, GSM8K, etc.).
+
+| Estudio | Resultado |
+|---|---|
+| Concordancia int8 vs float | 99,66% de las muestras |
+| Robustez al ruido (0,5x a 2x ruido de emisión) | Precisión int8 dentro de 0,04 puntos de float, de 99,49% a 79,68%; concordancia mínima entre filtros del 99,25% de los pasos |
+| Detección de pánico (ruido por defecto) | 151 de 157 episodios simulados detectados; retardo medio de 0,28 muestras tras la entrada; tasa de falsos pánicos del 0,64% |
+| Recuperación de parámetros (40 campos simulados) | Mediana kappa_hat/kappa_true = 0,983; mediana tau_hat/tau_true = 1,013; todos dentro del 20% del valor real |
+
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU con soporte para cuSPARSE y cuDSS (familia NVIDIA CUDA); no se especifica modelo mínimo.
-- Microcontrolador Arm Cortex-M con soporte CMSIS-NN para el filtro int8.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible (la model card solo cita las bibliotecas CUDA, no modelos concretos como A100, H100 o RTX 4090).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: inferencia nativa CUDA en host y CMSIS-NN en dispositivo; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a esta tarea).
-- Latencia y throughput estimados: no disponible.
+- Clasificador en dispositivo: Arm Cortex-M4F con 1.802 bytes de flash y 40 multiplicaciones-acumulaciones por muestra; no requiere GPU.
+- Host: GPU NVIDIA compatible con cuSPARSE y cuDSS para la factorización de precisión dispersa; no se especifican modelos concretos ni VRAM estimada.
+- No se documenta si el artefacto cabe en GPU de consumo ni qué modelos concretos (A100, H100, RTX 4090) son compatibles.
+- Opciones de despliegue: CUDA con cuSPARSE y cuDSS en el host; CMSIS-NN en el dispositivo Cortex-M4F. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el retardo de detección se expresa en muestras (0,28 muestras), no en unidades de tiempo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de percepción de carriles con esquema de inferencia dividida GPU/Cortex-M, ni datos de rendimiento que permitan establecer una comparación cuantitativa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (inferencia dividida SPDE-GMRF para percepción de carril en Cortex-M).
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no hay especificaciones de parámetros, dataset, métricas ni validación publicada, lo que impide evaluar la calidad real del sistema.
-- Cero descargas y cero likes en Hugging Face: no hay evidencia de uso o validación por parte de la comunidad.
-- El repositorio de Hugging Face parece un artefacto de referencia; el código, los tests y las demos están en GitHub, por lo que la reproducibilidad depende de ese repositorio externo.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de contexto o idioma; en una tarea de percepción visual, la ausencia de métricas de error (precisión, recall, IoU de carril) es una laguna importante para producción.
-- La licencia MIT permite uso comercial, pero no se ofrece ninguna garantía ni soporte; el autor es un desarrollador individual.
-- La dependencia de cuDSS y cuSPARSE limita el despliegue a entornos NVIDIA CUDA, y la parte embebida exige un Cortex-M con CMSIS-NN.
-- No hay información sobre el mantenimiento del proyecto ni sobre versiones posteriores.
+- Todos los datos y estudios son simulados; no hay validación sobre datos reales de conducción.
+- No es un modelo de lenguaje ni de propósito general: su aplicación está restringida al seguimiento de posición de carril en el pipeline descrito.
+- No se documentan sesgos conocidos, pero al tratarse de datos simulados el comportamiento en dominios reales puede diferir.
+- La detección de pánico tiene una tasa de falsos positivos del 0,64% y no detecta todos los episodios (151 de 157 en simulación).
+- El rendimiento se degrada con el ruido: la precisión int8 baja del 99,49% al 79,68% al duplicar el ruido de emisión.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El artefacto tiene 0 descargas y 0 likes en Hugging Face; no hay evidencia de uso en producción.
+- No se especifican formatos de pesos ni procedimientos de entrenamiento, lo que dificulta la reproducibilidad más allá del código fuente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/itsdhruvsetty/spde-gmrf-lane-perception
-- Repositorio de código, tests y demos: https://github.com/dhruv-setty/spde-gmrf-lane-perception
-- Write-up del autor: https://dhruv-setty.github.io
+- Modelo en Hugging Face: https://huggingface.co/itsdhruvsetty/spde-gmrf-lane-perception
+- Dataset: https://huggingface.co/datasets/itsdhruvsetty/spde-gmrf-lane-perception-vectors
+- Demo: https://huggingface.co/spaces/itsdhruvsetty/split-spde-gmrf-lane-perception
+- Código fuente, tests y clips de demo: https://github.com/dhruv-setty/spde-gmrf-lane-perception
+- Write-up: https://dhruv-setty.github.io

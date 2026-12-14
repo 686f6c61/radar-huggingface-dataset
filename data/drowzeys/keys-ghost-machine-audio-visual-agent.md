@@ -2,99 +2,99 @@
 
 ## Resumen
 
-keys-ghost-machine-audio-visual-agent es un paquete de 14 voces con nombre para Fish Audio Drama 3, el modelo de texto a voz que actúa como base. No es un modelo independiente: el repositorio de Hugging Face ocupa 0,0 GB y contiene únicamente códigos de referencia de voz en JSON y muestras WAV de previsualización. Lo publica drowzeys para Boo, el agente audio/visual del proyecto keys-ghost-machine, y Vesper es la voz predeterminada.
+Keys Ghost Machine es un agente audio/visual construido sobre TensorFold que integra síntesis de voz mediante Fish Audio Drama 3, un modelo de text-to-speech. El repositorio, publicado por el usuario drowzeys, no contiene un modelo de lenguaje ni un sistema completo de pesos, sino un conjunto de catorce voces con nombre propio (siendo Vesper la voz por defecto de Boo, el agente) empaquetadas para su uso con Drama 3. El tamaño del repositorio es de 0.0 GB, lo que sugiere que los pesos reales residen en el modelo base o se descargan aparte.
 
-El artefacto resuelve un problema de reproducibilidad y selección de voces: en lugar de depender de la voz integrada aleatoria de Drama 3, ofrece 14 identidades vocales estables, con descripciones de tono y acento. Se sirve mediante TensorFold con la opción `--voices` y expone un endpoint HTTP compatible con `/v1/audio/speech`.
+El proyecto se presenta como un agente conversacional multimodal llamado Boo, que combina reconocimiento de voz (Parakeet), razonamiento (Bolt, un modelo Nemotron de 74B con 9B activos), visión (Cosmos3-Edge) y síntesis de voz (Drama 3, con Kokoro-82M como alternativa ligera). Las voces aquí publicadas están pensadas para el motor de TTS Drama 3 sobre TensorFold 1.1.5, con builds específicos para DGX Spark, Mac Apple Silicon y CUDA.
 
-Es relevante para desarrolladores que ya despliegan Drama 3 y quieren una capa de voces nombradas para agentes conversacionales, narración o asistentes. Todas las voces son sintéticas, generadas por el propio modelo, y quedan sujetas a la Fish Audio Community License; el uso en servicios alojados que generan voz para terceros requiere una licencia aparte de Fish Audio.
+La relevancia de esta ficha es limitada como modelo aislado: se trata de un artefacto de voces y configuración de un agente mayor, no de un modelo entrenado desde cero. La licencia es la Fish Audio Community License, que restringe el uso comercial, y el idioma declarado es únicamente inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para Drama 3; este repositorio no contiene pesos de modelo, solo códigos de voz y previsualizaciones |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE; no disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible; se menciona un build NVFP4 pruned de Drama 3 de aproximadamente 21 GB |
-| Idiomas soportados | Inglés (en) en las 14 voces |
-| Licencia | Fish Audio Community License (other); los servicios alojados para terceros requieren licencia adicional de Fish Audio |
-| Formato de pesos | JSON (códigos de referencia: `drama3-http-voice/1` y `drama3-voice/1`) y WAV (previews); no hay safetensors, GGUF ni pesos del modelo en este repositorio |
-| Tamaño del repositorio | 0,0 GB |
-| Pipeline | text-to-speech |
+| Arquitectura | TTS basado en Drama 3 (arquitectura del modelo base no detallada en la informacion disponible) |
+| Parametros totales | no disponible (Drama 3 base; el repo de voces no declara parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit NVFP4 (checkpoint pruned) mencionado para Drama 3 en Mac; no se detallan otras |
+| Idiomas soportados | en (ingles) |
+| Licencia | fish-audio-community-license (other) |
+| Formato de pesos | no disponible (repo de 0.0 GB; pesos en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ni publica un modelo nuevo. Las 14 voces son tomas de la voz integrada de Drama 3, generadas por el propio modelo; no interviene ninguna persona grabada. Para cada voz se generaron muchas tomas de una misma línea y se puntuaron según tono (pitch), tasa de error de palabras con Parakeet v3 y acento con SpeechBrain CommonAccent. Las tomas elegidas se codificaron con el códec de Drama 3 en códigos de referencia.
+El repositorio no documenta la arquitectura interna de Drama 3 ni el proceso de entrenamiento de las voces. La model card describe el uso de un checkpoint NVFP4 pruned sobre Metal para Drama 3 en Mac, y menciona un motor propietario de TensorFold (versiones 1.1.4-keys.1 y 1.1.5) que optimiza la latencia del primer audio en una voz con nombre. No se especifican tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-Hay dos formatos: `voices/mac/NAME.json` usa `drama3-http-voice/1` (códigos frame-major con descripción) para el build Metal de TensorFold en Apple silicon; `voices/spark/NAME.json` usa `drama3-voice/1` (códigos `[10, frames]` con `codes_sha256`) para el build CUDA de plotarmordev. La arquitectura, el número de parámetros y los datos de entrenamiento de Drama 3 no se detallan en la información disponible.
+La innovación técnica destacable no está en el modelo de voces sino en la infraestructura: el motor de TensorFold reutiliza el prefill de referencia de una voz para reducir el tiempo hasta el primer audio (67–79 ms en el motor keys frente a 107–343 ms en el stock 1.1.5). También se documenta un kernel de una fila para Drama 3 y ajustes de cuBLASLt 13.1 en Docker. El agente completo integra Bolt (Nemotron 74B-A9B), Cosmos3-Edge para cámara, Parakeet para ASR y Kokoro-82M como voz ligera opcional.
 
 ## Capacidades
 
-- Síntesis de voz en inglés con 14 voces nombradas: Vesper, Elara, Lyra, Imogen, Seren, Aria, Oliver, Skye, Atlas, Milo, June, Nova, Sam y Wren.
-- Acentos británico y estadounidense, con descripciones de tono y estilo para cada voz.
-- Voz predeterminada Vesper (femenina británica, grave, suave y segura).
-- Endpoint HTTP compatible con la ruta `/v1/audio/speech`, pensado para integrarse en aplicaciones y agentes.
-- Salida en formato WAV mediante la API de TensorFold.
-- Previsualizaciones `previews/NAME.wav` con una frase de muestra por voz.
-- Integración con Boo, el agente audio/visual del proyecto keys-ghost-machine.
-- No incluye tool calling, razonamiento, generación de código, matemáticas, visión ni entrada de audio; es un paquete de voces para texto a voz.
+- Síntesis de voz en inglés con catorce voces con nombre propio (Vesper por defecto).
+- Integración como capa de voz de un agente audio/visual (Boo) con respuestas habladas.
+- Alternativa de voz ligera mediante Kokoro-82M (Apache-2.0), con voces como bf_emma y af_heart.
+- Conmutación Full/Lite por conversación en la interfaz del agente.
+- Soporte de despliegue en DGX Spark, Mac Apple Silicon (macOS 26+) y CUDA/Docker.
+- No se documentan tool calling, function calling ni razonamiento multi-paso en este repositorio de voces.
 - No se documentan capacidades multilingües más allá del inglés.
+- No se documentan modos de pensamiento, visión ni audio de entrada en el propio repo de voces.
 
 ## Casos de uso
 
-- Agente conversacional Boo: usar Vesper como voz predeterminada para respuestas de Boo en inglés, aprovechando el endpoint HTTP de TensorFold para integrar la síntesis en el bucle del agente.
-- Narración de audiolibros y storytelling: seleccionar Atlas para pasajes narrativos pausados y Vesper o Imogen para narración femenina, manteniendo una identidad vocal estable durante capítulos largos.
-- Asistente de atención al cliente: emplear Sam, con tono claro y animado, en respuestas automatizadas de helpdesk en inglés; el endpoint permite generar audio bajo demanda desde un backend.
-- Prototipado de personajes para videojuegos: alternar entre voces como Nova, Milo, Wren y Oliver para dar identidades diferenciadas a personajes no jugadores en demos y pruebas de concepto.
-- Contenido educativo y explicativos: usar June o Imogen para locuciones conversacionales y articuladas en cursos, tutoriales o materiales de formación en inglés.
-- Anuncios y notificaciones de producto: emplear Nova o Aria para mensajes breves y energéticos, o Skye para un tono más sobrio y constante.
-- Doblaje de demos en inglés: elegir voces británicas como Elara, Lyra o Seren para presentaciones y vídeos promocionales dirigidos a audiencias del Reino Unido.
-- Pruebas de integración TTS: levantar TensorFold con `--voices voices/mac` o `voices/spark` y validar la integración con una petición `curl` al endpoint `/v1/audio/speech`.
+- Agente conversacional por voz: las voces permiten que Boo responda hablando en inglés con latencia de primer audio de 67–79 ms en Mac con el motor keys, adecuado para diálogo en tiempo real.
+- Asistente en hardware de borde: el despliegue en DGX Spark con Drama 3 ofrece respuestas voz a voz de 0,47–0,55 s, útil para prototipos de asistente local sin nube.
+- Demostraciones de agente multimodal: combinando Bolt, Cosmos3-Edge y Parakeet, las voces sirven para presentar un agente que ve, entiende y habla en una sola máquina.
+- Entornos con memoria limitada: la variante Kokoro Lite reduce el uso en unos 40 GB en DGX Spark y responde en 0,33–0,40 s, apropiada para equipos que comparten memoria con otras cargas.
+- Pruebas de UX de voz: el conmutador Full/Lite por conversación permite comparar calidad y latencia de dos motores TTS en la misma sesión.
+- Investigación en TTS comparativo: el repositorio facilita evaluar Drama 3 frente a Kokoro-82M en el mismo pipeline de agente, con métricas de latencia documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas de latencia:
+
+| Metrica | Valor |
+|---|---|
+| Primer audio, Drama 3 en Mac (motor keys 1.1.4) | 67–79 ms (en conversacion); ~60 ms en caliente |
+| Primer audio, Drama 3 en Mac (stock 1.1.5) | 107–343 ms |
+| Primer audio, Bolt en DGX Spark | 77–81 ms |
+| Primer audio, Cosmos3-Edge | 78 ms |
+| Voz a voz, Drama 3 Full en DGX Spark | 0,47–0,55 s (antes 1,0–1,1 s) |
+| Voz a voz, Kokoro Lite en DGX Spark | 0,33–0,40 s |
 
 ## Requisitos de hardware
 
-- Pesos de Drama 3: aproximadamente 21 GB en el build NVFP4 pruned; alrededor de 28 GB en Mac con Apple silicon (macOS 26, Metal) y unos 21 GB en NVIDIA DGX Spark (CUDA 13).
-- Stack completo de Boo: aproximadamente 79 GB en Mac (mínimo 96 GB de memoria unificada, recomendado 128 GB o más) y unos 61 GB en DGX Spark.
-- VRAM estimada para inferencia: al menos unos 21 GB para los pesos de Drama 3; no hay datos oficiales confirmados para GPUs de consumo. Un build de 21 GB podría requerir 24 GB de VRAM o más, pero es una estimación no verificada.
-- GPU recomendadas: Apple silicon con Metal y NVIDIA DGX Spark con CUDA 13. No se mencionan A100, H100 ni RTX 4090 en la información disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño de los pesos y el stack completo sugieren requisitos altos de memoria.
-- Opciones de despliegue: TensorFold con builds Metal y CUDA, y API HTTP compatible con `/v1/audio/speech`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; Drama 3 en 4-bit NVFP4 se usa en Mac y DGX Spark.
+- DGX Spark: Drama 3 Full requiere aproximadamente 48 GB de memoria libre para la instalación Lite; Lite ahorra unos 40 GB frente a Full.
+- Mac Apple Silicon: macOS 26+, 96 GB recomendados y 64 GB ajustados para la variante Lite.
+- GPU recomendadas: DGX Spark (CUDA), Apple Silicon (Metal) y CUDA genérica mediante Docker con `--gpus all`.
+- Cabe en GPU de consumo: no se documenta soporte para RTX 4090 u otras GPU de consumo; el foco está en DGX Spark y Mac.
+- Opciones de despliegue: instalador `install.sh` con `--voice lite|full|both`, Docker (`ghcr.io/drowzeys/keys-ghost-machine-audio-visual-agent:0.3.0`) y el comando `kgm` para gestión.
+- Latencia y throughput: primer audio de 60–81 ms y voz a voz de 0,33–0,77 s según motor y hardware; no se documenta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Qué es | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| keys-ghost-machine voices | Pack de 14 voces para Drama 3 | No aplica | No disponible | en | Fish Audio Community License | Hugging Face; 0 descargas y 0 likes |
-| Fish Audio Drama 3 | Modelo TTS base | No disponible | No disponible | No disponible | Fish Audio Community License | Hugging Face |
-| Drama 3 NVFP4 Pruned | Build cuantizado de Drama 3 | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-
-La comparación cuantitativa no está disponible: la información proporcionada no incluye parámetros, contexto ni benchmarks de Drama 3 ni de sus builds. La diferencia principal es que este repositorio no es un modelo, sino una capa de 14 voces nombradas y reproducibles sobre Drama 3.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Keys Ghost Machine (voces Drama 3) | no disponible | no disponible | fish-audio-community-license | Hugging Face, 0 descargas | Voces para agente Boo, solo ingles |
+| Kokoro-82M | 82M | no disponible | Apache-2.0 | Hugging Face (hexgrad) | Voz ligera, licencia permisiva, sin clonacion ni emocion |
+| Fish Audio Drama 3 (base) | no disponible | no disponible | fish-audio-community-license | Hugging Face (fishaudio) | Modelo base sobre el que se construyen las voces |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere Drama 3 y TensorFold para funcionar.
-- Solo soporta inglés según la model card; no se documentan otros idiomas.
-- La licencia Fish Audio Community License impone restricciones; los servicios alojados que generan voz para terceros necesitan una licencia separada de Fish Audio.
-- Las voces son sintéticas y no corresponden a personas reales, pero la síntesis de voz puede usarse de forma indebida para suplantación o spam.
-- Representación limitada: mayoría de voces femeninas y acentos británico o estadounidense; no se documentan otras variedades.
-- Sin datos de benchmarks, latencia, throughput ni límites de longitud de entrada.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la información.
-- Los ficheros de voz están separados por plataforma (`mac` y `spark`); usar el formato equivocado puede provocar fallos de carga.
-- El repositorio fue creado y actualizado en 2026 y no se documenta un historial de mantenimiento.
-- La model card no detalla la arquitectura ni el proceso de entrenamiento de Drama 3.
+- El repositorio no contiene pesos propios (0.0 GB); depende del modelo base fishaudio/drama-3 y de la infraestructura TensorFold.
+- Idioma limitado al inglés; no se documenta soporte multilingüe.
+- La licencia Fish Audio Community License restringe el uso comercial; revisar el enlace de licencia antes de desplegar en producción.
+- Kokoro Lite no ofrece clonación de voz, control de emoción ni las catorce voces de Drama 3.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al ser un sistema de voz sobre un agente LLM, hereda los sesgos del modelo de razonamiento (Bolt).
+- Requisitos de hardware elevados (DGX Spark o Mac de gama alta); no hay soporte documentado para GPU de consumo.
+- El proyecto está en versión 0.3.0 con historial de correcciones (v0.2.1, v0.2.2) que indican inestabilidad temprana en instalaciones y Docker.
+- Cero descargas y un solo like sugieren adopción muy limitada y poca validación externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/drowzeys/keys-ghost-machine-audio-visual-agent
-- Modelo base Fish Audio Drama 3: https://huggingface.co/fishaudio/drama-3
-- Build NVFP4 pruned de Drama 3: https://huggingface.co/plotarmordev/drama-3-NVFP4-Pruned
-- Repositorio GitHub del agente Boo: https://github.com/drowzeys/keys-ghost-machine-audio-visual-agent
-- TensorFold: https://github.com/plotarmordev/TensorFold
-- Issues del proyecto: https://github.com/drowzeys/keys-ghost-machine-audio-visual-agent/issues
-- Licencia Fish Audio Community License: https://huggingface.co/fishaudio/drama-3
+- Hugging Face: https://huggingface.co/drowzeys/keys-ghost-machine-audio-visual-agent
+- Modelo base Drama 3: https://huggingface.co/fishaudio/drama-3
+- Repositorio del agente: https://github.com/drowzeys/keys-ghost-machine-audio-visual-agent
+- TensorFold: https://github.com/ashhart/TensorFold
+- Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Instalador: https://raw.githubusercontent.com/drowzeys/keys-ghost-machine-audio-visual-agent/main/install.sh
+- Imagen Docker: ghcr.io/drowzeys/keys-ghost-machine-audio-visual-agent:0.3.0

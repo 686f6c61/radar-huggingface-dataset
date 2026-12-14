@@ -2,89 +2,83 @@
 
 ## Resumen
 
-privateboss/Continuous_MarsLander_NoWind_NoTubulence es un repositorio publicado en Hugging Face por el usuario privateboss el 20 de octubre de 2026. En la información disponible no consta pipeline declarado, no se declaran idiomas, no tiene descargas ni "me gusta", y su model card se reduce a la línea de metadatos de licencia (openmdw-1.1), sin texto descriptivo, sin tabla de resultados y sin instrucciones de uso. No hay datos publicados sobre arquitectura, número de parámetros, longitud de contexto ni proceso de entrenamiento.
+`privateboss/Continuous_MarsLander_NoWind_NoTubulence` es un repositorio publicado en Hugging Face por el usuario `privateboss` bajo la licencia OpenMDW-1.1. Por el identificador del repositorio, todo apunta a un artefacto de aprendizaje por refuerzo entrenado sobre el entorno continuo de aterrizaje de la nave en Marte (Mars Lander) de OpenAI Gym/Gymnasium, concretamente en una variante sin viento ni turbulencia. No se trata, por tanto, de un modelo de lenguaje ni de un modelo fundacional, sino de un agente o política entrenada para una tarea de control.
 
-El identificador sugiere un agente de aprendizaje por refuerzo para una tarea de aterrizaje en control continuo (una variante "MarsLander" de los entornos clásicos de aterrizaje, configurada sin viento y sin turbulencia). Es una inferencia a partir del nombre del repositorio, no un dato documentado: nada en la información proporcionada confirma el algoritmo, el entorno, el formato de los pesos ni el framework utilizado.
+La model card publicada es practicamente vacia: solo contiene el bloque de metadatos con la licencia, sin descripcion del algoritmo, la arquitectura de red, el numero de pasos de entrenamiento, las recompensas obtenidas ni las instrucciones de uso. El repositorio no registra descargas ni interacciones, y no declara pipeline, idiomas ni formato de pesos.
 
-Su relevancia práctica es limitada: no es evaluable como modelo de lenguaje ni como sistema de propósito general, y sirve sobre todo como ejemplo de artefacto publicado sin documentación ni trazabilidad. Cualquier uso requeriría inspeccionar los ficheros del repositorio o contactar con el autor.
+Su relevancia es, por tanto, limitada y de caracter didactico o experimental: puede servir como referencia de un agente de control continuo resuelto, pero no hay informacion publica que permita evaluar su calidad, reproducibilidad o rendimiento. Cualquier uso en produccion requeriria inspeccionar directamente los ficheros del repositorio, que no estan descritos en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Longitud de contexto | no disponible (no aplicable si se trata de una política de control) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (presumiblemente una politica de RL para control continuo; no confirmado) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | openmdw-1.1 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM, red densa para política de control u otra), ni el volumen de datos de entrenamiento, ni si hubo ajuste por refuerzo con retroalimentación humana, DPO u otra técnica de alineamiento. Tampoco se indica el framework de entrenamiento ni el número de pasos o episodios.
+No hay informacion publicada sobre la arquitectura de la politica ni sobre el algoritmo de entrenamiento empleado (PPO, SAC, DDPG u otro). El nombre del repositorio sugiere un entorno de control continuo con espacio de acciones bidimensional (motor principal y motores de orientacion) y observaciones de ocho dimensiones, correspondiente al clasico `LunarLanderContinuous-v2`/`LunarLanderContinuous-v3` de Gymnasium, con las perturbaciones de viento y turbulencia desactivadas.
 
-El único metadato técnico verificable es la licencia (openmdw-1.1) y la etiqueta de región (`region:us`). Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no debe asumirse en un contexto de producción.
+Tampoco se documentan el numero de pasos de entrenamiento, las semillas utilizadas, la funcion de recompensa ni el proceso de evaluacion. No se puede confirmar si se trata de un unico agente entrenado con PPO, de un checkpoint intermedio o de una politica destilada.
 
 ## Capacidades
 
-- Generación de texto: no documentada.
-- Razonamiento, código y matemáticas: no documentados.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (no se declara ningún idioma).
-- Capacidades especiales (modo thinking, visión, audio): no documentadas.
-- Si la hipótesis de agente de control continuo fuese correcta, la única capacidad esperable sería producir acciones continuas a partir de observaciones del entorno, pero esto no está confirmado por el autor.
+- Control continuo de un agente en el entorno de aterrizaje lunar (acciones de motor principal y de orientacion).
+- Presumiblemente, aterrizaje estabilizado en condiciones deterministas (sin viento ni turbulencia), segun indica el nombre del repositorio.
+- No dispone de capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico mas alla de la politica de control entrenada.
+- No tiene capacidades multilingues.
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
 
 ## Casos de uso
 
-- Reproducción de experimentos de aprendizaje por refuerzo: el repositorio podría contener pesos de una política entrenada para una tarea de aterrizaje en control continuo; habría que verificar primero los ficheros y el entorno exacto antes de intentar cargarlos.
-- Docencia y ejemplos de entornos de control: útil como material de partida en un curso de RL, siempre que se documento previamente qué entorno y qué versión de API espera el artefacto.
-- Comparación de políticas en un banco de pruebas interno: si se confirma que es una política de aterrizaje, podría servir como referencia base frente a entrenamientos propios, con la cautela de que no hay métricas publicadas.
-- Auditoría de artefactos publicados: caso de estudio sobre repositorios sin model card, sin pipeline y sin métricas, útil para diseñar checklists de revisión antes de adoptar un modelo de terceros.
-- Archivado y preservación: el repositorio puede citarse como evidencia de una configuración concreta (sin viento ni turbulencia), pero sin garantías de mantenimiento ni soporte del autor.
-- Integración en pipelines de evaluación de entornos: solo tras inspección manual del contenido; no se recomienda automatizar su descarga y ejecución sin validar previamente el formato y la licencia.
-- Cualquier uso en producción orientado a usuario final: no recomendado con la información disponible, al no existir documentación de comportamiento, límites ni sesgos.
+- Reproduccion de experimentos de RL: cargar la politica en Gymnasium para comparar curvas de recompensa frente a agentes propios en el mismo entorno sin perturbaciones.
+- Material didactico: ilustrar como se resuelve un problema de control continuo con espacio de acciones bidimensional en un curso de aprendizaje por refuerzo.
+- Baseline de referencia: usar el agente como linea base en experimentos que introduzcan viento o turbulencia y medir la degradacion del rendimiento.
+- Pruebas de infraestructura de evaluacion: validar pipelines de simulacion y registro de episodios antes de entrenar agentes propios.
+- Estudio de robustez: comparar el comportamiento del agente en variantes del entorno con y sin perturbaciones para analizar sensibilidad.
+- Demostracion en entornos educativos o divulgativos: mostrar visualmente un aterrizaje lunar controlado por una politica entrenada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Métricas específicas de la tarea (recompensa media, tasa de aterrizaje) | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. No constan recompensas medias, tasas de exito ni curvas de aprendizaje en la model card ni en los metadatos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamaño y formato de los pesos, que no se documentan.
+- VRAM estimada para inferencia: no disponible; para una politica de RL de este tipo es habitual que quepa en CPU, pero no hay datos publicados que lo confirmen.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificable. Si el artefacto fuese una política de control de pequeña dimensión, cabría incluso en CPU, pero es una hipótesis sin confirmar.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con librerías de RL como Stable-Baselines3 o Gymnasium.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; previsiblemente si, dado el reducido tamano tipico de estas politicas, pero sin datos oficiales.
+- Opciones de despliegue: no documentadas; requeriria inspeccionar los ficheros del repositorio para determinar el formato (por ejemplo, pesos de PyTorch, Stable-Baselines3 o similar).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| privateboss/Continuous_MarsLander_NoWind_NoTubulence | no disponible | no disponible | no disponible | openmdw-1.1 | Hugging Face, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| privateboss/Continuous_MarsLander_NoWind_NoTubulence | no disponible | no aplica | no disponible | openmdw-1.1 | Hugging Face |
+| Agentes PPO de referencia para LunarLanderContinuous (Stable-Baselines3) | no disponible | no aplica | no disponible en esta ficha | MIT (biblioteca) | Codigo abierto |
+| Politicas SAC/DDPG para LunarLanderContinuous (implementaciones de la comunidad) | no disponible | no aplica | no disponible en esta ficha | variable | Repositorios comunitarios |
 
-No se ha identificado en la información proporcionada ningún modelo comparable de la misma categoría, ni por tamaño ni por tarea. La ausencia de pipeline, idiomas y métricas impide establecer una comparación técnica fundamentada.
+No se dispone de datos de rendimiento comparables publicados para este repositorio concreto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: sin model card descriptiva, sin instrucciones de uso y sin ficha de datos de entrenamiento.
-- Imposibilidad de evaluar sesgos, alucinación o robustez: no hay información sobre datos, comportamiento ni evaluación.
-- Riesgo de interpretación errónea del identificador: el nombre sugiere una tarea de control, pero podría no corresponder a un modelo utilizable fuera de su entorno original.
-- Licencia openmdw-1.1: se desconoce en la información disponible si impone restricciones adicionales al uso comercial; debe consultarse el texto completo de la licencia antes de cualquier despliegue.
-- Sin mantenimiento verificable: el repositorio se creó y actualizó el mismo día, con cero descargas y cero interacciones, lo que sugiere un artefacto de uso personal o experimental.
-- Sin garantías de compatibilidad: no se declara framework, versión de entorno ni formato de serialización, por lo que la carga puede fallar.
-- No apto como sustituto de un modelo de lenguaje: nada indica capacidades de generación de texto, razonamiento o código.
+- La model card no contiene descripcion tecnica, lo que impide verificar el algoritmo, el entrenamiento y la calidad del agente.
+- El agente esta entrenado, segun el nombre, sin viento ni turbulencia; su comportamiento en entornos con perturbaciones es desconocido y probablemente degradado.
+- No hay evidencia publicada de tasas de exito ni de recompensas medias.
+- El repositorio no registra descargas ni interacciones, por lo que no hay senales de validacion por parte de la comunidad.
+- La licencia OpenMDW-1.1 debe revisarse antes de cualquier uso comercial; no se detallan en la informacion disponible las obligaciones concretas de atribucion o redistribucion.
+- No es un modelo de lenguaje: no debe emplearse para tareas de generacion de texto, codigo o razonamiento.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe el riesgo de sobreinterpretar el comportamiento del agente fuera del entorno para el que fue entrenado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/privateboss/Continuous_MarsLander_NoWind_NoTubulence
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

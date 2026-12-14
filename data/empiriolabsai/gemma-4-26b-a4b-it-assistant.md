@@ -2,88 +2,95 @@
 
 ## Resumen
 
-Gemma 4 26B A4B it assistant es un checkpoint de tipo *drafter* para decodificación especulativa (Multi-Token Prediction, MTP) asociado a la familia Gemma 4 de Google DeepMind. No es un modelo generativo autónomo: se trata de un modelo auxiliar, más pequeño y rápido, que predice varios tokens por delante y que el modelo objetivo (Gemma 4 26B A4B) verifica en paralelo, acelerando la decodificación hasta 3x sin alterar la calidad de la generación.
+Gemma 4 26B A4B it assistant es un checkpoint drafter de Multi-Token Prediction (MTP) desarrollado por Google DeepMind, publicado como parte de la familia Gemma 4. No es un modelo generativo independiente, sino un modelo auxiliar mas pequeno y rapido que se acopla al modelo objetivo Gemma 4 26B A4B para acelerar la decodificacion especulativa: predice varios tokens por delante que el modelo grande verifica en paralelo, logrando hasta 3x de speedup en decodificacion sin alterar la calidad de la salida. El repositorio analizado es un mirror sin modificaciones del original de Google.
 
-Este repositorio concreto (`empiriolabsai/gemma-4-26B-A4B-it-assistant`) es un *mirror* no modificado del original `google/gemma-4-26B-A4B-it-assistant`, publicado en el commit `6e5aaaf4c42b98394530b8fda2e95cadd65c151c`. Todos los ficheros coinciden en nombre, tamaño y SHA-256 con el original, y conserva la licencia Apache 2.0. El autor del modelo es Google DeepMind; el mirror lo mantiene empiriolabsai.
+La familia Gemma 4 emplea arquitecturas densas y Mixture-of-Experts con ventanas de contexto de hasta 256K tokens, soporte multilingue de mas de 140 idiomas y capacidades multimodales (texto, imagen, video y audio segun la variante). El modelo 26B A4B es la variante MoE de tamano medio, pensada para GPUs de consumo y estaciones de trabajo, con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones activos por token (de ahi "A4B").
 
-La relevancia de este checkpoint es práctica: permite reducir la latencia de inferencia de Gemma 4 26B A4B en escenarios de baja latencia y despliegue en dispositivo, manteniendo exactamente la misma distribución de salida que la generación estándar. La familia Gemma 4 es multimodal (texto e imagen, con audio en E2B, E4B y 12B), soporta más de 140 idiomas y ventanas de contexto de hasta 256K tokens en los modelos medianos.
+La relevancia de este checkpoint drafter es practica: permite desplegar Gemma 4 26B A4B con latencias mucho menores en produccion y en dispositivos, manteniendo exactamente la misma distribucion de salida que la generacion estandar. Este mirror concreto tiene un tamano de repo de 0,9 GB y 419.711.236 parametros en pesos completos, coherente con un drafter compacto acoplado al modelo principal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención híbrida (sliding window local + atención global, capa final siempre global); checkpoint drafter MTP para decodificación especulativa |
-| Parámetros totales | 419.711.236 (según safetensors del repo); el modelo objetivo 26B A4B de la familia es MoE |
-| Parámetros activos | no disponible para el drafter (el objetivo 26B A4B es MoE, pero el número de parámetros activos no se detalla en la información proporcionada) |
-| Longitud de contexto | no disponible para el drafter; el modelo objetivo de la familia soporta hasta 256K tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible para el drafter; la familia Gemma 4 soporta más de 140 idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer con atencion hibrida (sliding window local + atencion global), checkpoint drafter de Multi-Token Prediction (MTP) para decodificacion especulativa |
+| Parametros totales | 419.711.236 (pesos del drafter, segun metadatos del Hub); el modelo objetivo Gemma 4 26B A4B tiene ~26B totales |
+| Parametros activos | ~4B en el modelo objetivo MoE (A4B); no disponible para el drafter |
+| Longitud de contexto | Hasta 256K tokens en los modelos medios de la familia Gemma 4 (heredado del modelo objetivo) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Mas de 140 idiomas en la familia Gemma 4; lista concreta no disponible |
+| Licencia | Apache 2.0 (con license_link a la licencia especifica de Gemma 4) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un drafter de Multi-Token Prediction (MTP) que se integra en un pipeline de decodificación especulativa junto al modelo objetivo Gemma 4 26B A4B. La familia Gemma 4 emplea una atención híbrida que intercala atención local de ventana deslizante con atención global completa, garantizando que la última capa sea siempre global; las capas globales usan claves y valores unificados y RoPE proporcional (p-RoPE) para optimizar memoria en contextos largos. Los modelos medianos de la familia soportan 256K tokens de contexto.
+El checkpoint es un drafter MTP: un modelo mas pequeno y rapido que extiende el modelo base para la decodificacion especulativa. En este esquema, el drafter predice varios tokens hacia delante y el modelo objetivo (Gemma 4 26B A4B) los verifica en paralelo, aceptando o rechazando cada token. El resultado es una aceleracion de hasta 3x en decodificacion garantizando exactamente la misma calidad que la generacion estandar, lo que lo hace idoneo para aplicaciones de baja latencia y ejecucion en dispositivo.
 
-La familia Gemma 4 incluye variantes densas (E2B, E4B, 12B Unified, 31B Dense) y una variante MoE (26B A4B), con ventanas deslizantes de 512 o 1024 tokens según el tamaño, vocabulario de 262K y soporte multimodal de texto e imagen (audio en E2B, E4B y 12B). El 12B Unified es una arquitectura sin encoder que proyecta directamente parches de imagen y formas de onda de audio. No se detalla en la información proporcionada el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO para este drafter.
+El modelo objetivo pertenece a la familia Gemma 4, que combina arquitecturas densas y MoE. Emplea un mecanismo de atencion hibrido que intercala atencion local de ventana deslizante con atencion global completa, asegurando que la capa final sea siempre global. Para optimizar memoria en contextos largos, las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE). La familia incorpora modos de razonamiento configurables, soporte nativo del rol system, function calling y capacidades multimodales. Los detalles concretos del dataset de entrenamiento del drafter (numero de tokens, composicion, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Aceleración de decodificación: predice varios tokens por delante para que el modelo objetivo los verifique en paralelo, con hasta 3x de speedup y calidad idéntica a la generación estándar.
-- Integración en pipelines de decodificación especulativa junto a Gemma 4 26B A4B.
-- Orientado a escenarios de baja latencia y despliegue en dispositivo.
-- Hereda del modelo objetivo las capacidades de razonamiento con modos de pensamiento configurables, codificación, function calling nativo y soporte de rol `system`.
-- Multilingüismo heredado de la familia (más de 140 idiomas).
-- Multimodalidad heredada del objetivo (texto e imagen; audio solo en las variantes E2B, E4B y 12B).
+- Aceleracion de decodificacion especulativa: predice varios tokens por delante para que el modelo objetivo los verifique en paralelo, con hasta 3x de speedup.
+- Generacion de texto con calidad identica a la generacion estandar del modelo objetivo (sin degradacion por el uso del drafter).
+- Razonamiento con modos de pensamiento configurables (heredado del modelo objetivo Gemma 4).
+- Generacion de codigo y capacidades agenticas mejoradas en la familia Gemma 4.
+- Soporte nativo de function calling y tool calling en el modelo objetivo.
+- Soporte nativo del rol system para conversaciones estructuradas y controlables.
+- Capacidades multimodales del modelo objetivo: texto e imagen en todas las variantes; audio en E2B, E4B y 12B; video en la familia.
+- Soporte multilingue de mas de 140 idiomas en el modelo objetivo.
+- Orientado a despliegue de baja latencia y en dispositivo.
 
 ## Casos de uso
 
-- Inferencia de baja latencia en producción: desplegar el drafter junto a Gemma 4 26B A4B para reducir el tiempo por token en servicios interactivos, manteniendo la misma calidad de salida.
-- Asistentes en tiempo real: usar la decodificación especulativa para sostener conversaciones multi-turno con latencia percibida baja, especialmente en despliegues con contexto largo.
-- Despliegue en dispositivo y edge: aprovechar el reducido tamaño del drafter (0,9 GB de repo) para acelerar la generación en equipos con recursos limitados.
-- Generación de código en pipelines: acelerar la salida de código en herramientas de autocompletado o CI/CD donde la latencia por token es crítica.
-- Agentes autónomos multi-paso: reducir el coste temporal de cadenas de razonamiento y llamadas a herramientas al verificar varios tokens por paso.
-- Servicios multilingües: mantener la cobertura de más de 140 idiomas del modelo objetivo con menor latencia en atención al cliente automatizada.
-- Evaluación y benchmarking: usar el drafter para medir el impacto del MTP en throughput sin modificar la distribución de salida del modelo objetivo.
+- Inferencia de baja latencia en produccion: usar el drafter junto a Gemma 4 26B A4B en un pipeline de decodificacion especulativa para reducir el tiempo por token hasta 3x en servicios de generacion de texto interactivos.
+- Asistentes en tiempo real: en aplicaciones de chat o voz donde la latencia percibida es critica, el drafter permite respuestas mas rapidas manteniendo la calidad del modelo grande.
+- Despliegue en dispositivo y edge: al ser un checkpoint compacto (0,9 GB de repo), se puede empaquetar junto al modelo objetivo en portatiles y estaciones de trabajo con recursos limitados.
+- Generacion de codigo en pipelines de CI/CD: acelera la generacion de parches y sugerencias en herramientas de desarrollo integradas, aprovechando el function calling del modelo objetivo.
+- Agentes autonomos multi-paso: reduce el coste por paso en bucles de razonamiento y llamadas a herramientas, donde la latencia acumulada es un cuello de botella.
+- Servicios multilingues de atencion al cliente: el modelo objetivo cubre mas de 140 idiomas y el drafter mantiene la velocidad en conversaciones multi-turno con contexto largo.
+- Procesamiento de documentos con contexto largo: con ventanas de hasta 256K tokens en el modelo objetivo, el drafter acelera el resumen y la extraccion sobre documentos extensos.
+- Evaluacion e investigacion: referencia para estudiar tecnicas de decodificacion especulativa y MTP sobre arquitecturas MoE hibridas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una aceleración de hasta 3x en decodificación con la misma calidad, pero no incluye tablas de MMLU, HumanEval, GSM8K ni métricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica una aceleracion de decodificacion de hasta 3x con calidad identica a la generacion estandar; no se aportan cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia absolutos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; el repo ocupa 0,9 GB en safetensors y el drafter tiene 419,7M de parámetros, por lo que cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponible; al ser un drafter auxiliar, debe ejecutarse junto al modelo objetivo Gemma 4 26B A4B, cuyos requisitos dominan el despliegue.
-- Cabe en GPU de consumo: sí, el drafter por sí solo; el modelo objetivo 26B A4B requiere hardware de mayor capacidad.
-- Opciones de despliegue: transformers (librería declarada); no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: hasta 3x de speedup en decodificación según la model card; no se aportan cifras absolutas.
+- VRAM estimada para inferencia: el drafter ocupa aproximadamente 0,9 GB en precision original; la VRAM total depende del modelo objetivo Gemma 4 26B A4B y de su cuantizacion, cuyos valores no estan disponibles en la informacion proporcionada.
+- GPU recomendadas: no disponible de forma especifica; la familia Gemma 4 esta pensada para GPUs de consumo y estaciones de trabajo (12B, 26B A4B, 31B) y para servidores en los tamanos mayores.
+- Cabe en GPU de consumo: el drafter si (menos de 1 GB); el modelo objetivo MoE de ~26B requiere cuantizacion para GPUs de consumo, sin datos concretos disponibles.
+- Opciones de despliegue: transformers (libreria declarada); el resto de runtimes (vLLM, llama.cpp, Ollama, TGI) no se confirman en la informacion disponible.
+- Latencia y throughput estimados: hasta 3x de speedup en decodificacion frente a la generacion estandar; cifras absolutas no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 26B A4B it assistant (este repo, mirror) | 419,7M (drafter) | no disponible | Drafter MTP para decodificación especulativa | Apache 2.0 | Hugging Face (mirror) |
-| google/gemma-4-26B-A4B-it-assistant (original) | 419,7M (drafter) | no disponible | Drafter MTP para decodificación especulativa | Apache 2.0 | Hugging Face (original) |
-| Gemma 4 26B A4B (modelo objetivo) | 26B (MoE) | 256K | Generación multimodal | Apache 2.0 | Hugging Face |
+| Gemma 4 26B A4B it assistant (este checkpoint) | 419,7M (drafter) | Hasta 256K (modelo objetivo) | Drafter MTP para decodificacion especulativa | Apache 2.0 | Hugging Face (mirror de google/gemma-4-26B-A4B-it-assistant) |
+| Gemma 4 26B A4B (modelo objetivo) | ~26B totales, ~4B activos | Hasta 256K | MoE multimodal | Apache 2.0 | Hugging Face (Google) |
+| Gemma 4 31B Dense | 30,7B | 256K | Densa, texto e imagen | Apache 2.0 | Hugging Face (Google) |
+| Gemma 4 12B Unified | 11,95B | 256K | Densa sin encoders, texto, imagen y audio | Apache 2.0 | Hugging Face (Google) |
 
-No se dispone de información sobre otros drafters comparables de la competencia en la documentación proporcionada.
+No se dispone de comparativas de rendimiento frente a drafters de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: requiere el modelo objetivo Gemma 4 26B A4B para funcionar en decodificación especulativa.
-- Es un mirror no oficial: la autoría y el mantenimiento corresponden a Google DeepMind; cualquier actualización debe buscarse en el repositorio original.
-- No se detallan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas específicas del drafter.
-- La licencia Apache 2.0 permite uso comercial, pero la model card enlaza a la licencia específica de Gemma 4 en `ai.google.dev`, que conviene revisar para producción.
-- No se especifican tipos de cuantización soportados ni integraciones con frameworks de serving distintos de transformers.
-- Al heredar capacidades del modelo objetivo, las limitaciones de este (contexto, multimodalidad, idiomas) aplican al pipeline completo.
+- El checkpoint es un drafter MTP, no un modelo autonomo: requiere el modelo objetivo Gemma 4 26B A4B para funcionar y no debe usarse solo para generacion.
+- Al ser un mirror no oficial, la trazabilidad y el soporte dependen del repositorio original de Google; conviene referenciar el repo de google/gemma-4-26B-A4B-it-assistant.
+- Riesgo de alucinacion: inherente al modelo objetivo; el drafter no lo corrige ni lo agrava, ya que la verificacion garantiza la misma distribucion de salida.
+- Sesgos conocidos: no documentados en la informacion disponible; se heredan del modelo objetivo y de sus datos de entrenamiento.
+- Limitaciones de contexto e idioma: la ventana de 256K y los mas de 140 idiomas corresponden al modelo objetivo; no se detallan limitaciones especificas del drafter.
+- Restricciones de licencia: Apache 2.0 con enlace a la licencia especifica de Gemma 4; revisar los terminos adicionales de uso antes de un despliegue comercial.
+- Caveat de produccion: el speedup real depende del hardware, del ratio de aceptacion de tokens del drafter y del runtime de decodificacion especulativa empleado; no se garantiza el 3x en todos los entornos.
+- No se confirma compatibilidad con runtimes distintos de transformers en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio mirror: https://huggingface.co/empiriolabsai/gemma-4-26B-A4B-it-assistant
-- Modelo original: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub: https://github.com/google-gemma
-- Documentación MTP: https://ai.google.dev/gemma/docs/mtp/mtp
-- Informe técnico: https://arxiv.org/abs/2607.02770
-- Licencia: https://ai.google.dev/gemma/docs/gemma_4_license
-- Página de modelos Gemma: https://deepmind.google/models/gemma/
+- Repositorio del mirror: https://huggingface.co/empiriolabsai/gemma-4-26B-A4B-it-assistant
+- Repositorio original: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
+- GitHub de Google Gemma: https://github.com/google-gemma
+- Documentacion de MTP: https://ai.google.dev/gemma/docs/mtp/mtp
+- Informe tecnico (arXiv 2607.02770): https://arxiv.org/abs/2607.02770
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Pagina de modelos Gemma de Google DeepMind: https://deepmind.google/models/gemma/

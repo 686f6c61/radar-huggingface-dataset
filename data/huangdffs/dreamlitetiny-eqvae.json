@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "huangdffs/dreamlitee128model · Hugging Face",
-      "url": "https://huggingface.co/huangdffs/dreamlitee128model",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "huangdffs/dreamlitee128model at main - Hugging Face",
-      "url": "https://huggingface.co/huangdffs/dreamlitee128model/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Tiny Dreamer - AI Art Model | PixAI",
-      "url": "https://pixai.art/en/model/1962754667124174985",
-      "snippet": "Tiny Dreamer v2 is not just a model; it&#x27;s a true masterpiece that reveals a new level of dreaminess, vulnerability, and strength. The result exceeded all expectations, and now the model can generate even more vivid, deep, and touching images.Tiny Dreamer is a model embodying the enchanting appeal of small girls with big hearts and irresistible ..."
-    },
-    {
-      "title": "GitHub - zelaki/eqvae: [ICML&#x27;25] EQ-VAE: Equivariance Regularized ...",
-      "url": "https://github.com/zelaki/eqvae",
-      "snippet": "TL;DR: We propose EQ-VAE, a straightforward regularization objective that promotes equivariance in the latent space of pretrained autoencoders under scaling and rotation. This leads to a more structured latent distribution, which accelerates generative model training and improves performance."
-    },
-    {
-      "title": "Petite AI Models (88) | Civitai",
-      "url": "https://civitai.com/tag/petite",
-      "snippet": "Browse 88 AI models tagged \"Petite\" on Civitai, including checkpoints and LoRAs for Illustrious, Pony, SDXL, Flux and more. Download or generate online."
-    }
-  ]
+  "sources": []
 }

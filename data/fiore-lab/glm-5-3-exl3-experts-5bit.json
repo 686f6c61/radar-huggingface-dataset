@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "fiore-lab/GLM-5.3-EXL3-4x-DGX-Sparks · Hugging Face",
-      "url": "https://huggingface.co/fiore-lab/GLM-5.3-EXL3-4x-DGX-Sparks",
-      "snippet": "Half of the routed experts of layers 3 to 77 are at 3 bits instead of 4. With this mix and the engine&#x27;s FP4 KV cache, the 755B model runs on four DGX Sparks with a context of about 800K tokens (819,200: the engine and the model take up to 1M, the four Sparks&#x27; memory sets the limit). For eight DGX Sparks (a 1M context), the sister repo fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks has all routed experts ..."
-    },
-    {
-      "title": "fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks · Hugging Face",
-      "url": "https://huggingface.co/fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks",
-      "snippet": "experts-layer-003 … 077.safetensors (75) routed experts of layers 3 to 77: EXL3, 4 bits, codebook mcg, each expert already cut into its eight tensor-parallel shares nonexperts-5bit.safetensors the other linear layers of layers 0 to 77 (attention projections, shared experts, the dense MLPs of ..."
-    },
-    {
-      "title": "GLM-5.3 - openlm.ai",
-      "url": "https://openlm.ai/glm-5.3/",
-      "snippet": "GLM-5.3 is our latest flagship model for coding and long-horizon tasks. It marks a substantial leap in long-horizon task capability over its predecessor GLM-5.1 and delivers that capability on a solid 1M-token context. It is pure open with an MIT open-source license — no regional limits, technical access without borders."
-    },
-    {
-      "title": "GitHub - MiaAI-Lab/GLM-5.3-Flash-EXL3-2x-DGX-Sparks: GLM-5.3 Flash EXL3 ...",
-      "url": "https://github.com/MiaAI-Lab/GLM-5.3-Flash-EXL3-2x-DGX-Sparks/",
-      "snippet": "An OpenAI-compatible vLLM server for zai-org/GLM-5.3-Flash, using 4-bpw EXL3 weights, fp8 KV cache and DFlash2 speculative decoding, built natively for the GB10 (sm_121a). The launcher pulls the image, downloads the weights, shares them with the other Sparks and starts the cluster ..."
-    },
-    {
-      "title": "MiaAI-Lab (Mia&#x27;s AI Lab) · GitHub",
-      "url": "https://github.com/MiaAI-Lab",
-      "snippet": "Local AI, LLMs, tech thinker & builder. MiaAI-Lab has 119 repositories available. Follow their code on GitHub."
-    }
-  ]
+  "sources": []
 }

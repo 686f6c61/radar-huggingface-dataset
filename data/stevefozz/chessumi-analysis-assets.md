@@ -2,91 +2,81 @@
 
 ## Resumen
 
-ChessUmi Analysis engine assets no es un modelo de lenguaje ni una red neuronal documentada, sino un repositorio público de artefactos binarios inmutables empleados por la aplicación ChessUmi Analysis. El autor, SteveFozz, lo describe como un contenedor de pesos y ficheros seleccionados por un manifiesto de aplicación: cada release se sube como un único commit, se verifica de forma anónima con el script `scripts/verify-engine-asset-release.mjs` y queda fijado por su SHA completo en dicho manifiesto.
+ChessUmi Analysis engine assets es un repositorio de artefactos binarios publicado por el usuario SteveFozz en Hugging Face, no un modelo de lenguaje en el sentido habitual. Contiene binarios inmutables que la aplicacion ChessUmi Analysis selecciona mediante un manifiesto, y cada release debe subirse en un unico commit, verificarse de forma anonima con el script `scripts/verify-engine-asset-release.mjs` y fijarse por su SHA de commit completo en dicho manifiesto. El repositorio esta etiquetado con `onnx` y `region:us`, ocupa 1,3 GB y no declara pipeline, licencia ni idiomas.
 
-El repositorio tiene un tamano aproximado de 1,1 GB y declara la etiqueta `onnx`, lo que indica que al menos parte del contenido son grafos en formato ONNX, probablemente módulos de evaluación posicional o de análisis de partidas de ajedrez. No se publica model card técnica, ni ficha de arquitectura, ni número de parámetros, ni contexto, ni idiomas, ni licencia concreta: la documentación se limita a remitir al `NOTICE.md` y al directorio de licencias incluidos en el propio paquete.
+Por el nombre y el contexto (motor de analisis de ajedrez, artefactos ONNX verificables), el contenido apunta a pesos de una red neuronal de evaluacion de posiciones de ajedrez empaquetados para su consumo por una aplicacion de escritorio o web, mas que a un transformer generativo. No hay model card con arquitectura, parametros ni datos de entrenamiento: la unica informacion disponible es la relativa al proceso de publicacion y verificacion de los binarios.
 
-Por tanto, esta ficha debe leerse como una descripción de un repositorio de distribución de artefactos, no como la evaluación de un modelo con benchmarks. Es relevante ahora porque ilustra un patrón creciente en herramientas de escritorio y aplicaciones de análisis: desacoplar los binarios pesados del código, versionarlos por commit SHA y verificar su integridad antes de fijarlos en el manifiesto de la aplicación.
+La relevancia de esta ficha es, por tanto, acotada: sirve para identificar el repositorio, entender su mecanismo de integridad (verificacion criptografica por commit SHA) y advertir de que no debe evaluarse como un LLM. Cualquier dato de arquitectura, contexto o rendimiento debe considerarse no disponible a partir de la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los artefactos se distribuyen en formato ONNX; no se declara la topologia) |
+| Arquitectura | no disponible (artefactos ONNX; no se especifica la topologia de red) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se declara precision ni esquema de cuantizacion de los grafos ONNX) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el repositorio remite a `NOTICE.md` y a un directorio de licencias sin detallarlas en la model card) |
-| Formato de pesos | ONNX |
-| Tipo de repositorio | artefactos binarios inmutables para una aplicacion (no es un modelo publicado de forma independiente) |
-| Tamano del repositorio | 1,1 GB |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline declarado | no disponible |
+| Licencia | no disponible (la model card remite a `NOTICE.md` y al directorio `licenses` del propio repo) |
+| Formato de pesos | ONNX (etiqueta `onnx`); artefactos binarios inmutables |
+| Tamano del repositorio | 1,3 GB |
+| Descargas / likes | 0 / 0 |
 | Fecha de creacion | 2026-09-08 |
-| Ultima actualizacion | 2026-09-17 |
+| Ultima actualizacion | 2026-10-04 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna de los artefactos. La unica senal tecnica es la etiqueta `onnx`, que implica que los ficheros se ejecutan mediante un runtime compatible con ONNX (ONNX Runtime, entre otros) y que su representacion es un grafo computacional serializado, no un checkpoint de PyTorch o safetensors. Al tratarse de un repositorio de assets y no de un modelo con model card, no se documentan capas, atencion, tipo de red ni estrategia de entrenamiento.
+No se ha publicado informacion sobre la arquitectura interna de los binarios. La etiqueta `onnx` indica que los artefactos estan en formato Open Neural Network Exchange, lo que permite su ejecucion con runtimes como ONNX Runtime, pero la model card no describe capas, dimensiones, tipo de red (posiblemente una red de evaluacion de ajedrez, dado el nombre del proyecto) ni funcion de activacion.
 
-Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de inferencia. Lo que si se documenta es el procedimiento de publicacion y verificacion: cada release debe subirse como un unico commit, validarse de forma anonima con `scripts/verify-engine-asset-release.mjs` y quedar anclado por su SHA completo en el manifiesto de la aplicacion, lo que garantiza reproducibilidad e integridad de los binarios consumidos por ChessUmi Analysis.
+Tampoco hay datos sobre el entrenamiento: numero de posiciones o partidas utilizadas, composicion del dataset, uso de refuerzo o destilacion desde motores clasicos, ni proceso de calibracion. La unica informacion tecnica disponible es de gobernanza de artefactos: cada release se sube como un unico commit, se verifica anonimamente con `scripts/verify-engine-asset-release.mjs` y se fija por SHA completo en el manifiesto de la aplicacion, lo que garantiza reproducibilidad e integridad del binario distribuido.
 
 ## Capacidades
 
 - Distribucion de artefactos binarios en formato ONNX para su consumo por la aplicacion ChessUmi Analysis.
-- Versionado inmutable por commit: cada release se corresponde con un unico commit verificable.
-- Verificacion de integridad mediante el script `scripts/verify-engine-asset-release.mjs`.
-- Anclaje por SHA completo en el manifiesto de la aplicacion, lo que permite builds reproducibles.
-- Inclusión de documentacion de terceros y fuentes correspondientes en `NOTICE.md` y en el directorio de licencias.
-- Capacidades funcionales del motor de analisis (evaluacion de posiciones, analisis de partidas, u otras) no disponibles: no se describen en la model card.
-- Soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues o modos especiales: no disponible, no son caracteristicas aplicables a un repositorio de assets sin modelo documentado.
+- Verificacion de integridad mediante SHA de commit completo fijado en el manifiesto de la aplicacion.
+- Verificacion anonima de cada release con el script `scripts/verify-engine-asset-release.mjs`.
+- Inmutabilidad de releases: cada publicacion se sube como un unico commit.
+- Trazabilidad de licencias y codigo fuente correspondiente mediante `NOTICE.md` y el directorio `licenses`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Integracion en la aplicacion ChessUmi Analysis: el repositorio actua como origen de los binarios que la aplicacion descarga y fija por SHA en su manifiesto, de modo que el analisis de partidas se ejecuta sobre artefactos verificados y reproducibles.
-- Pipelines de build reproducibles: un equipo puede anclar una version concreta por SHA completo y reconstruir exactamente el mismo entorno de analisis en CI, evitando deriva entre versiones de los pesos.
-- Verificacion de cadena de suministro: el script de verificacion permite comprobar de forma anonima que un release no ha sido alterado antes de incorporarlo a produccion.
-- Despliegue de inferencia ONNX en local: al distribuirse en formato ONNX, los artefactos pueden ejecutarse con ONNX Runtime u otros runtimes compatibles en equipos de escritorio o servidores sin depender del framework original de entrenamiento.
-- Auditoria de licencias de terceros: `NOTICE.md` y el directorio de licencias permiten revisar las fuentes correspondientes y las obligaciones de atribucion antes de redistribuir el paquete.
-- Archivado a largo plazo: al ser un repositorio de artefactos inmutables con referencias por commit, sirve como almacen historico de versiones concretas del motor de analisis.
-- Evaluacion previa a la integracion: un desarrollador puede inspeccionar el grafo ONNX y el tamano del paquete (1,1 GB) para estimar coste de almacenamiento y de despliegue antes de adoptarlo.
+- Integracion en la aplicacion ChessUmi Analysis: el manifiesto de la aplicacion referencia el SHA del commit y descarga los binarios ONNX correspondientes, garantizando que el motor de analisis ejecutado es exactamente el verificado.
+- Auditoria de supply chain: un equipo puede reproducir la verificacion con `scripts/verify-engine-asset-release.mjs` y comprobar que el artefacto desplegado coincide con el commit fijado.
+- Distribucion reproducible de motores de analisis: al ser artefactos inmutables, permiten fijar versiones en entornos de produccion sin riesgo de cambios silenciosos.
+- Analisis de ajedrez offline: los binarios ONNX pueden ejecutarse con ONNX Runtime en local, sin depender de servicios externos, si la aplicacion cliente lo permite.
+- Empaquetado en escritorio: el tamano de 1,3 GB es manejable para incluir el motor junto a la aplicacion en instaladores de escritorio.
+- Cumplimiento de licencias: el directorio `licenses` y `NOTICE.md` permiten revisar las obligaciones de atribucion y codigo fuente correspondiente antes de redistribuir.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye model card con metricas, no declara tareas de evaluacion y la busqueda web realizada no devolvio resultados relacionados con el modelo ni con el proyecto (los resultados obtenidos corresponden al fabricante de ropa deportiva Joma y no guardan relacion).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se declara el numero de parametros ni la precision de los grafos ONNX, por lo que no es posible estimar memoria de ejecucion.
-- Almacenamiento en disco: el repositorio ocupa 1,1 GB, cifra que constituye una cota inferior del espacio necesario para descargar y conservar los artefactos.
+- VRAM estimada: no disponible; depende de la topologia de la red ONNX, que no se documenta.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. El formato ONNX es compatible con ejecucion en CPU y con aceleracion por GPU, pero no hay informacion sobre el consumo real de memoria de los grafos incluidos.
-- Opciones de despliegue: al tratarse de ficheros ONNX, son aplicables runtimes compatibles con ONNX (ONNX Runtime, entre otros). El uso de vLLM, llama.cpp, Ollama o TGI no esta indicado y probablemente no sea aplicable, dado que no se describe un modelo de lenguaje.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos aportados.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU, segun los execution providers incluidos en los binarios); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: 1,3 GB para el repositorio completo.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo con parametros y contexto comparables, sino un contenedor de artefactos ONNX para una aplicacion concreta. No se han identificado en la informacion proporcionada proyectos equivalentes de la misma categoria (repositorios de assets de motores de analisis de ajedrez versionados por commit) con los que establecer una comparacion de parametros, contexto, rendimiento o licencia.
+No disponible. No se conocen en la informacion proporcionada modelos comparables de la misma categoria (artefactos de motor de analisis de ajedrez empaquetados con verificacion por commit SHA).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks de razonamiento, codigo o matematicas, ni compararse con LLM.
-- Ausencia total de model card tecnica: no hay datos de arquitectura, parametros, contexto, precision ni datos de entrenamiento.
-- Licencia no declarada en la ficha: el repositorio remite a `NOTICE.md` y a un directorio de licencias, pero la model card no especifica condiciones de uso. Es imprescindible revisar esos ficheros antes de cualquier uso comercial o redistribucion.
-- Riesgo legal por licencias de terceros: al contener fuentes correspondientes de terceros, la redistribucion puede estar sujeta a obligaciones de atribucion o copyleft que no se detallan en la informacion disponible.
-- Sin garantias de calidad ni de rendimiento: no hay benchmarks, pruebas de regresion publicadas ni informes de evaluacion del motor.
-- Repositorio con 0 descargas y 0 likes: no existe validacion por parte de la comunidad ni evidencia publica de uso en produccion.
-- Dependencia de un manifiesto externo: los artefactos solo tienen sentido dentro de ChessUmi Analysis; sin el manifiesto y el script de verificacion no hay garantia de compatibilidad.
-- Los resultados de la busqueda web no son relevantes para este repositorio: no aportan informacion tecnica y no deben citarse como fuentes sobre el modelo.
-- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de idioma porque no hay un modelo generativo documentado.
+- No es un modelo de lenguaje: no debe evaluarse con metricas tipo MMLU, HumanEval o GSM8K ni usarse para generacion de texto.
+- Ausencia total de model card tecnica: sin arquitectura, parametros, contexto ni datos de entrenamiento, es imposible estimar calidad o rendimiento sin ejecutar los binarios.
+- Licencia no declarada en los metadatos de Hugging Face; las condiciones reales estan en `NOTICE.md` y el directorio `licenses`, que deben revisarse antes de cualquier uso comercial o redistribucion.
+- Cero descargas y cero likes en el momento de la consulta: sin validacion externa por parte de la comunidad.
+- Riesgo de dependencia de un unico mantenedor (SteveFozz) y de un proceso de publicacion manual basado en SHA, que exige disciplina operativa para no romper la verificacion.
+- El nombre del repositorio incluye "assets", lo que sugiere que puede contener multiples binarios; sin el manifiesto de la aplicacion no se puede saber cual corresponde a cada version.
+- No hay garantia documentada de sesgos, alucinacion o calidad de evaluacion de posiciones; cualquier afirmacion al respecto seria especulativa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SteveFozz/chessumi-analysis-assets
-- Documentacion incluida en el repositorio: `NOTICE.md` y directorio de licencias (referenciados en la model card).
-- Script de verificacion incluido en el repositorio: `scripts/verify-engine-asset-release.mjs`.
-- Paper, blog, repositorio de codigo o demo oficiales: no disponibles en la informacion proporcionada.
-- Resultados de busqueda web: no relevantes (corresponden al fabricante de ropa deportiva Joma y no guardan relacion con este repositorio).
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este repositorio.

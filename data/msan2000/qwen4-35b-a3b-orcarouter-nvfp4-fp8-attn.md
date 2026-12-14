@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OrcaRouter-NVFP4-FP8-Attn es una cuantización comunitaria independiente del checkpoint abliterado `orcarouter/Qwen4-35B-A3B-abliterated`, que a su vez deriva de la arquitectura Qwen4-35B-A3B de Alibaba. El autor, msan2000, reproduce el esquema de cuantización híbrida NVFP4 + FP8 del checkpoint de referencia de Kenwaylabs, orientado específicamente al stack de inferencia optimizado de vLLM sobre hardware NVIDIA GB10 (DGX Spark, Lenovo ThinkStation PGX). El resultado es un modelo multimodal (image-text-to-text) de tipo Mixture of Experts con 40.717 millones de parámetros totales y aproximadamente 3.000 millones activos por token.
+Qwen4-35B-A3B-OrcaRouter-NVFP4-FP8-Attn es una cuantización comunitaria e independiente del checkpoint abliterado `orcarouter/Qwen4-35B-A3B-abliterated`, a su vez derivado de la arquitectura Qwen4-35B-A3B de Alibaba Qwen. El autor, msan2000, aplica un esquema híbrido de cuantización (NVFP4 para los expertos MoE enrutados, FP8 por bloques de 128×128 para atención densa, GDN y expertos compartidos, y FP8 E4M3FN para los embeddings Engram/PLE) con el objetivo de que el modelo quepa y se ejecute de forma eficiente en hardware NVIDIA Blackwell de consumo profesional, concretamente una única GB10 (Lenovo ThinkStation PGX / DGX Spark).
 
-La relevancia de este checkpoint es fundamentalmente de despliegue: comprime el modelo original en BF16 a un formato de ~42,39 GiB físicos que cabe y se ejecuta eficientemente en una única GPU GB10 con memoria unificada, manteniendo el codificador de visión, los pesos MTP nativos y los embeddings Engram en FP8. Incluye decodificación especulativa mediante un modelo draft DFlash2, con un throughput medio de benchmark especulativo de 112,9 tokens/s y picos de 188,7 tokens/s.
+El modelo conserva la arquitectura MoE de Qwen4 con 35B parámetros totales y 3B activos por token, además del codificador de visión en BF16, los pesos nativos de Multi-Token Prediction (MTP) y el pipeline image-text-to-text. La ventana de contexto configurada alcanza 1.048.576 tokens. El checkpoint físico ocupa aproximadamente 42,39 GiB, lo que lo hace viable en un único dispositivo GB10 con 128 GB de memoria unificada.
 
-Al tratarse de una derivación "abliterated" (sin mecanismos de rechazo), el modelo no aplica las capas de seguridad del Qwen original. Es un checkpoint de comunidad, no oficial de Qwen, OrcaRouter ni Kenwaylabs, distribuido bajo licencia Apache 2.0 heredada.
+Su relevancia actual reside en dos factores: por un lado, demuestra un flujo de cuantización reproducible con `llmcompressor` sobre arquitecturas MoE híbridas con atención lineal (Gated DeltaNet) y visión; por otro, ofrece un modelo "abliterated" (sin rechazos entrenados) cuantizado para el stack vLLM optimizado de DGX Spark, un nicho con pocas alternativas publicadas. Es una pieza de infraestructura más que un modelo de propósito general listo para producción sin evaluación adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (qwen4_moe) con atención, Gated DeltaNet (GDN), Engram/PLE y encoder de visión |
-| Parametros totales | 40.717.134.483 (~40,7 B) |
-| Parametros activos | ~3 B (denominación A3B) |
+| Arquitectura | Transformer MoE híbrido (atención densa + Gated DeltaNet), con codificador de visión y MTP nativo |
+| Parametros totales | 35B (según nomenclatura del modelo base; alcance no verificado) |
+| Parametros activos | 3B (MoE, según nomenclatura del modelo base) |
 | Longitud de contexto | 1.048.576 tokens (configurado) |
-| Tipos de cuantizacion | NVFP4 (expertos MoE enrutados), FP8 E4M3 block 128x128 (atención densa, GDN, shared experts), FP8 E4M3FN (embeddings Engram/PLE); BF16 preservado en visión, MTP, LM head, embeddings de tokens, routers y norms |
+| Tipos de cuantizacion | NVFP4 (expertos MoE enrutados), FP8 E4M3 por bloques 128×128 (atención densa, GDN, expertos compartidos), FP8 E4M3FN (embeddings Engram/PLE); BF16 preservado en visión, MTP, LM head, embeddings de tokens, routers, layer norms |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), ~45,5 GB de repo, ~42,39 GiB físicos |
+| Formato de pesos | safetensors (compressed-tensors), con `model_mtp.safetensors` separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen4-35B-A3B: un transformer MoE con 40 capas de expertos enrutados, proyecciones de atención densa, capas Gated DeltaNet (GDN), expertos compartidos y un mecanismo Engram (PLE, *per-layer embeddings*) con 128 shards de `ngram_embedding`. Incorpora además un encoder de visión para tareas image-text-to-text y pesos de Multi-Token Prediction (MTP) nativos, almacenados en `model_mtp.safetensors`. El checkpoint base fue sometido a un proceso de "abliteration" por OrcaRouter que elimina los mecanismos de rechazo del modelo original.
+El modelo hereda la arquitectura Qwen4-35B-A3B: un transformer MoE con 40 capas de expertos enrutados, proyecciones de atención densa combinadas con capas Gated DeltaNet (atención lineal), expertos compartidos y un codificador de visión para entrada image-text-to-text. Incluye además pesos nativos de Multi-Token Prediction (MTP), lo que habilita decodificación especulativa con un draft model externo (`RadixArk/Qwen4-35B-A3B-Dflash2`). El checkpoint original fue sometido a un proceso de "abliteration" por OrcaRouter que elimina el comportamiento de rechazo aprendido durante el alineamiento.
 
-La cuantización se realizó con `llmcompressor` en un pipeline secuencial capa por capa con offloading a disco y checkpoints reanudables por subgrafo. La calibración usó 256 muestras de `HuggingFaceH4/ultrachat_200k` (split `train_sft`), semilla 42 y longitud máxima de 2048 tokens. Los expertos MoE enrutados se cuantizaron a NVFP4 (grupo 16, escalas FP8 E4M3, escalas globales FP32) con observador `nvfp4_expanded_imatrix`; las 160 capas lineales densas (atención, GDN, shared experts) usaron FP8 E4M3 con bloques 128x128 y escalas BF16, con cuantización dinámica de activaciones. Una nota material del autor indica que `group_0` cayó a MSE uniforme por falta de soporte de `imatrix_mse` para bloques. En runtime sobre GB10, vLLM ejecuta los expertos enrutados con el kernel weight-only Marlin (`MarlinExperts [w=nvfp4, a=none]`) en lugar de cómputo W4A4. Los embeddings Engram se convirtieron a FP8 en un paso posterior de dos pasadas por shards. No se especifican datos de entrenamiento adicionales ni procesos de RLHF/DPO en la información disponible.
+La cuantización se realizó con `llmcompressor` en modo secuencial capa por capa, con offloading a disco y checkpoints reanudables. La calibración usó 256 muestras de `HuggingFaceH4/ultrachat_200k` (split `train_sft`), semilla 42, longitud máxima 2048. Los expertos MoE enrutados se cuantizaron a NVFP4 con grupo 16, escalas de grupo FP8 E4M3 y escalas globales FP32, usando el observer `nvfp4_expanded_imatrix`. Las 160 capas lineales de atención, GDN y expertos compartidos se cuantizaron a FP8 por bloques 128×128 con escalas BF16 y cuantización dinámica de activaciones; el autor documenta que `llmcompressor` cayó a MSE uniforme para este grupo porque `imatrix_mse` no soporta la estrategia de bloques. Los embeddings Engram/PLE se convirtieron a FP8 E4M3FN en un paso posterior de dos pasadas por shard. En tiempo de ejecución sobre GB10, vLLM ejecuta los expertos enrutados mediante el kernel Marlin weight-only (W4A16 efectivo), no como cómputo FP4 de activaciones.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, con resultados de MMLU del 88,2 % en configuración Low a 4K.
-- Razonamiento matemático: GSM8K del 98,5 % (197/200).
-- Seguimiento de instrucciones: IFEval con 80,6 % de precisión de prompt y 86,6 % de precisión de instrucción.
-- Tool calling / function calling: Tool-Eval-Bench del 89,91 % y tool calling estándar del 92,03 %.
-- Capacidades multimodales image-text-to-text mediante el encoder de visión preservado en BF16 (smoke test de visión superado).
-- Soporte de contexto largo: ventana configurada de 1.048.576 tokens.
-- Decodificación especulativa con modelo draft DFlash2 de RadixArk para acelerar la generación.
-- Pesos MTP nativos para predicción multi-token.
-- Modo sin censura (abliterated): no aplica rechazos de seguridad del modelo base.
+- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 1.048.576 tokens.
+- Razonamiento matemático: GSM8K al 98,5% en modo Low con 4K de contexto según el autor.
+- Seguimiento de instrucciones: IFEval con 80,6% de precisión de prompt y 86,6% de precisión de instrucción.
+- Tool calling y function calling: Tool-Eval-Bench al 89,91% y tool calling estándar al 92,03%.
+- Capacidades de agente y razonamiento multi-paso, apoyadas por el formato de tool calling y el contexto largo.
+- Visión image-text-to-text mediante codificador visual preservado en BF16 (smoke test superado según el autor).
+- Decodificación especulativa mediante pesos MTP nativos y draft model Dflash2.
+- Modo "abliterated": ausencia de rechazos entrenados, respuestas sin filtros de seguridad del alineamiento original.
 - Capacidades multilingües: no disponible (no se documentan idiomas).
 
 ## Casos de uso
 
-- Despliegue en estación de trabajo GB10: el checkpoint está calibrado para ejecutarse en una única NVIDIA GB10 (DGX Spark / ThinkStation PGX) con vLLM, lo que permite servir un MoE de ~40 B en hardware de escritorio profesional con memoria unificada.
-- Procesamiento de documentos largos: con 1.048.576 tokens de contexto, se puede ingerir código, contratos o corpus completos en una sola pasada sin truncado, útil para resumen y extracción de información.
-- Asistentes con tool calling: el 92,03 % en tool calling estándar lo hace adecuado para agentes que invocan APIs, consultan bases de datos o ejecutan funciones en pipelines automatizados.
-- Automatización de razonamiento matemático y verificación: el 98,5 % en GSM8K permite integrarlo en flujos de cálculo, validación de operaciones y generación de problemas resueltos.
-- Aplicaciones multimodales: al conservar el encoder de visión, puede describir imágenes, extraer texto de capturas o responder preguntas sobre gráficos en pipelines image-text-to-text.
-- Generación de código y asistencia en IDE: con decodificación especulativa y throughput de hasta 188,7 tokens/s en benchmark, es viable para autocompletado y generación en producción.
-- Investigación en alineación y seguridad: al ser un modelo abliterated, sirve para estudiar comportamiento sin capas de rechazo en entornos controlados.
-- Fine-tuning y experimentación: el formato compressed-tensors y la licencia Apache 2.0 facilitan adaptaciones posteriores.
+- Despliegue en DGX Spark o ThinkStation PGX: el checkpoint está estructurado para el stack vLLM optimizado de GB10, con 42,39 GiB físicos que caben en los 128 GB de memoria unificada del dispositivo. Es el escenario principal para el que fue construido.
+- Procesamiento de documentos largos: con 1.048.576 tokens de contexto se pueden ingerir libros completos, expedientes o bases de código en una sola pasada para resumen, extracción estructurada o preguntas y respuestas sobre el contenido.
+- Agentes con tool calling: el 92,03% en tool calling estándar y el 89,91% en Tool-Eval-Bench lo hacen adecuado para orquestación de herramientas en pipelines de automatización, aunque requiere validación propia en producción.
+- Asistente de código y matemáticas: GSM8K al 98,5% y buen seguimiento de instrucciones permiten usarlo para generación de código, explicación de errores y resolución de problemas cuantitativos en entornos de desarrollo.
+- Investigación sobre alineamiento y seguridad: al ser un modelo abliterated, sirve para estudiar comportamiento sin rechazos, medir sesgos residuales y comparar con la versión alineada de Qwen4.
+- Evaluación de cuantización: el checkpoint documenta con detalle la metodología (grupos, observers, calibración) y los resultados en MMLU, GSM8K, IFEval y tool calling, lo que lo convierte en una referencia para reproducir flujos NVFP4+FP8 con `llmcompressor` sobre arquitecturas MoE híbridas.
+- Procesamiento multimodal en local: el codificador de visión en BF16 permite tareas image-text-to-text en hardware de una sola GPU, útil para inspección de imágenes, OCR asistido o descripción de capturas en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Configuración | Resultado |
-|---|---|---|
-| MMLU | Low, 4K | 88,2 % (441/500) |
-| GSM8K | Low, 4K | 98,5 % (197/200) |
-| IFEval (prompt accuracy) | Low, 4K | 80,6 % (436/541) |
-| IFEval (instruction accuracy) | Low, 4K | 86,6 % (722/834) |
-| Tool-Eval-Bench | Low, 4K | 89,91 % (196/218) |
-| Tool calling estándar | Low, 4K | 92,03 % (127/138) |
-| Throughput especulativo medio | Benchmark | 112,9 tokens/s |
-| Throughput especulativo pico | Benchmark | 188,7 tokens/s |
+Resultados publicados por el autor (modo Low, contexto 4K):
 
-Los datos de throughput corresponden a benchmark especulativo y no equivalen a la velocidad conversacional de una sola petición. No se publican comparaciones directas con otros modelos en la información disponible.
+| Benchmark | Resultado |
+|---|---|
+| MMLU | 88,2% (441/500) |
+| GSM8K | 98,5% (197/200) |
+| IFEval precisión de prompt | 80,6% (436/541) |
+| IFEval precisión de instrucción | 86,6% (722/834) |
+| Tool-Eval-Bench | 89,91% (196/218) |
+| Tool calling estándar | 92,03% (127/138) |
+| Throughput especulativo medio | 112,9 tokens/s |
+| Throughput especulativo máximo | 188,7 tokens/s |
+
+No se han publicado comparaciones directas con otros modelos en la información disponible. El throughput corresponde a benchmarks especulativos y el propio autor advierte que no equivale a la velocidad conversacional de una petición única.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: el checkpoint ocupa ~42,39 GiB físicos (42,33 GiB de datos tensoriales), por lo que requiere al menos esa cantidad de memoria disponible para los pesos, más overhead de contexto KV y activaciones.
-- GPU validadas: una única NVIDIA GB10 (Lenovo ThinkStation PGX / DGX Spark). El stack está orientado a arquitectura Blackwell.
-- GPU consumer: no se documenta compatibilidad con GPUs consumer (RTX 4090, etc.); el formato NVFP4 y los kernels Marlin/DeepGemm requieren soporte Blackwell.
-- Opciones de despliegue: vLLM con el stack optimizado de Djordje Stojanovic (`dgx-spark-inferencetune`), formato compressed-tensors. No se mencionan llama.cpp, Ollama ni TGI.
-- Decodificación especulativa: soportada con el draft model `RadixArk/Qwen4-35B-A3B-Dflash2`.
-- Latencia y throughput: 112,9 tokens/s de media y 188,7 tokens/s de pico en benchmark especulativo sobre GB10.
+- VRAM estimada: el checkpoint físico ocupa aproximadamente 42,39 GiB (42,33 GiB de datos tensoriales). En GB10 con memoria unificada de 128 GB hay margen para KV cache de contexto largo.
+- GPU validadas: una única NVIDIA GB10 (Lenovo ThinkStation PGX / DGX Spark). Los tags mencionan también GB10 y Blackwell como plataformas objetivo.
+- GPU de consumo: no se documenta funcionamiento en RTX 4090 u otras GPU consumer; el esquema NVFP4 requiere kernels y soporte de Blackwell para ejecutarse según lo validado.
+- Opciones de despliegue: vLLM con el stack optimizado de Djordje Stojanovic (`dgx-spark-inferencetune`, commit `b3db979`), usando kernels MarlinExperts para NVFP4 y DeepGemmFp8BlockScaledMMKernel para FP8 por bloques. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 112,9 tokens/s de media y 188,7 tokens/s de pico en benchmark especulativo con decodificación MTP/Dflash2 sobre GB10.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (msan2000) | ~40,7 B (3 B activos) | 1.048.576 | NVFP4 + FP8 | Apache 2.0 | Optimizado para GB10, abliterated, visión |
-| orcarouter/Qwen4-35B-A3B-abliterated | ~40,7 B (3 B activos) | no disponible | BF16 | Apache 2.0 | Base abliterada sin cuantizar; mayor huella de memoria |
-| kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn | ~40,7 B (3 B activos) | no disponible | NVFP4 + FP8 | no disponible | Referencia del layout de cuantización; sin abliteration |
-| Qwen/Qwen4-35B-A3B | ~40,7 B (3 B activos) | no disponible | BF16 | Apache 2.0 | Modelo original oficial con alineación de seguridad |
+| Este modelo (msan2000) | 35B totales / 3B activos | 1.048.576 | NVFP4 + FP8 + BF16 parcial | Apache 2.0 | Hugging Face, 60 descargas |
+| orcarouter/Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face (modelo base) |
+| kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn | 35B totales / 3B activos | no disponible | NVFP4 + FP8 | Apache 2.0 | Hugging Face (referencia de layout) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face (modelo original) |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada.
+La diferencia principal frente al modelo base es el tamaño (42,39 GiB frente al checkpoint BF16) y la orientación a GB10; frente a la cuantización de kenwaylabs, este checkpoint preserva los pesos abliterated de OrcaRouter y el codificador de visión en BF16. No hay datos de rendimiento de las alternativas en la información disponible para comparar benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: no aplica rechazos de seguridad, lo que implica riesgo de generar contenido dañino, sesgado o inapropiado sin filtro. No apto para aplicaciones de cara al público sin moderación adicional.
-- Es una cuantización comunitaria independiente: no está respaldada por Qwen, OrcaRouter ni Kenwaylabs, y puede contener degradaciones respecto al BF16 original.
-- Riesgo de alucinación inherente a los modelos de lenguaje; los benchmarks no lo eliminan.
-- La cuantización NVFP4 de expertos y FP8 de capas densas introduce pérdida de precisión; la calibración con solo 256 muestras y 2048 tokens de longitud puede no representar todos los dominios.
-- El autor documenta una desviación en la calibración de `group_0` (MSE uniforme en lugar de `imatrix_mse`), lo que puede afectar la calidad de las capas densas.
-- Idiomas soportados no documentados: no se garantiza un rendimiento multilingüe equilibrado.
-- Compatibilidad de hardware muy restringida: orientado a GB10/Blackwell con vLLM; los kernels NVFP4 y Marlin no están disponibles en GPUs más antiguas.
-- El throughput reportado es de benchmark especulativo, no de inferencia conversacional real.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por un modelo sin alineación recae en el desplegador.
+- Es una cuantización comunitaria independiente: no está respaldada por Qwen, OrcaRouter ni Kenwaylabs, y no debe presentarse como release oficial.
+- El proceso de abliteration elimina los rechazos entrenados; el modelo puede generar contenido dañino, sesgado o inseguro sin las salvaguardas del alineamiento original. No es adecuado para aplicaciones orientadas al público sin capas de moderación externas.
+- La cuantización NVFP4+FP8 introduce degradación respecto al BF16 original; los benchmarks publicados son del autor, sin verificación independiente, y en modo Low con solo 4K de contexto.
+- El throughput reportado es especulativo y no representa la latencia conversacional real.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y la responsabilidad sobre el comportamiento del modelo recae en quien lo despliega.
+- El soporte está validado únicamente en GB10; no hay evidencia de funcionamiento correcto en otras GPU, incluido hardware consumer.
+- Riesgo de alucinación propio de los modelos de lenguaje, agravado por el contexto extremadamente largo: la ventana de 1M tokens no garantiza recuperación fiable de información en posiciones intermedias.
+- No se documentan idiomas soportados ni evaluación multilingüe.
+- El calibrado de las capas FP8 usó MSE uniforme en lugar de imatrix por una limitación de `llmcompressor`, lo que puede afectar la calidad de esas capas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/msan2000/Qwen4-35B-A3B-OrcaRouter-NVFP4-FP8-Attn
-- Modelo base abliterado: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
+- Modelo base abliterated: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
 - Cuantización de referencia: https://huggingface.co/kenwaylabs/Qwen4-35B-A3B-NVFP4-FP8-Attn
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Draft model especulativo: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Optimizaciones vLLM para GB10: https://github.com/Djordje-Stojanovic/dgx-spark-inferencetune
-- Licencia: https://huggingface.co/msan2000/Qwen4-35B-A3B-OrcaRouter-NVFP4-FP8-Attn/blob/main/LICENSE
+- Optimizaciones vLLM para DGX Spark: https://github.com/Djordje-Stojanovic/dgx-spark-inferencetune

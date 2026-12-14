@@ -2,110 +2,104 @@
 
 ## Resumen
 
-`javipinochet02/tesis-srl-qwen38-27b-response` es un adaptador LoRA (PEFT) en español desarrollado por Javier Iván Pinochet Contreras (Universidad de Chile) como parte de la tesis *Agentes de IA Generativa para Autorregulación en Educación Online*. No es un modelo autónomo: se apoya en el modelo base `unsloth/Qwen3.8-27B-unsloth-bnb-4bit`, cargado en 4 bits, y su función concreta es redactar la respuesta del agente tutor a partir de la pregunta del estudiante, el historial de conversación, los fragmentos del curso y el contexto de tutoría.
+Los adaptadores `tesis-srl-qwen38-27b-response` son un conjunto de tres módulos LoRA/QLoRA entrenados por Javier Iván Pinochet Contreras (Universidad de Chile) sobre el modelo base `unsloth/Qwen3.8-27B-unsloth-bnb-4bit`. Forman parte de su tesis sobre ajuste fino de agentes de IA generativa para mejorar la autorregulación y el compromiso de estudiantes en plataformas de educación online. No se trata de un modelo completo, sino de pesos de adaptadores PEFT (unos 467 MB por adaptador) que se cargan sobre la base cuantizada en 4 bits.
 
-El sistema del que forma parte separa tres roles con adaptadores distintos —enrutamiento, planificación y respuesta—, y esta ficha documenta únicamente el adaptador de respuesta del paso 55 de optimización. La arquitectura registrada por el autor es `Qwen3_5ForCausalLM`, con rango LoRA 16, alpha 32, rsLoRA activado y dropout 0, entrenado con una longitud máxima de 4.096 *tokens* y la plantilla de conversación nativa con `enable_thinking=false`.
+El sistema implementa un agente tutor con tres funciones diferenciadas: un enrutador que clasifica cada mensaje en una de cuatro rutas (recuperación, andamiaje, respuesta directa o derivación), un planificador que decide qué contenido recuperar y cómo abordarlo, y un generador que redacta la respuesta final en español a partir de la pregunta, el historial, los fragmentos del curso y el contexto de tutoría. La respuesta directa, para mensajes sociales o emocionales breves, se genera con el modelo base sin adaptadores.
 
-Su relevancia es acotada y de carácter investigador: es un artefacto provisional, entrenado con 733 ejemplos sintéticos y 55 pasos de optimización, cuyo estado es `completed_not_promoted` porque no alcanzó los umbrales de su diagnóstico de desarrollo. Resulta útil como referencia metodológica para quien trabaje en adaptadores educativos en español y en arquitecturas multi-adaptador, no como modelo listo para producción.
+El interés de esta ficha es doble: por un lado, documenta un caso aplicado de fine-tuning con QLoRA sobre un modelo de 27B en el ámbito educativo hispanohablante; por otro, ilustra un patrón de diseño de agentes con adaptadores especializados por función sobre una misma base, lo que permite compartir el coste de carga del modelo y activar el adaptador adecuado en cada paso. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia no está declarada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer causal `Qwen3_5ForCausalLM` (modelo base `unsloth/Qwen3.8-27B-unsloth-bnb-4bit`) |
-| Parametros totales | No disponible. La denominacion del modelo base indica 27B; el adaptador es LoRA con rango 16 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 4.096 *tokens* en entrenamiento. Contexto nativo del modelo base: no disponible |
-| Tipos de cuantizacion | Modelo base cargado en 4 bits (`bnb-4bit`, esquema QLoRA) con adaptador PEFT. No se documentan otros formatos |
-| Idiomas soportados | Espanol (`es`) |
+| Arquitectura | Adaptadores PEFT (LoRA/QLoRA) sobre `Qwen3_5ForCausalLM` (Qwen3.8-27B) |
+| Parámetros totales | No disponible (el modelo base tiene 27B; los adaptadores suman 467 MB cada uno) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens en entrenamiento (planificador y generador); 1.024 tokens de contexto y 32 de salida en el enrutador |
+| Tipos de cuantización | Base en 4 bits (bnb-4bit); adaptadores en safetensors (fp32/fp16 según PEFT) |
+| Idiomas soportados | Español (es) |
 | Licencia | No disponible |
-| Formato de pesos | Adaptador PEFT (libreria `peft`). Formato de archivo concreto: no disponible |
-| Rango LoRA / alpha | 16 / 32 |
+| Formato de pesos | safetensors (adaptadores PEFT) + `adapter_config.json` |
+| Rango LoRA / alpha | 16 / 32 en los tres adaptadores |
 | rsLoRA / dropout | Activado / 0 |
-| Plantilla de conversacion | Nativa, con `enable_thinking=false` y `preserve_thinking=false` |
-| Revision del modelo base y tokenizador | `8aa5f05d26b7205477066e1449e0af13f762a299` |
-| Estado del entrenamiento | `completed_not_promoted` |
-| Descargas / likes en Hugging Face | 0 / 0 |
+| Revisión de la base | `8aa5f05d26b7205477066e1449e0af13f762a299` |
+| Etiqueta de revisión de pesos | `adaptador-srl-engagement` |
+| Plantilla de conversación | Nativa, con `enable_thinking=false` y `preserve_thinking=false` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre `Qwen3_5ForCausalLM` con PEFT en modalidad QLoRA: el modelo base se carga cuantizado en 4 bits y el ajuste se aplica mediante LoRA de rango 16, alpha 32, rsLoRA activado y dropout 0. El entrenamiento se ejecutó en una única NVIDIA L40S, con *microbatch* de 1, acumulación de gradiente de 16 y tasa de aprendizaje de 5e-5, hasta completar 55 pasos de optimización. La longitud máxima de secuencia fue de 4.096 *tokens* y se empleó la plantilla de conversación nativa con el modo de pensamiento explícitamente desactivado.
+El sistema se compone de tres adaptadores LoRA de rango 16 y alpha 32, con rsLoRA activado y dropout 0, entrenados mediante QLoRA sobre una base Qwen3.8-27B cuantizada en 4 bits. Cada adaptador se especializa en una función del agente: el enrutador clasifica la consulta y el historial reciente en cuatro rutas (recuperación, andamiaje, respuesta directa y derivación); el planificador recibe la ruta elegida e indica qué contenido recuperar y si conviene explicarlo, resolver un ejercicio con una función programada o derivar la atención; el generador redacta la respuesta final en español a partir de la guía didáctica y el estado semanal del estudiante.
 
-Los datos del redactor son sintéticos y específicos de la tarea: 733 ejemplos de entrenamiento y 148 de validación, con contextos de contraste repetidos que elevan la programación a 881 presentaciones (880 procesadas). La autoría combina borradores generados con modelos de lenguaje y anotaciones del autor sobre redacción, guía didáctica y repaso según el contexto semanal. Los datos pasaron por comprobaciones automáticas de estructura, consistencia y separación entre entrenamiento y validación, además de revisión humana de casos representativos. No se documenta RLHF, DPO ni ninguna innovación de decodificación.
+El entrenamiento del generador se dio por concluido al alcanzar los pesos de la actualización 10 del optimizador en la etapa de corrección, con instrucción precisada. Según la model card, con esa configuración las respuestas cumplen los criterios de evaluación en 16 de los 19 casos de repaso inicial y en 10 de los 12 de explicación del conjunto de validación. La plantilla de conversación es la nativa del modelo base, con el modo de razonamiento desactivado (`enable_thinking=false`), lo que implica que el agente no emite etiquetas think en producción. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Redacción de respuestas del tutor en español a partir de cuatro entradas: pregunta del estudiante, historial de conversación, fragmentos del curso y contexto de tutoría.
-- Aplicación de una guía didáctica que determina cómo se desarrolla la explicación.
-- Generación del repaso inicial de la conversación a partir del estado semanal del estudiante.
-- Encaje en un agente multi-rol: el adaptador de respuesta se combina con el adaptador de enrutamiento y el de planificación sobre la misma base.
-- Trabajo con la plantilla de conversación nativa del modelo base en modo sin pensamiento explícito.
-- Soporte de *tool calling* o *function calling*: no disponible en la información proporcionada.
-- Razonamiento multi-paso o modo *thinking*: no disponible; el entrenamiento fija `enable_thinking=false`.
-- Capacidades multilingües: únicamente español.
-- Visión, audio u otras modalidades: no disponible.
+- Clasificación de intención conversacional en cuatro rutas mediante el adaptador enrutador (recuperación, andamiaje, respuesta directa, derivación).
+- Planificación interna de la respuesta: selección de contenido a recuperar y decisión sobre explicar, resolver un ejercicio con función programada o derivar.
+- Generación de respuestas tutoriales en español con guía didáctica y estado semanal del estudiante como contexto.
+- Soporte de conversaciones multi-turno con historial reciente dentro de la ventana de 4.096 tokens.
+- Integración con recuperación de fragmentos del curso (RAG) en la ruta de recuperación.
+- Ejecución de funciones programadas para resolución de ejercicios (tool calling acotado a la función de resolución).
+- Respuesta directa sin adaptadores para mensajes sociales o emocionales breves, delegando en el modelo base.
+- Capacidades generales heredadas del modelo base Qwen3.8-27B (generación de texto, razonamiento, código), aunque no evaluadas específicamente en esta ficha.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en los adaptadores.
 
 ## Casos de uso
 
-- **Respuesta final de un agente tutor multi-adaptador**: el adaptador ocupa el último eslabón de la cadena (enrutamiento, planificación y respuesta) y redacta la contestación al estudiante combinando el historial y los fragmentos del curso recuperados.
-- **Refuerzo del repaso semanal en un curso en línea**: al iniciar la conversación, el adaptador introduce un repaso fundamentado en el estado semanal del estudiante, lo que permite retomar contenidos previos sin intervención manual del docente.
-- **Explicaciones alineadas con una guía didáctica**: el sistema permite fijar por indicación cómo debe construirse la explicación (nivel de detalle, orden de ideas, tipo de ejemplo) y el adaptador la reproduce en la respuesta.
-- **Simulación de estudiantes para pruebas de sistema**: la demostración asociada permite representar estudiantes ficticios y observar cómo cambia la respuesta del tutor según el contexto, útil para pruebas de regresión del agente antes de tocar datos reales.
-- **Investigación en autorregulación del aprendizaje (SRL)**: sirve como componente generativo en experimentos sobre andamiaje de la autorregulación, siempre que se trate como prototipo y no como medición del constructo.
-- **Generación de borradores de respuesta en español para anotación**: los investigadores pueden usar las salidas como punto de partida para etiquetado humano o revisión asistida por modelos, dado el dominio educativo en español del adaptador.
-- **Base para *fine-tuning* posteriores de bajo coste**: al ser un adaptador LoRA sobre una base cuantizada en 4 bits, puede reentrenarse o sustituirse sin tocar los pesos del modelo base, lo que abarata iteraciones de investigación.
+- Tutoría académica automatizada en plataformas de e-learning: el agente enruta cada consulta, recupera fragmentos del curso y genera explicaciones en español ajustadas a la guía didáctica, con un contexto de 4.096 tokens suficiente para el historial reciente y los materiales recuperados.
+- Seguimiento de la autorregulación del estudiante: el planificador recibe el estado semanal y decide qué contenidos conviene repasar al inicio de la conversación, lo que permite construir intervenciones personalizadas de repaso.
+- Clasificación y derivación de consultas fuera de alcance: el enrutador identifica peticiones ajenas al tutor y las deriva, evitando respuestas fuera de dominio y reduciendo el coste de generar respuestas innecesarias.
+- Resolución guiada de ejercicios: cuando el planificador lo indica, el agente invoca una función programada para resolver el ejercicio y el generador explica el resultado paso a paso.
+- Atención a mensajes sociales o emocionales breves: la ruta de respuesta directa usa el modelo base sin adaptadores, lo que abarata la latencia en interacciones de baja complejidad.
+- Investigación educativa y evaluación de agentes: el archivo de casos y evaluaciones publicado junto al modelo permite reproducir los criterios de validación y comparar variantes de fine-tuning.
+- Despliegue con adaptadores conmutables: al compartir una única base de 27B en 4 bits, se pueden cargar los tres adaptadores en memoria y activar el correspondiente en cada paso, simplificando la infraestructura frente a servir tres modelos independientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente documenta un diagnóstico de desarrollo del paso 55, con umbrales fijados de antemano y resultados por debajo de dichos umbrales:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card reporta únicamente evaluaciones internas del generador sobre el conjunto de validación:
 
-| Diagnostico de desarrollo (paso 55) | Resultado | Umbral fijado | Estado |
-|---|---|---|---|
-| Casos con el repaso esperado | 7 de 19 | 16 de 19 | Por debajo del criterio |
-| Casos con la aplicacion esperada de la guia didactica | 2 de 12 | 10 de 12 | Por debajo del criterio |
-
-No hay datos publicados de MMLU, HumanEval, GSM8K ni de latencia o *throughput*.
+| Evaluación interna | Casos cumplidos | Total |
+|---|---|---|
+| Repaso inicial (criterios de la guía) | 16 | 19 |
+| Explicación (criterios de la guía) | 10 | 12 |
 
 ## Requisitos de hardware
 
-- **Entrenamiento documentado**: una NVIDIA L40S (48 GB), con *microbatch* de 1, acumulación de gradiente de 16 y 55 pasos de optimización. Finalizado el 13 de septiembre de 2026 a las 01:39 UTC.
-- **VRAM estimada para inferencia (orientativa, no medida por el autor)**: el adaptador solo no es utilizable; requiere cargar el modelo base de 27B en 4 bits, lo que ronda los 14-16 GB de pesos y, con caché KV y *overhead* de activaciones, un consumo total del orden de 18-24 GB según contexto.
-- **GPU recomendadas**: L40S, A100 (40 o 80 GB) o H100 para cargas concurrentes; RTX 4090 o RTX 3090 (24 GB) para una única sesión en 4 bits.
-- **Viabilidad en GPU de consumo**: probable en tarjetas de 24 GB con la base en 4 bits y contextos moderados; en tarjetas de 16 GB o menos, no disponible con garantías y requeriría cuantizaciones adicionales no documentadas.
-- **Opciones de despliegue**: al ser un adaptador PEFT, el camino directo es `transformers` + `peft` sobre la base cuantizada; también es compatible con servidores que aceptan adaptadores LoRA (por ejemplo, vLLM con soporte de LoRA o TGI). El uso en `llama.cpp` u Ollama exigiría fusionar el adaptador y convertir a GGUF, conversión que no se documenta en la información disponible.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: la base Qwen3.8-27B en 4 bits requiere aproximadamente 14-16 GB solo para los pesos, más overhead de activaciones y KV cache; con contexto de 4.096 tokens conviene prever 20-24 GB en total.
+- Los adaptadores añaden unos 467 MB cada uno; cargar los tres en memoria suma aproximadamente 1,4 GB adicionales.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S 48 GB para servir con margen y concurrencia; RTX 4090 24 GB puede ser suficiente para una instancia con contexto corto y batch pequeño.
+- Cabe en GPU de consumo (RTX 4090, RTX 3090 24 GB) con cuantización 4 bits y contexto limitado; en GPUs de 16 GB no es viable sin cuantizaciones más agresivas no documentadas.
+- Opciones de despliegue: PEFT sobre transformers con base bnb-4bit; vLLM o TGI para servir la base y conmutar adaptadores LoRA; llama.cpp/Ollama requerirían conversión de los adaptadores a GGUF, no documentada en el repositorio.
+- Latencia y throughput: no disponibles. La generación en producción usa temperatura 0,7 (hasta 1,0 en ciertos casos) y hasta 768 tokens nuevos en validación con decodificación determinista.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar con el propio modelo base. Para alternativas de la misma categoría (adaptadores LoRA educativos en español) no hay datos verificables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `javipinochet02/tesis-srl-qwen38-27b-response` | Adaptador LoRA rango 16 sobre base de 27B | 4.096 *tokens* de entrenamiento | 7/19 y 2/12 en el diagnostico de desarrollo | No disponible | Publico en Hugging Face, 0 descargas |
-| `unsloth/Qwen3.8-27B-unsloth-bnb-4bit` (modelo base) | 27B (segun denominacion) | No disponible | No disponible | No disponible | Publico en Hugging Face |
-| Otros adaptadores LoRA educativos en espanol | No disponible | No disponible | No disponible | No disponible | No disponible |
+| tesis-srl-qwen38-27b-response | Base 27B + 3 adaptadores LoRA | 4.096 tokens | Tutor educativo en español con enrutado y planificación | No disponible | Hugging Face (0 descargas) |
+| Qwen3.8-27B (base) | 27B | No disponible en esta ficha | Modelo generalista | Según el modelo base | Hugging Face (unsloth) |
+| Adaptadores LoRA educativos genéricos | Variable | Variable | Fine-tuning de dominio | Variable | Hugging Face |
+
+No se dispone de datos de benchmarks comparables con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Artefacto provisional y no promovido**: el entrenamiento terminó con estado `completed_not_promoted` y los pesos del paso 55 se conservan solo para preparar la demostración, no como versión seleccionada.
-- **Objetivos de calidad no alcanzados**: el diagnóstico registró 7 de 19 casos con el repaso esperado (umbral 16 de 19) y 2 de 12 con la aplicación esperada de la guía didáctica (umbral 10 de 12).
-- **Sin evidencia de eficacia educativa**: la evaluación disponible corresponde a pruebas del sistema, no a un estudio con estudiantes.
-- **Licencia no disponible**: no se puede confirmar el uso comercial ni las condiciones de redistribución de los pesos o de los datos de entrenamiento.
-- **Datos de entrenamiento sintéticos**: los ejemplos combinan borradores generados por modelos de lenguaje con indicaciones del autor, por lo que el adaptador puede heredar sesgos y errores del modelo base y de dichos borradores.
-- **Riesgo de alucinación**: al redactar explicaciones y repasos, el adaptador puede fabricar contenidos del curso o atribuir estados semanales que no se correspondan con los datos de actividad.
-- **Volumen de datos reducido**: 733 ejemplos de entrenamiento y 55 pasos de optimización limitan la cobertura de matices pedagógicos y de formulaciones de estudiante.
-- **Restricción de idioma**: solo español; no hay evidencia de comportamiento correcto en otras lenguas.
-- **Contexto limitado**: la longitud de entrenamiento es de 4.096 *tokens*, insuficiente para cursos extensos o historiales largos sin estrategias de troceado.
-- **No es un modelo autónomo**: depende del modelo base y, en la configuración de demostración, de un adaptador de planificación anterior y del modelo base para el enrutamiento.
-- **Interpretación limitada del constructo**: la inferencia se apoya en registros y variables parciales de actividad del curso, lo que no equivale a una medición completa de la autorregulación.
-- **Cifras de adopción nulas**: 0 descargas y 0 *likes* en el momento de la consulta, sin comunidad que haya validado el artefacto de forma independiente.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue productivo.
+- Especialización estrecha: los adaptadores están entrenados para el flujo del tutor (enrutado, planificación y redacción con guía didáctica); su uso fuera de ese dominio puede degradar el rendimiento respecto al modelo base.
+- Idioma limitado al español: no se documenta soporte multilingüe en los adaptadores.
+- Contexto efectivo de 4.096 tokens en entrenamiento: conversaciones o materiales más largos requerirán truncado o recuperación selectiva.
+- Riesgo de alucinación inherente al modelo base, especialmente en la ruta de recuperación si los fragmentos del curso son insuficientes o irrelevantes.
+- Sesgos potenciales del corpus educativo y del modelo base no evaluados en la model card.
+- Evaluación limitada: los resultados reportados (16/19 y 10/12) provienen de un conjunto de validación interno y no de benchmarks estándar, por lo que no son directamente comparables con otras publicaciones.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de mantenimiento a largo plazo.
+- Dependencia de la revisión exacta de la base (`8aa5f05d...`) y de la etiqueta `adaptador-srl-engagement`; cargar los adaptadores sobre otra revisión puede romper la compatibilidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/javipinochet02/tesis-srl-qwen38-27b-response
-- Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B-unsloth-bnb-4bit
-- Demostración del agente (acceso privado): https://huggingface.co/spaces/javipinochet02/tesis-srl-tutor-demo
+- Repositorio Hugging Face: https://huggingface.co/javipinochet02/tesis-srl-qwen38-27b-response
+- Demostración del agente tutor: https://huggingface.co/spaces/javipinochet02/tesis-srl-tutor-demo
 - Archivo de casos y evaluaciones: https://huggingface.co/spaces/javipinochet02/tesis-srl-casos
-- Trabajo de entrenamiento: https://huggingface.co/jobs/javipinochet02/6aa59ca95527934177ed1181
-- Repositorio de artefactos (privado): `javipinochet02/tesis-srl-hf-job-artifacts`, ruta `supervision-cuerpo-posicion-20260912/entrenamiento/final/adaptador/paso-000055`
-- La busqueda web realizada no devolvio enlaces relevantes sobre este modelo; los resultados obtenidos pertenecen a dominios ajenos al proyecto.
+- Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B-unsloth-bnb-4bit
+- Pesos del generador: https://huggingface.co/javipinochet02/tesis-srl-qwen38-27b-response/resolve/adaptador-srl-engagement/redactor/adapter_model.safetensors
+- Pesos del enrutador: https://huggingface.co/javipinochet02/tesis-srl-qwen38-27b-response/resolve/adaptador-srl-engagement/enrutador/adapter_model.safetensors
+- Pesos del planificador: https://huggingface.co/javipinochet02/tesis-srl-qwen38-27b-response/resolve/adaptador-srl-engagement/planificador/adapter_model.safetensors

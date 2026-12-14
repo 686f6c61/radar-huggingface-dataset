@@ -2,99 +2,100 @@
 
 ## Resumen
 
-LongCat-AudioDiT2 NAR 3.5B DMDR es un modelo de síntesis de voz (text-to-speech) desarrollado por Meituan LongCat, distribuido en formato GGUF por el proyecto audio-cpp para su uso con la librería audio.cpp. El modelo sintetiza habla en inglés y chino y permite clonación de voz zero-shot a partir de una muestra de referencia. Esta ficha cubre el checkpoint NAR (non-autoregressive) de 3.5B parámetros en su variante DMDR, que es el único incluido en estos paquetes; los checkpoints AR y NFT son modelos separados y no forman parte de esta distribución.
+LongCat-AudioDiT2-GGUF es una distribucion en formato GGUF del checkpoint NAR 3.5B DMDR del modelo de sintesis de voz LongCat-AudioDiT2, desarrollado originalmente por Meituan LongCat y empaquetado por el proyecto audio-cpp para inferencia en C++ mediante la libreria audio.cpp. El modelo resuelve dos tareas: sintesis de voz (text-to-speech) en chino e ingles y clonacion de voz zero-shot a partir de una muestra de referencia. El paquete incluye el checkpoint DiT fusionado, el codificador de texto UMT5, el tokenizer y el VAE de forma de onda, todo autocontenido en un unico fichero GGUF sin necesidad de runtime Python ni ONNX.
 
-La relevancia de esta publicación es doble. Por un lado, expone un modelo TTS de Meituan con licencia MIT, lo que facilita su uso comercial. Por otro, lo empaqueta en GGUF autocontenido para audio.cpp, eliminando la dependencia de un runtime Python u ONNX en inferencia. Cada paquete incluye el checkpoint fusionado, el codificador de texto UMT5, el tokenizador y el VAE de forma de onda, de modo que la generación se ejecuta íntegramente en C++.
+La arquitectura combina un esquema de generacion en dos pasadas (NAR, no autorregresivo, con el checkpoint DMDR) sobre un Diffusion Transformer de 3.500 millones de parametros, con un VAE que produce audio mono a 24 kHz. Es relevante para desarrolladores porque permite ejecutar TTS y clonacion de voz de calidad en produccion desde C++, con backend CUDA, CPU o Vulkan, y con un rendimiento medido de hasta 138,5x en tiempo real (RTFx) en una RTX 5090.
 
-El modelo produce audio mono a 24 kHz mediante un esquema de dos pasadas entrenado y está pensado para despliegues offline (no streaming). Su implementación en audio.cpp reside en una rama de desarrollo no fusionada en main, y el autor advierte que se añadió principalmente por su arquitectura y bloques reutilizables, sin compromiso de soportar otras variantes ni de optimizar más el rendimiento.
+El autor advierte explicitamente de que el modelo se incorporo principalmente por su arquitectura y bloques reutilizables, y recomienda escuchar las demos antes de decidir si encaja en cada caso de uso; no se compromete a anadir soporte para otras variantes ni a optimizar mas el rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) no autorregresiva con VAE de forma de onda y codificador de texto UMT5 |
-| Parametros totales | 3.5B (checkpoint NAR DMDR) |
+| Arquitectura | Diffusion Transformer (DiT) no autorregresivo con esquema de dos pasadas (DMDR); codificador de texto UMT5; VAE de forma de onda |
+| Parametros totales | 3.500 millones (3.5B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (proyecciones F16, VAE y acondicionamiento numérico F32) y Q8_0 (proyecciones Q8_0, VAE y acondicionamiento F32) |
-| Idiomas soportados | inglés (en) y chino (zh) |
-| Licencia | MIT (checkpoint de Meituan); codificador UMT5 y tokenizador bajo Apache-2.0 |
-| Formato de pesos | GGUF (audio.cpp) |
+| Longitud de contexto | no disponible (troceado de texto por defecto de 200 puntos de codigo Unicode) |
+| Tipos de cuantizacion | F16 (proyecciones F16, VAE y acondicionamiento numerico F32) y Q8_0 (proyecciones Q8_0, VAE y acondicionamiento F32) |
+| Idiomas soportados | ingles (en) y chino (zh) |
+| Licencia | MIT (checkpoint de Meituan); codificador y tokenizer UMT5 de Google bajo Apache-2.0 |
+| Formato de pesos | GGUF (ficheros autocontenidos) |
+| Frecuencia de muestreo de salida | 24 kHz, mono |
+| Tamano de los ficheros | 7,55 GiB (F16) y 4,43 GiB (Q8_0) |
+| Libreria de inferencia | audio.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema TTS no autorregresivo basado en un diffusion transformer (DiT) de 3.5B parámetros en su variante DMDR. La generación combina tres componentes: un codificador de texto UMT5 (Google, Apache-2.0) que procesa el texto de entrada, el transformer de difusión que produce la representación latente y un VAE de forma de onda que decodifica a audio mono a 24 kHz. La síntesis emplea el esquema de dos pasadas con el que fue entrenado el modelo.
+El modelo es un Diffusion Transformer (DiT) de 3.500 millones de parametros que opera en modo no autorregresivo con un esquema de generacion entrenado en dos pasadas (checkpoint DMDR). El texto de entrada se procesa con un codificador UMT5 (licencia Apache-2.0) y un tokenizer incluidos en el paquete; la salida latente se decodifica a forma de onda mediante un VAE que genera audio mono a 24 kHz. El checkpoint incluido es la version NAR 3.5B DMDR fusionada; los checkpoints AR y NFT son modelos separados que no se incluyen en este repositorio.
 
-Los paquetes GGUF fusionan el checkpoint NAR 3.5B DMDR junto con el codificador de texto, el tokenizador y el VAE, de modo que no se requiere descargar componentes por separado ni disponer de Python u ONNX en tiempo de inferencia. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. Los checkpoints AR (autorregresivo) y NFT son modelos independientes y no están incluidos.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La innovacion tecnica destacable es el empaquetado autocontenido en GGUF para inferencia en C++ sin dependencias de Python u ONNX, junto con el esquema de dos pasadas que permite sintesis de forma no autorregresiva. El texto largo se trocea automaticamente (por defecto, 200 puntos de codigo Unicode) para sintesis de formato largo, y la referencia de voz en clonacion se codifica una sola vez por peticion. La generacion es offline, no en streaming.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés y chino con salida mono a 24 kHz.
-- Clonación de voz zero-shot a partir de un audio de referencia y su transcripción.
-- Procesamiento de texto largo mediante troceado automático (por defecto 200 puntos de código Unicode por fragmento).
-- Codificación de la referencia una sola vez por petición en tareas de clonación.
-- Inferencia autocontenida en C++ sin runtime Python ni ONNX.
-- Ejecución en backends CUDA, CPU y Vulkan (verificados en la validación del autor).
-- Generación offline, no en streaming.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de clonación.
+- Sintesis de voz (text-to-speech) en ingles y chino con salida mono a 24 kHz.
+- Clonacion de voz zero-shot a partir de un fichero de referencia y su transcripcion.
+- Sintesis de formato largo mediante troceado automatico del texto (verificado con una ejecucion de siete fragmentos que produjo 74,07 segundos de audio).
+- Inferencia en C++ pura con backends CUDA, CPU y Vulkan, sin runtime Python ni ONNX.
+- Reproducibilidad determinista: peticiones repetidas tras cambiar formas de texto y contexto producen WAV identicos con la misma semilla.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada mas alla de la referencia de clonacion.
 
 ## Casos de uso
 
-- Síntesis de locuciones para audiolibros y contenido largo: el troceado automático en fragmentos de 200 puntos de código permite procesar textos extensos; una prueba de siete fragmentos generó 74,07 segundos de audio.
-- Clonación de voz para doblaje o personalización: con una muestra de referencia y su transcripción se obtiene una voz sintética consistente, útil para prototipos de asistentes con voz de marca.
-- Integración en aplicaciones C++ nativas: al ser GGUF autocontenido y no requerir Python, encaja en software de escritorio o embebido que ya use audio.cpp.
-- Generación de avisos y mensajes hablados en inglés o chino: el modelo sintetiza frases cortas con una sola llamada, adecuado para sistemas de anuncios o interfaces de voz.
-- Evaluación e investigación de arquitecturas TTS: el autor lo publica por sus bloques reutilizables, lo que sirve para estudiar DiT no autorregresivos con VAE en un pipeline reproducible.
-- Pruebas de accesibilidad: conversión de texto a voz para lectores de pantalla en entornos con recursos limitados, usando la variante Q8_0 que reduce el uso de VRAM.
+- Narracion de audiolibros y contenido largo: el troceado automatico del texto (200 puntos de codigo Unicode por defecto) permite sintetizar parrafos extensos de forma desatendida, como demuestra la ejecucion de siete fragmentos con 74 segundos de audio.
+- Clonacion de voz para doblaje y localizacion: con `--task clon` y un fichero de referencia mas su transcripcion, se puede generar voz consistente con un locutor para contenido en ingles o chino.
+- Asistentes de voz embebidos en aplicaciones C++: al ser un GGUF autocontenido y sin runtime Python, se integra directamente en binarios nativos con backend CPU o Vulkan.
+- Generacion de avisos y locuciones en produccion: con RTFx de 120-138x en una RTX 5090, el coste por segundo de audio es bajo para pipelines de generacion masiva de anuncios o mensajes.
+- Prototipado de interfaces de voz en escritorio: el CLI `audiocpp_cli` con backend CUDA permite generar WAV de prueba con una sola orden para validar flujos de UX de voz.
+- Investigacion en sintesis no autorregresiva: el modelo sirve como base reutilizable para estudiar bloques de DiT y esquemas de dos pasadas, tal como indica el autor del empaquetado.
+- Accesibilidad: lectura en voz alta de contenido en ingles y chino en aplicaciones de escritorio o servidor con aceleracion GPU moderada (menos de 7 GiB de VRAM en Q8_0).
 
 ## Benchmarks y rendimiento
 
-Datos de validación publicados por el autor (10 de diciembre de 2026, RTX 5090, Linux, ocho hilos de CPU, build CUDA Debug, semilla 1024). Inglés: 10,581 s de audio; clonación en chino: 11,520 s.
+Resultados medidos el 10 de diciembre de 2026 en una RTX 5090 con Linux, ocho hilos de CPU y compilacion CUDA Debug. Las peticiones en caliente excluyen la carga del modelo. Audio en ingles de 10,581 segundos; audio de clonacion en chino de 11,520 segundos. Semilla 1024 en todas las implementaciones.
 
-| Implementación | RTF / RTFx inglés | RTF / RTFx clonación | VRAM pico | VRAM retenida |
+| Implementacion | Ingles RTF / RTFx | Clonacion RTF / RTFx | VRAM pico | VRAM retenida |
 |---|---|---|---|---|
-| Python oficial | 0,01026 / 97,47× | 0,01309 / 76,39× | 16.140 MiB | 16.140 MiB |
-| audio.cpp F16 | 0,00722 / 138,50× | 0,00999 / 100,10× | 9.966 MiB | 9.966 MiB |
-| audio.cpp Q8_0 | 0,00828 / 120,77× | 0,01040 / 96,15× | 6.774 MiB | 6.774 MiB |
+| Python oficial | 0,01026 / 97,47x | 0,01309 / 76,39x | 16.140 MiB | 16.140 MiB |
+| audio.cpp F16 | 0,00722 / 138,50x | 0,00999 / 100,10x | 9.966 MiB | 9.966 MiB |
+| audio.cpp Q8_0 | 0,00828 / 120,77x | 0,01040 / 96,15x | 6.774 MiB | 6.774 MiB |
 
-Las salidas en inglés y chino transcriben el texto de entrada completo con Qwen3-ASR 1.7B Q8_0 (la puntuación china difiere). Peticiones repetidas tras cambiar la forma del texto o del contexto producen WAV idénticos. No se han publicado resultados de benchmarks estándar (tipo MMLU o HumanEval, no aplicables a TTS) en la información disponible.
+Validacion adicional: las salidas en ingles y chino de F16 y Q8_0 transcriben el texto de entrada completo con Qwen3-ASR 1.7B Q8_0 (la puntuacion en chino difiere). Las comprobaciones de sintesis y clonacion en CPU y Vulkan finalizan y recuperan el texto mediante ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 9.966 MiB en pico con F16 y 6.774 MiB con Q8_0 (medido en RTX 5090 con audio.cpp).
-- GPU recomendadas: RTX 5090 (medida por el autor); por consumo de VRAM, una GPU con 10-12 GB o más cubre F16, y con 8 GB o más cubre Q8_0.
-- Cabe en GPU de consumo: sí, Q8_0 en tarjetas de 8 GB y F16 en tarjetas de 10-12 GB, según las cifras de VRAM pico.
-- Opciones de despliegue: audio.cpp mediante `audiocpp_cli` con backend CUDA, CPU o Vulkan; la implementación está en la rama feature/longcat-audiodit2, no fusionada en main.
-- Tamaños de paquete: F16 7,55 GiB y Q8_0 4,43 GiB (repo de 12,9 GB en total).
-- Latencia y throughput: RTF de 0,00722 (F16) y 0,00828 (Q8_0) en inglés, es decir, entre 120× y 138× más rápido que tiempo real en el hardware medido.
+- VRAM estimada: 9.966 MiB en F16 y 6.774 MiB en Q8_0 (VRAM pico y retenida medidas en RTX 5090); la implementacion Python oficial requiere 16.140 MiB.
+- GPU recomendadas: RTX 5090 para los datos medidos; cualquier GPU con al menos 7 GiB de VRAM para Q8_0 y 10 GiB para F16. No se han publicado mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, con Q8_0 en tarjetas de 8 GiB o mas y con F16 en tarjetas de 12 GiB o mas, segun las cifras medidas.
+- Opciones de despliegue: audio.cpp mediante `audiocpp_cli` (backends CUDA, CPU y Vulkan); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTFx de 138,50x (F16) y 120,77x (Q8_0) en ingles, y de 100,10x (F16) y 96,15x (Q8_0) en clonacion, medidos en RTX 5090. La inferencia es offline, no en streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
+No se han publicado en la informacion disponible comparativas con otros modelos de sintesis de voz. La unica referencia comparativa disponible es la implementacion Python oficial del mismo checkpoint:
+
+| Implementacion | Parametros | Contexto | RTFx (ingles) | VRAM pico | Licencia |
 |---|---|---|---|---|---|
-| LongCat-AudioDiT2 NAR 3.5B DMDR (esta ficha) | 3,5B | en, zh | MIT | GGUF (audio.cpp) | TTS no autorregresivo con clonación zero-shot; RTFx 120-138× en RTX 5090 |
-| LongCat-AudioDiT2 AR | no disponible | en, zh | MIT (upstream) | checkpoint original | Checkpoint autorregresivo separado, no incluido en estos paquetes |
-| LongCat-AudioDiT2 NFT | no disponible | en, zh | MIT (upstream) | checkpoint original | Checkpoint NFT separado, no incluido en estos paquetes |
-| Otros modelos TTS de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| audio.cpp F16 | 3,5B | no disponible | 138,50x | 9.966 MiB | MIT |
+| audio.cpp Q8_0 | 3,5B | no disponible | 120,77x | 6.774 MiB | MIT |
+| Python oficial | 3,5B | no disponible | 97,47x | 16.140 MiB | MIT |
 
 ## Limitaciones y advertencias
 
-- Implementación en rama de desarrollo (feature/longcat-audiodit2) no fusionada en main de audio.cpp; puede cambiar sin aviso.
-- El autor advierte que no planea soportar otras variantes ni seguir optimizando el rendimiento; solo se incluye el checkpoint NAR DMDR.
-- Generación offline, no en streaming, lo que limita su uso en对话 interactivo en tiempo real.
-- Solo inglés y chino; no se documentan otros idiomas.
-- Solo dos cuantizaciones disponibles (F16 y Q8_0); no hay versiones de menor precisión para hardware muy limitado.
-- Riesgo de alucinación o artefactos en la voz clonada y posible sensibilidad a la calidad de la muestra de referencia; conviene validar con ASR como hizo el autor.
-- Uso responsable de la clonación de voz: riesgo de suplantación; la licencia MIT no exime de obligaciones legales sobre consentimiento y derechos de imagen.
-- Obligación de conservar LICENSE, LICENSE-APACHE-2.0 y THIRD_PARTY_NOTICES.txt por los componentes UMT5 (Apache-2.0).
-- No se dispone de información sobre sesgos del dataset de entrenamiento.
+- Solo soporta ingles y chino; no se documentan otros idiomas.
+- El autor advierte de que el modelo se anadio principalmente por su arquitectura y bloques reutilizables, y recomienda escuchar las demos antes de usarlo en produccion.
+- No se compromete soporte para otras variantes del modelo ni optimizaciones adicionales de rendimiento.
+- La generacion es offline, no en streaming, lo que limita casos de uso conversacionales en tiempo real.
+- Solo se incluye el checkpoint NAR 3.5B DMDR; los checkpoints AR y NFT son modelos separados no incluidos.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion o fidelidad de la clonacion mas alla de la validacion por ASR.
+- Riesgo de uso indebido de la clonacion de voz: el modelo permite replicar una voz a partir de una muestra; la licencia MIT no impone restricciones de uso, por lo que la responsabilidad etica y legal recae en el desplegador.
+- La licencia MIT del checkpoint exige conservar LICENSE, LICENSE-APACHE-2.0 y THIRD_PARTY_NOTICES.txt por la inclusion del codificador y tokenizer UMT5 bajo Apache-2.0.
+- Los datos de rendimiento proceden de una unica GPU (RTX 5090) y una compilacion CUDA Debug; el rendimiento en otros entornos puede diferir.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/audio-cpp/LongCat-AudioDiT2-GGUF
-- Pesos F16: https://huggingface.co/audio-cpp/LongCat-AudioDiT2-GGUF/resolve/main/longcat-audiodit2-nar-3.5b-dmdr-f16.gguf
-- Pesos Q8_0: https://huggingface.co/audio-cpp/LongCat-AudioDiT2-GGUF/resolve/main/longcat-audiodit2-nar-3.5b-dmdr-q8_0.gguf
-- Checkpoint original (DMDR): https://huggingface.co/meituan-longcat/LongCat-AudioDiT2-NAR-3.5B/tree/main/dmdr
-- Código upstream: https://github.com/meituan-longcat/LongCat-AudioDiT2
-- audio.cpp: https://github.com/0xShug0/audio.cpp
-- Rama de implementación: https://github.com/0xShug0/audio.cpp/tree/feature/longcat-audiodit2
+- Repositorio Hugging Face: https://huggingface.co/audio-cpp/LongCat-AudioDiT2-GGUF
+- Fichero F16: https://huggingface.co/audio-cpp/LongCat-AudioDiT2-GGUF/resolve/main/longcat-audiodit2-nar-3.5b-dmdr-f16.gguf
+- Fichero Q8_0: https://huggingface.co/audio-cpp/LongCat-AudioDiT2-GGUF/resolve/main/longcat-audiodit2-nar-3.5b-dmdr-q8_0.gguf
+- Libreria audio.cpp: https://github.com/0xShug0/audio.cpp
+- Codigo fuente original: https://github.com/meituan-longcat/LongCat-AudioDiT2
+- Checkpoint original: https://huggingface.co/meituan-longcat/LongCat-AudioDiT2-NAR-3.5B/tree/main/dmdr

@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Past three days - Hype - ML/AI News - Replicate",
-      "url": "http://hype.replicate.dev/?filter=past_three_days&sources=GitHub%2CHuggingFace%2CReddit%2CReplicate",
-      "snippet": "mradermacher/Huihui-Qwen3-4B-abliterated-v2-GGUF 18 ... 4 draft model for the target model Nemotron-3. 438. nchapman/Qwen4-35B-A3B-Dflash2-W4A16-HGPTQ ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,69 +2,92 @@
 
 ## Resumen
 
-El repositorio `wuke2024/lss-foraminal-ordinal-grading-models` contiene los checkpoints de los modelos de clasificación ordinal de estenosis foraminal lumbar (LSS) desarrollados por Wuke Peng y colaboradores. Se trata de un sistema de visión por computador aplicado a imágenes de resonancia magnética (RM) sagital de la columna lumbar, cuyo objetivo es asignar un grado ordinal de severidad a la estenosis foraminal, una condición que comprime las raíces nerviosas y puede causar dolor y déficits neurológicos.
+El repositorio `wuke2024/lss-foraminal-ordinal-grading-models` contiene una coleccion de checkpoints para clasificacion ordinal en cuatro grados de estenosis foraminal lumbar, definida sobre regiones sagitales T2 ponderadas en resonancia magnetica delimitadas por expertos. Lo publica Wuke Peng (ORCID 0009-0003-5791-3783) como material asociado al estudio "Ordinal supervision and fixed DeiT fusion for four-grade lumbar foraminal stenosis classification in expert-defined sagittal T2-weighted MRI regions". No es un modelo de lenguaje ni un modelo generativo: es un conjunto de pesos de vision por computador de uso clinico-investigador.
 
-La versión actual, `v2.0.0`, incluye 8 familias de modelos entrenadas de forma independiente, con 5 pliegues externos disjuntos por paciente por familia, lo que da un total de 40 checkpoints publicados. Los modelos emplean un enfoque de doble rama con refinamiento CORAL (Chain for Ordinal Regression) y un mecanismo de priorización de revisión, según se describe en el artículo asociado. El repositorio está orientado a la reproducibilidad de los análisis primarios del estudio, con manifiestos de modelos y sumas de verificación SHA256.
+El repositorio se organiza en colecciones versionadas. La version v2.0.0 contiene 40 checkpoints de referencia retenidos, procedentes de ocho familias de ramas y cinco folds. La version v2.1.0 anade 105 registros de protocolo que se corresponden con 104 exportaciones de checkpoints en formato tensor-only, cubriendo semillas repetidas, inicializacion emparejada de umbrales, sensibilidad a aumentacion de datos y un comparador historico CORN. No se generan nuevos modelos de fusion ajustados en esta segunda coleccion.
 
-A diferencia de los modelos de lenguaje, este es un modelo de clasificación de imágenes médicas, sin capacidades generativas. Su relevancia radica en la automatización de la gradación de estenosis foraminal, una tarea que tradicionalmente depende de la evaluación subjetiva del radiólogo, y que puede beneficiarse de un sistema de apoyo a la decisión clínica con evaluación paciente-disjunta.
+La relevancia actual del repositorio es metodologica: documenta supervision ordinal, fusion fija DeiT y exportacion estricta de tensores con verificacion de identidad en CPU, ademas de un manifiesto con hashes de origen y exportacion. El autor advierte explicitamente de que la validacion externa y los estudios de lectores siguen siendo necesarios antes de cualquier uso clinico, y de que las comparaciones de roundtrip en CPU no constituyen paridad de inferencia sobre imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de doble rama con refinamiento CORAL, segun el articulo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de vision por computador) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (procesamiento de imagenes) |
-| Licencia | no disponible (ver archivo `v2.0.0/LICENSE` en el repositorio) |
-| Formato de pesos | no disponible (probablemente safetensors, sin confirmar) |
+| Arquitectura | No disponible con detalle; el autor menciona fusion fija DeiT y familias de ramas ConvNeXt (ConvNeXt-Tiny en los exports CORN), sin especificar la arquitectura completa |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible; se exportan tensores sin cuantizar |
+| Idiomas soportados | No disponible (no es un modelo linguistico) |
+| Licencia | No disponible; el autor indica que se conservan licencias por version y que la coleccion adicional incluye la licencia de la release de referencia |
+| Formato de pesos | Tensores PyTorch en formato tensor-only (checkpoints de estado); no se indica safetensors ni GGUF |
+| Tamano del repositorio | 10,8 GB |
+| Tarea | Clasificacion ordinal en cuatro grados de estenosis foraminal lumbar |
+| Modalidad de entrada | ROI sagitales T2 ponderadas en MRI, definidas por expertos |
+| DOI del modelo | 10.57967/hf/9761 (archivo historico Protocol V3) |
+| DOI del dataset | 10.17632/rgb77xm3jf.4 |
 
 ## Arquitectura y entrenamiento
 
-La informacion publica no detalla la arquitectura interna (numero de capas, tipo de backbone, etc.). Se sabe que se trata de un modelo de doble rama, lo que sugiere dos subredes que procesan informacion complementaria (posiblemente una rama para la imagen completa y otra para una region de interes, o dos vistas diferentes). El refinamiento CORAL es una tecnica de regresion ordinal que convierte el problema de clasificacion en una serie de tareas binarias encadenadas, lo que permite modelar la relacion de orden entre las categorias de severidad. El entrenamiento se realizo con evaluacion paciente-disjunta, es decir, los pliegues de validacion se separaron por paciente para evitar la fuga de informacion entre imagenes del mismo individuo. No se han publicado datos sobre el tamaño del dataset, el numero de epocas, ni las funciones de perdida utilizadas.
+La arquitectura exacta no se detalla en la informacion disponible. El autor describe una fusion fija DeiT aplicada sobre ramas de clasificacion ordinal, con ocho familias de ramas en la coleccion de referencia y cinco folds. Los cinco exports historicos ConvNeXt-CORN emplean una arquitectura ConvNeXt-Tiny de tres salidas con decodificador de probabilidad condicional, que debe construirse antes de cargar el estado de forma estricta; el helper de compatibilidad verifica 182 claves de tensor en un export publico CORN y comprueba el decodificador sobre logits sinteticos.
+
+El entrenamiento se plantea como clasificacion ordinal con supervision ordinal y umbrales iniciales ajustables. La coleccion v2.1.0 documenta experimentos con semillas repetidas, inicializacion emparejada de umbrales, sensibilidad a aumentacion y el comparador historico CORN. El autor senala que un espaciado inicial de umbrales mas amplio mejoro el recall de grados intermedios en un experimento emparejado, a costa de un recall menor en Normal y Severe. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO, lo cual es esperable al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Clasificacion ordinal de estenosis foraminal lumbar en imagenes de RM sagital.
-- Asignacion de un grado de severidad (probablemente de 0 a 3 o similar, segun la escala de Lee o equivalente).
-- Priorizacion de revision: el modelo puede ordenar los casos por urgencia o probabilidad de patologia, lo que facilita el flujo de trabajo del radiologo.
-- Procesamiento de imagenes medicas en 2D (cortes sagitales).
-- No dispone de capacidades de generacion de texto, tool calling, agentes ni procesamiento de lenguaje natural.
+- Clasificacion ordinal en cuatro grados de estenosis foraminal lumbar a partir de ROI sagitales T2 definidas por expertos.
+- Fusion fija DeiT sobre multiples ramas de clasificacion, con ocho familias de ramas en la coleccion de referencia.
+- Checkpoints organizados por fold y semilla, lo que permite reproducir y comparar variantes del protocolo.
+- Exportacion estricta de estado de tensores con verificacion de identidad mediante roundtrip en CPU.
+- Manifiesto versionado con hashes de origen y exportacion y mapeo exacto de fold, semilla y condicion.
+- Compatibilidad de carga para los cinco exports ConvNeXt-CORN mediante constructor y decodificador dedicados.
+- No soporta tool calling, function calling, agentes, razonamiento multi-step, capacidades multilingues, thinking mode, vision general, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Asistencia al diagnostico radiologico: el modelo puede pre-clasificar los grados de estenosis foraminal en estudios de RM lumbar, reduciendo el tiempo de lectura y sirviendo como segunda opinion.
-- Triage de pacientes: al priorizar los casos con mayor probabilidad de estenosis severa, permite que los radiologos atiendan primero los estudios mas urgentes.
-- Investigacion clinica: los checkpoints publicados permiten reproducir los analisis del articulo o servir como punto de partida para estudios de correlacion entre el grado de estenosis y sintomas o resultados quirurgicos.
-- Control de calidad en departamentos de radiologia: comparar la gradacion automatica con la de los especialistas para detectar discrepancias y estandarizar criterios.
-- Entrenamiento de residentes: los grados predichos pueden utilizarse como material educativo para ilustrar casos tipicos y atipicos.
-- Desarrollo de sistemas de apoyo a la decision clinica integrados en PACS (Picture Archiving and Communication System) o RIS (Radiology Information System).
+- Investigacion en clasificacion ordinal medica: permite reproducir el protocolo del estudio con los 40 checkpoints de referencia y comparar familias de ramas y folds bajo una misma particion.
+- Analisis de sensibilidad a aumentacion de datos: la coleccion v2.1.0 incluye exports de sensibilidad que permiten medir como varia el rendimiento al modificar el pipeline de aumentacion.
+- Estudio de inicializacion de umbrales: los experimentos de inicializacion emparejada de umbrales permiten analizar el compromiso entre recall de grados intermedios y recall de Normal y Severe.
+- Comparacion con el metodo CORN: los cinco exports ConvNeXt-CORN y su decodificador de probabilidad condicional sirven como base historica de comparacion frente a la fusion DeiT.
+- Auditoria de reproducibilidad: el manifiesto con hashes y el mapeo fold/semilla/condicion facilitan verificar que un checkpoint concreto corresponde a una ejecucion declarada.
+- Desarrollo de herramientas de carga: el helper de compatibilidad y el registro de QA permiten integrar los checkpoints en pipelines de investigacion con carga estricta de estado.
+- Validacion metodologica previa a estudios clinicos: el repositorio sirve como punto de partida para disenar validacion externa y estudios de lectores, tal como recomienda el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El articulo asociado (referenciado en el repositorio) probablemente contenga metricas de exactitud, sensibilidad, especificidad o coeficiente de correlacion ordinal, pero no se incluyen en la model card ni en los resultados de busqueda.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye tablas de metricas en la model card; solo menciona cualitativamente que un espaciado inicial de umbrales mas amplio mejoro el recall de grados intermedios en un experimento emparejado, con menor recall en Normal y Severe.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre los requisitos de hardware especificos. Al ser un modelo de clasificacion de imagenes, se espera que requiera una GPU con al menos 8-16 GB de VRAM para inferencia en tiempo real, aunque el tamaño exacto de los checkpoints (2.0 GB en total para los 40 archivos) sugiere que cada modelo individual es relativamente pequeno (decenas de MB). No se indican GPUs recomendadas ni opciones de despliegue. Dado que no es un modelo de lenguaje, no se aplican herramientas como vLLM u Ollama; el despliegue se haria mediante frameworks de deep learning convencionales (PyTorch, TensorFlow) o con ONNX Runtime para optimizacion.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 10,8 GB, pero incluye 40 checkpoints de referencia y 104 archivos de pesos adicionales, por lo que el peso de un unico modelo es muy inferior.
+- GPU recomendadas: no disponible. Al tratarse de una arquitectura de vision basada en ConvNeXt-Tiny y ramas DeiT, es previsible que quepa en GPU de consumo, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: carga mediante PyTorch con el constructor de arquitectura correspondiente; para los exports ConvNeXt-CORN se requiere el constructor y decodificador dedicados del helper de compatibilidad. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada otros modelos de clasificacion de estenosis foraminal lumbar con los que comparar directamente. Existen trabajos previos en la literatura sobre gradacion automatica de estenosis espinal, pero no se dispone de datos concretos para una comparativa cuantitativa.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de clasificacion de estenosis foraminal ni con arquitecturas de referencia mas alla del comparador historico CORN incluido en el propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: los checkpoints se publican para reproducibilidad, no como un producto clinico validado. Su uso en entornos reales requiere una validacion prospectiva adicional.
-- Sesgos de datos: al ser un modelo entrenado con un conjunto de datos especifico, puede presentar sesgos relacionados con la poblacion, el equipo de RM o el protocolo de adquisicion.
-- Riesgo de error: la clasificacion ordinal puede tener errores en casos limites; la priorizacion de revision no elimina la necesidad de supervision medica.
-- Licencia: la licencia esta definida en el archivo `v2.0.0/LICENSE`, pero su contenido no se ha especificado en la informacion disponible. Es imprescindible revisarla antes de cualquier uso comercial.
-- Alcance limitado: el modelo solo procesa imagenes sagitales y no aborda otros tipos de estenosis (central, lateral) ni otras patologias.
-- Sin garantias: no se ofrecen garantias de rendimiento ni de idoneidad para un proposito particular.
+- El autor advierte de que la validacion externa y los estudios de lectores siguen siendo necesarios antes de cualquier uso clinico.
+- Los datos proceden de una unica cohorte, lo que limita la generalizacion a otras poblaciones, equipos y protocolos de adquisicion.
+- Las comparaciones de roundtrip en CPU verifican identidad de tensores, pero no constituyen paridad de inferencia sobre imagen, validacion externa, reentrenamiento historico ni evaluacion clinica.
+- El espaciado inicial de umbrales mas amplio mejoro el recall de grados intermedios a costa de menor recall en Normal y Severe, lo que implica un compromiso explicito entre clases.
+- La licencia no esta disponible de forma explicita en la informacion proporcionada; el autor indica que se conservan licencias por version, por lo que debe consultarse antes de cualquier uso comercial.
+- Los cinco exports ConvNeXt-CORN requieren construir la arquitectura correcta antes de la carga estricta de estado; una carga incorrecta puede fallar o producir resultados invalidos.
+- El DOI 10.57967/hf/9761 identifica un archivo historico Protocol V3 y no debe reasignarse a la coleccion adicional.
+- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni generacion de texto, por lo que no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+- Riesgo de sesgo y de alucinacion: no documentado en la informacion disponible; en un contexto medico, cualquier salida debe interpretarse como senal de investigacion y no como diagnostico.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models
-- Codigo fuente (GitHub): https://github.com/pengwuke/lss-foraminal-ordinal-grading
-- DOI historico (Protocolo V3): 10.57967/hf/9761
+- Repositorio en Hugging Face: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models
+- Coleccion de referencia v2.0.0: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models/tree/b72096c01be87ce67f22d16a30802fe0733dec92/v2.0.0
+- Coleccion de experimentos adicionales v2.1.0: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models/tree/v2.1.0/v2.1.0
+- Codigo y salidas guardadas: https://github.com/pengwuke/lss-foraminal-ordinal-grading/releases/tag/v2.1.0
+- Guia de carga ConvNeXt-CORN: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models/blob/main/compatibility/20261105/README.md
+- Cargador CPU ConvNeXt-CORN: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models/blob/main/compatibility/20261105/corn_compatibility.py
+- Registro de verificacion: https://huggingface.co/wuke2024/lss-foraminal-ordinal-grading-models/blob/main/compatibility/20261105/COMPATIBILITY_QA.json
+- DOI del modelo: https://doi.org/10.57967/hf/9761
+- DOI del dataset: https://doi.org/10.17632/rgb77xm3jf.4

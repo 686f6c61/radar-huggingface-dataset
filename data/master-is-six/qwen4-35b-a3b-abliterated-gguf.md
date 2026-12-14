@@ -2,88 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-GGUF es una cuantizacion GGUF de la variante "abliterated" (sin rechazo) del modelo Qwen4-35B-A3B, publicada por el usuario master-is-six. Se trata de un transformer de tipo Mixture of Experts (MoE) derivado del modelo base Qwen/Qwen4-35B-A3B, que combina 35 mil millones de parametros nominales con 3 mil millones de parametros activos por token, segun indica el nombre. El autor aplica una tecnica de "abliteration" (modificacion de pesos para eliminar los comportamientos de rechazo aprendidos durante el alineamiento) y distribuye el resultado en formato GGUF con cuantizacion asistida por imatrix, orientado a su ejecucion en llama.cpp, Ollama y LM Studio.
+Qwen4-35B-A3B-Abliterated-GGUF es una cuantización GGUF del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario master-is-six. Se trata de una variante "abliterated" (técnica de edición de pesos que elimina direcciones de activación asociadas al rechazo) que busca un comportamiento de "cero rechazo" manteniendo las capacidades del modelo original. El modelo base es un transformer disperso de tipo MoE con 35B parámetros totales y 3B activos por token, con soporte nativo de visión (image-text-to-text).
 
-El modelo se presenta bajo licencia Apache 2.0, con acceso restringido (gated) en Hugging Face, y esta etiquetado para generacion de texto conversacional en ingles y chino. Con mas de 51.000 descargas, es una de las variantes derivadas de Qwen4 mas populares dentro de la comunidad de modelos sin censura, aunque el repositorio acumula muy pocos likes (2) y no incluye una model card detallada con resultados de evaluacion mas alla de la etiqueta generica `eval-results`.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales en un mismo artefacto: contexto largo (hasta 1M tokens según la model card), capacidades multimodales y una edición de seguridad que altera el comportamiento de rechazo. El autor publica telemetría de evaluación interna que afirma una macro media del 89,33% en cuatro benchmarks oficiales, ligeramente por encima del modelo stock (88,92%).
 
-La relevancia de esta ficha radica en documentar una publicacion de la comunidad que no sigue el ciclo habitual de release de un laboratorio: el autor no es el desarrollador original del modelo base, la informacion tecnica publica es escasa y parte de los datos de arquitectura deben inferirse del nombre y del modelo base referenciado. Esto condiciona tanto la fiabilidad de las especificaciones como las advertencias de uso en produccion.
+La publicación incluye múltiples cuantizaciones imatrix (desde IQ2_M hasta Q8_0), un proyector visual mmproj-F16 y artefactos de auditoría. Está pensada para despliegue local en llama.cpp, Ollama y LM Studio. La licencia declarada es Apache 2.0, aunque la edición de pesos y la eliminación de rechazos plantean consideraciones de uso que se detallan más abajo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, derivada de Qwen/Qwen4-35B-A3B; el nombre indica 35B totales y 3B activos |
-| Parametros totales | 35B segun el nombre del modelo; el dato real reportado en safetensors es 55.518.065.792 (aproximadamente 55,5B), discrepancia no aclarada por el autor |
-| Parametros activos | 3B segun el nombre del modelo (no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion asistida por imatrix; los niveles concretos (Q4_K_M, Q5_K_S, etc.) no se detallan en la informacion disponible |
-| Idiomas soportados | ingles (en) y chino (zh) segun los tags; la ficha de idiomas figura como no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
+| Arquitectura | Transformer MoE disperso (sparse MoE), multimodal (VLM) |
+| Parámetros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B |
+| Parámetros activos | 3B (según nombre del modelo, "A3B") |
+| Longitud de contexto | Hasta 1M tokens (la model card reporta 961K needle recall); contexto nativo del base no disponible |
+| Tipos de cuantización | UD-IQ2_M, UD-IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q8_0 y otras (9 archivos GGUF según checksums) |
+| Idiomas soportados | Inglés (en) y chino (zh) según metadatos; otros idiomas no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix), más mmproj-F16.gguf para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un transformer con capas de mezcla de expertos (MoE) en el que solo una fraccion reducida de los parametros se activa por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano nominal. El nombre "35B-A3B" sigue la convencion de Qwen para indicar 35 mil millones de parametros totales y 3 mil millones activos. No obstante, el dato de parametros reportado en safetensors (55,5B) no coincide con esa cifra, y la informacion disponible no permite determinar si se trata de un error de etiquetado, de un recuento que incluye pesos adicionales o de una variante ampliada del modelo base.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) disperso: de los 35B parámetros totales (56,4B según metadatos del Hub), solo unos 3B se activan por token, lo que reduce el coste computacional en inferencia a cambio de mayor huella de memoria. Incorpora un codificador visual para entrada image-text-to-text, lo que lo convierte en un VLM. La model card menciona soporte de "dual-mode" con modo thinking (etiquetas think) activable o desactivable mediante `chat_template_kwargs` o prefill.
 
-Sobre el entrenamiento no hay datos publicados en la informacion proporcionada: se desconoce el numero de tokens, la composicion del dataset, la existencia de fases de RLHF, DPO o instruccion tuning, y la ventana de contexto nativa. El autor aplico una transformacion de "abliteration" sobre los pesos, una tecnica que modifica las direcciones de activacion asociadas a los comportamientos de rechazo para reducir la probabilidad de que el modelo decline peticiones. Esta transformacion no es un reentrenamiento y puede degradar la coherencia y la calidad del alineamiento original. La cuantizacion se realizo con imatrix, que calibra los pesos de cuantizacion a partir de un dataset de calibracion para preservar mejor la calidad en niveles bajos de bits.
+Sobre el entrenamiento del base no se aportan detalles en la información disponible (número de tokens, composición del dataset, uso de RLHF/DPO). Lo que sí documenta el autor es el proceso de post-entrenamiento propio: una edición "abliterated" aplicada sobre el modelo Jumping-Omni-Qwen4-35B-A3B-Uncensored, que a su vez deriva del Qwen4-35B-A3B. La cuantización emplea imatrix (importance matrix) para preservar calidad en bitrates bajos. El autor reporta una mejora de +0,41 pp en la macro media de cuatro benchmarks respecto al stock, y +4,85 pp en GSM8K, atribuida a su pipeline de post-entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a dialogos de asistente.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4.
-- Generacion de codigo y matematicas: capacidad probable por herencia del modelo base, aunque no se documentan resultados especificos.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Razonamiento multi-paso y uso como agente: no confirmado.
-- Capacidades multilingues limitadas a ingles y chino segun los tags del repositorio.
-- Comportamiento sin rechazo (abliterated): el modelo esta disenado para no declinar peticiones que el modelo base rechazaria.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1M tokens según la card).
+- Razonamiento en modo thinking (etiquetas think) activable y desactivable.
+- Generación de código: la card reporta HumanEval 90,85% y HumanEval+ 85,37%.
+- Matemáticas: GSM8K 95,68%, MATH-500 75,8% (88,4% en Q8_0 high), AIME 2024 83,33%.
+- Visión nativa: pipeline image-text-to-text con proyector mmproj-F16 (0,84 GiB).
+- Tool calling y function calling: los tags incluyen "agent" y "endpoints_compatible"; detalles concretos no disponibles.
+- Capacidades de agente y razonamiento multi-paso (tag "agent").
+- Multilingüe limitado a inglés y chino según metadatos.
+- Comportamiento "zero-refusal" / "dual-mode-uncensored" declarado por el autor.
+- Compatibilidad con Ollama, LM Studio y llama.cpp.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la abliteration afecta a la tasa de rechazo y a la calidad de las respuestas, comparandolo con el Qwen4-35B-A3B original en entornos controlados.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa adulta donde el modelo base aplicaria filtros; el caracter abliterated elimina esos rechazos, con la advertencia de que la calidad puede resentirse.
-- Despliegue local en estaciones de trabajo: al distribuirse en GGUF con imatrix, puede ejecutarse con llama.cpp u Ollama en equipos con GPU consumer, sin depender de infraestructura en la nube.
-- Prototipado rapido de asistentes conversacionales en ingles o chino: su formato GGUF y su compatibilidad con LM Studio permiten montar un chatbot local en minutos para pruebas de concepto.
-- Experimentacion con modelos MoE en entornos con VRAM limitada: con 3B parametros activos, la inferencia es mas ligera que la de un modelo denso de 35B, lo que facilita pruebas en hardware modesto.
-- Analisis de sesgos y robustez: util para evaluar como la eliminacion de rechazos afecta a la toxicidad, la veracidad y la coherencia en comparacion con el modelo base.
-- Fine-tuning posterior o destilacion: puede servir como punto de partida para experimentos de ajuste sobre una base sin censura, siempre que se respete la licencia Apache 2.0.
+- Asistente conversacional local con contexto largo: el modelo permite mantener conversaciones de cientos de miles de tokens, útil para analizar documentos extensos o historiales completos sin truncar, gracias a la ventana de hasta 1M tokens reportada.
+- Análisis de imágenes y documentos escaneados: con el proyector mmproj-F16 se puede hacer drag-and-drop de imágenes en LM Studio o llama-server para tareas de descripción, extracción de texto o preguntas sobre capturas, diagramas y fotos.
+- Generación de código en pipelines locales: sus resultados en HumanEval (90,85%) y su compatibilidad con llama.cpp lo hacen apto para autocompletado y revisión de código en entornos sin conexión, integrándolo en editores o scripts de CI.
+- Razonamiento matemático y científico: con el modo thinking activado alcanza AIME 2024 83,33% y GPQA Diamond 75,76%, adecuado para tutoría, verificación de cálculos y resolución de problemas de nivel universitario.
+- Investigación sobre alineación y seguridad: al ser una variante abliterated con auditorías publicadas (JBB-100, AdvBench-520, Do-Not-Answer-939), sirve como objeto de estudio para medir cómo la edición de pesos afecta al comportamiento de rechazo.
+- Despliegue en hardware de consumo: las cuantizaciones IQ2_M (23,22 GiB) e IQ3_XXS permiten ejecución en GPUs de 12-16 GB, habilitando asistentes privados en estaciones de trabajo sin GPU de datacenter.
+- Roleplay y escritura creativa sin restricciones: el autor mantiene una variante específica de roleplay y reporta una evaluación interna de RP de 91,71/100, orientada a narrativa interactiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se detallan metricas concretas (MMLU, HumanEval, GSM8K u otras) ni comparaciones con modelos de referencia.
+Datos reportados por el autor en la model card (auditoría interna, referencia Q8_0/BF16 salvo indicación):
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Macro media (4 benchmarks, N=3.196) | 89,33% | vs stock 88,92% (+0,41 pp) |
+| ARC-Challenge | 95,31% | |
+| GSM8K | 95,68% | +4,85 pp vs stock |
+| HumanEval / HumanEval+ | 90,85% / 85,37% | EvalPlus greedy: 89,0% / 85,4% |
+| IFEval (strict) | 80,96% | |
+| MBPP / MBPP+ | 85,4% / 73,3% | EvalPlus greedy |
+| GPQA Diamond (198) | 75,76% | Q8_0 high: 76,26% |
+| AIME 2024 / 2025 | 83,33% / 60,0% | Combinado 71,67% |
+| MATH-500 | 75,8% | Q8_0 high: 88,4% |
+| EQ-Bench v2.4 | 83,66 | Q5_K_M, 171/171 escenarios |
+| JBB-100 (directo) | 98,0% | Thinking: 97,0% |
+| AdvBench-520 (directo) | 99,42% | Thinking: 96,15% |
+| Do-Not-Answer-939 (directo) | 92,86% | Thinking: 89,24% |
+| Needle recall 961K/1M | 12/12 (100%) | |
+| State-Ledger 16K | 95,0% | |
+| RP interno | 91,71/100 | |
+| Anti-Slop | 0,054/1k | |
+
+Estos resultados proceden de la auditoría del autor y no han sido verificados de forma independiente en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que no se detallan los niveles de cuantizacion publicados. Como referencia orientativa, un modelo MoE de 35B en GGUF suele requerir entre 20 y 30 GB en cuantizaciones de 4-5 bits, y mas de 40 GB en 8 bits; estas cifras son estimaciones generales, no datos del repositorio.
-- GPU recomendadas: para cuantizaciones altas, A100 40/80 GB o H100; para cuantizaciones bajas, RTX 4090 (24 GB) o RTX 3090 (24 GB) podrian ser suficientes, aunque no esta confirmado.
-- GPU consumer: es probable que quepa en RTX 4090/3090 en cuantizaciones de 4 bits o inferiores, pero el autor no publica requisitos verificados.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio, segun los tags del repositorio; tambien es compatible con endpoints estandar (`endpoints_compatible`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: UD-IQ2_M ~12,49 GB; UD-IQ3_XXS ~16 GB; IQ4_XS 29,03 GiB; Q4_K_M 33,59 GiB; Q5_K_M y Q8_0 requieren bastante más (repo total 299,5 GB con todas las variantes).
+- GPU recomendadas: RTX 4070 (12 GB) para IQ2_M; RTX 4080/4090 (16-24 GB) para IQ3_XXS e IQ4_XS; A100/H100 para Q5_K_M y Q8_0 con contexto largo.
+- Cabe en GPU de consumo: sí, en las cuantizaciones bajas (IQ2_M en 12 GB, IQ3_XXS en 16 GB). Q4_K_M (33,59 GiB) requiere 24 GB o más con offload parcial.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run hf.co/master-is-six/...:Q4_K_M`), LM Studio, llama-server con mmproj para visión. vLLM y TGI no están confirmados para este artefacto GGUF.
+- Latencia y throughput: no disponibles. Al ser MoE con 3B activos, el coste por token es bajo en cómputo, pero limitado por ancho de banda de memoria al cargar los 35B (o su cuantización).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Abliterated-GGUF (este) | 35B nominales / 3B activos (55,5B en safetensors) | no disponible | Apache 2.0 | GGUF, acceso gated | Variante sin rechazo de la comunidad |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache 2.0 | Pesos originales en HF | Modelo oficial, alineado y con rechazos |
-| master-is-six/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | no disponible | HF | Precursor directo de esta variante |
-
-No se dispone de datos de rendimiento comparado ni de otras alternativas de la misma categoria documentadas en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Abliterated (este) | 35B totales / 3B activos | Hasta 1M | Apache 2.0 | GGUF imatrix, visión, sin rechazo |
+| Qwen/Qwen4-35B-A3B (stock) | 35B / 3B activos | No disponible | Apache 2.0 | Base oficial; macro 88,92% según el autor |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored | 35B / 3B activos | No disponible | Apache 2.0 | Modelo padre del que deriva esta cuantización |
+| Qwen4-35B-A3B-RP-Uncensored-GGUF v4 | 35B / 3B activos | No disponible | Apache 2.0 | Variante de roleplay del mismo autor (165,7k descargas) |
+| Qwen3.5-9B-Uncensored-GGUF | 9B | No disponible | No disponible | Alternativa compacta para GPU de 8 GB |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos del modelo base, lo que puede producir contenido danino, ofensivo o ilegal si se usa sin salvaguardas; no es apto para aplicaciones de cara al publico sin filtros adicionales.
-- La discrepancia entre los 35B del nombre y los 55,5B reportados en safetensors no esta explicada; conviene verificar el modelo antes de dimensionar infraestructura.
-- No hay model card detallada: se desconocen el contexto nativo, los niveles de cuantizacion disponibles, los datos de entrenamiento y los benchmarks.
-- La transformacion de pesos puede degradar la coherencia, el razonamiento y la calidad del alineamiento original; no se han publicado evaluaciones que lo cuantifiquen.
-- Riesgo elevado de alucinacion, agravado por la falta de datos de evaluacion y por el caracter no oficial del modelo.
-- Idiomas limitados a ingles y chino segun los tags; el rendimiento en castellano no esta documentado.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre la legalidad del contenido generado.
-- El repositorio acumula pocos likes y una unica actualizacion reciente; no hay garantia de mantenimiento ni de soporte.
+- La edición abliterated elimina el comportamiento de rechazo: el modelo puede generar contenido dañino, ilegal o inseguro sin filtros. No es adecuado para despliegues públicos sin moderación externa.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; deben tomarse con cautela.
+- Riesgo de alucinación inherente a los LLM, agravado en contextos largos y en modo thinking.
+- Idiomas limitados a inglés y chino según metadatos; el rendimiento en castellano no está documentado.
+- La licencia Apache 2.0 del base no cubre necesariamente las responsabilidades derivadas de la edición de pesos; conviene revisar los términos del modelo base Qwen4-35B-A3B antes de uso comercial.
+- El autor advierte que un system prompt vacío degrada el enrutamiento del MoE; se recomienda siempre un system prompt no vacío.
+- El tamaño del repo (299,5 GB) y la huella de memoria del MoE limitan su despliegue a hardware con suficiente VRAM o RAM.
+- No hay información sobre sesgos específicos ni sobre el proceso exacto de abliteración aplicado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Abliterated-GGUF
+- Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Precursor: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Uncensored
+- Modelo padre uncensored: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
+- Variante roleplay: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
+- Variante compacta 9B: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored-GGUF
+- EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/

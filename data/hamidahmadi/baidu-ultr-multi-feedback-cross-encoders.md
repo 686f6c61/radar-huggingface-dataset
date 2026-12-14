@@ -2,81 +2,84 @@
 
 ## Resumen
 
-`hamidahmadi/baidu-ultr-multi-feedback-cross-encoders` es un repositorio publicado en Hugging Face por el usuario `hamidahmadi` bajo licencia MIT. El repositorio no incluye model card con contenido tecnico: el README se limita al bloque de metadatos de licencia, sin descripcion, sin instrucciones de uso y sin resultados de evaluacion. El pipeline declarado esta vacio y no se especifican idiomas soportados.
+Baidu-ULTR Multi-Feedback Cross-Encoders es una colección de cinco checkpoints de cross-encoders BERT entrenados desde cero sobre el conjunto de datos Baidu-ULTR para la tarea de ranking en recuperación de información (learning-to-rank). El modelo lo publica el usuario hamidahmadi como recurso que acompaña a una submission al Resource Track de ECIR 2027, y su objetivo es proporcionar baselines neuronales reutilizables para la investigación sobre Baidu-ULTR, un corpus de logs de interacción a gran escala procedente del motor de búsqueda Baidu.
 
-En el momento de la consulta el repositorio acumula 0 descargas y 0 likes, y su unica fecha registrada (creacion y ultima actualizacion) es 2026-10-01, lo que indica que no ha recibido mantenimiento ni actualizaciones posteriores a la publicacion inicial. No hay pesos visibles documentados, ni tokenizer, ni configuracion publicada en la informacion disponible.
+El recurso no es un modelo generativo ni un LLM conversacional: se trata de cross-encoders que toman pares consulta-documento representados mediante token IDs de Baidu-ULTR y producen puntuaciones de relevancia. La innovación principal es el entrenamiento multi-feedback conjunto a partir de clics, saltos (skips) y tiempo de permanencia (dwell time), con distintas estrategias para modelar el sesgo dependiente de la posición. Se liberan variantes con y sin debiasing de posición, además de checkpoints de fusión MLP y artefactos de evaluación.
 
-La unica inferencia posible procede del propio nombre del repositorio: la referencia a "baidu", "ultr" (probablemente el framework de ranking ULTRA de Baidu), "multi-feedback" y "cross-encoders" sugiere que se trata de un cross-encoder orientado a ranking o reordenacion (reranking) entrenado con multiples senales de feedback. Esta interpretacion es una hipotesis derivada de la nomenclatura y no esta confirmada por ninguna fuente disponible. La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo: los resultados obtenidos versan sobre configuracion del buscador de Visual Studio Code y no guardan relacion con el repositorio.
+El repositorio (7,5 GB) incluye los pesos de preentrenamiento, los modelos de fusión por folds, resultados de evaluación y datos de pruebas de significancia. Es un recurso de investigación orientado a reproducibilidad experimental, no un modelo listo para despliegue conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Cross-encoder basado en BERT, entrenado desde cero sobre representación de token IDs de Baidu-ULTR |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en formato PyTorch `.pt`) |
+| Idiomas soportados | no disponible (operan sobre token IDs de Baidu-ULTR, no sobre texto libre) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
-
-Datos adicionales confirmados por los metadatos del repositorio: autor `hamidahmadi`, identificador `hamidahmadi/baidu-ultr-multi-feedback-cross-encoders`, etiquetas `license:mit` y `region:us`, sin pipeline declarado, 0 descargas, 0 likes, publicado el 2026-10-01.
+| Formato de pesos | PyTorch `.pt` (checkpoints de preentrenamiento y de fusión MLP) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura, el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens procesados ni las tecnicas de alineacion empleadas (RLHF, DPO u otras). El README del repositorio no contiene mas que la declaracion de licencia MIT.
+Los modelos son cross-encoders de tipo BERT entrenados desde cero sobre la representación en token IDs que proporciona Baidu-ULTR. Las variantes multi-feedback incorporan cabezas de predicción separadas para clics, saltos y tiempo de permanencia, y opcionalmente torres de sesgo (bias towers) para modelar efectos dependientes de la posición: sin debiasing, con componente de sesgo compartido para clics y saltos, o con componentes de sesgo específicos por tarea. En inferencia, las cabezas de predicción conductual generan las puntuaciones de ranking sin aplicar los logits de sesgo de posición.
 
-El termino "cross-encoder" en el nombre del repositorio designa, en la literatura de recuperacion de informacion, un modelo que procesa simultaneamente consulta y documento para producir una puntuacion de relevancia, a diferencia de los bi-encoders, que codifican ambos por separado. El termino "multi-feedback" apuntaria a un entrenamiento con varias senales de interaccion (por ejemplo, clics, conversiones o valoraciones), y "ultr" podria referirse a un framework de ranking de Baidu. Ninguno de estos extremos puede verificarse con la informacion disponible y deben tratarse como meras conjeturas sobre la nomenclatura.
+El entrenamiento se realizó sobre las 125 particiones de entrenamiento de Baidu-ULTR. Las designaciones `125k` y `2m` hacen referencia al número de actualizaciones de gradiente, no a la cantidad de datos. Se liberan cinco variantes: `click-only` (solo clics, debiasing específico de clic), `no-position-debiasing` (clics + saltos + dwell, sin debiasing), `per-task-position-debiasing`, `shared-position-debiasing-125k` y `shared-position-debiasing-2m`. La fusión de las predicciones por tarea se realiza mediante una red MLP pequeña con estructura `Input (1–3 features) → Linear(32) → ReLU → Linear(1)`, con tres checkpoints de fusión específicos por fold para cada configuración evaluada. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a esta tarea).
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la model card del repositorio.
-- No hay confirmacion de generacion de texto, razonamiento, codigo ni matematicas.
-- No hay confirmacion de soporte de tool calling ni de function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas cubiertos.
-- No hay confirmacion de modo de razonamiento explicito (thinking mode), vision, audio ni modalidades adicionales.
+- Ranking de pares consulta-documento mediante cross-encoder sobre representación de token IDs de Baidu-ULTR.
+- Predicción multi-señal de comportamiento: clics, saltos y tiempo de permanencia como cabezas separadas.
+- Modelado y corrección del sesgo dependiente de la posición mediante bias towers (compartidas o específicas por tarea).
+- Fusión de señales conductuales mediante MLP para obtener una puntuación final de ranking.
+- Ablaciones de feedback: combinaciones de clic, salto y dwell (clic, skip, dwell, clic+skip, clic+dwell, skip+dwell, clic+skip+dwell).
+- Soporte de evaluación con pruebas de significancia por consulta (archivos `per_query_scores_*.pkl`).
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües en el sentido de un LLM.
 
 ## Casos de uso
 
-No es posible proponer casos de uso fundamentados, porque no se conocen la tarea, el formato de entrada/salida, el tamano ni el rendimiento del modelo. Cualquier aplicacion concreta que se enunciase seria especulativa. Como orientacion generica, un modelo etiquetado como cross-encoder se emplearia tipicamente en reordenacion de resultados de busqueda, filtrado de candidatos en sistemas de recomendacion o clasificacion de pares texto-texto, pero no hay evidencia en la informacion disponible de que este repositorio implemente esas funciones ni de que sea apto para produccion.
+- Investigación en unbiased learning-to-rank: servir de baseline reproducible para comparar estrategias de debiasing de posición sobre Baidu-ULTR, usando los checkpoints `shared-position-debiasing` y `per-task-position-debiasing`.
+- Reproducción de experimentos de fusión multi-señal: los checkpoints de fusión MLP por fold permiten reproducir las ablaciones de feedback sin reentrenar el cross-encoder.
+- Estudio de señales conductuales implícitas: analizar cómo contribuyen clics, saltos y dwell time por separado al rendimiento del ranking mediante las ablaciones incluidas.
+- Evaluación comparativa de modelos de ranking: emplear los CSV de resultados y las puntuaciones por consulta para comparar contra otros métodos sobre el mismo conjunto de particiones.
+- Desarrollo de sistemas de búsqueda con debiasing: integrar la variante adecuada como componente de re-ranking en un pipeline de recuperación, aplicando solo las cabezas conductuales en inferencia.
+- Docencia y formación en information retrieval: usar el recurso como ejemplo práctico de entrenamiento multi-task y corrección de sesgo posicional con datos reales de interacción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye archivos `results/*.csv` y artefactos de pruebas de significancia, pero los valores numéricos no se detallan en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del numero de parametros, que no se ha publicado.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; no puede determinarse sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, transformers): no disponible. No hay confirmacion de que el repositorio contenga pesos en safetensors, GGUF u otro formato.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 7,5 GB, lo que da una cota superior aproximada para cargar todos los checkpoints, pero no se especifica el tamaño de un checkpoint individual.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: los pesos están en formato PyTorch `.pt`, por lo que el despliegue requiere código propio o el repositorio de entrenamiento y evaluación enlazado; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput estimados: no disponible.
-
-Nota: dado que el repositorio no expone pesos ni configuracion en la informacion proporcionada, no se puede verificar que el modelo sea descargable o ejecutable en la actualidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hamidahmadi/baidu-ultr-multi-feedback-cross-encoders | no disponible | no disponible | no disponible | MIT | repositorio sin documentacion ni pesos confirmados |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Baidu-ULTR Multi-Feedback Cross-Encoders | Cross-encoder BERT multi-feedback | no disponible | no disponible | MIT | Hugging Face |
+| Cross-encoders estándar sobre MS MARCO | Cross-encoder BERT | no disponible | no disponible | variable | Hugging Face |
+| Modelos de unbiased LTR sobre Baidu-ULTR | Baselines de investigación | no disponible | no disponible | variable | según publicación |
 
-No es posible establecer una comparativa: no se conocen el tamano, el contexto, el rendimiento ni el formato de pesos del modelo, y la busqueda web no aporto ningun modelo comparable asociado a este repositorio.
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion de uso previsto, datos de entrenamiento ni evaluacion.
-- No se puede auditar el sesgo del modelo porque se desconoce su dataset y su proceso de entrenamiento.
-- El riesgo de alucinacion no puede evaluarse sin conocer la tarea y el tipo de salida del modelo.
-- No hay informacion sobre cobertura idiomatica ni sobre limites de contexto.
-- La licencia declarada es MIT, que en principio permite uso comercial, pero al no existir pesos ni documentacion verificables no puede confirmarse que el contenido del repositorio este efectivamente publicado bajo esos terminos.
-- El repositorio presenta 0 descargas y 0 likes y no registra actualizaciones desde su creacion, lo que indica ausencia de validacion por parte de la comunidad.
-- La posible vinculacion con tecnologia de Baidu sugerida por el nombre no esta confirmada por ninguna fuente; podria tratarse de un nombre descriptivo sin relacion oficial con dicha empresa.
-- Los resultados de la busqueda web no contienen informacion sobre este modelo, por lo que no existe corroboracion externa de ningun dato tecnico.
+- No es un modelo generativo ni un LLM: no admite conversación, tool calling ni generación de texto libre.
+- Opera sobre la representación de token IDs específica de Baidu-ULTR; no es directamente aplicable a texto arbitrario sin el preprocesado correspondiente.
+- El sesgo conductual de los datos de origen (clics, saltos, dwell) puede propagarse al modelo; el debiasing de posición mitiga parte de este efecto, pero no lo elimina por completo.
+- Riesgo de sobreajuste a la distribución de Baidu-ULTR y a sus 125 particiones de entrenamiento; la generalización a otros dominios no está documentada.
+- La licencia MIT permite uso comercial, pero el recurso está concebido como baseline de investigación y no se han publicado garantías de rendimiento en producción.
+- No se detallan limitaciones de contexto ni de idioma porque el modelo no procesa texto en el sentido convencional.
+- Los resultados de benchmarks no están publicados en la información disponible, por lo que no es posible validar el rendimiento de forma independiente a partir de la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hamidahmadi/baidu-ultr-multi-feedback-cross-encoders
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la busqueda web realizada. Los resultados obtenidos no eran relevantes para este modelo.
+- Código de entrenamiento y evaluación: https://github.com/HamidA7777/baidu-ultr-multi-feedback
+- Datos de preentrenamiento Baidu-ULTR: https://huggingface.co/datasets/philipphager/baidu-ultr-pretrain

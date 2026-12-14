@@ -44,31 +44,5 @@
   "renamed_to": "amd/Mistral-7B-v0.3_rai_1.8.0_m1.0_npu",
   "renamed_at": "2026-11-14T05:02:24.433Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AMD ׀ together we advance_IA",
-      "url": "https://www.amd.com/fr.html",
-      "snippet": "AMD fournit des solutions de pointe en matière de calcul hautes performances et adaptatif, qui font progresser l'IA dans le centre de …"
-    },
-    {
-      "title": "AMD ׀ together we advance_AI",
-      "url": "https://www.amd.com/en.html",
-      "snippet": "1 day ago · AMD delivers leadership high-performance and adaptive computing solutions to advance data center AI, AI PCs, …"
-    },
-    {
-      "title": "AMD Radeon Adrenalin Graphics Driver 26.9.2 Hotfix - TechSpot",
-      "url": "https://www.techspot.com/downloads/drivers/essentials/amd-radeon-hotfix/",
-      "snippet": "2 days ago · Drivers Graphics Cards AMD Radeon Adrenalin Graphics Driver 26.9.2 Hotfix Discover all the great features found in …"
-    },
-    {
-      "title": "AMD - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/AMD",
-      "snippet": "AMD's processors are used in a wide range of computing devices, including PCs, servers, laptops, and gaming consoles. Initially …"
-    },
-    {
-      "title": "Advanced Micro Devices — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Advanced_Micro_Devices",
-      "snippet": "Advanced Micro Devices (AMD) est un fabricant américain de semi-conducteurs, microprocesseurs et cartes graphiques basé à …"
-    }
-  ]
+  "sources": []
 }

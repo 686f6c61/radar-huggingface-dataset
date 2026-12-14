@@ -2,98 +2,91 @@
 
 ## Resumen
 
-FLUX.2-klein-4B-onnx es una conversión no oficial a formato ONNX del modelo FLUX.2 [klein] 4B, un modelo de texto-a-imagen desarrollado originalmente por Black Forest Labs. La conversión ha sido realizada por el usuario julienkay y está pensada específicamente para su uso en Unity mediante Unity Inference Engine (Sentis). El modelo base pertenece a la familia FLUX.2, una evolución de los modelos FLUX de generación de imágenes, en su variante "klein" de 4B de parámetros, presumiblemente una versión compacta orientada a inferencia eficiente.
+FLUX.2 [klein] 4B (ONNX) es una conversión no oficial del modelo de generación de imágenes texto-a-imagen FLUX.2 [klein] 4B, desarrollado originalmente por Black Forest Labs. Esta versión, publicada por el usuario julienkay, convierte los pesos originales a formato ONNX en precisión float32 para su uso con Unity Inference Engine (anteriormente Sentis) y el paquete de Unity tools.doji.diffusers. El objetivo es permitir la inferencia de un modelo de difusión de última generación dentro del ecosistema Unity, sin depender de Python ni de frameworks externos.
 
-El repositorio contiene los tres componentes del pipeline (codificador de texto, transformer y decodificador VAE) exportados en ONNX opset 18 con pesos en float32, sumando aproximadamente 28,2 GB en disco. La conversión preserva la licencia Apache 2.0 del modelo original y está etiquetada con el pipeline text-to-image. Es relevante para desarrolladores que quieran integrar generación de imágenes FLUX.2 dentro de aplicaciones Unity sin depender de un entorno Python en tiempo de ejecución.
+El modelo base FLUX.2 [klein] 4B pertenece a la familia FLUX.2 de Black Forest Labs, orientada a la generación de imágenes de alta calidad con un tamaño de 4.000 millones de parámetros, lo que lo sitúa en un rango manejable para despliegue en entornos con recursos limitados. La conversión mantiene la licencia Apache 2.0 del modelo original y se distribuye como tres componentes ONNX separados: codificador de texto, transformer (UNet/difusión) y decodificador VAE.
 
-La validación reportada compara ONNX Runtime en CPU contra PyTorch float32, con diferencias máximas absolutas de 7,8e-3 en el codificador de texto, 1,4e-4 en el transformer y 1,0e-5 en el VAE. El repositorio no incluye datos sobre idiomas soportados ni benchmarks de calidad de generación.
+La relevancia de esta ficha radica en que permite a desarrolladores de videojuegos y aplicaciones interactivas integrar generación de imágenes por difusión directamente en Unity, con pesos que ocupan 26 GiB en float32 y la posibilidad de cuantizar a uint8 en el momento de la importación para reducir el consumo de memoria.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (familia FLUX.2, componente transformer) con codificador de texto y VAE decoder |
-| Parametros totales | 4B (según el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (secuencia de texto dinámica; embeddings de 7680 dimensiones) |
-| Tipos de cuantizacion | float32 en el export; cuantización uint8 en tiempo de carga mediante `QuantizationType.Uint8` de Unity Inference Engine |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de difusión (transformer) con codificador de texto y VAE decoder, exportado a ONNX |
+| Parámetros totales | 4B (modelo base FLUX.2 [klein] 4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo texto-a-imagen; la secuencia de texto es dinámica) |
+| Tipos de cuantización | float32 (pesos ONNX); uint8 en importación (según model card); versiones Sentis float16 y uint8 disponibles por separado |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 18) con datos externos en `model.onnx.data` |
+| Formato de pesos | ONNX (tres partes: text encoder, transformer, VAE decoder) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base FLUX.2 [klein] 4B es un modelo de difusión para generación de imágenes de la familia FLUX.2 de Black Forest Labs, en su variante de 4B parámetros. La conversión ONNX separa el pipeline en tres grafos independientes: un codificador de texto que produce embeddings de prompt de 7680 dimensiones apilando estados ocultos de las capas 9, 18 y 27; un transformer que recibe latents de imagen (128 canales), embeddings de texto, timestep e identificadores posicionales (`img_ids` y `txt_ids`) y predice `out_sample`; y un decodificador VAE que revierte la normalización por lotes de los latents y los "despatchifica" antes de decodificar a una imagen RGB de 16 veces la resolución del latent.
+El modelo base FLUX.2 [klein] 4B es un modelo de difusión texto-a-imagen de 4.000 millones de parámetros. La conversión a ONNX divide el modelo en tres componentes: un codificador de texto que produce `prompt_embeds` de dimensión 7680 a partir de los hidden states de las capas 9, 18 y 27 apiladas; un transformer que recibe latentes de imagen (`hidden_states` de 128 canales), embeddings de texto, timestep e identificadores de posición (`img_ids`, `txt_ids` de 4 dimensiones); y un decodificador VAE que revierte la normalización por lotes de los latentes y los desparchea para producir una imagen RGB de 3 canales con factor de escala 16.
 
-El export se realizó con `tools/flux2/flux2_onnx.py` de tools.doji.diffusers (commit `5b0354958cbe0cd92eb3888335f3e96005b849c2`), usando torch 2.15.0+cpu, diffusers 0.43.0, transformers 5.23.0, onnx 1.23.2, onnxscript 0.7.2 y onnx_ir 1.1.0. El script construye el codificador de texto y el transformer con `init_empty_weights`, sustituye los parámetros por tensores falsos float32 en CPU y los traza con `torch.onnx.export(dynamo=True, optimize=False)`. Los inicializadores falsos se reemplazan por tensores lazy que leen los safetensors de origen bajo demanda, de modo que el export nunca mantiene todos los pesos del pipeline en RAM. Se añaden sesgos cero donde los nodos `LayerNormalization` carecen de ellos, por compatibilidad con Unity Inference Engine 2.6.
-
-No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición de datos ni uso de RLHF/DPO en la información proporcionada.
+La exportación se realizó con `torch.onnx.export(dynamo=True)` y se optimizó con onnxscript, leyendo los pesos tensor a tensor para no cargar el modelo completo en RAM. El codificador de texto no incluye guarda NaN tras el softmax de atención porque la máscara de atención utiliza el valor float32 más bajo en lugar de −inf, evitando filas completamente enmascaradas. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (pipeline text-to-image).
-- Inferencia en Unity mediante Unity Inference Engine 2.6.1 y la clase `Flux2KleinPipeline` de tools.doji.diffusers.
-- Cuantización de pesos en tiempo de carga (uint8) para el codificador de texto y el transformer, con VAE decoder en float32.
-- Dimensiones dinámicas nombradas en las entradas (batch y secuencia), salvo la dimensión de batch de salida del transformer, fijada a 1 en el grafo ONNX.
-- Generación con pocos pasos: la validación usa 4 pasos de muestreo con guidance scale de 1.
-- Soporte de resolución de salida configurable (el test valida 512 × 512).
-- Tool calling, agentes, razonamiento multi-paso, visión, audio y capacidades multilingües: no disponible (no es un modelo de lenguaje).
+- Generación de imágenes texto-a-imagen a partir de prompts en lenguaje natural.
+- Inferencia en Unity mediante Unity Inference Engine y el paquete tools.doji.diffusers.
+- Pipeline con parámetros configurables: prompt, ancho, alto, número de pasos de inferencia, guidance scale y semilla.
+- Generación rápida con pocos pasos (el ejemplo de la model card usa 4 pasos con guidance scale 1).
+- Salida como `Texture2D` de Unity, con guardado a PNG.
+- Dimensiones dinámicas para batch y secuencia en las tres partes del modelo.
+- Cuantización a uint8 en el momento de la importación para reducir uso de memoria.
+- No se documentan capacidades de tool calling, agentes, multilingüismo explícito ni modos de razonamiento (no aplica a un modelo texto-a-imagen).
 
 ## Casos de uso
 
-- Generación de imágenes dentro de aplicaciones Unity: el pipeline ONNX se carga con `Flux2KleinPipeline` y permite crear imágenes a partir de prompts directamente en el runtime de Unity, sin depender de Python ni de servicios externos.
-- Prototipado de assets en videojuegos: con 4 pasos de muestreo y guidance 1, el modelo puede generar bocetos de personajes, entornos o elementos de UI durante el desarrollo, a 512 × 512 y superiores.
-- Herramientas de creación in-editor: integración en editores de Unity para generar texturas o referencias visuales a partir de descripciones textuales, aprovechando la cuantización uint8 en carga para reducir el consumo de memoria.
-- Aplicaciones de escritorio con generación local: al ser ONNX, puede ejecutarse con ONNX Runtime en CPU (validado) o con Unity Inference Engine, útil para escenarios sin GPU dedicada o con requisitos de privacidad de datos.
-- Pipelines de contenido por lotes: la dimensión de batch dinámica del codificador de texto y del VAE permite procesar varios prompts o latents por invocación (el transformer queda limitado a batch 1 en el grafo exportado).
-- Investigación y reproducibilidad: la separación en tres grafos con validación numérica frente a PyTorch float32 facilita comparaciones y auditorías de la conversión ONNX frente al modelo original.
+- Generación de assets en videojuegos: integración en el editor de Unity para crear texturas, fondos o concept art a partir de prompts, usando el pipeline `Flux2KleinPipeline` y guardando el resultado como `Texture2D` o PNG.
+- Prototipado rápido de conceptos visuales: con 4 pasos de inferencia y guidance scale 1, permite iterar sobre ideas visuales en segundos dentro del entorno de Unity, sin salir del motor.
+- Herramientas de autoría para diseñadores: el paquete tools.doji.diffusers expone parámetros de generación que permiten a artistas técnicos construir interfaces de generación de imágenes dentro del editor.
+- Aplicaciones interactivas en tiempo de ejecución: al ejecutarse con Unity Inference Engine, el modelo puede desplegarse en aplicaciones Unity que generen imágenes bajo demanda, siempre que el hardware lo permita (26 GiB en float32, reducible con uint8).
+- Generación de variaciones controladas por semilla: el parámetro `Seed` permite reproducibilidad, útil para pipelines de generación determinista en producción de contenido.
+- Investigación en despliegue de difusión en motores de juego: sirve como referencia para estudiar la conversión ONNX de modelos FLUX.2 y su ejecución en Unity Inference Engine con cuantización en importación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La única validación reportada es numérica, comparando ONNX Runtime en CPU con PyTorch float32:
-
-| Componente | Diferencia absoluta máxima | Valor de referencia absoluto máximo aproximado |
-|---|---:|---:|
-| Codificador de texto | 7,8e-3 | 1,0e4 |
-| Transformer | 1,4e-4 | 3,7 |
-| Decodificador VAE | 1,0e-5 | 0,94 |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Los pesos float32 ocupan aproximadamente 26 GiB (28,2 GB en disco), por lo que la inferencia sin cuantización requiere del orden de 26 GB de memoria o VRAM.
-- La cuantización uint8 en tiempo de carga (codificador de texto y transformer) reduce el uso de memoria; el VAE decoder permanece en float32.
-- GPU recomendadas: no disponible en la información proporcionada. La validación se realizó en CPU con ONNX Runtime y con Unity Inference Engine 2.6.1.
-- ¿Cabe en GPU consumer? No disponible como dato explícito; con cuantización uint8 podría ser viable en GPUs de 24 GB o más, pero no se confirma en la documentación.
-- Opciones de despliegue: ONNX Runtime (CPU validado), Unity Inference Engine 2.6.1 con `Flux2KleinPipeline` y `OnnxModelLoader.Load(path, QuantizationType.Uint8)`. vLLM, llama.cpp, Ollama o TGI no aplican a este formato.
-- Latencia y throughput: no disponible. El test de Unity usó 4 pasos, guidance scale 1, semilla 42 y salida de 512 × 512, sin reportar tiempos.
+- VRAM estimada: los pesos en float32 ocupan 26 GiB, por lo que la inferencia en float32 requiere al menos ~26 GiB de memoria (GPU o RAM según el backend). La cuantización a uint8 en importación reduce el consumo, aunque no se especifica el valor exacto.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño de pesos, una GPU consumer de 24 GB (RTX 4090) no podría alojar los pesos float32 completos; se requeriría cuantización o GPUs de mayor memoria (A100 40/80 GB, H100).
+- ¿Cabe en GPU consumer? En float32 no cabe en GPUs de 24 GB o menos. Con cuantización uint8 podría ser viable, pero no se confirma en la model card.
+- Opciones de despliegue: Unity Inference Engine (Sentis) y el paquete tools.doji.diffusers; también es posible usar los archivos ONNX con otros runtimes ONNX, aunque no se documenta.
+- Latencia y throughput: no disponibles. El ejemplo de la model card usa 4 pasos de inferencia a 512×512, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / resolución | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| FLUX.2-klein-4B-onnx (este) | 4B | no disponible | ONNX (float32, cuantización uint8 en carga) | Apache 2.0 | Hugging Face, orientado a Unity |
-| black-forest-labs/FLUX.2-klein-4B (original) | 4B | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face |
-| Otras variantes FLUX.2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FLUX.2 [klein] 4B (ONNX, esta ficha) | 4B | Resolución dinámica (ejemplo 512×512) | Apache 2.0 | ONNX (float32) | Hugging Face (julienkay) |
+| FLUX.2 [klein] 4B (original) | 4B | No disponible | Apache 2.0 | Safetensors (presumiblemente) | Hugging Face (black-forest-labs) |
+| FLUX.2-klein-4B-sentis-float16 | 4B | No disponible | Apache 2.0 | Sentis float16 | Hugging Face (julienkay) |
+| FLUX.2-klein-4B-sentis-uint8 | 4B | No disponible | Apache 2.0 | Sentis uint8 | Hugging Face (julienkay) |
 
 No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el autor original del modelo es Black Forest Labs; esta versión ONNX es una modificación de terceros y puede divergir del comportamiento del modelo original.
-- La dimensión de batch de salida del transformer está fijada a 1 en el grafo ONNX, lo que limita el procesamiento por lotes en esa etapa.
-- El export usa `optimize=False` y añade sesgos cero a nodos `LayerNormalization` por compatibilidad con Unity Inference Engine 2.6; estos ajustes pueden afectar la fidelidad numérica en otros runtimes.
-- El codificador de texto y el transformer necesitan cuantización uint8 en carga para reducir memoria; sin ella, los ~26 GiB de pesos float32 pueden exceder la memoria disponible en muchos entornos.
-- Riesgo de sesgos y alucinaciones visuales: no disponible en la información proporcionada; se heredan los del modelo base FLUX.2 [klein] 4B.
-- Idiomas soportados: no disponible; no se confirma el comportamiento multilingüe de los prompts.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución; el repositorio incluye `LICENSE.md`.
-- No hay benchmarks de calidad de imagen publicados en la información disponible, por lo que no se puede evaluar la fidelidad del resultado frente al modelo original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validación comunitaria.
+- Conversión no oficial: no está publicada por Black Forest Labs; la calidad y fidelidad respecto al modelo original no están garantizadas más allá de lo indicado por el autor.
+- Pesos en float32 de 26 GiB: el despliegue en float32 requiere hardware con memoria abundante; la cuantización uint8 en importación es necesaria para entornos con menos memoria, pero puede afectar a la calidad.
+- Sin datos de benchmarks ni evaluación de calidad objetiva en la model card.
+- Idiomas soportados no documentados; el comportamiento multilingüe del codificador de texto no se especifica.
+- Riesgo de sesgos y alucinaciones visuales inherente a los modelos de difusión; no se documentan mitigaciones.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una conversión de pesos originales, se deben respetar los términos del modelo base.
+- Dependencia del ecosistema Unity: el uso principal está ligado a Unity Inference Engine y tools.doji.diffusers; otros runtimes ONNX no están documentados.
+- El codificador de texto omite la guarda NaN tras el softmax; aunque el autor justifica que no es necesaria por el uso del valor float32 más bajo en la máscara, es un detalle técnico a considerar en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/julienkay/FLUX.2-klein-4B-onnx
-- Modelo base original: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Repositorio de herramientas de conversión: https://github.com/julienkay/com.doji.diffusers
-- Licencia: https://huggingface.co/julienkay/FLUX.2-klein-4B-onnx/blob/main/LICENSE.md
+- Hugging Face (esta conversión): https://huggingface.co/julienkay/FLUX.2-klein-4B-onnx
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Versión Sentis float16: https://huggingface.co/julienkay/FLUX.2-klein-4B-sentis-float16
+- Versión Sentis uint8: https://huggingface.co/julienkay/FLUX.2-klein-4B-sentis-uint8
+- Repositorio tools.doji.diffusers: https://github.com/julienkay/tools.doji.diffusers
+- Documentación de tools.doji.diffusers: https://docs.doji-tech.com/tools.doji.diffusers/
+- Documentación de Unity Inference Engine: https://docs.unity3d.com/Packages/com.unity.ai.inference@latest

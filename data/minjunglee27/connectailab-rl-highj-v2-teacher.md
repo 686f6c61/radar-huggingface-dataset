@@ -2,104 +2,100 @@
 
 ## Resumen
 
-connectailab-rl-highj-v2-teacher es una política de decisión de aprendizaje por refuerzo (RL) entrenada mediante PPO en el simulador CONNECT TYCOON, un entorno de gestión empresarial autónoma. No es un modelo de lenguaje: su "cerebro" es un fichero `brain.json` serializado que se carga con la librería `numpy` a través del paquete `connect_tycoon`. Lo desarrolla Minjung Lee (Highj) dentro de CONNECT AI LAB, en colaboración con AI CITY BUILDERS.
+connectailab-rl-highj-v2-teacher es una política de decisión de aprendizaje por refuerzo (RL) desarrollada por Minjung Lee (Highj) dentro de CONNECT AI LAB, entrenada mediante PPO en el simulador de negocio CONNECT TYCOON. No es un modelo de lenguaje generativo, sino un "cerebro" de decisión serializado en un fichero `brain.json` y consumido a través de la librería `numpy`; se distribuye con el pipeline `reinforcement-learning`. Su función es actuar como profesor (teacher) que genera datos de decisión de alta calidad para destilarlos en el modelo `connectailab-rl-highj-v2`.
 
-El modelo resuelve un problema concreto: tomar decisiones operativas de negocio (gestión de inventario, aprobación o rechazo de reembolsos, escalado a revisión humana, control de fraude) maximizando simultáneamente tres objetivos ponderados a 1.0: beneficio, satisfacción del cliente y aversión al riesgo. Su relevancia actual radica en que actúa como modelo profesor que destila datos de decisión de alta calidad en el modelo de lenguaje `connectailab-rl-highj-v2`, y en que demuestra que una política RL ligera puede superar de forma sustancial a una línea base basada en reglas en un entorno simulado de 40 meses no vistos durante el entrenamiento.
+El modelo resuelve un problema concreto: la gestión autónoma de una empresa simulada equilibrando tres valores (beneficio, satisfacción del cliente y aversión al riesgo). En una simulación de 40 meses no vistos durante el entrenamiento, alcanza un beneficio neto mensual medio de 11,76 millones de KRW frente a 3,24 millones de un CEO basado en reglas (+263 %), una satisfacción del 95,0 % frente al 79,0 %, 2,5 incidentes de riesgo al mes frente a 7,8 (-68 %) y 0,6 días de rotura de stock al mes.
 
-La ficha se basa exclusivamente en la model card publicada. No hay información sobre número de parámetros de red, arquitectura interna de la política ni composición del dataset de entrenamiento más allá de lo que el autor declara.
+Es relevante ahora por su enfoque poco habitual: en lugar de un transformer, emplea una política RL compacta basada en NumPy que se integra en un entorno tipo Gymnasium y se consulta mediante un esquema de preguntas y respuestas (estilo JEV) sobre el estado de la empresa. Sirve como referencia para quienes investigan agentes de decisión autónomos en dominios de negocio, detección de fraude (FDS) y simulación financiera.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de decisión RL entrenada con PPO; serializada como `brain.json` y ejecutada con `numpy` (detalle de red no disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre estados estructurados del simulador, no sobre secuencias de texto) |
-| Tipos de cuantización | no disponible (no se distribuyen pesos en formatos cuantizables tipo GGUF/AWQ) |
+| Arquitectura | Política de decisión RL (PPO) serializada como `brain.json`; sin red neuronal transformer |
+| Parametros totales | no disponible (pesos en `brain.json`, tamaño no especificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre un estado estructurado por paso, no sobre texto) |
+| Tipos de cuantizacion | no disponible (no aplica cuantización de pesos LLM) |
 | Idiomas soportados | ko, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `brain.json` (serialización propia cargada vía `connect_tycoon.CompanyBrain.from_hub`) |
+| Formato de pesos | `brain.json` (JSON consumido vía `numpy`); sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena con PPO (Proximal Policy Optimization) dentro del simulador CONNECT TYCOON, diseñado por Jay (mentor de CONNECT AI LAB). El agente observa un estado estructurado del negocio —por ejemplo, departamento implicado, motivo, tipo de cliente, importe y `fraud_score`— y emite una decisión discreta entre un conjunto de opciones (reembolso total, parcial, denegación o escalado a revisión humana). La recompensa combina beneficio mensual, satisfacción del cliente y penalización por incidentes de riesgo, con pesos declarados de 1.0 para cada uno de los tres valores.
+La política se entrena con PPO (Proximal Policy Optimization) en el entorno CONNECT TYCOON, un simulador de gestión empresarial construido sobre Gymnasium. El agente recibe un estado estructurado —departamento, motivo, nivel de cliente, importe, puntuación de fraude— y responde a preguntas de decisión con opciones discretas (por ejemplo, reembolso total, parcial, denegación o revisión humana). El resultado del entrenamiento se exporta como un `brain.json` que la librería `connect_tycoon` carga mediante `CompanyBrain.from_hub`. La configuración de empresa empleada en la evaluación incluye `warehouse: 250.0`, `base_demand: 40.0`, `unit_cost: 1.5`, `order_scale: 1.0`, `ad_power: 1.0` y sin personal ni herramientas de fraude adicionales.
 
-Esta versión `v2-teacher` se presenta como el cerebro profesor que generó los datos de decisión usados para destilar el modelo `connectailab-rl-highj-v2`. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas adicionales como reward shaping explícito, curriculum learning o regularización por entropía. Tampoco se especifica la topología de la red neuronal subyacente ni el número de pasos de entrenamiento.
+La innovación destacable es el papel de teacher: esta política v2 se usa para destilar decisiones equilibradas en el modelo `connectailab-rl-highj-v2`, de modo que el alumno hereda el comportamiento del profesor en lugar de entrenarse desde cero. El entrenamiento busca explícitamente un equilibrio de tres valores (beneficio 1.0, satisfacción 1.0, aversión al riesgo 1.0), lo que se refleja en métricas balanceadas en lugar de maximizar una sola. No se especifican en la información disponible el número de pasos de entrenamiento, la composición exacta del dataset ni detalles de la función de recompensa.
 
 ## Capacidades
 
-- Toma de decisiones discretas en un entorno de simulación empresarial: elección entre acciones como `full`, `partial`, `deny` o `human`.
-- Emisión de distribuciones de probabilidad sobre las acciones candidatas (por ejemplo, `full: 0.9883`, `partial: 0.0003`, `deny: 0.0018` en el ejemplo de la model card).
-- Gestión de inventario y pedidos orientada a minimizar días de rotura de stock (0.6 días/mes en la evaluación).
-- Control de fraude en solicitudes de reembolso, usando señales como `fraud_score` y tipo de cliente.
-- Escalado a revisión humana cuando la política lo considera óptimo (12.4 escalados/mes de media).
-- Operación sobre estados estructurados tipo JSON, no sobre texto libre.
-- Soporte declarado de coreano e inglés en la documentación y etiquetas del modelo.
-- Integración mediante API Python (`CompanyBrain.from_hub` y llamada con un diccionario `{"model": ..., "state": ..., "questions": ...}`).
+- Toma de decisiones discretas de negocio: gestión de reembolsos, reposición de inventario, asignación de personal y publicidad.
+- Detección de fraude en pagos (FDS): clasifica solicitudes sospechosas y decide entre aprobar, denegar o escalar a revisión humana.
+- Equilibrio multiobjetivo: optimiza simultáneamente beneficio, satisfacción del cliente y reducción de incidentes de riesgo.
+- Razonamiento de un solo paso sobre estado estructurado: responde a preguntas tipadas (`choice`) con criterios predefinidos.
+- Integración como agente autónomo en bucles de simulación (Gymnasium) y como generador de datos de destilación.
+- Soporte multilingüe en la documentación y etiquetas (coreano e inglés); el modelo en sí opera sobre estados numéricos y categóricos, no sobre texto libre.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM; su "razonamiento" es la política RL.
 
 ## Casos de uso
 
-- Simulación de gestión empresarial autónoma: usar la política como CEO virtual en el simulador CONNECT TYCOON para evaluar estrategias de inventario, precios y atención al cliente antes de trasladarlas a un entorno real o a un gemelo digital.
-- Generación de datos de destilación para modelos de lenguaje: emplear el profesor para etiquetar estados de negocio con decisiones de alta calidad y entrenar después un LLM de decisión como `connectailab-rl-highj-v2`.
-- Automatización de resolución de reembolsos en un entorno controlado: la política elige entre reembolso total, parcial, denegación o revisión humana en función del importe, el motivo y la puntuación de fraude.
-- Detección y contención de fraude en pagos (FDS): integrada como capa de decisión que decide cuándo bloquear, revisar o aprobar una operación sospechosa.
-- Benchmarking de políticas basadas en reglas: servir como referencia superior para comparar contra heurísticas manuales (la model card reporta +263 % en beneficio mensual frente al CEO basado en reglas).
-- Investigación en RL aplicado a negocios: reproducir el entorno y el entrenamiento PPO para estudiar equilibrio entre beneficio, satisfacción y riesgo, o para experimentar con variantes de reward shaping.
-- Evaluación de robustez de agentes de decisión: someter la política a configuraciones de empresa distintas (por ejemplo, cambiando `warehouse`, `base_demand` o `unit_cost`) para medir generalización fuera de distribución.
+- Simulación de gestión empresarial: se carga como `CompanyBrain` y se ejecuta mes a mes en CONNECT TYCOON para evaluar estrategias de negocio antes de trasladarlas a un entorno real; su ventana de evaluación de 40 meses sin reentrenamiento lo hace adecuado para pruebas de robustez.
+- Generación de datos de destilación: se usa como profesor para producir decisiones etiquetadas de alta calidad que entrenan al modelo alumno `connectailab-rl-highj-v2`, reduciendo el coste de anotación manual.
+- Política de reembolsos y atención al cliente: decide entre reembolso total, parcial, denegación o revisión humana según importe, nivel de cliente y puntuación de fraude, con un coste explícito por revisión humana (0,8 unidades por caso).
+- Detección de fraude en pagos (FDS): clasifica transacciones con `fraud_score` y decide el escalado, con una reducción de incidentes del 68 % frente a reglas.
+- Gestión de inventario: política de reposición que logra 0,6 días de rotura de stock al mes, útil como referencia para sistemas de planificación de demanda.
+- Evaluación comparativa de agentes: sirve como baseline fuerte frente a políticas basadas en reglas en experimentos de RL aplicada a negocio.
+- Docencia e investigación en RL: ejemplo reproducible de PPO con exportación a JSON y consumo vía NumPy, útil para cursos y prototipos ligeros sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en una simulación de 40 meses no vistos durante el entrenamiento, comparados con un CEO basado en reglas:
+Resultados publicados en la model card sobre 40 meses de simulación no vistos:
 
 | Métrica (media mensual) | CEO basado en reglas | connectailab-rl-highj-v2-teacher |
 |---|---|---|
 | Beneficio neto | 3,24 M KRW | 11,76 M KRW (+263 %) |
 | Satisfacción del cliente | 79,0 % | 95,0 % |
-| Incidentes de riesgo | 7,8 / mes | 2,5 / mes (−68 %) |
-| Escalados a revisión humana | 37,8 / mes | 12,4 / mes |
+| Incidentes de riesgo | 7,8 / mes | 2,5 / mes (-68 %) |
+| Confirmaciones humanas excedidas | 37,8 / mes | 12,4 / mes |
 | Días de rotura de stock | 10,7 / mes | 0,6 / mes |
 
-No se han publicado resultados en benchmarks estándar de LLM (MMLU, HumanEval, GSM8K) porque el modelo no es un LLM. Tampoco se aportan métricas de convergencia, retorno medio por episodio ni curvas de entrenamiento.
+Valores de equilibrio reportados: beneficio 1.0, satisfacción 1.0, aversión al riesgo 1.0. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ejecutarse como `brain.json` con `numpy` sobre CPU, no requiere GPU.
-- GPU recomendadas: no aplica; el cuello de botella es la CPU y el intérprete de Python.
-- ¿Cabe en GPU de consumo? Sí, en la práctica cualquier equipo puede ejecutarlo porque no usa aceleración gráfica.
-- Opciones de despliegue: paquete `connect_tycoon` (`CompanyBrain.from_hub`), entorno Gymnasium del simulador CONNECT TYCOON y cuaderno de Colab publicado por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del tamaño del `brain.json` y de la implementación de `numpy`.
+- VRAM estimada: no disponible; la política se carga como JSON y se evalúa con NumPy en CPU, sin requisitos de GPU.
+- GPU recomendadas: no aplica; funciona en CPU. Cualquier GPU sirve si se integra en un pipeline mayor.
+- Cabe en cualquier equipo consumer: el coste dominante es la memoria del proceso Python y el simulador, no el modelo.
+- Opciones de despliegue: librería `connect_tycoon` (`CompanyBrain.from_hub`), entornos Gymnasium y scripts Python con NumPy. No aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma explícita; al ser una política tabular/JSON evaluada en CPU, la latencia por decisión es del orden de microsegundos a milisegundos, dominada por el simulador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| connectailab-rl-highj-v2-teacher | Política RL (PPO) | CONNECT TYCOON | Apache 2.0 | Hugging Face |
-| connectailab-rl-highj-v2 | LLM de decisión destilado del profesor | CONNECT TYCOON | no disponible en esta ficha | Hugging Face |
-| connectailab-rl-highj-v1 | Política RL predecesora | CONNECT TYCOON | no disponible en esta ficha | Hugging Face |
-| connectailab-rl-highj-goto-v1-link01 | Política RL de navegación | CONNECT AI WORLD (robot LINK-01) | no disponible en esta ficha | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| connectailab-rl-highj-v2-teacher | Política RL (PPO) | no disponible | no aplica | 11,76 M KRW/mes, 95 % satisfacción | Apache 2.0 | Hugging Face |
+| connectailab-rl-highj-v2 | Modelo de lenguaje destilado | no disponible | no disponible | Hereda comportamiento del teacher | no disponible | Hugging Face |
+| connectailab-rl-highj-v1 | Política RL | no disponible | no aplica | 3,62 M KRW/mes de beneficio | no disponible | Hugging Face |
+| CEO basado en reglas (baseline del simulador) | Reglas | no aplica | no aplica | 3,24 M KRW/mes, 79 % satisfacción | no aplica | Incluido en el simulador |
 
-No se conocen políticas RL públicas comparables en el mismo simulador más allá de las del propio autor. La comparación con modelos de lenguaje de propósito general no es pertinente porque la tarea y el formato de pesos son distintos.
+No se dispone de comparación con políticas RL de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado exclusivamente en el simulador CONNECT TYCOON; no hay evidencia de transferencia a entornos reales de negocio o producción.
-- Los resultados de la model card (11,76 M KRW, 95 % de satisfacción, 0,6 días de rotura) provienen de la simulación del propio autor y no han sido replicados de forma independiente.
-- La configuración de empresa usada en la evaluación está fijada (`warehouse: 250.0`, `base_demand: 40.0`, `unit_cost: 1.5`, etc.); se desconoce su comportamiento con otras configuraciones.
-- Al ser una política de decisión discreta, no genera texto libre ni mantiene conversaciones multi-turno; no debe presentarse como asistente conversacional.
-- Riesgo de sobreajuste al simulador: las decisiones pueden no ser válidas si cambian las reglas del entorno, la distribución de estados o las señales de entrada (por ejemplo, `fraud_score`).
-- No se documentan sesgos específicos ni auditorías de equidad; la política podría favorecer decisiones que perjudiquen a ciertos perfiles de cliente si esos patrones están presentes en los datos del simulador.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre la procedencia de los datos de entrenamiento limita la evaluación de riesgos legales en despliegues reales.
-- El estado del repositorio (0 descargas, 0 likes) y la fecha de creación (2026-10-14) sugieren un modelo reciente y sin validación comunitaria.
-- No se especifican dependencias exactas de `connect_tycoon` ni la versión mínima de Python; la reproducibilidad depende del repositorio GitHub del autor.
+- Específico del simulador CONNECT TYCOON: el comportamiento está ajustado a la configuración de empresa indicada; fuera de ese entorno o con otra configuración los resultados pueden no transferirse.
+- No es un modelo de lenguaje: no genera texto libre, no responde a prompts abiertos y no debe evaluarse con benchmarks de LLM.
+- Riesgo de sobreajuste a la dinámica del simulador; la evaluación de 40 meses no vistos mitiga pero no elimina este riesgo.
+- Sin datos publicados sobre sesgos, robustez ante distribuciones de estado fuera de rango o comportamiento ante fraude adversarial.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre decisiones financieras reales recae en el integrador; no debe usarse como sistema de decisión autónomo en producción sin supervisión humana.
+- Documentación mayoritariamente en coreano; la información técnica en inglés es limitada.
+- No disponible información sobre el tamaño del `brain.json`, el número de parámetros ni el proceso exacto de destilación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minjunglee27/connectailab-rl-highj-v2-teacher
-- Modelo destilado: https://huggingface.co/minjunglee27/connectailab-rl-highj-v2
-- Modelo predecesor: https://huggingface.co/minjunglee27/connectailab-rl-highj-v1
-- Repositorio del simulador: https://github.com/wonseokjung/connect-tycoon
-- Cuaderno de Colab: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/rl_decision_model_qwen_colab.ipynb
+- Modelo alumno: https://huggingface.co/minjunglee27/connectailab-rl-highj-v2
+- Modelo v1: https://huggingface.co/minjunglee27/connectailab-rl-highj-v1
+- Repositorio CONNECT TYCOON: https://github.com/wonseokjung/connect-tycoon
+- Notebook de Colab: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/rl_decision_model_qwen_colab.ipynb
 - Canal de YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
 - AI CITY BUILDERS: https://www.aicitybuilders.com/robot
-- Políticas relacionadas del autor: https://huggingface.co/minjunglee27/connectailab-rl-highj-goto-v1-link01, https://huggingface.co/minjunglee27/connectailab-rl-highj-choose-v1-link01, https://huggingface.co/minjunglee27/connectailab-rl-highj-avoid-v1-link01, https://huggingface.co/minjunglee27/connectailab-rl-highj-lunarlander-v1, https://huggingface.co/minjunglee27/connectailab-rl-highj-lunarlander-v2, https://huggingface.co/minjunglee27/connectailab-rl-highj-cartpole-lite-v1

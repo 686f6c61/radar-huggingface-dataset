@@ -2,93 +2,87 @@
 
 ## Resumen
 
-alfred-4b es un ajuste fino del modelo NVIDIA Nemotron-3-Nano-4B-BF16, publicado por el usuario rish-huggingface en Hugging Face. Cuenta con 3.973.556.832 parámetros (aproximadamente 3,97 mil millones) y un repositorio de 8,0 GB con pesos en safetensors, lo que sitúa el checkpoint en precisión BF16. La ficha del repositorio lo etiqueta como `text-generation`, `tool-use`, `function-calling` y `agents`, de modo que su propósito declarado es el uso como modelo de texto pequeño especializado en invocación de herramientas y flujos agénticos.
+Alfred-4b es un ajuste fino (fine-tune) del modelo NVIDIA Nemotron-3 Nano 4B, desarrollado por el usuario rish-huggingface y publicado en Hugging Face bajo una licencia propia denominada `alfred-4b-evaluation-license`. El modelo está orientado a generación de texto con capacidades específicas de uso de herramientas (tool use), function calling y flujos agénticos, y se ha entrenado mediante aprendizaje por refuerzo con GRPO sobre el modelo base en BF16.
 
-Los tags indican además un post-entrenamiento basado en aprendizaje por refuerzo (`reinforcement-learning`, `grpo`), es decir, un ajuste con GRPO sobre el modelo base de NVIDIA. La arquitectura declarada es `nemotron_h`, la familia híbrida de NVIDIA, y el repositorio requiere `trust_remote_code` (tag `custom_code`). El único idioma declarado es el inglés.
+El modelo hereda la arquitectura `nemotron_h` del base, lo que implica un diseño híbrido propietario de NVIDIA que combina atención con capas de estado (SSM) o mecanismos lineales, aunque la model card no detalla la composición exacta. Con un tamaño de repositorio de 8,0 GB y pesos en safetensors, el modelo está pensado para despliegues de inferencia en entornos con requisitos moderados de memoria, aunque el acceso está restringido y requiere aceptar condiciones en Hugging Face.
 
-Su relevancia potencial está en el segmento de modelos de ~4B parámetros con orientación agéntica, donde el coste de inferencia es bajo y el despliegue en una sola GPU es viable. No obstante, el modelo presenta un nivel de validación externa muy bajo: 0 descargas, 1 like, ninguna fecha de benchmark publicada y una licencia propia de evaluación con acceso restringido, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
+Su relevancia radica en que aplica RL (GRPO) específicamente sobre un modelo pequeño (4B) para mejorar el comportamiento agéntico, un área donde los modelos de este tamaño suelen flaquear. No obstante, la ausencia de benchmarks publicados, el soporte exclusivo de inglés y la licencia restrictiva limitan su adopción en producción sin una evaluación previa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h` (familia híbrida de NVIDIA, según el tag del repositorio); requiere `trust_remote_code` |
-| Parámetros totales | 3.973.556.832 (~3,97 mil millones) |
+| Arquitectura | `nemotron_h` (transformer híbrido propietario de NVIDIA, detalles no disponibles) |
+| Parametros totales | 4B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (no se publican GGUF ni variantes cuantizadas; solo safetensors) |
-| Idiomas soportados | `en` (inglés); no se declara soporte de castellano |
-| Licencia | `alfred-4b-evaluation-license`, marcada como `license:other` en Hugging Face |
-| Formato de pesos | safetensors (BF16, repositorio de 8,0 GB) |
-| Modelo base | `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16` |
-| Tipo de ajuste | fine-tune del modelo base (tag `base_model:finetune`) |
-| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Librería | transformers |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16 safetensors) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | `alfred-4b-evaluation-license` (acceso restringido, gated) |
+| Formato de pesos | safetensors (BF16), requiere `trust_remote_code` por `custom_code` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio declara la arquitectura mediante el tag `nemotron_h`, correspondiente a la familia de modelos híbridos de NVIDIA sobre la que se construye el checkpoint base `NVIDIA-Nemotron-3-Nano-4B-BF16`. No se proporciona en la información disponible el detalle de la composición de capas, el mecanismo de atención, la longitud de contexto nativa ni el tamaño del vocabulario. El modelo incluye código personalizado (`custom_code: true`), por lo que su carga en `transformers` exige `trust_remote_code=True` y revisar el código remoto antes de ejecutarlo.
+El modelo parte de `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`, un transformer de 4B parámetros con arquitectura etiquetada como `nemotron_h`. Esta familia de NVIDIA emplea un diseño híbrido que combina mecanismos de atención con capas de estado recurrente (SSM) para reducir el coste computacional en contextos largos, aunque la model card de Alfred-4b no proporciona el desglose de capas, el número de cabezas ni la longitud de contexto efectiva. El repositorio incluye código personalizado (`custom_code`), por lo que es necesario cargar el modelo con `trust_remote_code=True`.
 
-En cuanto al entrenamiento, los tags `reinforcement-learning` y `grpo` indican que el ajuste respecto al modelo base se realizó, al menos parcialmente, con optimización de política mediante GRPO (*Group Relative Policy Optimization*), previsiblemente orientada a mejorar el comportamiento en tool calling y tareas agénticas. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, la existencia de fases SFT/DPO previas ni los hiperparámetros del proceso de RL.
+El entrenamiento de Alfred-4b se realizó mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) sobre el modelo base, según los tags del repositorio. No se especifican el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de SFT previas ni los detalles del reward model utilizado. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal más allá de lo que aporta la arquitectura base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (`text-generation`, `conversational`).
-- Invocación de herramientas y function calling (`tool-use`, `function-calling`), capacidad que el autor declara explícitamente como objetivo del ajuste.
-- Uso en flujos agénticos y razonamiento multi-paso (`agents`), según los tags del repositorio.
-- Ajuste mediante RL con GRPO sobre el modelo base, orientado a mejorar la selección y el formato de llamadas a herramientas.
-- Compatibilidad declarada con endpoints de inferencia (`endpoints_compatible`).
-- Capacidades de visión, audio, *thinking mode* explícito o multilingüismo: no disponibles o no declaradas en la información proporcionada.
+- Generación de texto conversacional en inglés, orientada a diálogos multi-turno.
+- Uso de herramientas (tool use) y function calling, reforzado mediante GRPO.
+- Comportamiento agéntico y razonamiento multi-paso, según los tags `agents` y `reinforcement-learning`.
+- Integración con endpoints compatibles (`endpoints_compatible` en los tags).
+- Soporte de `transformers` con carga de código personalizado.
+- Capacidades multilingües: limitadas al inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-- **Orquestación de herramientas en asistentes internos**: el modelo puede recibir un catálogo de funciones en formato JSON y emitir llamadas estructuradas para consultar APIs, bases de datos o servicios internos, aprovechando su ajuste específico en function calling.
-- **Agentes de automatización de tareas de back-office**: encadenamiento de varios pasos (leer un documento, consultar un sistema, registrar el resultado) en pipelines donde un modelo de ~4B reduce coste por token frente a alternativas de mayor tamaño.
-- **Enrutamiento de consultas y *tool selection***: clasificar la intención del usuario y decidir qué herramienta invocar antes de delegar en un modelo mayor, actuando como primera capa de un sistema multi-modelo.
-- **Asistentes de soporte técnico en inglés**: conversaciones multi-turno con acceso a herramientas de consulta de estado, siempre que se valide previamente la calidad de las respuestas, ya que no se publican métricas de rendimiento.
-- **Prototipado e investigación en RL para agentes**: al estar entrenado con GRPO y publicarse con licencia de evaluación, sirve como punto de partida para experimentos académicos de ajuste con refuerzo sobre tareas de tool use.
-- **Generación de *test harnesses* y *mocks* de APIs**: dado su enfoque en llamadas a funciones, puede emplearse para generar automáticamente invocaciones de prueba en pipelines de CI/CD, con revisión humana obligatoria del resultado.
-- **Evaluación comparativa de modelos pequeños**: útil como línea base en *benchmarks* internos de agentes frente a otros modelos de 3-4B, gracias a su reducido requisito de VRAM.
+- Automatización de atención al cliente: el modelo puede gestionar conversaciones multi-turno en inglés e invocar funciones de backend (consultar pedidos, abrir tickets) gracias a su entrenamiento en function calling. Adecuado para flujos donde el contexto no sea extremadamente largo, ya que la ventana no está documentada.
+- Agentes de automatización de tareas: con soporte de tool use y razonamiento multi-paso, puede orquestar llamadas a APIs en pipelines de agentes (por ejemplo, consulta de bases de datos y generación de informes), aunque requiere validación previa por la falta de benchmarks.
+- Asistente de código con ejecución de herramientas: puede integrarse en entornos de desarrollo para invocar linters, compiladores o tests mediante function calling, siempre que el equipo acepte la licencia de evaluación.
+- Extracción estructurada de datos: uso de function calling para convertir texto libre en JSON validado contra un esquema, en pipelines de procesamiento documental en inglés.
+- Prototipado de agentes de investigación: al ser un modelo de 4B, permite iterar rápidamente en local o en una sola GPU para probar diseños de agentes antes de escalar a modelos mayores.
+- Evaluación comparativa de RL para agentes: útil en investigación para estudiar el efecto de GRPO sobre un modelo base pequeño en tareas de tool use, dado que el modelo base y el fine-tune están ambos disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K, BFCL ni métricas de tool calling, y el número de descargas (0) y de likes (1) indica que no existe validación comunitaria documentada hasta la fecha.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada en BF16**: los pesos ocupan aproximadamente 7,9 GB (repositorio de 8,0 GB); con caché KV y activaciones, el consumo se sitúa en el entorno de 10-12 GB para contextos moderados. Estimación derivada del número de parámetros, no de mediciones publicadas.
-- **VRAM estimada en FP8**: en torno a 4 GB de pesos, más caché KV; viable en GPUs de 16 GB con margen amplio.
-- **VRAM estimada en INT4**: aproximadamente 2,2-2,5 GB de pesos, si se realiza una conversión propia, ya que no se publican cuantizaciones oficiales.
-- **GPU recomendadas**: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 sin comprometer contexto; RTX 4080/4070 Ti (16 GB) para FP8; RTX 4060 Ti, RTX 3060 (8-12 GB) para INT4.
-- **¿Cabe en GPU de consumo?**: sí. En BF16 cabe en una RTX 4090 o RTX 3090 (24 GB); en cuantizaciones de 8 bits o 4 bits cabe en GPUs de 8-16 GB, siempre que se genere la conversión.
-- **Opciones de despliegue**: `transformers` con `trust_remote_code=True` es la vía soportada de forma explícita por el repositorio. vLLM, TGI, llama.cpp u Ollama requerirían soporte para la arquitectura `nemotron_h` y, en el caso de llama.cpp/Ollama, disponer de una conversión a GGUF que no se publica en el repositorio.
-- **Latencia y throughput**: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa no verificada, un modelo de 4B en BF16 requiere del orden de 8 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits o 4 bits podría reducirse sustancialmente, pero no se han publicado cuantizaciones GGUF/AWQ/GPTQ para este modelo.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar funcionamiento en GPUs de 16-24 GB (RTX 4090, A10, L4) en BF16, y en GPUs de 8-12 GB con cuantización, aunque no está verificado.
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 (24 GB) en BF16; en GPUs de 8 GB requeriría cuantización no publicada.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; compatibilidad con endpoints indicada en los tags. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Orientación |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| alfred-4b | ~3,97 B | no disponible | `alfred-4b-evaluation-license` (uso de evaluación) | Gated | Tool use y agentes, inglés |
-| NVIDIA Nemotron-3-Nano-4B-BF16 (base) | ~4 B | consultar ficha oficial | consultar ficha oficial | Público (según ficha de NVIDIA) | Modelo base generalista |
-| Qwen3-4B | ~4 B | 32.768 tokens nativos, ampliable con YaRN | Apache 2.0 | Público | Generalista con modo *thinking*, multilingüe |
-| Llama 3.2 3B Instruct | ~3,2 B | 128.000 tokens | Llama 3.2 Community License | Gated | Generalista multilingüe con soporte de herramientas |
+| Alfred-4b | 4B | no disponible | `alfred-4b-evaluation-license` | Restringido (gated) | Fine-tune con GRPO para tool use |
+| NVIDIA Nemotron-3 Nano 4B | 4B | no disponible | no disponible | Público en HF | Modelo base del que deriva Alfred-4b |
+| Qwen2.5-3B-Instruct | 3B | 32K (según model card pública) | Apache 2.0 | Público | Alternativa abierta con soporte multilingüe |
+| Llama-3.2-3B-Instruct | 3B | 128K (según model card pública) | Llama 3.2 Community License | Público (gated) | Alternativa abierta con contexto largo |
 
-Nota: los datos de los modelos comparados provienen de sus fichas públicas y deben verificarse antes de tomar decisiones de adopción. La ventaja diferencial de alfred-4b frente a ellos es su especialización declarada en function calling; su desventaja es la ausencia de benchmarks, de cuantizaciones publicadas y de una licencia clara para uso comercial.
+La comparativa se limita a datos públicos de los modelos alternativos; no hay benchmarks de Alfred-4b que permitan comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- **Licencia de evaluación**: la licencia `alfred-4b-evaluation-license` se marca como `other` en Hugging Face y su texto completo no está disponible en la información proporcionada. El nombre sugiere un uso limitado a evaluación, por lo que no debe asumirse permiso de uso comercial sin revisar el clausulado.
-- **Acceso restringido**: el repositorio es *gated*; es necesario aceptar condiciones en Hugging Face antes de descargar pesos, lo que condiciona la automatización de pipelines.
-- **Código remoto**: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del repositorio. Debe auditarse antes de usarlo en entornos productivos o aislarse en un contenedor.
-- **Sin benchmarks publicados**: no existen métricas que respalden las capacidades declaradas de tool calling ni comparaciones con alternativas; el modelo tiene 0 descargas y 1 like, lo que indica ausencia de validación externa.
-- **Solo inglés**: el único idioma declarado es `en`; no hay evidencia de calidad en castellano ni en otros idiomas.
-- **Contexto desconocido**: al no publicarse la longitud de contexto, no es posible dimensionar cargas multi-turno largas ni el consumo de caché KV.
-- **Riesgo de alucinación**: al ser un modelo de ~4B parámetros, es esperable una tasa de error mayor que en modelos de mayor tamaño, especialmente en llamadas a herramientas con esquemas complejos; se recomienda validación estructural (JSON Schema) de las salidas.
-- **Arquitectura poco común**: la arquitectura `nemotron_h` puede no estar soportada por todos los motores de inferencia, lo que limita las opciones de despliegue y obliga a validar el soporte en vLLM, TGI, llama.cpp u Ollama antes de diseñar la infraestructura.
-- **Sin cuantizaciones oficiales**: cualquier GGUF o cuantización INT4/FP8 tendrá que generarse y validarse internamente, con el consiguiente riesgo de degradación de la calidad en tool calling.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede bloquear despliegues automatizados.
+- Licencia `alfred-4b-evaluation-license`: parece orientada a evaluación, no a uso comercial en producción; es imprescindible revisar los términos antes de cualquier uso.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora sobre el modelo base ni de calidad en tareas agénticas.
+- Riesgo de alucinación en function calling: sin datos de evaluación, la fiabilidad de las llamadas a herramientas no está verificada.
+- Longitud de contexto desconocida: limita el diseño de aplicaciones con documentos largos o historiales extensos.
+- Requiere `trust_remote_code=True`: implica ejecutar código del autor, con el riesgo de seguridad asociado.
+- Repositorio con 0 descargas y 1 like: ecosistema mínimo, sin comunidad que valide su comportamiento.
+- Fecha de creación futura (2026): conviene verificar la procedencia y vigencia del repositorio antes de integrarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rish-huggingface/alfred-4b
+- Hugging Face: https://huggingface.co/rish-huggingface/alfred-4b
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-
-No se han encontrado en la información proporcionada papers, blogs técnicos, repositorios de código ni demos adicionales asociados a este modelo.
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.

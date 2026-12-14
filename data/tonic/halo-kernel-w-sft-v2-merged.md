@@ -2,91 +2,95 @@
 
 ## Resumen
 
-halo-kernel-w-sft-v2-merged es un modelo de generacion de texto derivado de Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario Tonic en Hugging Face. Se trata de un ajuste fino mediante LoRA (adaptador `Tonic/halo-kernel-w-sft-v2`, subcarpeta `final`) que se ha fusionado en los pesos base, dando como resultado un modelo completo de 4.022.468.096 parametros (aproximadamente 4B) en formato safetensors. Su proposito especifico es la escritura de kernels (kernel-writing), es decir, la generacion de codigo de bajo nivel para aceleradores, entrenado sobre trayectorias verificadas de escritura de kernels.
+halo-kernel-w-sft-v2-merged es un ajuste fino (fine-tuning) completo del modelo Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario Tonic en Hugging Face. Se trata de la fusión de un adaptador LoRA (`Tonic/halo-kernel-w-sft-v2`, subcarpeta `final`) sobre los pesos base del modelo Qwen3-4B-Instruct-2507, generando un artefacto de modelo completo listo para inferencia con transformers. El adaptador fue entrenado con el framework Halo sobre trayectorias verificadas de escritura de kernels (`Tonic/halo-kernel-traj-v2`).
 
-El modelo fue producido para la White Circle Halo Competition (pista `ft-hf`, modelo base Qwen/Qwen3-4B-Instruct-2507, fecha de corte 10 de diciembre de 2026), con @Josephrp como lider de equipo. No es un modelo de proposito general: es un artefacto de competicion orientado a una tarea concreta, lo que condiciona tanto su evaluacion como su uso en produccion.
+El modelo fue producido para la White Circle Halo Competition (pista `ft-hf`, modelo base Qwen/Qwen3-4B-Instruct-2507, fecha de corte 10 de diciembre de 2026), con @Josephrp como lider de equipo. Su proposito es la generacion de codigo especializado en la escritura de kernels, un dominio tecnico muy concreto dentro de la programacion de bajo nivel y computacion en GPU.
 
-La relevancia de esta ficha radica en documentar con rigor un modelo de nicho: arquitectura heredada de Qwen3-4B-Instruct-2507, licencia Apache 2.0 y un pipeline de evaluacion propio (`competition.eval_kernel`). Al no disponer de model card extendida ni de resultados de benchmarks publicos, muchos campos se marcan como no disponibles.
+Con 4.022.468.096 parametros y un tamano de repositorio de 8,1 GB, es un modelo de 4B parametros en formato safetensors, licenciado bajo Apache 2.0. Su relevancia radica en que demuestra un caso de especializacion vertical mediante SFT sobre trayectorias verificadas, manteniendo la base instruct de Qwen3. La evaluacion publicada compara la perplejidad frente a su ancestro (1,1123 vs 1,1079, ratio 1,0039), lo que indica un comportamiento muy cercano al modelo base en esa metrica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer (derivada de Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only denso de aproximadamente 4B parametros. El ajuste se realizo mediante LoRA sobre trayectorias verificadas de escritura de kernels (dataset `Tonic/halo-kernel-traj-v2`), y posteriormente el adaptador se fusiono en los pesos base mediante el script `competition/daytona_materialize.py merge` ejecutado en Daytona. El resultado es un checkpoint completo, no un adaptador, lo que simplifica el despliegue con transformers y TGI.
+El modelo parte de la arquitectura de Qwen3-4B-Instruct-2507, un transformer denso de 4B parametros. Sobre esta base se aplico un ajuste fino supervisado (SFT) mediante un adaptador LoRA entrenado con Halo sobre trayectorias verificadas de escritura de kernels (`Tonic/halo-kernel-traj-v2`). Posteriormente, el adaptador se fusiono en los pesos base usando el script `competition/daytona_materialize.py merge` en el entorno Daytona, produciendo un modelo completo sin dependencia del adaptador en tiempo de inferencia.
 
-No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado. La innovacion tecnica declarada es el propio pipeline de entrenamiento Halo sobre trayectorias verificadas de kernels, orientado a mejorar la correccion del codigo generado en esa tarea especifica.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el uso de trayectorias verificadas (verificadas como correctas) como senal de entrenamiento para una tarea tecnica especifica, lo que permite especializar un modelo instruct generalista en la generacion de kernels sin reentrenar desde cero.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Escritura de kernels: capacidad central del ajuste, entrenada sobre trayectorias verificadas de kernel-writing.
-- Generacion de codigo en general, como capacidad transferida del modelo base.
-- Soporte de tool calling y function calling: no documentado explicitamente en la informacion disponible; probablemente heredado del base, pero sin confirmacion.
-- Razonamiento multi-paso y uso como agente: no documentado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no documentados en la informacion disponible.
+- Generacion de texto conversacional, heredada de la base Qwen3-4B-Instruct-2507.
+- Escritura de kernels: capacidad central del ajuste fino, entrenada sobre trayectorias verificadas de codigo de bajo nivel.
+- Razonamiento y generacion de codigo general, segun las capacidades del modelo base.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Capacidades especiales (thinking mode, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de kernels para aceleradores: el modelo se usaria para producir codigo de kernel a partir de una especificacion, aprovechando el ajuste sobre trayectorias verificadas; es su caso de uso principal y el unico documentado por el autor.
-- Asistencia en optimizacion de codigo de bajo nivel: dado un fragmento de codigo existente, el modelo puede proponer reescrituras orientadas a rendimiento, apoyandose en el conocimiento del modelo base y en el ajuste especifico.
-- Evaluacion comparativa en competiciones: sirve como referencia en la pista `ft-hf` de la White Circle Halo Competition, ejecutando el script `competition.eval_kernel` con holdout y semilla fijos.
-- Prototipado de pipelines de generacion de codigo: al ser un checkpoint completo en safetensors, se puede integrar en un servidor compatible con la API de OpenAI (TGI, vLLM) para experimentar con generacion de kernels a escala.
-- Investigacion sobre ajuste fino con LoRA fusionado: el modelo documenta un flujo completo (adaptador, dataset de trayectorias, fusion y evaluacion) reutilizable para otros dominios de codigo.
-- Base para nuevos ajustes de nicho: al estar bajo Apache 2.0 y en formato transformers, puede servir como punto de partida para fine-tunes posteriores en tareas de sistemas o compiladores.
+- Generacion de kernels para GPU: el modelo puede producir codigo de kernel especializado a partir de descripciones, aprovechando el entrenamiento sobre trayectorias verificadas de escritura de kernels.
+- Optimizacion de codigo de bajo nivel: util para reescribir o mejorar rutinas computacionales intensivas, dado su enfoque en kernels.
+- Asistente de desarrollo en entornos de computacion cientifica: puede ayudar a redactar rutinas de calculo paralelo y operaciones matriciales.
+- Prototipado rapido de operadores personalizados: adecuado para generar borradores de kernels que luego se validan manualmente.
+- Educacion tecnica: como herramienta de apoyo para explicar y generar ejemplos de codigo de kernels en contextos de formacion.
+- Investigacion en especializacion de modelos: sirve como caso de estudio de SFT sobre trayectorias verificadas para dominios tecnicos concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente referencia el comando de evaluacion `python -m competition.eval_kernel --base_url <server>/v1 --model <name> --holdout 4 --seed 64122`, sin adjuntar puntuaciones.
+La unica metrica publicada en la informacion disponible es la perplejidad (ppl) en comparacion con el modelo ancestro:
+
+| Metrica | Este modelo | Ancestro (Qwen3-4B-Instruct-2507) | Ratio |
+|---|---|---|---|
+| Perplejidad (ppl) | 1,1123 | 1,1079 | 1,0039 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: en torno a 8 GB solo para pesos (4B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica, 10-12 GB para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4-5 GB de pesos.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2,5-3 GB de pesos; cabe en GPUs consumer de gama media-alta.
-- GPU recomendadas: A100 40/80 GB o H100 para servicio concurrente; RTX 4090 (24 GB) para FP16 con margen; RTX 3090/4080 (16-24 GB) para FP16 o 8 bits.
-- Cabe en GPU consumer: si, en RTX 4090, 4080, 3090 y tarjetas con 12 GB o mas en cuantizacion de 8/4 bits.
-- Opciones de despliegue: transformers (libreria declarada), TGI (tag `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas).
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV.
+- En cuantizacion de 8 bits: aproximadamente 4-5 GB de VRAM.
+- En cuantizacion de 4 bits: aproximadamente 2,5-3 GB de VRAM (estimacion segun tamano, no confirmada para este modelo).
+- GPU recomendadas: A100, H100 para produccion; RTX 4090, RTX 3090 y GPUs consumer de 8-16 GB para inferencia en cuantizacion.
+- Cabe en GPU consumer: si, especialmente en cuantizacion de 4 u 8 bits en tarjetas de 8 GB o mas.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), endpoints compatibles; vLLM, llama.cpp y Ollama no confirmados en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| halo-kernel-w-sft-v2-merged | 4,02B | no disponible | Apache 2.0 | Kernel-writing (fine-tune de Qwen3-4B) |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible en esta ficha | Apache 2.0 | Proposito general, instruction-tuned |
-| CodeLlama-7B-Instruct | 7B | 16k (tipico) | Llama 2 custom | Codigo general |
-| DeepSeek-Coder-6.7B-Instruct | 6,7B | 16k (tipico) | DeepSeek license | Codigo general |
+| halo-kernel-w-sft-v2-merged | 4,02B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4B | no disponible | Apache 2.0 | Hugging Face |
+| Otros fine-tunes de Qwen3-4B | no disponible | no disponible | variable | Hugging Face |
 
-La comparativa con CodeLlama y DeepSeek-Coder es orientativa por tamano y tarea de codigo; no se dispone de resultados de benchmarks que permitan una comparacion cuantitativa fiable con halo-kernel-w-sft-v2-merged.
+La comparativa detallada con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia solido es el modelo base Qwen3-4B-Instruct-2507, del que este modelo deriva directamente.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: el ajuste esta orientado a kernel-writing; su rendimiento en tareas generales puede degradarse respecto al modelo base.
-- Sin benchmarks publicos: no hay evidencia cuantitativa de mejora sobre Qwen3-4B-Instruct-2507 en la informacion disponible.
-- Riesgo de alucinacion: como todo modelo generativo de codigo, puede producir kernels sintacticamente plausibles pero incorrectos; requiere verificacion y ejecucion de tests.
-- Idiomas no documentados: se desconoce el soporte multilingue real tras el ajuste.
-- Longitud de contexto no documentada: no se puede garantizar el manejo de contextos largos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se publica como artefacto de competicion.
-- Sin descargas ni likes en el momento de la consulta: ecosistema de validacion practicamente nulo.
-- Los resultados de busqueda web sobre "Tonic" no estan relacionados con este modelo; no aportan informacion tecnica util.
+- Es un ajuste fino especializado en escritura de kernels; su rendimiento en tareas generales puede diferir del modelo base y no se ha documentado.
+- La perplejidad es ligeramente superior a la del ancestro (ratio 1,0039), lo que sugiere un posible pequeno deterioro en la modelizacion general.
+- Riesgo de alucinacion en la generacion de codigo de kernels: el codigo generado debe validarse y compilarse antes de usarse en produccion.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni limitaciones de contexto.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), deben respetarse las condiciones de la licencia del modelo base Qwen3-4B-Instruct-2507.
+- Modelo de nicho con muy pocas descargas (1026) y un solo like; no hay evidencia de validacion independiente fuera del contexto de la competicion.
+- No se han publicado datos sobre tool calling, agentes ni capacidades multilingues, por lo que no deben asumirse en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tonic/halo-kernel-w-sft-v2-merged
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Adaptador LoRA referenciado: https://huggingface.co/Tonic/halo-kernel-w-sft-v2
-- Dataset de trayectorias referenciado: https://huggingface.co/datasets/Tonic/halo-kernel-traj-v2
-- Repositorio o paper del modelo: no disponible
-- Demo: no disponible
+- Adaptador LoRA de origen: https://huggingface.co/Tonic/halo-kernel-w-sft-v2
+- Dataset de trayectorias: https://huggingface.co/Tonic/halo-kernel-traj-v2
+- Demo de resultados: https://huggingface.co/Tonic/halo-demo-v1
+- White Circle Halo Competition: no disponible

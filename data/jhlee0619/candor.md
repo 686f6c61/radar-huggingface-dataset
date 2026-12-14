@@ -2,103 +2,117 @@
 
 ## Resumen
 
-CANDOR es un conjunto de adaptadores LoRA para Stable Diffusion 3.5 Medium, desarrollado por Junhyeok Lee, Byung-Hoon Kim y Kyu Sung Choi (Universidad Nacional de Seúl y EverEx). No es un modelo generativo independiente, sino un post-entrenamiento que se aplica sobre el modelo base de Stability AI para mejorar la fidelidad entre el prompt y la imagen generada sin necesidad de anotaciones humanas ni de un modelo de recompensa externo.
+CANDOR no es un modelo generativo completo, sino un conjunto de adaptadores LoRA (rango 32, alpha 64) para Stable Diffusion 3.5 Medium, desarrollados por Junhyeok Lee, Byung-Hoon Kim y Kyu Sung Choi (Seoul National University y EverEx). El trabajo se presenta en el articulo *CANDOR: Contrastive Self-Denoising Rewards for Label-Free Text-to-Image Post-Training* y propone una recompensa sin etiquetas para el ajuste por RL (Flow-GRPO) de modelos texto-a-imagen.
 
-El método, descrito en el artículo *CANDOR: Contrastive Self-Denoising Rewards for Label-Free Text-to-Image Post-Training* (arXiv:2611.25457), introduce una recompensa auto-supervisada para Flow-GRPO. En lugar de puntuar qué tan bien desruidiza el modelo su propia muestra (señal dominada por la simplicidad de la imagen), CANDOR puntúa la diferencia entre el error de desruido condicional y el incondicional sobre el mismo latente y ruido, aprovechando la rama de prompt vacío que ya existe en classifier-free guidance.
+El problema que aborda es la dependencia de modelos de recompensa o anotaciones humanas en el post-entrenamiento de generadores de imagen. CANDOR define una recompensa contrastiva que mide cuanto ayuda el prompt a que el modelo denoised su propia muestra, comparando el error de denoising condicional frente al incondicional (rama de prompt vacio que ya existe en classifier-free guidance). La recompensa es el logaritmo del cociente entre ambos errores, lo que cancela factores de dificultad comunes a ambas ramas.
 
-El resultado es un adaptador de rango 32 y alpha 64 que mejora métricas como OCR, ImageReward y HPSv2.1 sobre el modelo base, y que también puede aplicarse encima de adaptadores Flow-GRPO públicos para mejorar sus resultados. Es relevante porque demuestra que se puede hacer RL post-entrenamiento en difusión sin etiquetas ni reward models, reduciendo el coste de alineación de modelos text-to-image.
+El resultado es relevante porque permite mejorar alineacion texto-imagen y renderizado de texto sin coste de anotacion ni reward model externo, y ademas se puede aplicar en cascada sobre adaptadores Flow-GRPO ya existentes. El repositorio incluye cuatro adaptadores: uno sobre SD3.5 Medium base y tres sobre adaptadores Flow-GRPO publicos (GenEval, texto/OCR y PickScore). La licencia derivada es la Stability AI Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 32, alpha 64) sobre el transformer de Stable Diffusion 3.5 Medium (MMDiT) |
-| Parametros totales | no disponible (el repo ocupa 0,3 GB; el modelo base SD3.5 Medium tiene 2,5B parametros) |
+| Arquitectura | LoRA (rank 32, alpha 64) sobre el transformer de Stable Diffusion 3.5 Medium (diffusion transformer / flow matching) |
+| Parametros totales | no disponible (adaptadores LoRA; el modelo base SD3.5 Medium tiene aproximadamente 2.500 millones de parametros, dato no confirmado en la informacion proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image, sin contexto de texto autoregresivo) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; el modelo base admite bfloat16 y cuantizaciones de la comunidad) |
-| Idiomas soportados | no disponibles (el texto renderizado en imagen se evalua en ingles: GenEval y OCR) |
-| Licencia | Stability AI Community License (license_name: stabilityai-ai-community, license: other) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; sin ventana de contexto en el sentido de LLM) |
+| Tipos de cuantizacion | no disponible en la model card (al ser LoRA en safetensors, es compatible con los formatos del pipeline diffusers) |
+| Idiomas soportados | no disponible (los prompts de texto dependen del codificador de texto del modelo base) |
+| Licencia | stabilityai-ai-community (Stability AI Community License, `LICENSE.md`) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el transformer MMDiT de Stable Diffusion 3.5 Medium (2,5B parametros). CANDOR no modifica la arquitectura: entrena modulos LoRA de rango 32 y alpha 64 sobre el transformer y los fusiona con `merge_and_unload()` en el pipeline de `diffusers`. El entrenamiento se basa en Flow-GRPO con una recompensa contrastiva auto-supervisada.
+El modelo base es Stable Diffusion 3.5 Medium, un diffusion transformer con formulacion de flow matching y un codificador de texto multiple. CANDOR no modifica la arquitectura: entrena adaptadores LoRA de rango 32 y alpha 64 sobre el transformer, que se fusionan con `merge_and_unload()` en el pipeline de diffusers. El entrenamiento emplea Flow-GRPO (optimizacion de politica con recompensas grupales) y sustituye la recompensa habitual por la recompensa contrastiva propuesta.
 
-La innovacion clave es la recompensa D = log MSE(∅) − log MSE(c), es decir, el log-ratio entre el error de desruido con prompt vacio y con prompt condicional sobre el mismo latente re-ruidoso y el mismo ruido. El log-ratio cancela cualquier factor de dificultad que escale ambos errores, de modo que D es alto cuando el prompt explica la muestra. Esto elimina la necesidad de anotaciones y de reward models: se reutiliza la rama incondicional de classifier-free guidance. El repositorio incluye cuatro adaptadores: `candor_sd35m` (desde el modelo base) y tres variantes sobre adaptadores Flow-GRPO publicos de GenEval, Text/OCR y PickScore.
+La innovacion central es la recompensa `D = log MSE(vacio) - log MSE(condicional)`, calculada sobre el mismo latente re-ruidoso y el mismo ruido, con sondas antiteticas. Al usar el cociente logaritmico, cualquier factor de dificultad que escale ambos errores se cancela, de modo que la recompensa es alta cuando el prompt explica la muestra y no cuando la imagen es simplemente facil de denoisear. El proceso no requiere etiquetas ni reward model, ya que reutiliza la rama de prompt vacio de classifier-free guidance. Los adaptadores se entrenan en cascada: `candor_sd35m` parte de SD3.5 Medium, y `candor_on_flowgrpo_geneval`, `candor_on_flowgrpo_text` y `candor_on_flowgrpo_pickscore` parten de los adaptadores publicos de `jieliu` (revisiones f821fec9, 1a0e6426 y 10c56697 respectivamente).
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a partir de prompts en lenguaje natural, heredando las capacidades de SD3.5 Medium.
-- Mejora de la fidelidad prompt-imagen: mayor concordancia semantica y mejor renderizado de texto en imagen (OCR) que el modelo base.
-- Renderizado de texto legible dentro de la imagen (rotulos, carteles, etiquetas), con mejora medida en el conjunto de test OCR de Flow-GRPO.
-- Composicion de escenas con multiples objetos y relaciones espaciales (evaluado con GenEval).
-- Mejora de preferencia estetica y alineacion perceptual (Aesthetic, PickScore, HPSv2.1, ImageReward, UnifiedReward).
-- Compatibilidad con adaptadores Flow-GRPO existentes: se puede aplicar encima de ellos para mejorar sus metricas.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de difusion text-to-image, no un LLM.
+- Generacion de imagenes texto-a-imagen a partir de prompts en lenguaje natural, heredando las capacidades del modelo base SD3.5 Medium.
+- Mejora de alineacion texto-imagen (GenEval) y de renderizado de texto en imagen (OCR), segun los resultados reportados.
+- Mejora de preferencia humana (PickScore, HPSv2.1, ImageReward, UnifiedReward) respecto al modelo base y a los adaptadores Flow-GRPO sin CANDOR.
+- Composicion de adaptadores: se puede aplicar sobre un adaptador Flow-GRPO ya existente fusionandolo primero.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de difusion para imagen, no un LLM.
+- No se documentan capacidades multilingues explicitas; dependen del codificador de texto del modelo base.
+- No se documenta vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generacion de creatividades publicitarias con texto integrado: el adaptador mejora el OCR de 0,63 a 0,70, lo que permite generar carteles, banners y etiquetas con texto legible sin post-edicion manual.
-- Ilustracion editorial y de producto: la mejora en CLIPScore (0,284 a 0,285) y Aesthetic (5,38 a 5,45) permite obtener imagenes mas alineadas con el brief creativo en flujos de diseno.
-- Prototipado rapido de conceptos visuales: al ser un LoRA de 0,3 GB sobre SD3.5 Medium, se puede cargar y fusionar en pipelines de `diffusers` existentes sin reentrenar el modelo base.
-- Mejora de modelos Flow-GRPO ya desplegados: aplicar `candor_on_flowgrpo_geneval` sube el ImageReward de 1,12 a 1,28 y el HPSv2.1 de 0,280 a 0,305, util para equipos que ya usan esos adaptadores.
-- Generacion de imagenes para accesibilidad y senalizacion: el mejor OCR permite crear paneles, avisos y carteles con texto comprensible en entornos simulados o sinteticos.
-- Investigacion en RL para difusion: sirve como referencia reproducible de post-entrenamiento sin etiquetas, con codigo en GitHub y articulo en arXiv, para experimentar con recompensas auto-supervisadas.
-- Aumento de datos sinteticos: generar imagenes con alta concordancia prompt-imagen para entrenar clasificadores o detectores en dominios con pocos datos reales.
+- Generacion de imagenes para marketing y contenido editorial: el adaptador mejora la fidelidad al prompt (GenEval 0.69 a 0.71) y la estetica (5.38 a 5.45), util para producir ilustraciones que respeten instrucciones complejas de composicion.
+- Renderizado de texto en imagen (carteles, etiquetas, packaging): el salto en OCR de 0.63 a 0.70 lo hace adecuado para generar rotulos legibles sin post-procesado tipografico.
+- Post-entrenamiento de bajo coste sobre modelos propios: al no requerir etiquetas ni reward model, se puede aplicar a un SD3.5 Medium ya afinado para mejorar alineacion sin anotar datos.
+- Investigacion en RL para generacion de imagen: sirve como referencia reproducible de Flow-GRPO con recompensa contrastiva, con codigo en GitHub y paper en arXiv.
+- Composicion sobre adaptadores existentes: fusionar `candor_on_flowgrpo_geneval` sobre el adaptador GenEval permite subir ImageReward de 1.12 a 1.28 manteniendo el resto de metricas.
+- Prototipado rapido en local: al ser LoRA sobre SD3.5 Medium, se puede ejecutar en GPUs de consumo con el pipeline de diffusers y cuantizacion del modelo base.
+- Generacion de variaciones controladas por prompt en entornos creativos: la recompensa contrastiva favorece que el prompt explique la muestra, lo que reduce deriva semantica en lotes grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por los autores a 512 × 512, 40 pasos y CFG 7,0. Mayor es mejor en todas las metricas.
+Resultados reportados por los autores a 512 x 512, 40 pasos y CFG 7.0. Mayor es mejor en todas las metricas.
 
-| Modelo | GenEval | OCR | CLIPScore | Aesthetic | PickScore | HPSv2.1 | ImageReward | UnifiedReward |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Stable Diffusion 3.5 Medium | 0,69 | 0,63 | 0,284 | 5,38 | 22,37 | 0,283 | 0,91 | 3,11 |
-| `candor_sd35m` | 0,71 | 0,70 | 0,285 | 5,45 | 22,56 | 0,297 | 1,09 | 3,20 |
-| Flow-GRPO (GenEval) | 0,94 | 0,71 | 0,294 | 5,33 | 22,53 | 0,280 | 1,12 | 3,27 |
-| `candor_on_flowgrpo_geneval` | 0,92 | 0,73 | 0,301 | 5,52 | 22,73 | 0,305 | 1,28 | 3,20 |
-| Flow-GRPO (OCR) | 0,70 | 0,92 | 0,290 | 5,31 | 22,45 | 0,284 | 0,99 | 3,16 |
-| `candor_on_flowgrpo_text` | 0,74 | 0,92 | 0,293 | 5,24 | 22,55 | 0,293 | 1,13 | 3,11 |
-| Flow-GRPO (PickScore) | 0,75 | 0,73 | 0,280 | 5,91 | 23,47 | 0,321 | 1,31 | 3,41 |
-| `candor_on_flowgrpo_pickscore` | 0,74 | 0,76 | 0,281 | 5,97 | 23,55 | 0,322 | 1,36 | 3,43 |
+| Modelo | GenEval | OCR | CLIPScore | Aesthetic |
+|---|:---:|:---:|:---:|:---:|
+| SD3.5 Medium | 0.69 | 0.63 | 0.284 | 5.38 |
+| + CANDOR | 0.71 | 0.70 | 0.285 | 5.45 |
+| Flow-GRPO (GenEval) | 0.94 | 0.71 | 0.294 | 5.33 |
+| + CANDOR | 0.92 | 0.73 | 0.301 | 5.52 |
+| Flow-GRPO (OCR) | 0.70 | 0.92 | 0.290 | 5.31 |
+| + CANDOR | 0.74 | 0.92 | 0.293 | 5.24 |
+| Flow-GRPO (PickScore) | 0.75 | 0.73 | 0.280 | 5.91 |
+| + CANDOR | 0.74 | 0.76 | 0.281 | 5.97 |
 
-Datos adicionales del articulo: concordancia de la recompensa con la correccion dentro de grupos del mismo prompt de 0,60 (GenEval) y 0,63 (OCR); confianza absoluta auto-reportada de 0,48 y 0,51 frente a 0,5 de azar.
+| Modelo | PickScore | HPSv2.1 | ImageReward | UnifiedReward |
+|---|:---:|:---:|:---:|:---:|
+| SD3.5 Medium | 22.37 | 0.283 | 0.91 | 3.11 |
+| + CANDOR | 22.56 | 0.297 | 1.09 | 3.20 |
+| Flow-GRPO (GenEval) | 22.53 | 0.280 | 1.12 | 3.27 |
+| + CANDOR | 22.73 | 0.305 | 1.28 | 3.20 |
+| Flow-GRPO (OCR) | 22.45 | 0.284 | 0.99 | 3.16 |
+| + CANDOR | 22.55 | 0.293 | 1.13 | 3.11 |
+| Flow-GRPO (PickScore) | 23.47 | 0.321 | 1.31 | 3.41 |
+| + CANDOR | 23.55 | 0.322 | 1.36 | 3.43 |
+
+Ademas, la model card reporta concordancia de la recompensa con la correccion dentro de grupos del mismo prompt de 0.60 (GenEval) y 0.63 (OCR), y autoconfianza absoluta de 0.48 y 0.51 (azar 0.5). No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador pesa 0,3 GB; el modelo base SD3.5 Medium requiere aproximadamente 10-12 GB en bfloat16 para inferencia a 512 × 512, y alrededor de 6-8 GB con cuantizacion a 8 bits o fp16 con offloading.
-- GPU recomendadas: A100 40/80 GB y H100 para lotes grandes y alta resolucion; RTX 4090 (24 GB) para inferencia comoda en bfloat16; RTX 3090 (24 GB) y RTX 4080 (16 GB) tambien son viables.
-- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 y 4070 Ti Super (16 GB) en bfloat16; en GPUs de 8-12 GB requiere cuantizacion u offloading.
-- Despliegue: `diffusers` con `StableDiffusion3Pipeline` y `peft.PeftModel` (flujo oficial documentado); tambien es compatible con ComfyUI y con runners que acepten LoRA de SD3.5.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y de los 40 pasos de inferencia usados en la evaluacion.
+- VRAM estimada: no disponible de forma especifica en la model card; depende del modelo base SD3.5 Medium. Los adaptadores LoRA ocupan 0.3 GB en el repositorio.
+- GPU recomendadas: no especificadas por los autores. Por el tamano del modelo base, se requiere una GPU con memoria suficiente para SD3.5 Medium en bfloat16; una RTX 4090 o A100/H100 son opciones razonables, aunque el dato no esta confirmado en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; depende de la cuantizacion del modelo base.
+- Opciones de despliegue: diffusers con `StableDiffusion3Pipeline` y PEFT (`PeftModel.from_pretrained` y `merge_and_unload()`). No se documentan otros backends (vLLM, llama.cpp, Ollama, TGI) para este adaptador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | GenEval | OCR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| CANDOR (`candor_sd35m`) | LoRA sobre 2,5B | no aplica | 0,71 | 0,70 | Stability AI Community | Hugging Face (repo 0,3 GB) |
-| Stable Diffusion 3.5 Medium | 2,5B | no aplica | 0,69 | 0,63 | Stability AI Community | Hugging Face |
-| Flow-GRPO (GenEval) | LoRA sobre 2,5B | no aplica | 0,94 | 0,71 | no disponible | Hugging Face (`jieliu/SD3.5M-FlowGRPO-GenEval`) |
-| Flow-GRPO (PickScore) | LoRA sobre 2,5B | no aplica | 0,75 | 0,73 | no disponible | Hugging Face (`jieliu/SD3.5M-FlowGRPO-PickScore`) |
+| CANDOR (sobre SD3.5 Medium) | LoRA sobre SD3.5 Medium | no aplica | 0.71 | 0.70 | stabilityai-ai-community | Hugging Face |
+| Flow-GRPO (GenEval) | LoRA sobre SD3.5 Medium | no aplica | 0.94 | 0.71 | no disponible | Hugging Face (`jieliu/SD3.5M-FlowGRPO-GenEval`) |
+| Flow-GRPO (PickScore) | LoRA sobre SD3.5 Medium | no aplica | 0.75 | 0.73 | no disponible | Hugging Face (`jieliu/SD3.5M-FlowGRPO-PickScore`) |
+| SD3.5 Medium (base) | no disponible | no aplica | 0.69 | 0.63 | stabilityai-ai-community | Hugging Face |
+
+La comparativa se limita a los adaptadores y al modelo base evaluados en el paper, ya que no se proporcionan datos de otros modelos texto-a-imagen comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar Stable Diffusion 3.5 Medium y fusionar el adaptador; no funciona como pipeline independiente.
-- El OCR y las evaluaciones se han realizado en ingles; el rendimiento en otros idiomas no esta documentado.
-- La licencia es la Stability AI Community License, no una licencia open source permisiva; el uso comercial esta sujeto a los terminos de Stability AI y al archivo `LICENSE.md` y `NOTICE` del repositorio.
-- Riesgo de alucinacion visual y de sesgos heredados del modelo base (SD3.5 Medium), no evaluados de forma especifica en el articulo.
-- El adaptador `candor_sd35m` mejora GenEval solo de 0,69 a 0,71, por debajo de Flow-GRPO (GenEval) con 0,94; la eleccion del adaptador depende de la metrica objetivo.
-- Los resultados se midieron a 512 × 512, 40 pasos y CFG 7,0; el comportamiento a otras resoluciones, pasos o escalas de guiado no esta documentado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
-- No hay informacion sobre sesgos demograficos, toxicidad o fidelidad en dominios especializados (medico, legal, industrial).
+- Al ser adaptadores LoRA, no son un modelo autonomo: requieren cargar SD3.5 Medium y fusionar los pesos con PEFT.
+- Los resultados se miden a 512 x 512, 40 pasos y CFG 7.0; el comportamiento fuera de esa configuracion no esta documentado.
+- La mejora en GenEval sobre Flow-GRPO (GenEval) es negativa (0.94 a 0.92), lo que indica que CANDOR no domina en todas las metricas y puede degradar alguna respecto al adaptador de partida.
+- Riesgo de sesgos heredados del modelo base y de los datos de entrenamiento de SD3.5 Medium; no se documentan analisis de sesgo propios.
+- Riesgo de alucinacion visual (elementos no solicitados o incorrectos) inherente a los modelos de difusion; no se cuantifica en la model card.
+- Restricciones de licencia: la Stability AI Community License puede limitar el uso comercial segun el tamano de la organizacion; es necesario revisar `LICENSE.md` y `NOTICE`.
+- No hay informacion sobre idiomas soportados ni sobre rendimiento con prompts en castellano.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- La model card esta truncada en la seccion de citacion; parte de la informacion bibliografica no esta completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jhlee0619/candor
-- Articulo arXiv: https://arxiv.org/abs/2611.25457
-- Pagina del proyecto: https://jhlee0619.github.io/candor/
-- Codigo en GitHub: https://github.com/jhlee0619/candor
+- Paper (arXiv): https://arxiv.org/abs/2611.25457
+- Project page: https://jhlee0619.github.io/candor/
+- Codigo (GitHub): https://github.com/jhlee0619/candor
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium
 - Adaptador Flow-GRPO GenEval: https://huggingface.co/jieliu/SD3.5M-FlowGRPO-GenEval
-- Adaptador Flow-GRPO Text: https://huggingface.co/jieliu/SD3.5M-FlowGRPO-Text
+- Adaptador Flow-GRPO Text (OCR): https://huggingface.co/jieliu/SD3.5M-FlowGRPO-Text
 - Adaptador Flow-GRPO PickScore: https://huggingface.co/jieliu/SD3.5M-FlowGRPO-PickScore

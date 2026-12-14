@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Praxis-1 fine-tuned para doblado bimanual de toallas es un ajuste fino no oficial del modelo de robótica Praxis-1 de Runway, publicado por el usuario nishankgite en Hugging Face. El modelo parte de `runwayml/praxis-1-yam`, una variante con disposición bimanual del robot YAM, y se ha reentrenado sobre un conjunto propio de datos de manipulación (`towel_fold_v1`) para la tarea específica de doblar toallas con dos brazos. El repositorio ocupa 54,4 GB y los pesos están en formato safetensors.
+Praxis-1 bimanual UMI towel folding es un ajuste fino (post-entrenamiento) del modelo world-action `runwayml/praxis-1-yam` de RunwayML, especializado en la tarea robotica de doblar toallas con dos brazos. Lo desarrolla el usuario nishankgite y se publica bajo licencia Apache 2.0. El modelo parte de la receta oficial `finetune_base` del repositorio praxis-1-oss y se entrena sobre el split de entrenamiento del dataset `nishankgite/umi-towel-folding-annotated`, compuesto por 285 episodios (unos 102.700 fotogramas a 15 Hz) con el prompt "Fold the towel.".
 
-El modelo resuelve un problema concreto de robótica de manipulación: la predicción de trayectorias de efector final (TCP) para una tarea de doblado bimanual, partiendo de observaciones visuales de dos cámaras de muñeca y una cámara superior. Es relevante como ejemplo de ajuste fino de un modelo base de política robótica (visión-lenguaje-acción) sobre datos propios, con un protocolo de entrenamiento documentado (receta `finetune.py`, 5.000 pasos, 32 ventanas por paso) y una selección de checkpoint basada en error de validación.
+La relevancia de esta ficha es doble. Por un lado, demuestra como adaptar un world-action model de proposito general a una tarea bimanual concreta mediante ajuste fino supervisado con datos UMI (Universal Manipulation Interface). Por otro, expone de forma transparente las desviaciones necesarias para sortear las limitaciones del codigo abierto original, que solo soporta ajuste fino de un unico brazo. El checkpoint servible ocupa 54,4 GB en bf16 y requiere, ademas de los pesos, el VAE de Wan2.2 y el codificador de texto Qwen3.5-2B para la inferencia.
 
-La información pública es limitada: no se detallan parámetros totales, longitud de contexto ni idiomas, y el autor no ha liberado los datos de entrenamiento ni el código de servicio. La model card reporta resultados en bucle abierto (open-loop) sobre un split de test de 23 episodios, con un error medio de posición TCP de 65,7 mm a 1,0 s de horizonte, frente a 140,8 mm de la línea base de mantener la pose actual.
+La validacion publicada mide error de posicion en lazo abierto sobre 18 episodios retenidos, no tasa de exito en tarea real, lo que conviene tener presente al interpretar las cifras. El modelo se posiciona como una referencia practica para investigacion en manipulacion bimanual con politicas de accion basadas en video.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de `runwayml/praxis-1-yam`; política robótica visión-lenguaje-acción) |
+| Arquitectura | World-action model (Praxis-1) con cabezas bimanuales; objetivo conjunto de video y accion |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no se describe como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16) |
+| Idiomas soportados | no disponible (modelo orientado a robotica, no a texto general) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (shards bf16 en `model/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint `runwayml/praxis-1-yam`, que aporta la disposición bimanual del robot YAM (dos mosaicos de cámara de muñeca y una cámara superior, que en este dataset se sustituye por un mosaico negro). Según la model card, se reemplazaron las estadísticas de normalización de acciones por las del conjunto `towel_fold_v1` (`TOWEL_INIT.json`) y se reentrenaron todos los pesos. La arquitectura subyacente no se describe en la información disponible; el modelo requiere el VAE de Wan2.2 (`Wan2.2_VAE.pth`) y el codificador de texto Qwen3.5-2B, ambos Apache 2.0 y no incluidos en el repositorio.
+El modelo hereda la arquitectura de `runwayml/praxis-1-yam`, un world-action model que combina un objetivo de prediccion de video con un objetivo de prediccion de acciones, y que en este caso incorpora cabezas bimanuales. La inferencia requiere componentes auxiliares: el VAE de Wan2.2 para el espacio latente de video y el codificador de texto Qwen3.5-2B para procesar el prompt de la tarea. Las acciones se representan en un layout bimanual YAM de 20 dimensiones, donde por cada brazo la traslacion xyz y la rotacion rot6d son relativas a la pose del brazo al inicio de cada chunk, y el gripper se codifica como 0 = abierto (0,08523 m) y 1 = cerrado.
 
-El entrenamiento siguió la receta `praxis-1-oss` con `scripts/finetune.py` y ajustes `finetune_base`: tasa de aprendizaje 2,5e-5 constante, 200 pasos de calentamiento, 5.000 pasos con 32 ventanas por paso. Los pasos 0-1.000 se ejecutaron en 4 GPU con acumulación de gradiente 8, y los pasos 1.000-5.000 en 8 GPU con acumulación 4, manteniendo las mismas 32 ventanas por paso y en el mismo orden. Los datos son grabaciones propias con doble UMI portátil (`towel_fold_v1`, no publicadas), solo split de entrenamiento, 175 episodios, dos cámaras de muñeca como mosaicos YAM, cámara superior negra, poses absolutas de herramienta y 15 Hz. El checkpoint seleccionado fue el paso 4.500, con el menor error de validación (stride 10, 1,0 s de anticipación) entre los pasos 2.500, 4.000, 4.250, 4.500, 4.750 y 5.000. El módulo de dataset se sustituyó por las ventanas bimanuales propias, manteniendo objetivo, entrenador y optimizador originales.
+El ajuste fino sigue la receta `configs/finetune_base.yaml` mediante `scripts/finetune.py`: optimizador AdamW (0,9, 0,95), weight decay 1e-4, clipping 1.0, learning rate 2,5e-5 plano tras 200 pasos de calentamiento, 5.000 pasos con 32 ventanas, y objetivo estandar (video 1.0 + accion 1.0) sin EMA. Los pasos 0-2.000 se ejecutaron en 4 GPUs con acumulacion de gradiente 8, y los pasos 2.000-5.000 en 8 GPUs con acumulacion 4. Dado que praxis-1-oss solo soporta ajuste fino de un brazo, el autor introduce cuatro desviaciones documentadas en `REPORT.md`: arranque desde `praxis-1-yam` con normalizacion sustituida por `norm_stats.json`, un modulo de dataset bimanual propio (`code/towel_data.py`) en lugar del de DROID, un tile de camara superior constante en negro (el montaje no tiene camara de cabeza) y `video.antialias: false`, recortando cada fotograma de muneca de 252x448 a 252x410 y redimensionandolo a 256x416.
 
 ## Capacidades
 
-- Predicción de trayectorias de efector final (TCP) para doblado bimanual de toallas a partir de observaciones visuales.
-- Procesamiento de entradas visuales multimodales: dos cámaras de muñeca y una cámara superior (mosaico negro en este ajuste).
-- Generación de acciones en poses absolutas de herramienta a 15 Hz.
-- Planificación a horizonte corto: la model card reporta errores a 0,1 s y a 1,0 s de anticipación.
-- Integración con el codificador de texto Qwen3.5-2B y el VAE de Wan2.2, lo que sugiere condicionamiento por lenguaje e imágenes (no detallado en la información disponible).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Prediccion de acciones bimanuales de robot a partir de observaciones visuales y un prompt de tarea en lenguaje natural.
+- Generacion de trayectorias de chunk de accion (posicion, rotacion rot6d y estado de gripper por brazo).
+- Modelado conjunto de video y accion (world-action model), lo que permite representar la dinamica visual de la escena.
+- Ejecucion de la tarea especifica de doblado de toallas con dos brazos sobre el montaje UMI descrito.
+- Inferencia en linea con latencia de 183 ms p50 por llamada en una B200 (serve sampler, 2 pasos).
+- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni razonamiento textual; el modelo esta acotado a robotica.
 
 ## Casos de uso
 
-- Doblado bimanual de toallas en laboratorio: el modelo predice trayectorias TCP para dos brazos a partir de las cámaras de muñeca y superior, adecuado para experimentos de manipulación con el robot YAM en entornos controlados.
-- Investigación en ajuste fino de políticas robóticas: sirve como referencia de receta de fine-tuning (`finetune.py`, LR 2,5e-5, 5.000 pasos) sobre un modelo base bimanual, útil para replicar el protocolo con otros datasets.
-- Evaluación de robustez ante estados iniciales: la model card distingue resultados con inicio plano (58,6 mm) y arrugado (106,2 mm), lo que permite estudiar la sensibilidad a la configuración inicial de la toalla.
-- Benchmark de error de predicción a horizonte: los datos a 0,1 s (11/10 mm por mano) y 1,0 s (65,7 mm) permiten comparar variantes de arquitectura o datos en tareas de doblado.
-- Prototipado de pipelines de servicio con `praxis.serve`: el modelo se carga con la misma disposición YAM que el base, lo que facilita integrarlo en el servidor de Praxis-1 para pruebas internas.
-- Estudio de transferencia de dominio: al sustituir las estadísticas de normalización y reentrenar todos los pesos, es un caso práctico de adaptación de un modelo bimanual a un dominio nuevo con datos propios.
+- Investigacion en manipulacion bimanual: sirve como punto de partida reproducible para estudiar politicas de accion bimanuales sobre datos UMI, ya que publica configuracion, normalizacion e informe de desviaciones.
+- Doblado de toallas en laboratorio: el modelo ejecuta la tarea concreta para la que fue entrenado, con el prompt "Fold the towel.", sobre el montaje UMI de dos brazos.
+- Reproduccion de experimentos: la disponibilidad de `train_config.yaml`, `norm_stats.json` y los scripts de entrenamiento y evaluacion permite replicar el ajuste fino y comparar resultados.
+- Comparacion de recetas de ajuste fino: al sustituir una version anterior entrenada con `towel_fold_v1` (175 episodios) por la actual (285 episodios), facilita analisis de escalado de datos en tareas roboticas.
+- Base para ajuste fino en tareas bimanuales similares: el modulo de dataset bimanual y el wrapper de entrenamiento pueden adaptarse a otras tareas de dos brazos con datos UMI.
+- Evaluacion de error de prediccion en lazo abierto: util para medir la calidad de las trayectorias predichas a distintos horizontes (k=1 a k=16) antes de desplegar en hardware.
+- Docencia y prototipado en robotica: el modelo y su informe tecnico sirven como ejemplo documentado de adaptacion de un world-action model a una tarea fisica concreta.
 
 ## Benchmarks y rendimiento
 
-Resultados en bucle abierto sobre el split de test (23 episodios, evaluados una sola vez), según la model card:
+Validacion sobre 18 episodios retenidos (1.625 fotogramas), error medio de posicion en mm por mano (izquierda / derecha) a k pasos por delante a 15 Hz. Son errores de chunk en lazo abierto, no tasa de exito de tarea.
 
-| Metrica | Mantener pose actual | Praxis paso 4.500 |
-|---|---|---|
-| Error medio de posición TCP a 1,0 s | 140,8 mm | 65,7 mm |
-| Inicio plano | no disponible | 58,6 mm |
-| Inicio arrugado (3 episodios) | no disponible | 106,2 mm |
-| A 0,1 s (mano izquierda / derecha) | 25 / 22 mm | 11 / 10 mm |
-| Error de validación (misma métrica) | no disponible | 66,3 mm |
+| Modelo | k=1 | k=4 | k=8 | k=16 | rot @16 (grados) | grip @16 (mm) |
+|---|---|---|---|---|---|---|
+| Este modelo (paso 5.000) | 6,3 / 6,5 | 22,7 / 22,0 | 39,0 / 39,4 | 62,0 / 67,5 | 12,4 / 10,8 | 7,4 / 5,4 |
+| pi0.5 #1, mismos datos | 5,1 / 5,0 | 20,4 / 19,4 | 37,1 / 35,3 | 59,0 / 56,2 | 10,4 / 9,6 | 7,3 / 5,1 |
+| Referencia "hold still" | 15,5 / 14,5 | 57,3 / 53,9 | 98,6 / 92,4 | 147,8 / 136,5 | 20,8 / 17,7 | 20,2 / 12,7 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El rendimiento en robot real no ha sido probado.
+Latencia: 183 ms p50 por llamada en una B200 (serve sampler, 2 pasos). El checkpoint corresponde al paso final del calendario y el conjunto de validacion no se uso para seleccionarlo. Todas las cifras estan en `validation_metrics.json`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el autor indica que se necesita una GPU con al menos 80 GB y que el servidor utiliza 66 GB.
-- GPU recomendadas: no se especifican modelos concretos; por el requisito de 80 GB encajan A100 80 GB, H100 80 GB y similares.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) según el requisito declarado de 80 GB.
-- Opciones de despliegue: `praxis.serve` del paquete `praxis-1-oss`; el código de servicio propio del autor no es público. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Dependencias adicionales: `Wan2.2_VAE.pth` y el codificador de texto Qwen3.5-2B (Apache 2.0, no incluidos en el repositorio).
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint servible en bf16 ocupa 54,4 GB en el repositorio, por lo que se requiere una GPU con memoria suficiente para los pesos mas el VAE de Wan2.2 y el codificador Qwen3.5-2B.
+- GPU recomendadas: la validacion reporta latencia en una NVIDIA B200; no se documentan pruebas en otras GPU.
+- Cabe en GPU de consumo: no disponible; el tamano del checkpoint en bf16 hace improbable su ejecucion en GPU de consumo sin cuantizacion, que no se documenta.
+- Opciones de despliegue: el autor referencia el "serve sampler" del ecosistema praxis-1-oss; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: 183 ms p50 por llamada en una B200 con serve sampler y 2 pasos; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (error k=16, mm) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nishankgite/towel-fold-praxis-1-bimanual | no disponible | no disponible | Error TCP 65,7 mm a 1,0 s (test propio, 23 episodios) | Apache 2.0 | Hugging Face, 0 descargas |
-| runwayml/praxis-1-yam | no disponible | no disponible | no disponible en la información proporcionada | Apache 2.0 (según la model card) | Hugging Face (modelo base) |
-| Otros modelos de política robótica bimanual | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este modelo | no disponible | no disponible | 62,0 / 67,5 | Apache 2.0 | Hugging Face |
+| pi0.5 #1 (mismos datos) | no disponible | no disponible | 59,0 / 56,2 | no disponible en la informacion | Referencia en la model card |
+| `runwayml/praxis-1-yam` (base) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparables de otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para comparar parametros, contexto ni tasa de exito de tarea con alternativas; las unicas cifras comparables son los errores en lazo abierto de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Ajuste fino no oficial: no está validado por Runway ni por el equipo de Praxis-1.
-- Rendimiento en robot real no probado; todos los resultados son en bucle abierto sobre un split de test pequeño (23 episodios) evaluado una sola vez.
-- El error en inicio arrugado (106,2 mm) es notablemente superior al de inicio plano (58,6 mm), lo que indica sensibilidad a la configuración inicial.
-- Los datos de entrenamiento (`towel_fold_v1`) no se han liberado, lo que impide reproducir el ajuste.
-- El código de servicio del autor no es público; solo se indica que se puede cargar con `praxis.serve`.
-- Requiere dependencias externas no incluidas (VAE de Wan2.2 y codificador de texto Qwen3.5-2B).
-- Requisito de hardware elevado (GPU de al menos 80 GB), lo que limita su uso a infraestructura de laboratorio.
-- No se documentan sesgos, comportamientos multilingües ni riesgos de alucinación específicos; al ser un modelo de acciones robóticas, el riesgo principal es la ejecución de trayectorias incorrectas en el robot.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias deben verificarse por separado; la model card remite a `LICENSE` y `NOTICE` para atribución y declaración de modificaciones.
-- Sin descargas ni likes en el momento de la consulta, lo que sugiere ausencia de validación por la comunidad.
+- Las metricas publicadas son errores de chunk en lazo abierto, no tasa de exito de la tarea; un error bajo no garantiza que el doblado se complete.
+- El modelo esta entrenado para una unica tarea ("Fold the towel.") y un montaje UMI concreto; no generaliza a otras tareas ni a otras configuraciones de camara o robot sin reentrenamiento.
+- El tile de camara superior es una imagen negra constante porque el montaje no tiene camara de cabeza; esto limita la informacion visual disponible respecto al modelo base.
+- Las desviaciones respecto a la receta oficial (modulo de dataset propio, arranque desde un checkpoint bimanual, recorte y redimensionado de fotogramas) pueden afectar a la reproducibilidad exacta.
+- La validacion usa 18 episodios retenidos, una muestra pequena; la significancia estadistica de las diferencias frente a pi0.5 no se documenta.
+- No se documentan sesgos, riesgos de alucinacion ni comportamiento multilingue, al no ser un modelo de lenguaje general.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de los componentes auxiliares (VAE de Wan2.2 y Qwen3.5-2B) y los avisos LICENSE y NOTICE del modelo base.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nishankgite/towel-fold-praxis-1-bimanual
 - Modelo base: https://huggingface.co/runwayml/praxis-1-yam
-- Repositorio de la receta de ajuste fino (`praxis-1-oss`, `scripts/finetune.py`): no disponible como enlace en la información proporcionada
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Dataset de entrenamiento: https://huggingface.co/datasets/nishankgite/umi-towel-folding-annotated
+- Dataset equivalente para pi0.5: https://huggingface.co/nishankgite/pi05-umi-towel-folding

@@ -2,79 +2,101 @@
 
 ## Resumen
 
-GeoSeg-PV-models es un repositorio de modelos publicado en Hugging Face por el usuario nikolukac bajo licencia CC-BY-4.0. Por el identificador y la nomenclatura, se trata de un conjunto de pesos orientados a la segmentacion de instalaciones fotovoltaicas (PV) en imagenes de teledeteccion, presumiblemente construido sobre arquitecturas de segmentacion semantica de tipo encoder-decoder (familia U-Net, SegFormer o similar). El repositorio se creo y actualizo el 20 de noviembre de 2026 y no registra descargas ni interacciones en el momento de la consulta.
+GeoSeg-PV-models es una coleccion de pesos entrenados para la segmentacion semantica de modulos fotovoltaicos individuales en imagenes satelitales de muy alta resolucion. No es un modelo de lenguaje ni un modelo generativo: es un conjunto de 85 archivos de pesos (11,2 GB en total) que corresponden a 10 arquitecturas de segmentacion, cada una con y sin modulo de optimizacion fina (FOM), y 5 pesos por configuracion (uno por cada particion de datos o split). Lo desarrolla Nikolina Lukac y colaboradores de la Universidad de Maribor y la Universidad de Ljubljana, en el marco del articulo publicado en *Applied Sciences* en 2025.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia, sin descripcion del modelo, datos de entrenamiento, metricas ni instrucciones de uso. Tampoco se declaran idiomas, pipeline ni framework. Esto limita enormemente cualquier evaluacion tecnica rigurosa: la informacion disponible no permite confirmar la arquitectura exacta, el tamano de los pesos ni el dominio de entrenamiento mas alla de la inferencia por el nombre.
+El modelo resuelve un problema concreto: detectar y delimitar paneles solares individuales en imagenes de satelite con una resolucion de aproximadamente 0,1 m por pixel (nivel de zoom 20 de Google). Esto permite inventariar instalaciones fotovoltaicas a escala regional y, combinado con datos de elevacion, estimar la inclinacion de los paneles. La relevancia actual reside en la expansion del autoconsumo solar y la necesidad de auditorias automaticas de infraestructura energetica distribuida.
 
-Por tanto, esta ficha recoge lo que puede verificarse (identificador, autor, licencia, fechas, ausencia de metadatos) y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier uso en produccion requeriria inspeccionar directamente los archivos del repositorio y validar los pesos sobre un conjunto de datos propio.
+La entrada es una imagen RGB de 8 bits normalizada con media y desviacion estandar de ImageNet; la salida son dos logits por pixel (clase 0: fotovoltaica, clase 1: fondo). Los pesos se distribuyen en formato safetensors y la licencia CC BY 4.0 permite uso comercial con atribucion mediante citacion del articulo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, probablemente segmentacion semantica encoder-decoder) |
+| Arquitectura | 10 redes de segmentacion: UNetFormer (ResNet-18, EfficientNet-B5, SE-ResNeXt26d-32x4d), FT-UNetFormer (Swin-B), DCSwin (Swin-S), BANet (ResT-Lite), A2-FPN (ResNet-18), MANet (ResNet-18, EfficientNet-B5, SE-ResNeXt26d-32x4d) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de inferencia de 512 x 512 pixeles con solapamiento y mezcla |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32 o fp16; no se documenta) |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | CC BY 4.0 (pesos); codigo GeoSeg-PV bajo GPL-3.0 |
+| Formato de pesos | safetensors (85 archivos, 11,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura. El identificador "GeoSeg-PV-models" sugiere un modelo de segmentacion geoespacial para paneles fotovoltaicos, lo que en la practica implica una red de segmentacion semantica binaria o multiclase que recibe imagenes (posiblemente ortofotos o imagenes satelitales) y devuelve una mascara por pixel. Las familias habituales en este dominio son U-Net, DeepLabv3+, SegFormer o Mask2Former, pero no se puede confirmar ninguna de ellas con los datos disponibles.
+El repositorio agrupa diez arquitecturas de segmentacion semantica adaptadas al dominio de teledeteccion. Las variantes mas ligeras usan codificadores convolucionales (ResNet-18, EfficientNet-B5, SE-ResNeXt26d-32x4d) sobre cabezas UNetFormer, MANet o A2-FPN. Las variantes mas pesadas emplean transformadores visuales: FT-UNetFormer con Swin-B y DCSwin con Swin-S. Cada red se ofrece en dos versiones: una directa y otra con un modulo de optimizacion fina (FOM) que refina las predicciones y mejora sistematicamente la F1 entre 2 y 4 puntos porcentuales.
 
-Tampoco se documentan el volumen ni la composicion del dataset de entrenamiento, la resolucion espacial de las imagenes, las funciones de perdida, el regimen de aumento de datos ni si hubo ajuste fino desde un backbone preentrenado. No se dispone de informacion sobre validacion, particiones train/val/test ni procedimiento de evaluacion.
+El entrenamiento se realizo sobre imagenes de Google a nivel de zoom 20 remuestreadas a una distancia de muestreo en el suelo (GSD) de 0,096 a 0,099 m. Los detalles sobre numero de tokens o imagenes de entrenamiento, composicion del dataset y uso de tecnicas de aumento no estan disponibles en la informacion proporcionada. Cada configuracion se entreno en cinco particiones (fold 0 a 4), lo que permite validacion cruzada y promediado de predicciones. La inferencia se realiza por parches de 512 x 512 pixeles con mezcla de solapamientos, y admite promediar varios modelos pasandolos como lista.
 
 ## Capacidades
 
-- Segmentacion de imagenes: por el nombre del repositorio, se espera que produzca mascaras de instalaciones fotovoltaicas, aunque no esta confirmado por el autor.
-- Procesamiento de imagenes de teledeteccion: plausible por el prefijo "Geo", sin documentacion que lo respalde.
-- Generacion de texto: no disponible; no hay indicios de que sea un modelo de lenguaje.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica segun la informacion disponible.
-- Modo thinking, vision general, audio: no disponible.
+- Segmentacion semantica binaria pixel a pixel de modulos fotovoltaicos en imagenes RGB satelitales.
+- Deteccion de paneles individuales (no solo areas agregadas), gracias a la resolucion de ~0,1 m por pixel.
+- Procesamiento de imagenes de cualquier tamano mediante division en parches de 512 x 512 con mezcla de solapamientos.
+- Salida de probabilidad por pixel (`predict_proba`), lo que permite ajustar el umbral de decision (por defecto 0,5).
+- Promediado de predicciones de multiples modelos o splits para reducir varianza.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No es un modelo generativo: no produce texto ni descripciones, solo mascaras de segmentacion.
 
 ## Casos de uso
 
-- Inventario de plantas fotovoltaicas: si el modelo segmenta paneles en ortofotos, podria emplearse para estimar superficie instalada por region a partir de imagenes aereas, aunque requiere validacion previa sobre datos propios.
-- Monitorizacion de despliegue solar: comparar mascaras generadas en distintas fechas para detectar nuevas instalaciones, condicionado a que los pesos funcionen sobre la resolucion y el sensor de las imagenes objetivo.
-- Planificacion energetica: alimentar estudios de capacidad instalada a partir de la superficie detectada, siempre que se calibre la relacion entre pixeles y metros cuadrados.
-- Investigacion en teledeteccion: uso como baseline o punto de partida para experimentos de segmentacion de infraestructura energetica, dado que la licencia CC-BY-4.0 permite reutilizacion con atribucion.
-- Filtrado previo en pipelines de anotacion: generar mascaras candidatas que un equipo humano revise, reduciendo el coste de etiquetado en proyectos de cartografia solar.
-- Analisis de uso del suelo: combinar las mascaras con otras capas geograficas para estudiar la ocupacion del territorio por infraestructura energetica.
-
-En todos los casos, la ausencia de documentacion obliga a inspeccionar los archivos del repositorio y a evaluar el modelo sobre un conjunto de validacion propio antes de cualquier uso real.
+- Inventario de instalaciones fotovoltaicas a escala regional: el modelo procesa ortoimagenes satelitales a 0,1 m y genera mascaras binarias de paneles, permitiendo contabilizar y localizar instalaciones en areas extensas con F1 superior a 0,95 en la mejor configuracion.
+- Estimacion de inclinacion de paneles: combinando la mascara de segmentacion con datos de elevacion (LiDAR o estereoscopia), se puede derivar la orientacion e inclinacion de cada array, tal como propone el articulo asociado.
+- Auditoria de subvenciones o autoconsumo: verificar mediante imagen satelital si las instalaciones declaradas existen y coinciden en superficie y ubicacion.
+- Monitorizacion temporal de expansion solar: al procesar imagenes de distintas fechas, se detectan nuevas instalaciones y se mide el crecimiento de capacidad instalada.
+- Planificacion energetica municipal: generar mapas de potencial solar por distrito o municipio a partir de la segmentacion automatica de cubiertas y suelo.
+- Integracion en pipelines GIS: la salida por pixel se puede rasterizar, vectorizar y cruzar con catastros o capas de red electrica para estudios de viabilidad.
+- Investigacion en teledeteccion: banco de 10 arquitecturas con 5 splits cada una para comparar metodos de segmentacion en un dominio especifico y reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de F1 e IoU de la clase fotovoltaica sobre los tiles de test de cada split (8 tiles de 512 x 512 pixeles centrales). Los datos provienen de la model card y del articulo asociado.
+
+| Configuracion | Red | Codificador | FOM | F1 (media ± desv.) | IoU (media ± desv.) |
+|---|---|---|---|---|---|
+| `ftunetformer_fom` | FT-UNetFormer | Swin-B | si | 0,952 ± 0,008 | 0,908 ± 0,014 |
+| `manet_effb5_fom` | MANet | EfficientNet-B5 | si | 0,949 ± 0,010 | 0,904 ± 0,019 |
+| `unetformer_effb5_fom` | UNetFormer | EfficientNet-B5 | si | 0,948 ± 0,008 | 0,901 ± 0,014 |
+| `manet_seresnext26d_fom` | MANet | SE-ResNeXt26d-32x4d | si | 0,948 ± 0,010 | 0,901 ± 0,018 |
+| `unetformer_seresnext26d_fom` | UNetFormer | SE-ResNeXt26d-32x4d | si | 0,942 ± 0,018 | 0,891 ± 0,031 |
+| `manet_r18_fom` | MANet | ResNet-18 | si | 0,941 ± 0,007 | 0,889 ± 0,012 |
+| `unetformer_r18_fom` | UNetFormer | ResNet-18 | si | 0,939 ± 0,012 | 0,886 ± 0,022 |
+| `banet_fom` | BANet | ResT-Lite | si | 0,937 ± 0,015 | 0,882 ± 0,026 |
+| `dcswin_fom` | DCSwin | Swin-S | si | 0,934 ± 0,009 | 0,876 ± 0,015 |
+| `a2fpn_fom` | A2-FPN | ResNet-18 | si | 0,934 ± 0,010 | 0,876 ± 0,018 |
+| `ftunetformer` | FT-UNetFormer | Swin-B | no | 0,915 ± 0,006 | 0,843 ± 0,011 |
+| `unetformer_effb5` | UNetFormer | EfficientNet-B5 | no | 0,914 ± 0,005 | 0,842 ± 0,009 |
+| `unetformer_seresnext26d` | UNetFormer | SE-ResNeXt26d-32x4d | no | 0,911 ± 0,007 | 0,837 ± 0,012 |
+| `unetformer_r18` | UNetFormer | ResNet-18 | no | 0,905 ± 0,007 | 0,827 ± 0,012 |
+| `dcswin` | DCSwin | Swin-S | no | 0,899 ± 0,005 | 0,817 ± 0,008 |
+| `a2fpn` | A2-FPN | ResNet-18 | no | 0,898 ± 0,005 | 0,815 ± 0,009 |
+| `banet` | BANet | ResT-Lite | no | 0,927 ± 0,018 | 0,864 ± 0,031 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano de los pesos, que no se documenta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; si se trata de un modelo de segmentacion de tamano moderado, es probable que quepa en GPUs de consumo, pero no puede confirmarse.
-- Opciones de despliegue: no disponible; al no conocerse el formato de pesos ni el framework, no se puede indicar si es compatible con PyTorch, ONNX, TensorRT o similar.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Las variantes con Swin-B y EfficientNet-B5 son las mas pesadas; las variantes con ResNet-18 son las mas ligeras y probablemente inferiores a 2 GB en fp16.
+- GPU recomendadas: no se especifican en la informacion proporcionada. El codigo usa PyTorch con `device='cuda'`; se puede ejecutar en cualquier GPU compatible con CUDA.
+- Cabe en GPU de consumo: si, al menos las variantes con ResNet-18 y ResT-Lite; las variantes Swin-B y EfficientNet-B5 requieren mas memoria pero siguen siendo manejables en GPUs de consumo modernas (8-16 GB) para inferencia por parches.
+- Opciones de despliegue: inferencia nativa con PyTorch a traves de `geoseg.pv.load_model` y `predict_proba`; script `pv_inference.py` del repositorio GeoSeg-PV. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de segmentacion fotovoltaica con los que establecer una comparacion fiable de parametros, contexto o rendimiento.
+No se dispone de datos comparativos con otros modelos de segmentacion de fotovoltaica en la informacion proporcionada. Como referencia interna, la comparativa entre las propias configuraciones muestra que la mejor variante (`ftunetformer_fom`, Swin-B con FOM) alcanza F1 0,952 frente a 0,915 de la misma red sin FOM, y que las variantes con FOM superan sistematicamente a sus equivalentes sin FOM. No se han publicado comparaciones con modelos externos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion, datos de entrenamiento, metricas ni instrucciones de uso.
-- No se puede confirmar la arquitectura, el tamano ni el dominio exacto de aplicacion mas alla de la inferencia por el nombre del repositorio.
-- Riesgo elevado de comportamiento inesperado fuera del dominio de entrenamiento, que se desconoce.
-- No hay informacion sobre sesgos, pero en teledeteccion es habitual que los modelos fallen en regiones, sensores o condiciones de iluminacion poco representadas en el dataset original.
-- Licencia CC-BY-4.0: permite uso comercial y modificacion con atribucion al autor, pero conviene revisar los terminos exactos y la procedencia de los datos de entrenamiento, que no se documenta.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- Para produccion seria imprescindible auditar los pesos, verificar el formato y evaluar el rendimiento sobre datos propios antes de integrarlo.
+- Entrenado exclusivamente con imagenes de Google a zoom 20 y GSD ~0,1 m; otras fuentes o resoluciones requieren remuestreo previo (`--gsd 0.1`) y pueden degradar el rendimiento.
+- El dominio de entrenamiento son imagenes RGB de satelite; no se ha validado en imagenes aereas de dron, Sentinel-2 (10 m) ni en otras bandas espectrales.
+- Riesgo de falsos positivos en superficies con apariencia similar (cubiertas metalicas, invernaderos, paneles reflectantes) no cuantificado en la informacion disponible.
+- La licencia CC BY 4.0 permite uso comercial, pero exige atribucion mediante citacion del articulo; el codigo GeoSeg-PV esta bajo GPL-3.0, lo que impone obligaciones adicionales si se distribuye una obra derivada del codigo.
+- Las imagenes de ejemplo incluidas en el repositorio (overlay) estan sujetas a copyright de Google y socios y no estan cubiertas por la licencia CC BY.
+- No se documentan sesgos geograficos, pero al entrenarse con imagenes de una region concreta (no especificada) puede tener menor rendimiento en otras latitudes, tipos de cubierta o practicas de instalacion.
+- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento; cualquier uso debe ser como segmentador de imagenes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nikolukac/GeoSeg-PV-models
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/nikolukac/GeoSeg-PV-models
+- Codigo GeoSeg-PV: https://github.com/nikolukac/GeoSeg-PV
+- GeoSeg original: https://github.com/WangLibo1995/GeoSeg
+- Articulo: N. Lukac et al., "Detection and Optimization of Photovoltaic Arrays' Tilt Angles Using Remote Sensing Data", *Applied Sciences* 15(7), 3598, 2025. https://doi.org/10.3390/app15073598
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

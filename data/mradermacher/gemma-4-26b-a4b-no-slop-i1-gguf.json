@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mradermacher/gemma-4-26b-a4b-no-slop-i1-GGUF",
+  "slug": "mradermacher-gemma-4-26b-a4b-no-slop-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/gemma-4-26b-a4b-no-slop-i1-GGUF",
+  "created_at": "2026-12-14T02:56:21.000Z",
+  "updated_at": "2026-12-14T03:31:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25233142046,
+  "parameters_human": "25.23B",
+  "storage_bytes": 90340161920,
+  "storage_human": "90.3 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

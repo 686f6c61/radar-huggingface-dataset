@@ -1,103 +1,95 @@
 # xxhama/bert-base-uncased-webattack
 
 ## Resumen
+bert-base-uncased-webattack es un modelo de clasificación de texto desarrollado por el usuario xxhama a partir del checkpoint google-bert/bert-base-uncased. Su función es etiquetar un valor individual de una petición HTTP (un parámetro, una query string, una ruta o un cuerpo de formulario corto) en una de cinco categorías: benign, sqli, xss, cmdi o path_traversal. El modelo se posiciona explícitamente como una señal de triaje complementaria a un WAF o a un conjunto de reglas, no como sustituto de estos.
 
-bert-base-uncased-webattack es un clasificador de texto especializado en la deteccion de payloads de ataque web, desarrollado por el usuario xxhama y publicado en Hugging Face. Se trata de un fine-tuning de google-bert/bert-base-uncased, el encoder BERT original de 110 millones de parametros, adaptado para etiquetar valores de peticiones HTTP en cinco categorias: benign, sqli (inyeccion SQL), xss (cross-site scripting), cmdi (inyeccion de comandos) y path_traversal (travesia de rutas). El modelo resuelve el problema de triaje rapido de entradas sospechosas en aplicaciones web, actuando como senal complementaria a un WAF basado en reglas.
+La arquitectura es la de BERT base estándar (encoder transformer), con 109.486.085 parámetros y una longitud máxima de entrenamiento de 256 tokens; la model card advierte que la inferencia corta la entrada a 512 tokens. El modelo se distribuye en formato safetensors bajo licencia Apache-2.0 y está pensado para integrarse en pipelines de seguridad mediante la librería transformers o mediante ingesta en Elasticsearch con eland.
 
-La relevancia del modelo reside en su enfoque practico: en lugar de intentar sustituir un WAF, se posiciona como una capa adicional de deteccion que puede integrarse en Elasticsearch mediante eland, lo que facilita su despliegue en pipelines de observabilidad y seguridad ya existentes. Con 109.486.085 parametros y un repositorio de 0,4 GB, es lo bastante ligero para ejecutarse en CPU o GPUs de consumo, y su licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
-
-El modelo esta entrenado exclusivamente en ingles y su ventana efectiva de analisis es de 512 tokens, con un maximo de 256 tokens durante el entrenamiento. No es un modelo generativo ni un LLM: es un clasificador discriminativo que devuelve una de cinco etiquetas para una entrada dada.
+La relevancia práctica del modelo reside en su enfoque: en lugar de detectar ataques por firma, clasifica valores individuales de peticiones con un encoder ligero, lo que permite desplegarlo en entornos con recursos limitados y combinarlo con reglas deterministas. Los resultados publicados por el autor, aunque limitados a conjuntos de prueba escritos por él mismo, muestran una tasa de detección alta en las familias de ataque cubiertas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base, 12 capas, 768 dimensiones ocultas, 12 cabezas de atencion) |
+| Arquitectura | Transformer encoder (BERT base) |
 | Parametros totales | 109.486.085 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (entrenado con maximo de 256 tokens) |
-| Tipos de cuantizacion | no disponible (compatible con cuantizacion estandar de transformers, pero no se documentan variantes) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en inferencia (entrenado con longitud máxima de 256) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en precisión completa) |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Etiquetas de salida | benign, sqli, xss, cmdi, path_traversal |
-| Tamano del repositorio | 0,4 GB |
-| Libreria | transformers |
-| Pipeline | text-classification |
-| Modelo base | google-bert/bert-base-uncased |
 
 ## Arquitectura y entrenamiento
+El modelo parte de google-bert/bert-base-uncased, un encoder transformer de 12 capas y 768 dimensiones de representación oculta, y se ajusta finamente como clasificador de secuencias con cinco etiquetas. El entrenamiento se realizó durante 2 épocas, con learning rate 2e-5, batch size 64 y longitud máxima de 256 tokens. El conjunto de datos consta de aproximadamente 735.000 filas, de las cuales 684.000 se destinaron a entrenamiento.
 
-El modelo es un BERT base estandar (transformer encoder bidireccional con 12 capas, 768 dimensiones ocultas y 12 cabezas de atencion) al que se le ha anadido una cabeza de clasificacion de secuencia para cinco clases. No incorpora innovaciones arquitectonicas propias; la aportacion esta en el dataset y en el proceso de generacion de datos de entrenamiento.
-
-El entrenamiento se realizo sobre aproximadamente 632.000 filas (587.000 para entrenamiento), construidas mediante scripts a partir de fuentes publicas: URLs y texto de FineWeb (ODC-By), HTML de WebSight (CC-BY-4.0), comandos de tldr-pages (CC-BY-4.0), datos de synthetic_text_to_sql (Apache-2.0) y sql-create-context (CC-BY-4.0). Los payloads de ataque provienen de PayloadsAllTheThings y SecLists (ambos MIT), expandidos con payloads generados y colocados en peticiones realistas. Se entrenaron 2 epocas con learning rate 2e-5, batch size 64 y longitud maxima de 256 tokens. No se documenta uso de RLHF ni DPO, algo esperable en un clasificador discriminativo.
+Los datos se generaron mediante scripts a partir de varias fuentes: URLs y texto de FineWeb (ODC-By), HTML de WebSight (CC-BY-4.0), comandos de tldr-pages (CC-BY-4.0), ejemplos de synthetic_text_to_sql (Apache-2.0) y sql-create-context (CC-BY-4.0). Los payloads de ataque provienen de PayloadsAllTheThings y SecLists (ambos MIT), expandidos con payloads generados y colocados en peticiones realistas. La model card no menciona uso de RLHF ni DPO; se trata de un ajuste supervisado convencional de clasificación.
 
 ## Capacidades
-
-- Clasificacion de valores de peticion HTTP en cinco categorias: benign, sqli, xss, cmdi y path_traversal.
-- Deteccion de inyeccion SQL, incluidos payloads con funciones de tiempo (pg_sleep) y tautologias (1=1).
-- Deteccion de XSS: etiquetas script, manejadores de eventos y enlaces javascript:.
-- Deteccion de inyeccion de comandos mediante separadores (;, |, &&, backticks, $()) y llamadas de ejecucion de codigo.
-- Deteccion de travesia de rutas: escapes con ../, ficheros sensibles o expuestos y wrappers de inclusion de ficheros.
-- Acepta entrada URL-encoded o decodificada.
-- Integracion con Elasticsearch mediante eland (importacion como modelo de text_classification).
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido; es un clasificador puro.
-- Capacidad multilingue limitada al ingles.
+- Clasificación de valores de petición en cinco etiquetas: benign, sqli, xss, cmdi y path_traversal.
+- Detección de inyección SQL en parámetros, query strings y cuerpos de formulario.
+- Detección de XSS: etiquetas script, manejadores de eventos y enlaces javascript:.
+- Detección de inyección de comandos cuando el comando se adjunta a la entrada mediante ;, |, &&, backticks o $(), así como llamadas de ejecución de código.
+- Detección de path traversal: escapes con ../, ficheros sensibles o expuestos y wrappers de inclusión de ficheros.
+- Acepta entrada codificada en URL o ya decodificada.
+- Regla de desambiguación: cuando una entrada encaja en dos etiquetas, gana la que implica ejecución; un comando aislado como whoami se clasifica como benign.
+- Integración con Elasticsearch mediante eland (task-type text_classification).
+- No cubre tool calling, agentes, visión, audio ni razonamiento multi-paso; es un clasificador puro.
 
 ## Casos de uso
-
-- Triaje previo a un WAF: el modelo clasifica cada valor de parametro, query string o ruta antes de que llegue a las reglas, permitiendo priorizar alertas y reducir el ruido de falsos positivos en paneles de seguridad.
-- Monitorizacion de logs en Elasticsearch: mediante eland_import_hub_model se importa el modelo como tarea de text_classification y se aplica a campos de logs indexados, generando etiquetas de ataque sobre trafico historico para analisis forense.
-- Deteccion de inyeccion SQL en APIs: clasificar parametros de entrada de endpoints REST antes de que lleguen a la capa de base de datos, como senal adicional a la validacion de esquemas.
-- Proteccion de formularios web: clasificar cuerpos de formulario cortos (URL-encoded o decodificados) para detectar intentos de XSS o inyeccion de comandos en tiempo casi real, dado el bajo coste de inferencia del modelo.
-- Analisis de rutas y ficheros: detectar intentos de path traversal en peticiones a servidores de ficheros estaticos o endpoints de descarga, complementando reglas de normalizacion de rutas.
-- Enriquecimiento de datasets de seguridad: usar el modelo para etiquetar automaticamente grandes volumenes de trafico web y construir corpus etiquetados para entrenar o evaluar otros sistemas de deteccion.
-- Filtrado en pipelines CI/CD de seguridad: ejecutar el clasificador sobre payloads de pruebas de penetracion o sobre entradas de fuzzing para verificar que las defensas de la aplicacion responden correctamente.
+- Triaje previo a un WAF: clasificar cada valor de petición y usar la etiqueta como señal adicional antes de aplicar reglas de bloqueo, reduciendo falsos positivos cuando se combina con firmas deterministas.
+- Monitorización de logs en Elasticsearch: ingestar el modelo con eland y enriquecer los documentos de log con la etiqueta predicha para construir paneles de detección y alertas sobre tráfico sospechoso.
+- Análisis de tráfico histórico: ejecutar el clasificador sobre logs almacenados para identificar peticiones con payloads de ataque que pasaron desapercibidos y priorizar su revisión manual.
+- Filtrado en pasarelas de API: aplicar el modelo a parámetros individuales de peticiones entrantes en un gateway para marcar o poner en cuarentena valores con etiquetas sqli, xss, cmdi o path_traversal.
+- Enriquecimiento de alertas SOC: añadir la etiqueta del modelo a las alertas generadas por reglas para facilitar la priorización por parte de los analistas.
+- Investigación y evaluación de detección: servir como línea base ligera para comparar con reglas, WAF comerciales o clasificadores más grandes en experimentos de seguridad.
+- Formación y concienciación: usar las predicciones sobre payloads de ejemplo para ilustrar qué patrones de entrada se consideran peligrosos y por qué.
 
 ## Benchmarks y rendimiento
-
-Los resultados publicados en la model card son los siguientes:
+Los resultados publicados por el autor en la model card son los siguientes:
 
 | Prueba | Filas | Resultado |
 |---|---|---|
-| Conjunto de test escrito a mano, bloqueado antes de construir los datos de entrenamiento | 400 | 100% de recall en cada clase de ataque (50 filas por clase), 2 falsos positivos en 200 filas benignas |
-| Conjuntos previos de inyeccion SQL escritos a mano | 186 | 100% de recall (99 filas), 5 falsos positivos en 87 filas benignas |
-| Familias de ataque excluidas del entrenamiento | 759 | al menos 98,9% de recall por clase |
-| URLs y texto web de FineWeb no usados en entrenamiento | 40.000 | 13 marcados (0,03%) |
-| Query strings de esas URLs | 2.520 | 9 marcados (0,36%) |
+| Conjunto de prueba escrito a mano, nunca usado en entrenamiento | 400 | 199 de 200 ataques detectados; 5 falsos positivos en 200 filas benignas |
+| Conjuntos anteriores de inyección SQL escritos a mano | 186 | 99 de 99 ataques detectados; 2 falsos positivos en 87 filas benignas |
+| Familias de ataque excluidas del entrenamiento | 738 | al menos 97,8 % detectado por clase |
+| Valores cotidianos generados de tipos presentes en entrenamiento (IPs, versiones, tokens, fechas) | 6.400 | 2 marcados |
+| Valores cotidianos generados de 30 tipos, la mayoría ausentes en entrenamiento | 6.000 | 31 marcados (0,5 %) |
+| URLs y texto web de FineWeb, no usados en entrenamiento | 40.000 | 9 marcados (0,02 %) |
 
-El propio autor advierte que los conjuntos escritos a mano fueron redactados por la misma persona que construyo los generadores de datos, por lo que el rendimiento en trafico real sera inferior. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un clasificador de seguridad.
+El propio autor advierte que los conjuntos escritos a mano fueron redactados por la misma persona que diseñó los generadores de datos, por lo que el rendimiento sobre tráfico real será inferior y debe validarse sobre logs propios antes de activar alertas o bloqueos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (109 millones de parametros, ~0,44 GB de pesos); en fp16 o int8 se reduce a la mitad o menos.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en una RTX 3060, RTX 4090, A100 o H100, aunque no necesita ninguna de ellas.
-- Cabe en GPU de consumo y tambien en CPU: es viable ejecutarlo en CPU para volúmenes moderados de peticiones.
-- Opciones de despliegue: transformers, Text Embeddings Inference (TEI, etiqueta text-embeddings-inference), Elasticsearch via eland, y cualquier runtime compatible con safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por peticion en GPU y de decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 para los 109 millones de parámetros, más el overhead del runtime; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090 o T4 es más que suficiente. Para lotes grandes, A100 o H100 permiten mayor throughput.
+- Cabe en GPU consumer y también en CPU para volúmenes moderados, dado el tamaño reducido del modelo.
+- Opciones de despliegue: transformers (pipeline text-classification), Text Embeddings Inference (el tag text-embeddings-inference está presente), endpoints compatibles, y Elasticsearch mediante eland_import_hub_model con task-type text_classification.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo se espera una latencia de milisegundos por petición en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| xxhama/bert-base-uncased-webattack | 109,5 M | 512 tokens | Clasificacion de ataques web (5 clases) | Apache-2.0 | Hugging Face |
-| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base generico (MLM, NSP) | Apache-2.0 | Hugging Face |
-| Modelos WAF basados en reglas (ModSecurity CRS) | no aplica | no aplica | Deteccion por reglas | Apache-2.0 / GPL | Ampliamente desplegado |
+| xxhama/bert-base-uncased-webattack | 109,5 M | 512 tokens | Clasificación de ataques web (5 etiquetas) | Apache-2.0 | Hugging Face |
+| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base de propósito general | Apache-2.0 | Hugging Face |
+| Clasificadores WAF basados en reglas (ModSecurity CRS) | no aplica | no aplica | Detección por firmas | Apache-2.0 | Repositorios públicos |
 
-No se dispone de informacion sobre otros clasificadores fine-tuned comparables de la misma categoria en la informacion proporcionada. La comparacion con modelos genericos de la misma talla no es significativa porque la tarea es distinta.
+No se dispone de datos de benchmarks comparativos con otros clasificadores de ataques web en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: el modelo se entrena con datos sinteticos y fuentes publicas; puede sobrerrepresentar patrones de PayloadsAllTheThings y SecLists y fallar ante tecnicas novedosas no presentes en esas fuentes.
-- Riesgo de falsos positivos: SELECT pg_sleep(0.1), 1=1 dentro de una cadena y AND 1 = 1 se marcan como sqli incluso en SQL normal; cadenas de version con forma de IP (app.min.js?ver=1.8.2.1) pueden marcarse como cmdi; peticiones a ficheros de backup (index.php.bac, profile.php.orig) se marcan como path_traversal; una comilla o punto y coma suelto en una ruta suele marcarse como cmdi.
-- Limitacion de contexto: el texto mas alla de 512 tokens no se procesa; un ataque colocado despues del token 512 se pierde salvo que se dividan los campos largos (la model card recomienda usar la opcion span del procesador de inferencia para campos largos).
-- Fuera de alcance: template injection, XXE y SSRF no estan cubiertos y se excluyeron del entrenamiento.
-- Solo ingles: no hay soporte documentado para otros idiomas.
-- Advertencia de produccion: el propio autor indica que es una senal de triaje que debe usarse junto a un WAF o reglas, no como sustituto; debe validarse sobre los logs propios antes de alertar o bloquear.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las fuentes de datos tienen licencias propias (ODC-By, CC-BY-4.0, MIT, Apache-2.0) que conviene revisar si se redistribuye el modelo o los datos derivados.
+- Los ataques codificados en Base64 se detectan en su mayoría como benignos; es necesario decodificarlos antes de la inferencia.
+- Las peticiones de ficheros de backup o temporales como index.php.bac se marcan como path_traversal, lo que puede generar falsos positivos.
+- Texto con aspecto de código, como selectores CSS, puede marcarse como xss.
+- Una comilla o un punto y coma aislados en una ruta URL pueden marcarse como ataque.
+- Quedan fuera del alcance la inyección NoSQL, la inyección de plantillas, XXE y SSRF.
+- El texto que supera el límite de longitud no se procesa: un ataque situado después del token 512 se pierde salvo que se dividan los campos largos (la model card sugiere usar la opción span del procesador de inferencia).
+- El modelo solo soporta inglés, lo que limita su uso sobre tráfico con contenido en otros idiomas.
+- Los conjuntos de evaluación fueron escritos por el mismo autor que los generadores de datos; el rendimiento sobre tráfico real será inferior y requiere validación con logs propios.
+- Es una señal de triaje, no un sustituto de un WAF ni de reglas deterministas; no debe usarse como único mecanismo de bloqueo.
+- No se han publicado datos sobre sesgos del modelo.
+- Riesgo de alucinación no aplica en sentido estricto por ser un clasificador, pero sí existe riesgo de clasificaciones erróneas en entradas ambiguas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/xxhama/bert-base-uncased-webattack
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb

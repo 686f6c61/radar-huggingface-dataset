@@ -65,11 +65,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nanbeige4.2-3B: I'm not impressed : r/LocalLLaMA - Reddit",
-      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1vayzwm/nanbeige423b_im_not_impressed/",
-      "snippet": "31.07.2026 ... My goal was to have something very light and fast to replace Qwen3.6-35B (or finetunes thereof) for simple and straightforward coding tasks. In ..."
-    }
-  ]
+  "sources": []
 }

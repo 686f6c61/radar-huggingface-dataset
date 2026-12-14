@@ -2,99 +2,99 @@
 
 ## Resumen
 
-GuruRank Tiny V1 es un modelo de reranking (cross-encoder) de tamano muy reducido, publicado por el desarrollador Suyashprabhuu para el proyecto educativo JEE Guru. Su funcion no es generar respuestas ni ensenar, sino reordenar las paginas de apuntes que devuelve una busqueda inicial en el contexto de la preparacion del examen de acceso a las escuelas de ingenieria de la India (JEE). Dado un par pregunta-pagina, el modelo asigna una puntuacion de relevancia que permite colocar arriba la pagina que mejor responde a la consulta del estudiante.
+GuruRank Tiny es un modelo de reranking (cross-encoder) desarrollado por Suyashprabhuu para la aplicación de estudio JEE Guru, orientada a estudiantes de los exámenes de acceso a ingeniería JEE Main y Advanced en India. Su función es reordenar los 30 candidatos mejor puntuados por una búsqueda previa (páginas de apuntes, preguntas de años anteriores, fichas de conceptos y figuras) para devolver los cinco resultados más relevantes a la consulta del estudiante. El modelo se ejecuta directamente en el navegador del teléfono, lo que exige un tamaño extremadamente reducido.
 
-Tecnicamente es un fine-tune del cross-encoder `cross-encoder/ms-marco-TinyBERT-L2-v2`, un transformer BERT diminuto (familia TinyBERT-L2) distribuido en formato ONNX cuantizado a int8. El peso del modelo ocupa 4,49 MB y el tokenizador 0,71 MB, lo que permite ejecutarlo integramente en el navegador del estudiante mediante ONNX Runtime Web, sin necesidad de servidor para puntuar las paginas.
+Se construye mediante fine-tuning de `cross-encoder/ms-marco-TinyBERT-L2-v2` (Apache-2.0) sobre pares pregunta-candidato específicos de JEE, y se distribuye como ONNX cuantizado a int8. El modelo publicado corresponde a la versión v6; las versiones v7 y v8 fueron entrenadas y evaluadas pero no superaron la puerta de calidad definida por el autor, por lo que no se desplegaron. El repositorio documenta con detalle ese proceso de iteración, incluidas las métricas de cada variante.
 
-Su relevancia actual radica en el enfoque de despliegue: demuestra que un reranker util para un dominio vertical (fisica, quimica y matematicas de JEE) puede caber en un dispositivo de consumo y funcionar de forma local, con tiempos de reordenacion de unas 0,063 segundos para 20 candidatos en el equipo de pruebas del autor. La ventana de contexto efectiva es de 192 tokens por par, suficiente para fragmentos cortos de apuntes.
+Se trata de un modelo muy pequeño (4,4 millones de parámetros, de los cuales el 89% corresponde a la tabla de embeddings de palabras), con una arquitectura de solo 2 capas y anchura 128. Su relevancia radica en demostrar un caso de despliegue real de reranking en el dispositivo, con un protocolo de evaluación riguroso y transparente sobre datos de retención, más que en su rendimiento absoluto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT diminuto (TinyBERT-L2), cross-encoder para ranking de pares |
-| Parametros totales | no disponible (modelo base TinyBERT-L2; el autor no publica el recuento exacto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 192 tokens por par pregunta-pagina (truncado en entrenamiento) |
-| Tipos de cuantizacion | int8 (modelo publicado); el formato ONNX admite otras cuantizaciones no publicadas |
-| Idiomas soportados | ingles (en) e hindi, incluido Hinglish (hindi escrito en alfabeto latino) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`), tokenizador en `tokenizer.json` |
+| Arquitectura | Cross-encoder transformer (TinyBERT-L2), 2 capas, anchura 128 |
+| Parametros totales | 4.386.049 (30.522 × 128 de embeddings = 89%) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; entrenamiento con límite de 192 tokens |
+| Tipos de cuantizacion | int8 (ONNX quantized) |
+| Idiomas soportados | en, hi (la model card indica "English only") |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 4.493.487 bytes) + `tokenizer.json` (711.396 bytes); 5,20 MB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en `cross-encoder/ms-marco-TinyBERT-L2-v2`. La entrada se codifica como par `[CLS] pregunta [SEP] pagina [SEP]` y la salida es una unica puntuacion de relevancia por par; las paginas se ordenan de mayor a menor puntuacion. El texto se trunca a 192 tokens. Tras el entrenamiento, el modelo se comprimio a int8 (4,49 MB) y, segun el autor, la compresion no produjo perdida medible en el conjunto de validacion.
+El modelo es un cross-encoder basado en TinyBERT-L2: recibe la consulta y un candidato de forma conjunta y produce una puntuación de relevancia. La arquitectura es deliberadamente mínima (2 capas, dimensión 128), con una tabla de embeddings de 30.522 × 128 que concentra el 89% de los parámetros; solo aproximadamente el 11% restante corresponde al cuerpo del transformer. Los pesos se exportan a ONNX y se cuantizan a int8 para su ejecución en el navegador del teléfono.
 
-El ajuste fino se realizo sobre 12.114 pares pregunta-pagina construidos a partir de material de estudio de JEE y preguntas de estilo PYQ (examenes de anos anteriores). Cada par contrapone una pagina correcta con una pagina incorrecta pero superficialmente similar, tomada de los errores de la propia busqueda inicial. El reparto fue de 11.314 pares de entrenamiento y 800 de validacion, con tres rondas de entrenamiento sobre los datos y seleccion de la mejor ronda segun la puntuacion de validacion. El entrenamiento se ejecuto en una GPU gratuita de Kaggle. En validacion, la pagina correcta puntuo por encima de la incorrecta el 76,8 % de las veces (frente al 72,1 % antes del ajuste fino); el autor advierte que esa cifra es algo optimista porque los pares de validacion comparten preguntas con los de entrenamiento. Los datos de entrenamiento no se redistribuyen en el repositorio.
+El entrenamiento de la versión publicada (v6) parte de la receta de v5, que combina pares pregunta-página limpios, pares minados estrictos y pares generados por un LLM, y añade entrenamiento sobre todo el temario de Matemáticas: 41 capítulos, 2.286 páginas y 5.257 pares, hasta un total de 25.309 pares. Se emplea pérdida pairwise, learning rate 2e-5, 3 épocas y un límite de 192 tokens. El autor documenta también los intentos fallidos: v7 duplicó los datos a 50.630 pares e incorporó pares de fichas, figuras e imágenes, pero perdió frente a v6 (781–787 frente a 792); v8 intentó corregir la contaminación de datos con cinco variantes y replay, obteniendo como máximo 788, por debajo de v6 y de la puerta de 801. Las causas identificadas incluyen negativos duros que eran en realidad positivos (en el 55,9% de los casos de fichas el negativo cubría el enunciado al menos igual que el positivo) y el aprendizaje de una señal errónea a partir de pares de ensamblaje de exámenes.
 
 ## Capacidades
 
-- Puntuacion de relevancia de pares pregunta-pagina (text-ranking): devuelve una puntuacion por par; mayor valor indica mejor correspondencia.
-- Reranking de un pool de candidatos: pensado para reordenar los 20 resultados de una busqueda previa.
-- Ejecucion en navegador mediante ONNX Runtime Web, con entradas `input_ids`, `attention_mask` y, si el runtime lo lista, `token_type_ids` (todas int64).
-- Soporte de consultas en ingles, hindi y Hinglish.
-- Especializacion en contenido de fisica, quimica y matematicas de nivel JEE.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un modelo de ranking.
-- No realiza busqueda inicial; solo reordena resultados existentes.
+- Puntuación de relevancia pregunta-candidato mediante cross-encoder (pipeline `text-ranking`).
+- Reordenación de los 30 candidatos principales devueltos por una búsqueda léxica y semántica previa.
+- Manejo de cuatro tareas de recuperación educativa: apuntes, material de profesor, preguntas de años anteriores similares y fichas de conceptos por tema.
+- Ejecución en el dispositivo (navegador del teléfono) gracias a su tamaño de 5,20 MB en ONNX int8.
+- Soporte de inglés; la model card indica explícitamente "English only", aunque la metadata del repositorio declara también hindi.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es exclusivamente un reranker.
 
 ## Casos de uso
 
-- Busqueda de apuntes para estudiantes de JEE en el navegador: tras una busqueda hibrida inicial (palabras clave y semantica), GuruRank reordena los 20 candidatos y sube la pagina mas relevante; al ejecutarse en local, evita enviar consultas a un servidor.
-- Aplicacion web educativa sin backend de inferencia: el modelo se descarga una vez (4,49 MB) y se cachea en el dispositivo, de modo que el coste de servir puntuaciones es cero para el operador.
-- Mejora de motores de busqueda verticales de bajo coste: combinando la puntuacion del modelo con el orden de la busqueda inicial a peso 0,5, se obtiene una mejora medible en Hit@5 (de 49/118 a 57/118 en las pruebas del autor).
-- Soporte multilingue para consultas Hinglish: estudiantes que escriben hindi con alfabeto latino obtienen reordenaciones adecuadas, ya que el modelo fue evaluado con 22 preguntas de ese tipo.
-- Filtrado de fragmentos en asistentes de estudio: dado un conjunto de extractos recuperados, el modelo selecciona los mas pertinentes antes de pasarlos a un modelo generativo mayor, reduciendo el contexto enviado.
-- Despliegue con degradacion elegante: si el dispositivo es debil o el modelo no carga, la aplicacion puede recurrir silenciosamente al orden de la busqueda inicial, garantizando que la busqueda nunca se rompa.
-- Prototipado rapido de sistemas de recuperacion en entornos con recursos limitados: sirve como reranker de referencia en portatiles o moviles durante el desarrollo.
+- Búsqueda de apuntes en la app JEE Guru: tras una búsqueda inicial por palabras clave y significado, el modelo reordena las 30 páginas candidatas y devuelve las cinco más relevantes para la consulta del estudiante, con inferencia local en el teléfono.
+- Recuperación de preguntas de años anteriores (PYQ): el modelo puntúa la similitud entre la pregunta actual y preguntas de exámenes previos, una de las cuatro tareas evaluadas con 300 preguntas en el conjunto de test.
+- Fichas de conceptos por tema: reordena fichas de conceptos para consultas temáticas (300 preguntas en la evaluación), aunque el autor documenta que esta tarea entra en conflicto con la de PYQ similares.
+- Material de profesor: selecciona las explicaciones y páginas de profesor más adecuadas para una duda concreta (200 preguntas en el test).
+- Despliegue en navegador sin backend: al pesar 5,20 MB en int8 y ejecutarse vía ONNX, permite búsqueda semántica en dispositivos de gama baja sin enviar consultas a un servidor.
+- Filtrado previo en pipelines de recuperación educativa: puede usarse como segunda etapa de reranking sobre un retriever léxico o denso en cualquier aplicación de estudio con catálogo pequeño de documentos.
+- Prototipado de rerankers específicos de dominio: la documentación de versiones y del protocolo de evaluación sirve como plantilla para fine-tuning de cross-encoders pequeños con puertas de calidad explícitas.
 
 ## Benchmarks y rendimiento
 
-Prueba del autor sobre 118 preguntas nuevas no vistas en entrenamiento (42 directas, 32 reformuladas, 22 en Hinglish, 22 de formulas; fisica 56, quimica 49, matematicas 13). Hit@5 indica que la pagina correcta aparece entre los 5 primeros resultados.
+Los datos disponibles corresponden a la evaluación propia del autor sobre 1.000 preguntas de retención (200 de apuntes, 200 de profesor, 300 de PYQ similares, 300 de fichas de conceptos), con métrica Hit@5 y fusión de la puntuación del modelo (z-score) con un término de rango de la primera búsqueda (peso 0,5).
 
-| Sistema | Hit@5 | MRR@10 |
-|---|---|---|
-| Busqueda inicial sola (hibrida palabra clave + semantica) | 49/118 | 0,246 |
-| GuruRank Tiny V1 sobre la busqueda inicial (pool de 20) | 57/118 | 0,341 |
+| Modelo | Apuntes /200 | Profesor /200 | Similares /300 | Fichas /300 | Total /1000 | Limpio /592 |
+|---|---:|---:|---:|---:|---:|---:|
+| v6 (publicado) | 195 | 183 | 242 | 171 | 791 | 514 |
+| v8-A seed7 | 194 | 185 | 238 | 169 | 786 | 516 |
+| v8-A seed42 | 194 | 184 | 234 | 171 | 783 | 512 |
+| v8-B sin fichas/figuras | 194 | 185 | 236 | 173 | 788 | 516 |
+| v8-C replay1 | 194 | 183 | 233 | 174 | 784 | 512 |
+| v8-A lr1e5 | 194 | 182 | 242 | 170 | 788 | 512 |
 
-Velocidad: aproximadamente 0,063 segundos por pregunta para reordenar 20 paginas en el equipo de pruebas del autor; el rendimiento en navegador de movil puede variar. En el conjunto de validacion, la pagina correcta supero a la incorrecta el 76,8 % de las veces tras el ajuste fino (72,1 % antes). No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible.
+La puerta de calidad exigía 801 puntos; ninguna variante de v8 la alcanzó (mejor resultado: 788, 13 puntos por debajo y 3 por debajo de v6). El bootstrap emparejado frente a v6 incluye el 0 en todos los intervalos (mejor variante B: −3, IC 95% [−12, +6]). El autor señala que la variabilidad entre semillas es de ±4 puntos a este tamaño, por lo que una puerta de +10 queda dentro de ese ruido. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en int8; el modelo pesa 4,49 MB y puede ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU; funciona en CPU y en navegador. Cualquier GPU moderna (RTX 4090, A100, H100) lo ejecutaria con holgura, pero es sobredimensionada para este modelo.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos moviles; el cuello de botella es el runtime ONNX, no la memoria.
-- Opciones de despliegue: ONNX Runtime Web (navegador), ONNX Runtime en servidor, y conversiones a otros runtimes ONNX compatibles. No se distribuyen pesos en GGUF ni safetensors.
-- Latencia y throughput: unos 0,063 s por pregunta para 20 paginas en el equipo de pruebas del autor; el throughput depende del hardware y del runtime.
+- VRAM estimada: no aplica en sentido estricto; el modelo ocupa 5,20 MB en disco (ONNX int8) y puede ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU; está diseñado para ejecución en navegador del teléfono. Cualquier GPU moderna (RTX 4090, A100, H100) lo ejecutaría con latencia despreciable, pero no es su objetivo.
+- Cabe en cualquier dispositivo consumer, incluidos teléfonos de gama baja, al ser un modelo de 4,4 millones de parámetros.
+- Opciones de despliegue: ONNX Runtime (incluido onnxruntime-web para navegador); también podría servirse con infraestructura compatible con ONNX, aunque no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card solo indica que se ejecuta en el navegador del teléfono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GuruRank Tiny V1 | TinyBERT-L2 (recuento no publicado) | 192 tokens | Apache-2.0 | ONNX int8 | Especializado en JEE, ejecutable en navegador |
-| cross-encoder/ms-marco-TinyBERT-L2-v2 | TinyBERT-L2 | 512 tokens (tipico del base) | Apache-2.0 | safetensors/PyTorch | Modelo base generalista de reranking MS MARCO |
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | MiniLM-L6 | 512 tokens | Apache-2.0 | safetensors/PyTorch | Mayor capacidad y calidad general, mas pesado |
-| bge-reranker-base | BERT-base | 512 tokens | MIT | safetensors | Reranker multilingue de mayor tamano |
+| GuruRank Tiny (v6) | 4,4 M | no disponible (entrenamiento a 192 tokens) | Reranking educativo JEE | apache-2.0 | Hugging Face, ONNX |
+| cross-encoder/ms-marco-TinyBERT-L2-v2 (base) | no disponible | no disponible | Reranking general MS MARCO | apache-2.0 | Hugging Face |
+| cross-encoder/ms-marco-MiniBERT (referencia de la familia) | no disponible | no disponible | Reranking general | apache-2.0 | Hugging Face |
 
-La comparacion de rendimiento con estos modelos no esta disponible en la informacion proporcionada; el autor solo publica la comparacion contra su propia busqueda inicial.
+La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada; el autor solo compara sus propias versiones (v1, v3, v5, v6, v7, v8) sobre el mismo conjunto de evaluación.
 
 ## Limitaciones y advertencias
 
-- No es un chatbot ni un profesor: no responde preguntas ni genera texto.
-- No realiza busqueda inicial; solo reordena paginas que otra busqueda ha encontrado. Para 44 de las 118 preguntas de prueba, la pagina correcta no estaba entre los 20 candidatos, y el reranker no puede recuperarla.
-- La prueba de 118 preguntas es pequena; el autor la califica de prometedora, no de prueba definitiva. Matematicas conto solo con 13 preguntas, por lo que esa cifra es evidencia debil.
-- La validacion interna (76,8 %) es optimista porque comparte preguntas con el entrenamiento.
-- Ventana de contexto de 192 tokens: fragmentos mas largos se truncan y pueden perder informacion relevante.
-- Cobertura limitada a ingles, hindi y Hinglish; no se documenta soporte de otras lenguas.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de falsos positivos en la puntuacion de relevancia.
-- No se documentan sesgos especificos; al estar entrenado con material de JEE, puede favorecer estilos de redaccion presentes en ese corpus.
-- Licencia Apache-2.0: permite uso comercial, copia y modificacion, con obligacion de mantener la atribucion al modelo base y a JEE Guru / GuruRank Tiny V1.
-- No se han publicado los datos de entrenamiento, lo que limita la auditoria del modelo.
-- En produccion conviene implementar un fallback al orden de la busqueda inicial si el modelo no carga o el dispositivo es debil.
+- Modelo de dominio muy restringido: entrenado exclusivamente para el temario JEE (Física, Química y Matemáticas); su uso fuera de ese dominio no está validado.
+- La model card indica "English only", aunque la metadata declara hindi; el soporte real de hindi no está verificado en la documentación.
+- Capacidad limitada: el autor concluye que un modelo de 2 capas está en su "muro de capacidad" para las cuatro tareas simultáneas; las fichas de conceptos mejoran a costa de las PYQ similares.
+- La primera búsqueda limita el techo del sistema: el reranker solo reordena los 30 candidatos que recibe, por lo que un fallo del retriever inicial no se corrige.
+- Riesgo de falsos negativos en el entrenamiento: los negativos duros seleccionados por máxima superposición de palabras eran a menudo positivos encubiertos (55,9% en el caso de fichas).
+- Protocolo de evaluación con contaminación parcial: solo 592 de las 1.000 preguntas eran limpias para v7; las cifras de versiones anteriores deben interpretarse con cautela.
+- Variabilidad entre semillas de ±4 puntos: diferencias pequeñas en la métrica no son concluyentes.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo se distribuye sin garantías y con la documentación de sus fallos como principal advertencia.
+- No apto para generación de texto, razonamiento, código ni tareas multimodales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suyashprabhuu/gururank-tiny
+- Hugging Face: https://huggingface.co/Suyashprabhuu/gururank-tiny
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-TinyBERT-L2-v2
-- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
-- TinyBERT (paper): https://arxiv.org/abs/1909.10351
-- MS MARCO (dataset de referencia del base): https://microsoft.github.io/msmarco/
+- Bibliografía citada en el repositorio: BIBLIOGRAPHY.md (referenciado en la model card, sin URL directa disponible)
+- Resultados de evaluación v8: eval-results.json y paired.json (referenciados en la model card, sin URL directa disponible)
+- Papers citados en los tags: arXiv:2010.08191, arXiv:2209.05072, arXiv:2001.06782, arXiv:1902.10486, arXiv:2010.02666, arXiv:2507.08336, arXiv:2002.06305, arXiv:2203.05482, arXiv:2106.09685

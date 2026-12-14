@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "biamtech/harrier-oss-v1-0.6b-hollow-knight-GGUF",
+  "slug": "biamtech-harrier-oss-v1-0-6b-hollow-knight-gguf",
+  "author": "biamtech",
+  "url": "https://huggingface.co/biamtech/harrier-oss-v1-0.6b-hollow-knight-GGUF",
+  "created_at": "2026-12-13T22:01:21.000Z",
+  "updated_at": "2026-12-13T22:02:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "es",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "embeddings",
+    "hollow-knight",
+    "retrieval",
+    "feature-extraction",
+    "es",
+    "en",
+    "base_model:microsoft/harrier-oss-v1-0.6b",
+    "base_model:quantized:microsoft/harrier-oss-v1-0.6b",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 639447040,
+  "storage_human": "639 MB",
+  "context_length": 32768,
+  "base_model": "microsoft/harrier-oss-v1-0.6b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

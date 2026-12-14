@@ -2,89 +2,87 @@
 
 ## Resumen
 
-TheStageAI/speaker-id-v2 es un paquete de embeddings de hablante (speaker embeddings) exportado a CoreML y distribuido por TheStageAI para su SDK de Apple. No se trata de un modelo de lenguaje, sino de un artefacto de inferencia orientado al reconocimiento de hablante que se integra a traves del `SpeakerIDPipeline` del SDK. El repositorio entrega el binario de inferencia listo para dispositivo (on-device), no el checkpoint de entrenamiento original.
+Speaker ID v2 es un artefacto de inferencia para reconocimiento de hablante (speaker recognition) distribuido por TheStageAI como parte de su SDK para Apple. No se trata de un modelo con pesos abiertos en el sentido habitual: el repositorio contiene un paquete CoreML cifrado, empaquetado en un archivo `.thestage` protegido con contrasena y ligado a un bundle concreto, que el SDK descifra y ejecuta en el dispositivo. El modelo subyacente es `PalabraAI/redimnet2`, checkpoint `b0-vox2-lm.pt`, una red de embeddings de hablante derivada de la familia ReDimNet.
 
-El modelo fuente es PalabraAI/redimnet2, en concreto el checkpoint `b0-vox2-lm.pt` (revision `ffe8f272bfaf6a41efb7814b28d94377b1613ac9`), del que se ha exportado una version CoreML cuyo hash SHA-256 es `4b5a8c00f813ab0d92fc81ea7c504475d8201bed608fb2c6aaba65be723e9c61`. El bundle de la release se publica en la revision `v1.5`, dentro de la ruta `subscription/macos_ios`, y requiere TheStage Apple SDK 1.5.0 o superior. La version anterior del bundle, `TheStageAI/redimnet2`, sigue disponible en `v1.4`.
+La relevancia de esta ficha es acotada: el repositorio no expone pesos, no documenta la arquitectura interna ni el proceso de entrenamiento, y no publica metricas de evaluacion. Su interes practico reside en que ejemplifica el patron de distribucion de modelos "on-device" para el ecosistema Apple, donde el binario se entrega cifrado y solo es utilizable a traves del SDK propietario. Para un desarrollador que evalue alternativas de identificacion de hablante en iOS o macOS, esto implica dependencia de un proveedor y ausencia de verificabilidad del artefacto.
 
-La relevancia de esta ficha radica en que ilustra el patron de distribucion de artefactos cifrados para inferencia en el ecosistema Apple: un archivo `.thestage` protegido con contrasena que contiene motores CoreML cifrados con el esquema QLPA y ligados al bundle, que el SDK descarga y descifra automaticamente. No se publican parametros, licencia, idiomas ni resultados de benchmarks en la informacion disponible.
+El modelo genera embeddings de hablante (speaker embeddings) a partir de audio, que despues se comparan por similitud coseno para tareas de verificacion o identificacion. El tamano del repositorio es de 0.0 GB segun los metadatos, lo que sugiere que el contenido real se sirve desde la revision `v1.5` o que los metadatos no reflejan el peso del archivo cifrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de embeddings de hablante ReDimNet2 (fuente: PalabraAI/redimnet2, checkpoint `b0-vox2-lm.pt`), exportado a CoreML |
+| Arquitectura | ReDimNet (modelo base `PalabraAI/redimnet2`, checkpoint `b0-vox2-lm.pt`); detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de embeddings de audio, no un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuyen motores CoreML cifrados con QLPA dentro de un archivo `.thestage`) |
-| Idiomas soportados | no disponible (modelo de embeddings de voz, en principio independiente del idioma) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de embeddings de audio, no de texto) |
+| Tipos de cuantizacion | no disponible; el artefacto se distribuye como motores CoreML cifrados (QLPA) |
+| Idiomas soportados | no disponible (el reconocimiento de hablante es independiente del idioma en la mayoria de casos, pero no se documenta) |
 | Licencia | no disponible |
-| Formato de pesos | CoreML (archivo `.thestage` cifrado con QLPA); no se distribuyen pesos crudos en safetensors ni GGUF |
+| Formato de pesos | CoreML cifrado dentro de archivo `.thestage` (no se distribuyen safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo subyacente es PalabraAI/redimnet2, y que este repositorio distribuye unicamente el artefacto de inferencia para el SDK de Apple derivado del checkpoint `b0-vox2-lm.pt`. La familia ReDimNet corresponde a modelos de embeddings de hablante, pero los detalles concretos de arquitectura, numero de capas, dimension del embedding, datos de entrenamiento, composicion del dataset y uso de tecnicas de ajuste (RLHF, DPO u otras) no estan disponibles en la documentacion proporcionada.
+El modelo base es ReDimNet, una familia de redes neuronales para extraccion de embeddings de hablante. El checkpoint referenciado, `b0-vox2-lm`, sugiere un modelo de la variante "b0" entrenado sobre VoxCeleb2, con el sufijo `lm` que en la nomenclatura de ReDimNet suele indicar un cabezal de clasificacion o una variante de entrenamiento con margen (large margin). No se dispone de informacion sobre el numero de tokens de audio, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos, discriminacion angular o fine-tuning especifico.
 
-En cuanto al empaquetado tecnico, si se conoce que el bundle de la revision `v1.5` contiene motores CoreML cifrados con QLPA, ligados al bundle y dentro de un archivo `.thestage` protegido con contrasena. El SDK se encarga de descargar y descifrar el paquete de forma automatica, de modo que el desarrollador no manipula directamente los pesos. El proceso de exportacion del checkpoint original a CoreML tampoco se documenta en la informacion disponible.
+La innovacion tecnica destacable no esta en el modelo sino en el empaquetado: TheStageAI distribuye motores CoreML cifrados con QLPA (un esquema de cifrado ligado al bundle) que el SDK descifra en tiempo de ejecucion. Esto impide la inspeccion del artefacto y ata su uso al SDK propietario version 1.5.0 o superior. No se documenta si el modelo se ha cuantizado (por ejemplo, a int8 o float16) para su ejecucion en Neural Engine, ni si se ha aplicado poda o destilacion respecto al checkpoint original.
 
 ## Capacidades
 
-- Extraccion de embeddings de hablante para tareas de reconocimiento y verificacion de voz.
-- Inferencia en dispositivo (on-device) sobre plataformas Apple, a traves de CoreML.
-- Integracion con el `SpeakerIDPipeline` del TheStage Apple SDK 1.5.0 o superior.
-- Descarga y descifrado automatico del bundle cifrado por parte del SDK.
-- Soporte de tool calling / function calling: no aplicable (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplicable.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): vision no aplicable; audio inherente al proposito del modelo (procesamiento de voz). Detalles adicionales no disponibles.
+- Extraccion de embeddings de hablante a partir de audio, orientada a tareas de verificacion (1:1) e identificacion (1:N).
+- Ejecucion on-device en plataformas Apple mediante CoreML, con integracion en el pipeline `SpeakerIDPipeline` del SDK.
+- Descarga y descifrado automatico del bundle por parte del SDK, sin gestion manual de claves por parte del desarrollador.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision ni tool calling: el modelo es exclusivamente de representacion de audio.
+- No se documenta soporte multilingue explicito ni deteccion de idioma.
+- No se documentan modos especiales (thinking, streaming, diarizacion) mas alla de lo que ofrezca el SDK.
 
 ## Casos de uso
 
-- Verificacion de identidad por voz: el modelo genera un embedding del hablante que puede compararse con un embedding de referencia almacenado localmente para autenticar al usuario sin enviar audio a un servidor, aprovechando la inferencia on-device en CoreML.
-- Diarizacion de hablantes en transcripciones: en una app de reuniones o notas de voz para iOS/macOS, los embeddings permiten etiquetar quien habla en cada segmento y agrupar intervenciones del mismo interlocutor.
-- Personalizacion de asistentes de voz: al identificar al hablante activo, un asistente puede cargar un perfil de usuario concreto (idioma, preferencias, historial) antes de responder.
-- Deteccion de hablante en dispositivos sin conexion: escenarios de campo o con requisitos de privacidad donde el audio no puede salir del dispositivo y todo el reconocimiento debe ejecutarse en local mediante el Neural Engine.
-- Control de acceso fisico por voz: integracion en apps de cerraduras o paneles que verifiquen la identidad del usuario comparando el embedding captado con el registrado.
-- Segmentacion previa a la transcripcion automatica: usar el embedding para separar locutores antes de pasar cada segmento a un motor ASR, mejorando la calidad de los subtitulos o actas.
-- Indexado y busqueda de archivos de audio: asociar embeddings a grabaciones para recuperar despues fragmentos pronunciados por una persona concreta dentro de un archivo.
+- Verificacion de identidad por voz en apps iOS: el modelo genera un embedding del audio capturado y se compara por similitud coseno contra el embedding de referencia del usuario, todo en el dispositivo sin enviar audio a un servidor.
+- Desbloqueo o autenticacion secundaria en apps sensibles: como factor adicional junto a biometria facial o PIN, aprovechando que el procesamiento es local y no requiere conectividad.
+- Diarizacion en grabaciones de reuniones: combinando los embeddings por segmento con un clustering (por ejemplo, agglomerative clustering) para etiquetar quien habla en cada tramo de una transcripcion.
+- Personalizacion de asistentes de voz: identificar al hablante para cargar perfiles, preferencias o historial de conversacion sin pedir seleccion manual.
+- Moderacion y control parental en apps infantiles: detectar si el hablante registrado es un adulto o un menor y ajustar el contenido en consecuencia.
+- Analisis forense de audio en entornos controlados: comparar muestras de voz para tareas de verificacion, siempre con las cautelas legales y de consentimiento aplicables.
+- Filtrado de ruido de fondo en llamadas: usar el embedding para distinguir la voz del usuario principal de voces secundarias y aplicar supresion selectiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de EER (equal error rate), minDCF, accuracy de identificacion ni latencia de inferencia. Tampoco se comparan resultados con el checkpoint original de ReDimNet, por lo que no es posible verificar si el empaquetado CoreML introduce perdida de precision.
 
 ## Requisitos de hardware
 
-- Al ser un artefacto CoreML on-device, el destino son dispositivos Apple (iPhone, iPad y Mac) con soporte de CoreML y, cuando este disponible, aceleracion por Neural Engine.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no aplicable en el sentido habitual; el despliegue se orienta a hardware Apple integrado (CPU, GPU y Neural Engine del SoC).
-- Compatibilidad con GPU de consumo tipo RTX 4090, A100 o H100: no aplicable, ya que el artefacto esta empaquetado para CoreML y no como pesos exportables a esos backends.
-- Opciones de despliegue: TheStage Apple SDK 1.5.0 o superior mediante `SpeakerIDPipeline`; no se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM: no aplica; el modelo se ejecuta en hardware Apple (Neural Engine, GPU o CPU) mediante CoreML, no en GPUs NVIDIA.
+- Dispositivos recomendados: iPhone y iPad con chip A12 Bionic o superior, y Mac con chip Apple Silicon (M1 o posterior) para aprovechar el Neural Engine.
+- Cabe en dispositivos de consumo: si, por diseno; es un modelo "on-device" pensado para moviles y portatiles Apple.
+- Opciones de despliegue: exclusivamente a traves de TheStage Apple SDK 1.5.0 o superior, que descarga y descifra el bundle. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles. No se documenta el coste por inferencia ni el tamano del embedding resultante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TheStageAI/speaker-id-v2 | Embeddings de hablante (ReDimNet2, CoreML) | no disponible | no aplicable | no disponible | no disponible | CoreML cifrado via TheStage Apple SDK |
-| PalabraAI/redimnet2 | Embeddings de hablante (modelo fuente) | no disponible | no aplicable | no disponible | no disponible | Repositorio de origen en GitHub |
-| TheStageAI/redimnet2 | Embeddings de hablante (bundle SDK previo, `v1.4`) | no disponible | no aplicable | no disponible | no disponible | CoreML via TheStage Apple SDK |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TheStageAI/speaker-id-v2 | no disponible | no aplica | no disponible | no disponible | Solo via SDK propietario, artefacto cifrado |
+| PalabraAI/redimnet2 (upstream) | no disponible | no aplica | no disponible | no disponible | Pesos en GitHub, checkpoint `b0-vox2-lm.pt` |
+| pyannote/embedding | no disponible | no aplica | EER publicados en su model card | MIT (habitual en pyannote) | Pesos abiertos en Hugging Face |
+| speechbrain/spkrec-ecapa-voxceleb | no disponible | no aplica | EER publicados en su model card | Apache 2.0 | Pesos abiertos en Hugging Face |
 
-No se dispone de datos suficientes para comparar parametros, contexto, rendimiento o licencia con alternativas como ECAPA-TDNN o x-vector.
+La comparativa es limitada porque TheStageAI no publica parametros, licencia ni metricas. Frente a alternativas abiertas como pyannote o SpeechBrain, la ventaja de speaker-id-v2 es la integracion CoreML y el cifrado ligado al bundle; la desventaja es la falta de transparencia y la dependencia total del SDK.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no aplicable en el sentido de generacion de texto; el modelo produce embeddings y su principal riesgo es la confusion entre hablantes o la degradacion ante ruido, extremo que no puede cuantificarse con la informacion disponible.
-- Limitaciones de contexto o idioma: no disponible; al ser un modelo de embeddings de voz, el rendimiento puede variar segun el idioma, el canal y las condiciones acusticas, pero no se aportan datos.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en la informacion disponible, por lo que debe verificarse antes de cualquier uso en produccion.
-- El repositorio distribuye un artefacto de inferencia cifrado y ligado al bundle, no los pesos originales; esto limita la inspeccion, la modificacion y la reutilizacion fuera del SDK de TheStage.
-- El bundle requiere TheStage Apple SDK 1.5.0 o superior y esta atado a las plataformas Apple (ruta `subscription/macos_ios`), lo que restringe su uso a ese ecosistema.
-- El repositorio aparece con 0 descargas y 0 likes, sin pipeline definido y con un tamano de repo de 0.0 GB, lo que sugiere un artefacto recien publicado y con poca validacion publica.
-- La dependencia de un archivo `.thestage` protegido con contrasena y cifrado con QLPA implica que el acceso al modelo queda condicionado a la gestion de claves y a la disponibilidad del SDK.
+- Ausencia total de informacion sobre licencia: no se puede determinar si el uso comercial esta permitido, lo que es un bloqueante para produccion.
+- El artefacto esta cifrado y ligado al bundle: no es inspeccionable, no se puede auditar ni modificar, y su uso queda atado a la version del SDK (1.5.0 o superior).
+- No se publican metricas de precision, EER ni robustez ante ruido, lo que impide evaluar su idoneidad frente a alternativas abiertas.
+- Riesgo de sesgo por hablante: los modelos entrenados en VoxCeleb2 suelen tener peor rendimiento con voces infantiles, ancianas, con acento marcado o con audio telefónico de baja calidad; no se documenta ningun analisis al respecto.
+- Riesgo de alucinacion en el sentido de falsos positivos: en verificacion 1:1, un umbral mal calibrado puede aceptar hablantes distintos; no se documentan umbrales recomendados.
+- Limitaciones de idioma: no se especifica si el modelo es independiente del idioma o si esta sesgado hacia el ingles, dado el origen de VoxCeleb.
+- Dependencia de proveedor: la migracion a otra solucion implica reescribir la integracion con el SDK.
+- El repositorio muestra 0 descargas y 0 likes, y un tamano de 0.0 GB, lo que sugiere que el contenido real esta en la revision `v1.5` y que la adopcion publica es practicamente nula.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/TheStageAI/speaker-id-v2
-- Revision del bundle `v1.5`: https://huggingface.co/TheStageAI/speaker-id-v2/tree/v1.5/subscription/macos_ios
-- Modelo fuente (GitHub): https://github.com/PalabraAI/redimnet2
-- Bundle SDK previo: https://huggingface.co/TheStageAI/redimnet2
+- Repositorio en Hugging Face: https://huggingface.co/TheStageAI/speaker-id-v2
+- Revision del bundle v1.5: https://huggingface.co/TheStageAI/speaker-id-v2/tree/v1.5/subscription/macos_ios
+- Modelo base ReDimNet (PalabraAI): https://github.com/PalabraAI/redimnet2
+- Bundle anterior del SDK (v1.4): https://huggingface.co/TheStageAI/redimnet2

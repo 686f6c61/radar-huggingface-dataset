@@ -2,97 +2,84 @@
 
 ## Resumen
 
-Patient Timeline Forecasting — ens_lr_gbdt_tx es un modelo de clasificación tabular multi-etiqueta publicado por el usuario sallamsaka en Hugging Face bajo el identificador `sallamsaka/M31-Coding-Test`. Su tarea es predecir cuáles de 40 condiciones clínicas se diagnostican por primera vez en los cinco años posteriores a una fecha ancla del paciente, utilizando exclusivamente eventos estructurados de historia clínica electrónica (EHR) registrados estrictamente antes de esa ancla. El modelo se entrenó como ejercicio de investigación para el take-home de un internship en M31 y trabaja únicamente con datos sintéticos generados con Synthea.
+M31-Coding-Test (publicado internamente como `ens_lr_gbdt_tx`) es un modelo de clasificación tabular orientado a la predicción de diagnósticos futuros sobre registros de historia clínica electrónica (EHR) sintéticos. Lo desarrolla el usuario de Hugging Face `sallamsaka` como ejercicio de selección para una práctica de investigación (take-home) de M31. No es un modelo de lenguaje: es un ensamblado de tres clasificadores independientes (regresión logística, árboles con boosting de gradiente y un transformer ligero sobre secuencias de eventos) combinados en espacio logit y calibrados por etiqueta con escalado de Platt.
 
-El conjunto de datos consta de 3.514 pacientes sintéticos, divididos en 2.791 de entrenamiento, 365 de validación y 358 de prueba. El ancla se define como el último encuentro registrado menos cinco años naturales, truncado a medianoche, y la etiqueta se activa cuando el primer diagnóstico de una condición cae dentro de `[ancla, ancla+5a]`. Los pacientes ya diagnosticados antes del ancla se tratan como prevalentemente negativos y se reportan por separado, no como negativos ordinarios.
+El problema que resuelve es concreto: dado un paciente con eventos estructurados registrados estrictamente antes de una fecha ancla, predecir cuáles de 40 condiciones clínicas se diagnosticarán por primera vez en los cinco años posteriores al ancla. El conjunto de datos procede de Synthea (datos sintéticos), con 3.514 pacientes divididos en 2.791 de entrenamiento, 365 de validación y 358 de prueba.
 
-La relevancia del artefacto es fundamentalmente metodológica: no es un modelo clínico ni un LLM, sino un banco de pruebas reproducible sobre control de fuga de datos, validación temporal y límites de los datos sintéticos. Su licencia MIT y su tamaño (repo de 0,0 GB) lo hacen trivial de desplegar en CPU, pero el propio autor advierte que no es un dispositivo clínico y que no debe usarse para ninguna decisión sobre una persona real.
+Su relevancia es metodológica más que de producto: documenta de forma explícita los controles de fuga de información, el esquema de validación cruzada y una limitación estructural del propio diseño de la tarea (el ancla derivada de la última visita correlaciona con el final del registro vital). Es un artefacto reproducible, no un modelo listo para producción clínica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de regresión logística y GBDT sobre características tabulares (deducido del nombre `ens_lr_gbdt_tx`; no confirmado explícitamente en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no secuencial; el número de características de entrada no está disponible) |
-| Tipos de cuantizacion | no aplica / no disponible |
-| Idiomas soportados | no aplica (entrada tabular, sin texto libre) |
+| Arquitectura | Ensamblado: regresión logística + GBDT + transformer (1 capa, anchura 64, 2 cabezas) con codificación Time2Vec; fusión en logit y calibración Platt por etiqueta |
+| Parametros totales | no disponible (el transformer es de 1 capa y anchura 64; el resto son modelos tabulares) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; secuencia de un token por evento del paciente, sin límite declarado |
+| Tipos de cuantizacion | no disponible (artefactos joblib y pesos PyTorch en coma flotante) |
+| Idiomas soportados | no disponible (no procesa texto libre; entrada tabular y de eventos) |
 | Licencia | MIT |
-| Formato de pesos | joblib (serialización de scikit-learn, según el tag `joblib`); no confirmado explícitamente en la model card |
+| Formato de pesos | `model_lr.joblib`, `model_gbdt.joblib`, `model_transformer.joblib`, `transformer_seed300.pt` / `301.pt` / `302.pt`, `platt_params.npz`, `submission_manifest.joblib`, `vocab.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna. El nombre del artefacto (`ens_lr_gbdt_tx`) y la etiqueta `joblib` apuntan a un ensemble de regresión logística y árboles con boosting de gradiente serializado con joblib, operando sobre un vector de características tabulares derivado de eventos EHR. La tarea es multi-etiqueta sobre 40 condiciones objetivo, con salida probabilística por condición.
+El ensamblado combina tres familias de modelo sobre 3.320 características tabulares derivadas de los eventos EHR. La salida final es `sigmoid((logit(LR) + logit(GBDT) + logit(transformer)) / 3)`, con calibración Platt por etiqueta ajustada fuera de pliegue (out-of-fold) para cada una de las 40 condiciones. La rama transformer procesa la secuencia de eventos del paciente (un token por evento) con una codificación Time2Vec del tiempo hasta el ancla y de la edad del paciente en cada evento, y fusiona las características tabulares en la lectura final. Se promedian tres semillas (300, 301, 302) en espacio logit.
 
-El entrenamiento usa 2.791 pacientes Synthea, con 365 para validación y 358 para prueba. Toda estadística ajustada (vocabulario, cuantiles, escaladores) se ajusta solo con pacientes de entrenamiento, y 63 comprobaciones automáticas cubren este control, incluida una prueba de tipo grep que verifica que ningún módulo fuera de la utilidad temporal analiza marcas de tiempo. Las columnas `DEATHDATE`, `HEALTHCARE_EXPENSES` y `HEALTHCARE_COVERAGE` se rechazan en tiempo de carga, y las duraciones derivadas de `STOP` se excluyen porque los organizadores borraron los stops posteriores al ancla en el split de prueba, lo que introduciría fuga y desplazamiento de distribución. No hay RLHF ni DPO: no aplica a este tipo de modelo.
-
-El punto crítico del diseño es que el ancla se deriva del último encuentro de cada paciente. En el 42,9% de los pacientes de entrenamiento con fecha de fallecimiento, la ventana de resultado coincide exactamente con sus últimos cinco años de vida, y el 100% de esas muertes cae dentro de los 30 días posteriores al final de la ventana. Buena parte de la señal aprendida es, por tanto, "este registro está a punto de terminar", una propiedad de la construcción de la tarea y no de predicción clínica. El autor aclara que esto no es fuga (la misma regla generó las anclas de prueba), pero acota la interpretación de los resultados.
+El entrenamiento se realizó exclusivamente sobre datos sintéticos de Synthea. La validación reportada es validación cruzada de 5 pliegues sobre los 2.791 pacientes de entrenamiento, con el conjunto de validación usado solo para elegir la época de parada del transformer. El autor documenta controles de fuga: se rechazan en carga `DEATHDATE`, `HEALTHCARE_EXPENSES` y `HEALTHCARE_COVERAGE`; se excluyen duraciones derivadas de `STOP` porque los organizadores borraron los stops posteriores al ancla en el split de prueba; y toda estadística ajustada (vocabulario, cuantiles, escaladores) se ajusta solo con pacientes de entrenamiento. Hay 145 comprobaciones automatizadas, incluida una prueba de grep que verifica que ningún módulo fuera de la utilidad temporal parsea marcas de tiempo.
 
 ## Capacidades
 
-- Clasificación tabular multi-etiqueta: estima, para cada uno de los 40 diagnósticos objetivo, la probabilidad de primera aparición en los cinco años posteriores al ancla.
-- Manejo explícito de pacientes prevalentes: los ya diagnosticados antes del ancla se marcan como estructuralmente negativos y se reportan aparte.
-- Consumo exclusivo de eventos EHR estructurados anteriores al ancla; no procesa texto libre, imágenes ni señales.
-- Salida probabilística por condición, apta para umbralización posterior o ranking de riesgo.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Sin capacidades multilingües (entrada no textual).
-- Sin modo de pensamiento, visión ni audio.
+- Clasificación multietiqueta tabular: predice 40 condiciones objetivo de forma independiente con probabilidad calibrada por etiqueta.
+- Modelado de secuencias de eventos clínicos con información temporal (Time2Vec sobre tiempo al ancla y edad al evento).
+- Manejo explícito de pacientes prevalentes: quienes ya tenían el diagnóstico antes del ancla se tratan como negativos estructurales y se reportan por separado.
+- Reproducción determinista de predicciones: los artefactos publicados regeneran `predictions.csv` sin reentrenar, con tolerancia de coincidencia de 1e-5 (diferencia observada de 7,40e-08).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
+- No es multilingüe: no consume lenguaje natural.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el repositorio permite clonar, instalar dependencias y ejecutar `./run_all.ps1` para reproducir las métricas de validación, útil como referencia metodológica en trabajos sobre EHR sintéticos.
-- Auditoría de fuga de datos en pipelines clínicos: las 63 comprobaciones automáticas y el rechazo en carga de `DEATHDATE`, `HEALTHCARE_EXPENSES` y `HEALTHCARE_COVERAGE` sirven como plantilla para diseñar controles equivalentes en proyectos con datos reales.
-- Prototipado de modelos de riesgo poblacional: permite montar de punta a punta una tubería de predicción a cinco años con datos sintéticos antes de disponer de accesos a MIMIC u otras cohortes reales.
-- Docencia y formación: el desequilibrio extremo entre macro AUROC (0,7700) y macro AP (0,2681) es un caso práctico para enseñar por qué la precisión media es más informativa que el AUROC en etiquetas raras.
-- Comparación de familias de modelos tabulares: la combinación de regresión logística y GBDT permite estudiar empíricamente en qué condiciones un modelo lineal compite con boosting sobre características EHR dispersas.
-- Evaluación de transferibilidad sintético→real: el propio autor cita un estudio en el que, sobre 19 conjuntos de datos de salud, el clasificador ganador coincidió entre modelos entrenados con datos reales y sintéticos en solo el 21-26% de los casos, lo que convierte este artefacto en un caso de estudio de ese problema.
-- Línea base para futuros modelos sobre la misma tarea: cualquiera que aborde la predicción de primera incidencia a cinco años puede usar estos dos números (0,7700 y 0,2681) como referencia documentada y con intervalos de incertidumbre declarados.
+- Evaluación de pipelines de riesgo clínico sobre datos sintéticos: sirve como referencia reproducible para comparar arquitecturas tabulares (lineal, boosting, transformer) bajo el mismo esquema de validación y calibración.
+- Docencia y formación en ML sanitario: el repositorio incluye 145 comprobaciones de fuga y un script de reproducción, lo que lo hace útil para enseñar controles de leakage en EHR.
+- Prototipado de sistemas de predicción de incidencia a cinco años: el modelo produce probabilidades calibradas por condición que pueden alimentar un análisis de coste-beneficio antes de invertir en datos reales.
+- Auditoría de sesgos de diseño de tareas: la documentación del sesgo "fin de registro" permite estudiar cómo la definición del ancla infla métricas aparentes, un caso práctico de análisis de validez.
+- Benchmark interno de calibración: la combinación de tres familias con calibración Platt fuera de pliegue es un patrón reutilizable para comparar estrategias de calibración en clasificación multietiqueta desbalanceada.
+- Base para transferencia a dominios con datos tabulares y series de eventos: la rama transformer con Time2Vec es adaptable a otros dominios con marcas temporales (telemetría, logs de sistemas, historial de transacciones).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| val_macro_auroc | 0.7700 | Validación (n=365) |
-| val_macro_ap | 0.2681 | Validación (n=365) |
+Resultados de validación cruzada de 5 pliegues sobre 2.791 pacientes de entrenamiento (media ± desviación típica). El conjunto de prueba real no tiene resultados públicos.
 
-Advertencias de interpretación declaradas por el autor: el conjunto de validación solo resuelve diferencias de aproximadamente ±0,01 en macro AUROC; el AUROC por condición de la etiqueta más rara (5 positivos) tiene un intervalo de confianza del 95% de Hanley–McNeil de aproximadamente ±0,24. Cualquier número por debajo de esa separación se reporta pero no debe leerse como un ranking. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a este tipo de modelo.
+| Modelo | Macro AUROC | Macro AP |
+|---|---|---|
+| Regresión logística | 0,7595 ± 0,0056 | 0,2077 ± 0,0192 |
+| Árboles con boosting de gradiente | 0,7640 ± 0,0081 | 0,2260 ± 0,0185 |
+| Transformer (3 semillas) | 0,7661 ± 0,0065 | 0,2203 ± 0,0157 |
+| Ensamblado calibrado (enviado) | 0,7755 ± 0,0028 | 0,2435 ± 0,0220 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: insignificante; el repositorio ocupa 0,0 GB y el modelo es un ensemble tabular serializado con joblib.
-- GPU recomendadas: no se requiere GPU. Un ensemble de regresión logística y GBDT sobre 3.514 pacientes se ejecuta en CPU sin problema.
-- Cabe en cualquier GPU de consumo y, de hecho, no necesita ninguna. También en CPU de portátil y en entornos sin acelerador.
-- Opciones de despliegue: carga directa del artefacto joblib desde Python con scikit-learn. No aplican vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles en la información proporcionada, aunque por la naturaleza del modelo y el tamaño del conjunto se espera un coste de inferencia muy bajo.
-- Dependencias de reproducción: `git clone https://github.com/Sallamsaka/M31-Coding-Test && pip install -r requirements.txt && ./run_all.ps1` (script en PowerShell).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del transformer (1 capa, anchura 64) y los modelos tabulares, la huella es muy reducida y cabe con holgura en cualquier GPU de consumo.
+- GPU recomendadas: no se especifican; el entrenamiento e inferencia son viables en CPU para el volumen de datos descrito (3.514 pacientes, 3.320 características).
+- Cabe en GPU de consumo: sí, con cualquier GPU con al menos unos pocos GB de VRAM; también en CPU.
+- Opciones de despliegue: ejecución directa con Python 3.13 y las dependencias del repositorio (`pip install -r requirements.txt`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; el script de reproducción procesa 358 pacientes × 40 condiciones en una sola ejecución.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la información disponible. La model card no incluye comparación con otras arquitecturas sobre la misma tarea, y no se documentan líneas base alternativas más allá de las métricas del propio ensemble.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ens_lr_gbdt_tx (este modelo) | no disponible | no aplica | macro AUROC 0,7700 / macro AP 0,2681 (validación) | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-El único dato comparativo indirecto que aporta el autor es externo a la tarea: un discriminador separa datos de Synthea de datos de MIMIC con AUC 0,999, y sobre 19 conjuntos de datos de salud el clasificador ganador coincidió entre modelos entrenados con datos reales y sintéticos en solo el 21-26% de los casos. Es decir, el autor advierte explícitamente de que el ranking obtenido aquí no debe asumirse transferible.
+No hay modelos comparables publicados en la información disponible. Las alternativas internas evaluadas por el propio autor son las tres ramas del ensamblado (regresión logística, GBDT y transformer), cuyos resultados aparecen en la tabla de benchmarks. No se dispone de comparación con otros modelos de clasificación tabular de terceros ni con modelos de lenguaje.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo clínico y no puede usarse para ninguna decisión sobre una persona real. El propio autor lo declara de forma explícita.
-- Entrenado exclusivamente con datos sintéticos de Synthea. Un discriminador distingue Synthea de MIMIC con AUC 0,999, lo que indica una separación casi perfecta entre ambas distribuciones.
-- Riesgo de transferibilidad: sobre 19 conjuntos de datos de salud, los clasificadores ganadores entrenados con datos reales y con datos sintéticos coincidieron solo en el 21-26% de los casos.
-- Sesgo estructural de la tarea: en el 42,9% de los pacientes de entrenamiento con fecha de fallecimiento, la ventana de predicción coincide con sus últimos cinco años de vida y el 100% de esas muertes ocurre en los 30 días finales de la ventana. Gran parte de la señal aprendida es "el registro está a punto de terminar".
-- Prevalentes tratados como estructuralmente negativos: los pacientes ya diagnosticados antes del ancla no se cuentan como negativos ordinarios, lo que afecta a la interpretación de las métricas si se comparan con otros trabajos.
-- Incertidumbre elevada en etiquetas raras: la etiqueta más rara tiene 5 positivos y un intervalo de Hanley–McNeil de aproximadamente ±0,24 en AUROC.
-- Poder de resolución limitado: el conjunto de validación solo distingue diferencias de aproximadamente ±0,01 en macro AUROC.
-- Desequilibrio severo de clases reflejado en la brecha entre macro AUROC (0,7700) y macro AP (0,2681).
-- La licencia MIT permite uso comercial del artefacto, pero eso no legitima su uso clínico ni con datos de personas reales.
-- Las duraciones derivadas de `STOP` se excluyen deliberadamente porque los stops posteriores al ancla se borraron en el split de prueba; reintroducirlas produciría fuga y desplazamiento de distribución.
-- Dependencia del script de reproducción en PowerShell (`run_all.ps1`), lo que puede requerir adaptación en entornos Linux o macOS.
-- No hay información sobre idiomas, cuantizaciones ni formatos alternativos de pesos, porque no aplican a este tipo de modelo.
+- Entrenado exclusivamente con datos sintéticos de Synthea: no hay evidencia de validez sobre datos clínicos reales.
+- Sesgo estructural de la tarea: el ancla se define como la última visita menos cinco años, de modo que para el 42,9% de los pacientes con fecha de fallecimiento la ventana de predicción coincide con sus últimos cinco años de vida, y el 100% de esas muertes cae a menos de 30 días del final de la ventana. Buena parte de la señal aprendida es "¿está este registro a punto de terminar?", una propiedad del diseño y no de la predicción clínica.
+- El propio autor advierte que esto acota la interpretación de los resultados, aunque no constituye fuga porque la misma regla generó las anclas de prueba.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo equivalente es sobreconfianza en probabilidades calibradas sobre una distribución sintética.
+- Contexto e idioma: no procesa lenguaje natural ni texto libre; la entrada es exclusivamente tabular y de eventos estructurados.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo no está validado para uso clínico y su uso en decisiones sanitarias sería inapropiado sin validación externa.
+- Los archivos publicados no incluyen los datos de pacientes: la reproducción requiere el dataset del take-home de M31, lo que limita la verificación independiente.
+- El conjunto de prueba no tiene resultados públicos; todas las métricas proceden de validación cruzada sobre entrenamiento.
 
 ## Enlaces
 

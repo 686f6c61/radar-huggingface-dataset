@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Patra-4B (ପତ୍ର) es un adaptador LoRA de rango 32 sobre el modelo base Qwen3.5-4B, desarrollado por Maheswar01 para responder preguntas sobre avisos y comunicados oficiales del Gobierno de Odisha en lengua odia. El modelo resuelve un problema muy concreto: la fidelidad numérica en document QA gubernamental, donde un dígito alterado en una fecha, un importe en rupias o un número de expediente puede tener consecuencias administrativas o legales. En lugar de responder de memoria, Patra copia literalmente las cifras del documento fuente y, cuando la respuesta no figura en el texto, devuelve una frase fija de rechazo en odia ("ଏହି ତଥ୍ୟ ଦିଆଯାଇଥିବା ଦସ୍ତାବିଜରେ ନାହିଁ।").
+Patra-4B (ପତ୍ର) es un adaptador LoRA de rango 32 sobre el modelo base Qwen3.5-4B, desarrollado por Maheswar01 para responder preguntas en odia sobre documentos oficiales del Gobierno de Odisha. El modelo está especializado en *grounded question answering*: lee un aviso gubernamental y responde exclusivamente con información contenida en el documento, reproduciendo de forma literal números, fechas e importes en rupias, y rechazando responder cuando el dato no aparece en el texto fuente. Es relevante porque aborda un problema concreto de fiabilidad en administraciones públicas multilingües: la alucinación de cifras en contextos oficiales.
 
-El adaptador se entrena con Adaption AutoScientist sobre datos construidos con Adaption Forge y Adaptive Data, y se presenta como entrada al reto Adaption × HackCulture Adaptive Intelligence Challenge. Técnicamente es un PEFT de 42,47 millones de parámetros entrenables sobre un transformer de 4B, con licencia Apache 2.0 y pipeline declarado como image-text-to-text (hereda la modalidad del base Qwen3.5-4B, aunque el caso de uso descrito es texto puro).
+El adaptador se entrenó con la plataforma Adaption (AutoScientist para el ajuste, Forge y Adaptive Data para la construcción del corpus) como participación en el reto Adaption × HackCulture Adaptive Intelligence Challenge. El modelo base Qwen3.5-4B aporta la arquitectura y el conocimiento multilingüe; el adaptador añade el comportamiento específico de dominio (respuesta anclada al documento, rechazo calibrado y fidelidad numérica).
 
-Su relevancia actual es doble: por un lado, demuestra que un adaptador pequeño y barato puede superar a modelos frontera en una métrica de fidelidad estricta (0,0 cifras erróneas por cada 100 respuestas frente a 1,4 del base y 0,0 de GLM-5.2); por otro, ejemplifica el patrón de adaptación vertical para lenguas de bajos recursos como el odia, con reglas de validación numérica implementadas en código.
+La propuesta diferencial no es solo el ajuste fino, sino la incorporación de una regla dura implementada en código (`patra/numbers.py`) que verifica que todo número de la respuesta aparezca en el documento fuente, gestionando dígitos odia y agrupación numérica india. Esta regla se usó tanto para filtrar los datos de entrenamiento como para evaluar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r 32, alpha 64) sobre transformer Qwen3.5-4B; proyecciones de atención y MLP |
-| Parametros totales | 42.467.328 (solo adaptador; el base Qwen3.5-4B no se incluye en el cómputo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3.5-4B; no especificada en la información) |
-| Tipos de cuantizacion | no disponible (el repo incluye pesos en safetensors y GGUF, pero no se detallan los tipos) |
-| Idiomas soportados | odia (or) |
+| Arquitectura | Transformer (modelo base Qwen3.5-4B) con adaptador LoRA r=32 sobre proyecciones de atención y MLP |
+| Parametros totales | No disponible (el adaptador LoRA es de 0,3 GB; el modelo base Qwen3.5-4B tiene 4B según su denominación) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B, no especificada en la información) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos safetensors del adaptador y una variante GGUF) |
+| Idiomas soportados | Odia (or) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) y GGUF |
+| Formato de pesos | Safetensors (adaptador PEFT) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-4B, un transformer multimodal (image-text-to-text) del que no se detallan en la información proporcionada ni el número de capas ni la ventana de contexto. El LoRA tiene rango 32 y alpha 64, y se inserta en todas las proyecciones de atención y MLP. Un detalle crítico de implementación: las claves del adaptador apuntan a `model.language_model.*`, por lo que debe cargarse con `AutoModelForImageTextToText`; si se usa `AutoModelForCausalLM`, el adaptador no se engancha y el modelo se comporta como el base sin avisar.
+El modelo es un adaptador LoRA (r=32, alpha=64) aplicado sobre todas las proyecciones de atención y MLP del modelo base Qwen3.5-4B. El entrenamiento consistió en *instruction tuning* con 4 épocas, learning rate 5e-5 con scheduler coseno. Un detalle técnico relevante: las claves del adaptador apuntan a `model.language_model.*`, por lo que es necesario cargar el modelo base con `AutoModelForImageTextToText`; si se carga con `AutoModelForCausalLM`, el adaptador no se conecta y el modelo se comporta como el base sin avisar.
 
-El entrenamiento parte de 7.511 filas de pregunta-respuesta en odia (40% de ellas etiquetadas como "no está en el documento", incluyendo negativos difíciles: preguntas plausibles cuya respuesta el aviso no contiene). Las fuentes son 3.168 notas de prensa en odia de PIB Bhubaneswar, junto con avisos de la Oficina del Ministro Principal de Odisha y de departamentos del estado, todos anteriores al 1 de septiembre de 2026. Las respuestas se reescribieron con Adaption Adaptive Data bajo un Blueprint (cifras exactas, solo documento, odia sencillo) y se auditaron por código: cualquier reescritura que eliminara o inventara un número, o invirtiera un rechazo, se revertía. El ajuste fue instruction tuning con AutoScientist, 4 épocas, lr 5e-5 con decaimiento coseno. Además, se implementó una regla dura en código (`patra/numbers.py`, con soporte de dígitos odia y agrupación india) que exige que toda cifra de la respuesta aparezca en el aviso fuente; se usó tanto para filtrar datos como para evaluar.
+El corpus de entrenamiento consta de 7.511 filas pregunta-respuesta en odia construidas a partir de 3.168 notas de prensa en odia de PIB Bhubaneswar, así como comunicados del Chief Minister's Office de Odisha y de departamentos del Gobierno de Odisha, todos fechados antes del 1 de septiembre de 2026. El 40% de las filas son ejemplos de "no está en el documento", incluyendo *hard negatives*: preguntas plausibles cuya respuesta no aparece en el aviso. Las respuestas se reescribieron con Adaption Adaptive Data bajo una guía que exigía números exactos, respuesta solo desde el documento y odia sencillo; después se auditaron en código y se revirtieron las reescrituras que eliminaban o inventaban cifras o alteraban un rechazo. El formato de prompt es un único turno de usuario (sin mensaje de sistema separado) con instrucciones en odia y el documento y la pregunta embebidos.
 
 ## Capacidades
 
-- Document QA en odia: responde preguntas sobre avisos gubernamentales copiando cifras, fechas e importes en rupias exactamente como aparecen en el texto.
-- Abstención calibrada: devuelve una frase fija de rechazo cuando la respuesta no está en el documento, en lugar de alucinar.
-- Manejo de negativos difíciles: entrenado explícitamente con preguntas tentadoras cuya respuesta no figura en el aviso.
-- Fidelidad numérica verificable: la salida puede validarse automáticamente contra el documento fuente mediante la regla de `numbers.py`.
-- Procesamiento de documentos escaneados: el pipeline declarado es image-text-to-text, aunque el autor indica que los escaneos requieren OCR previo (usaron Adaption Forge) y que los errores de OCR se propagan tal cual.
-- Formato de prompt de un solo turno de usuario, sin mensaje de sistema separado; se recomienda `enable_thinking=False` en la generación.
-- No se documentan tool calling, function calling, capacidades de agente multi-paso ni otros idiomas distintos del odia.
+- Generación de texto en odia con respuestas ancladas al documento fuente (*grounded QA*).
+- Fidelidad numérica: copia números, fechas e importes en rupias exactamente como aparecen en el documento.
+- Rechazo calibrado: responde con la frase estándar "ଏହି ତଥ୍ୟ ଦିଆଯାଇଥିବା ଦସ୍ତାବିଜରେ ନାହିଁ" cuando la información no está en el documento.
+- Manejo de *hard negatives*: preguntas plausibles sobre datos ausentes del aviso.
+- Procesamiento de documentos escaneados (evaluado en cartas departamentales escaneadas de Odisha).
+- Capacidad multimodal heredada del modelo base (pipeline `image-text-to-text`), aunque el ajuste se centra en texto de documentos.
+- Generación determinista configurable (`do_sample=False`) y modo sin *thinking* (`enable_thinking=False`).
+- No se documenta soporte explícito de *tool calling* ni de razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Atención al ciudadano sobre avisos oficiales: un ciudadano pregunta por los plazos o requisitos de una subvención publicada en un comunicado y el modelo responde citando fechas y cuantías literales del documento, con rechazo explícito si el dato no consta.
-- Verificación de importes en ayudas y esquemas: en un portal de consulta, el modelo extrae el importe en rupias de cada beneficiario o tramo tal como aparece en el aviso, y la regla numérica permite validar automáticamente la respuesta antes de mostrarla.
-- Triaje documental en oficinas departamentales: un funcionario pega el texto de un comunicado y formula preguntas sobre números de expediente, fechas de publicación o departmentos responsables; el modelo responde solo con lo que está en el texto.
-- Generación de resúmenes con abstención: para comunicados largos, el modelo produce respuestas breves en odia sencillo, y cuando la pregunta excede el contenido devuelve la frase de rechazo, lo que reduce el riesgo de difundir información no oficial.
-- Control de calidad de OCR: tras digitalizar cartas departamentales escaneadas, se puede usar el modelo para comprobar si las cifras extraídas aparecen en el texto reconocido; las discrepancias señalan errores de OCR que requieren revisión humana.
-- Asistencia a periodistas y organizaciones civiles: consulta rápida sobre notas de prensa de PIB Bhubaneswar para localizar cifras y fechas concretas sin riesgo de que el modelo las reformule o las redondee.
-- Evaluación comparativa de modelos en lenguas de bajos recursos: sirve como referencia reproducible (código, datos y ablaciones publicados) para medir fidelidad numérica y tasas de rechazo en odia frente a modelos frontera.
+- **Atención al ciudadano sobre avisos oficiales**: un portal gubernamental puede recibir la pregunta del ciudadano junto con el texto del aviso y obtener una respuesta en odia que reproduce fechas y cuantías exactas, reduciendo el riesgo de información errónea en trámites.
+- **Verificación de importes y plazos en subvenciones**: el modelo extrae el importe en rupias y la fecha límite de un comunicado de subvención y los cita literalmente, lo que permite generar resúmenes verificables para funcionarios.
+- **Digitalización de cartas departamentales escaneadas**: dado que se evaluó sobre cartas escaneadas de departamentos de Odisha con 0,0 números erróneos por 100 respuestas, puede integrarse en un pipeline OCR + QA para consultar archivos históricos.
+- **Asistente interno para funcionarios**: un chatbot que responde preguntas sobre circulares y notas del CMO de Odisha, con rechazo explícito cuando la respuesta no consta en el documento, lo que evita que el personal actúe sobre datos inventados.
+- **Generación de FAQ a partir de comunicados de prensa**: a partir de las notas de PIB Bhubaneswar, el modelo puede producir pares pregunta-respuesta en odia para publicar en portales informativos, con la garantía de que las cifras coinciden con el original.
+- **Auditoría de respuestas automatizadas**: la regla de verificación numérica (`patra/numbers.py`) puede reutilizarse como validador posterior a cualquier sistema de QA, comprobando que cada número de la respuesta aparece en el documento fuente.
+- **Evaluación de sistemas de QA en lenguas de bajos recursos**: el conjunto de 300 preguntas sobre avisos posteriores al entrenamiento (sep–nov 2026) y las 247 preguntas fuera de dominio sirven como banco de pruebas para comparar modelos en odia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. El conjunto de evaluación son 300 preguntas sobre avisos emitidos después de los datos de entrenamiento (septiembre-noviembre de 2026); el autor advierte que las etiquetas de referencia son provisionales hasta completar la revisión por lectores nativos de odia.
+Resultados publicados por el autor sobre 300 preguntas de avisos emitidos después de los datos de entrenamiento (sep–nov 2026):
 
-| Sistema | Cifras erróneas / 100 respuestas | Cifras correctas | Rechaza lo no respondible | Rechazos erróneos |
+| Sistema | Números erróneos / 100 respuestas | Números correctos | Rechaza lo no respondible | Rechazos erróneos |
 |---|---|---|---|---|
 | Qwen3.5-4B base | 1,4 | 79,6% | 93,3% | 6,7% |
 | Patra-4B | 0,0 | 94,7% | 90,7% | 0,0% |
 | GLM-5.2 (API) | 0,0 | 91,5% | 97,3% | 0,4% |
 
-En un segundo conjunto fuera de dominio de 247 preguntas sobre cartas escaneadas de departamentos de Odisha: 0,0 cifras erróneas por cada 100 respuestas (base 3,6; GLM-5.2 1,4), 85,9% de cifras correctas (base 77,6%; GLM-5.2 89,4%) y rechazo del 92,0% de las preguntas no respondibles (GLM-5.2 100%). Los intervalos de confianza bootstrap al 95% y las ablaciones están en el archivo FINDINGS.md del repositorio.
+Resultados sobre 247 preguntas de cartas escaneadas de departamentos de Odisha (fuera de dominio):
+
+| Sistema | Números erróneos / 100 respuestas | Números correctos |
+|---|---|---|
+| Qwen3.5-4B base | 3,6 | 77,6% |
+| Patra-4B | 0,0 | 85,9% |
+| GLM-5.2 (API) | 1,4 | No disponible |
+
+El autor indica que los intervalos de confianza bootstrap al 95% y las ablaciones completas están en el archivo FINDINGS.md del repositorio.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,3 GB; el coste real de inferencia corresponde al base Qwen3.5-4B, que debe cargarse en fp16 (unos 8 GB de pesos) o cuantizado.
-- VRAM estimada: alrededor de 9-10 GB en fp16 para pesos más caché KV con contexto moderado; en cuantización de 4 bits cabría en torno a 3-4 GB de pesos, aunque no se detallan los tipos de cuantización disponibles.
-- GPU recomendadas: A100 o H100 para despliegue concurrente; RTX 4090, RTX 3090 o GPUs consumer de 12-16 GB para inferencia en fp16 de una sola petición.
-- Cabe en GPU consumer: sí, en tarjetas de 12 GB o más en fp16 y en tarjetas de 8 GB con cuantización, siempre que se cargue el base con `AutoModelForImageTextToText` y se aplique el adaptador con PEFT.
-- Opciones de despliegue: transformers + peft (ruta documentada), llama.cpp u Ollama mediante los pesos GGUF incluidos en el repo, y potencialmente vLLM o TGI con soporte de adaptadores LoRA, aunque no se documenta configuración específica.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador LoRA ocupa 0,3 GB; el modelo base Qwen3.5-4B debe cargarse aparte en precisión completa o cuantizada.
+- VRAM estimada para el modelo base a fp16: aproximadamente 8 GB solo para pesos, más overhead de activaciones y KV cache; con cuantización de 4 bits podría caber en GPUs de consumo de 8 GB, aunque no se especifican cuantizaciones oficiales del adaptador.
+- GPU recomendadas: A100 o H100 para despliegue en producción con contexto largo; RTX 4090 (24 GB) para fp16 sin problemas; RTX 3090/4080 (16-24 GB) viable en fp16 o 8 bits.
+- Cabe en GPU de consumo: sí, con el modelo base cuantizado (por ejemplo, variante GGUF) en GPUs de 8-12 GB, aunque el adaptador LoRA en formato PEFT requiere cargar el base con `AutoModelForImageTextToText`.
+- Opciones de despliegue: `transformers` + `peft` (documentado en la model card), llama.cpp/Ollama para la variante GGUF, y vLLM o TGI para servir el modelo base con el adaptador fusionado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Fidelidad numérica (benchmark del autor) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Patra-4B | 42,5 M de adaptador sobre 4B | no disponible | 0,0 cifras erróneas/100; 94,7% correctas | Apache 2.0 | Hugging Face (adaptador + GGUF) |
-| Qwen3.5-4B base | 4B | no disponible | 1,4 cifras erróneas/100; 79,6% correctas | Apache 2.0 (según base) | Hugging Face |
-| GLM-5.2 (API) | no disponible | no disponible | 0,0 cifras erróneas/100; 91,5% correctas; 97,3% de rechazo | propietaria (API) | API |
+| Patra-4B | 4B (base) + LoRA r32 | No disponible | QA anclado en odia sobre documentos gubernamentales | Apache 2.0 | Hugging Face, GGUF |
+| Qwen3.5-4B base | 4B | No disponible | Modelo generalista multilingüe con visión | Según modelo base | Hugging Face |
+| GLM-5.2 (API) | No disponible | No disponible | Modelo generalista vía API | No disponible | API |
 
-La comparación se limita a los sistemas incluidos por el autor en su evaluación. No se dispone de datos de otros adaptadores de document QA en odia ni de modelos comparables de la misma categoría en la información proporcionada.
+La comparación con GLM-5.2 es la única referencia de rendimiento publicada por el autor; no se dispone de comparativas con otros adaptadores especializados en odia ni con modelos de QA documental de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Solo responde a partir del texto proporcionado; no es una fuente de hechos sobre esquemas gubernamentales y no debe usarse sin el aviso original.
-- Los avisos escaneados requieren OCR previo y los errores de OCR se propagan directamente a la respuesta.
-- En cartas departamentales escaneadas, los modelos frontera siguen rechazando mejor las preguntas no respondibles (100% frente al 92% de Patra).
-- Las etiquetas de test son provisionales hasta que se complete la revisión por lectores nativos de odia, por lo que los resultados deben tomarse como preliminares.
-- No constituye asesoramiento legal ni oficial; siempre debe contrastarse con el aviso original.
-- Ámbito lingüístico restringido al odia; no se documenta soporte de otros idiomas.
-- No se documentan sesgos específicos ni evaluación de sesgo; el entrenamiento se limita a fuentes gubernamentales oficiales, lo que puede heredar el sesgo de selección de dichas fuentes.
-- Riesgo de alucinación mitigado por diseño (regla numérica y rechazo entrenado), pero no eliminado: la validación automática solo cubre cifras, no otro tipo de afirmaciones.
-- La carga incorrecta con `AutoModelForCausalLM` desactiva el adaptador de forma silenciosa, lo que puede llevar a desplegar el base sin saberlo.
-- Licencia Apache 2.0 permite uso comercial, pero las fuentes de datos (PIB, CMO y departamentos de Odisha) se usan con atribución a la fuente, lo que conviene respetar en productos derivados.
+- El modelo está entrenado exclusivamente para odia y para preguntas sobre documentos gubernamentales; su rendimiento fuera de ese dominio no está caracterizado.
+- Aunque el rechazo de información ausente es alto (90,7% en el conjunto de evaluación), no es perfecto: un 9,3% de preguntas no respondibles no se rechazaron en la evaluación del autor.
+- El conjunto de evaluación procede del mismo autor y del mismo pipeline de datos; no hay validación independiente publicada.
+- El adaptador requiere cargar el modelo base con `AutoModelForImageTextToText`; un error de carga con `AutoModelForCausalLM` desactiva el adaptador de forma silenciosa.
+- Los datos de entrenamiento provienen de fuentes gubernamentales con fecha anterior al 1 de septiembre de 2026; avisos posteriores o con formatos distintos pueden degradar el rendimiento.
+- Riesgo de alucinación en preguntas que requieran inferencia más allá de lo literal del documento, aunque la regla numérica en código mitiga la invención de cifras.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-4B, que puede imponer condiciones adicionales.
+- No se documentan sesgos específicos; al entrenarse sobre comunicados oficiales, puede heredar el sesgo institucional de esas fuentes.
+- El tamaño del repositorio (0,3 GB) corresponde solo al adaptador; el despliegue completo requiere descargar el modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maheswar01/patra-4b
+- Repositorio GitHub (código, pipeline de datos y resultados): https://github.com/Maheswar-Sah00/patra
+- Dataset en Kaggle: https://www.kaggle.com/datasets/maheswar1029/patra-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio con código, pipeline de datos y resultados: https://github.com/Maheswar-Sah00/patra
-- Resultados detallados y ablaciones: archivo FINDINGS.md del repositorio anterior
-- Fuentes de datos: PIB Bhubaneswar, Oficina del Ministro Principal de Odisha y sitios web de departamentos del Gobierno de Odisha (citadas en la model card)

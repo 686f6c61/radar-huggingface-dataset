@@ -2,94 +2,101 @@
 
 ## Resumen
 
-IteraCompute/granite-docling-v2-2b-NVFP4 es una cuantizacion NVFP4 (W4A16) del modelo multimodal ibm-granite/granite-docling-v2-2b de IBM, publicada por IteraCompute. El modelo base esta disenado para convertir paginas de documentos (imagenes) en XML estructurado en el formato DocLang, incluyendo tablas en OTSL, formulas en LaTeX y cajas delimitadoras de 512x512. Esta version cuantizada reduce el peso de los safetensors de 5,00 GiB (BF16) a 3,38 GiB, un 32,4% menos, manteniendo en BF16 nativo el encoder de vision, los bloques de atencion y las cabezas de decodificacion especulativa.
+`granite-docling-v2-2b-NVFP4` es una cuantizacion en formato NVFP4 (W4A16) del modelo multimodal `ibm-granite/granite-docling-v2-2b` de IBM, publicada por IteraCompute. El modelo original es un sistema de conversion de documentos a formato estructurado: recibe imagenes de paginas (documentos escaneados, PDF renderizados, capturas) y emite XML en DocLang, un lenguaje intermedio que codifica tablas OTSL, formulas LaTeX, cajas delimitadoras y jerarquia de contenido. La version NVFP4 reduce el peso de los tensores de 5,00 GiB a 3,38 GiB (un 32,4 % menos) manteniendo en BF16 nativo el codificador visual, los bloques de atencion, las cabezas de decodificacion especulativa MTP y los embeddings.
 
-La relevancia de esta publicacion es practica: permite desplegar el modelo en GPUs consumer de la generacion Blackwell (RTX 5060/5070/5080/5090) con 6-8 GB de VRAM, dejando espacio para cache KV en escenarios de alta concurrencia con `vllm serve`. La cuantizacion se aplica exclusivamente a las 72 matrices FFN del backbone de texto (proyecciones gate, up y down), usando escalas FP8-E4M3 por bloque y un `weight_global_scale` compartido entre pares gate/up alineado con vLLM.
+La relevancia de esta ficha es doble: por un lado documenta un modelo especializado en parsing de documentos multilingue con alta fidelidad (95,8 % de 1-NED de contenido sobre 20.502 paginas segun la model card del cuantizador); por otro, muestra una tecnica de cuantizacion selectiva que preserva las partes sensibles del modelo (vision, atencion, cabezas especulativas) y solo comprime las matrices FFN del backbone de texto. El resultado cabe en GPUs consumer Blackwell de 6-8 GB o mas, lo que abre el despliegue de OCR estructurado de alta calidad en hardware asequible.
 
-El modelo conserva la licencia Apache 2.0 del original y soporta 12 idiomas. Esta construido a partir del commit fijado `1188de9c73d1944d15bbd03ea8691fffe9d1ac09` del repositorio de IBM, con validacion estructural previa y sumas SHA256 publicadas.
+El modelo base tiene 2B parametros y una ventana de contexto de 131K tokens, lo que permite procesar paginas densas y documentos de varias paginas en una sola pasada. La licencia es Apache 2.0 tanto en el original como en la cuantizacion, sin restricciones para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (encoder de vision + backbone de texto Granite) con cabezas MTP de decodificacion especulativa |
-| Parametros totales | 2.683.522.544 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la model card menciona nesting XML de hasta 131K en DocLang, sin confirmar contexto maximo) |
-| Tipos de cuantizacion | NVFP4 W4A16 (E2M1, group_size=16) en FFN de texto; BF16 nativo en vision, atencion, MTP y embeddings |
+| Arquitectura | Transformer multimodal (codificador visual de 27 capas + backbone de texto Granite de 24 capas + conectores DeepStack + 3 cabezas MTP de decodificacion especulativa) |
+| Parametros totales | 2B (modelo base); recuento exacto no verificado en la informacion disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131K tokens (segun la model card del cuantizador) |
+| Tipos de cuantizacion | NVFP4 W4A16 con `group_size=16`, escalas FP8-E4M3 por bloque y `weight_global_scale` compartido; tensores protegidos en BF16 |
 | Idiomas soportados | en, zh, ja, ko, ar, de, es, fr, it, nl, pl, pt |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), libreria vLLM |
+| Formato de pesos | safetensors con `compressed-tensors`, servible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina un encoder de vision de 27 capas con conectores DeepStack y un backbone de texto Granite de 24 bloques de self-attention. Incorpora tres cabezas MTP (Multi-Token Prediction) para decodificacion especulativa con `num_speculative_tokens: 3`, lo que acelera la generacion del XML DocLang. El vocabulario incluye 133.800 embeddings y tokens especiales de localizacion `<doclang>`.
+El modelo base `granite-docling-v2-2b` combina un codificador visual de 27 capas con un backbone de texto Granite de 24 bloques de atencion. Los conectores DeepStack fusionan caracteristicas visuales en multiples profundidades del backbone, lo que ayuda a preservar detalles finos como notas al pie, glifos CJK o arabes densos y coordenadas de layout. El modelo incorpora tres cabezas de decodificacion especulativa MTP (Multi-Token Prediction), que permiten generar varios tokens por paso y acelerar la inferencia de XML DocLang. La salida se estructura en DocLang, un formato que codifica tablas OTSL, formulas LaTeX y cajas delimitadoras de 512x512.
 
-La cuantizacion de IteraCompute no reentrena el modelo: parte del checkpoint BF16 de IBM y aplica NVFP4 unicamente a las 72 matrices FFN (`model.text_model.layers.0..23.mlp.{gate,up,down}_proj`, con formas [8192, 2048] y [2048, 8192]). Se mantienen byte a byte en BF16 el encoder de vision y los mergers DeepStack (892,9 MiB), los 24 bloques de atencion (480,0 MiB), las 3 cabezas MTP (396,1 MiB) y los embeddings/lm_head (1.045,3 MiB), sumando 2,75 GiB de tensores protegidos. La fidelidad de cuantizacion reportada es de 20,466 dB de SQNR medio (minimo 20,43 dB). Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
+La model card del cuantizador no detalla la composicion del dataset de entrenamiento original (numero de tokens, mezcla de idiomas, si hubo RLHF o DPO). Lo que si documenta es el proceso de cuantizacion: se congelaron en BF16 el codificador visual completo (892,9 MiB), los conectores DeepStack, los 24 bloques de self-attention (480,0 MiB), las 3 cabezas MTP (396,1 MiB) y los embeddings y `lm_head` (1.045,3 MiB), sumando 2,75 GiB de tensores protegidos. Solo se cuantizaron a NVFP4 las 72 matrices FFN del backbone de texto (`gate_proj`, `up_proj`, `down_proj` de las 24 capas, con formas [8192, 2048] y [2048, 8192]). El SQNR medio de las FFN cuantizadas es de 20,466 dB (minimo 20,43 dB), y el `weight_global_scale` se comparte de forma identica entre pares `(gate_proj, up_proj)` para alinearse con vLLM.
 
 ## Capacidades
 
-- Conversion de imagenes de documentos a XML estructurado DocLang, con 95,8% de 1-NED de contenido sobre 20.502 paginas segun la model card.
-- Reconocimiento de tablas en formato OTSL y extraccion de formulas en LaTeX.
+- Conversion de imagenes de documentos a XML DocLang estructurado.
+- Reconocimiento de tablas en formato OTSL con alineacion de celdas.
+- Extraccion de formulas matematicas en LaTeX.
 - Deteccion de layout con cajas delimitadoras de 512x512.
-- OCR multilingue en 12 idiomas, incluyendo CJK y arabe.
-- Procesamiento de documentos densos (notas al pie, glifos complejos).
-- Decodificacion especulativa MTP de 3 tokens para acelerar la generacion.
-- Entrada image-text-to-text conversacional.
+- OCR multilingue en 12 idiomas (incluido espanol) con soporte de glifos CJK y arabes.
+- Procesamiento de documentos densos de hasta 131K tokens de contexto.
+- Decodificacion especulativa MTP con 3 cabezas para acelerar la generacion.
+- Entrada multimodal image-text (pipeline `image-text-to-text`).
+- Conversacional: soporta interaccion multi-turno segun los tags del repo.
 - No se documenta soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion de archivos historicos: el modelo convierte escaneos de paginas densas en XML DocLang estructurado, preservando tablas y formulas, adecuado por su encoder de vision en BF16 nativo que evita perdida de detalle en glifos pequenos.
-- Extraccion de tablas financieras: gracias al soporte OTSL, se pueden ingestar estados contables en PDF escaneado y obtener tablas estructuradas listas para ETL.
-- Procesamiento de documentacion tecnica con formulas: la salida LaTeX permite reutilizar ecuaciones en pipelines de publicacion cientifica o bases de conocimiento.
-- OCR multilingue en atencion al cliente: con 12 idiomas soportados, se pueden digitalizar contratos o formularios en espanol, aleman, japones o arabe en un mismo flujo.
-- Despliegue en estaciones de trabajo con GPU consumer: al ocupar 3,38 GiB, cabe en RTX 5070/5080/5090 con margen para cache KV, lo que permite servir lotes concurrentes con `vllm serve` en entornos sin acceso a A100/H100.
-- Indexacion de corpus para RAG: la conversion a DocLang estructurado facilita el chunking semantico y la extraccion de metadatos de layout antes de generar embeddings.
-- Analisis de layout en pipelines de accesibilidad: las cajas 512x512 permiten reconstruir el orden de lectura de documentos complejos para lectores de pantalla.
+- Digitalizacion de archivos administrativos: el modelo convierte PDF escaneados en XML DocLang estructurado, preservando tablas y jerarquia, lo que facilita la indexacion posterior en buscadores internos o sistemas de gestion documental.
+- Extraccion de tablas financieras: gracias al formato OTSL y a las cajas delimitadoras, se pueden reconstruir balances y estados de resultados de informes anuales escaneados sin post-procesado manual de celdas.
+- Procesamiento de documentacion tecnica multilingue: con soporte de 12 idiomas, un mismo pipeline puede digerir manuales en ingles, aleman, japones o arabe y normalizarlos a un formato comun para traduccion o busqueda.
+- Conversion de articulos cientificos a LaTeX: la deteccion de formulas matematicas y la estructura DocLang permiten reconstruir papers con ecuaciones para su reutilizacion en repositorios academicos.
+- Despliegue en estaciones de trabajo con GPU consumer: al ocupar 3,38 GiB de pesos, cabe en RTX 5060/5070/5080/5090 (6-8 GB o mas) y deja margen para cache KV en lotes concurrentes, lo que habilita OCR estructurado en local sin depender de la nube.
+- Servicio de parsing como API interna: con `vllm serve` y decodificacion especulativa MTP se puede montar un endpoint de conversion documento-a-DocLang para integrarlo en pipelines de ingestion de datos (ETL) o en sistemas RAG.
+- Auditoria de contratos y facturas: la combinacion de layout, tablas y texto permite extraer campos clave de documentos comerciales escaneados y validarlos contra esquemas, reduciendo la revision manual.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| 1-NED de contenido (DocLang, 20.502 paginas) | 95,8% |
-| SQNR medio FFN tras cuantizacion NVFP4 | 20,466 dB |
-| SQNR minimo FFN | 20,43 dB |
-| Reduccion de peso vs BF16 | 32,4% (5,00 GiB a 3,38 GiB) |
+La model card del cuantizador reporta un 95,8 % de 1-NED de contenido sobre 20.502 paginas para el modelo base, y un SQNR medio de 20,466 dB (minimo 20,43 dB) para las FFN cuantizadas a NVFP4. No se publican resultados desglosados de MMLU, HumanEval, GSM8K ni de benchmarks de OCR estandar (OmniDocBench, etc.) en la informacion disponible.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, dado que el modelo esta especializado en parsing de documentos y no en razonamiento general.
+| Metrica | Valor | Fuente |
+|---|---|---|
+| 1-NED de contenido (modelo base) | 95,8 % sobre 20.502 paginas | Model card del cuantizador |
+| SQNR medio FFN (NVFP4) | 20,466 dB | Model card del cuantizador |
+| SQNR minimo FFN (NVFP4) | 20,43 dB | Model card del cuantizador |
+| Reduccion de pesos | 32,4 % (5,00 GiB a 3,38 GiB) | Model card del cuantizador |
+| SQNR medio hermano MXFP4 | 19,03 dB | Model card del cuantizador |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3,38 GiB de pesos; con cache KV y overhead de vLLM, el autor indica un objetivo practico de 6-8 GB+.
-- GPUs recomendadas: NVIDIA Blackwell (RTX 5060, 5070, 5080, 5090); requiere soporte NVFP4 en CUDA.
-- Cabe en GPU consumer Blackwell; en generaciones anteriores (Ampere, Ada) la disponibilidad de NVFP4 puede estar limitada.
-- Despliegue: `vllm serve` con `compressed-tensors`; tambien Transformers. Configuracion especulativa sugerida: `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`.
-- Latencia y throughput: no disponibles de forma numerica; la decodificacion especulativa MTP de 3 tokens esta pensada para mejorar el throughput en generacion de XML largo.
+- VRAM estimada para pesos: 3,38 GiB en NVFP4 (frente a 5,00 GiB en BF16).
+- VRAM total para inferencia: no disponible de forma exacta; hay que sumar cache KV para 131K tokens de contexto y el estado de las cabezas MTP. En la practica, la model card apunta a GPUs de 6-8 GB o mas para lotes concurrentes.
+- GPUs recomendadas: NVIDIA Blackwell (RTX 5060, 5070, 5080, 5090) por el soporte nativo de NVFP4; tambien valido en A100, H100 y otras GPUs con soporte de `compressed-tensors` en vLLM.
+- Cabe en GPU consumer: si, en la gama RTX 50xx de NVIDIA segun la model card.
+- Opciones de despliegue: `vllm serve` con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`; Transformers para carga basica. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles de forma numerica; la model card menciona que la decodificacion especulativa MTP de 3 cabezas se preserva en BF16 para mantener el rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Peso | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| IteraCompute/granite-docling-v2-2b-NVFP4 | 2,68B | 3,38 GiB | NVFP4 W4A16 | Apache 2.0 | Objetivo Blackwell, SQNR 20,466 dB |
-| IteraCompute/granite-docling-v2-2b-MXFP4 | 2,68B | 3,35 GiB | MXFP4 | Apache 2.0 | Hermano; SQNR 19,03 dB |
-| ibm-granite/granite-docling-v2-2b | 2,68B | 5,00 GiB | BF16 | Apache 2.0 | Referencia sin cuantizar |
+| `IteraCompute/granite-docling-v2-2b-NVFP4` | 2B | 131K | NVFP4 W4A16 | Apache 2.0 | Cuantizacion selectiva; vision y atencion en BF16 |
+| `IteraCompute/granite-docling-v2-2b-MXFP4` | 2B | 131K | MXFP4 | Apache 2.0 | Hermano del mismo autor; 3,35 GiB y 19,03 dB de SQNR medio |
+| `ibm-granite/granite-docling-v2-2b` | 2B | 131K | BF16 safetensors | Apache 2.0 | Modelo base sin cuantizar; 5,00 GiB de pesos |
+| Modelos OCR/document parsing alternativos | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 solo es plenamente soportada en hardware Blackwell; en GPUs anteriores el rendimiento o la compatibilidad pueden degradarse.
-- El SQNR de 20,466 dB implica una perdida de fidelidad numerica en las FFN; aunque el autor reporta 95,8% de 1-NED, conviene validar en el dominio propio antes de produccion.
-- Modelo especializado en parsing de documentos: no es adecuado para razonamiento general, codigo o conversacion abierta.
-- Riesgo de alucinacion en la reconstruccion de contenido cuando la imagen es de baja calidad o el layout es atipico.
-- La longitud de contexto no esta confirmada en la informacion disponible; el nesting DocLang profundo puede excederla en documentos muy largos.
-- Sesgos del modelo base no documentados en la informacion proporcionada.
-- Aunque la licencia es Apache 2.0, verificar las condiciones del modelo base de IBM para uso comercial en dominios regulados.
+- La cuantizacion NVFP4 introduce error numerico en las FFN (SQNR medio 20,466 dB); aunque la model card lo presenta como alta fidelidad, no se sustituye por una evaluacion end-to-end de calidad de DocLang generado.
+- El codificador visual, la atencion, las cabezas MTP y los embeddings se mantienen en BF16, por lo que el ahorro de VRAM se limita al backbone de texto; el consumo total no se reduce en la misma proporcion.
+- Los benchmarks publicados se centran en 1-NED de contenido y SQNR; no hay datos de robustez frente a documentos degradados, rotados o con ruido.
+- Riesgo de alucinacion en la generacion de DocLang: el modelo puede inventar etiquetas o coordenadas en paginas ambiguas o de baja calidad; conviene validar la salida contra un esquema.
+- El soporte de 12 idiomas esta declarado, pero no se detalla el rendimiento por idioma; el espanol figura en la lista sin metrica especifica.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base y la cuantizacion son responsabilidad de sus respectivos autores.
+- Requiere vLLM con soporte de `compressed-tensors` y NVFP4; el despliegue en GPUs no Blackwell o en otros runtimes (llama.cpp, Ollama) no esta documentado.
+- El recuento de parametros del repo no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/IteraCompute/granite-docling-v2-2b-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/IteraCompute/granite-docling-v2-2b-NVFP4
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Version MXFP4 hermana: https://huggingface.co/IteraCompute/granite-docling-v2-2b-MXFP4
-- Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Toolkit de cuantizacion (GitHub): https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Web de IteraCompute: https://iteracompute.com/
+- Hermano MXFP4: https://huggingface.co/IteraCompute/granite-docling-v2-2b-MXFP4
+- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Web de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

@@ -2,107 +2,90 @@
 
 ## Resumen
 
-`authentrics/mixtral-expert-routing` no es un modelo de lenguaje nuevo, sino un artefacto de interpretabilidad publicado por Authentrics (autor: `authentrics`). Se trata de una reproduccion de analisis sobre el modelo base `mistralai/Mixtral-8x7B-v0.1`, en la que se estudia como el enrutador de mezcla de expertos (mixture-of-experts, MoE) de Mixtral dirige las activaciones y como esa estructura emerge a lo largo del entrenamiento. El repositorio no publica pesos derivados ni un checkpoint entrenado: la propia model card lo indica explicitamente ("no derived weights are published").
+`authentrics/mixtral-expert-routing` no es un modelo de lenguaje nuevo, sino un artefacto de interpretabilidad publicado por Authentrics sobre el modelo base `mistralai/Mixtral-8x7B-v0.1`. El repositorio contiene la demo y los resultados de un analisis de como el enrutador de mezcla de expertos (MoE) de Mixtral distribuye las activaciones entre sus expertos, y de como esa estructura emerge a lo largo del entrenamiento. El autor no publica pesos derivados: el contenido es un walkthrough reproducible con el SDK de Authentrics.
 
-El problema que aborda es el de la auditoria y el mantenimiento de checkpoints neuronales sin acceso remoto a los pesos. Authentrics es una libreria de analisis de redes neuronales (rueda de Python sobre un nucleo en C++) que permite auditar deriva de parametros y de comportamiento, eliminar datos de forma conforme sin reentrenamiento completo y optimizar en funcion de la perdida sin retropropagacion. Todo el analisis se ejecuta en local; solo los metadatos del proyecto (nombres y descripciones) se intercambian con los servidores de Authentrics.
+La relevancia es metodologica. Mixtral-8x7B es un MoE con 46,7 mil millones de parametros totales y unos 12,9 mil millones activos por token, y entender que experto procesa que tipo de input es un problema abierto de interpretabilidad. Authentrics aborda esto con dos primitivas: `activation_analysis`, que detecta deriva de comportamiento en activaciones intermedias, y `correlation_analysis`, que mide la influencia de cada capa sobre una capa de referencia (habitualmente la de salida).
 
-El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el 16 de septiembre de 2026. Es, por tanto, una pieza de caracter demostrativo orientada a investigadores en interpretabilidad de MoE, no un modelo listo para desplegar en produccion. La relevancia actual esta en que Mixtral-8x7B es uno de los MoE abiertos mas estudiados y en que las tecnicas de analisis de activaciones y correlacion entre capas son cada vez mas demandadas para gobernanza de modelos.
+El interes practico para un desarrollador es doble. Por un lado, el repositorio documenta una tecnica concreta para auditar modelos MoE sin acceso remoto a los pesos: el analisis corre en local (Linux x86_64, Python 3.11-3.13) y solo se intercambian metadatos del proyecto con los servidores de Authentrics. Por otro, sirve como caso de estudio de deriva de checkpoints, util para pipelines de mantenimiento de modelos en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica al repositorio (artefacto de analisis). Modelo base: transformer decoder-only con mezcla de expertos (MoE), 8 expertos por capa con enrutamiento top-2 |
-| Parametros totales | No aplica al repositorio. Modelo base `mistralai/Mixtral-8x7B-v0.1`: 46,7 B |
-| Parametros activos | No aplica al repositorio. Modelo base: 12,9 B por token (top-2 sobre 8 expertos) |
-| Longitud de contexto | No disponible para el artefacto. Modelo base: 32 768 tokens |
-| Tipos de cuantizacion | No disponible; el repositorio no publica pesos |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | No se publican pesos derivados. Los resultados del analisis se entregan como JSON y paneles HTML de Plotly |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Modelo base | mistralai/Mixtral-8x7B-v0.1 |
-| Modelo base (relacion) | finetune (segun la etiqueta `base_model:finetune`) |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer decoder; el repositorio es un artefacto de analisis, no un modelo entrenado |
+| Parametros totales | 46,7 mil millones (modelo base Mixtral-8x7B-v0.1) |
+| Parametros activos | ~12,9 mil millones por token (8 expertos, top-2 routing) |
+| Longitud de contexto | 32.768 tokens (modelo base); no especificado para el artefacto |
+| Tipos de cuantizacion | no disponible (no se publican pesos) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible; el repositorio no publica pesos derivados, solo salidas JSON y dashboards Plotly HTML |
 
 ## Arquitectura y entrenamiento
 
-El objeto de analisis es Mixtral-8x7B-v0.1, un transformer decoder-only de tipo sparse mixture-of-experts con 8 expertos por capa y enrutamiento top-2: de los 46,7 B de parametros totales, solo 12,9 B se activan por token. La model card del repositorio no documenta ningun entrenamiento propio del artefacto: no hay numero de tokens, composicion del dataset ni fases de RLHF o DPO asociadas a este repositorio. La etiqueta `base_model:finetune` indica unicamente una relacion de derivacion respecto al checkpoint de Mistral AI, no un proceso de ajuste descrito en la informacion disponible.
+El objeto de analisis es Mixtral-8x7B-v0.1, un transformer decoder con capa MoE por bloque: cada bloque contiene 8 expertos feed-forward y un router que selecciona los 2 expertos mas probables por token, de ahi los ~12,9 mil millones de parametros activos frente a los 46,7 mil millones totales. El analisis de Authentrics se centra precisamente en esa capa de enrutamiento: mide como se distribuyen las activaciones entre expertos y como la correlacion entre capas intermedias y la capa de salida cambia a lo largo del entrenamiento.
 
-La innovacion tecnica del repositorio reside en las dos primitivas de analisis que demuestra. La primera es `activation_analysis`, orientada a detectar deriva de comportamiento en activaciones intermedias. La segunda es `correlation_analysis`, que mide con que intensidad influye cada capa sobre una capa de referencia (habitualmente la de salida). El analisis se ejecuta integramente en la maquina del usuario mediante el SDK de Authentrics (Python 3.11-3.13, Linux x86_64; version de SDK citada: 0.35.1), que combina una rueda de Python con un nucleo en C++. El codigo de reproduccion esta en `src/analysis/mistral_moe_expert_activation.py` y las salidas en `output/mistral_moe_expert_activation/`.
+No se proporciona informacion sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF o DPO en la documentacion disponible. El artefacto en si no entrena nada: ejecuta `activation_analysis` y `correlation_analysis` sobre checkpoints de Mixtral mediante el SDK de Authentrics (v0.35.1), un wheel de Python sobre un nucleo en C++. La innovacion tecnica destacable es el modelo de ejecucion: el computo pesado ocurre en la maquina del usuario y solo se envian metadatos del proyecto (nombres, descripciones), nunca los pesos.
 
 ## Capacidades
 
-- Analisis de enrutamiento de expertos: lectura de como el enrutador top-2 de Mixtral dirige las activaciones hacia cada experto.
-- `activation_analysis`: deteccion de deriva de comportamiento en activaciones intermedias de un checkpoint.
-- `correlation_analysis`: estimacion de la influencia de cada capa sobre una capa de referencia (normalmente la de salida).
-- Auditoria de checkpoints: seguimiento de deriva de parametros y de comportamiento a lo largo de versiones.
-- Eliminacion de datos conforme sin reentrenamiento completo (eliminacion de influencia de datos sin reentrenar desde cero).
-- Optimizacion guiada por perdida sin retropropagacion.
-- Ejecucion local: los pesos nunca salen de la maquina del usuario; solo se transmiten metadatos de proyecto.
-- Generacion de informes: salidas en JSON y paneles interactivos HTML con Plotly.
-- Generacion de texto: heredada del modelo base, no es la funcion del artefacto (etiqueta `pipeline_tag: text-generation`, `endpoints_compatible`).
-- Integracion en CI: soporte de clave de API por variable de entorno (`AUTHRX_API_KEY`) para ejecucion no interactiva.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Analisis de activaciones intermedias para detectar deriva de comportamiento entre checkpoints (`activation_analysis`).
+- Analisis de correlacion capa a capa para cuantificar la influencia de cada capa sobre una capa de referencia, normalmente la de salida (`correlation_analysis`).
+- Generacion de salidas en JSON y dashboards interactivos Plotly HTML, publicados en el repositorio de experimentos del autor.
+- Reproducibilidad mediante SDK de Python instalable con `pip install authentrics`, con autenticacion por API key o variable de entorno `AUTHRX_API_KEY` para CI.
+- Ejecucion local del analisis en Linux x86_64 con Python 3.11 a 3.13.
+- El modelo base subyacente (Mixtral-8x7B-v0.1) soporta generacion de texto multilingue, pero el artefacto publicado no expone un endpoint de inferencia propio ni se documentan capacidades de tool calling, agentes o vision.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad de MoE: reproducir el analisis de enrutamiento sobre Mixtral-8x7B para estudiar que expertos se activan ante distintos tipos de entrada y como se especializan. Es el caso de uso central del repositorio.
-- Auditoria de deriva de checkpoint: comparar las activaciones intermedias de dos versiones de un mismo modelo para detectar cambios de comportamiento antes de desplegar una actualizacion en produccion.
-- Cumplimiento normativo y derecho al olvido: usar la eliminacion conforme sin reentrenamiento completo para retirar la influencia de datos concretos de un checkpoint, con trazabilidad de los metadatos del proyecto.
-- Mantenimiento de modelos en produccion: integrar `authrx` en un pipeline de CI con `AUTHRX_API_KEY` para validar que cada nuevo checkpoint no ha sufrido deriva respecto a la referencia.
-- Analisis de atribucion entre capas: aplicar `correlation_analysis` para identificar que capas intermedias determinan la salida final, util para decidir que capas congelar o ajustar en un fine-tuning posterior.
-- Estudio de eficiencia de expertos: determinar si el enrutador esta infrautilizando expertos, informacion relevante para decidir si merece la pena recortar el numero de expertos en despliegues con restricciones de memoria.
-- Formacion y transferencia de conocimiento: usar los paneles HTML de Plotly como material didactico para explicar el funcionamiento interno de un MoE en cursos o equipos de investigacion.
-- Reproducibilidad de experimentos: el codigo publico en GitHub permite repetir el analisis en local con el SDK fijado a una version concreta, evitando dependencias de resultados no verificables.
+- Auditoria de deriva en produccion: comparar las activaciones de un checkpoint de Mixtral en servicio con las de la version de referencia para detectar cambios de comportamiento antes de un despliegue, usando `activation_analysis`.
+- Investigacion de interpretabilidad en MoE: estudiar que expertos se activan para distintos tipos de input y como se especializan, con las salidas de correlacion capa a capa como base cuantitativa.
+- Validacion de fine-tunes: tras un ajuste fino de Mixtral, medir con `correlation_analysis` cuanto se han desplazado las dependencias entre capas respecto al modelo original.
+- Cumplimiento y eliminacion de datos: el SDK de Authentrics soporta eliminacion de datos conforme sin reentrenamiento completo; este repositorio sirve como ejemplo reproducible de la metodologia de analisis previa.
+- Docencia y divulgacion tecnica: el walkthrough publico, con notebooks y dashboards, es material listo para explicar el enrutamiento MoE con resultados reales en lugar de diagramas.
+- Integracion en CI/CD de modelos: automatizar la comprobacion de deriva de activaciones en cada nuevo checkpoint usando la API key por variable de entorno en un pipeline no interactivo.
+- Reproduccion de experimentos: reejecutar el analisis localmente para verificar los resultados publicados en `output/mistral_moe_expert_activation/` sin depender de infraestructura del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica de evaluacion, ni del artefacto ni del modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no evalua calidad del modelo (MMLU, HumanEval, GSM8K u otras), sino estructura interna de enrutamiento y correlacion entre capas; sus salidas son JSON y dashboards, no puntuaciones comparables entre modelos.
 
 ## Requisitos de hardware
 
-- El artefacto en si (SDK de analisis) es una rueda de Python sobre nucleo en C++, disponible para Linux x86_64 y Python 3.11-3.13. No requiere GPU para ejecutarse, pero si necesita cargar el modelo analizado.
-- Analisis de `mistralai/Mixtral-8x7B-v0.1` en precision bf16: se necesita memoria suficiente para los 46,7 B de parametros del modelo base (estimacion estandar de calculo en torno a 93 GB de VRAM, es decir, varios aceleradores).
-- Analisis con cuantizacion de 4 bits del modelo base: estimacion estandar en torno a 24-28 GB de VRAM, lo que lo situa en el limite de una RTX 4090 de 24 GB o dentro de una A100 de 40 GB.
-- GPU recomendadas para el modelo base: A100 80 GB (una o dos unidades), H100 80 GB, o configuraciones multi-GPU equivalentes. En consumer, RTX 4090 o RTX 3090 de 24 GB solo con cuantizacion agresiva.
-- Opciones de despliegue del modelo base: transformers, vLLM, llama.cpp, Ollama y TGI. El SDK de Authentrics se instala con `pip install authentrics`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Configuracion del entorno: la clave de API se guarda en `~/.local/state/authentrics/api_key` o se pasa mediante `AUTHRX_API_KEY`, lo que permite ejecucion no interactiva en CI.
+- El analisis se ejecuta sobre Mixtral-8x7B-v0.1; cargar el modelo base en precision completa requiere del orden de 90-100 GB de VRAM o memoria unificada, por lo que en la practica se necesita una GPU de 80 GB (A100, H100) o varias GPU con paralelismo de tensor.
+- No se documentan requisitos minimos de VRAM para el SDK de Authentrics ni si soporta carga cuantizada del modelo base; dato no disponible.
+- En GPU de consumo (RTX 4090 de 24 GB) no cabe el modelo base sin cuantizacion; el repositorio no confirma compatibilidad con versiones GGUF o AWQ.
+- Sistema operativo: Linux x86_64. Python 3.11 a 3.13.
+- Opciones de despliegue: el artefacto no es desplegable como servicio de inferencia; se usa mediante el SDK `authentrics`. Para servir Mixtral-8x7B se usarian herramientas externas como vLLM o TGI, fuera del alcance de este repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece sobre el modelo base, ya que el repositorio no es un modelo entrenado. Los datos de los modelos alternativos se limitan a lo verificable; el rendimiento comparado no esta disponible porque el repositorio no publica benchmarks.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad de pesos |
+| Modelo | Parametros totales / activos | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mixtral-8x7B-v0.1 (base de este artefacto) | 46,7 B | 12,9 B (top-2 de 8) | 32 768 tokens | Apache 2.0 | Publicos |
-| Qwen1.5-MoE-A2.7B | 14,3 B | 2,7 B | 32 768 tokens | No disponible | Publicos |
-| DeepSeek-V2-Lite | 15,7 B | 2,4 B | 32 768 tokens | No disponible | Publicos |
-| Este repositorio | No aplica | No aplica | No aplica | Apache 2.0 | No publica pesos derivados |
+| authentrics/mixtral-expert-routing | 46,7 B / ~12,9 B (base) | 32.768 (base) | Artefacto de interpretabilidad MoE | Apache 2.0 | Hugging Face, sin pesos derivados |
+| mistralai/Mixtral-8x7B-v0.1 | 46,7 B / ~12,9 B | 32.768 | Modelo generativo base | Apache 2.0 | Pesos completos en Hugging Face |
+| mistralai/Mixtral-8x7B-Instruct-v0.1 | 46,7 B / ~12,9 B | 32.768 | Modelo generativo ajustado a instrucciones | Apache 2.0 | Pesos completos en Hugging Face |
+| mistralai/Mixtral-8x22B-v0.1 | 141 B / ~39 B | 65.536 | Modelo generativo base de mayor escala | Apache 2.0 | Pesos completos en Hugging Face |
 
-En cuanto a la categoria real del artefacto (herramientas de interpretabilidad), las alternativas habituales son librerias de acceso a activaciones como TransformerLens o nnsight. No se dispone de datos comparativos de rendimiento entre ellas y el SDK de Authentrics en la informacion proporcionada.
+La comparacion directa es limitada: los otros tres son modelos generativos, mientras que este repositorio es un conjunto de resultados de analisis sobre el primero de ellos. No hay benchmarks de calidad que permitan situarlo frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: no se publican pesos derivados, por lo que no puede usarse para generacion de texto en produccion a partir de este repositorio.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Ausencia total de benchmarks: no hay ninguna metrica publicada que permita comparar su comportamiento con alternativas.
-- Privacidad: la model card afirma que solo se transmiten metadatos de proyecto y nunca los pesos, pero el SDK requiere una clave de API y comunicacion con los servidores de Authentrics, lo que debe validarse en entornos con requisitos estrictos de aislamiento.
-- Dependencia de plataforma: el SDK se distribuye para Linux x86_64 y Python 3.11-3.13; no se documenta soporte para otras plataformas.
-- Dependencia de version: el analisis se genero con el SDK version 0.35.1; cambios de version pueden alterar la reproducibilidad de los resultados.
-- Riesgo de interpretacion: los analisis de correlacion y de activaciones son diagnosticos estadisticos, no explicaciones causales; conviene no extraer conclusiones fuertes sobre el comportamiento del modelo a partir de ellos.
-- Coste de hardware: reproducir el analisis sobre Mixtral-8x7B exige memoria muy superior a la de una GPU de consumo en precision completa.
-- Idiomas y sesgos: al no publicar el artefacto datos propios de entrenamiento ni evaluacion multilingue, no puede caracterizarse el comportamiento linguistico ni los sesgos; estos serian los del modelo base.
-- Licencia: el repositorio se declara bajo Apache 2.0, lo que en principio permite uso comercial, pero al no incluir pesos la licencia afecta al codigo y a los resultados de analisis, no a un modelo utilizable.
-- Contenido de la ficha: la informacion de esta ficha proviene exclusivamente de la model card y de los metadatos de Hugging Face; los resultados de la busqueda web realizada no contenian enlaces relevantes sobre este modelo.
+- No es un modelo utilizable para generacion: no publica pesos derivados ni un endpoint propio; quien quiera inferencia debe usar `mistralai/Mixtral-8x7B-v0.1` directamente.
+- Los resultados de interpretabilidad corresponden a un unico modelo base y a la version 0.35.1 del SDK; pueden no generalizarse a otros MoE ni a futuras versiones de la herramienta.
+- El analisis requiere una API key de Authentrics y, aunque los pesos no salen de la maquina, si se envian metadatos del proyecto a sus servidores; conviene revisar las condiciones antes de usarlo con modelos o datos sensibles.
+- Compatibilidad de plataforma restringida a Linux x86_64 y Python 3.11-3.13; no se documenta soporte para macOS, Windows nativo ni ARM.
+- El modelo base Mixtral-8x7B-v0.1 no esta ajustado a instrucciones, por lo que sus sesgos y riesgos de alucinacion son los del checkpoint base y no se mitigan en este repositorio.
+- La licencia Apache 2.0 permite uso comercial del artefacto y del modelo base, pero el uso del SDK de Authentrics esta sujeto a sus propios terminos de servicio, no detallados en la model card.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay validacion independiente de los resultados publicados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/authentrics/mixtral-expert-routing
-- Modelo base: https://huggingface.co/mistralai/Mixtral-8x7B-v0.1
-- Codigo y resultados del analisis: https://github.com/Authentrics-ai/authentrics-model-analysis-experiments
-- Ejemplos y guia de usuario del SDK: https://github.com/Authentrics-ai/authentrics-analysis-examples
-- Aplicacion y claves de API: https://app.authentrics.ai/
-- Documentacion y referencia de la API: https://app.authentrics.ai/docs
+- Modelo en Hugging Face: https://huggingface.co/authentrics/mixtral-expert-routing
+- Repositorio de experimentos: https://github.com/Authentrics-ai/authentrics-model-analysis-experiments#mistralmixtral-moe-expert-activation
+- Ejemplos y guia de usuario: https://github.com/Authentrics-ai/authentrics-analysis-examples
+- Aplicacion y API keys: https://app.authentrics.ai/
+- Documentacion y referencia de API: https://app.authentrics.ai/docs
 - Contacto: info@authentrics.ai
+- Modelo base: https://huggingface.co/mistralai/Mixtral-8x7B-v0.1

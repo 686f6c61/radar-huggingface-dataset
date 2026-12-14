@@ -2,104 +2,102 @@
 
 ## Resumen
 
-XR0 LIBERO fp16-ov es un paquete de política (policy package) en formato OpenVINO del modelo vision-language-action Xiaomi-Robotics-0-LIBERO, desarrollado originalmente por Xiaomi Robotics y convertido por el usuario pawanpaudel93. El paquete está pensado para el motor `ov-policy` de Cascadia (tipo `xr0`) y permite ejecutar la política robótica en CPUs y GPUs Intel, sin necesidad de PyTorch en el momento de la inferencia. El repositorio ocupa 9,2 GB y se distribuye con licencia Apache-2.0.
+xr0-libero-fp16-ov es un paquete de política (policy package) en formato OpenVINO del modelo vision-language-action Xiaomi-Robotics-0-LIBERO, desarrollado originalmente por Xiaomi Robotics y convertido por el usuario pawanpaudel93. El modelo resuelve el problema de control robótico de manipulación en el benchmark LIBERO: recibe una imagen de cámara base, una imagen de muñeca, el estado del robot y una instrucción en lenguaje natural, y genera una secuencia de acciones motoras de 7 dimensiones. Su relevancia radica en que permite ejecutar un VLA sobre hardware Intel (CPU e iGPU) sin necesidad de GPU dedicada, mediante el motor ov-policy de Cascadia.
 
-El modelo resuelve el problema de desplegar una política VLA entrenada para el benchmark LIBERO en hardware Intel con un grafo OpenVINO de precisión mixta: grafo en float32 con pesos en fp16, y el ruido interno del modelo sustituido por una entrada explícita `noise`. La interfaz es compacta: recibe un vector de estado de 8 dimensiones, dos imágenes RGB de 256x256 (vista base y muñeca izquierda) y una tarea en texto, y devuelve una secuencia de 30 acciones de 7 dimensiones.
+La conversión no es un simple export: corrige un error del port de PyTorch de Intel, que denoizaba las 32 dimensiones de acción en inferencia en lugar de aplicar la máscara de inferencia nativa de Xiaomi (que conserva 7 de 32 dimensiones). El paquete incorpora además el chunk nativo de 10 acciones del modelo original y sustituye el ruido en grafo por una entrada `noise`. El resultado es un grafo en float32 con pesos fp16 de 18,5 GB.
 
-Es relevante ahora porque demuestra la viabilidad de portar políticas VLA a OpenVINO con paridad funcional verificada frente al port de PyTorch de Intel en el benchmark `libero_spatial`, y porque abre la puerta a inferencia en GPUs integradas (se reportan resultados en una Arc 140V). La contrapartida es que el motor de servicio necesario aún no está en una release pública de Cascadia.
+La arquitectura subyacente es la del checkpoint Xiaomi-Robotics-0-LIBERO, un modelo de difusión de acciones condicionado por visión y lenguaje; los detalles de parámetros y contexto del modelo base no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | vision-language-action (política robótica); arquitectura interna del modelo base no detallada en la información disponible |
+| Arquitectura | Vision-language-action (VLA) con difusión de acciones; detalles del backbone no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (pesos) con grafo en float32; no se documentan otras variantes |
-| Idiomas soportados | no disponible (la entrada de tarea es texto, pero no se especifican idiomas) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (entrada: instrucción de tarea, sin límite documentado) |
+| Tipos de cuantizacion | fp16 (pesos) con grafo float32; no se documentan otras variantes |
+| Idiomas soportados | no disponible (instrucciones de tarea en inglés en los ejemplos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO (policy package para el motor `ov-policy` de Cascadia); no se distribuyen safetensors ni GGUF en este repo |
-
-Entradas y salidas del grafo:
-
-| Elemento | Tipo y forma |
-|---|---|
-| `state` | [8] |
-| `images.base` | [3, 256, 256], uint8 RGB |
-| `images.wrist_left` | [3, 256, 256], uint8 RGB |
-| `task` | escalar (texto) |
-| `noise` | entrada explícita (sustituye el ruido interno del grafo) |
-| `action` | [30, 7] |
+| Formato de pesos | OpenVINO IR (grafo float32, pesos fp16); tamaño del repo 18,5 GB |
+| Entradas | `state` [8], `images.base` [3, 256, 256], `images.wrist_left` [3, 256, 256], `task` [] |
+| Salidas | `action` [10, 7] (10 acciones por llamada, 7 dimensiones reales de LIBERO, desnormalizadas) |
+| Modelo base | XiaomiRobotics/Xiaomi-Robotics-0-LIBERO (revision fc04bbdcc53e498695cfad95d1199091396ef55b) |
+| Motor de servicio | Cascadia `ov-policy` (kind `xr0`), build no incluido en release |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Xiaomi-Robotics-0-LIBERO (número de parámetros, composición del backbone de visión y lenguaje, datos de entrenamiento o uso de RLHF). Lo que sí se documenta es el proceso de conversión: Intel's exporter (physical-ai-studio, commit `8f132416`) generó un grafo OpenVINO en float32 con pesos en fp16, y se sustituyó el ruido generado dentro del grafo por una entrada `noise` externa, lo que permite controlar la estocasticidad de la política desde el cliente.
+El modelo base es un VLA de Xiaomi Robotics que combina percepción visual (dos cámaras: base y muñeca izquierda, a 256×256), estado proprioceptivo de 8 dimensiones e instrucción textual, y genera acciones mediante un proceso de difusión sobre un espacio de 32 dimensiones. La máscara de inferencia nativa de Xiaomi selecciona las 7 dimensiones con desviación típica superior a 1e-5 en `action_config.libero_all`, y el evaluador oficial ejecuta las 10 acciones de cada llamada.
 
-El modelo base está ajustado para LIBERO, un conjunto de benchmarks de manipulación robótica. La política produce chunks de 30 acciones de 7 grados de libertad a partir de observaciones visuales y de estado, con la instrucción de tarea como condicionamiento textual. La verificación de paridad se realizó contra el port de PyTorch de Intel, no contra el checkpoint original de Xiaomi, lo que se indica explícitamente como pendiente.
+La conversión a OpenVINO parte del exportador de Intel (physical-ai-studio, commit 8f1324161ece) y aplica tres cambios: inserción de la máscara de acción de inferencia de Xiaomi antes del proyector de acciones, chunk de 10 acciones en los grafos `noise` y `action`, y sustitución del ruido en grafo por una entrada `noise` explícita. No se dispone de información sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de acciones robóticas: produce secuencias de 30 pasos con 7 dimensiones por acción a partir de estado e imágenes.
-- Condicionamiento por lenguaje: acepta una instrucción de tarea en texto para guiar la política.
-- Entrada visual multivista: procesa simultáneamente una cámara base y una cámara de muñeca izquierda a 256x256.
-- Inferencia en CPU y GPU Intel mediante OpenVINO, sin dependencia de PyTorch en tiempo de ejecución.
-- Control de estocasticidad: la entrada `noise` permite reproducir o variar muestreos de la política.
-- Integración con el motor `ov-policy` de Cascadia (tipo `xr0`).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo thinking.
+- Control robótico de manipulación: genera trayectorias de acción de 7 dimensiones (posición y orientación del efector) a partir de instrucciones en lenguaje natural.
+- Percepción visual multimodal: procesa simultáneamente imagen de cámara base e imagen de muñeca a 256×256 píxeles RGB.
+- Condicionamiento por lenguaje: acepta una instrucción de tarea por llamada, formateada como `task.capitalize() + "."` según el evaluador de Xiaomi.
+- Generación de chunks de acción: produce 10 acciones por inferencia, lo que reduce la frecuencia de llamadas al modelo.
+- Integración con estado proprioceptivo: consume un vector de estado de 8 dimensiones.
+- Ejecución en hardware Intel: soporta CPU e iGPU mediante OpenVINO, sin requerir GPU dedicada.
+- No se documentan capacidades de tool calling, agentes multi-paso, matemáticas, código ni audio.
 
 ## Casos de uso
 
-- Evaluación de políticas VLA en el benchmark LIBERO: el paquete permite reproducir `libero_spatial` con 10 tareas y 3 repeticiones, útil para comparar implementaciones sin depender de PyTorch.
-- Despliegue en estaciones de trabajo Intel sin GPU dedicada: al ejecutarse en CPU mediante OpenVINO, permite probar políticas robóticas en portátiles y equipos de laboratorio convencionales.
-- Prototipado en GPUs integradas: los resultados reportados en una Arc 140V (unos 232 ms por chunk de 30 pasos) lo hacen adecuado para bancos de pruebas de bajo coste.
-- Validación de pipelines de conversión: sirve como referencia para verificar exportadores OpenVINO de modelos VLA, comparando salidas contra el port de PyTorch.
-- Investigación en manipulación con instrucciones en lenguaje: permite estudiar cómo varía el comportamiento de la política con distintas formulaciones de tarea.
-- Integración en simuladores y entornos de evaluación: el formato de entradas y salidas (estado, dos imágenes, tarea, ruido) encaja en bucles de control que consuman chunks de 30 acciones.
-- Reproducibilidad de experimentos: la entrada `noise` explícita facilita fijar semillas y repetir ejecuciones en estudios comparativos.
+- Manipulación robótica en laboratorio con LIBERO: ejecutar tareas de `libero_spatial` (por ejemplo, colocar un cuenco sobre un plato) sobre un robot real o simulado, usando el paquete como política de control con el motor Cascadia.
+- Prototipado en hardware de consumo Intel: desplegar un VLA en un portátil con Intel Core Ultra 7 258V y Arc 140V iGPU para experimentar con políticas robóticas sin comprar GPU NVIDIA; el paquete reporta unos 216 ms por llamada en GPU f16.
+- Evaluación comparativa de exports: usar el paquete como referencia corregida frente al export previo de Intel, verificando la alineación con el modelo PyTorch de Xiaomi (diferencia de 5,5e-4 normalizado en CPU f32).
+- Investigación en conversión de modelos VLA: servir como ejemplo de cómo aplicar máscaras de acción y chunks nativos al portar un modelo de difusión de acciones a OpenVINO IR.
+- Despliegue en entornos con CPU dedicada: escenarios donde no hay GPU disponible y la latencia de 5,5–7 s por llamada en CPU f32 es aceptable, por ejemplo en evaluación offline por lotes.
+- Replicación de experimentos LIBERO: reproducir los resultados del evaluador de Xiaomi (27/30 en `libero_spatial`, 10 tareas × 3 episodios, seed 7) con el formato de tarea verbatim.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Referencia |
-|---|---|---|
-| LIBERO `libero_spatial` (10 x 3), Arc 140V GPU f16 | 27/30 | 27/30 del port de PyTorch de Intel (CPU f32) |
-| Latencia por chunk de 30 pasos, Arc 140V GPU f16 | ~232 ms | no disponible para otras plataformas |
-| Diferencia numérica frente al port de PyTorch de Intel | dentro de 3.2e-3 | — |
+| Metrica | Valor |
+|---|---|
+| LIBERO `libero_spatial` (10 tareas × 3 episodios, seed 7, Arc 140V GPU f16) | 27/30 con tarea verbatim; 26/30 con formato `task.capitalize() + "."` |
+| Diferencia vs. PyTorch f32 de Xiaomi (CPU f32, OpenVINO) | 5,5e-4 normalizado (2,1e-4 en unidades de acción servidas) |
+| Diferencia vs. PyTorch f32 de Xiaomi (mismo export con pesos f32) | 7,0e-7 |
+| Diferencia vs. referencia PyTorch f32 (GPU f16, Arc 140V) | 1,2e-3 en unidades servidas |
+| Latencia por llamada (Arc 140V iGPU, f16) | ~216 ms |
+| Latencia por llamada (CPU f32) | ~5,5–7 s |
+| Error del export previo de Intel | Hasta 0,55 normalizado en las 7 dimensiones reales de LIBERO |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparación contra el modelo original de Xiaomi, que el autor indica como pendiente.
+No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 9,2 GB, lo que da una cota superior del peso en disco del paquete.
-- GPU recomendadas: se han verificado resultados en una GPU Intel Arc 140V (integrada); no se documentan pruebas en A100, H100 ni RTX 4090.
-- CPU: soportado mediante OpenVINO en procesadores Intel.
-- Cabe en GPU de consumo: sí, al menos en GPUs integradas Intel Arc; no se confirma para GPUs discretas de otros fabricantes.
-- Opciones de despliegue: motor `ov-policy` de Cascadia (`cascadia run ./xr0-libero-fp16-ov --engine ov-policy --device GPU`); se requiere una build de Cascadia con este tipo de política, aún no incluida en una release (en revisión en labscommunity/cascadia).
-- Latencia y throughput: aproximadamente 232 ms por chunk de 30 acciones en Arc 140V con fp16; no se documentan cifras para CPU.
+- VRAM/almacenamiento: el repo ocupa 18,5 GB; el grafo es float32 con pesos fp16, por lo que la huella en memoria es del orden de decenas de GB si se carga completo en RAM o memoria unificada.
+- GPU recomendadas: iGPU Intel Arc 140V (probada, ~216 ms por llamada); no se documentan pruebas en A100, H100 ni RTX 4090.
+- CPU: Intel Core Ultra 7 258V probado con OpenVINO 2026.4.1 (~5,5–7 s por llamada en f32); otras CPU Intel no documentadas.
+- Cabe en hardware de consumo Intel con memoria unificada; no se especifica requisito mínimo de RAM.
+- Despliegue: motor Cascadia `ov-policy` (`cascadia run ./xr0-libero-fp16-ov --engine ov-policy --device GPU`), que requiere un build de Cascadia con este tipo de política, aún no incluido en release (labscommunity/cascadia, en revisión). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de robótica y no de texto generativo.
+- Throughput: no disponible más allá de la latencia por llamada indicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento LIBERO spatial | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| xr0-libero-fp16-ov (este) | VLA en OpenVINO | no disponible | 27/30 (10 x 3) | Apache-2.0 | Hugging Face, requiere Cascadia en revisión |
-| Xiaomi-Robotics-0-LIBERO (original) | VLA | no disponible | no disponible en esta información | no disponible en esta información | Hugging Face |
-| Port de PyTorch de Intel | VLA en PyTorch | no disponible | 27/30 (10 x 3) | no disponible en esta información | no disponible como repo independiente en esta información |
+| xr0-libero-fp16-ov (este) | no disponible | no disponible | 27/30 en `libero_spatial` (GPU f16) | Apache-2.0 | Hugging Face, requiere Cascadia con `ov-policy` |
+| Xiaomi-Robotics-0-LIBERO (base) | no disponible | no disponible | Referencia del evaluador de Xiaomi; no se publican cifras en la información disponible | Apache-2.0 | Hugging Face |
+| Export previo de Intel (physical-ai-studio) | no disponible | no disponible | Hasta 0,55 de error normalizado en acciones | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con otras familias de políticas VLA (por ejemplo, OpenVLA u otras) en parámetros, contexto o rendimiento dentro de la información proporcionada.
+No se dispone de datos de otros VLA comparables (por ejemplo, OpenVLA o π0) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La comparación de paridad se hizo contra el port de PyTorch de Intel, no contra el checkpoint original de Xiaomi; la equivalencia con el modelo de origen está pendiente de verificar.
-- El motor necesario (`ov-policy` de Cascadia, tipo `xr0`) no está en ninguna release pública: solo funciona con una build en revisión, lo que limita su uso en producción hoy.
-- El paquete está especializado en LIBERO y en el entorno de manipulación para el que fue ajustado; no se documenta generalización a otras tareas o robots.
-- Solo se ha verificado en una GPU Intel Arc 140V; el rendimiento en otras plataformas es desconocido.
-- No se documentan sesgos, riesgos de alucinación ni comportamiento fuera de distribución para políticas robóticas; en robótica, los fallos de política pueden tener consecuencias físicas y requieren supervisión y límites de seguridad.
-- La licencia Apache-2.0 permite uso comercial, pero al ser una copia modificada del modelo base, conviene revisar también las condiciones del checkpoint original.
-- El repositorio no incluye información sobre idiomas soportados en la instrucción de tarea ni sobre límites de longitud del texto de tarea.
+- El paquete requiere un build de Cascadia con el motor `ov-policy` que aún no está en release; no es desplegable con herramientas estándar de inferencia.
+- La latencia en CPU f32 (5,5–7 s por llamada) es incompatible con control robótico en tiempo real; solo la iGPU alcanza ~216 ms.
+- El formato de la instrucción de tarea afecta al rendimiento: el formato verbatim dio 27/30 frente a 26/30 con el formato de Xiaomi, una diferencia de una tarea sobre 30.
+- El modelo está especializado en tareas LIBERO de manipulación; no se documentan capacidades de texto general, código ni matemáticas.
+- No se dispone de información sobre sesgos, riesgo de alucinación en instrucciones ambiguas ni comportamiento fuera de distribución.
+- Los idiomas soportados no están documentados; los ejemplos de tarea están en inglés.
+- Es una copia modificada del modelo base: los resultados pueden diferir de los del checkpoint original de Xiaomi en otros entornos.
+- Licencia Apache-2.0 permite uso comercial, pero el despliegue depende de Cascadia, cuyo estado de release conviene verificar antes de producción.
+- Solo se han validado 7 de las 32 dimensiones de acción; las 25 restantes se descartan por máscara y no deben interpretarse como salidas útiles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pawanpaudel93/xr0-libero-fp16-ov
 - Modelo base: https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-0-LIBERO
-- Repositorio Cascadia (motor `ov-policy`): https://github.com/labscommunity/cascadia
-- Exportador de Intel (physical-ai-studio, commit `8f132416`): no disponible como URL en la información proporcionada
+- Repositorio Cascadia: https://github.com/labscommunity/cascadia
+- Exportador de Intel (physical-ai-studio): no disponible como URL directa en la información proporcionada

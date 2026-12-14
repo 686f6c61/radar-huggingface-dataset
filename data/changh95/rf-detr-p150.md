@@ -2,112 +2,99 @@
 
 ## Resumen
 
-changh95/rf-detr-p150 es un port del modelo de deteccion de objetos RF-DETR-base de Roboflow (entrenado sobre las 91 clases de COCO) para ejecutarse integramente en una unica tarjeta Tenstorrent Blackhole p150a mediante tt-nn. No es un modelo entrenado desde cero: los pesos son los de Roboflow/rf-detr-base fijados al commit `7b95b089788e`, y lo que aporta este repositorio es el empaquetado y el codigo de servicio para el acelerador de Tenstorrent, con entrada de imagen y salida de cajas etiquetadas.
+RF-DETR-p150 es un paquete de despliegue del modelo RF-DETR-Base (RF-DETR-B) de Roboflow, un detector de objetos en tiempo real basado en transformer con 29,0 millones de parametros, entrenado sobre el conjunto COCO. El paquete lo publica el usuario changh95 y no modifica los pesos originales: lo que anade es la infraestructura para ejecutar el modelo sobre aceleradores Tenstorrent p150 mediante ttnn y tt-metal, con un servidor HTTP propio que expone el endpoint `/predict`.
 
-El modelo resuelve deteccion de objetos en tiempo real: recibe una imagen (que se reescala a 560x560), y devuelve detecciones con etiqueta, identificador de clase, puntuacion de confianza y caja delimitadora en pixeles de la imagen original. La inferencia medida en p150a es de aproximadamente 41 ms en dispositivo y unos 50 ms de extremo a extremo servida por HTTP, lo que equivale a unas 20 FPS con lote 1.
+El modelo resuelve deteccion de objetos en imagenes estaticas para las 80 categorias de COCO. Recibe una imagen PNG o JPEG, la reescala a 560x560 y devuelve cajas etiquetadas y puntuadas en las coordenadas de píxel de la imagen original. Su interes actual reside en que demuestra el port a hardware Tenstorrent de un detector transformer de ultima generacion, con latencias de inferencia del orden de 3 ms por imagen en el dispositivo.
 
-Su relevancia es doble. Por un lado, demuestra que un transformer de deteccion de la familia DETR puede servirse por HTTP sobre la pila tt-metal/tt-nn con una concordancia de IoU del 98,67% frente a la referencia fp32. Por otro, es un ejemplo de publicacion reproducible en el catalogo de Tenstorrent: repositorio de 5,9 GB empaquetado con tt-model-manager 0.1.0 (manifest schema 5.1) y licencia Apache-2.0 tanto en pesos como en codigo.
+La ficha describe tanto el modelo subyacente (arquitectura, entrenamiento y capacidades de RF-DETR-B) como el empaquetado especifico para p150, que condiciona fuertemente los requisitos de hardware, el formato de despliegue y el tipo de API disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de deteccion de la familia DETR (RF-DETR), con backbone y decoder de deteccion, ejecutado con tt-nn sobre tt-metal |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | bf16 en dispositivo; no se publican variantes GGUF, INT8, FP8 ni AWQ |
-| Idiomas soportados | no disponible; las 91 clases COCO se devuelven etiquetadas en ingles |
-| Licencia | Apache-2.0 (pesos y codigo de port y serving) |
-| Formato de pesos | Pesos originales de Roboflow/rf-detr-base descargados a la cache de Hugging Face (no incluidos en la imagen); codigo de servicio en `code/` |
-| Resolucion de entrada | 560x560 fija, con reescalado que aplasta la relacion de aspecto |
-| Numero de clases | 91 (COCO) |
-| Tamano del repositorio | 5,9 GB |
-| Hardware objetivo | 1x Tenstorrent Blackhole p150a (mesh P150), validado con tt-metal `v0.78.0-dev20260820` (main `8b98410e730`) |
-| API de servicio | `POST /predict`, `GET /health`, `GET /info` en el puerto 20000 |
+| Arquitectura | Detection transformer (DETR) con backbone DINOv2-S/14, atencion ventaneada, proyector C2f, seleccion de queries en dos etapas y decodificador de 3 capas con atencion deformable y 300 object queries |
+| Parametros totales | 29,0 M (RF-DETR-Base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de 560x560 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; las etiquetas son las 80 clases de COCO en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos originales de `Roboflow/rf-detr-base` en el commit `7b95b089`; el paquete se distribuye como imagen Docker con manifiesto de tt-model-manager 0.1.0 (schema 5.1) |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR pertenece a la familia de detectores DETR: un modelo de deteccion basado en transformer que predice conjuntos de objetos (etiqueta, puntuacion y caja) en lugar de depender de anclas y supresion de no maximos. El modelo se entreno sobre COCO con 91 clases, segun la informacion de la model card, que remite al articulo arXiv:2511.09554 para los detalles del metodo. Los hiperparametros de entrenamiento, el numero de tokens vistos, la composicion exacta del dataset y si se aplicaron etapas de ajuste con RLHF o DPO no estan disponibles en la informacion proporcionada, ya que este repositorio es un port y no una replica del entrenamiento.
+RF-DETR-B es un detector tipo DETR que combina un backbone DINOv2-S/14 con atencion ventaneada, un proyector C2f que adapta las caracteristicas del backbone, un mecanismo de seleccion de queries en dos etapas y un decodificador de 3 capas con atencion deformable sobre 300 object queries. La imagen de entrada se deforma a 560x560 y el modelo emite, para cada query, logits sobre las clases y una caja normalizada en formato cx, cy, w, h. La salida final se filtra por umbral de confianza (sigmoide del mejor logit de clase) y se ordena por puntuacion.
 
-La innovacion tecnica de este repositorio esta en la ejecucion, no en el entrenamiento. El grafo completo del RF-DETR-base se ejecuta en una unica p150a con precision bf16 usando tt-nn, y el autor reporta una correlacion de Pearson (PCC) de 0,998 a 0,9998 en los mapas de caracteristicas del backbone frente a la implementacion de referencia en torch, lo que indica una degradacion numerica muy contenida. El servicio expone inferencia sincrona por HTTP con preprocesado, inferencia y postprocesado medidos por separado, y publica la procedencia exacta del binario (commit de tt-metal `8b98410e730bb504fea43a88609756e34821d91d` y digest sha256 de `code/` `7eda8ae5eb35aa1e`).
+El entrenamiento se realizo sobre COCO, segun indica la model card original referenciada. El paquete de changh95 no reentrena ni modifica los pesos: el commit `7b95b089` de `Roboflow/rf-detr-base` se descarga en tiempo de despliegue y se ejecuta mediante kernels compilados para el dispositivo p150. La innovacion tecnica del paquete es de infraestructura: port del grafo a ttnn/tt-metal, servidor HTTP con preprocesado en CPU del host (decodificacion, redimensionado y normalizacion) e inferencia en el acelerador, con tiempos desglosados por etapa en cada respuesta.
 
 ## Capacidades
 
-- Deteccion de objetos: devuelve una lista de detecciones con `label`, `label_id`, `score` y `box` en formato `[x1, y1, x2, y2]` en pixeles de la imagen original.
-- Clasificacion dentro de las 91 clases de COCO, incluidas categorias frecuentes como personas, vehiculos, animales y objetos de interior.
-- Umbral de confianza configurable por peticion mediante el parametro `threshold` (valor por defecto 0,5).
-- Limite de detecciones configurable por peticion mediante `max_detections` (valor por defecto 100).
-- Ordenacion de resultados por puntuacion descendente.
-- Entrada de imagen en base64, en formato PNG o JPEG, con una imagen por peticion.
-- Endpoints de salud y metadatos (`GET /health`, `GET /info`) para integracion en orquestadores.
-- Metricas de tiempo desglosadas en la propia respuesta (`preprocess`, `inference`, `postprocess`, `total`).
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, uso de agentes ni capacidades conversacionales: es exclusivamente un detector de objetos de una sola pasada.
+- Deteccion de objetos en imagenes estaticas para las 80 categorias de COCO, una imagen por peticion.
+- Salida con etiqueta, `label_id` de COCO, puntuacion y caja en píxeles de la imagen original, ademas de la caja normalizada cx, cy, w, h.
+- Umbral de confianza configurable (`threshold`, 0 a 1, por defecto 0,5) y limite de detecciones (`max_detections`, 1 a 300, por defecto 100).
+- Opcion `return_raw` para obtener los logits [300][91] y las cajas normalizadas [300][4] de todas las queries, util para postprocesado propio.
+- Entrada de hasta 8192 px por lado y 32 MB, con soporte de prefijo `data:image/...;base64,`.
+- Endpoints de estado `GET /health` y `GET /info`; `GET /v1/models` es un stub, no una API de chat compatible con OpenAI.
+- API Python equivalente (`rf_detr.RFDETRBase`) descrita en `code/PYTHON.md`, con ejemplo en `examples/quickstart.py`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni conversacion multi-turno.
 
 ## Casos de uso
 
-- Inspeccion visual en linea de fabricacion: el modelo se ejecuta en una p150a junto a la linea de produccion y clasifica piezas o detecta defectos dentro de las clases COCO relevantes, con una latencia de unos 50 ms por imagen que permite cubrir cadenas de captura de 20 FPS.
-- Pre-anotacion de datasets de vision: el endpoint `/predict` se puede invocar desde un script de etiquetado para generar cajas iniciales sobre lotes de imagenes y reducir el trabajo manual de anotacion antes de una revision humana.
-- Monitorizacion de trafico y conteo de vehiculos: al detectar coches, autobuses, camiones y motocicletas, sirve como modulo de conteo en aplicaciones de analisis de aforo viario cuando solo se necesitan las 91 clases COCO.
-- Control de inventario en retail: deteccion de productos y personas en imagenes de estanteria o de tienda, integrada en un backend que consume el JSON de detecciones con puntuaciones para filtrar falsos positivos.
-- Analisis de imagenes en el borde (edge) con hardware no CUDA: al ejecutarse integramente en una Blackhole p150a mediante tt-nn, encaja en despliegues donde se quiere evitar una GPU NVIDIA en el nodo de inferencia.
-- Automatizacion de pipelines de ingesta documental o fotografica: filtrado de imagenes irrelevantes o etiquetado automatico previo a un sistema de busqueda, aprovechando el endpoint HTTP y los parametros `threshold` y `max_detections` por peticion.
-- Robotica y automatizacion industrial: modulo de percepcion para tareas de agarre o evitacion de obstaculos limitadas a categorias COCO, con la p150a como acelerador dedicado y sin compartir el dispositivo con otra carga de trabajo.
-- Vigilancia y seguridad perimetral: deteccion de personas y vehiculos en fotogramas concretos, con la salvedad de que el modelo procesa una imagen por peticion y no implementa seguimiento entre fotogramas.
+- Etiquetado offline de colecciones de imagenes: el modelo procesa una imagen por peticion y devuelve cajas en coordenadas originales, lo que permite generar preanotaciones para revision humana en pipelines de anotacion.
+- Prototipado de sistemas de vision en produccion sobre hardware Tenstorrent: el servidor HTTP con latencias desglosadas por etapa facilita medir el coste real de preprocesado, inferencia y postprocesado antes de escalar.
+- Analisis de imagenes en entornos de investigacion: la opcion `return_raw` expone los logits y cajas de las 300 queries, lo que permite estudiar calibracion, solapamiento de queries y comportamiento del umbral.
+- Deteccion en aplicaciones de vigilancia o monitorizacion con categorias COCO (personas, vehiculos, animales, mobiliario): el modelo cubre las 80 clases estandar y devuelve puntuaciones para filtrar falsos positivos.
+- Clasificacion y localizacion en herramientas de accesibilidad o analisis de documentos fotografiados, aprovechando la entrada de hasta 8192 px por lado para preservar detalle en imagenes de alta resolucion.
+- Benchmarking de aceleradores: comparar el rendimiento de p150 frente a GPU en un detector transformer pequeno y bien definido, con tiempos medidos por el propio servidor en cada respuesta.
+- Integracion en servicios internos mediante el endpoint `/predict` con payload JSON base64, sin dependencia de APIs propietarias ni de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Concordancia de Detection-IoU frente a la referencia fp32 (imagen de demo) | 98,67 (2 gatos + 2 mandos; IoU por objeto entre 0,96 y 0,99) |
-| PCC de los mapas de caracteristicas del backbone frente a torch | 0,998-0,9998 |
-| Inferencia servida por HTTP (caliente, lote 1, 560x560) | ~41 ms en dispositivo, ~50 ms de extremo a extremo (~20 FPS) |
-| Desglose de tiempos del ejemplo de la model card | preprocesado 2,7 ms; inferencia 43,4 ms; postprocesado 0,4 ms; total 69,4 ms |
-| Ejemplo de detecciones devueltas | 5 detecciones sobre una imagen de 640x480 con entrada de 560x560; `cat` con score 0,960 y `remote` con score 0,903 |
-
-No se han publicado en la informacion disponible resultados de mAP sobre COCO ni comparaciones numericas con otros detectores. Las cifras anteriores miden fidelidad numerica frente a la implementacion de referencia y latencia, no calidad absoluta de deteccion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye medidas de latencia del servidor para la imagen de demostracion (640x480): decodificacion 13,46 ms, preprocesado 3,94 ms, inferencia 3,28 ms, postprocesado 0,34 ms y total 21,03 ms. No se aportan cifras de mAP ni comparaciones con otros detectores.
 
 ## Requisitos de hardware
 
-- Acelerador obligatorio: una Tenstorrent Blackhole p150a. El port esta validado unicamente en una p150a y con el mesh `P150`; no se documenta soporte para multiples tarjetas ni para otras generaciones de hardware Tenstorrent.
-- No se publica la VRAM ni la memoria de dispositivo necesaria; el repositorio ocupa 5,9 GB, pero los pesos se descargan aparte desde Roboflow/rf-detr-base a la cache de Hugging Face.
-- No es compatible con GPU NVIDIA, AMD ni con ejecucion en CPU a traves de este repositorio: la ruta de inferencia es tt-nn sobre tt-metal.
-- Pila de software: tt-metal `v0.78.0-dev20260820` (main `8b98410e730`) y tt-model-manager 0.1.0 con manifest schema 5.1, segun la validacion del autor.
-- Despliegue mediante `tt-model pull changh95/rf-detr-p150 --with-weights` y `tt-model serve changh95/rf-detr-p150`, o con `tt serve changh95/rf-detr-p150`; el servicio escucha en el puerto 20000 o en el siguiente puerto libre.
-- Latencia y throughput medidos: ~41 ms por inferencia en dispositivo y ~50 ms de extremo a extremo con lote 1 a 560x560, aproximadamente 20 FPS en regimen caliente.
-- El lote esta fijado a 1 y cada peticion admite una sola imagen, por lo que el throughput se escala sumando instancias o dispositivos, no aumentando el batch.
+- Acelerador Tenstorrent p150 obligatorio (mesh `P150`); el paquete no esta pensado para GPU ni CPU.
+- VRAM estimada: no aplica; el modelo se ejecuta en la memoria del dispositivo Tenstorrent. El repositorio ocupa 11,2 GB, aunque los pesos se descargan aparte en el arranque.
+- GPU recomendadas: no disponible; no se soportan GPU en este paquete.
+- No cabe en GPU de consumo porque no se distribuye para CUDA; para ese caso habria que usar el repositorio original `roboflow/rf-detr`.
+- Despliegue mediante `tt serve changh95/rf-detr-p150` (Tenstorrent CLI, instalable con `uv tool install tenstorrent`) o `tt-model serve changh95/rf-detr-p150`; requiere Docker y compila kernels en el primer arranque, lo que tarda varios minutos.
+- Servidor HTTP en el puerto 20000 (o el siguiente libre); la API Python requiere una build local de ttnn sobre el commit de tt-metal indicado en Provenance con el parche `patches/tt-metal-8b98410.local.patch`.
+- Latencia observada en la demo: 21,03 ms totales por imagen, de los cuales 3,28 ms corresponden a inferencia en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Resolucion | Licencia | Hardware | Disponibilidad |
-|---|---|---|---|---|---|---|
-| changh95/rf-detr-p150 | Port de RF-DETR-base a tt-nn | no disponible | 560x560 fija | Apache-2.0 | 1x Tenstorrent Blackhole p150a | Hugging Face |
-| Roboflow/rf-detr-base | Modelo original en PyTorch del que deriva este port | no disponible | no detallada en la informacion disponible | Apache-2.0 | GPU CUDA o CPU (no detallado) | Hugging Face y GitHub de Roboflow |
-| Otros detectores de la familia DETR (DETR, RT-DETR) o de la familia YOLO | no disponibles en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Entrada | Licencia | Hardware | API |
+|---|---|---|---|---|---|
+| RF-DETR-p150 (este paquete) | 29,0 M | 560x560 | Apache 2.0 | Tenstorrent p150 | HTTP propio `/predict` |
+| Roboflow/rf-detr-base (original) | 29,0 M | 560x560 | Apache 2.0 | GPU/CPU | Python (PyTorch) |
+| DETR clasico (ResNet-50) | ~41 M | variable | Apache 2.0 | GPU/CPU | Python (PyTorch) |
+| YOLOv8n | ~3,2 M | 640x640 | AGPL-3.0 | GPU/CPU | Python, ONNX, CLI |
 
-La comparacion relevante es entre el modelo original y este port: comparten pesos y licencia, y difieren en el backend de ejecucion (tt-nn sobre Blackhole frente a PyTorch sobre CUDA) y en el formato de servicio (API HTTP con `/predict` frente a uso como libreria). No se dispone de datos de rendimiento del modelo original en la informacion proporcionada, por lo que no es posible cuantificar la perdida o ganancia frente a el mas alla del IoU del 98,67% y del PCC del backbone reportados.
+Los datos de DETR clasico y YOLOv8n son de referencia general y no provienen de la informacion proporcionada; no se dispone de comparaciones de precision entre ellos y RF-DETR en esta ficha. La diferencia principal del paquete p150 frente al original es el backend de ejecucion y la interfaz HTTP, no el modelo.
 
 ## Limitaciones y advertencias
 
-- Todas las imagenes se aplastan a 560x560, lo que deforma la relacion de aspecto y puede degradar la deteccion en imagenes muy panoramicas o muy verticales.
-- Se admite una sola imagen por peticion y el lote esta fijado a 1; no hay procesamiento por lotes.
-- La inferencia se ejecuta en bf16, por lo que las puntuaciones difieren ligeramente de la referencia fp32, tal como reconoce el propio autor.
-- La API no es compatible con OpenAI; `GET /v1/models` es un stub para que la tarjeta de disponibilidad de tt-model no devuelva 404, no una implementacion real del estandar.
-- Validado exclusivamente en tt-metal `v0.78.0-dev20260820` (main `8b98410e730`) y en una unica p150a; cambios de version de la pila o el uso de varias tarjetas no estan cubiertos.
-- Requiere hardware Tenstorrent Blackhole; no hay ruta de ejecucion en GPU NVIDIA, AMD ni CPU a traves de este repositorio.
-- El modelo solo detecta las 91 clases de COCO. Cualquier categoria especifica de un dominio (por ejemplo, defectos industriales concretos o tipos de producto) requiere otro modelo o un ajuste fino, que este repositorio no incluye.
-- Las etiquetas se devuelven en ingles y la informacion sobre idiomas soportados no esta disponible.
-- Riesgo de falsos positivos y falsos negativos inherente a un detector de objetos; el umbral de 0,5 por defecto debe calibrarse por caso de uso.
-- Licencia Apache-2.0 tanto en los pesos como en el codigo de port y serving, lo que permite uso comercial, pero conviene revisar el enlace de licencia del proyecto original de Roboflow por si incorpora condiciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y se publico en septiembre de 2026: se trata de un artefacto muy reciente y sin validacion independiente por parte de la comunidad.
+- Solo detecta las 80 categorias de COCO; cualquier objeto fuera de ese vocabulario no se etiquetara correctamente.
+- Entrada de una sola imagen por peticion; no hay procesamiento por lotes ni video en la API descrita.
+- El preprocesado (decodificacion, redimensionado y normalizacion) se ejecuta en CPU del host, por lo que el rendimiento depende tambien del host y no solo del acelerador.
+- La imagen se deforma a 560x560 sin mantener la relacion de aspecto, lo que puede degradar la deteccion en imagenes muy alargadas.
+- Requiere hardware Tenstorrent p150; no es desplegable en GPU de consumo ni en entornos cloud convencionales sin ese acelerador.
+- El primer arranque compila kernels y tarda varios minutos; el servidor devuelve 503 mientras esta arrancando.
+- No es una API compatible con OpenAI: `GET /v1/models` es un stub y el payload de `/predict` es propio del modelo.
+- Riesgo de alucinacion en el sentido de detecciones falsas con puntuaciones altas en imagenes fuera de dominio; el umbral por defecto de 0,5 no esta calibrado para todos los escenarios.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base y de las dependencias de tt-metal/ttnn, que conviene revisar por separado.
+- No se han publicado evaluaciones de sesgo ni de robustez para este paquete; la model card remite a la del modelo original para detalles de entrenamiento y evaluacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/changh95/rf-detr-p150
-- Modelo base (pesos): https://huggingface.co/Roboflow/rf-detr-base
-- Articulo de referencia: https://arxiv.org/abs/2511.09554
-- Codigo original de RF-DETR: https://github.com/roboflow/rf-detr
+- Hugging Face: https://huggingface.co/changh95/rf-detr-p150
+- Modelo base: https://huggingface.co/Roboflow/rf-detr-base
+- Paper: https://arxiv.org/abs/2511.09554
+- Codigo original: https://github.com/roboflow/rf-detr
 - Port a Tenstorrent: https://github.com/changh95/tt-RF-DETR
-- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
-- Commit de tt-metal usado en la build: https://github.com/tenstorrent/tt-metal/commit/8b98410e730bb504fea43a88609756e34821d91d
-- Licencia del proyecto original: https://github.com/roboflow/rf-detr/blob/main/LICENSE
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Tenstorrent CLI (prerequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- API Python: `code/PYTHON.md` dentro del repositorio
+- Ejemplo: `examples/quickstart.py` dentro del repositorio
+- Parche tt-metal: `patches/tt-metal-8b98410.local.patch` dentro del repositorio

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-flipper-one-assistant-gemma-4-26b-a4b-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base espressocheese/flipper-one-assistant-gemma-4-26b-a4b. Se trata de un ajuste fino de tipo asistente conversacional construido sobre una arquitectura Gemma 4 con 26B de parametros totales y 4B activos, lo que indica un diseno de mezcla de expertos (MoE) con activacion dispersa. El repositorio contiene unicamente pesos cuantizados en formato GGUF, pensados para inferencia local con llama.cpp y derivados.
+Flipper-one-assistant-gemma-4-26b-a4b-i1-GGUF es una cuantizacion en formato GGUF del modelo espressocheese/flipper-one-assistant-gemma-4-26b-a4b, un asistente afinado para tool calling y orientado a tareas de sistema (la model card menciona "debian" como etiqueta). El modelo base se construye sobre una arquitectura tipo Gemma con un total de 25.233.142.046 parametros segun los metadatos del Hub, lo que corresponde a un modelo de aproximadamente 25B. La nomenclatura "a4b" sugiere una arquitectura de mezcla de expertos con unos 4B de parametros activos, aunque este dato no se confirma explicitamente en la informacion disponible.
 
-El modelo base se presenta como un asistente conversacional ("assistant"), y el sufijo "gemma-4" sugiere que parte de una familia Gemma de cuarta generacion. El numero real de parametros reportado en la metadata de safetensors es de 25.233.142.046 (aproximadamente 25,2B), ligeramente por debajo de los 26B nominales del nombre. El repositorio ocupa 38,6 GB e incluye un amplio conjunto de cuantizaciones, desde IQ1_S hasta Q6_K, generadas con imatrix (matriz de importancia) para preservar calidad en regimenes de baja precision.
+El trabajo de cuantizacion lo firma mradermacher, un autor habitual de cuantizaciones GGUF en el ecosistema de llama.cpp. Se ofrecen variantes con imatrix (etiquetadas i1) en un rango amplio de precisiones, desde IQ1_S (8,4 GB) hasta Q5_K_S (18,1 GB) y superiores, pensadas para distintos presupuestos de VRAM. El modelo se distribuye bajo licencia CC BY-NC 4.0, lo que restringe el uso comercial.
 
-La relevancia de esta ficha es acotada: el repositorio no tiene descargas ni likes, no declara licencia, idiomas ni pipeline, y la model card es practicamente un volcado de metadatos del proceso de cuantizacion. Cualquier evaluacion de capacidades, benchmarks o entrenamiento debe considerarse no disponible a partir de la informacion proporcionada.
+La relevancia de esta ficha radica en que permite ejecutar localmente un asistente especializado en invocacion de herramientas con un tamano manejable gracias a la cuantizacion. No obstante, la informacion publica es escasa: la model card del repositorio de cuantizacion es fundamentalmente una lista de ficheros y no detalla contexto, datos de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere Gemma 4 con MoE, 26B totales / 4B activos) |
-| Parametros totales | 25.233.142.046 (segun metadata de safetensors); 26B nominales en el nombre |
-| Parametros activos | 4B (inferido del sufijo "a4b" del nombre; no confirmado en la model card) |
+| Arquitectura | Transformer tipo Gemma (presuntamente MoE, segun el sufijo "a4b"); no confirmado en la informacion disponible |
+| Parametros totales | 25.233.142.046 (metadatos del Hub) |
+| Parametros activos | no disponible (el sufijo "a4b" sugiere ~4B activos, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S (y superiores listadas en la model card) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | GGUF (cuantizaciones con imatrix); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura en la model card proporcionada. El identificador del modelo base (flipper-one-assistant-gemma-4-26b-a4b) apunta a un transformer basado en Gemma 4 con mezcla de expertos, dado el patron "26b-a4b" que indica 26B parametros totales y 4B activos por token. El conteo real de parametros en safetensors (25,2B) es coherente con esa lectura, aunque no se confirma en la documentacion.
+El modelo base es espressocheese/flipper-one-assistant-gemma-4-26b-a4b, del que se indica que es un modelo de vision ("This is a vision model") y que esta etiquetado como "raw-weights" y "work-in-progress". La nomenclatura "gemma-4" y "a4b" apunta a una variante de la familia Gemma con mezcla de expertos y aproximadamente 4B de parametros activos, pero la informacion disponible no detalla el numero de expertos, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al entrenamiento, la model card no aporta informacion sobre volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones como decodificacion especulativa o atencion lineal. La unica informacion tecnica disponible es el proceso de cuantizacion: las cuantizaciones se generaron con imatrix (matrices de importancia ponderadas), usando una version de quantize_version 2, output_tensor_quantised 1 y convert_type hf, con un conjunto de cuantizaciones que cubre desde IQ1_S hasta Q6_K.
+La model card del repositorio de cuantizacion no aporta informacion sobre tokens de entrenamiento, innovaciones de atencion ni estrategias de decodificacion. La cuantizacion se realizo con ficheros imatrix (importancia matricial) para mejorar la calidad de las precisiones bajas, e incluye la nota de que los ficheros mmproj para la parte de vision, si existen, se encuentran en el repositorio estatico de cuantizaciones (mradermacher/flipper-one-assistant-gemma-4-26b-a4b-GGUF).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo base se etiqueta como "assistant" y "conversational", lo que sugiere uso en dialogos multi-turno.
-- Razonamiento y codigo: no confirmado en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Inferencia local eficiente: las cuantizaciones GGUF con imatrix permiten ejecutar el modelo en hardware de consumo, aunque el tamano total (25B) limita los escenarios.
+- Generacion de texto conversacional en ingles.
+- Tool calling / function calling, segun la etiqueta "tool-calling" de la model card.
+- Capacidades de vision, segun la indicacion explicita de que es un modelo de vision (ficheros mmproj en el repositorio estatico).
+- Orientacion a tareas de asistente de sistema (etiqueta "debian").
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: solo se declara ingles.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse con llama.cpp u Ollama para dialogos multi-turno en entornos sin conectividad, usando cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y memoria. Es adecuado por su etiqueta "conversational" y su formato GGUF listo para inferencia.
-- Prototipado de agentes en estacion de trabajo: con 4B parametros activos (segun el nombre), la latencia por token es menor que la de un modelo denso de 25B, lo que facilita iteraciones rapidas en pipelines de agentes, siempre que se valide el soporte de tool calling.
-- Evaluacion de cuantizaciones: el repositorio ofrece 24 variantes de cuantizacion, lo que permite estudiar el impacto de la precision (desde IQ1_S hasta Q6_K) en la calidad de salida para un mismo modelo base, util en investigacion de compresion.
-- Despliegue en hardware con VRAM limitada: las variantes IQ2 e IQ3 permiten ejecutar el modelo en GPUs de consumo con 8-12 GB, a costa de degradacion de calidad, para tareas de generacion de texto no criticas.
-- Generacion de texto en lote sin GPU: las cuantizaciones Q4_0 y Q4_1 pueden ejecutarse en CPU con llama.cpp para tareas de procesamiento de texto por lotes donde la latencia no es critica.
-- Base para ajuste fino posterior: los pesos GGUF no son ideales para reentrenamiento, pero el modelo base en safetensors (referenciado en la model card) puede servir como punto de partida para adaptaciones con LoRA en dominios especificos.
+- Asistente de linea de comandos en Linux: el modelo puede gestionar la invocacion de herramientas para ejecutar comandos y automatizar tareas de administracion en Debian, dado su enfasis en tool calling.
+- Automatizacion de soporte tecnico: con un contexto conversacional multi-turno, se puede integrar en un chatbot que consulte APIs internas mediante function calling.
+- Agente de operaciones para infraestructura: la combinacion de tool calling y vision permite interpretar capturas de pantalla de terminales o paneles y proponer acciones.
+- Prototipado local de asistentes: al estar disponible en GGUF, se puede desplegar en una estacion de trabajo sin GPU dedicada usando cuantizaciones IQ2 o Q3.
+- Analisis de documentos con imagenes: la componente de vision permite extraer informacion de capturas o diagramas en flujos de soporte.
+- Investigacion sobre cuantizacion: las multiples variantes i1 permiten comparar la degradacion de calidad entre precisiones en tareas de tool calling.
+- Entornos educativos y de evaluacion: la licencia no comercial facilita su uso en docencia e investigacion academica.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Para Q4_K_M, el peso ronda los 15-16 GB; para IQ2_M, alrededor de 8-9 GB; para Q6_K, en torno a 20-21 GB. Estas cifras son estimaciones a partir del tamano del repo (38,6 GB) y del numero de parametros, no datos confirmados por el autor.
-- GPU recomendadas: A100 40GB o H100 para las cuantizaciones altas (Q5_K_M, Q6_K) sin offload; RTX 4090 (24 GB) para Q4_K_M y Q5_K_S; RTX 3090/4080 (16-24 GB) para Q4_K_S e IQ4_XS; GPUs de 8-12 GB (RTX 3060, RTX 4060 Ti) para IQ2 e IQ3.
-- Cabe en GPU de consumo: si, en las variantes IQ2, IQ3 y Q4 de menor tamano, con degradacion de calidad esperable en las mas agresivas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este formato, por lo que requeririan los pesos safetensors del modelo base.
-- Latencia y throughput: no disponibles. Al tratarse de un MoE con 4B activos (segun el nombre), se espera un throughput superior al de un denso de 25B, pero no hay mediciones publicadas.
+- VRAM estimada segun cuantizacion: aproximadamente 8,4 GB para i1-IQ1_S, 10,7 GB para i1-Q2_K, 12,3 GB para i1-IQ3_S, 14,0 GB para i1-IQ4_XS, 16,9 GB para i1-Q4_K_M y 18,1 GB para i1-Q5_K_S.
+- GPU recomendadas: tarjetas consumer con 12-24 GB de VRAM (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) para cuantizaciones Q3-Q4; A100 o H100 para precisiones altas o despliegue concurrente.
+- Cabe en GPU consumer: si, en cuantizaciones IQ2-Q4 con 12-16 GB de VRAM; las variantes Q5 y superiores requieren 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan el modelo base en safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni caracteristicas verificables de este modelo, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria (por ejemplo, otros asistentes MoE de ~25B o modelos Gemma de la misma generacion). Se recomienda consultar la model card del modelo base (espressocheese/flipper-one-assistant-gemma-4-26b-a4b) para obtener datos comparables.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| flipper-one-assistant-gemma-4-26b-a4b (i1-GGUF) | 25,2B totales | no disponible | CC BY-NC 4.0 | GGUF | Especializado en tool calling y vision |
+| Modelo base espressocheese/flipper-one-assistant-gemma-4-26b-a4b | 25,2B totales | no disponible | CC BY-NC 4.0 | safetensors | Pesos originales |
+| Cuantizaciones estaticas mradermacher/flipper-one-assistant-gemma-4-26b-a4b-GGUF | 25,2B totales | no disponible | CC BY-NC 4.0 | GGUF | Misma familia, sin imatrix |
+
+No se dispone de datos de rendimiento para comparar con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica licencia en el repositorio, lo que impide confirmar si el uso comercial esta permitido. Es un riesgo legal relevante para produccion.
-- Idiomas no declarados: no se puede garantizar soporte multilingue ni la calidad en castellano.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas, por lo que las capacidades reales son desconocidas.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin datos de alineacion (RLHF/DPO) no se puede estimar su magnitud.
-- Cuantizaciones agresivas: las variantes IQ1 e IQ2 degradan notablemente la calidad; no se recomiendan para tareas de razonamiento o codigo.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion por parte de la comunidad.
-- Model card escasa: la documentacion se limita a metadatos del proceso de cuantizacion; no hay informacion sobre sesgos, contexto maximo ni restricciones de uso.
-- Fecha de creacion futura (2026-12-11): conviene verificar la integridad y procedencia del repositorio antes de usarlo en produccion.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del titular.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
+- Modelo etiquetado como "work-in-progress" y "raw-weights": puede presentar inestabilidad o comportamiento incompleto.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de fiabilidad.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente la calidad, especialmente en tool calling, donde los formatos estructurados son sensibles a errores.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con ventanas largas.
+- La parte de vision requiere ficheros mmproj del repositorio estatico; su disponibilidad no esta confirmada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/flipper-one-assistant-gemma-4-26b-a4b-i1-GGUF
 - Modelo base: https://huggingface.co/espressocheese/flipper-one-assistant-gemma-4-26b-a4b
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/flipper-one-assistant-gemma-4-26b-a4b-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#flipper-one-assistant-gemma-4-26b-a4b-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

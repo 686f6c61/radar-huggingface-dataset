@@ -2,104 +2,92 @@
 
 ## Resumen
 
-HaLoProbe (variante COCO sobre LLaVA-1.5-13B) es un artefacto de deteccion de alucinaciones de objeto publicado por el usuario ToiTenBao en Hugging Face. No es un modelo generativo en si: es una sonda (probe) entrenada sobre las representaciones internas del modelo multimodal LLaVA-1.5-13B para decidir si un objeto mencionado en una respuesta realmente aparece en la imagen. El repositorio incluye los checkpoints de la sonda para tres semillas independientes (0, 42 y 1337), las cache de caracteristicas extraidas del corpus COCO y los umbrales de decision congelados por semilla.
+HaLoProbe (variante COCO sobre LLaVA-1.5-13B) es una sonda de deteccion de alucinaciones de objeto, no un modelo generativo. Desarrollada por el usuario ToiTenBao, se entrena sobre las representaciones internas del modelo base `llava-hf/llava-1.5-13b-hf` para predecir si una mencion de objeto en la respuesta del modelo corresponde realmente a un objeto presente en la imagen. El repositorio publica tres checkpoints independientes (semillas 0, 42 y 1337), junto con las caracteristicas cacheadas del corpus y los umbrales de decision seleccionados en validacion.
 
-El problema que aborda es la alucinacion de objeto en modelos vision-lenguaje: LLaVA-1.5-13B puede afirmar que ve un objeto que no esta en la imagen. La sonda lee las activaciones de las capas 10, 15, 20, 25 y 30 del decoder (40 capas, dimension oculta 5120, 40 cabezas de atencion; rejilla de parches visuales de 24 x 24) y produce una puntuacion por mencion de objeto. La capa 20 se corresponde con la empleada por el metodo TruthPrInt. La model card advierte explicitamente de que estos artefactos no son intercambiables con la version de 7B: caracteristicas, geometria y umbrales son especificos de cada modelo base.
+El problema que aborda es la alucinacion de objetos en modelos vision-lenguaje: el modelo base puede mencionar objetos que no estan en la imagen, y esta sonda actua como clasificador auxiliar sobre estados ocultos de capas concretas (10, 15, 20, 25 y 30 de las 40 del decoder) para detectar esas menciones espurias. La relevancia practica esta en que permite filtrar o marcar salidas del VLM sin reentrenar el modelo generativo, con un coste de inferencia bajo.
 
-El corpus de entrenamiento se construyo sobre 10.000 imagenes de COCO train2014, divididas 80/20 por imagen (8.000 imagenes de entrenamiento con 54.253 menciones de objeto y 2.000 de retencion con 13.789 menciones), con leyendas generadas por el propio modelo de 13B. El repositorio ocupa 7,3 GB, no declara licencia, idiomas soportados ni pipeline, y no incluye pesos del modelo base. Los resultados declarados son fuertes en el dominio COCO (AUROC 0,9315) y notablemente mas modestos en evaluaciones zero-shot fuera de dominio, especialmente POPE-Adversarial (AUROC 0,6012).
+La sonda es especifica de la variante de 13B: el autor advierte explicitamente que no es intercambiable con la version de 7B, ya que las caracteristicas, la geometria y los umbrales dependen del modelo base. El repositorio ocupa 7,3 GB e incluye features precalculadas sobre COCO, AMBER y POPE-Adversarial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda (clasificador de alucinacion de objeto) sobre el decoder de LLaVA-1.5-13B: 40 capas, hidden 5120, 40 cabezas, rejilla de parches visuales 24 x 24 |
-| Parametros totales | no disponible (el repositorio, de 7,3 GB, contiene checkpoints de la sonda y cache de caracteristicas, no los pesos del modelo base) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el corpus COCO implica leyendas en ingles, sin confirmacion explicita en la model card) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; el repositorio organiza `checkpoints/` (uno por semilla) y cache de caracteristicas en `cache/coco/`, `cache/amber/`, `cache/pope_adversarial/`, sin especificar extension de fichero |
-| Modelo base | llava-hf/llava-1.5-13b-hf |
-| Capas de la sonda | 10, 15, 20, 25, 30 |
-| Capa TruthPrInt | 20 |
-| Semillas | 0, 42, 1337 (independientes; no se deben ensamblar) |
-| Metadatos incluidos | `metadata/model_profile.json`, `metadata/thresholds.json`, `metadata/manifest.json` |
+| Arquitectura | Sonda lineal/clasificador sobre estados ocultos de LLaVA-1.5-13B (decoder de 40 capas, hidden 5120, 40 cabezas) |
+| Parametros totales | No disponible (sonda auxiliar; el modelo base tiene 13B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoints por semilla y caches de features (formato concreto no especificado); metadatos en JSON |
+
+Datos adicionales de la model card: grid de parches de vision 24 x 24; capas de sonda 10, 15, 20, 25 y 30; capa TruthPrInt: 20; semillas 0, 42 y 1337 (independientes, no deben combinarse en ensemble).
 
 ## Arquitectura y entrenamiento
 
-La sonda se engancha a las activaciones internas del decoder de LLaVA-1.5-13B. Segun la model card, las capas supervisadas son las 10, 15, 20, 25 y 30 de un total de 40, con anchura oculta de 5120 y 40 cabezas de atencion; la torre visual opera sobre una rejilla de 24 x 24 parches. La sonda no modifica el modelo generativo: actua como cabezal de clasificacion por mencion de objeto, usando los umbrales guardados en cada checkpoint. El detalle de la funcion de perdida, el optimizador, el numero de pasos y la composicion exacta de las caracteristicas de entrada no se describe en la informacion disponible.
+La sonda se construye sobre un corpus generado por el propio LLaVA-1.5-13B: 10.000 imagenes de COCO train2014 divididas 80/20 por imagen, con 8.000 imagenes de entrenamiento y 54.253 spans de objeto, y 2.000 imagenes de holdout con 13.789 spans. Las captiones del corpus las genera el modelo de 13B, por lo que el corpus no coincide con el de la version de 7B. Se entrenan tres semillas independientes y se selecciona el umbral por mejor F1 en el split de validacion de COCO, que despues se congela; no se ajusta nada sobre el holdout de test, AMBER ni POPE. Cada checkpoint lleva incorporado su umbral seleccionado en su propio split de entrenamiento-validacion.
 
-El corpus se construyo extrayendo caracteristicas sobre 10.000 imagenes de COCO train2014 con leyendas generadas por el propio LLaVA-1.5-13B, lo que convierte el conjunto en auto-generado (no hay anotaciones humanas de las respuestas evaluadas, solo de los objetos). La particion es 80/20 por imagen: 8.000 imagenes y 54.253 spans de objeto para entrenamiento, 2.000 imagenes y 13.789 spans para retencion. Los umbrales se eligen maximizando F1 en el split de validacion de COCO y se congelan antes de evaluar en el holdout de test, AMBER y POPE, de modo que no hay ajuste sobre los conjuntos de evaluacion. Se entrenaron tres semillas independientes para medir varianza, y la propia model card pide no combinarlas en un ensemble.
+El repositorio incluye, ademas de los checkpoints, caches de features sobre el corpus de 13B (`cache/coco/{train,holdout}/`), features zero-shot de AMBER por semilla (`cache/amber/seed*/`) y de POPE-Adversarial (`cache/pope_adversarial/`), junto con `metadata/model_profile.json` (id de modelo, capas, anchura, cabezas, grid de vision), `metadata/thresholds.json` y `metadata/manifest.json` (procedencia del corpus y origen de la cache). El autor indica que antes de usar los artefactos hay que comparar `metadata/model_profile.json` con la salida de `model_workflow.sh show-profile`; si no coinciden, la cache debe reconstruirse.
 
 ## Capacidades
 
-- Deteccion de alucinacion de objeto: dado un par (imagen, mencion de objeto) producido por el modelo base, la sonda emite una puntuacion y, aplicando el umbral congelado, una decision binaria de presencia o ausencia.
-- Extraccion de caracteristicas internas: el repositorio incluye cache de caracteristicas sobre COCO (entrenamiento y holdout), AMBER y POPE-Adversarial, reutilizables para reproducir los resultados.
-- Evaluacion zero-shot fuera de dominio: los umbrales de COCO se aplican sin reajuste a AMBER y POPE-Adversarial, lo que permite medir generalizacion entre benchmarks.
-- Control de varianza entre semillas: cada semilla lleva su propio umbral seleccionado en su split de entrenamiento-validacion, lo que permite estudiar la estabilidad del detector.
-- Trazabilidad de procedencia: `metadata/manifest.json` documenta la procedencia del corpus y el origen de la cache.
-- No dispone de generacion de texto, tool calling, agentes ni modo de razonamiento: es un componente auxiliar de diagnostico, no un modelo conversacional.
+- Deteccion de alucinaciones de objeto: clasifica menciones de objeto como verdaderas o alucinadas a partir de estados ocultos del VLM.
+- Evaluacion zero-shot sobre AMBER y POPE-Adversarial usando umbrales congelados de COCO.
+- Reproducibilidad mediante tres semillas independientes con intervalos de media y desviacion tipica.
+- Reutilizacion de features cacheadas para evitar recalcular representaciones del modelo base.
+- Verificacion de compatibilidad de perfil de modelo mediante metadatos y script de workflow.
+- No incluye generacion de texto, vision, tool calling, agentes ni capacidades multilingues propias: depende completamente del modelo base LLaVA-1.5-13B.
 
 ## Casos de uso
 
-- Auditoria de alucinaciones en pipelines de VQA: insertar la sonda como paso de verificacion posterior a las respuestas de LLaVA-1.5-13B en produccion, marcando como no verificadas las menciones de objeto con puntuacion inferior al umbral antes de mostrar la respuesta al usuario.
-- Filtrado de datasets de captioning: usar las puntuaciones para descartar pares (imagen, leyenda) donde el modelo menciona objetos ausentes, mejorando la calidad de corpus sinteticos generados con LLaVA-1.5-13B.
-- Investigacion en interpretabilidad: analizar que capas (10, 15, 20, 25, 30) aportan mas senal discriminativa y comparar la capa 20 con la hipotesis de TruthPrInt.
-- Evaluacion comparativa de modelos VLM: emplear la sonda como referencia de deteccion de alucinacion en un banco de pruebas interno junto a AMBER y POPE-Adversarial, midiendo si un nuevo modelo reduce menciones de objetos inexistentes.
-- Control de calidad en anotacion asistida: en flujos donde el modelo propone etiquetas de objeto sobre imagenes, la sonda actua como pre-filtro para que el anotador humano revise solo los casos dudosos, reduciendo coste de revision.
-- Reproduccion de resultados y estudio de robustez: con la cache incluida, un equipo puede replicar las metricas de la model card y medir la sensibilidad al umbral sin necesidad de reentrenar la sonda.
-- Diagnostico de despliegues multimodales: monitorizar en produccion la tasa de menciones de objeto rechazadas por la sonda como metrica continua de degradacion o deriva respecto al corpus original.
+- Filtrado de salidas de un VLM en produccion: ejecutar LLaVA-1.5-13B, extraer estados de las capas 10-30 y aplicar la sonda para marcar menciones de objeto sospechosas antes de mostrar la respuesta al usuario.
+- Auditoria de sistemas de captioning: procesar un lote de imagenes con el VLM y usar la sonda para cuantificar la tasa de objetos alucinados por categoria o por tipo de escena.
+- Investigacion en interpretabilidad: analizar que capas (10, 15, 20, 25, 30) contienen mas senal predictiva sobre la veracidad de una mencion, usando la capa TruthPrInt 20 como referencia.
+- Benchmarking de modelos vision-lenguaje: emplear la sonda como metrica auxiliar de fidelidad de objetos en evaluaciones internas, complementando POPE o AMBER.
+- Construccion de datasets de preferencia: etiquetar pares (imagen, mencion) como correctos o alucinados para entrenar tecnicas de mitigacion o DPO sobre el VLM.
+- Guardrail en pipelines de anotacion automatica: descartar o enviar a revision humana aquellas descripciones con alta probabilidad de objeto alucinado, reduciendo coste de revision.
+- Reproduccion de experimentos: reutilizar las caches de features publicadas para comparar variantes de sonda sin reejecutar el modelo de 13B.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (media +/- desviacion estandar sobre las tres semillas).
+Resultados publicados en la model card (media +/- desviacion tipica sobre las tres semillas):
 
-| Conjunto | n | Positivos | AUROC | AUPRC | ACC | F1 |
+| Benchmark | n | Positivos | AUROC | AUPRC | ACC | F1 |
 |---|---|---|---|---|---|---|
-| COCO test holdout (vista de mencion) | 13.787 | 16,19 % | 0,9315 +/- 0,0019 | 0,7381 +/- 0,0076 | 0,8935 +/- 0,0017 | 0,6929 +/- 0,0092 |
-| AMBER, zero-shot estricto | 2.367 filas / 977 imagenes | 5,37 % | 0,8526 +/- 0,0126 | 0,2829 +/- 0,0121 | 0,8527 +/- 0,0277 | 0,3290 +/- 0,0357 |
-| POPE-Adversarial, zero-shot | 3.000 | 18,9 % | 0,6012 +/- 0,0434 | 0,2389 +/- 0,0313 | no disponible | no disponible |
+| COCO test holdout (vista de menciones) | 13.787 | 16,19% | 0,9315 +/- 0,0019 | 0,7381 +/- 0,0076 | 0,8935 +/- 0,0017 | 0,6929 +/- 0,0092 |
+| AMBER (zero-shot estricto, umbrales COCO congelados) | 2.367 filas / 977 imagenes | 5,37% | 0,8526 +/- 0,0126 | 0,2829 +/- 0,0121 | 0,8527 +/- 0,0277 | 0,3290 +/- 0,0357 |
+| POPE-Adversarial (zero-shot) | 3.000 | 18,9% | 0,6012 +/- 0,0434 | 0,2389 +/- 0,0313 | No disponible | No disponible |
 
-Notas de la model card sobre la evaluacion: en AMBER el universo de objetos es el conjunto `(imagen, sustantivo)` anotado por humanos, de modo que los sustantivos mencionados por el 13B que no tienen etiqueta AMBER no se puntuan (2.367 de 3.350 pares candidatos emparejados). Los umbrales de mejor F1 se seleccionaron en el split de validacion de COCO y se congelaron; no se ajusto nada sobre el holdout de test, AMBER ni POPE.
+Nota del autor: en AMBER el universo de objetos es el conjunto etiquetado por humanos `(imagen, sustantivo)`; los sustantivos que menciona el 13B y que no tienen etiqueta AMBER no se puntuan (se emparejaron 2.367 de 3.350 pares candidatos).
 
 ## Requisitos de hardware
 
-- La sonda en si es un cabezal ligero: el coste relevante es ejecutar el modelo base LLaVA-1.5-13B y exponer las activaciones de las capas 10, 15, 20, 25 y 30. La model card no publica requisitos de hardware.
-- Estimacion orientativa (no confirmada en la model card) para el base en fp16: en torno a 26 GB solo de pesos, mas el coste del cache de activaciones y de la torre visual; requiere una GPU de 40 GB o mas (A100 40 GB, A100 80 GB, H100) o reparto en varias GPU.
-- En consumer GPU: con cuantizacion de 4 bits el base suele caber en una RTX 4090 o RTX 3090 de 24 GB; no obstante, la model card no confirma que la sonda mantenga su calibracion bajo cuantizacion, ya que los umbrales y las caracteristicas se obtuvieron sobre el modelo sin cuantizar.
-- El repositorio ocupa 7,3 GB en disco, correspondientes a checkpoints y cache de caracteristicas; conviene reservar espacio adicional para el modelo base.
-- Opciones de despliegue: la extraccion de estados ocultos intermedios exige frameworks que expongan las activaciones internas (por ejemplo, Hugging Face Transformers con `output_hidden_states`). Los servidores de inferencia orientados a generacion (vLLM, TGI, llama.cpp, Ollama) no estan pensados para devolver activaciones por capa, por lo que no son una via directa para usar la sonda.
+- La sonda en si es ligera; el coste dominante es ejecutar el modelo base LLaVA-1.5-13B para extraer estados ocultos.
+- VRAM estimada para el modelo base: aproximadamente 26-28 GB en FP16; en cuantizacion de 8 bits, en torno a 14-16 GB; en 4 bits, alrededor de 8-10 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas para el modelo base en precision completa: A100 40/80 GB, H100, L40S. En consumer, RTX 4090 (24 GB) puede alojar el modelo en 8 bits o 4 bits.
+- Despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el flujo descrito es extraccion de features y aplicacion de la sonda con los metadatos y el script `model_workflow.sh`.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 7,3 GB, incluyendo checkpoints y caches de features.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HaLoProbe COCO sobre LLaVA-1.5-13B (este artefacto) | Sonda de alucinacion de objeto | Cabezal sobre base de 13B | no disponible | no disponible | Repositorio Hugging Face de 7,3 GB |
-| Release de 7B de HaLoProbe | Misma familia, modelo base distinto | Cabezal sobre base de 7B | no disponible | no disponible | Mencionada en la model card; enlace no incluido |
-| TruthPrInt | Metodo de referencia citado por la capa 20 | no disponible | no disponible | no disponible | Referenciado, sin enlace en la model card |
-| AMBER y POPE-Adversarial | No son modelos comparables, sino benchmarks usados para la evaluacion | no aplica | no aplica | no disponible | Datos de evaluacion referenciados en la model card |
-
-La model card es explicita en que esta version no es intercambiable con la de 7B: caracteristicas, geometria y umbrales son especificos del modelo base. No se han facilitado datos cuantitativos de otras sondas sobre los mismos conjuntos, por lo que la comparacion directa de rendimiento no esta disponible.
+No disponible. La informacion proporcionada no incluye comparaciones con otras sondas de alucinacion ni con variantes de HaLoProbe sobre otros modelos base. Como referencia interna, el propio autor senala que la version de 7B no es intercambiable con esta de 13B.
 
 ## Limitaciones y advertencias
 
-- Especificidad del modelo base: la sonda solo es valida para LLaVA-1.5-13B. Usarla con otro modelo o con la variante de 7B invalida umbrales y caracteristicas.
-- Generalizacion limitada fuera de COCO: el AUROC cae de 0,9315 en el holdout COCO a 0,8526 en AMBER y a 0,6012 en POPE-Adversarial, valor apenas por encima del azar, con una desviacion estandar de +/- 0,0434.
-- Desequilibrio de clases: con solo un 5,37 % de positivos en AMBER, el AUPRC baja a 0,2829 y el F1 a 0,3290; el umbral congelado de COCO es claramente suboptimo en ese regimen.
-- Corpus auto-generado: las leyendas del conjunto de entrenamiento las produjo el propio LLaVA-1.5-13B, por lo que los sesgos y patrones de alucinacion del modelo base quedan incorporados al material de entrenamiento.
-- Semillas no combinables: la model card indica que las tres semillas son independientes y que no deben ensamblarse.
-- Cobertura parcial en AMBER: solo 2.367 de 3.350 pares candidatos tienen etiqueta humana; los sustantivos sin etiqueta no se puntuan, lo que dificulta la comparacion con otros trabajos.
-- Licencia no declarada: al no especificarse licencia, no hay autorizacion explicita para uso comercial ni para redistribucion; conviene contactar con el autor antes de integrarlo en produccion.
-- Riesgo de alucinacion del propio modelo base: la sonda reduce falsos positivos, pero no elimina la generacion de contenido no fundamentado; debe usarse como capa de verificacion, no como garantia.
-- Validacion obligatoria de compatibilidad: antes de reutilizar la cache hay que comparar `metadata/model_profile.json` con la salida de `model_workflow.sh show-profile`; si no coinciden, la cache debe reconstruirse.
-- Idiomas y contexto no documentados: no hay informacion sobre cobertura multilingue ni sobre la longitud de contexto manejada.
-- Repositorio sin pipeline declarado ni descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en la comunidad.
-- Idioma de la documentacion: la model card esta en ingles y no incluye guia de integracion paso a paso mas alla del layout de directorios.
+- No es un modelo generativo: no puede usarse para responder preguntas ni generar texto; requiere el modelo base LLaVA-1.5-13B y sus estados ocultos.
+- Especificidad de modelo: features, geometria y umbrales dependen del 13B; mezclar artefactos con el 7B u otra variante invalida los resultados.
+- Las tres semillas son independientes y no deben combinarse en ensemble segun el autor.
+- Los umbrales se seleccionan en validacion de COCO y se congelan; en dominios distintos (AMBER, POPE) el F1 cae de forma notable (0,33 en AMBER, AUROC 0,60 en POPE-Adversarial), lo que limita el uso directo en produccion sin recalibracion.
+- El corpus se genera con captions del propio modelo, lo que puede introducir sesgos del modelo base en la distribucion de menciones.
+- En AMBER solo se puntuan los pares con etiqueta humana, de modo que las metricas no cubren todos los objetos mencionados.
+- Licencia no disponible: no puede confirmarse el uso comercial. Verificar antes de integrar en productos.
+- Riesgo de alucinacion del propio clasificador: la sonda puede producir falsos positivos y negativos; los valores de AUPRC en AMBER y POPE sugieren precision limitada en escenarios con pocos positivos.
+- Idiomas soportados no documentados; el corpus es COCO, predominantemente en ingles.
+- No hay informacion sobre sesgos demograficos o geograficos de la sonda.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ToiTenBao/haloprobe-ours-coco-llava15-13b
-- Modelo base referenciado en la model card: https://huggingface.co/llava-hf/llava-1.5-13b-hf
-- No se han encontrado enlaces adicionales relevantes: los resultados de la busqueda web proporcionada corresponden a paginas de musicales en Hamburgo y no guardan relacion con el modelo. La model card tampoco incluye enlaces a paper, repositorio de codigo, demo ni al release de 7B de la misma familia.
+- Repositorio en Hugging Face: https://huggingface.co/ToiTenBao/haloprobe-ours-coco-llava15-13b
+- Modelo base: https://huggingface.co/llava-hf/llava-1.5-13b-hf
+- No se han proporcionado enlaces adicionales a papers, blogs, repositorios o demos.

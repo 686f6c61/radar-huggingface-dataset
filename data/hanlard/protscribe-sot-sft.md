@@ -1,80 +1,91 @@
 # Hanlard/ProtScribe-SoT-SFT
 
 ## Resumen
-ProtScribe-SoT-SFT es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3.5-9B, desarrollado por Hanlard, orientado al diseno de proteinas mediante un enfoque de "estructura como cadena de pensamiento" (structure-of-thought). El modelo reformula la generacion de secuencias proteicas como una tarea de razonamiento estructurado: dado un conjunto de palabras clave funcionales, primero genera una traza de estructura (codigos DPLM2) y una justificacion, y despues emite la secuencia de aminoacidos. Este checkpoint forma parte de la familia ProtScribe de 9B y se presenta junto al preprint "Toward Bounded Recursive Self-Improvement in Protein Design" (bioRxiv, 2026).
 
-El modelo emplea un vocabulario ampliado de 256.320 tokens, que combina los 248.044 tokens del Qwen3.5 original con 8.192 codigos de estructura DPLM2 y tokens especiales. Se inicializa desde el checkpoint de preentrenamiento continuado ProtScribe-SoT-CPT y se entrena sobre 42 millones de filas que integran la traza estructural como parte explicita del razonamiento. El resultado en disco ocupa 18,97 GB en bf16, distribuido en 4 shards de safetensors.
+ProtScribe-SoT-SFT es un ajuste fino supervisado (SFT) del modelo Qwen3.5-9B de Alibaba, desarrollado por Hanlard como parte de la familia ProtScribe de 9B parámetros orientada al diseño de proteínas. Su particularidad es que integra la "estructura como cadena de pensamiento" (*Structure of Thought*): el modelo aprende a generar primero códigos de estructura DPLM2 y una justificación, y después la secuencia proteica, tratando la traza estructural como parte explícita del razonamiento intermedio.
 
-La relevancia de este modelo radica en su propuesta metodologica: integrar la estructura proteica en el proceso de generacion como un paso intermedio explicito, en lugar de tratarla como una salida separada. Esto permite un razonamiento mas interpretable y potencialmente mas preciso en tareas de ingenieria de proteinas, un area donde los modelos de lenguaje especializados estan ganando terreno rapidamente.
+Se trata de la ruta "structure-aware" de ProtScribe, entrenada sobre 42 millones de filas que mapean palabras clave funcionales a códigos de estructura, razonamiento y secuencia. El modelo parte de un checkpoint de preentrenamiento continuado (ProtScribe-SoT-CPT) sobre el mismo corpus de 92,71 millones de representantes de TrEMBL, y se presenta junto al preprint "Toward Bounded Recursive Self-Improvement in Protein Design" (bioRxiv, 2026).
+
+Es relevante porque propone un paradigma distinto al de los modelos proteicos puramente generativos: en lugar de predecir secuencias directamente, el modelo verbaliza la estructura intermedia, lo que facilita la verificación con recompensas externas (ProTrek) y abre la puerta a rutas de RL con filtrado por verificador. La licencia Apache 2.0 y el soporte de transformers lo hacen accesible para experimentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-9B) con vocabulario extendido |
-| Parametros totales | 9.475.349.744 (9,47B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (empaquetado de entrenamiento a 16.384 tokens) |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, 4 shards, 18,97 GB) |
+| Arquitectura | Transformer decoder-only (backbone Qwen3.5), con vocabulario extendido para códigos estructurales DPLM2 |
+| Parametros totales | 9.475.349.744 (9B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con empaquetado de 16.384 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se detallan GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (4 shards, 18,97 GB en bf16) |
 
 ## Arquitectura y entrenamiento
-El modelo parte del backbone Qwen3.5-9B, un transformer decoder-only denso de 9B parametros en bf16. La modificacion arquitectonica principal es la extension del vocabulario: se anaden 8.192 codigos de estructura DPLM2 (del token `<dplm2_0000>` al `<dplm2_8191>`) junto con tokens especiales, alcanzando un total de 256.320 tokens. El entrenamiento se realiza en dos fases sobre la ruta "structure-aware": primero un preentrenamiento continuado (CPT) de 80B tokens con funcion, secuencia y codigos de estructura (checkpoint ProtScribe-SoT-CPT), y despues este SFT sobre 42 millones de filas donde la traza estructural se presenta como cadena de pensamiento.
 
-El formato de entrenamiento sigue el esquema: palabras clave funcionales, seguido de una traza de estructura delimitada por etiquetas protein_structure que contiene pares (c_t, a_t), y finalmente la secuencia proteica delimitada por etiquetas protein. El checkpoint publicado corresponde al paso 30.000, con tasa de aprendizaje 8e-5, esquema de 3 epocas, empaquetado de 16.384 tokens y checkpoints cada 1.000 pasos. El corpus de origen se deriva de TrEMBL (149M entradas, filtradas a 141M tras control de calidad y reducidas a 92,71M representantes mediante MMseqs2 con 90% de identidad y 90% de cobertura), de los cuales el 55,5% cuenta con anotacion InterPro.
+El modelo es un transformer decoder-only basado en Qwen3.5-9B, con un vocabulario ampliado a 256.320 tokens: 248.044 del Qwen3.5 original más 8.192 códigos de estructura DPLM2 (`<dplm2_0000>`…`<dplm2_8191>`) más tokens especiales. Se inicializa desde el checkpoint de preentrenamiento continuado `v2.3max-wiki-adt-t200-20261203` (exportado como ProtScribe-SoT-CPT), que a su vez parte de 92,71 millones de representantes de TrEMBL filtrados con MMseqs2 (90% identidad / 90% cobertura), de los cuales el 55,5% tiene anotación InterPro.
+
+El ajuste fino supervisado se realizó sobre 42 millones de filas con el formato "palabras clave funcionales → códigos de estructura + justificación → secuencia proteica". El checkpoint publicado corresponde al paso 30.000 (`v2.3WikiDplm-SFT-30kStep`), con tasa de aprendizaje 8e-5, esquema de 3 épocas, empaquetado de 16.384 tokens y checkpoints cada 1.000 pasos. La innovación técnica central es tratar la traza estructural de DPLM2 como parte de la cadena de pensamiento, lo que permite que el modelo razone sobre la estructura antes de emitir la secuencia y facilita el filtrado por verificador (ProTrek) en etapas posteriores de RL.
 
 ## Capacidades
-- Generacion de secuencias proteicas condicionada a palabras clave funcionales, con traza de estructura intermedia explicita.
-- Razonamiento estructurado en dos etapas: primero codigos de estructura DPLM2 y justificacion, despues secuencia de aminoacidos.
-- Generacion de texto conversacional y scientific-discovery en el dominio de proteinas.
-- Capacidad de cadena de pensamiento (chain-of-thought) aplicada a estructura proteica.
-- Modelo especializado en ingles para tareas de ingenieria de proteinas.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de vision, audio ni modo thinking explicito mas alla de la traza estructural.
+
+- Generación de secuencias proteicas condicionadas a palabras clave funcionales.
+- Razonamiento estructural intermedio: emite códigos DPLM2 y una justificación antes de la secuencia final.
+- Cadena de pensamiento explícita (etiquetas think) orientada al diseño de proteínas.
+- Generación de texto conversacional en inglés (heredado del backbone Qwen3.5).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcial, vía la cadena de pensamiento estructural.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: integración de códigos estructurales DPLM2 y filtrado por verificador ProTrek en etapas de RL posteriores.
 
 ## Casos de uso
-- Diseno de proteinas funcionales: dado un conjunto de palabras clave funcionales (por ejemplo, actividad enzimatica o union a ligando), el modelo genera una traza estructural y una secuencia candidata, adecuado por su entrenamiento especifico en el mapeo funcion-estructura-secuencia.
-- Ingenieria de proteinas asistida: el modelo permite inspeccionar la traza de estructura intermedia para validar la coherencia del diseno antes de sintetizar la secuencia, lo que facilita la revision por parte de biologos estructurales.
-- Anotacion funcional inversa: a partir de una secuencia problema, el modelo puede razonar sobre su estructura probable y sugerir funciones asociadas, util en pipelines de caracterizacion de proteinas desconocidas.
-- Generacion de candidatos para cribado experimental: el modelo produce multiples secuencias con justificacion estructural, lo que permite priorizar candidatos antes de ensayos de laboratorio.
-- Investigacion en modelos de lenguaje cientifico: sirve como base para estudiar el efecto de integrar estructura en el razonamiento de modelos de proteinas, con checkpoints intermedios disponibles en la familia ProtScribe.
-- Educacion y divulgacion: la traza estructura-justificacion-secuencia hace el proceso de diseno mas interpretable, util para explicar decisiones de diseno en entornos academicos.
+
+- Diseño de proteínas guiado por función: dado un conjunto de palabras clave funcionales (por ejemplo, actividad enzimática o unión a ligando), el modelo genera códigos estructurales, una justificación y la secuencia candidata, lo que permite filtrar candidatos antes de sintetizarlos.
+- Anotación funcional inversa: a partir de descripciones funcionales en lenguaje natural, producir secuencias plausibles para experimentación, aprovechando el corpus de 92,71 millones de representantes de TrEMBL.
+- Generación de candidatos con trazabilidad: la cadena de pensamiento estructural permite auditar por qué el modelo propone una secuencia, útil en pipelines de descubrimiento con revisión humana.
+- Investigación en RL con verificadores: el checkpoint sirve como política inicial para etapas de RL filtradas por ProTrek, como en las rutas RL-Stage1 y RL-Stage2 de la familia.
+- Prototipado académico en diseño proteico: con licencia Apache 2.0 y pesos en safetensors, se puede ajustar o evaluar en entornos de investigación sin restricciones comerciales.
+- Generación de datos sintéticos para entrenamiento: producir pares función-estructura-secuencia para aumentar datasets de modelos proteicos más pequeños.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un reward de validacion ProTrek de 29,18 para el checkpoint RL-Stage2 de la ruta 1 (texto), pero no se proporcionan metricas comparativas para este checkpoint SFT de la ruta 2 (estructura).
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una recompensa de validación ProTrek de 29,18 para la etapa RL-Stage2 de la familia, pero no se aportan métricas comparativas (MMLU, HumanEval, GSM8K ni métricas específicas de proteínas) para este checkpoint SFT.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bf16: aproximadamente 19 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para contexto corto.
-- GPU recomendadas: A100 (40/80 GB), H100 (80 GB) para inferencia comoda en bf16 con contexto largo; RTX 4090 (24 GB) puede alojar los pesos en bf16 pero con margen limitado para contexto extendido.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con contexto reducido; en GPUs de 16 GB requeriria cuantizacion (no se publican pesos cuantizados oficialmente).
-- Opciones de despliegue: transformers (libreria indicada), potencialmente vLLM o TGI si se adapta el vocabulario extendido; llama.cpp/Ollama requeririan conversion a GGUF no disponible oficialmente.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia en bf16: aproximadamente 19 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda al menos 24 GB.
+- En cuantización de 8 bits: alrededor de 10-11 GB de pesos, más overhead; en 4 bits: aproximadamente 5-6 GB, aunque no se publican cuantizaciones oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para bf16; RTX 4090 (24 GB) puede alojar el modelo en bf16 con contexto corto.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16 con contexto moderado; en RTX 3090 (24 GB) de forma similar; en GPUs de 16 GB requeriría cuantización.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI previsiblemente compatibles al ser un transformer estándar; llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProtScribe-SoT-SFT | 9,47B | No disponible | Diseno de proteinas con estructura como CoT | Apache 2.0 | Hugging Face |
-| ProtScribe-SFT (ruta 1) | ~9B | No disponible | Diseno de proteinas texto-solo | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B (base) | 9B | No disponible | Proposito general, texto | Apache 2.0 | Hugging Face |
+| ProtScribe-SoT-SFT | 9B | no disponible (packing 16k) | Diseño proteico con estructura como CoT | Apache 2.0 | Hugging Face |
+| ProtScribe-SFT (ruta texto) | 9B | no disponible | SFT descripción-secuencia sin códigos estructurales | Apache 2.0 | Hugging Face (colección ProtScribe) |
+| Qwen3.5-9B (base) | 9B | no disponible | LLM generalista | Apache 2.0 | Hugging Face |
+| DPLM2 | no disponible | no disponible | Modelo proteico de estructura | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+La comparación con DPLM2 y otros modelos proteicos especializados no puede completarse con datos de rendimiento porque no se han publicado métricas comparativas en la información disponible.
 
 ## Limitaciones y advertencias
-- Entrenado exclusivamente en ingles; el rendimiento en otros idiomas no esta documentado.
-- Riesgo de alucinacion en secuencias proteicas generadas: la validez biologica de las secuencias no esta garantizada y requiere validacion experimental.
-- Sesgos potenciales derivados del corpus TrEMBL, que sobrerrepresenta proteinas bien estudiadas y puede infrarepresentar familias poco caracterizadas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B y los datos de entrenamiento pueden tener sus propias restricciones que deben verificarse.
-- El vocabulario extendido con codigos DPLM2 requiere tokenizador especifico; no es compatible directamente con herramientas estandar sin adaptacion.
-- No se documentan capacidades de tool calling ni agentes, lo que limita su integracion en pipelines automatizados complejos.
-- Checkpoint unico (paso 30.000); no se publican variantes cuantizadas ni evaluaciones de robustez fuera de dominio.
+
+- Sesgos: hereda los sesgos del corpus TrEMBL y del backbone Qwen3.5; la cobertura de anotación InterPro es del 55,5%, lo que puede infrarepresentar familias proteicas poco estudiadas.
+- Riesgo de alucinación: el modelo puede generar secuencias o justificaciones estructurales plausibles pero incorrectas; la cadena de pensamiento no garantiza validez biológica.
+- Limitaciones de contexto e idioma: solo se declara inglés; la longitud de contexto efectiva no se especifica, aunque el entrenamiento usa empaquetado de 16.384 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del backbone Qwen3.5 y de los datos TrEMBL subyacentes.
+- Caveat de producción: no se publican cuantizaciones oficiales ni benchmarks; validar empíricamente antes de desplegar. El modelo es un checkpoint SFT intermedio dentro de una familia con etapas RL posteriores, por lo que no representa el estado final de la ruta.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Hanlard/ProtScribe-SoT-SFT
-- Checkpoint CPT de la ruta 2: https://huggingface.co/Hanlard/ProtScribe-SoT-CPT
+- Colección ProtScribe 9B: https://huggingface.co/collections/Hanlard/protscribe-9b-protein-design
+- Checkpoint CPT: https://huggingface.co/Hanlard/ProtScribe-SoT-CPT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Preprint bioRxiv: https://www.biorxiv.org/content/10.64898/2026.12.01.770703v1
+- Paper (bioRxiv): https://www.biorxiv.org/content/10.64898/2026.12.01.770703v5
 - DOI: https://doi.org/10.64898/2026.12.01.770703
-- Repositorio de codigo: https://github.com/HanlardResearch/ProtScribe-protein-design
+- Código y resultados: https://github.com/HanlardResearch/ProtScribe-protein-design
+- Curvas de entrenamiento RL (SwanLab): https://swanlab.cn/@Hanlard_ZH_PCL/ProtScribe-2Stage-RL-Public/v1/392wng/runs

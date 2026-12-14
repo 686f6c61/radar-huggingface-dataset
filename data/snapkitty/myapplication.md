@@ -2,83 +2,89 @@
 
 ## Resumen
 
-SnapKitty Bot es una aplicación de servidor Express escrita en TypeScript que actúa como interfaz de Discord para el sistema operativo soberano SnapKitty. No se trata de un modelo de inteligencia artificial, sino de un bot que enruta consultas de usuarios hacia un motor de razonamiento basado en Ollama alojado en collectivekitty.com. El repositorio en Hugging Face (Snapkitty/myapplication) contiene el código fuente de este bot, no pesos de un modelo.
+El repositorio `Snapkitty/myapplication` no contiene un modelo de inteligencia artificial, sino el codigo fuente de un bot de Discord denominado SnapKitty Bot. Se trata de un servidor Express escrito en TypeScript que recibe interacciones de Discord mediante webhook, valida cada peticion con firmas Ed25519 y enruta las consultas a un motor de razonamiento externo basado en Ollama alojado en `collectivekitty.com`. El repositorio se publica bajo la etiqueta `developer-tools` y el lenguaje declarado es Kotlin, aunque la documentacion y el codigo descrito corresponden a Node.js y TypeScript.
 
-El bot gestiona 11 agentes especializados (finanzas, tesorería, CRM, compras, riesgo, auditoría, etc.) y ofrece comandos slash para interactuar con ellos, así como para gestionar pools de dinero, consultar el estado del sistema y leer el registro de auditoría Bifrost. Se conecta a una base de datos Neon PostgreSQL mediante Prisma y valida todas las peticiones de Discord con firmas Ed25519.
+El bot expone once comandos de barra (slash commands) que cubren funciones de consulta a once agentes especializados (RELAY, AXIOM, VAULT, NEXUS, FORGE, HERALD, TENSOR, SENTINEL, LEDGE, ATLAS y QUILL), gestion de pools de capital, consulta de niveles de financiabilidad, estado del sistema, sellos de decision y auditoria mediante una cadena de eventos Bifrost. La persistencia se delega en una base de datos Neon PostgreSQL a traves de Prisma.
 
-La relevancia de este proyecto radica en su enfoque de "sistema operativo soberano" con agentes autónomos, pero no aporta ningún modelo de lenguaje propio. Toda la capacidad de razonamiento proviene de un LLM local vía Ollama, del cual no se especifican detalles en la documentación disponible.
+La relevancia de esta ficha es limitada en el contexto de evaluacion de modelos: no hay pesos, no hay arquitectura de red neuronal publicada, no hay tokenizador ni datos de entrenamiento. Cualquier uso del motor de razonamiento subyacente depende de un servicio remoto no documentado. La licencia declarada es Sovereign Source License, con un enlace a un fichero LICENSE en el propio repositorio, y la insignia del README referencia BUSL-1.1, lo que introduce ambiguedad sobre los terminos exactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (aplicacion Node.js/Express, no un modelo de IA) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (la interfaz esta en ingles) |
-| Licencia | BUSL-1.1 (segun badge en la model card) |
-| Formato de pesos | No aplicable (codigo fuente TypeScript) |
+| Arquitectura | no disponible (el repositorio contiene un servidor Express en TypeScript, no un modelo neuronal) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | sovereign-source-license (la insignia del README indica BUSL-1.1) |
+| Formato de pesos | no disponible (no se publican pesos; el razonamiento se delega en Ollama en collectivekitty.com) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado. Es una aplicacion de servidor que implementa un bot de Discord. La arquitectura consiste en un servidor Express que recibe interacciones via webhook, valida la firma Ed25519 de cada peticion, y enruta los comandos a traves de Prisma hacia una base de datos Neon PostgreSQL. Las consultas `/ask` se envian a un motor de razonamiento Ollama alojado en collectivekitty.com, del cual no se proporcionan detalles sobre el modelo subyacente, datos de entrenamiento ni tecnicas de optimizacion.
+No se describe ninguna arquitectura de modelo. La documentacion detalla unicamente la arquitectura del bot: un servidor Express que expone el endpoint `POST /interactions`, valida la firma Ed25519 de cada peticion de Discord y despacha a distintos manejadores. Los comandos `/ask` se reenvian a un motor de razonamiento basado en Ollama alojado en `collectivekitty.com`; el resto de comandos (`/pool`, `/tier`, `/status`, `/seal`, `/audit`, `/merkle`) consultan la base de datos Neon PostgreSQL mediante Prisma. No hay informacion sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones tecnicas de modelado.
 
-El sistema completo (DEVFLOW-FINANCE) incluye un nucleo en Rust con un ledger WORM basado en SHA-256, una maquina de estados de 5 niveles, un panel Next.js y un pipeline de eventos Bifrost. No hay informacion sobre entrenamiento, dataset o RLHF.
+El sistema completo, segun el README, forma parte de SnapKitty Sovereign OS, con un nucleo en Rust que implementa un ledger WORM con SHA-256 y una maquina de estados de cinco niveles, una interfaz Next.js denominada War Room, un pipeline de eventos Bifrost y una capa de razonamiento LLM local via Ollama. Ninguno de estos componentes se documenta a nivel de modelo en este repositorio.
 
 ## Capacidades
 
-- Gestion de conversaciones multi-turno en Discord mediante comandos slash.
-- Enrutamiento de preguntas a 11 agentes especializados (RELAY, AXIOM, VAULT, NEXUS, FORGE, HERALD, TENSOR, SENTINEL, LEDGE, ATLAS, QUILL).
-- Creacion, listado, financiacion y cierre de pools de dinero.
-- Consulta del nivel de fundabilidad (tier) y sus bloqueadores.
-- Lectura del registro de auditoria Bifrost (ultimos 5 eventos con puntuaciones de riesgo).
-- Consulta del ultimo hash de sello de decision y raiz de Merkle.
-- Verificacion de estado del sistema (salud de Bifrost, base de datos e infraestructura).
-- Validacion de firmas Ed25519 para todas las peticiones entrantes.
-- Integracion con base de datos PostgreSQL mediante Prisma.
-- Razonamiento delegado a un LLM local via Ollama (sin dependencia de OpenAI).
+- Enrutamiento de consultas a once agentes especializados mediante el comando `/ask [agent] [message]`, con dominios que incluyen finanzas, tesoreria, CRM, compras, enrutamiento de eventos, scoring de riesgo, cumplimiento, auditoria, operaciones y redaccion.
+- Gestion de pools de capital: creacion, listado, financiacion y cierre de pools con nombre.
+- Consulta del nivel de financiabilidad (`/tier`) con bloqueadores asociados.
+- Consulta del estado de salud del sistema (`/status`): Bifrost, base de datos e infraestructura.
+- Recuperacion del ultimo sello de decision (`/seal`) y de los ultimos cinco eventos Bifrost con puntuaciones de riesgo (`/audit`).
+- Consulta de la raiz Merkle y del numero de entradas de la cadena WORM (`/merkle`).
+- Validacion criptografica de cada interaccion de Discord mediante Ed25519, con rechazo 401 de peticiones no autenticadas.
+- No se documentan capacidades de generacion de codigo, matematicas, vision, audio, tool calling nativo ni modo de razonamiento extendido en el modelo subyacente.
 
 ## Casos de uso
 
-- Gestion financiera en Discord: el bot permite a un equipo crear pools de capital, consultar saldos y cerrar pools mediante comandos `/pool`, facilitando la administracion de fondos sin salir de la plataforma de chat.
-- Consulta de estado de cartera de clientes: el agente NEXUS (dominio CRM) responde preguntas sobre pipeline, deals y previsiones a traves de `/ask nexus [mensaje]`, permitiendo a comerciales obtener informacion actualizada al instante.
-- Supervision de riesgos y cumplimiento: el agente SENTINEL (dominio riesgo) proporciona puntuaciones de amenaza y alertas de compliance, consultables via `/ask sentinel`, util para equipos de auditoria interna.
-- Auditoria y trazabilidad: los comandos `/audit`, `/seal` y `/merkle` permiten revisar el registro WORM de eventos, el ultimo sello de decision y la raiz de Merkle, garantizando la integridad de las operaciones.
-- Automatizacion de reportes: el agente QUILL (scriptwriter) genera informes, presentaciones y copy a partir de datos del sistema, accesible mediante `/ask quill`, reduciendo el trabajo manual de documentacion.
-- Operaciones de tesoreria: el agente VAULT (tesoreria) gestiona reservas y pagos, con autoridad de veto, consultable via `/ask vault`, permitiendo decisiones de tesoreria en tiempo real desde Discord.
-- Monitorizacion de infraestructura: el comando `/status` muestra la salud de Bifrost, la base de datos y la infraestructura, util para equipos de DevOps que necesitan alertas tempranas.
+- Asistente financiero en un servidor de Discord: los miembros pueden consultar a AXIOM sobre contabilidad de triple entrada y saldos de pools, con los datos persistidos en Neon PostgreSQL.
+- Control de tesoreria con veto: VAULT puede ejercer autoridad de veto sobre movimientos, lo que permite integrar aprobaciones humanas en un flujo de Discord.
+- Seguimiento comercial: NEXUS gestiona pipeline, oportunidades y previsiones, consultable desde el mismo canal donde opera el equipo de ventas.
+- Gestion de compras: FORGE permite consultar proveedores, ordenes de compra y gasto acumulado sin salir de Discord.
+- Monitorizacion operativa: ATLAS y SENTINEL ofrecen estado de salud y puntuacion de amenaza, utiles como panel de guardia para equipos de operaciones.
+- Auditoria y trazabilidad: LEDGE y HERALD permiten revisar la cadena WORM, el sello de decision y los eventos Bifrost recientes, lo que facilita la revision de incidentes.
+- Redaccion de informes: QUILL puede generar informes, presentaciones y copy a partir de los datos del sistema, segun la descripcion del agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no existen metricas de MMLU, HumanEval, GSM8K u otras. El rendimiento del bot depende del servidor Node.js y del motor Ollama subyacente, del cual no se especifican datos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Aplicacion Node.js ligera: requiere un servidor con Node.js 18+ y acceso a una base de datos PostgreSQL (Neon).
-- El motor de razonamiento Ollama se ejecuta en collectivekitty.com, por lo que el bot no necesita GPU local.
-- Para desarrollo local, basta con un equipo con Node.js y npm; se recomienda usar ngrok o Cloudflare Tunnel para exponer el puerto 3001.
-- En produccion, un VPS de gama baja (1 vCPU, 1 GB RAM) es suficiente para el servidor Express, siempre que el motor Ollama este alojado externamente.
-- No se requieren GPUs ni aceleradores para el bot en si.
+- No se publican pesos ni requisitos de VRAM para un modelo, ya que el repositorio no contiene un modelo.
+- El bot en si es un servidor Node.js/TypeScript; los requisitos de hardware dependen del entorno de despliegue de Express y de la base de datos Neon (servicio gestionado).
+- El razonamiento se delega en un servicio Ollama remoto en `collectivekitty.com`, por lo que el hardware de inferencia no es responsabilidad del usuario del bot.
+- Opciones de despliegue del bot: Node.js con `npm run dev` o `npm run build && npm start`, expuesto mediante ngrok o Cloudflare Tunnel para desarrollo local; el endpoint debe publicarse en `https://your-domain.com/interactions`.
+- No se documentan latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no contiene un modelo de lenguaje comparable con alternativas como Llama, Mistral o Qwen. Se trata de una aplicacion de bot que utiliza un LLM externo via Ollama, sin especificar que modelo concreto emplea.
+No disponible. El repositorio no contiene un modelo de lenguaje y no se identifican alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: el repositorio contiene codigo de una aplicacion, no pesos de un modelo. Cualquier uso como modelo de lenguaje es incorrecto.
-- Dependencia de un servicio externo: el razonamiento depende de la disponibilidad de Ollama en collectivekitty.com; si ese servicio cae, el bot pierde su capacidad de respuesta.
-- Licencia BUSL-1.1: es una licencia de codigo fuente con restricciones de uso comercial hasta que se convierta a una licencia de codigo abierto (tipicamente tras 4 años). Verificar los terminos exactos en el archivo LICENSE.
-- Sin informacion sobre el modelo subyacente: no se especifica que LLM usa Ollama, por lo que no se pueden evaluar sesgos, alucinaciones o limitaciones de contexto.
-- Idioma: la interfaz y la documentacion estan en ingles; no se garantiza soporte multilingue.
-- Seguridad: aunque valida firmas Ed25519, la gestion de pools de dinero y datos financieros requiere una auditoria de seguridad adicional antes de usarse en produccion.
-- Fecha de creacion futura: el repositorio esta fechado el 2026-09-03, lo que sugiere que podria ser un proyecto experimental o con datos incorrectos.
+- El repositorio no contiene un modelo de IA: no hay pesos, tokenizador, configuracion de arquitectura ni datos de entrenamiento. No debe evaluarse como modelo.
+- El motor de razonamiento subyacente (Ollama en `collectivekitty.com`) no esta documentado en cuanto a version, tamano, contexto o licencia.
+- La licencia presenta ambiguedad: la model card declara `sovereign-source-license` con enlace a un LICENSE en el repositorio, mientras que la insignia del README indica BUSL-1.1. Es necesario revisar el texto completo antes de cualquier uso comercial.
+- El repositorio declara el lenguaje Kotlin en las etiquetas, pero la documentacion y el codigo descritos son TypeScript y Node.js; existe inconsistencia entre metadatos y contenido.
+- Dependencia de servicios externos: Neon PostgreSQL, Ollama en `collectivekitty.com` y la API de Discord. Cualquier caida de estos servicios afecta al bot.
+- Riesgo de alucinacion en las respuestas de los agentes: no se documentan mecanismos de verificacion ni limites de contexto.
+- No se documentan sesgos conocidos, cobertura idiomatica ni politicas de privacidad sobre los datos enviados al servicio de razonamiento remoto.
+- El bot valida firmas Ed25519, pero el manejo de secretos (`DISCORD_BOT_TOKEN`, `DATABASE_URL`) debe gestionarse con cuidado en produccion.
+- No hay informacion sobre escalado, limites de tasa ni comportamiento bajo carga.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/myapplication
-- Sitio web del proyecto: https://collectivekitty.com
-- Repositorio DEVFLOW-FINANCE: https://github.com/SNAPKITTYWEST/DEVFLOW-FINANCE
-- Invitacion al servidor de Discord: https://discord.gg/dugymT3rj
+- Licencia: https://huggingface.co/Snapkitty/myapplication/blob/main/LICENSE
+- Sitio del proyecto: https://collectivekitty.com
+- Repositorio principal DEVFLOW-FINANCE: https://github.com/SNAPKITTYWEST/DEVFLOW-FINANCE
+- Repositorio del bot: https://github.com/SNAPKITTYWEST/myapplication
+- Invitacion al Discord: https://discord.gg/dugymT3rj
+- Portal de desarrolladores de Discord: https://discord.com/developers/applications
+- Prisma: https://prisma.io
+- ngrok: https://ngrok.com
+- Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/

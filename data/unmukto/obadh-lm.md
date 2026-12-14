@@ -2,103 +2,101 @@
 
 ## Resumen
 
-obadh-lm es un modelo de lenguaje a nivel de palabra desarrollado por unmukto para el teclado Bangla Obadh. Se trata de un transformer decoder-only de 20,9 millones de parametros (12,9M en el transformer y 8,0M en las tablas de palabras) que opera sobre palabras completas de Bangla en lugar de subpalabras. Su proposito es doble: puntuar como de bien encaja una palabra escrita en la frase en curso (autocorreccion) y predecir la siguiente palabra (sugerencias). El modelo esta pensado para ejecutarse en el dispositivo, sin acceso a red, bajo las restricciones de memoria de una extension de teclado en iOS.
+obadh-lm es un modelo de lenguaje a nivel de palabra, con arquitectura transformer decoder-only de 20,9 millones de parametros, desarrollado por unmukto para el teclado Bangla Obadh. Su proposito no es la generacion de texto libre, sino resolver dos tareas concretas dentro de un teclado movil: puntuar candidatos de correccion para una palabra escrita en romanizacion laxa y predecir la siguiente palabra. El modelo esta disenado para ejecutarse en el dispositivo, sin acceso a red, bajo las restricciones de memoria de una extension de teclado en iOS.
 
-La relevancia del modelo reside en su diseno para un caso de uso muy concreto: usuarios que escriben Bangla en un teclado latino mediante transliteracion fonetica. El motor genera varios candidatos por palabra y el modelo decide cual encaja mejor segun el contexto de la frase. Frente al modelo n-gram anterior, que acertaba la palabra correcta en primera posicion entre el 6% y el 11% de los casos, obadh-lm alcanza entre el 14% y el 17% sin ninguna letra escrita, y tras dos letras la palabra correcta aparece entre las tres primeras en el 67-72% de los casos.
+La eleccion de un vocabulario de palabras completas (200.000 entradas) en lugar de subpalabras responde a la necesidad de resolver ambas tareas con una unica consulta en una distribucion de salida, evitando multiples pasos de decodificacion por palabra. Para mantener el presupuesto de parametros, emplea embeddings adaptativos ligados por bandas de frecuencia, lo que reduce las tablas de 64M a 8,0M de parametros y deja espacio para 12 capas de anchura 320.
 
-El modelo se publica con licencia MIT, un unico idioma soportado (bangla) y un contexto de 64 palabras. El archivo para dispositivo ocupa 31,1 MB y en un iPad Pro (M4) anadir una palabra al contexto cuesta aproximadamente 1 ms. La model card lo marca como borrador en revision, con la seccion de evaluacion de autocorreccion pendiente de completar.
+El modelo se entrena sobre 39,0 millones de frases (431 millones de tokens) procedentes de literatura, noticias, Wikipedia en bangla y fuentes conversacionales. El fichero de dispositivo ocupa 31,1 MB y, en un iPad Pro con M4, anadir una palabra al contexto cuesta aproximadamente 1 ms. Es relevante ahora porque demuestra que un modelo de lenguaje diminuto, especializado y cuantizado puede superar claramente a un modelo n-grama en prediccion de siguiente palabra en un escenario de produccion real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only a nivel de palabra |
-| Parametros totales | 20.885.480 (transformer 12,9M, tablas de palabras 8,0M) |
+| Parametros totales | 20,9M (transformer 12,9M, tablas de palabras 8,0M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 64 palabras |
-| Tipos de cuantizacion | no disponible (formato de dispositivo de 31,1 MB, sin detalle de esquema) |
+| Tipos de cuantizacion | no disponible (el autor menciona modelo cuantizado y fichero de dispositivo de 31,1 MB, sin detallar el esquema) |
 | Idiomas soportados | bangla (bn) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (pesos PyTorch); formato de dispositivo propio de 31,1 MB |
-| Capas y anchura | 12 capas, d = 320 |
-| Atencion | 5 cabezas de query, 1 cabeza de clave/valor (grouped-query attention), posiciones rotatorias |
-| Feed-forward | SwiGLU, 864 unidades ocultas |
-| Normalizacion | RMSNorm, pre-norm, sin sesgos |
-| Vocabulario | 200.000 palabras mas `<s>` y `<unk>` |
-| Embeddings | adaptive input y softmax atados, tres bandas de frecuencia |
+| Formato de pesos | safetensors (repositorio PyTorch); existe un formato de dispositivo propio para el teclado, no detallado |
 
 ## Arquitectura y entrenamiento
 
-obadh-lm es un transformer decoder-only a nivel de palabra con 12 capas y anchura 320. Usa grouped-query attention con 5 cabezas de query y una sola cabeza de clave/valor, posiciones rotatorias, feed-forward SwiGLU de 864 unidades, RMSNorm en pre-norm y ausencia de sesgos. La innovacion principal es el uso de embeddings adaptativos atados: el vocabulario se ordena por frecuencia y se corta en bandas de 8.000 y 32.000 palabras, con anchura 320 para las 8.000 mas frecuentes, 80 para las siguientes 24.000 y 20 para las 168.002 restantes. Las mismas tablas sirven como input y como softmax de salida, de modo que una tabla de anchura completa habria requerido 64M de parametros y esta requiere 8,0M, liberando presupuesto para profundidad. La cabeza puntua la banda 0 directamente y emite un logit por cada banda de cola, de forma que la probabilidad de una palabra rara es la probabilidad de su banda multiplicada por la probabilidad dentro de la banda.
+El modelo es un transformer decoder-only de 12 capas con anchura d = 320, atencion con 5 cabezas de query y 1 cabeza de clave/valor (grouped-query attention) con posiciones rotatorias, feed-forward SwiGLU de 864 unidades ocultas y RMSNorm con pre-norm y sin sesgos. El vocabulario de 200.000 palabras mas los tokens de inicio de frase y desconocido se ordena por frecuencia y se divide en bandas en 8.000 y 32.000 palabras; la banda i tiene anchura 320/4^i (320, 80 y 20 respectivamente). Las mismas tablas sirven de embedding de entrada y de softmax de salida (adaptive input and softmax ligados, siguiendo a Baevski y Auli, 2019), y la cabeza puntua la banda 0 directamente mas un logit por banda de cola.
 
-El entrenamiento utilizo 39,0 millones de frases (431 millones de tokens incluyendo inicios de frase) procedentes de cuatro fuentes: una coleccion privada de literatura bangla (25.745.945 frases), 408.471 articulos de noticias (8.881.834 frases), Wikipedia en bangla (4.265.862 frases) y fuentes conversacionales como BanglaTLit, comentarios de YouTube y Tatoeba (81.098 frases, con peso 5). La coleccion literaria se dividio por documento en train, desarrollo y test (75.448 / 927 / 913 documentos) para evitar fugas. Un segundo flujo de 3,3 millones de frases conversacionales (31,0 millones de tokens) se uso solo durante el ultimo 20% del entrenamiento. Se aplico descontaminacion eliminando 46.746 frases de entrenamiento que compartian un 5-grama con las 13.948 frases de benchmark. La model card no detalla si hubo RLHF o DPO.
+El entrenamiento usa 39,0 millones de frases (431 millones de tokens incluyendo inicios de frase) de literatura privada (25,7M frases), noticias (8,9M), Wikipedia en bangla (4,3M) y fuentes conversacionales (81.098 frases con peso 5). El corpus se divide por documento para evitar fugas entre train, desarrollo y test. Un segundo flujo conversacional de 3,3 millones de frases (31,0 millones de tokens) se emplea solo durante el ultimo 20% del entrenamiento. Se aplico descontaminacion eliminando 46.746 frases que compartian un 5-grama con los conjuntos de evaluacion. El diseno "profundo y estrecho" se valido con un A/B test en configuracion reducida: 14,3% top-1 frente a 13,1% de un diseno anterior de 18M parametros con embedding de anchura completa, posiciones aprendidas y LayerNorm.
 
 ## Capacidades
 
-- Prediccion de la siguiente palabra en bangla a nivel de palabra completa, con una unica consulta a la distribucion de salida.
-- Puntuacion de candidatos para autocorreccion: evalua como encaja una palabra escrita en la frase en curso.
-- Generacion de texto a nivel de palabra (pipeline text-generation), limitada al vocabulario conocido de 200.000 palabras.
-- Manejo de contexto de hasta 64 palabras previas.
-- Inferencia en dispositivo sin acceso a red, con lectura desde archivo mapeado en memoria.
-- Soporte de frases de inicio mediante el token `<s>` y de palabras desconocidas mediante `<unk>`.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
+- Prediccion de siguiente palabra a nivel de palabra sobre un vocabulario fijo de 200.000 terminos bangla.
+- Puntuacion y ranking de candidatos de correccion para una palabra escrita en romanizacion laxa, condicionado a la frase previa.
+- Correccion automatica contextual (decidir si reemplazar lo escrito por un candidato).
+- Manejo de formas coloquiales y regionales del bangla presentes en el corpus conversacional.
+- Inferencia en dispositivo sin red, con lectura del fichero mapeado en memoria.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni modo de pensamiento.
+- No soporta vision ni audio.
+- No es un modelo multilingue: solo bangla.
 
 ## Casos de uso
 
-- Autocorreccion en teclado movil: el modelo puntua los candidatos que genera el motor de transliteracion para cada palabra escrita y elige el que mejor encaja con la frase previa, sustituyendo la lista de frecuencias estatica por una decision dependiente del contexto.
-- Sugerencia de siguiente palabra: tras cada palabra confirmada, el modelo consulta su distribucion de salida y llena la barra de sugerencias del teclado; con dos letras escritas, la palabra correcta aparece entre las tres primeras en el 67-72% de los casos.
-- Escritura conversacional en bangla: el flujo conversacional anadido en el ultimo 20% del entrenamiento permite manejar formas coloquiales y regionales frecuentes en mensajeria.
-- Procesamiento de texto en el dispositivo: al ocupar 31,1 MB y ejecutarse en CPU sin red, puede integrarse en aplicaciones iOS con restricciones de memoria estrictas.
-- Filtrado y ranking de candidatos en pipelines de transliteracion: cualquier sistema que genere varias transcripciones por palabra puede usar el modelo como reranker contextual.
-- Prototipado de modelos de lenguaje de bajo coste: con 20,9M de parametros y licencia MIT, sirve como base para experimentos de embeddings adaptativos y vocabularios a nivel de palabra en otras lenguas de recursos limitados.
+- Teclado movil con correccion contextual: el modelo puntua cada candidato generado por el motor de romanizacion segun la frase previa, de modo que `karon` se resuelve como কারণ en el contexto adecuado y no por frecuencia global. Es adecuado por su latencia de aproximadamente 1 ms por palabra en iPad Pro M4 y su tamano de 31,1 MB.
+- Barra de sugerencias de siguiente palabra: con cero letras escritas de la siguiente palabra, coloca la palabra correcta en primera posicion entre el 14 y el 17% de las veces en cuatro conjuntos de test, frente al 6-11% del modelo n-grama anterior.
+- Autocorreccion durante la escritura: tras dos letras escritas, la palabra correcta aparece entre las tres primeras en el 67-72% de los casos, lo que permite ofrecer correcciones fiables a mitad de palabra.
+- Aplicaciones de escritura en bangla sin conectividad: al ejecutarse integramente en el dispositivo, es apto para entornos con red intermitente o requisitos de privacidad, ya que el texto no sale del terminal.
+- Procesamiento de texto conversacional bangla: el flujo de entrenamiento conversacional con peso 5 lo hace util para normalizar o completar mensajes informales en herramientas de mensajeria.
+- Filtrado y normalizacion de entradas en pipelines de datos bangla: puede puntuar la verosimilitud de secuencias de palabras para detectar texto anomalo o mal romanizado antes de un procesamiento posterior.
+- Prototipado de motores de prediccion de bajo coste: sirve como referencia reproducible (codigo de preparacion de datos, entrenamiento, evaluacion y exportacion en el repositorio GitHub) para equipos que quieran replicar el enfoque en otros idiomas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | obadh-lm | Modelo n-gram anterior |
-|---|---|---|
-| Top-1 sin letras escritas (media de cuatro conjuntos de test) | 14-17% | 6-11% |
-| Palabra correcta entre las tres primeras tras dos letras | 67-72% | no disponible |
-| Top-1 en test Dakshina de siguiente palabra (setup reducido, 9M parametros) | 14,3% | 13,1% (diseno anterior de 18M) |
-| Latencia por palabra anadida al contexto (iPad Pro M4) | ~1 ms | no disponible |
+Los datos publicados en la model card son metricas de tarea, no benchmarks estandar:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card indica que la evaluacion de autocorreccion (seccion 5.5) esta pendiente.
+| Metrica | obadh-lm | Modelo n-grama anterior |
+|---|---|---|
+| Top-1 siguiente palabra, 0 letras escritas (4 conjuntos de test) | 14-17% | 6-11% |
+| Top-3 correccion tras 2 letras escritas | 67-72% | no disponible |
+| Top-1 siguiente palabra, test Dakshina, config. reducida 9M (A/B) | 14,3% | 13,1% (diseno 18M anterior) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en el formato de dispositivo de 31,1 MB; los pesos safetensors completos ocupan aproximadamente 0,1 GB.
-- GPU recomendadas: no requiere GPU; el caso de uso objetivo es CPU movil (iPad Pro M4 medido a ~1 ms por palabra).
-- Cabe en cualquier GPU consumer e incluso en dispositivos moviles; no necesita A100 ni H100.
-- Opciones de despliegue: inferencia PyTorch directa y el motor propio Obadh (repositorio obadh_engine); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput y latencia: ~1 ms por palabra anadida al contexto en iPad Pro (M4); no se publican cifras para otras plataformas.
+- VRAM estimada para inferencia: el fichero de dispositivo ocupa 31,1 MB; la inferencia completa en PyTorch con pesos safetensors requiere del orden de decenas de MB, muy por debajo de cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; esta disenado para CPU de movil. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) lo ejecuta con holgura.
+- Cabe en cualquier GPU consumer y en telefonos y tablets; el caso de referencia es un iPad Pro con M4.
+- Opciones de despliegue: el autor proporciona un formato de dispositivo propio con lectura mapeada en memoria para el teclado Obadh; el repositorio PyTorch permite cargar los safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: aproximadamente 1 ms por palabra anadida al contexto en iPad Pro M4; no se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| obadh-lm | 20,9M | 64 palabras | bangla | MIT | Nivel de palabra, en dispositivo |
-| Modelo n-gram previo de Obadh | no disponible | no disponible | bangla | no disponible | N-gram, en dispositivo |
-| Diseno anterior de 18M (referencia interna) | 18M | no disponible | bangla | no disponible | Embedding de anchura completa, LayerNorm |
-| Modelos de lenguaje bangla de gran escala | no disponible | no disponible | bangla | no disponible | Subpalabras, servidor |
+| obadh-lm | 20,9M | 64 palabras | Word-level, bangla, en dispositivo | MIT | Hugging Face y GitHub |
+| Modelo n-grama previo de Obadh | no disponible | no disponible | N-grama de palabras | no disponible | Integrado en el motor Obadh |
+| LLM multilingues pequenos (menos de 1B) | cientos de millones | miles de tokens | Subword, multilingue | variable | Hugging Face |
 
-No se dispone de datos publicos de modelos comparables de la misma categoria (modelos de lenguaje a nivel de palabra para teclados en bangla) en la informacion proporcionada.
+La comparacion directa solo es posible con el modelo n-grama anterior del mismo proyecto, que obadh-lm supera en top-1 de siguiente palabra (14-17% frente a 6-11%). Frente a LLM multilingues pequenos, obadh-lm sacrifica generalidad y cobertura idiomatica a cambio de latencia y huella de memoria muy inferiores.
 
 ## Limitaciones y advertencias
 
-- Vocabulario cerrado de 200.000 palabras: las palabras fuera de el se mapean a `<unk>`, lo que limita la cobertura de neologismos, nombres propios y variantes ortograficas.
-- Contexto corto de 64 palabras, suficiente para sugerencias de teclado pero insuficiente para tareas de comprension de documentos.
-- Un unico idioma (bangla); no hay capacidades multilingues.
-- Riesgo de alucinacion y de sugerencias gramaticalmente plausibles pero semanticamente incorrectas, inherente a un modelo de lenguaje pequeno.
-- La model card esta marcada como borrador en revision y la evaluacion de autocorreccion esta pendiente, por lo que las cifras de rendimiento deben tomarse con cautela.
-- Parte de los datos de entrenamiento son de licencia no registrada (noticias) o privada (literatura), lo que puede afectar a la reproducibilidad y a la trazabilidad legal del corpus, aunque los pesos se publican bajo MIT.
-- La descontaminacion aplicada dejo pasar solapamientos mas debiles que la regla de 5-gramas no detecta, segun admite la propia model card.
-- No se documenta esquema de cuantizacion ni soporte en frameworks de despliegue estandar, lo que dificulta su integracion fuera del motor Obadh.
+- Vocabulario fijo de 200.000 palabras: las palabras fuera de ese conjunto se mapean a desconocido, lo que limita neologismos, nombres propios y variantes no vistas.
+- Solo bangla: no hay soporte para otros idiomas ni para mezcla de codigos.
+- Contexto muy corto (64 palabras), insuficiente para documentos largos o conversaciones con mucho historial.
+- Riesgo de sugerencias incorrectas en dominios especializados (tecnico, juridico, cientifico) poco representados en el corpus.
+- El corpus de literatura es privado y la licencia de las noticias no esta registrada, lo que puede afectar a la reproducibilidad y a la auditoria de derechos.
+- La descontaminacion por 5-gramas dejo pasar solapamientos mas debiles, segun reconoce el propio autor, por lo que las cifras de evaluacion podrian estar ligeramente optimistas.
+- No apto para generacion de texto libre de calidad ni para tareas de razonamiento, codigo o matematicas.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos del teclado.
+- El formato de dispositivo propietario limita la portabilidad fuera del ecosistema Obadh.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unmukto/obadh-lm
-- Repositorio del modelo: https://github.com/unmukto-org/obadh-lm
-- Motor Obadh: https://github.com/unmukto-org/obadh_engine
-- Referencia de embeddings adaptativos (Baevski y Auli, 2019): no disponible en la informacion proporcionada
-- Referencia sobre modelos profundos y estrechos (Liu et al., 2024): no disponible en la informacion proporcionada
-- BanglaTLit (Fahim et al., 2024): no disponible en la informacion proporcionada
-- Comentarios de YouTube en bangla (Sazzed, 2020): no disponible en la informacion proporcionada
+- Repositorio GitHub del modelo: https://github.com/unmukto-org/obadh-lm
+- Motor del teclado Obadh: https://github.com/unmukto-org/obadh_engine
+- Referencia de adaptive input and softmax: Baevski y Auli, 2019 (no se proporciona URL en la informacion disponible)
+- Referencia de diseno profundo y estrecho: Liu et al., 2024 (no se proporciona URL en la informacion disponible)
+- Referencia del corpus BanglaTLit: Fahim et al., 2024 (no se proporciona URL en la informacion disponible)
+- Referencia del corpus de comentarios de YouTube: Sazzed, 2020 (no se proporciona URL en la informacion disponible)

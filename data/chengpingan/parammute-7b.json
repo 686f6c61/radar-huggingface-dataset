@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[NeurIPS 2025] ParamMute (a.k.a. PIP-KAG): suppressing ... - GitHub",
-      "url": "https://github.com/OpenBMB/ParamMute",
-      "snippet": "ParamMute (NeurIPS 2025) makes retrieval-augmented LLMs more faithful to retrieved evidence by suppressing the mid-to-deep FFN layers that over-activate when a ..."
-    }
-  ]
+  "sources": []
 }

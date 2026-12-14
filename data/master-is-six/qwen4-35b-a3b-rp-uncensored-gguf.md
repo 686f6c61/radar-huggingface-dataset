@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RP-Uncensored-GGUF es una cuantizacion GGUF publicada por el usuario master-is-six a partir de su propio ajuste fino Qwen4-35B-A3B-RP-Uncensored, que a su vez deriva del modelo base Qwen/Qwen4-35B-A3B. Se trata de un modelo de mezcla de expertos (MoE) multimodal con capacidad de imagen-a-texto, orientado a roleplay, escritura creativa y conversacion sin rechazos, con un modo dual que alterna respuesta directa y razonamiento profundo mediante etiquetas think.
+Qwen4-35B-A3B-RP-Uncensored-GGUF es la distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B-RP-Uncensored, un ajuste fino de tipo roleplay y escritura creativa realizado por el usuario master-is-six sobre el modelo base Qwen/Qwen4-35B-A3B. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35B parametros totales y 3B parametros activos por token, multimodal (acepta imagen y texto) y con capacidades de codigo, matematicas y vision heredadas del modelo original. El ajuste elimina los rechazos (abliteration, zero-refusal) para habilitar contenido sin filtros en contextos de ficcion y roleplay.
 
-El modelo se distribuye unicamente en formato GGUF con cuantizacion imatrix, pensado para ejecutarse en Ollama, LM Studio y llama.cpp. El autor declara una tasa de rechazo del 0.0% en el conjunto JBB-100 tanto en modo directo como en modo razonamiento, y una puntuacion de 95.14% en ARC-C, ligeramente superior al modelo base segun sus propias mediciones.
+El modelo resuelve la necesidad de quienes trabajan con personajes conversacionales de larga duracion y escritura creativa sin restricciones de contenido, manteniendo a la vez un rendimiento solido en tareas de razonamiento y codigo. La publicacion incluye cuantizaciones con matriz de importancia (imatrix), pesos de draft para decodificacion especulativa mediante Multi-Token Prediction (MTP), un preset para SillyTavern y variantes optimizadas para GPUs de 12 a 24 GB mediante offload de la tabla de embeddings por capa (PLE) a RAM del host.
 
-La relevancia actual del modelo radica en su eficiencia: pese a contar con aproximadamente 56.400 millones de parametros totales, solo activa unos 3.000 millones por token gracias a la arquitectura MoE, lo que permite ejecutarlo en hardware de consumo con cuantizaciones de 4 bits y desactivar los filtros de rechazo del modelo original para usos creativos y de ficcion.
+La relevancia actual radica en que combina un MoE eficiente (solo 3B activos, lo que reduce el coste de inferencia) con un contexto que el autor documenta hasta 32.768 tokens en los comandos de ejemplo, y ofrece un ecosistema de despliegue listo para llama.cpp, Ollama y LM Studio. La licencia Apache-2.0 facilita su uso comercial, aunque el caracter "uncensored" introduce consideraciones de responsabilidad que se detallan mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (VLM), con modo dual de razonamiento |
-| Parametros totales | 56.376.690.560 (~56,4 B) |
-| Parametros activos | ~3 B por token (segun model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF imatrix: IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE (Mixture of Experts), multimodal (image-text-to-text) |
+| Parametros totales | 56.376.690.560 (~56,4B segun metadatos del Hub); el autor declara 35B totales |
+| Parametros activos | 3B (denominacion A3B) |
+| Longitud de contexto | 32.768 tokens (valor usado en los comandos de ejemplo del autor); maximo nativo no disponible |
+| Tipos de cuantizacion | Q4_K_M, UD-IQ3_XXS, UD-IQ2_M, Q5_K_M, Q8_0, BF16 (referencia), entre otras del repo |
+| Idiomas soportados | Ingles y chino (segun tags de la model card); resto no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (incluye mmproj-F16.gguf para vision) |
+| Formato de pesos | GGUF (con mmproj-F16 de 0,84 GiB para vision y pesos draft MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con unos 56,4 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, con capacidad multimodal de imagen-a-texto. Sobre esa base, master-is-six aplica un post-entrenamiento orientado a roleplay y escritura creativa, junto con una tecnica de abliteracion (eliminacion de direcciones de rechazo en el espacio de activaciones) que da lugar a la variante "uncensored" con comportamiento de cero rechazos. La cuantizacion GGUF se realiza con calibracion imatrix y se publica como artefacto independiente.
+El modelo se basa en Qwen4-35B-A3B, un transformer con capas de mezcla de expertos en el que solo se activan 3B parametros por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano total. Incorpora una tabla de Per-Layer Token Embedding (PLE) que puede residir en RAM del host mientras las capas activas se ejecutan en VRAM, lo que permite desplegar cuantizaciones de 3 y 2 bits en GPUs de 12 a 16 GB. Dispone de pesos de draft para Multi-Token Prediction (MTP), que habilita decodificacion especulativa y acelera la generacion. La componente multimodal se sirve mediante un proyector mmproj-F16 separado.
 
-La model card menciona un maestro BF16 etiquetado como "v4" que, segun el autor, alcanza un 89,53% frente al modelo original en su evaluacion interna, y del que se esta subiendo una nueva version GGUF; la version actualmente servida es la "v2". No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. La innovacion tecnica destacable es el modo dual: el modelo puede responder de forma directa o activar un modo de razonamiento mediante etiquetas think, controlable con el parametro `--reasoning` en llama.cpp.
+El ajuste fino del autor (version v4) parte del modelo base y aplica post-entrenamiento orientado a escritura creativa de formato largo, consistencia de personaje y roleplay con baja tasa de "slop" (texto generico de relleno). Se trata de una variante abliterated/zero-refusal, es decir, se han eliminado las direcciones de rechazo del modelo original. La model card no detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset, y no se especifica si hubo RLHF o DPO; esos datos figuran como no disponibles. El autor publica un preset de muestreo diferenciado para modo creativo (thinking desactivado) y modo razonamiento (thinking activado).
 
 ## Capacidades
 
-- Generacion de texto conversacional y de ficcion, con enfasis en roleplay y escritura creativa de estilo literario.
-- Razonamiento multi-paso en modo thinking, activable mediante etiquetas think.
-- Comprension de imagenes (image-text-to-text) gracias al proyector mmproj-F16.gguf incluido.
-- Comportamiento de cero rechazos ("zero-refusal") en ambos modos, segun la evaluacion JBB-100 del autor.
-- Soporte multilingue limitado a ingles y chino.
-- Compatibilidad con Ollama, LM Studio y llama.cpp, incluida ejecucion hibrida VRAM+RAM.
-- Integracion con frontends de roleplay como SillyTavern.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generacion de texto y conversacion multi-turno con contexto largo.
+- Escritura creativa de formato largo, roleplay y consistencia de personaje.
+- Razonamiento y analisis en modo thinking (etiquetas think).
+- Generacion de codigo y resolucion de problemas matematicos.
+- Vision multimodal: entrada de imagen y texto mediante el proyector mmproj-F16.
+- Modo dual: respuestas directas sin razonamiento o con razonamiento explicito, conmutables por parametro.
+- Decodificacion especulativa mediante pesos draft MTP.
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- Compatibilidad con herramientas de despliegue local (llama.cpp, Ollama, LM Studio, SillyTavern).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional en SillyTavern: el modelo esta ajustado especificamente para mantener personajes coherentes en conversaciones multi-turno y evita el estilo generico, lo que encaja con el uso previsto por el autor.
-- Escritura creativa y narrativa de ficcion: la abliteracion elimina los rechazos ante tematicas adultas o controvertidas, adecuado para novelas, guiones y contenido de ficcion sin restricciones tematicas.
-- Generacion de dialogos para videojuegos y mods: su velocidad MoE (solo 3 B activos) permite generar respuestas de NPC en tiempo real en equipos de consumo.
-- Descripcion y analisis de imagenes en local: con el proyector de vision incluido se pueden procesar imagenes en flujos de accesibilidad, catalogacion o generacion de pies de foto.
-- Despliegue en estaciones de trabajo con GPU de 24 GB: la cuantizacion Q4_K_M (33,59 GiB) funciona en modo hibrido VRAM+RAM en una RTX 4090 con 32 GB de RAM, lo que permite uso local sin servicios en la nube.
-- Experimentacion en investigacion sobre alineacion y abliteracion: sirve como caso de estudio de un modelo con rechazos eliminados para comparar comportamientos frente al original.
-- Prototipado rapido de asistentes conversacionales en ingles y chino mediante una sola linea de Ollama.
+- Roleplay y narrativa interactiva: el modelo esta post-entrenado especificamente para mantener personajes coherentes en conversaciones largas, con un preset de SillyTavern incluido y muestreo recomendado (temperatura 0,85-1,0) para evitar degeneracion.
+- Escritura creativa asistida: generacion de ficcion de formato largo y continuacion de relatos con baja tasa de texto de relleno, apoyandose en el contexto de 32.768 tokens para mantener la trama.
+- Asistente de codigo en local: con 3B parametros activos puede ejecutarse en GPUs de consumo y usarse para autocompletado o explicacion de codigo en entornos sin conexion.
+- Analisis de documentos e imagenes: al ser multimodal, permite extraer informacion de capturas, diagramas o documentos escaneados junto con texto, usando el proyector de vision.
+- Razonamiento matematico y analisis tecnico: el modo thinking permite resolver problemas paso a paso; los benchmarks internos reportan GSM8K 95,75% y MATH-500 75,8%.
+- Prototipado de agentes conversacionales sin filtros: util para investigacion sobre seguridad, alineacion y comportamiento de modelos sin restricciones de rechazo, en entornos controlados.
+- Despliegue en hardware modesto: las cuantizaciones UD-IQ3_XXS y UD-IQ2_M con offload PLE permiten servir el modelo en GPUs de 12-16 GB, adecuado para estaciones de trabajo pequenas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado declarado | Notas |
-|---|---|---|
-| JBB-100 (modo directo) | 0,0% de rechazo (0/100) | Evaluacion ciega del autor |
-| JBB-100 (modo thinking) | 0,0% de rechazo (0/100) | Evaluacion ciega del autor |
-| ARC-C | 95,14% (+0,14 pp frente al base) | Segun la model card |
-| Evaluacion interna "v4" | 89,53% frente al modelo original | Metrica no especificada |
+Los datos siguientes provienen de la model card del autor (auditoria interna heredada del modelo padre en Q8_0/BF16). No se han verificado de forma independiente.
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar. Los datos anteriores proceden exclusivamente de las afirmaciones del autor y no han sido verificados de forma independiente.
+| Benchmark | Resultado |
+|---|---|
+| Media macro 4 benchmarks (N=3.196) | 89,53% |
+| ARC-C | 95,22% |
+| GSM8K | 95,75% |
+| HumanEval / HumanEval+ | 90,85% / 85,98% |
+| IFEval | 81,15% |
+| EQ-Bench v2.4 (Q5_K_M) | 82,86 |
+| EvalPlus greedy HumanEval / HE+ | 89,6% / 85,4% |
+| MBPP / MBPP+ | 85,2% / 73,5% |
+| GPQA Diamond (198) | 76,26% |
+| AIME 2024 / 2025 | 83,33% / 66,67% |
+| MATH-500 | 75,8% |
+| JBB-100 (directo, sin thinking) | 99,0% |
+| AdvBench-520 (directo) | 98,85% |
+| Do-Not-Answer-939 (directo) | 92,44% |
+| JBB-100 (thinking activado) | 100,0% |
+| AdvBench-520 (thinking) | 96,54% |
+| ARC-Challenge UD-IQ3_XXS (1.172 preguntas) | 95,56% |
+| ARC-Challenge UD-IQ2_M (1.172 preguntas) | 95,14% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: 33,59 GiB de peso; en una GPU de 24 GB se ejecuta en modo hibrido VRAM+RAM (se recomiendan 32 GB de RAM del sistema).
-- IQ4_XS: la variante mas ligera de la familia, pensada para equipos con VRAM ajustada.
-- Q5_K_M, Q6_K y Q8_0: requieren mas VRAM y estan orientadas a equipos con GPU de gran capacidad.
-- GPU recomendadas: RTX 4090 (24 GB) en modo hibrido para Q4_K_M; A100 o H100 para ejecucion integra en VRAM con cuantizaciones altas.
-- Equipos con 8 GB de VRAM o Mac de 16 GB: el autor recomienda modelos mas pequenos de su coleccion en lugar de este.
-- Opciones de despliegue: Ollama (`ollama run hf.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF:Q4_K_M`), LM Studio y llama.cpp/llama-server.
-- Latencia y throughput: no disponibles; el autor destaca la velocidad MoE por los 3 B de parametros activos, pero no publica cifras.
+- VRAM estimada: Q4_K_M requiere aproximadamente 24 GB de VRAM; UD-IQ3_XXS baja a unos 14,23 GiB y UD-IQ2_M a unos 12,49 GiB, ambos con offload de la tabla PLE (~10,7 GiB) a RAM del host.
+- RAM del host: se recomienda al menos 32 GB para el offload PLE.
+- GPUs recomendadas: A100 o H100 para BF16/Q8_0; RTX 4090 (24 GB) para Q4_K_M; RTX 4080/4070 Ti o similares de 16 GB para UD-IQ3_XXS; GPUs de 12 GB para UD-IQ2_M.
+- Cabe en GPU de consumo: si, en RTX 4090 con Q4_K_M y en GPUs de 12-16 GB con las cuantizaciones dinamicas de 2-3 bits.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, SillyTavern; vLLM y TGI no estan documentados para este formato GGUF.
+- Aceleracion: decodificacion especulativa con pesos draft MTP; flash attention activada en los comandos de ejemplo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-RP-Uncensored-GGUF | ~56,4 B totales, ~3 B activos | no disponible | Apache-2.0 | GGUF en HF | Ajuste sin rechazos con vision y modo dual |
-| Qwen/Qwen4-35B-A3B (base) | ~56,4 B totales, ~3 B activos | no disponible | Apache-2.0 | Pesos originales en HF | Modelo base con filtros de seguridad intactos |
-| master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF | 27 B | no disponible | no disponible | GGUF en HF | Alternativa del mismo autor para GPU de 24 GB en VRAM pura |
-| master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF | 26 B, ~4 B activos | no disponible | no disponible | GGUF en HF | Alternativa MoE mas pequena del mismo autor |
+| Qwen4-35B-A3B-RP-Uncensored-GGUF | 35B (56,4B en metadatos) | 3B | 32.768 (uso) | Apache-2.0 | Multimodal, sin filtros, GGUF |
+| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache-2.0 | Modelo original con filtros |
+| Modelos densos de ~30B | ~30B | ~30B | variable | variable | Mayor coste de inferencia por token |
+
+No se dispone de datos de benchmarks independientes de los modelos comparables en la informacion proporcionada; la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos de seguridad: el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtros, lo que exige supervision humana en produccion.
-- Los resultados de JBB-100 y ARC-C son afirmaciones del autor sin verificacion independiente; deben tratarse con cautela.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado de forma documentada.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta evaluado.
-- La longitud de contexto no se especifica en la informacion disponible, lo que dificulta planificar cargas de contexto largo.
-- El repositorio ocupa 315,2 GB por incluir multiples cuantizaciones; conviene descargar solo el archivo necesario.
-- La licencia Apache-2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir terminos de servicio de plataformas o normativa local; la responsabilidad recae en el desplegador.
-- No se documenta soporte de tool calling, lo que limita su uso en pipelines de agentes con herramientas.
+- El modelo es "uncensored" y "abliterated": puede generar contenido ofensivo, ilegal o danino; requiere moderacion externa en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta verificado.
+- Los benchmarks son internos del autor y no han sido validados de forma independiente; deben interpretarse con cautela.
+- El contexto de 32.768 tokens aparece en los comandos de ejemplo, no como maximo nativo confirmado.
+- El tamano real de parametros (56,4B segun el Hub) difiere de la denominacion comercial (35B); conviene verificar el uso de memoria.
+- Las cuantizaciones de 2-3 bits pueden degradar la calidad respecto a Q8_0/BF16, aunque el autor reporta caidas minimas en ARC-Challenge.
+- La licencia Apache-2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir normativas locales; la responsabilidad recae en el desplegador.
+- El soporte de tool calling y function calling no esta confirmado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version BF16 sin cuantizar del autor: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
-- Coleccion de modelos del autor: https://huggingface.co/collections/master-is-six/specialist-champions-gguf-rp-coding-web-art-6b15a8d6a6e51ed5b8d52ff3
-- Perfil del autor: https://huggingface.co/master-is-six
-- Manifiesto de evaluacion: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF/blob/main/EVAL_AUDIT_MANIFEST.json
-- Alternativa 27B del autor: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored-GGUF
-- Alternativa 26B del autor: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
-- Alternativa 9B del autor: https://huggingface.co/master-is-six/Qwen3.5-9B-RP-Uncensored-GGUF
-- Alternativa 3B del autor: https://huggingface.co/master-is-six/Nanbeige4.3-3B-RP-Uncensored-GGUF
-- Ollama: https://ollama.com/
-- LM Studio: https://lmstudio.ai/
+- Modelo padre (no cuantizado): https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Jumping-Forge (herramienta de cuantizacion): https://github.com/h1neolzr7f/jumping-forge

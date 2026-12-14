@@ -2,88 +2,98 @@
 
 ## Resumen
 
-`vit-interp-e3sm` es un emulador neuronal del modelo climatico E3SMv3 (atmosfera a 1°, configuracion AMIP) desarrollado por el autor de Hugging Face `mahf708` (vinculado al LCRC de Argonne National Laboratory, segun la URL de resultados). El modelo recibe el estado atmosferico en un instante dado y predice la tendencia (delta) a 6 horas vista, sustituyendo el paso del solver fisico del modelo por una pasada de un Vision Transformer.
+vit-interp-e3sm es una familia de emuladores neuronales del modelo climatico E3SMv3 (atmosfera a 1 grado, configuracion AMIP) desarrollada por mahf708. Cada version del modelo es un Vision Transformer que recibe el estado atmosferico en un instante dado y predice su tendencia a 6 horas vista, lo que permite integrar el sistema hacia delante mediante rollouts autoregresivos. El objetivo declarado no es solo predecir, sino ser un objeto de estudio interpretable: el autor lo construye para analizar cabezas de atencion, circuitos de aristas (Vi-CD) y tests de leyes fisicas (LAWFUL) con la herramienta exege.
 
-Se trata de un artefacto de investigacion disenado explicitamente para ser "desmontado": su proposito principal es servir de banco de pruebas para interpretabilidad de mecanismos de atencion, circuitos de aristas (Vi-CD) y tests de leyes fisicas (LAWFUL) mediante la libreria `exege`. No es un modelo de lenguaje ni un emulador climatico de proposito general, sino una pieza de laboratorio con dos versiones entrenadas (v1 y v2) sobre datos de reanalisis/simulacion de E3SMv3.
+El modelo base es deliberadamente sencillo: parches de 4x4 grados que generan 4050 tokens, embedding posicional aprendido, 8 bloques pre-LayerNorm con 6 cabezas de atencion global y dimension 384, y un decodificador lineal. Con solo 16,2 millones de parametros, la version v1 establece un punto de partida "casi vanilla"; las versiones posteriores (v2, v3, v4, v7, v8, v10) incorporan correcciones de conservacion, estocasticidad, arquitectura 3D tipo ViViT y filtros de disipacion de estado hasta lograr estabilidad en simulaciones de decadas.
 
-La relevancia actual reside en su tamano extremadamente reducido (16,2 M parametros) y su arquitectura casi vanilla, lo que lo convierte en un objeto de estudio manejable para analizar como un transformer aprende dinamica atmosferica, a costa de una capacidad predictiva limitada y de una deriva apreciable en integraciones largas.
+La relevancia actual es doble: por un lado, demuestra que un transformer de escala minima puede emular la dinamica de un modelo climatico acoplado con habilidad de pronostico a 5-10 dias; por otro, su diseno orientado a interpretabilidad lo convierte en un banco de pruebas para estudiar que aprende realmente una red neuronal sobre fisica atmosferica. Es un artefacto de investigacion en desarrollo, no un producto listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) pre-LayerNorm, atencion global, decoder lineal |
-| Parametros totales | 16,2 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4050 tokens (parches 4°×4° sobre la rejilla de 1°) |
+| Arquitectura | Vision Transformer (v1-v7); ViViT-style 3D con atencion horizontal y vertical separada (v8, v10) |
+| Parametros totales | 16,2 M (v1-v7); 14,4 M (v8, v10) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4050 tokens (v1-v7); 9 x 4050 = 36.450 tokens (v8, v10) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica: modelo climatico, no linguistico) |
+| Idiomas soportados | no aplica (modelo climatico, no linguistico) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`v1/v1.pt`, `v2/v2.pt`) |
-| Entradas | 34 campos prognosticos (PS, TS; T, U, V y agua total en 8 niveles) + 5 forzamientos |
-| Salidas | Tendencia a 6 horas (delta), con correcciones de conservacion externas a la red |
-| Bloques / cabezas / dimension | 8 bloques, 6 cabezas, dim 384 |
-| Resolucion / configuracion | 1°, AMIP, E3SMv3 |
+| Formato de pesos | PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de vision casi estandar: divide el campo atmosferico en parches de 4°×4°, lo que produce 4050 tokens, anade un embedding de posicion aprendido y procesa la secuencia con 8 bloques pre-LayerNorm de 6 cabezas de atencion global y dimension 384, seguidos de un decoder lineal. El estado se propaga paso a paso (rollout) y las correcciones de conservacion se aplican fuera de la red, de modo que la red solo aprende la tendencia a 6 horas. La version v2 anade una convolucion 3×3 en la salida, 10 salidas diagnosticas adicionales y correctores de estilo ACE en la funcion de perdida.
+Las versiones v1 a v7 comparten un transformer de 8 bloques pre-LayerNorm con 6 cabezas de atencion global y dimension 384, sobre parches de 4x4 grados que producen 4050 tokens. La entrada son 34 campos prognosticos (presion superficial, temperatura superficial; temperatura, viento zonal, viento meridional y agua total en 8 niveles) mas 5 forzamientos; la salida es la tendencia a 6 horas. El estado se propaga externamente y las correcciones de conservacion se aplican fuera de la red. La version v8 cambia a una arquitectura 3D tipo ViViT: un token por nivel (8 niveles atmosfericos mas un nivel superficial), con 4 cabezas de atencion horizontal y 2 verticales en cada bloque, posiciones horizontales rotatorias y embedding antialiasing.
 
-En cuanto a los datos, el modelo se entrena con salidas de E3SMv3 (no incluidas en el repositorio). La v1 usa el periodo 2000-2009 con perdida MSE y un esquema de entrenamiento de un paso seguido de rollouts de 4 y 8 pasos. La v2 amplia el periodo a 1980-2009, incorpora ruido en la entrada, EMA de pesos y los correctores citados. No se documenta el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF/DPO (no aplicable a este dominio).
+El entrenamiento evoluciona por versiones. v1 usa datos de 2000-2009 con MSE y rollouts de 1, 4 y 8 pasos. v2 amplia a 1980-2009, anade 10 salidas diagnosticas, correctores estilo ACE en la perdida, convolucion de salida 3x3, EMA y ruido de entrada. v3 introduce estocasticidad mediante LayerNorms condicionadas por ruido (32 dimensiones por token, inicializacion a cero) y CRPS sobre ensembles de 2 miembros. v4 entrena con rollouts de longitud aleatoria (4-16 pasos) y gradiente solo en el ultimo paso. v7 incorpora la puntuacion de energia espectral de ACE, rollouts de 4-24 pasos, desplazamientos aleatorios de subparches y el embedding antialiased de STRATA. v10 continua v8 con CRPS ponderado por area, una penalizacion sobre el sesgo de tendencia global de temperatura y agua, y un filtro de Shapiro meridional de octavo orden (eps 0,02) aplicado en cada paso antes de los correctores.
 
 ## Capacidades
 
-- Emulacion de la dinamica atmosferica de E3SMv3: predice la tendencia a 6 horas de 34 campos prognosticos a partir del estado actual y 5 forzamientos.
-- Rollout multi-paso: el estado se realimenta para integraciones de varios dias, con habilidad decreciente.
-- Interpretabilidad de mecanismos: analisis de cabezas de atencion y circuitos de aristas (Vi-CD) mediante `exege`.
-- Verificacion de leyes fisicas: soporte de tests LAWFUL sobre el comportamiento interno del modelo.
-- Versionado con evaluacion comparada: v1 y v2 incluyen evaluaciones completas (`v*/eval_2010.md`) con runs libres de un ano y habilidad a 1-10 dias.
-- No soporta tool calling, function calling, agentes, capacidades multilingues ni modos de razonamiento: no es un modelo de lenguaje.
+- Emulacion de la dinamica atmosferica de E3SMv3: predice la tendencia a 6 horas de 34 campos prognosticos.
+- Pronostico a corto y medio plazo: habilidad de 1 a 10 dias, con ACC a 5 dias de hasta 0,93 en presion superficial (v8/v10).
+- Simulacion climatica multidecadal: v10 mantiene estabilidad mas de 50 anos con deriva inferior a 0,02 K/decada por nivel.
+- Generacion de ensembles estocasticos (v3, v4, v7, v8, v10) mediante ruido condicionado y `Emulator.ensemble`.
+- Interpretabilidad nativa: hooks, analisis de cabezas de atencion y circuitos Vi-CD con exege.
+- Tests de leyes fisicas con LAWFUL sobre el comportamiento interno de la red.
+- No soporta tool calling, agentes, vision general ni capacidades multilingues; es un modelo de regresion fisica.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad de transformers: el modelo es lo bastante pequeno (16,2 M parametros) para inspeccionar todas las cabezas y circuitos de atencion en un solo equipo, usando `exege` y el explorador de arquitectura publicado.
-- Analisis de circuitos fisicos (Vi-CD): identificar que subconjuntos de aristas o cabezas codifican relaciones entre variables atmosfericas (por ejemplo, acoplamiento temperatura-viento) y validarlos con tests LAWFUL.
-- Benchmark de metodos de interpretabilidad: servir de caso de control "casi vanilla" frente a emuladores climaticos mas grandes y opacos, permitiendo comparar tecnicas de atribucion.
-- Prototipado rapido de emuladores climaticos: la receta de entrenamiento (MSE + rollouts multi-paso, correctores ACE, EMA, ruido de entrada) es reutilizable para otros modelos de circulacion.
-- Docencia y divulgacion: un emulador de 0,5 GB que cabe en cualquier GPU consumer permite demostrar como un transformer aprende dinamica fisica sin infraestructura HPC.
-- Evaluacion de deriva en integraciones largas: estudiar el comportamiento de la v2 (sesgo humedo y frio a partir de varios meses) como caso de estudio de estabilidad en modelos autorregresivos.
+- Emulacion rapida de E3SMv3 para experimentos de sensibilidad: sustituir el modelo fisico completo por el emulador en estudios que requieran muchas simulaciones de pocos dias, reduciendo el coste computacional en ordenes de magnitud.
+- Investigacion de interpretabilidad en modelos climaticos: analizar que cabezas de atencion capturan patrones fisicos (ondas, gradientes termicos) usando los hooks y circuitos Vi-CD con exege.
+- Generacion de ensembles de pronostico a 10 dias: usar `Emulator.ensemble` para producir miembros estocasticos y estimar la incertidumbre del pronostico con dispersion calibrada (spread/skill cercano a 0,95 en v3).
+- Validacion de leyes de conservacion: aplicar los tests LAWFUL para verificar si la red respeta invariantes fisicos y comparar con las correcciones externas de conservacion.
+- Simulaciones climaticas largas de bajo coste: con v10 y su receta de inferencia (disipacion de estado mas filtro de costura), ejecutar decadas de clima sintetico para estudiar variabilidad y respuesta a forzamientos.
+- Docencia y prototipado: al tener 16 M de parametros y pesos ligeros, sirve como ejemplo didactico de emulacion neuronal de sistemas fisicos en cursos de machine learning cientifico.
+- Benchmarking de tecnicas de estabilizacion: comparar las recetas de v1 a v10 (EMA, ruido de entrada, filtros, jitter de parches) como referencia para otras emulaciones climaticas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las ACC (anomaly correlation coefficient) a 5 dias sobre el ano 2010 para cuatro variables:
+Resultados de ACC a 5 dias sobre el ano 2010 (PS / T_7 / U_3 / V_3):
 
-| Version | Periodo de entrenamiento | Receta | ACC 5 dias PS / T_7 / U_3 / V_3 |
+| Version | Parametros | ACC 5 dias (PS / T_7 / U_3 / V_3) | Notas |
 |---|---|---|---|
-| v1 | 2000-2009 | MSE, 1 paso + rollouts 4 y 8 pasos | 0,87 / 0,84 / 0,83 / 0,78 |
-| v2 | 1980-2009 | + 10 salidas diagnosticas, correctores ACE, conv 3×3, EMA, ruido de entrada | 0,92 / 0,89 / 0,87 / 0,84 |
+| v1 | 16,2 M | 0,87 / 0,84 / 0,83 / 0,78 | Base casi vanilla |
+| v2 | 16,2 M | 0,92 / 0,89 / 0,87 / 0,84 | Correctores ACE, ruido de entrada |
+| v3 | 16,2 M | 0,92 / 0,89 / 0,86 / 0,83 | Estocastico, mejor habilidad a 10 dias |
+| v4 | 16,2 M | 0,89 / 0,86 / 0,84 / 0,80 | Rollouts largos, estable un ano |
+| v7 | 16,2 M | 0,89 / 0,85 / 0,83 / 0,79 | Con jitter y filtro; clima realista 6,6-10 anos |
+| v8 | 14,4 M | 0,93 / 0,90 / 0,88 / 0,85 | 3D ViViT, mejor pronosticador |
+| v10 | 14,4 M | como v8 dentro de 0,01 a 5 dias | Estable mas de 50 anos |
 
-No se han publicado resultados de benchmarks frente a otros emuladores (MMLU, HumanEval, GSM8K u otros no aplican). Las evaluaciones completas por version estan en `v*/eval_2010.md` del repositorio.
+Para v10 se reporta un RMSE de temperatura media temporal en T_3 de 0,19 K y una correlacion anual de temperatura superficial con E3SM de 0,98.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 16,2 M parametros; el repositorio completo ocupa 0,5 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien cabe en CPU para inferencia puntual.
-- Cabe en GPU consumer: si, sin restricciones practicas por memoria.
-- Opciones de despliegue: PyTorch nativo mediante `vit_interp.emulator.Emulator.load`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 16,2 M de parametros (unos 65 MB de pesos), mas el estado de activaciones de 4050 tokens; el repositorio ocupa 1,6 GB porque incluye multiples versiones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente; para barridos de ensembles o rollouts largos conviene una RTX 4090, A100 o H100.
+- Cabe holgadamente en GPU consumer e incluso en CPU para pasos individuales.
+- Opciones de despliegue: PyTorch nativo mediante el repositorio vit-interp (`vit_interp.playground.load`, `vit_interp.emulator.Emulator`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros emuladores climaticos neuronales (por ejemplo, emuladores basados en U-Net, GraphCast o FourCastNet), ni datos de rendimiento de los mismos en este contexto.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vit-interp-e3sm | 14,4-16,2 M | 4050 tokens (36.450 en v8/v10) | Emulador ViT de E3SMv3, interpretabilidad | no disponible | Hugging Face |
+| Emuladores climaticos tipo ACE | no disponible | no disponible | Emulador neuronal de alta resolucion | no disponible | no disponible |
+| Modelos de downscaling climatico basados en CNN | no disponible | no disponible | Superresolucion de campos climaticos | no disponible | no disponible |
+
+No se dispone de datos comparativos publicados en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Deriva en integraciones largas: los runs libres se desvian tras varios meses; la v2 presenta sesgo humedo y frio. Las preguntas de pocos dias son las que dan respuestas mas limpias.
-- Artefacto de investigacion en progreso: el autor lo describe explicitamente como "research artifact, work in progress", no como modelo listo para produccion.
-- Licencia no especificada: no se indica licencia, por lo que el uso comercial queda sin autorizacion clara.
-- Datos de entrenamiento no incluidos: las salidas de E3SMv3 no se distribuyen con el repositorio, lo que limita la reproducibilidad completa.
-- Alcance restringido: solo atmosfera a 1° en configuracion AMIP; no cubre oceano, hielo marino ni otras componentes del sistema climatico.
-- Sin documentacion de sesgos: no se han publicado analisis de sesgo espacial o estacional mas alla de las ACC y la deriva mencionada.
-- Riesgo de alucinacion en sentido climatico: al ser un emulador autorregresivo, puede generar estados fisicamente inconsistentes en rollouts largos, mitigado parcialmente por las correcciones de conservacion externas.
+- Es un artefacto de investigacion en desarrollo, no un modelo listo para produccion ni para toma de decisiones climaticas.
+- Las ejecuciones libres derivan tras varios meses en las primeras versiones (v2 se vuelve humeda y fria); solo v10 mantiene estabilidad multidecadal.
+- v3 y v4 son estocasticos: cada llamada a `Emulator.step` genera ruido nuevo salvo que se fije con `generator=` o `noise=`.
+- v7 requiere jitter de parches y filtro de costura para rollouts superiores a unas semanas.
+- Los datos de entrenamiento (salidas de E3SMv3) no se incluyen en el repositorio.
+- La licencia no esta especificada, lo que impide confirmar condiciones de uso comercial.
+- No hay informacion sobre sesgos, alucinacion en sentido linguistico ni cobertura idiomatica, al no ser un modelo de lenguaje.
+- La resolucion de 1 grado y los parches de 4x4 limitan la representacion de fenomenos de escala fina.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mahf708/vit-interp-e3sm
+- Hugging Face: https://huggingface.co/mahf708/vit-interp-e3sm
 - Resultados, explorador de arquitectura y notebooks: https://web.lcrc.anl.gov/public/e3sm/diagnostic_output/ac.ngmahfouz/vit-interp/
-- Repositorio de codigo y libreria `exege`: https://github.com/mahf708/exege
+- Repositorio exege: https://github.com/mahf708/exege

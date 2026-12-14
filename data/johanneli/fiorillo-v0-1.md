@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Fiorillo v0.1 es un modelo de decisión tipada de ámbito médico desarrollado por el usuario johanneli. Se trata de un ajuste fino de Laya (convaiinnovations/laya), un modelo de decisión de 421 millones de parámetros construido sobre ModernBERT-large. El modelo responde, en una sola pasada forward, a dos preguntas concretas devolviendo probabilidades calibradas: la respuesta a una pregunta de investigación biomédica a partir de su resumen (PubMedQA, con opciones sí, no o quizá) y el plazo de reingreso hospitalario de un paciente con diabetes (conjunto UCI Diabetes 130-US hospitals, 1999-2008, con opciones sin reingreso, más de 30 días o dentro de 30 días).
+Fiorillo-v0.1 es un ajuste fino (fine-tune) del modelo base Laya (convaiinnovations/laya), desarrollado por el usuario johanneli y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo orientado al dominio medico, con etiquetas que indican decisiones tipadas (typed-decisions), probabilidades calibradas y evaluacion sobre PubMedQA y reingreso hospitalario (hospital-readmission). El repositorio tiene un tamano de 0,8 GB y contiene 421.293.830 parametros segun los metadatos del Hub.
 
-Su relevancia radica en que, según la comprobación del propio autor sobre la familia Laya en Hugging Face (27 de septiembre de 2026), sería el primer modelo de decisión tipada de ámbito médico construido sobre Laya con licencia abierta que permite uso comercial. El único otro modelo médico de la familia Laya localizado, Duan (wipen/Duan), está licenciado bajo CC BY-NC 4.0, lo que restringe el uso comercial.
+El modelo se distribuye con acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La libreria asociada es `laya`, lo que sugiere que el modelo base emplea una arquitectura o framework propio de ConvAI Innovations, no necesariamente un transformer clasico. No se dispone de informacion publica sobre la longitud de contexto, el proceso de entrenamiento ni los resultados de benchmarks.
 
-El modelo está pensado exclusivamente para investigación. No es un dispositivo médico y no debe emplearse para tomar decisiones clínicas. Se distribuye bajo licencia Apache 2.0, con pesos de 421.293.830 parámetros y un repositorio de 0,8 GB, lo que lo sitúa en el rango de modelos pequeños desplegables incluso en CPU.
+La relevancia de este modelo radica en su enfoque hacia la toma de decisiones medicas con salida probabilistica calibrada, un area donde la incertidumbre bien modelada es critica. Sin embargo, la ausencia de documentacion tecnica detallada y de resultados publicados limita seriamente su evaluacion para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large) mediante el framework Laya, modelo de decisión tipada |
+| Arquitectura | no disponible (libreria `laya`, modelo base convaiinnovations/laya) |
 | Parametros totales | 421.293.830 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo se ejecutó en CPU en la evaluación del autor) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Fiorillo v0.1 parte de Laya, descrito por el autor como un modelo de decisión de 421 millones de parámetros construido sobre ModernBERT-large. ModernBERT es una familia de encoders transformer que incorpora mejoras de eficiencia (atención con soporte de secuencias largas, alternancia de atención local y global, y kernels optimizados). Laya añade sobre esa base un mecanismo de decisión tipada: en lugar de generar texto libre, el modelo emite respuestas clasificadas por tipo (`choice` o `score`) con la probabilidad asociada a cada opción.
+No se dispone de informacion publica sobre la arquitectura interna del modelo. La libreria declarada es `laya` y el modelo base es `convaiinnovations/laya`, un ajuste fino del mismo. El numero de parametros (aproximadamente 421 millones) situa al modelo en la gama de modelos pequenos, adecuados para inferencia en hardware modesto, pero no se especifica si se trata de un transformer denso, un modelo hibrido o una arquitectura propietaria.
 
-El ajuste fino se realizó sobre dos tareas con definiciones fijas, literalmente especificadas y evaluadas con esas mismas definiciones. Para PubMedQA se emplearon la pregunta y las secciones del resumen en su orden original, excluyendo la conclusión (`long_answer`), de modo que el modelo debe inferir la respuesta a partir de los apartados previos. Para la predicción de reingreso se usó el conjunto UCI Diabetes 130-US hospitals (1999-2008) con campos categóricos y numéricos concretos (bandas de edad, tipo de admisión, diagnósticos codificados, resultados de A1C, medicación, etc.). No se documenta en la información disponible el uso de RLHF ni DPO; se trata de un ajuste supervisado sobre tareas cerradas.
-
-Una innovación operativa destacable es el mecanismo de calibración: los pesos se distribuyen con todas las temperaturas fijadas a 1, de modo que Laya devuelve probabilidades sin calibrar hasta que se aplican las temperaturas almacenadas en `calibration.json`. En laya 0.3.20 la temperatura se selecciona por tipo de pregunta y número de opciones, por lo que estos dos ajustes (`choice:3-5` y `score:3-5`) calibran cualquier pregunta de elección o de puntuación con entre 3 y 5 opciones, aunque solo las dos tareas descritas fueron calibradas y probadas.
+Respecto al entrenamiento, las etiquetas indican el uso del dataset `qiaojin/PubMedQA` y tareas de reingreso hospitalario, ademas de "typed-decisions" y "calibrated-probabilities", lo que sugiere un ajuste orientado a clasificacion y decision con salidas probabilisticas. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Clasificación de decisión tipada en una sola pasada forward, con probabilidad explícita para cada opción.
-- Respuesta a preguntas de investigación biomédica tipo PubMedQA (sí, no, quizá) a partir del resumen sin su conclusión.
-- Predicción del plazo de reingreso hospitalario en tres niveles (sin reingreso, más de 30 días, dentro de 30 días) a partir de datos tabulares de encuentros clínicos del conjunto UCI Diabetes 130-US hospitals.
-- Salida de probabilidades calibradas una vez aplicadas las temperaturas de `calibration.json`.
-- Dos tipos de tarea soportados por el framework: `choice` (elección entre opciones con criterios textuales) y `score` (puntuación por niveles).
-- Capacidad de ejecución en CPU, según la propia evaluación del autor.
-- No se documentan capacidades de generación de texto libre, razonamiento abierto, código, matemáticas, visión, audio, tool calling, function calling, uso como agente ni modo de pensamiento (thinking mode). El modelo no es un chat ni un generador conversacional.
+- Procesamiento de lenguaje natural en ingles orientado al dominio medico.
+- Clasificacion y decision con probabilidades calibradas (etiqueta calibrated-probabilities).
+- Decisiones tipadas (typed-decisions), presumiblemente con esquemas de salida estructurados.
+- Evaluacion sobre PubMedQA, lo que sugiere capacidad de responder preguntas sobre literatura biomedica.
+- Prediccion de reingreso hospitalario (hospital-readmission) como tarea especifica.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Extracción estructurada de conclusiones en revisión sistemática: dado el texto de un resumen biomédico sin su conclusión, el modelo devuelve la respuesta (sí, no, quizá) con probabilidad asociada, útil para triaje automático de literatura antes de la lectura manual.
-- Apoyo a la investigación en epidemiología de reingresos: clasificar cohortes de pacientes diabéticos en tres ventanas de reingreso (ninguno, más de 30 días, dentro de 30 días) a partir de campos tabulares compatibles con el esquema UCI, para estudiar factores de riesgo a escala poblacional.
-- Etiquetado asistido de datos clínicos anonimizados: generar etiquetas probabilísticas sobre registros estructurados que después un equipo humano revisa, aprovechando la salida calibrada para priorizar los casos de alta incertidumbre.
-- Filtro previo en pipelines de cribado documental biomédico: descartar o priorizar resúmenes según la respuesta inferida, reduciendo el volumen que llega a revisores humanos.
-- Componente de calibración en investigación sobre incertidumbre: al exponer probabilidades calibradas con temperaturas ajustadas, sirve como caso de estudio de calibración (ECE, AUROC) en modelos de decisión médicos.
-- Pruebas de reproducibilidad y auditoría de modelos de decisión tipada: al ser un modelo pequeño desplegable en CPU, permite reproducir sus salidas y verificar la aplicación de la calibración en entornos sin GPU.
-- Investigación sobre gobernanza de licencias en IA médica: su condición de primer modelo médico de la familia Laya con licencia que permite uso comercial lo convierte en objeto de análisis comparativo frente a alternativas no comerciales como Duan.
+- Preguntas sobre literatura biomedica: el modelo puede emplearse para responder consultas basadas en PubMedQA, ayudando a investigadores a extraer conclusiones de articulos cientificos con una estimacion de confianza en la respuesta.
+- Apoyo a la decision clinica con incertidumbre: gracias a las probabilidades calibradas, puede integrarse en sistemas que requieran umbrales de confianza antes de sugerir una accion, como derivar un caso a revision humana.
+- Prediccion de reingreso hospitalario: el modelo puede puntuar el riesgo de reingreso de un paciente a partir de datos clinicos estructurados, apoyando la planificacion de altas y seguimiento.
+- Triage de documentacion clinica: clasificacion de notas y registros medicos en categorias tipadas, facilitando la organizacion de historiales.
+- Investigacion academica en NLP medico: como modelo pequeno (421 M de parametros) es adecuado para experimentos reproducibles en entornos con recursos limitados.
+- Prototipado de asistentes medicos: su tamano reducido permite desplegarlo en una sola GPU consumer para pruebas de concepto, aunque con las cautelas propias del dominio sanitario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card menciona el uso de métricas como ECE (expected calibration error, sobre la respuesta principal con 15 bins de igual anchura) y AUROC (área bajo la curva ROC), pero no se incluyen valores concretos. El único dato de rendimiento reportado es cualitativo: ejecutando el código de ejemplo en CPU, el modelo reprodujo sus probabilidades de evaluación con un margen de 0,001 en los seis elementos de prueba que el autor comprobó.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo tiene 421,3 millones de parámetros y un repositorio de 0,8 GB, por lo que cabe holgadamente en cualquier GPU de consumo actual.
-- En `float16`, los pesos ocupan aproximadamente 0,85 GB; en `float32`, alrededor de 1,7 GB.
-- VRAM estimada para inferencia: por debajo de 2 GB en precisión completa y del orden de 1 GB o menos en media precisión, sin contar activaciones (que son reducidas por tratarse de un encoder y secuencias tipo resumen).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente (por ejemplo, RTX 3050, RTX 4060, RTX 4090). También tarjetas de datacenter como A100 o H100, aunque resultan sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo y se ha verificado su ejecución en CPU por parte del autor.
-- Opciones de despliegue: el modelo se carga mediante la librería `laya` (versión 0.3.20, `pip install laya==0.3.20`) y los pesos se sirven desde Hugging Face con `hf_hub_download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Al tratarse de un encoder de 421 M ejecutado en CPU, la latencia esperada es del orden de decenas o centenas de milisegundos por elemento, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: con 421 millones de parametros, en FP16 requiere aproximadamente 0,85 GB solo para pesos, y en torno a 1,5-2 GB contando cache y overhead. En cuantizacion de 8 bits o 4 bits el requisito baja a menos de 1 GB, aunque no se documentan ficheros GGUF ni cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para FP16; una RTX 3060, RTX 4060 o superior funcionaria sin problemas. Para lotes grandes, A100 o H100 no serian necesarias dado el tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La libreria `laya` sugiere el uso de un runtime propio del autor del modelo base; seria necesario consultar la documentacion de convaiinnovations/laya.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Fiorillo v0.1 (johanneli) | 421,3 M | no disponible | Decisión tipada médica (PubMedQA y reingreso UCI) | apache-2.0 (permite uso comercial) | Hugging Face |
-| Duan (wipen/Duan) | no disponible | no disponible | Modelo médico de la familia Laya | CC BY-NC 4.0 (no comercial) | Hugging Face |
-| Laya (convaiinnovations/laya) | 421 M (según la model card) | no disponible | Modelo de decisión base (no específicamente médico) | no disponible en la información proporcionada | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Fiorillo-v0.1 | 421 M | no disponible | Apache 2.0 | Gated en Hugging Face |
+| BioGPT (microsoft) | 347 M | 1024 tokens | MIT | Publico |
+| PubMedBERT | 110 M | 512 tokens | MIT | Publico |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+La comparativa se limita a modelos pequenos de dominio biomedico con parametros publicos; no se dispone de datos de rendimiento de Fiorillo-v0.1 para establecer una comparacion cuantitativa. BioGPT y PubMedBERT son alternativas establecidas y abiertas, mientras que Fiorillo-v0.1 requiere aceptar condiciones de acceso y carece de documentacion publica de resultados.
 
 ## Limitaciones y advertencias
 
-- El modelo está destinado exclusivamente a investigación. No es un dispositivo médico y no debe utilizarse para tomar decisiones clínicas.
-- Solo fue entrenado y evaluado sobre dos preguntas con definiciones literales; cualquier otra pregunta queda fuera de lo probado.
-- Aunque las temperaturas de calibración `choice:3-5` y `score:3-5` son genéricas por tipo y número de opciones, solo se calibraron y probaron las dos tareas descritas.
-- Los pesos se distribuyen con temperatura 1; si no se aplica `calibration.json`, las probabilidades devueltas no están calibradas.
-- Riesgo de alucinación o de inferencia errónea: al operar sobre resúmenes sin su conclusión, el modelo puede producir respuestas plausibles pero incorrectas; no se documentan tasas de error.
-- Sesgos conocidos: no documentados explícitamente. Los datos de reingreso proceden de hospitales estadounidenses entre 1999 y 2008, por lo que pueden reflejar sesgos históricos, demográficos y geográficos de esa población, no extrapolables a otros contextos sanitarios.
-- Limitación de idioma: únicamente inglés (`en`).
-- Limitaciones de contexto: la longitud de contexto no está especificada en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la advertencia de uso exclusivamente investigador y la naturaleza médica de los datos de entrenamiento exigen evaluación legal y ética antes de cualquier despliegue en producción.
-- Sin datos de benchmarks publicados: la ausencia de métricas de rendimiento (MMLU, HumanEval, GSM8K u otras) impide una comparación cuantitativa con alternativas.
-- Repositorio sin adopción: 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que puede retrasar o impedir su uso en pipelines automatizados.
+- Documentacion escasa: no se detallan arquitectura, contexto, datos de entrenamiento ni procesos de alineacion, lo que dificulta la reproducibilidad.
+- Solo ingles: no se declara soporte de otros idiomas, incluido el castellano.
+- Dominio medico: cualquier uso clinico requiere validacion externa, supervision profesional y cumplimiento normativo (por ejemplo, MDR en la UE); el modelo no debe usarse como diagnostico autonomo.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; en dominio medico las consecuencias pueden ser graves.
+- Sesgos: no se documenta ningun analisis de sesgos demograficos o clinicos.
+- Licencia Apache 2.0: permite uso comercial, pero el acceso gated y la falta de garantias del autor deben tenerse en cuenta.
+- Sin benchmarks publicados: no es posible verificar las afirmaciones de calibracion o rendimiento en PubMedQA.
+- Fecha de creacion futura en los metadatos (2026), lo que puede indicar datos inconsistentes en el Hub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/johanneli/fiorillo-v0.1
-- Modelo base Laya: https://huggingface.co/convaiinnovations/laya
-- Modelo comparable Duan: https://huggingface.co/wipen/Duan
+- Modelo base: https://huggingface.co/convaiinnovations/laya
 - Dataset PubMedQA: https://huggingface.co/datasets/qiaojin/PubMedQA
-- DOI de la ficha: https://doi.org/10.57967/hf/10639
+- DOI: https://doi.org/10.57967/hf/10639

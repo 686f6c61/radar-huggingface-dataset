@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "jacobsamas/shorts-studio-models · Hugging Face",
-      "url": "https://huggingface.co/jacobsamas/shorts-studio-models",
-      "snippet": "Speech-to-text models for Indian languages, converted to whisper.cpp's ggml format (8-bit, q8_0) for offline captions in Shorts Studio. Nothing here was retrained: each file is a format conversion of the original model below."
-    },
-    {
-      "title": "jacobsamas (Jacob Samas) - Hugging Face",
-      "url": "https://huggingface.co/jacobsamas/models",
-      "snippet": "jacobsamas's models1 Sort: Recently updated jacobsamas/shorts-studio-models Updated about 9 hours ago"
-    }
-  ]
+  "sources": []
 }

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Halogen-Qwen3.8-27B-HT4 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B publicado por el usuario peonist-ai bajo licencia Apache 2.0. El modelo está empaquetado con la librería `halogen` y etiquetado específicamente para hardware AMD Strix Halo (arquitectura gráfica gfx1151) con el stack ROCm, lo que sugiere que su propósito principal es ofrecer una variante optimizada del modelo base para ejecutarse en estaciones de trabajo y equipos con APU AMD de altas prestaciones.
+halogen-qwen3.8-27b-ht4 es una cuantización de 4 bits del modelo Qwen3.8-27B, publicada por peonist-ai. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos originales en BF16 a un formato propietario denominado `.hgn`, diseñado específicamente para el motor de inferencia halogen, que funciona sobre GPUs integradas AMD Strix Halo (arquitectura gfx1151, familia Ryzen AI). El repositorio incluye el checkpoint del modelo de lenguaje (12,84 GiB) y, de forma opcional, la torre de visión en BF16 (0,86 GiB).
 
-El repositorio ocupa 13,8 GB, un tamaño coherente con una cuantización de 4 bits de un modelo de aproximadamente 27 000 millones de parámetros, aunque el autor no documenta la receta de cuantización ni el proceso de ajuste. La model card publicada es prácticamente vacía: solo incluye metadatos YAML (licencia, modelo base, librería y etiquetas de hardware), sin descripción de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso.
+El problema que resuelve es el de ejecutar un modelo de 27.000 millones de parámetros con capacidades multimodales en hardware de consumo con memoria unificada, sin depender de GPUs discretas de datacenter. La cuantización a ~4 bits por peso reduce el espacio ocupado de 52 GiB en BF16 a 12,84 GiB, lo que deja margen en la memoria del sistema para contextos largos y para el propio motor.
 
-Dado que no se dispone de información técnica detallada más allá de los metadatos, esta ficha se limita a reflejar lo que el autor declara explícitamente y marca como "no disponible" todo aquello que no aparece en la información proporcionada. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación muy reciente y sin validación comunitaria.
+Es relevante ahora porque el ecosistema de inferencia local en AMD Strix Halo está emergiendo y este repositorio es un ejemplo de formato cerrado y específico de hardware: los pesos no cargan en transformers, vLLM ni llama.cpp, y requieren el servidor halogen 0.21.0 o superior. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen/Qwen3.8-27B; el autor no la documenta) |
-| Parametros totales | no disponible (el nombre del modelo sugiere ~27B; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B); pesos en formato halogen `.hgn` |
+| Parametros totales | 27 mil millones (según el nombre y el modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo "ht4" y el tamano de 13,8 GB sugieren 4 bits; no confirmado) |
+| Tipos de cuantizacion | 4 bits por peso (~4 bits/weight); torre de visión en BF16 sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo gestionado por la libreria `halogen`) |
+| Licencia | apache-2.0 (heredada del modelo base Qwen3.8-27B) |
+| Formato de pesos | `.hgn` (propietario de halogen); no compatible con safetensors, GGUF ni otros formatos estándar |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. El modelo es un fine-tune de Qwen/Qwen3.8-27B, por lo que hereda la arquitectura del modelo base, pero el autor no detalla si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni especifica el número de parámetros totales o activos.
+El modelo subyacente es Qwen3.8-27B, un transformer de 27.000 millones de parámetros desarrollado por Qwen. Esta ficha no dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, por lo que esos datos se consideran no disponibles.
 
-Tampoco se documentan los datos de entrenamiento: no hay información sobre el número de tokens utilizados en el ajuste fino, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. Las etiquetas del repositorio (`strix-halo`, `gfx1151`, `rocm`, `amd`) apuntan a que el trabajo se centró en la compatibilidad y el rendimiento sobre hardware AMD más que en un ajuste de capacidades, pero esto es una inferencia a partir de los metadatos y no una afirmación del autor.
+La contribución de peonist-ai es exclusivamente de cuantización e ingeniería de despliegue. Según la model card, todos los valores cuantizados fueron producidos por ellos a partir de los originales en BF16, sin importar cuantizaciones de terceros. El checkpoint incluye además una "draft head" (cabeza de borrador), lo que sugiere soporte de decodificación especulativa dentro del motor halogen. La torre de visión se mantiene en BF16 bit a bit y se distribuye como archivo separado para que el motor pueda operar en modo solo texto si no se carga.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card del autor.
-- Al derivar de Qwen/Qwen3.8-27B, cabe esperar las capacidades del modelo base (generación de texto, razonamiento, código), pero no hay confirmación explícita en la información disponible.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto y razonamiento, heredados del modelo base Qwen3.8-27B.
+- Procesamiento de imágenes mediante la torre de visión opcional (`qwen38-27b-vision.hgn`), activada con la variable `HALOGEN_VISION_TOWER=1`.
+- Decodificación especulativa: el checkpoint incluye una draft head que el motor puede aprovechar para acelerar la generación.
+- Soporte de adaptadores LoRA en formato PEFT: hasta 8 adaptadores, invocados como `halogen-qwen3.8-27b:<nombre>` y listados en `/v1/models`.
+- API compatible con OpenAI y Anthropic en el puerto 8731, lo que facilita la integración con clientes existentes.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con APU AMD Strix Halo: las etiquetas `strix-halo` y `gfx1151` indican que el modelo está pensado para ejecutarse en equipos con esta plataforma gráfica integrada mediante ROCm, lo que permitiría inferencia local sin GPU discreta.
-- Evaluación de fine-tunes sobre Qwen3.8-27B: útil para investigadores que quieran comparar variantes del modelo base en tareas de generación de texto, siempre que validen previamente las capacidades reales del ajuste.
-- Pruebas de compatibilidad con la librería `halogen`: el modelo sirve como caso de prueba para verificar el funcionamiento de esta librería en entornos ROCm/gfx1151.
-- Prototipado local de asistentes conversacionales: con 13,8 GB de pesos, puede caber en memoria unificada de APUs de gama alta, lo que facilita experimentar con un modelo de ~27B en local.
-- Investigación sobre cuantización en 4 bits: el sufijo `ht4` y el tamaño del repo permiten estudiar el impacto de la cuantización en la calidad de salida frente al modelo base, aunque el autor no publica métricas.
-- Base para nuevos fine-tunes comunitarios: al estar bajo Apache 2.0, puede reutilizarse y modificarse, siempre que se respeten las condiciones de la licencia y se cite el modelo base.
+- Inferencia local en estaciones de trabajo con AMD Strix Halo: el modelo se sirve mediante el contenedor halogen en un equipo con memoria unificada, aprovechando que los 12,84 GiB del checkpoint dejan espacio para contexto y otros procesos. Es adecuado porque el formato está optimizado para gfx1151.
+- Asistente de código en local: con 27.000 millones de parámetros y una API compatible con OpenAI, puede integrarse en editores y pipelines de desarrollo sin enviar código a servicios externos.
+- Análisis de documentos con imágenes: cargando la torre de visión, el modelo puede describir capturas, diagramas o documentos escaneados en un flujo de trabajo local, útil en entornos con requisitos de privacidad.
+- Personalización por dominio con LoRA: hasta 8 adaptadores permiten mantener variantes especializadas (por ejemplo, atención al cliente y documentación técnica) sobre un mismo checkpoint base, cambiando de adaptador por petición.
+- Prototipado de agentes con API dual: al exponer endpoints compatibles con OpenAI y Anthropic, se pueden conectar frameworks de agentes existentes sin adaptadores adicionales.
+- Sustitución de servicios en la nube en entornos con restricciones de soberanía de datos: al ejecutarse íntegramente en hardware local, evita la salida de información a terceros.
+- Evaluación de modelos Qwen3.8-27B en hardware AMD: útil para investigadores que quieran comparar el comportamiento del modelo en esta plataforma frente a despliegues en GPU discretas.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 13,8 GB, por lo que se necesita al menos esa cantidad de memoria (VRAM o memoria unificada) para cargar los pesos en el formato publicado.
-- GPU recomendadas: el autor etiqueta el modelo para AMD Strix Halo (gfx1151) con ROCm; no se especifican otras GPU compatibles.
-- ¿Cabe en GPU de consumo? No hay confirmación del autor. Por tamaño (13,8 GB), podría caber en GPU con 16 GB o más de VRAM, pero no se ha verificado la compatibilidad ni el rendimiento.
-- Opciones de despliegue: la librería indicada es `halogen`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: 12,84 GiB para el checkpoint de lenguaje; 0,86 GiB adicionales si se carga la torre de visión; el total del repositorio es de 15,6 GB.
+- GPU compatible: exclusivamente AMD Strix Halo (gfx1151), con drivers ROCm configurados según la guía de host del proyecto.
+- No cabe en GPUs de consumo convencionales (NVIDIA RTX, etc.) porque el formato `.hgn` y el motor halogen están ligados a la arquitectura AMD Strix Halo.
+- Despliegue: contenedor `ghcr.io/peonist-ai/halogen-flash-server:0.23.4` (o halogen 0.21.0 o superior) mediante Podman o Docker, con acceso a `/dev/kfd` y `/dev/dri`.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halogen-qwen3.8-27b-ht4 | no disponible (~27B por el nombre) | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Fine-tune orientado a AMD Strix Halo/ROCm |
-| Qwen/Qwen3.8-27B (modelo base) | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face | Modelo original del que deriva el fine-tune |
-| Otras variantes de Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparacion |
+| halogen-qwen3.8-27b-ht4 | 27B | no disponible | `.hgn` (halogen) | apache-2.0 | Solo Strix Halo con halogen |
+| Qwen3.8-27B (base) | 27B | no disponible | safetensors (BF16) | apache-2.0 | Hub, transformers, vLLM |
+| halogen-qwen3.8-27b | 27B | no disponible | `.hgn` (formato anterior) | apache-2.0 | Solo halogen-server 0.1.4 |
 
-No se dispone de información suficiente para comparar rendimiento, contexto o calidad con alternativas de la misma categoría.
+La comparación con otras cuantizaciones estándar (GGUF, AWQ, GPTQ) no está disponible en la información proporcionada, ya que este repositorio emplea un formato propietario sin equivalencias publicadas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni procesos de alineación, por lo que no es posible evaluar riesgos de sesgo.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no cuantificado por el autor.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero se recomienda verificar las obligaciones de atribución y las condiciones del modelo base Qwen/Qwen3.8-27B.
-- El modelo tiene 0 descargas y 0 likes, sin validación comunitaria ni resultados reproducibles publicados.
-- El sufijo `ht4` y el tamaño del repo sugieren cuantización en 4 bits, lo que puede degradar la calidad respecto al modelo base; no hay métricas que lo confirmen.
-- La compatibilidad está declarada para AMD Strix Halo (gfx1151) con ROCm; el rendimiento en otras plataformas no está verificado.
-- No se especifica el pipeline de la tarea ni los idiomas soportados, lo que dificulta su integración en producción sin pruebas previas.
+- Los pesos en formato `.hgn` no cargan en transformers, vLLM ni llama.cpp; el uso está restringido al motor halogen, que es de código cerrado.
+- El motor halogen se distribuye bajo sus propios términos, separados de la licencia Apache 2.0 de los pesos.
+- La licencia Apache 2.0 se hereda del modelo base; el autor recomienda verificar los términos upstream antes de un uso comercial, ya que nada en este repositorio concede derechos que la licencia original no otorgue.
+- La torre de visión es opcional; sin ella, el modelo funciona en modo solo texto.
+- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones idiomáticas ni longitud de contexto.
+- El hardware objetivo es exclusivamente AMD Strix Halo (gfx1151); no hay soporte para otras plataformas.
+- "halogen" es una marca registrada de Peonist, LLC, con restricciones de uso descritas en `TRADEMARKS.md`.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy temprana y poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/peonist-ai/halogen-qwen3.8-27b-ht4
+- Repositorio Hugging Face: https://huggingface.co/peonist-ai/halogen-qwen3.8-27b-ht4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio del motor halogen: https://github.com/peonist-ai/halogen-flash-server
+- Guía de configuración del host: https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/host-setup.md
+- Producto anterior halogen-server: https://github.com/peonist-ai/halogen-server
+- Checkpoint anterior: https://huggingface.co/peonist-ai/halogen-qwen3.8-27b
+- Tokenizer: https://huggingface.co/peonist-ai/halogen-qwen3.8-27b/tree/main/tokenizer

@@ -58,49 +58,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Code Generation",
-      "dataset": "HumanEval+",
-      "metric": "pass@1 (greedy",
-      "value": 92.07
-    },
-    {
-      "task": "Code Reasoning",
-      "dataset": "CRUXEval-O",
-      "metric": "acc (n=800)",
-      "value": 61.75
-    },
-    {
-      "task": "Code Generation",
-      "dataset": "LiveCodeBench v6 (release_v6",
-      "metric": "pass@1 (subset — retention vs FP8)",
-      "value": 62.64
-    },
-    {
-      "task": "Commonsense Reasoning",
-      "dataset": "Commonsense-6 (avg)",
-      "metric": "avg acc (thinking-off)",
-      "value": 76.06
-    },
-    {
-      "task": "Knowledge & Reasoning",
-      "dataset": "MMLU-Pro",
-      "metric": "acc (5-shot CoT",
-      "value": 80.9
-    },
-    {
-      "task": "Math Reasoning",
-      "dataset": "MATH-500",
-      "metric": "acc (thinking-on",
-      "value": 93.8
-    },
-    {
-      "task": "Graduate-level Science",
-      "dataset": "GPQA-Diamond",
-      "metric": "acc (thinking-on)",
-      "value": 77.8
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

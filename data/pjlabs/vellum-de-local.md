@@ -2,119 +2,104 @@
 
 ## Resumen
 
-Vellum Deutsch Lokal es un paquete de modelos para uso local (offline) publicado por PJ Labs y consumido por la aplicación de dictado Vellum para macOS. El repositorio no contiene un único modelo, sino dos componentes en formato ONNX: un componente obligatorio de reconocimiento automático de voz (`speech-recognition`) que convierte audio en texto en alemán, y un componente opcional de corrección de texto (`correction-t5-onnx`) que postprocesa la transcripción cuando el usuario lo activa. El conjunto está pensado para ejecutarse íntegramente en el Mac del usuario, sin enviar audio ni transcripciones a servicios externos.
+Vellum Deutsch Lokal es un paquete de modelos ONNX publicado por PJ Labs para su aplicación de dictado Vellum en macOS. No se trata de un modelo de lenguaje generativo al uso, sino de un conjunto de dos componentes: un sistema de reconocimiento automático del habla (ASR) en alemán y un corrector ortográfico y de forma opcional, ambos ejecutados íntegramente en local tras la descarga y verificación de hashes. El paquete está pensado para uso offline en el Mac del usuario, sin envío de audio ni transcripciones a servidores externos.
 
-La relevancia del paquete es fundamentalmente de despliegue: se distribuye como un artefacto verificado por hash que la aplicación descarga y ejecuta localmente, con el objetivo declarado de preservar la privacidad del dictado. La ficha de Hugging Face lo etiqueta con los tags `onnx`, `automatic-speech-recognition`, `text-correction`, `offline`, `vellum` y `macos`, y limita el idioma soportado al alemán, con variante BCP-47 `de-AT` (alemán de Austria). El tamaño total del repositorio es de 2,4 GB.
+El componente de corrección deriva de `oliverguhr/spelling-correction-german-base`, un modelo T5 encoder-decoder de licencia Apache-2.0, que PJ Labs ha ajustado y post-entrenado localmente. La intervención más destacable es la extensión del vocabulario con once piezas que contenían diéresis mayúsculas ausentes en el tokenizador heredado, elevando el vocabulario de 32.100 a 32.111 entradas sin alterar los identificadores existentes. Según la model card, esto eleva el exact match en un conjunto de evaluación de 200 frases alemanas de 0,357 a 0,930.
 
-El modelo se declara explícitamente como experimental y no apto para transcripción clínica, legal o con garantías. No se especifican parámetros totales, longitud de contexto ni arquitectura del componente de reconocimiento, y no se han publicado resultados de benchmarks en la información disponible. La licencia del repositorio figura como "other", con textos de licencia incluidos para cada linaje: CC-BY-4.0 para el componente de reconocimiento y Apache-2.0 para el componente de corrección.
+El paquete se publica como experimental, orientado a pruebas de integración con Vellum y uso offline temprano. La licencia es "other", con textos CC-BY-4.0 para la línea ASR y Apache-2.0 para la línea de corrección. El repositorio ocupa 4,1 GB y no registra descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para el componente de reconocimiento; el componente de correccion usa una arquitectura T5 encoder/decoder en ONNX |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio distribuye pesos ONNX; no se detalla si estan cuantizados ni con que precision) |
-| Idiomas soportados | Aleman (`de`), con variante BCP-47 `de-AT` |
-| Licencia | `other` en la ficha de Hugging Face; se incluyen textos de licencia CC-BY-4.0 (linaje del reconocimiento) y Apache-2.0 (linaje de la correccion) |
-| Formato de pesos | ONNX; el componente de correccion es ONNX T5 encoder/decoder |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| ID en Hugging Face | PJlabs/vellum-de-local |
-| Autor | PJlabs |
-| Pipeline declarado | automatic-speech-recognition |
-| Tamano del repositorio | 2,4 GB |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-17 |
-| Ultima actualizacion | 2026-09-17 |
-| Estado declarado | Experimental |
-| Plataforma objetivo | macOS (aplicacion Vellum) |
-
-Componentes del paquete:
-
-| Componente | Obligatorio | Funcion | Formato |
-|---|---|---|---|
-| `speech-recognition` | Si | Convierte voz en texto aleman de forma local | ONNX |
-| `correction-t5-onnx` | No | Corrige el texto aleman reconocido cuando esta activado | ONNX T5 encoder/decoder |
+| Arquitectura | ASR no especificada (ONNX) + corrector T5 encoder-decoder (ONNX) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se detallan variantes) |
+| Idiomas soportados | aleman (de, con variante de-AT) |
+| Licencia | other (CC-BY-4.0 para ASR, Apache-2.0 para correccion) |
+| Formato de pesos | ONNX |
+| Tamano del repositorio | 4,1 GB |
+| Modelo base (corrector) | oliverguhr/spelling-correction-german-base |
+| Vocabulario (corrector) | 32.111 entradas (ampliado desde 32.100) |
+| Prompt del corrector | prefijo `correct: ` seguido del texto |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del componente de reconocimiento de voz mas alla de que se distribuye en formato ONNX y de que procede de un linaje bajo licencia CC-BY-4.0. No se indican el numero de parametros, la familia arquitectonica (transformer, convolutional, híbrida), ni el tipo de decodificacion empleado. El segundo componente si se describe con mas detalle: es un modelo T5 con encoder y decoder exportado a ONNX, cuyo cometido es la correccion de texto aleman reconocido, y su linaje se publica bajo Apache-2.0.
+El paquete contiene dos componentes. El de reconocimiento del habla convierte audio en texto alemán en local y se distribuye en ONNX; la model card no detalla su arquitectura interna ni el volumen de datos de entrenamiento. El componente de corrección mantiene la arquitectura T5 encoder-decoder original, el diseño ONNX y el formato de prompt de la aplicación (`correct: ` más el texto a corregir).
 
-Tampoco se detallan los datos de entrenamiento: no hay cifras de tokens, composicion del dataset, ni mention de tecnicas de alineamiento como RLHF o DPO. La model card si aclara que el paquete publico no contiene memorias de voz privadas, transcripciones privadas, diccionarios de usuario ni ejemplos de entrenamiento privados, y que las reglas de correccion especificas de cada usuario permanecen en local en el Mac del usuario y no forman parte del repositorio. La correccion se describe como dependiente de un ajuste opcional dentro de la aplicacion Vellum.
+Sobre el corrector, PJ Labs continuó el entrenamiento desde una adaptación previamente publicada usando pares de corrección alemanes publicables, con el objetivo de preservar el vocabulario de dominio ya adquirido. A continuación amplió el vocabulario con once piezas (`Ä`, `Ö`, `Än`, `Äu`, `Ös`, `Öl`, `Öff`, `Änd`, `Üb`, `Übe`, `Über`) para resolver la imposibilidad de reproducir diéresis mayúsculas, que el tokenizador heredado fragmentaba en token desconocido más un resto. Después ejecutó una ronda de post-entrenamiento con pares de frases alemanas en las que cada objetivo contiene una palabra que empieza por diéresis mayúscula, con entradas de estilo dictado: diéresis omitidas o intercambiadas, comas y puntuación final ausentes, inicio en minúscula, artículo incorrecto y caso erróneo. Los objetivos siempre son alemán correcto. Además, se corrigió la segmentación del tokenizador en el encoder de la aplicación, sustituyendo el emparejamiento greedy por el de mayor puntuación (Viterbi), de modo que la inferencia segmenta igual que el entrenamiento. Los datos son material sintético alemán publicable y pares previamente publicados; no se usaron memorandos de voz, transcripciones ni diccionarios privados de usuarios.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz en aleman, ejecutado localmente sobre el equipo del usuario.
-- Correccion de texto aleman reconocido mediante un componente T5 opcional, activable o desactivable dentro de la aplicacion.
-- Funcionamiento completamente offline: no requiere conexion a servicios remotos una vez descargado y verificado el paquete.
-- Integracion con la aplicacion de dictado Vellum para macOS.
-- Soporte de la variante de aleman austriaco (`de-AT`) segun la declaracion de idioma del repositorio.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision, audio adicional o modo de razonamiento explicito: no disponible.
+- Reconocimiento automático del habla en alemán ejecutado en local sobre macOS.
+- Corrección de texto alemán reconocido: diéresis omitidas o intercambiadas, comas y puntuación final, mayúscula inicial, artículos y casos.
+- Generación text2text mediante el corrector T5 con el prefijo de prompt de la aplicación.
+- Funcionamiento completamente offline tras la descarga y verificación de integridad.
+- Verificación de integridad mediante `manifest.json` con tamaño en bytes, SHA-256 y URL de origen de cada artefacto.
+- Validación del corrector contra la lista de archivos de su directorio, de forma que una adaptación local no es rechazada por los hashes publicados.
+- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
 
 ## Casos de uso
 
-- Dictado de documentos en aleman en escritorio: el usuario habla y el componente `speech-recognition` genera texto localmente en su Mac, sin que el audio salga del equipo, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Redaccion de correos y mensajes profesionales en aleman: el dictado se combina con el componente `correction-t5-onnx` para limpiar errores de reconocimiento antes de enviar el texto.
-- Notas de reunion en aleman: transcripcion local de intervenciones para generar un borrador que despues se edita, evitando subir audio corporativo a terceros.
-- Apoyo a la accesibilidad para usuarios con movilidad reducida: entrada de texto por voz en aleman en el sistema operativo, con la posibilidad de activar la correccion para reducir el esfuerzo de edicion posterior.
-- Uso profesional en Austria y regiones germanoparlantes: la declaracion explicita de `de-AT` permite cubrir variantes lexicas y de pronunciacion del aleman austriaco en tareas de dictado.
-- Pruebas de integracion locales del propio producto: la model card indica que el paquete es apto para tests de integracion locales de Vellum y para uso offline temprano, lo que lo convierte en un artefacto util para validar el pipeline de dictado en CI de escritorio.
-- Flujos con reglas de correccion propias del usuario: la aplicacion permite mantener diccionarios y reglas de correccion en local, de modo que un profesional puede adaptar la salida a su terminologia sin compartir esos datos.
-- Procesamiento por lotes de audio ya grabado: dado que el modelo es ONNX y se ejecuta en local, puede emplearse para transcribir archivos de audio existentes en aleman en una maquina macOS sin dependencia de API.
+- Dictado en alemán en macOS: la aplicación captura voz, el componente ASR la transcribe en local y, si el usuario lo activa, el corrector aplica puntuación y mayúsculas sin salir del equipo.
+- Corrección de transcripciones con diéresis problemáticas: palabras como `Änderung` u `Öl` que antes se fragmentaban en token desconocido se reconstruyen correctamente gracias a la ampliación del vocabulario.
+- Normalización de puntuación en notas dictadas: entradas sin comas ni punto final, como `wir brauchen milch eier brot und kaffee`, se convierten en `Wir brauchen Milch, Eier, Brot und Kaffee.`
+- Corrección de artículos y casos en frases dictadas: `ich habe gestern ein brief geschrieben` pasa a `Ich habe gestern einen Brief geschrieben.`
+- Pruebas de integración del paquete Vellum: el repositorio está pensado para tests de integración local y uso offline temprano, con verificación de hashes antes de usar cada componente.
+- Escenarios con requisitos de privacidad: al no enviar audio ni transcripciones a servidores, encaja en entornos donde el contenido dictado no puede salir del dispositivo.
+- Ajuste de vocabulario de dominio: el entrenamiento continuado desde la adaptación previa preserva vocabulario específico y permite añadir pares de corrección propios sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación del componente de corrección sobre un conjunto retenido de 200 frases alemanas (ponderado hacia diéresis, mezcla de material publicable y sintético), decodificación greedy con el prefijo de prompt de la aplicación:
 
-La ficha de Hugging Face indica 0 descargas y 0 likes, y la model card no incluye tablas de WER, MMLU, HumanEval ni metricas equivalentes, ni comparaciones cuantitativas con otros sistemas de reconocimiento de voz.
+| Metrica | Antes de la adaptacion | Despues de la adaptacion |
+|---|---|---|
+| Exact match | 0,357 | 0,930 |
+| Precision media de caracteres | 0,718 | 0,959 |
+| Salida con token desconocido | 0,191 | 0,000 |
+| Salida con palabra inventada | 0,452 | 0,045 |
+| Palabra con dieresis conservada | 0,589 | 0,979 |
+| Concordancia de comas con el objetivo | 0,930 | 0,958 |
+| Salida con perdida de letras respecto al objetivo | 0,246 | 0,030 |
+
+No se han publicado resultados de benchmarks del componente ASR ni comparaciones con otros sistemas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: el repositorio completo ocupa 2,4 GB, por lo que se necesita al menos ese espacio para descargar el paquete. El desglose por componente no esta disponible.
-- Memoria en tiempo de ejecucion: no disponible. No se especifica la huella de VRAM ni de memoria unificada para ninguno de los dos componentes ONNX.
-- GPU recomendadas: no disponible. La plataforma objetivo declarada es macOS, por lo que el consumo previsible es de CPU y, en su caso, de aceleracion en el chip de Apple; no se mencionan GPU discretas.
-- Compatibilidad con GPU de consumo: no disponible. No hay datos sobre RTX 4090, A100, H100 ni equivalentes.
-- Opciones de despliegue: el formato distribuido es ONNX, de modo que el runtime natural es ONNX Runtime, potencialmente con el execution provider de CoreML en macOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no serian los runners habituales para este formato y caso de uso.
+- VRAM estimada para inferencia: no disponible. El paquete está orientado a ejecución local en macOS, presumiblemente sobre CPU y/o GPU integrada, pero la model card no detalla requisitos.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU ni requisitos de memoria.
+- Cabe en GPU de consumo: no disponible como dato explícito; el diseño para app de escritorio en Mac sugiere ejecución sin GPU dedicada, pero no se confirma.
+- Opciones de despliegue: ejecución mediante ONNX Runtime dentro de la aplicación Vellum; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 4,1 GB, más el espacio de la aplicación.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. El repositorio no publica parametros, contexto ni metricas de calidad, y la busqueda web asociada no devolvio resultados relacionados con el modelo ni con alternativas de reconocimiento de voz en aleman.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PJlabs/vellum-de-local | No disponible | No disponible | No disponible | `other` (componentes CC-BY-4.0 y Apache-2.0) | Repositorio publico en Hugging Face, 0 descargas |
-| Alternativas de la misma categoria (reconocimiento de voz aleman local) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Criterios que si pueden compararse cualitativamente: este paquete es especifico de una aplicacion (Vellum en macOS), esta limitado al aleman y combina reconocimiento mas correccion en un unico artefacto verificado por hash. Cualquier alternativa orientada a un unico componente o a multiples idiomas tendria un alcance distinto; no se dispone de datos para cuantificar la diferencia.
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Vellum Deutsch Lokal (PJlabs) | ASR + corrector T5 | de | no disponible | other (CC-BY-4.0 + Apache-2.0) | ONNX | Paquete para app macOS, offline, experimental |
+| oliverguhr/spelling-correction-german-base | Corrector T5 | de | no disponible | Apache-2.0 | safetensors/transformers | Modelo base del corrector, sin la extension de vocabulario |
+| Whisper (OpenAI) | ASR | multilingue | no disponible | MIT | varios | Alternativa ASR multilingue; no incluida en este paquete |
+| No disponible | — | — | — | — | — | No se aportan mas comparaciones en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Estado experimental declarado por el propio autor: la model card indica que el paquete es apto para pruebas de integracion y uso offline temprano, y que no es un sistema de transcripcion clinico, legal ni garantizado.
-- Idioma unico: solo aleman (`de`), con variante `de-AT`. No hay soporte declarado de castellano ni de otros idiomas, por lo que no es adecuado para dictado multilingue.
-- Licencia `other`: aunque el repositorio incluye textos de CC-BY-4.0 y Apache-2.0 para sus linajes, la etiqueta de licencia de la ficha es "other". Es imprescindible revisar `NOTICE.md` y los ficheros `LICENSE-CC-BY-4.0.txt` y `LICENSE-Apache-2.0.txt` antes de cualquier uso comercial.
-- Dependencia de atribucion: el linaje del reconocimiento esta bajo CC-BY-4.0, lo que exige mantener la atribucion correspondiente si se redistribuye o se integra en otro producto.
-- Riesgo de alucinacion y errores de reconocimiento: no se publican tasas de error, y el propio flujo incluye un componente de correccion opcional, lo que sugiere que la salida cruda puede requerir postprocesado. No hay datos para acotar la magnitud del problema.
-- Acoplamiento a la aplicacion Vellum: el paquete esta disenado para el consumo interno de esa aplicacion en macOS y se distribuye con verificacion de hash. Su reutilizacion fuera de ese entorno no esta documentada.
-- Ausencia de validacion externa: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados, lo que dificulta evaluar su calidad frente a alternativas.
-- Riesgo de sesgos: no disponible. No se documenta la composicion del dataset de entrenamiento ni analisis de sesgo por acento, genero o dialecto, mas alla de la mencion a `de-AT`.
-- Privacidad: la model card afirma que el repositorio publico no incluye memorias de voz, transcripciones ni diccionarios de usuario, y que las reglas de correccion personalizadas permanecen en el equipo del usuario. Cualquier despliegue que recoja esos datos debe gestionarse aparte, fuera del alcance de este paquete.
+- Estado experimental: no es un sistema clínico, legal ni de transcripción garantizada.
+- Pueden perderse letras sueltas en palabras largas con diéresis; la aplicación rechaza esa corrección y deja el texto del usuario intacto, lo que se manifiesta como "sin cambio".
+- La capitalización de sustantivos dentro de la frase queda a criterio del modelo y no siempre se corrige.
+- Las correcciones de caso y artículo mejoran pero no son completas.
+- El corrector es una ayuda ortográfica y de forma, no una autoridad gramatical.
+- Licencia "other": el uso comercial requiere revisar `NOTICE.md` y los textos de licencia incluidos (CC-BY-4.0 y Apache-2.0) para cada componente.
+- Solo alemán; no hay soporte multilingüe documentado.
+- No se documentan sesgos específicos, pero al entrenarse con material sintético y pares publicables, la cobertura de dominios y registros es limitada.
+- Riesgo de alucinación en el corrector: la model card reporta un 4,5 % de salidas con palabra inventada tras la adaptación, frente al 45,2 % anterior; no es cero.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues fuera de la app Vellum.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/PJlabs/vellum-de-local
-- Fichero de atribucion y notas de licencia: `NOTICE.md` dentro del repositorio
-- Texto de licencia del linaje de reconocimiento: `LICENSE-CC-BY-4.0.txt` dentro del repositorio
-- Texto de licencia del linaje de correccion: `LICENSE-Apache-2.0.txt` dentro del repositorio
-- Paper, blog, repositorio de codigo o demo: no disponibles
-
-Nota sobre la busqueda web: los resultados obtenidos (ePay.bg y su documentacion de API de facturacion) no guardan relacion con el modelo, por lo que no se incluyen como enlaces relevantes.
+- Modelo en Hugging Face: https://huggingface.co/PJlabs/vellum-de-local
+- Modelo base del corrector: https://huggingface.co/oliverguhr/spelling-correction-german-base
+- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.

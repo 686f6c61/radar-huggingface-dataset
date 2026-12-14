@@ -2,50 +2,51 @@
 
 ## Resumen
 
-VLA-JEPA es una política visión-lenguaje-acción (VLA) de 2.300 millones de parámetros publicada por LeRobot, diseñada para generar secuencias de acciones robóticas a partir de dos vistas de cámara y una instrucción en lenguaje natural. Esta ficha concreta, `changh95/vla-jepa-base-p150`, no es un modelo nuevo: es un empaquetado del checkpoint preentrenado `lerobot/VLA-JEPA-Pretrain` (commit `e946c3e5`) con pesos sin modificar, preparado para ejecutarse sobre hardware Tenstorrent p150 mediante el servidor HTTP propio del modelo.
+VLA-JEPA es una política visión-lenguaje-acción (VLA) de 2.300 millones de parámetros publicada por el equipo de LeRobot y empaquetada aquí por el usuario changh95 para ejecutarse sobre hardware Tenstorrent p150. El modelo recibe imágenes de cámara (dos por defecto, configurable entre 1 y 4) junto con una instrucción en lenguaje natural y genera un chunk de 7 acciones futuras de 7 valores cada una, apto para control robótico de tipo manipulación. La arquitectura combina un codificador visual Qwen3-VL-2B de 24 bloques ViT con DeepStack, un modelo de lenguaje de 28 capas y una cabeza de acción DiT de 16 capas con flow-matching.
 
-El interés de esta variante es de despliegue, no de investigación del modelo en sí: convierte un policy de LeRobot en un contenedor servible con `tt serve`, con preprocesado y postprocesado en CPU del host y el codificador visual, el modelo de lenguaje y la cabeza de acciones ejecutándose como tres programas persistentes en el dispositivo. El método subyacente se describe en el paper VLA-JEPA (arXiv:2602.10098) y el código de inferencia de referencia es LeRobot 0.7.0 (`lerobot/policies/vla_jepa`).
+La relevancia de esta ficha es doble: por un lado documenta el método VLA-JEPA (arXiv:2602.10098), que emplea un world model V-JEPA2 únicamente durante el entrenamiento; por otro, muestra un caso de despliegue en aceleradores Tenstorrent mediante tt-model-manager, con inferencia repartida en tres programas persistentes capturados como trazas Metal. El paquete no modifica los pesos originales de `lerobot/VLA-JEPA-Pretrain` (commit e946c3e5) y se distribuye bajo licencia Apache 2.0.
 
-La relevancia es acotada pero clara: permite evaluar la política preentrenada sobre aceleradores Tenstorrent sin reimplementar el pipeline, con una API HTTP mínima (`/predict`, `/health`, `/info`) que devuelve chunks de 7 acciones de 7 valores cada una. No es un modelo de chat ni un servicio OpenAI-compatible, y su uso previsto es investigación y evaluación, una petición a la vez.
+El checkpoint está pensado para investigación y evaluación de la política preentrenada, así como para estudios en bucle cerrado en el simulador LIBERO a través de su API Python. No es un modelo conversacional ni expone una API compatible con OpenAI: su endpoint `/predict` devuelve acciones, no texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: codificador visual Qwen3-VL-2B (24 bloques ViT con DeepStack) + LM de 28 capas + cabeza de acciones DiT de 16 capas con flow matching |
-| Parametros totales | 2.300 millones (aproximado, "2.3B-parameter" según la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | instrucción de hasta 111 tokens; prompt buckets de 224, 256, 288 o 320 filas; 64 tokens de imagen por cámara |
+| Arquitectura | VLA híbrida: vision encoder Qwen3-VL-2B (24 bloques ViT con DeepStack) + language model de 28 capas + action head DiT de 16 capas con flow-matching |
+| Parametros totales | 2.300 millones (2,3B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | instrucción de hasta 111 tokens con 2 cámaras (límite variable por número de cámaras); 64 image tokens por cámara |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural, idioma no especificado) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible en la información proporcionada (repo de 0,9 GB; pesos descargados del checkpoint base en caché HF, 6,2 GB) |
+| Formato de pesos | safetensors (repositorio de 4,3 GB; pesos descargados aparte, 6,2 GB en caché HF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un codificador visual Qwen3-VL-2B con 24 bloques ViT y características DeepStack, un modelo de lenguaje de 28 capas y una cabeza de acciones DiT de 16 capas entrenada con flow matching. Las dos imágenes de cámara se redimensionan a 224 x 224 y el procesador de Qwen3-VL las escala a 256 x 256, generando 64 tokens de imagen por cámara. Las instrucciones y las imágenes se codifican conjuntamente; la salida pre-norm de la última capa en 32 tokens de consulta de acción condiciona la cabeza DiT, que transforma ruido gaussiano en un chunk de 7 acciones futuras de 7 valores cada una en 4 pasos de Euler.
+VLA-JEPA es una política visión-lenguaje-acción que procesa cada imagen de cámara redimensionándola a 224 x 224 y escalándola a 256 x 256 mediante el procesador de Qwen3-VL, generando 64 tokens de imagen por cámara. El codificador visual Qwen3-VL-2B (24 bloques ViT con características DeepStack) y su modelo de lenguaje de 28 capas codifican las imágenes junto con la instrucción; la salida pre-norm de la última capa en 32 action-query tokens condiciona una cabeza de acción DiT de 16 capas que aplica flow-matching para transformar ruido gaussiano en un chunk de 7 acciones de 7 valores cada una, con 4 pasos de Euler por defecto (configurable entre 1 y 16). El world model V-JEPA2 que da nombre al método se emplea solo durante el entrenamiento y no se ejecuta en inferencia.
 
-El checkpoint incluye un modelo del mundo V-JEPA2 que solo se utiliza durante el entrenamiento y no se ejecuta en inferencia. No se dispone de detalles sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card remite a la card original de `lerobot/VLA-JEPA-Pretrain` para esos detalles. La innovación destacable de este empaquetado es de sistema: preprocesado y postprocesado en CPU del host, y los tres componentes de red ejecutados en el dispositivo como programas persistentes, reproducidos desde trazas Metal capturadas por longitud de prompt, subiendo las entradas de una nueva instrucción mientras corre el codificador visual.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; la model card remite a la ficha original de `lerobot/VLA-JEPA-Pretrain`. La innovación destacable del despliegue es de tipo sistémico: el preprocesado y postprocesado (redimensionado, plantilla de prompt, tokenizador Qwen3-VL con tokens añadidos de VLA-JEPA, recorte, ajuste del gripper, desnormalización con las estadísticas del checkpoint y binarización del gripper) corren en CPU del host, mientras que el codificador visual, el modelo de lenguaje y la cabeza de acción se ejecutan en el dispositivo como tres programas persistentes reproducidos desde trazas Metal capturadas por longitud de prompt.
 
 ## Capacidades
 
-- Generación de chunks de acciones robóticas: 7 acciones de 7 valores a partir de dos vistas de cámara y una instrucción.
-- Entrada multimodal: exactamente 2 imágenes RGB (PNG o JPEG en base64), en el orden de cámaras del checkpoint (`exterior_1_left`, luego `exterior_2_left`), de 16 a 4096 px por lado, redimensionadas a 224 x 224 sin recorte.
-- Instrucciones en lenguaje natural de hasta 111 tokens; si se omite, se usa la instrucción por defecto "Execute the robot action."; se rechazan tokens especiales de Qwen dentro de la instrucción.
-- Determinismo por semilla: la misma petición con la misma `seed` devuelve el mismo chunk.
-- Postprocesado integrado de LeRobot: recorte, ajuste de pinza (gripper snap), desnormalización con las estadísticas del checkpoint y binarización de la pinza.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni estado del robot como entrada (`state` se rechaza explícitamente).
-- No expone una API de chat compatible con OpenAI; `/v1/models` es un stub.
+- Generación de chunks de acción robótica a partir de imágenes de cámara e instrucción en lenguaje natural: 7 acciones futuras de 7 valores cada una.
+- Entrada multi-cámara: 1 a 4 vistas configurables al arrancar el servidor (2 por defecto), en el orden `exterior_1_left`, `exterior_2_left`, `extra_2`, `extra_3`.
+- Control del número de pasos de flow-matching (1 a 16, por defecto 4) para equilibrar latencia y calidad.
+- Soporte de instrucciones en lenguaje natural de hasta 111 tokens con 2 cámaras; instrucción por defecto "Execute the robot action." si no se proporciona.
+- Reproducibilidad mediante semilla entera para el ruido inicial de flow-matching (por defecto 0).
+- Ejecución de la variante fine-tune de LIBERO a través de la API Python del paquete para estudios en bucle cerrado en simulador.
+- Servidor HTTP propio con endpoints `/predict`, `/health`, `/info` y un stub `/v1/models`.
+- No soporta tool calling ni function calling, ni razonamiento multi-paso en lenguaje, ni visión generalista, ni audio, ni modo thinking: es una política de acción, no un modelo de chat.
 
 ## Casos de uso
 
-- Evaluación de la política preentrenada: enviar fotogramas de un episodio (por ejemplo, LIBERO-spatial con vista de agente y cámara de muñeca) a `/predict` para inspeccionar cualitativamente las acciones generadas antes de invertir en entrenamiento adicional.
-- Comparación de implementaciones: usar el servidor como referencia de comportamiento frente a la implementación de LeRobot 0.7.0, verificando que los chunks coinciden para las mismas entradas y semilla.
-- Punto de partida para experimentos offline: generar chunks sobre datos grabados y analizar la distribución de acciones sin necesidad de un robot físico conectado.
-- Validación de despliegue en Tenstorrent: probar el pipeline completo (contenedor, compilación de kernels, servidor HTTP) en un p150 antes de integrarlo en un banco de pruebas mayor.
-- Integración en un bucle de control simulado: consumir `/predict` desde un simulador que envíe dos imágenes y una instrucción por paso, aprovechando el determinismo por semilla para reproducir episodios.
-- Pruebas de robustez de instrucciones: variar el texto de la tarea (hasta 111 tokens) y medir cómo cambian los chunks, útil para estudiar la sensibilidad de la política al lenguaje.
-- Referencia para pipelines de robótica en producción: usar la forma de petición/respuesta y el postprocesado (desnormalización, binarización de pinza) como contrato al construir un servicio propio con otro backend.
+- Evaluación de la política preentrenada VLA-JEPA: enviar frames de cámara e instrucción a `/predict` para inspeccionar los chunks de acción generados y comparar implementaciones del método, gracias a que el paquete no modifica los pesos originales.
+- Estudio en bucle cerrado en el simulador LIBERO: mediante la API Python del paquete se ejecuta el fine-tune de LIBERO y se evalúa la política en tareas de manipulación simuladas con realimentación de las acciones predichas.
+- Punto de partida para experimentos offline de robótica: el chunk de 7 acciones de 7 valores sirve como base para ajuste fino o para comparar con otras políticas VLA en el mismo entorno.
+- Validación de despliegues en aceleradores Tenstorrent: el paquete permite medir el rendimiento de los tres programas persistentes (vision encoder, language model, action head) sobre una malla P150 y verificar el pipeline completo de pre/postprocesado.
+- Investigación en world models para robótica: aunque V-JEPA2 no se ejecuta en inferencia, el checkpoint permite reproducir el pipeline de entrenamiento descrito en el paper y estudiar la influencia del world model en la política.
+- Pruebas de robustez multi-cámara: configurar 1, 2, 3 o 4 vistas al arrancar el servidor para analizar cómo cambia la calidad del chunk de acción según el número de cámaras, algo que los autores evalúan explícitamente.
+- Integración en pipelines de investigación con hardware Tenstorrent: el servidor HTTP propio con `/health` e `/info` facilita la orquestación en clústeres de evaluación automatizada de políticas robóticas.
 
 ## Benchmarks y rendimiento
 
@@ -53,43 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p150 (malla `P150`); no se contempla ejecución en GPU convencional en esta información.
-- Disco: aproximadamente 11 GB libres, de los cuales 6,2 GB son los pesos en la caché de Hugging Face y 4,1 GB la imagen del contenedor.
-- VRAM: no aplica; el cómputo corre en el acelerador Tenstorrent, no se especifica memoria del dispositivo requerida.
-- Despliegue: `tt serve changh95/vla-jepa-base-p150` (requiere Tenstorrent CLI `tt`, instalable con `uv tool install tenstorrent`, y Docker) o `tt-model serve` sin la CLI.
-- Servidor HTTP propio en el puerto 20000 (o el siguiente libre), con endpoints `/predict`, `/health`, `/info` y `/v1/models` (stub).
-- La primera puesta en marcha compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
-- Latencia y throughput: no disponibles; el uso previsto es una petición a la vez.
+- Hardware obligatorio: acelerador Tenstorrent p150 (malla `P150`); no se contempla ejecución en GPU convencional en el paquete publicado.
+- Espacio en disco: aproximadamente 11 GB libres (6,2 GB para los pesos en caché de Hugging Face y 4,1 GB para la imagen de Docker).
+- VRAM estimada: no disponible (el paquete está orientado a p150, no a GPU).
+- GPU recomendadas: no aplica; el despliegue documentado usa Tenstorrent p150. Para GPU no hay instrucciones publicadas.
+- ¿Cabe en GPU de consumo? No disponible para este paquete; el modelo base de 2,3B podría en principio caber en GPUs de consumo, pero no se documenta soporte.
+- Opciones de despliegue: `tt serve changh95/vla-jepa-base-p150` (requiere Tenstorrent CLI `tt` y Docker) o `tt-model serve changh95/vla-jepa-base-p150`; el servidor escucha en el puerto 20000 o el siguiente libre.
+- Latencia y throughput: no disponibles; la primera puesta en marcha compila kernels y tarda varios minutos. No se documentan cifras de latencia por petición ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vla-jepa-base-p150 (esta ficha) | ~2,3B | 2 imágenes + instrucción de hasta 111 tokens | Apache 2.0 | Solo Tenstorrent p150, vía `tt serve` |
-| lerobot/VLA-JEPA-Pretrain | ~2,3B | 2 imágenes + instrucción | no disponible en la información proporcionada | Pesos en Hugging Face; inferencia con LeRobot 0.7.0 |
-| Otras políticas VLA de LeRobot | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto / entradas | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VLA-JEPA (este paquete) | 2,3B | instrucción hasta 111 tokens, 1-4 cámaras, 64 image tokens por cámara | política VLA con flow-matching | Apache 2.0 | Hugging Face, requiere p150 |
+| lerobot/VLA-JEPA-Pretrain | 2,3B | igual que el anterior | política VLA preentrenada | Apache 2.0 | Hugging Face |
+| Políticas VLA de LeRobot (familia) | no disponible | no disponible | control robótico | no disponible | Hugging Face |
 
-La comparación relevante es entre el checkpoint base y este empaquetado: mismos pesos, misma licencia y mismo comportamiento esperado, con la diferencia de que el base se ejecuta mediante el código de LeRobot y este requiere hardware Tenstorrent p150 y ofrece una API HTTP propia.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pesos sin modificar: cualquier limitación del checkpoint `lerobot/VLA-JEPA-Pretrain` se hereda íntegramente; esta ficha no aporta mejoras de calidad.
-- Uso previsto restringido a investigación y evaluación, una petición a la vez; no está planteado como servicio de producción de alta concurrencia.
-- Dependencia de hardware propietario: sin un Tenstorrent p150 no se puede ejecutar este paquete.
-- No acepta estado del robot (`state` se rechaza), lo que limita su aplicabilidad a políticas que requieran propriocepción.
-- Orden de cámaras fijo (`exterior_1_left`, `exterior_2_left`); invertirlo produce acciones incorrectas sin aviso.
-- Instrucciones limitadas a 111 tokens y se rechazan tokens especiales de Qwen dentro del texto.
-- `num_steps` debe ser 4; no es configurable.
-- No es una API de chat: `/v1/models` es un stub y los formatos de petición y respuesta son propios del modelo.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al tratarse de una política de acciones, el fallo se manifiesta como acciones erróneas, no como texto inventado.
-- Licencia Apache 2.0 permite uso comercial de los pesos, pero la viabilidad práctica está condicionada por el hardware Tenstorrent requerido por este empaquetado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- No es un modelo de chat ni expone API compatible con OpenAI; `/v1/models` es un stub y las formas de petición y respuesta son propias del modelo.
+- El endpoint `/predict` devuelve acciones, no texto; no sirve para generación de lenguaje, código ni razonamiento.
+- Requiere hardware Tenstorrent p150; no hay soporte documentado para GPU, CPU ni otros aceleradores.
+- La primera ejecución compila kernels y tarda varios minutos; el servidor solo está listo cuando registra `Application startup complete`.
+- Límite de instrucción de 111 tokens con 2 cámaras; los tokens especiales de Qwen dentro de la instrucción se rechazan.
+- Las imágenes se redimensionan a 224 x 224 aplastadas, no recortadas, lo que puede distorsionar la geometría si la relación de aspecto original es extrema.
+- El world model V-JEPA2 no se ejecuta en inferencia: cualquier evaluación del componente de world model requiere reproducir el pipeline de entrenamiento por separado.
+- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe; al ser una política de acción, el riesgo principal es la generación de acciones incorrectas o inseguras en entornos reales, no la alucinación textual.
+- Uso previsto limitado a investigación y evaluación; no se documenta validación para producción en robots reales.
+- Licencia Apache 2.0 permite uso comercial, pero el paquete depende de software Tenstorrent y de Docker cuyas licencias deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/changh95/vla-jepa-base-p150
-- Checkpoint base: https://huggingface.co/lerobot/VLA-JEPA-Pretrain
+- Modelo base: https://huggingface.co/lerobot/VLA-JEPA-Pretrain
 - Paper VLA-JEPA: https://arxiv.org/abs/2602.10098
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Muestras del repositorio (LIBERO-spatial): https://huggingface.co/changh95/vla-jepa-base-p150/resolve/main/code/tt_vla_jepa/samples/libero_spatial_ep0_f40/
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Documentación de prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Muestras de ejemplo (LIBERO-spatial): https://huggingface.co/changh95/vla-jepa-base-p150/resolve/main/code/tt_vla_jepa/samples/libero_spatial_ep0_f40/

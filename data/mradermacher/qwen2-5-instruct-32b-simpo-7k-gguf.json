@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-Instruct-32B-SimPO-7K-GGUF",
+  "slug": "mradermacher-qwen2-5-instruct-32b-simpo-7k-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-Instruct-32B-SimPO-7K-GGUF",
+  "created_at": "2025-03-23T00:49:32.000Z",
+  "updated_at": "2026-12-14T04:05:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:PeterLauLukCh/Qwen2.5-Instruct-32B-SimPO-7K",
+    "base_model:quantized:PeterLauLukCh/Qwen2.5-Instruct-32B-SimPO-7K",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 121,
+  "trending_score": 0,
+  "parameters": 32763876352,
+  "parameters_human": "32.76B",
+  "storage_bytes": 224000856960,
+  "storage_human": "224.0 GB",
+  "context_length": 32768,
+  "base_model": "PeterLauLukCh/Qwen2.5-Instruct-32B-SimPO-7K",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

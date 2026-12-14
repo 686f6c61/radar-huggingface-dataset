@@ -2,119 +2,100 @@
 
 ## Resumen
 
-OpenGrad-Qwen3.5-2B-M0-ABL-MinusXLAM-FixedCompute es un ajuste fino supervisado (SFT) de parametros completos sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario arrochi112 dentro del proyecto OpenGrad. El modelo se entrena sobre el corpus Canonical-v2 con la fuente xLAM eliminada, durante el presupuesto de 2.400 pasos fijado por la ejecucion de referencia. Su proposito no es el despliegue en produccion, sino servir como artefacto de investigacion reproducible: el autor lo publica porque el resultado del experimento es negativo y solo es verificable si los pesos estan disponibles.
+OpenGrad-Qwen3.5-2B-M0-ABL-MinusXLAM-FixedCompute es un ajuste fino supervisado (SFT) de parametros completos sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el autor arrochi112 dentro del proyecto OpenGrad. El modelo no es un artefacto de produccion, sino un experimento de ablacion disenado para medir el efecto de eliminar la fuente xLAM del corpus de entrenamiento Canonical-v2. Dado que en dicho corpus xLAM alimenta todos los registros de tipo CALL_PREDICTION, la eliminacion de xLAM suprime simultaneamente una fuente de datos y el unico canal de supervision de prediccion de llamadas del corpus.
 
-La particularidad metodologica es que, en Canonical-v2, la fuente xLAM esta mapeada a todos los registros de tipo CALL_PREDICTION mientras que las otras tres fuentes se mapean a COMPLETE_TRAJECTORY. Por tanto, eliminar xLAM suprime simultaneamente una fuente de datos y el unico canal de supervision de prediccion de llamadas del corpus. El modelo mide, por tanto, el efecto de eliminar xLAM junto con el canal CALL_PREDICTION, y no constituye una ablacion pura de contenido xLAM.
+El modelo se entrena durante 2.400 pasos (presupuesto fijo de computo del run de referencia) sobre el dataset OpenGrad-ToolPolicy-Canonical-v2-minus-xlam. Su interes es principalmente metodologico: documenta un resultado negativo verificable, en el que el modelo se vuelve mas conservador (mayor precision, menor sobrellamada) pero pierde capacidad de recall de llamadas a herramientas, por debajo incluso del modelo base sin entrenar.
 
-El resultado confirmatorio es un descenso marcado del recall de llamadas (call_f1 de 0,6030 frente a 0,7470 de la ejecucion de referencia y 0,6191 del modelo sin entrenar), con un aumento de la precision y una caida de las llamadas excesivas. El modelo se vuelve conservador y deja de recuperar llamadas que deberia emitir. Todos los checkpoints de ambas ramas del experimento quedan marcados como REJECTED en la puerta de regresion sobre recall de llamadas.
+Se publican cuatro checkpoints (600, 1200, 1800 y 2400), siendo el de 1200 el seleccionado mediante la particion DEV. La model card advierte explicitamente de que no es un modelo promocionado, no esta alineado ni ajustado en seguridad, y no debe usarse para uso autonomo de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No especificada en la model card; corresponde a la del modelo base Qwen/Qwen3.5-2B |
-| Parametros totales | Aproximadamente 2B, segun el identificador del modelo base (no confirmado de forma explicita en la model card) |
-| Parametros activos | No aplica: no se indica que sea un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. No se publican variantes cuantizadas; los pesos se distribuyen en safetensors en la precision resultante del SFT |
-| Idiomas soportados | No disponible |
-| Licencia | other / composite-per-source (licencia compuesta por fuente) |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tamano del repositorio | 22,6 GB (incluye los cuatro checkpoints publicados) |
-| Modelo base | Qwen/Qwen3.5-2B (relacion: finetune) |
-| Checkpoints publicados | checkpoint-600, checkpoint-1200 (seleccionado en DEV), checkpoint-1800, checkpoint-2400 |
-| Dataset de entrenamiento | arrochi112/OpenGrad-ToolPolicy-Canonical-v2-minus-xlam |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-2B) |
+| Parametros totales | 2B (heredados del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | composite-per-source (pesos derivados de Qwen3.5-2B bajo Apache 2.0; datos con terminos CC-BY-4.0 y Apache-2.0) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B y se somete a un ajuste fino supervisado de parametros completos (full-parameter SFT) sobre el corpus Canonical-v2 con la fuente xLAM eliminada. El entrenamiento sigue el presupuesto de 2.400 pasos de la ejecucion de referencia, lo que supone aproximadamente 1,53 veces mas exposicion sobre el corpus retenido que la rama de exposicion equiparada (matched-exposure, 1.060 pasos). La model card no detalla la composicion exacta del dataset, el numero de tokens ni si se aplicaron fases de RLHF o DPO; la unica tecnica declarada es el SFT.
+El modelo parte de Qwen/Qwen3.5-2B (revision 15852e8c) y aplica un ajuste fino supervisado de parametros completos sobre el dataset Canonical-v2 con xLAM eliminado. El entrenamiento se ejecuta durante 2.400 pasos con lotes presupuestados por tokens, lo que implica que el numero de tokens supervisados por paso no es constante. Segun la model card, este brazo registro 7.683.301 tokens supervisados, frente a los 5.678.531 del run de referencia (1,19 veces mas en el brazo de exposicion emparejada y aproximadamente 1,53 veces mas pasadas sobre el corpus en este brazo).
 
-La innovacion metodologica relevante no es arquitectonica sino experimental. En Canonical-v2, la identidad de fuente y el tipo de supervision estan perfectamente alineados: xLAM produce todos los registros CALL_PREDICTION y las otras tres fuentes producen COMPLETE_TRAJECTORY. Por eso el diseno separa dos ramas complementarias (presupuesto fijo y exposicion equiparada) que deben leerse conjuntamente: la rama que entrena mas rinde mejor, lo que indica que la perdida de recall se asocia a la supervision ausente y no al presupuesto de entrenamiento reducido. El autor senala que separar ambas variables exigiria otra fuente de CALL_PREDICTION respaldada por evidencia.
+La innovacion metodologica del experimento es la separacion entre identidad de fuente y tipo de supervision. En Canonical-v2, xLAM mapea a todos los registros CALL_PREDICTION y las otras tres fuentes a COMPLETE_TRAJECTORY, de modo que eliminar xLAM elimina tambien el canal completo de supervision de prediccion de llamadas. El autor senala que no puede extraerse ninguna conclusion causal especifica sobre xLAM a partir de este modelo, y que para separar ambas variables haria falta otra fuente de CALL_PREDICTION respaldada por evidencia. No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Prediccion de llamadas a herramientas (CALL_PREDICTION) y emision de trayectorias completas de invocacion (COMPLETE_TRAJECTORY), que son los dos canales de supervision presentes en el corpus de entrenamiento.
-- Soporte de tool calling y function calling, segun los tags del repositorio y el dataset de entrenamiento.
-- Comportamiento de clarificacion: la columna clarify de la evaluacion confirmatoria mide respuestas de aclaracion, con valores de 0,6026 a 0,8194 en las distintas ramas.
-- Decision de abtencion o no emision de llamadas: la columna unsupp registra este comportamiento.
-- Control del exceso de llamadas (over_call), que cae hasta 0,0716 en esta rama frente a 0,6425 del modelo sin entrenar.
-- Capacidades generales de generacion de texto, razonamiento, codigo o matematicas del modelo base: no evaluadas ni documentadas en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito (thinking), vision o audio: no documentados.
-
-Advertencia del propio autor: la precision de seleccion de herramienta, la validez de argumentos y la validez de esquema no se calculan en este trabajo, y su ausencia no equivale a un valor cero.
+- Generacion de texto y ajuste fino para politicas de uso de herramientas (tool calling y function calling) sobre el esquema de Qwen3.5.
+- Prediccion de llamadas a herramientas en el marco del corpus Canonical-v2, con dos modos de supervision: CALL_PREDICTION y COMPLETE_TRAJECTORY.
+- Comportamiento de clarificacion (clarify) ante ambiguedad, medido en la particion confirmatoria.
+- Capacidad de respuesta directa sin llamada a herramienta: no medida, ya que la poblacion de evaluacion no contiene ejemplos de respuesta directa.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Razonamiento multi-paso, agentes, vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de ablacion: el modelo permite reconstruir la comparacion entre la rama de presupuesto fijo y la de exposicion equiparada, verificando si la caida de recall se mantiene bajo el mismo protocolo de evaluacion y la misma particion confirmatoria de 1.277 ejemplos.
-- Estudio de canales de supervision: sirve para analizar que ocurre cuando un corpus de tool calling pierde de golpe una fuente de datos y todo su canal de supervision de prediccion de llamadas, un escenario frecuente al depurar datasets propios.
-- Calibracion de puertas de regresion (gates): dado que todos los checkpoints quedan REJECTED en regression.call_recall frente a B0, el modelo es util como caso de prueba para disenar y validar umbrales de aceptacion en pipelines de entrenamiento.
-- Analisis del compromiso precision-recall en agentes: con precision de 0,7893 y recall de 0,4879, el modelo ejemplifica el comportamiento de un sistema demasiado conservador, util para estudiar el coste de no emitir llamadas necesarias.
-- Desarrollo de harnesses de evaluacion: los cuatro checkpoints publicados permiten probar frameworks de evaluacion de tool calling sobre modelos pequenos sin depender de pesos propietarios.
-- Docencia e investigacion sobre SFT: al ser un ajuste de parametros completos sobre un modelo de aproximadamente 2B, es viable reproducirlo en infraestructura academica y usarlo como ejemplo de resultado negativo publicado de forma integra.
-- Auditoria de alineacion fuente-supervision en datasets: el modelo ilustra materialmente el problema de confundir la identidad de una fuente con el tipo de supervision que genera, util en revisiones de calidad de corpus.
-
-Ninguno de estos casos implica uso en produccion ni uso autonomo de herramientas, usos que el autor excluye de forma explicita.
+- Investigacion sobre ablaciones de datos: el modelo sirve como brazo de control en experimentos que estudian como la eliminacion de una fuente de supervision afecta al comportamiento de llamada a herramientas, comparando contra el run de referencia y el modelo base B0.
+- Reproducibilidad de resultados negativos: permite verificar los numeros publicados (call_f1, precision, recall, over_call) sobre la particion confirmatoria de 1.277 ejemplos.
+- Estudio de calibracion de umbrales de llamada: al presentar una precision alta (0,7893) y un recall bajo (0,4879), es util para analizar el compromiso entre conservadurismo y cobertura en politicas de invocacion de herramientas.
+- Analisis de sobrellamada (over-calling): su tasa de over_call de 0,0716 frente a 0,6238 del modelo base lo convierte en referencia para estudiar cuando un modelo deja de invocar herramientas innecesariamente.
+- Docencia y formacion en evaluacion de modelos: ejemplifica como un checkpoint puede ser rechazado por una puerta de regresion (regression.call_recall) pese a mejorar en otras metricas.
+- Auditoria de procedencia y trazabilidad: los metadatos de commit, marcas git_dirty y eventos de run permiten estudiar practicas de registro experimental en pipelines de SFT.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de la particion confirmatoria (1.277 ejemplos, puntuada una sola vez) que figuran en la model card. Se transcriben tal cual, con la coma decimal en castellano:
+Particion confirmatoria, 1.277 ejemplos, evaluada una sola vez sobre checkpoint-1200:
 
-| Ejecucion | call_f1 | precision | recall | over_call | clarify | unsupp |
+| Run | call_f1 | precision | recall | over_call | clarify | unsupp |
 |---|---:|---:|---:|---:|---:|---:|
-| B0 (sin entrenar) | 0,6191 | 0,4542 | 0,9722 | 0,6425 | 0,1009 | 0,0131 |
+| B0 (sin entrenar) | 0,6264 | 0,4618 | 0,9735 | 0,6238 | 0,1186 | 0,0177 |
 | Referencia (corpus completo) @1800 | 0,7470 | 0,7350 | 0,7594 | 0,1505 | 0,7682 | 0,5430 |
-| Esta rama (presupuesto fijo) @1200 | 0,6030 | 0,7893 | 0,4879 | 0,0716 | 0,8059 | 0,6026 |
-| Rama de exposicion equiparada @1060 | 0,5557 | 0,8067 | 0,4238 | 0,0558 | 0,8194 | 0,6203 |
+| Este brazo (computo fijo) @1200 | 0,6030 | 0,7893 | 0,4879 | 0,0716 | 0,8059 | 0,6026 |
+| Brazo de exposicion emparejada @1060 | 0,5557 | 0,8067 | 0,4238 | 0,0558 | 0,8194 | 0,6203 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible. La model card indica que la precision de seleccion de herramienta, la validez de argumentos y la validez de esquema no se computaron, y que su ausencia no equivale a cero.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que siguen son estimaciones derivadas del tamano del modelo (aproximadamente 2B parametros) y no estan confirmadas en la model card.
-
-- Inferencia en bf16/fp16: del orden de 4,0 a 5,0 GB de pesos, mas memoria para cache KV segun la longitud de contexto efectiva (no documentada).
-- Inferencia en int8: del orden de 2,0 a 2,5 GB.
-- Inferencia en int4: del orden de 1,2 a 1,5 GB.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070) en precision de 16 bits, y en tarjetas de 6 a 8 GB con cuantizacion.
-- GPU de centro de datos: no requiere A100 ni H100 para inferencia; esas tarjetas solo serian necesarias para reentrenar, ya que el SFT es de parametros completos y el repositorio ocupa 22,6 GB.
-- Opciones de despliegue: la model card declara la libreria transformers y el repositorio lleva el tag endpoints_compatible, por lo que es desplegable mediante transformers y potencialmente en Hugging Face Inference Endpoints. El soporte de vLLM, TGI, llama.cpp u Ollama no esta verificado ni documentado, y no se publican pesos en formato GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; para un modelo de 2B en precision completa se situaria en el orden de 4-5 GB, y en cuantizacion de 8 bits o 4 bits en torno a 2-3 GB, aunque estas cifras no aparecen en la model card.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: la libreria declarada es transformers; el tag endpoints_compatible sugiere despliegue mediante Inference Endpoints. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 22,6 GB, coherente con la publicacion de cuatro checkpoints completos.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de benchmarks de modelos externos comparables. La comparacion relevante disponible es interna al propio experimento OpenGrad:
+| Modelo | Parametros | Contexto | call_f1 (confirmatoria) | Licencia | Estado |
+|---|---|---|---|---|---|
+| Este modelo (ablacion, computo fijo) | 2B | no disponible | 0,6030 | composite-per-source | Artefacto de investigacion, rechazado en puerta |
+| OpenGrad referencia (corpus completo) | 2B | no disponible | 0,7470 | no disponible | Rechazado en puerta |
+| Brazo de exposicion emparejada | 2B | no disponible | 0,5557 | no disponible | Rechazado en puerta |
+| Qwen/Qwen3.5-2B (B0, sin entrenar) | 2B | no disponible | 0,6264 | Apache 2.0 | Modelo base |
 
-| Modelo o rama | Parametros | call_f1 (confirmatoria) | recall | over_call | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| Qwen/Qwen3.5-2B (base) | Aproximadamente 2B | No disponible | No disponible | No disponible | Segun el modelo base | Publico en Hugging Face |
-| B0 (sin entrenar) | No disponible | 0,6191 | 0,9722 | 0,6425 | No disponible | No disponible en este repositorio |
-| OpenGrad referencia (corpus completo) @1800 | Aproximadamente 2B | 0,7470 | 0,7594 | 0,1505 | composite-per-source | No disponible en este repositorio |
-| OpenGrad exposicion equiparada @1060 | Aproximadamente 2B | 0,5557 | 0,4238 | 0,0558 | composite-per-source | No disponible en este repositorio |
-| Este modelo (presupuesto fijo) @1200 | Aproximadamente 2B | 0,6030 | 0,4879 | 0,0716 | composite-per-source (other) | Publico en Hugging Face |
-
-Alternativas externas de tamano similar o de tarea equivalente (por ejemplo, otros modelos de 1B a 3B orientados a tool calling): no disponible en la informacion proporcionada.
+Las tres alternativas pertenecen al mismo experimento OpenGrad y comparten modelo base, por lo que la comparacion aisla el efecto del corpus y del presupuesto de computo. No se dispone de comparaciones con otros modelos de tool calling de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion, no modelo de produccion. El autor lo declara explicitamente y lo publica solo para hacer verificable un resultado negativo.
-- No esta ajustado en seguridad ni alineado. No debe emplearse para uso autonomo de herramientas.
-- Resultado de validacion desfavorable: todos los checkpoints de ambas ramas quedan REJECTED en regression.call_recall frente a B0, igual que los de la ejecucion de referencia.
-- Perdida de recall severa: 0,4879 frente a 0,9722 de B0 y 0,7594 de la referencia. El modelo omite llamadas que deberia emitir.
-- Semilla unica. El autor advierte que cualquier diferencia pequena entre ramas es un hallazgo a replicar, no un resultado consolidado.
-- Comportamientos no medidos: no se calculan la precision de seleccion de herramienta, la validez de argumentos ni la validez de esquema. La ausencia de estas metricas no implica un valor cero.
-- Poblacion de evaluacion sesgada: la particion confirmatoria no contiene ejemplos de respuesta directa, por lo que no se mide el comportamiento en ese regimen.
-- Ambiguedad causal del diseno: mide la eliminacion conjunta de la fuente xLAM y del canal CALL_PREDICTION, no una ablacion pura de contenido xLAM. No admite afirmaciones causales especificas sobre xLAM.
-- Datos de entrenamiento sinteticos y con invocaciones de herramientas no verificadas; el modelo hereda las limitaciones de las fuentes publicas empleadas.
-- Rendimiento deficiente esperado fuera del comportamiento de frontera de decision para el que fue entrenado.
-- Licencia composite-per-source: al ser una licencia compuesta por fuente, el uso comercial exige revisar las condiciones de cada fuente de datos y las del modelo base Qwen/Qwen3.5-2B.
-- Idiomas soportados, contexto maximo y precision de pesos: no documentados, lo que impide garantizar un comportamiento concreto en produccion.
-- Metricas nulas de adopcion en el momento de la consulta: 0 descargas y 0 likes, sin senales de validacion externa.
+- No es un modelo de produccion: el autor lo describe explicitamente como artefacto de investigacion sin alineacion ni ajuste de seguridad, no apto para uso autonomo de herramientas.
+- Todos los checkpoints de este brazo estan rechazados (REJECTED) en la puerta de regresion regression.call_recall frente a B0; los checkpoints 1800 y 2400 tambien fallan call_f1_retention. Todos los checkpoints del run de referencia fueron igualmente rechazados.
+- Recall muy degradado (0,4879 frente a 0,9735 del modelo base): el modelo deja de emitir llamadas que deberia realizar.
+- La ablacion no es limpia: elimina xLAM y el canal CALL_PREDICTION a la vez, por lo que no permite afirmaciones causales sobre xLAM.
+- Semilla unica: las diferencias pequenas entre brazos requieren replicacion.
+- Problemas de procedencia documentados: el brazo de exposicion emparejada se lanzo con cambios sin commitear (git_dirty: true) y existe discrepancia entre el commit registrado en run_start (95a8225) y el de experiment.json, ademas de incoherencia en el flag git_dirty.
+- Comportamientos no medidos: precision de seleccion de herramienta, validez de argumentos y validez de esquema; la poblacion de evaluacion carece de ejemplos de respuesta directa.
+- El control de exposicion no es concluyente: los pasos no fijan los tokens supervisados, y los checkpoints evaluados vieron menos tokens supervisados que el checkpoint de referencia (3,80M frente a 4,27M).
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; el modelo hereda las limitaciones de sus fuentes publicas, incluidos datos sinteticos e invocaciones de herramientas no verificadas.
+- Licencia compuesta: los pesos derivan de Qwen3.5-2B bajo Apache 2.0 (conservar licencia y avisos, indicar modificacion), mientras que los datos de entrenamiento tienen terminos CC-BY-4.0 y Apache-2.0 con atribucion obligatoria; ninguna licencia unica cubre todos los componentes.
+- Idiomas soportados no especificados: el rendimiento fuera del comportamiento de frontera de decision para el que fue entrenado sera deficiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arrochi112/OpenGrad-Qwen3.5-2B-M0-ABL-MinusXLAM-FixedCompute
+- Modelo base Qwen/Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Licencia del modelo base (revision 15852e8c): https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/LICENSE
 - Repositorio del proyecto OpenGrad: https://github.com/arjhinety/OpenGrad
 - Dataset de entrenamiento: https://huggingface.co/datasets/arrochi112/OpenGrad-ToolPolicy-Canonical-v2-minus-xlam
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Resultados de la busqueda web: no se ha encontrado ningun enlace relevante para este modelo; los resultados devueltos corresponden a consultas no relacionadas (formulas de interferencia, gamas de monitores, divergencia de Bregman, modos laser y codigos de billetes de tren) y se omiten por no aportar informacion verificable.

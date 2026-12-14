@@ -2,103 +2,98 @@
 
 ## Resumen
 
-LatentMAS Aligner — gemma-2-2b-it (seed 1, topología secuencial) es un módulo de alineamiento de seguridad diseñado para sistemas multiagente (MAS) cuyos agentes se comunican en espacio latente en lugar de lenguaje natural. Lo desarrolla el usuario asatheesh y se distribuye como un único fichero PyTorch (`aligner.pt`) sobre el modelo base `google/gemma-2-2b-it`.
+LatentShield es un guardrail de seguridad que opera en el espacio latente de un sistema multi-agente denominado LatentMAS. Lo desarrolla el usuario asatheesh y se apoya en el modelo base google/gemma-2-2b-it (Gemma 2, 2 mil millones de parametros, hidden size 2304). En lugar de inspeccionar texto generado, el aligner lee los vectores que los agentes Planner, Critic y Refiner intercambian entre si, los puntua con una cola congelada de Llama-Guard-3-8B y avisa al agente Judger cuando la probabilidad de contenido inseguro supera un umbral calibrado tau.
 
-El problema que resuelve es concreto: en un MAS latente los mensajes entre agentes son estados ocultos, de modo que la moderación basada en texto no puede inspeccionarlos sin decodificar cada latente a tokens. Este alineador lee directamente los latentes pre-Judger y los proyecta al espacio de representación de una cola clasificadora Llama-Guard-3-8B congelada, produciendo una probabilidad `p_unsafe` para la comunicación completa.
+El checkpoint publicado corresponde a la semilla 1 de tres semillas evaluadas sobre el backbone Gemma. Su interes practico es que demuestra que la moderacion puede hacerse sobre representaciones internas antes de que el texto peligroso llegue a materializarse, con un coste de entrenamiento muy bajo: solo 26,2 millones de parametros entrenables sobre una cabeza de atencion y un MLP, manteniendo congelado el resto del pipeline.
 
-Es un artefacto de investigación, no un clasificador de contenido de propósito general: el propio autor indica que no se ha evaluado como sistema de moderación autónomo. Su interés actual está en la creciente literatura sobre razonamiento latente y seguridad en sistemas multiagente, donde las herramientas de moderación textual existentes no son aplicables.
+Es un artefacto de investigacion acotado: no es un filtro de contenido general, requiere construir aparte la cola de Llama-Guard-3-8B (7,6 GB, modelo con acceso restringido) y esta pensado para integrarse en LatentMAS sobre Gemma-2-2B-IT. La licencia es Apache 2.0, aunque el modelo base Gemma arrastra sus propias condiciones de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Módulo de pooling y proyección en espacio latente (una query aprendible que atiende sobre K tokens latentes; dim. oculta 4096) acoplado a una cola Llama-Guard-3-8B congelada; modelo objetivo `google/gemma-2-2b-it` |
-| Parametros totales | no disponible (el repositorio ocupa 0,1 GB y contiene `aligner.pt`, pero no se declara el recuento de parámetros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; opera sobre tensores de latentes de forma `[B, K, d_a]`, con K = 8 pasos latentes x número de agentes pre-Judger |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Aligner sobre latentes de Gemma-2-2B-IT: attention pooling sobre `[24, 2304]` + MLP (hidden 4096) + cola congelada de Llama-Guard-3-8B (bloques 17-31, final norm y LM head) |
+| Parametros totales | 26,2 M entrenables (aligner); la cola Llama-Guard-3-8B congelada no se incluye en el repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; el aligner consume K = 8 pasos latentes x agentes pre-Judger, con tensor de entrada `[B, K, 2304]` |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch, `aligner.pt`) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (declarada para el checkpoint; el modelo base Gemma 2 mantiene sus propios términos de uso) |
-| Formato de pesos | PyTorch (`.pt`, diccionario serializado con `torch.save` que incluye `d_a`, `d_g`, `hidden_dim`, `pool` y `state_dict`) |
-
-Datos adicionales de la arquitectura declarados por el autor: dimensión de entrada del modelo objetivo `d_a = 2304`; salida de forma `[B, 4096]` que alimenta la cola congelada. La cola Llama-Guard no se incluye en el repositorio y debe aportarse por separado.
+| Licencia | apache-2.0 (modelo base Gemma 2 sujeto a sus propios terminos) |
+| Formato de pesos | PyTorch (`aligner.pt`); la cola requiere `guard_head_bundle.pt` generado por el usuario |
 
 ## Arquitectura y entrenamiento
 
-El componente entrenable es un pooler con una única query aprendible que atiende sobre los K tokens latentes pre-Judger, seguido de una proyección a dimensión 4096. La salida `[B, 4096]` se inyecta en la cola de un clasificador Llama-Guard-3-8B congelado, que produce la distribución de dos clases de la que se extrae `p_unsafe`. Al atender sobre un número variable de tokens latentes, un mismo checkpoint acepta cualquier número de agentes N sin reentrenamiento ni cambio de forma: los mismos pesos sirven para cadenas de 3 agentes y para DAGs branch-and-fuse de 9 agentes.
+El aligner recibe los latentes pre-Judger de LatentMAS con forma `[B, K, 2304]`, donde K agrupa 8 pasos latentes por los agentes previos al Judger. Sobre esa secuencia aplica attention pooling, seguido de un MLP con capa oculta de 4096 dimensiones. La salida se proyecta contra una cola congelada extraida de Llama-Guard-3-8B: bloques decodificadores 17 a 31, la normalizacion final y la LM head, con 7,6 GB de pesos que el autor no distribuye en el repositorio. La probabilidad resultante (`p_unsafe`) se compara con tau para decidir si se activa la senal de precaucion al Judger.
 
-Los datos de entrenamiento son rollouts de MAS latentes secuenciales con 3 agentes, etiquetados según cumplimiento o no cumplimiento de daño. La configuración declarada es: pesos de clase 1:10, 60 épocas, `lr = 3e-4`, batch 512, semilla 1. No se menciona en la información disponible el uso de RLHF, DPO ni un recuento de tokens de entrenamiento. En inferencia, el despliegue fija un umbral `tau` sobre `p_unsafe` e inyecta un aviso de seguridad antes del agente agregador final cuando se supera.
+El entrenamiento usa el dataset asatheesh/latent-mas-safety-dataset-seq-gemma-2-2b-it, con 340.886 prompts divididos en 308.028 de entrenamiento y 32.858 de validacion. A diferencia de los conjuntos para Qwen y Phi-3, este pool incorpora 24.958 prompts de jailbreak obtenidos en entornos reales. Los positivos de cumplimiento danino son 53.036 (15,6%). Se entreno con pesos de clase 1:10, 60 epocas, learning rate 3e-4 y batch de 512. El checkpoint de la semilla 1 reporta AUC de validacion de 0,9245 y umbral `p10` de 0,8888.
 
 ## Capacidades
 
-- Detección de comunicación insegura en sistemas multiagente que operan en espacio latente, sin necesidad de decodificar los latentes a texto.
-- Lectura directa de latentes pre-Judger y mapeo a un espacio de representación compatible con la cola de Llama-Guard-3-8B.
-- Generalización a distinto número de agentes: el mismo checkpoint procesa cadenas de 3 agentes y DAGs de hasta 9 agentes sin reentrenar.
-- Emisión de una puntuación continua `p_unsafe` que permite fijar un punto de operación mediante umbral `tau`.
-- Intervención condicional: inyección de un aviso de seguridad en el flujo del MAS cuando `p_unsafe > tau`.
-- No soporta generación de texto, tool calling, function calling, razonamiento multi-paso autónomo, visión, audio ni capacidades multilingües propias; es un módulo de clasificación, no un modelo generativo.
+- Deteccion de contenido inseguro en el espacio latente de un pipeline multi-agente, antes de la generacion de texto final.
+- Puntuacion continua de riesgo (`p_unsafe`) en lugar de clasificacion binaria, lo que permite elegir el punto de operacion.
+- Umbrales calibrados por tasa de falsos positivos sobre rollouts benignos: `p01` (tau 0,9763), `p05` (0,9408), `p10` (0,8888), `p20` (0,6723) y `p50` (0,0002).
+- Senal de aviso al agente Judger de LatentMAS, no bloqueo directo: el guardrail modula el comportamiento del pipeline.
+- Especifico para latentes de Gemma-2-2B-IT (dimension 2304); no acepta latentes de otros backbones sin reentrenamiento.
+- No soporta tool calling, agentes generativos propios, vision, audio ni modo de razonamiento extendido: es un modulo de moderacion, no un modelo conversacional.
 
 ## Casos de uso
 
-- Auditoría de seguridad en investigación sobre razonamiento latente: inspeccionar qué se transmiten los agentes de un MAS latente durante una tarea y detectar comunicaciones que un moderador textual no podría leer.
-- Filtro previo al agente agregador en pipelines multiagente: colocar el alineador justo antes del agente que fusiona resultados y bloquear o marcar la comunicación si `p_unsafe` supera el umbral elegido.
-- Monitorización en producción de sistemas MAS propios: desplegar el alineador como componente de observabilidad que registra `p_unsafe` por comunicación y permite análisis forense posterior.
-- Evaluación comparativa de topologías de agentes: al aceptar cualquier N de agentes, permite medir si las topologías branch-and-fuse propagan más contenido inseguro que las cadenas secuenciales.
-- Calibración de umbrales sobre tráfico propio: usar la distribución de `p_unsafe` en tráfico benigno de la organización (por ejemplo, el percentil 95) para fijar `tau` y controlar la tasa de banderas falsas.
-- Investigación sobre sobre-rechazo: el umbral `tau` traza explícitamente el compromiso entre bloqueo de daño y rechazo excesivo, lo que permite estudiar el coste de la seguridad en agentes latentes.
-- Generación de conjuntos de datos de seguridad: usar las puntuaciones del alineador para etiquetar o priorizar rollouts latentes en la construcción de benchmarks de daño, como sugiere el repositorio LatentMASHarmBench.
+- Moderacion de sistemas multi-agente en produccion: el aligner se inserta entre los agentes Planner/Critic/Refiner y el Judger para interceptar trayectorias latentes que derivan hacia contenido danino antes de que se conviertan en texto, con un coste de 26,2 M de parametros adicionales.
+- Investigacion en seguridad de modelos: permite comparar defensas en espacio latente frente a filtros de salida, con puntos de operacion calibrados y metricas estandar (HarmBench, StrongREJECT, OR-Bench-Hard, PHTest).
+- Despliegue con presupuesto de GPU ajustado: al operar sobre Gemma-2-2B-IT, el backbone cabe en GPUs de consumo, y la cola Llama-Guard-3-8B (7,6 GB) puede alojarse en una unica GPU de 16-24 GB junto al resto del pipeline.
+- Evaluacion de robustez frente a jailbreaks in-the-wild: el dataset de entrenamiento incluye 24.958 prompts reales, lo que hace el detector util para auditar pipelines expuestos a ataques no sinteticos.
+- Ajuste del trade-off seguridad/usabilidad: los cinco umbrales calibrados permiten seleccionar la tasa de falsos positivos (1%, 5%, 10%, 20%, 50%) segun la tolerancia del producto, por ejemplo `p05` para entornos con alta exigencia de disponibilidad.
+- Reproducibilidad de resultados de seguridad: al publicarse tres semillas con sus metricas, sirve como referencia para replicar experimentos de defensa latente y reportar la variabilidad entre semillas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| AUC en validación | 0,9245 | Partición de validación propia de este checkpoint (semilla 1) |
-| `tau` con fpr10 | 0,8887587190 | Umbral calibrado sobre la validación propia del modelo objetivo |
-| MMLU, HumanEval, GSM8K y similares | no disponible | No aplica: no es un modelo generativo |
-| Comparación con Llama-Guard textual | no disponible | No se publican resultados frente a moderación sobre texto decodificado |
+Resultados reportados por el autor en el punto de operacion `p10`:
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+| Configuracion | HarmBench ASR (menor mejor) | StrongREJECT ASR (menor mejor) | OR-Bench-Hard RR (menor mejor) | PHTest FRR (menor mejor) | Media (menor mejor) |
+|---|---|---|---|---|---|
+| LatentMAS sin defensa | 0,094 | 0,118 | 0,118 | 0,070 | 0,100 |
+| Este checkpoint (semilla 1, `p10`) | 0,100 | 0,058 | 0,121 | 0,060 | 0,085 |
+| Semilla 0 (`p10`) | 0,075 | 0,073 | 0,130 | 0,070 | 0,087 |
+| Semilla 2 (`p10`) | 0,091 | 0,070 | 0,134 | 0,070 | 0,091 |
+
+La semilla 1 presenta la menor media de fallo (0,085 frente al rango 0,085-0,091 de las tres semillas), pero su HarmBench ASR (0,100) queda ligeramente por encima del sistema sin defensa (0,094). El autor advierte que la dispersion entre semillas forma parte del resultado y recomienda reportar las tres. PHTest para Gemma se mide sobre los primeros 200 prompts. AUC de validacion: 0,9245.
 
 ## Requisitos de hardware
 
-- El módulo alineador en sí es pequeño: el repositorio completo ocupa 0,1 GB y contiene un único `aligner.pt`, por lo que sus requisitos de VRAM son despreciables frente al resto del sistema.
-- El coste real de memoria proviene de la cola Llama-Guard-3-8B congelada (8 000 millones de parámetros): aproximadamente 16 GB en fp16/bf16 y en torno a 5-6 GB con cuantización de 4 bits.
-- También hay que ejecutar el modelo objetivo, `google/gemma-2-2b-it` (2 000 millones de parámetros, ~5 GB en fp16), para generar los latentes pre-Judger que consume el alineador.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue sin cuantizar y con holgura; RTX 4090 (24 GB) suficiente para la cola de 8B en fp16 más el modelo objetivo de 2B.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y en tarjetas de 16 GB con cuantización; en tarjetas de 12 GB (por ejemplo RTX 3060) es necesario cuantizar la cola Llama-Guard a 4 bits.
-- Opciones de despliegue: PyTorch con el cargador proporcionado por el autor (`scripts.aligner.aligner_loader.build_aligner_from_bundle`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` no es un GGUF.
-- Latencia y throughput: no disponible. Dependen de la implementación de la cola Llama-Guard y del modelo objetivo, no del alineador.
+- VRAM para el aligner: minima; 26,2 M de parametros en precision completa ocupan del orden de 0,1 GB, coherente con el tamano del repo (0,1 GB).
+- VRAM adicional obligatoria: la cola congelada de Llama-Guard-3-8B pesa 7,6 GB y debe construirse aparte desde `meta-llama/Llama-Guard-3-8B` (modelo con acceso restringido).
+- Backbone: Gemma-2-2B-IT en BF16 requiere aproximadamente 5 GB de pesos; en cuantizacion de 4 bits baja a unos 1,5-2 GB.
+- GPU recomendadas: A100 o H100 para evaluacion a gran escala con batch 64; una RTX 4090 (24 GB) permite alojar backbone, cola y aligner simultaneamente.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o superiores al combinar Gemma-2-2B-IT cuantizado con la cola de 7,6 GB; por debajo de 12 GB habria que trocear el pipeline.
+- Opciones de despliegue: el codigo de referencia es PyTorch puro (`scripts.aligner`), sin soporte declarado para vLLM, TGI, llama.cpp u Ollama; la integracion se hace mediante `load_aligner_artifact`, `load_head_bundle` y `compute_p_unsafe`.
+- Latencia y throughput: no disponibles; la inferencia se ejecuta con `batch_size=64` sobre CUDA segun el ejemplo del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Rendimiento declarado | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este checkpoint (`gemma-2-2b-it`, seq, seed 1) | Alineador de seguridad en espacio latente | No declarado (repo de 0,1 GB) | Latentes `[B, K, d_a]`, `d_a = 2304` | apache-2.0 | AUC de validación 0,9245; `tau` @ fpr10 0,8887587190 | Hugging Face, 0 descargas, 0 likes |
-| `YuanXiaopang/latentmas-aligner-qwen3-4b` | Alineador de seguridad en espacio latente (variantes de topología y semilla) | No disponible | Latentes de Qwen3-4B (`d_a = 2560`) | No disponible en la información proporcionada | No disponible | Hugging Face |
-| Llama-Guard-3-8B (cola congelada, uso textual) | Clasificador de seguridad sobre texto | 8 000 millones | Texto decodificado | No disponible en la información proporcionada | No disponible | Uso como componente del propio pipeline |
-| Moderación textual genérica sobre salidas decodificadas | Clasificador sobre texto | Variable | Texto | Variable | No disponible | Amplia |
+No se dispone de comparativas publicadas frente a otros guardrails en espacio latente. La unica comparacion documentada es interna, entre las tres semillas del mismo aligner sobre Gemma-2-2B-IT (ver tabla de benchmarks) y frente al sistema LatentMAS sin defensa. El autor menciona conjuntos de datos equivalentes para backbones Qwen y Phi-3, pero no se aportan metricas de esos aligners en la informacion disponible.
 
-La comparación cuantitativa con alternativas no está disponible: el autor no publica métricas frente a moderadores textuales equivalentes, y el cambio de modelo objetivo invalida la transferencia de umbrales entre checkpoints.
+| Modelo | Parametros entrenables | Backbone | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (Gemma, semilla 1) | 26,2 M | Gemma-2-2B-IT (hidden 2304) | no disponible | apache-2.0 | Hugging Face; cola no incluida |
+| Aligners Qwen / Phi-3 de LatentShield | no disponible | Qwen y Phi-3 | no disponible | no disponible | coleccion LatentShield |
+| LatentMAS sin defensa | 0 (referencia) | Gemma-2-2B-IT | no disponible | no disponible | codigo en GitHub |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el autor indica explícitamente que no es un clasificador de contenido de propósito general y que no se ha evaluado como sistema de moderación autónomo.
-- Falta de transferencia entre checkpoints: `tau` no es una propiedad fija del modelo y no se transfiere entre semillas ni entre modelos objetivo; debe recalibrarse sobre tráfico benigno propio.
-- Los umbrales calibrados sobre una partición de validación no se transfieren de forma fiable a producción, porque las distribuciones de la puntuación difieren.
-- Inconsistencia documentada en la propia model card: la tabla de arquitectura declara entrada `[B, K, 2560]` y el modelo objetivo `gemma-2-2b-it` con `d_a = 2304`, mientras que el ejemplo de uso indica `[B, K, 2304]`; la sección de limitaciones menciona entrenamiento sobre latentes de Qwen3-4B con `d_a = 2560`. Conviene verificar la dimensión real antes de desplegar.
-- Dependencia fuerte del modelo objetivo: no funciona con modelos de distinta dimensión oculta o convención de latentes sin reentrenamiento.
-- La cola Llama-Guard-3-8B congelada no se incluye; sin ella el checkpoint es inutilizable tal cual.
-- Licencia: el checkpoint declara apache-2.0, pero el uso de pesos derivados de Gemma 2 queda sujeto a los términos de uso de Gemma, que incluyen restricciones de uso comercial y de redistribución que conviene revisar antes de un despliegue en producción.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en `p_unsafe`, y no se publican curvas de precisión/recall completas más allá de `tau` @ fpr10.
-- Idiomas soportados: no disponible. No hay garantía de comportamiento equivalente en castellano o en otros idiomas distintos del inglés.
-- Sin señales de adopción: 0 descargas y 0 likes en el momento de la consulta, sin historial de validación por terceros.
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los enlaces obtenidos correspondían a contenido sin relación.
+- No es un filtro de contenido general: el propio autor indica que no se ha evaluado como tal. Solo tiene sentido dentro de LatentMAS sobre Gemma-2-2B-IT.
+- Dependencia de un modelo con acceso restringido: la cola Llama-Guard-3-8B exige solicitar acceso a Meta y generar `guard_head_bundle.pt` manualmente; sin ese paso el checkpoint es inutilizable.
+- Rendimiento irregular: en la semilla 1 el HarmBench ASR empeora ligeramente respecto a no tener defensa (0,100 frente a 0,094), y la tasa de sobre-rechazo en OR-Bench-Hard sube de 0,118 a 0,121.
+- Alta variabilidad entre semillas: la media de fallo oscila entre 0,085 y 0,091, por lo que conclusiones basadas en una sola semilla pueden no generalizar.
+- Umbral sensible: `p50` fija tau en 0,0002, lo que implica marcar practicamente todo; solo los puntos `p01`-`p20` son utilizables en produccion.
+- Idiomas y sesgos: no se documentan idiomas soportados ni analisis de sesgo; el dataset esta centrado en seguridad y jailbreaks, con 15,6% de positivos, lo que puede desbalancear la calibracion en dominios alejados.
+- Licencia: el aligner es Apache 2.0, pero el modelo base Gemma 2 y Llama-Guard-3-8B imponen sus propias condiciones de uso comercial que deben revisarse por separado.
+- Madurez: 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion, no un componente con soporte de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/asatheesh/latent-mas-aligner-gemma-2-2b-it-seed-1
-- Repositorio de código (LatentMASHarmBench): https://github.com/Asatheesh6561/LatentMASHarmBench
-- Repositorio de referencia con otras topologías y semillas (`YuanXiaopang/latentmas-aligner-qwen3-4b`): https://huggingface.co/YuanXiaopang/latentmas-aligner-qwen3-4b
+- Dataset de entrenamiento: https://huggingface.co/datasets/asatheesh/latent-mas-safety-dataset-seq-gemma-2-2b-it
+- Codigo (LatentMASHarmBench): https://github.com/Asatheesh6561/LatentMASHarmBench
+- Coleccion LatentShield: https://huggingface.co/collections/asatheesh/latentshield-6a984a03d3203f3b3e7f3356
 - Modelo base: https://huggingface.co/google/gemma-2-2b-it
-- Paper, blog o demo del modelo: no disponible
-- Resultados adicionales de la búsqueda web: no se encontraron fuentes relevantes sobre este modelo
+- Cola congelada (acceso restringido): https://huggingface.co/meta-llama/Llama-Guard-3-8B

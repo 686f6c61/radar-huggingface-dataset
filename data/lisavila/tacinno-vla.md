@@ -2,53 +2,57 @@
 
 ## Resumen
 
-TacInno-VLA es un conjunto de checkpoints de políticas vision-language-action (VLA) para control robótico, publicados por Weile Li y colaboradores de ShanghaiTech University, el Institute of AI for Industries (IAII) de la Academia China de Ciencias, la Universidad de Pekín y la Universidad de Washington en San Luis. El modelo acompaña al trabajo "TacInno: Teaching Vision-Language-Action Models the Contact Dynamics Beyond Vision and Action", que propone incorporar información táctil (visuo-táctil) en el entrenamiento de políticas VLA para capturar la dinámica de contacto que la visión y la acción por sí solas no recogen.
+TacInno-VLA es una familia de políticas visión-lenguaje-acción (VLA) orientadas a robótica manipulativa que incorporan información táctil además de visión y estado propioceptivo. El modelo lo desarrollan investigadores de ShanghaiTech University, el Institute of AI for Industries (IAII) de la Academia China de Ciencias, la Peking University, la Washington University in St. Louis y Beijing FiveAges Technology, y se presenta en el artículo "TacInno: Teaching Vision-Language-Action Models the Contact Dynamics Beyond Vision and Action" (arXiv:2611.26405).
 
-El repositorio contiene políticas independientes para seis tareas de simulación del benchmark UniVTAC (insert_hole, insert_tube, lift_bottle, lift_can, pull_out_key, put_bottle_in_shelf) y una política para cuatro tareas reales (Wipe Board, Insert Plug, Lift Can, Unscrew Cap), además de los tokenizadores que generan los objetivos de código durante el entrenamiento y variantes de tokenizador para un estudio de ablación. Las políticas se afinan a partir de π0.5 y emplean el tokenizador SentencePiece público de PaliGemma para las instrucciones y características de imagen de facebook/dinov2-base en los tokenizadores TacInno.
+El repositorio publica checkpoints diferenciados por tarea: seis políticas para entornos simulados de UniVTAC (insert_hole, insert_tube, lift_bottle, lift_can, pull_out_key, put_bottle_in_shelf) y una política para cuatro tareas reales (Wipe Board, Insert Plug, Lift Can, Unscrew Cap), además de los tokenizadores que generan los objetivos de código durante el entrenamiento. Las políticas se afinan a partir de π0.5 y emplean el tokenizador SentencePiece público de PaliGemma y características de imagen de facebook/dinov2-base.
 
-La relevancia del modelo está en su enfoque: la innovación táctil es solo un objetivo de entrenamiento, de modo que en despliegue las políticas leen imágenes, instrucción, estado propioceptivo y observación táctil sin necesidad de los tokenizadores. El repositorio ocupa 53 GB y la licencia hereda las condiciones de Gemma y de los modelos base.
+La relevancia del trabajo está en el tratamiento explícito de la dinámica de contacto: el modelo aprende a partir de observaciones táctiles para tareas que dependen de la fuerza y el contacto (insertar, levantar, desenroscar), un aspecto que las políticas puramente visión-lenguaje-acción suelen abordar de forma indirecta. El repositorio ocupa 53,0 GB e incluye pesos en safetensors junto con configuraciones de entrenamiento y normalización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de π0.5, con entrada visuo-táctil |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Política visión-lenguaje-acción (VLA) derivada de π0.5; entrada multimodal con visión, instrucción, estado propioceptivo y observación táctil |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (Gemma Terms of Use, heredada de π0.5 y PaliGemma) |
-| Formato de pesos | safetensors (políticas); .pt (tokenizadores) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors sin variantes cuantizadas) |
+| Idiomas soportados | no disponible (las instrucciones se procesan con el tokenizador PaliGemma SentencePiece) |
+| Licencia | other (license_name: gemma); sujeta a los términos de Gemma y a las licencias de π0.5 y PaliGemma |
+| Formato de pesos | safetensors (políticas); .pt para tokenizadores (model_012000.pt, cmd_stats.pt) |
 
 ## Arquitectura y entrenamiento
 
-Las políticas son ajustes finos de π0.5, un modelo VLA que combina un backbone vision-language con un decodificador de acciones. La entrada en despliegue incluye imágenes, la instrucción en lenguaje natural, el estado propioceptivo y la observación táctil. El tokenizador de instrucciones es el SentencePiece público de PaliGemma, y los tokenizadores TacInno emplean características de imagen de facebook/dinov2-base. La "innovación táctil" del trabajo es un objetivo de entrenamiento: los tokenizadores producen los objetivos de código que se usan durante el ajuste, pero no son necesarios en inferencia.
+TacInno-VLA se construye sobre π0.5, un modelo visión-lenguaje-acción, y añade una vía táctil que se utiliza como objetivo de entrenamiento para aprender la dinámica de contacto. La model card indica que la innovación táctil es solo un objetivo de entrenamiento: en despliegue las políticas leen imágenes, la instrucción, el estado propioceptivo y la observación táctil, y los tokenizadores no son necesarios. El prompt se procesa con el tokenizador SentencePiece público de PaliGemma, y los tokenizadores TacInno emplean características de imagen de facebook/dinov2-base.
 
-El repositorio incluye tokenizadores separados para simulación y para el mundo real, además de cuatro variantes de ablación (no_conditioning, image_only, action_only, two_frame_t15) que permiten estudiar la contribución de cada modalidad. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Cada directorio de política contiene model.safetensors, model_config.json, train_config.json y normalization/; cada tokenizador incluye los pesos (model_012000.pt), los argumentos de entrenamiento (args_000000.json) y la normalización de acciones (cmd_stats.pt).
+El repositorio incluye tokenizadores separados para simulación y mundo real, además de variantes de ablación (no_conditioning, image_only, action_only, two_frame_t15) que permiten estudiar la contribución de cada modalidad. Cada directorio de política contiene model.safetensors, model_config.json, train_config.json y normalization/; cada tokenizador incluye pesos, argumentos de entrenamiento y estadísticas de normalización de acciones (cmd_stats.pt). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Control robótico visuo-táctil: genera acciones a partir de imágenes, instrucción, estado propioceptivo y observación táctil.
-- Ejecución de tareas de manipulación: inserción de piezas (hole, tube, plug), levantamiento de objetos (bottle, can), extracción de llaves, colocación en estantería, limpieza de pizarra y desenroscado de tapones.
-- Condicionamiento por instrucción en lenguaje natural mediante el tokenizador PaliGemma.
-- Políticas especializadas por tarea: un checkpoint por tarea de simulación y una política conjunta para las cuatro tareas reales.
-- Estudio de ablación de modalidades mediante tokenizadores alternativos.
-- No se documentan capacidades de tool calling, agentes multi-paso, generación de texto general ni visión conversacional.
+- Control robótico de manipulación a partir de instrucciones en lenguaje natural, imágenes, estado propioceptivo y observación táctil.
+- Ejecución de tareas de inserción y ensamblaje con tolerancias ajustadas (insert_hole, insert_tube, Insert Plug).
+- Tareas de agarre y elevación de objetos (lift_bottle, lift_can, Lift Can).
+- Manipulación fina que requiere control de fuerza (Unscrew Cap, Pull-out Key).
+- Tareas de limpieza y contacto superficial (Wipe Board).
+- Colocación de objetos en estanterías (put_bottle_in_shelf).
+- Políticas especializadas por tarea, servidas mediante tools/serve_policy.py con un endpoint por tarea.
+- Integración de modalidad táctil como señal de entrenamiento para modelar la dinámica de contacto.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso genérico, generación de código ni otras modalidades (audio).
 
 ## Casos de uso
 
-- Automatización de inserción de piezas en líneas de montaje: la política sim/insert_hole (95 % de éxito en UniVTAC) puede controlar un brazo que inserta componentes en orificios con tolerancias ajustadas, usando la señal táctil para corregir el alineamiento final.
-- Ensamblaje de tubos y conectores: sim/insert_tube (95 %) sirve para tareas de inserción de tubos donde la visión no basta para detectar el contacto y la fuerza aplicada.
-- Manipulación de objetos deformables o ligeros: sim/lift_bottle (78 %) y sim/lift_can (88 %) permiten levantar botellas y latas detectando el agarre mediante la observación táctil.
-- Extracción de componentes: sim/pull_out_key (94 %) aplica a operaciones de desmontaje o extracción de piezas encajadas.
-- Colocación en estanterías: sim/put_bottle_in_shelf (75 %) cubre tareas de pick-and-place con restricciones de espacio.
-- Tareas reales de limpieza y montaje: la política real/four_tasks aborda Wipe Board, Insert Plug, Lift Can y Unscrew Cap, adecuada para prototipos de robot de servicio o laboratorio que requieran contacto físico controlado.
-- Investigación en aprendizaje por imitación: los tokenizadores y las variantes de ablación permiten reproducir el estudio de contribución de cada modalidad en un pipeline VLA.
+- Ensamblaje industrial de precisión: la política insert_tube e Insert Plug permite insertar tubos y conectores con tolerancias estrechas, usando la señal táctil para detectar el contacto y corregir la trayectoria.
+- Manipulación de recipientes en logística: lift_can y Lift Can permiten detectar, agarrar y elevar latas o botellas, con la observación táctil ayudando a confirmar el agarre antes de levantar.
+- Desenroscado automatizado de tapones y cierres: Unscrew Cap requiere control de fuerza y rotación; el modelo combina visión y tacto para aplicar el par adecuado sin dañar el objeto.
+- Tareas de inserción de llaves o componentes en ranuras: pull_out_key demuestra la capacidad de extraer objetos encajados, útil en desmontaje y mantenimiento.
+- Limpieza y mantenimiento de superficies: Wipe Board ilustra tareas de contacto continuo donde la política ajusta la presión y el movimiento sobre la superficie.
+- Reposición en estanterías: put_bottle_in_shelf permite colocar botellas en ubicaciones elevadas o restringidas, combinando percepción visual y control de contacto.
+- Investigación en aprendizaje por imitación con modalidad táctil: los checkpoints y las variantes de ablación permiten reproducir experimentos sobre la contribución del tacto frente a visión y acción solas.
+- Evaluación comparativa en simulación: las seis políticas de UniVTAC permiten medir tasas de éxito por tarea con semillas controladas antes de transferir a un entorno real.
 
 ## Benchmarks y rendimiento
 
-Resultados de éxito en UniVTAC (100 semillas por tarea, el doble del límite de acciones por defecto):
+Tasas de éxito en UniVTAC (100 semillas por tarea, con el doble del límite de acciones por defecto):
 
 | Tarea | Tasa de éxito (%) |
 |---|---|
@@ -57,45 +61,45 @@ Resultados de éxito en UniVTAC (100 semillas por tarea, el doble del límite de
 | Lift Bottle | 78 |
 | Lift Can | 88 |
 | Pull-out Key | 94 |
-| Put Bottle | 75 |
+| Put Bottle in Shelf | 75 |
 | Media | 87,5 |
 
-No se han publicado resultados de benchmarks en la información disponible para las tareas reales ni comparaciones con otros modelos.
+No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) ni tablas de comparación frente a políticas VLA alternativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 53 GB, pero cada política se descarga por separado (por ejemplo, `--include "sim/lift_can/*"`).
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 53,0 GB, pero cada política se descarga por separado y su tamaño individual no se detalla.
 - GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: servidor de políticas incluido en el código (`python tools/serve_policy.py checkpoints/sim/lift_can --task lift_can:8000 --bind 0.0.0.0`), que expone la política por red; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; debe verificarse según el tamaño de cada checkpoint individual.
+- Opciones de despliegue: servidor propio del repositorio de código mediante tools/serve_policy.py, con un endpoint por tarea (por ejemplo, lift_can:8000) y bind a 0.0.0.0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TacInno-VLA | no disponible | no disponible | 87,5 % medio en UniVTAC | Gemma Terms of Use | Hugging Face (Lisavila/TacInno-VLA) |
-| π0.5 | no disponible | no disponible | no disponible | no disponible | Modelo base del que se afina TacInno |
-| Otros VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TacInno-VLA | VLA con tacto, derivado de π0.5 | no disponible | 87,5 % de media en UniVTAC (6 tareas) | other (Gemma) | Checkpoints en Hugging Face |
+| π0.5 | VLA base visión-lenguaje-acción | no disponible | no disponible | no disponible | Modelo base referenciado |
+| PaliGemma | Modelo visión-lenguaje | no disponible | no disponible | Gemma | Público |
+| DINOv2-base | Codificador visual | no disponible | no disponible | no disponible | Público (facebook/dinov2-base) |
 
-No se dispone de datos de benchmarks de π0.5 ni de otros VLA en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone en la información proporcionada de datos de rendimiento de π0.5, PaliGemma ni DINOv2-base que permitan una comparación cuantitativa directa con TacInno-VLA.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no aplicable en el sentido conversacional, pero las políticas pueden generar acciones incorrectas en estados no vistos; las tasas de éxito en simulación caen hasta el 75 % en Put Bottle.
-- Limitaciones de contexto o idioma: no se documentan idiomas soportados; el condicionamiento lingüístico depende del tokenizador PaliGemma.
-- Restricciones de licencia: los checkpoints derivan de π0.5 y sus componentes PaliGemma, por lo que su uso está sujeto a las licencias de esos modelos base, incluidos los Gemma Terms of Use; es necesario revisar las condiciones para uso comercial.
-- Caveat para producción: el modelo está orientado a investigación en robótica; los resultados de simulación no garantizan el rendimiento en el mundo real, y las tareas reales no tienen tasas de éxito publicadas.
-- La innovación táctil es solo un objetivo de entrenamiento; los tokenizadores no se usan en despliegue, pero el modelo requiere observación táctil en inferencia.
-- El repositorio ocupa 53 GB; conviene descargar solo los checkpoints necesarios.
+- Las políticas están especializadas por tarea: no existe un checkpoint único generalista; cada tarea simulada y el conjunto de cuatro tareas reales requieren su propio modelo.
+- Los tokenizadores TacInno son solo objetivos de entrenamiento; en despliegue no se usan, lo que limita su reutilización fuera del pipeline previsto.
+- El modelo depende de observación táctil en despliegue; sin sensor táctil la política no opera en las condiciones para las que fue entrenada.
+- La licencia es "other" con license_name gemma: el uso comercial está sujeto a los términos de Gemma y a las licencias de π0.5 y PaliGemma, que deben revisarse antes de producción.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas en la información disponible.
+- No se publican requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en producción.
+- Los resultados de simulación (87,5 % de media) no garantizan el mismo rendimiento en el mundo real; la política real cubre solo cuatro tareas.
+- El repositorio no incluye los componentes base (π0.5, PaliGemma, DINOv2-base), que deben obtenerse por separado y con sus propias licencias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lisavila/TacInno-VLA
 - Página del proyecto: https://tacinno.github.io
 - Código: https://github.com/LisavilaLee/TacInno
-- arXiv: pendiente de publicación ("coming soon")
-- Licencia Gemma: https://ai.google.dev/gemma/terms
-- Tokenizador PaliGemma (referenciado): no disponible como enlace directo en la información
-- Modelo DINOv2 base (referenciado): https://huggingface.co/facebook/dinov2-base
+- arXiv: https://arxiv.org/abs/2611.26405
+- Términos de Gemma: https://ai.google.dev/gemma/terms

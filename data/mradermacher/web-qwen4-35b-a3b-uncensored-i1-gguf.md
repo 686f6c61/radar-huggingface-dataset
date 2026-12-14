@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored-i1-GGUF es una cuantizacion GGUF del modelo Web-Qwen4-35B-A3B-Uncensored, publicada por el usuario mradermacher. El modelo base, desarrollado por master-is-six, es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) especializado en desarrollo web y frontend (Three.js, WebGL, UI/UX, estetica visual) y etiquetado como "uncensored", lo que implica que se ha reducido o eliminado el alineamiento de seguridad habitual. La nomenclatura "Qwen4" sugiere que deriva de la familia Qwen, aunque no se aporta confirmacion oficial en la informacion disponible.
+Web-Qwen4-35B-A3B-Uncensored-i1-GGUF es una cuantizacion en formato GGUF del modelo Web-Qwen4-35B-A3B-Uncensored, publicado por el usuario mradermacher. El modelo base, desarrollado por master-is-six, es un transformer de tipo mezcla de expertos (MoE) orientado a desarrollo web, frontend y graficos 3D con Three.js, con capacidades multimodales (vision-lenguaje) y un post-entrenamiento orientado a eliminar rechazos (abliteration), de ahi la etiqueta "uncensored".
 
-El repositorio contiene unicamente pesos cuantizados en formato GGUF, no los pesos originales en safetensors. El dato real de parametros totales en safetensors es de 55.518.065.792 (unos 55,5 mil millones), cifra que no concuerda con el "35B-A3B" del nombre (que indicaria 35 mil millones totales y 3 mil millones activos); esta discrepancia no se explica en la model card. El repositorio ocupa 678 GB e incluye 23 variantes de cuantizacion, desde IQ1_S hasta Q6_K.
+El repositorio contiene exclusivamente los pesos cuantizados con la herramienta de llama.cpp, usando cuantizaciones ponderadas con fichero imatrix (etiquetadas como i1) para preservar la calidad en tasas de bits bajas. El modelo base declara 35B de parametros nominales, aunque los metadatos del Hub reportan 55.518.065.792 parametros totales en los pesos. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
 
-El interes de esta ficha radica en que es una de las pocas publicaciones que combina un modelo MoE orientado a codigo web con cuantizaciones i1/imatrix, lo que permite desplegarlo en hardware de consumo. No obstante, la ausencia de benchmarks, de datos de entrenamiento y de una model card tecnica detallada limita seriamente cualquier evaluacion rigurosa.
+La relevancia de esta ficha es doble: por un lado, permite ejecutar en hardware de consumo un modelo MoE de gran tamano mediante cuantizacion; por otro, ilustra el ecosistema de variantes "abliterated" que eliminan el alineamiento de seguridad, con las implicaciones eticas y legales que ello conlleva. No se dispone de informacion sobre la longitud de contexto, el numero de parametros activos ni los datos de entrenamiento en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; detalles no disponibles |
-| Parametros totales | 55.518.065.792 (segun safetensors); el nombre indica 35B-A3B |
-| Parametros activos | 3B segun el nombre (35B-A3B); no confirmado en la model card |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal (vision-lenguaje); detalles no disponibles |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); nominal 35B segun el nombre |
+| Parametros activos | no disponible (etiqueta A3B sugiere ~3B activos, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1 (imatrix/weighted): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | en, zh (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors no se incluye en este repo |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado); fichero imatrix incluido |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base es un MoE con etiquetas qwen4_moe, qwen4-35b-a3b y qwen4-moe, lo que apunta a una arquitectura de mezcla de expertos con aproximadamente 35 mil millones de parametros totales y 3 mil millones activos por token. Sin embargo, el recuento real de parametros en safetensors (55,5 mil millones) contradice esa cifra, y no se ofrece explicacion alguna. No se detalla el numero de expertos, la estrategia de enrutamiento ni el tipo de atencion (completa, lineal o hibrida).
+La informacion disponible indica que el modelo base es un transformer con arquitectura de mezcla de expertos (MoE), etiquetado como qwen4_moe, y que es multimodal (vlm). El nombre sugiere una variante de la familia Qwen4 con 35B de parametros totales y aproximadamente 3B activos (sufijo A3B), aunque este dato no aparece confirmado en la documentacion. El repositorio cuantizado no incluye detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al entrenamiento, las etiquetas mencionan post-trained, sft, rl y enhanced-reference, lo que sugiere un pipeline de preentrenamiento seguido de supervised fine-tuning y aprendizaje por refuerzo, ademas de un posible mecanismo de referencia aumentada. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del RLHF/DPO. La etiqueta "uncensored" indica que se ha aplicado un proceso de desalineamiento o fine-tuning sin filtros de seguridad, pero no se documenta la metodologia. Tampoco se describe ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, etc.).
+El rasgo tecnico mas destacable es el post-entrenamiento "abliterated": segun las etiquetas, el modelo ha sido modificado para eliminar los mecanismos de rechazo (zero-refusal, dual-mode-uncensored), lo que implica que no aplica filtros de seguridad en sus respuestas. La cuantizacion i1 utiliza un fichero imatrix generado a partir de datos de calibracion, lo que mejora la fidelidad respecto a cuantizaciones estaticas del mismo tamano. No se dispone de informacion sobre innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Generacion de codigo orientado a frontend y desarrollo web: HTML, CSS, JavaScript, Three.js y WebGL.
-- Razonamiento sobre diseno UI/UX y estetica visual (etiquetas aesthetic, ui-ux).
-- Capacidades multimodales: la model card indica explicitamente "This is a vision model", con archivos mmproj en el repositorio estatico asociado.
-- Soporte de tool calling / function calling: no documentado; no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; no disponible.
-- Modo thinking o capacidades especiales de razonamiento extendido: no documentado.
-- Capacidades multilingues limitadas a en y zh segun la model card.
+- Generacion de codigo orientada a desarrollo web y frontend (HTML, CSS, JavaScript).
+- Generacion de escenas y codigo para Three.js y graficos 3D.
+- Capacidades multimodales de vision-lenguaje (procesamiento de imagenes junto a texto).
+- Modo "uncensored" sin rechazos: responde a peticiones que modelos alineados rechazarian.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a en y zh segun la model card; el rendimiento real en castellano no esta documentado.
 
 ## Casos de uso
 
-- Generacion de interfaces web: el modelo puede producir componentes HTML/CSS/JS completos a partir de descripciones en lenguaje natural, aprovechando su especializacion en frontend y su entrenamiento en codigo web.
-- Prototipado de escenas 3D con Three.js: dado su entrenamiento en Three.js y WebGL, es adecuado para generar codigo de escenas interactivas, shaders y animaciones directamente utilizables en un navegador.
-- Asistencia en diseno UI/UX: puede proponer paletas, jerarquias visuales y estructuras de layout, apoyandose en las etiquetas aesthetic y ui-ux de su entrenamiento.
-- Analisis de capturas de pantalla o maquetas: al ser un modelo de vision, puede recibir imagenes de referencia (junto con los archivos mmproj del repo estatico) y generar el codigo correspondiente.
-- Desarrollo de demos tecnicas y prototipos rapidos: con cuantizaciones Q4_K_M de 36,1 GB, puede desplegarse en estaciones de trabajo con GPU de 48 GB para iterar sobre prototipos sin depender de APIs externas.
-- Experimentacion en investigacion sobre desalineamiento: al estar etiquetado como uncensored, sirve para estudiar el comportamiento de modelos sin filtros de seguridad en entornos controlados y con supervision humana.
-- Generacion de contenido creativo sin restricciones de filtrado: util en entornos de investigacion o artisticos donde se requiere ausencia de rechazos por politicas de contenido.
+- Generacion de interfaces web: el modelo puede producir maquetas HTML/CSS y componentes de frontend a partir de descripciones en lenguaje natural, aprovechando su especializacion declarada en web-dev y frontend.
+- Prototipado de escenas 3D con Three.js: dado su entrenamiento orientado a threejs, puede generar codigo de escenas, materiales y animaciones para aplicaciones web interactivas.
+- Analisis de capturas de interfaz: al ser un modelo de vision-lenguaje, puede recibir una imagen de una UI y describirla o generar el codigo equivalente, util para tareas de reingenieria de diseno.
+- Investigacion sobre alineamiento y seguridad: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin filtros y para evaluar tecnicas de red-teaming en entornos controlados.
+- Despliegue local en hardware de consumo: las cuantizaciones i1-Q4_K_M (36,1 GB) o i1-IQ3_M (27,8 GB) permiten ejecutar el modelo con llama.cpp en equipos con suficiente RAM o VRAM, sin depender de APIs externas.
+- Generacion de contenido creativo sin restricciones: para escritura de ficcion, guiones o contenido que los modelos alineados suelen rechazar, siempre que el uso cumpla la legalidad aplicable.
+- Asistencia en desarrollo con contexto largo: si el modelo base soporta ventanas amplias (no confirmado), podria usarse para revisar repositorios de codigo o documentacion extensa.
 
 ## Benchmarks y rendimiento
 
@@ -54,49 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (tamano de archivo como referencia; la VRAM real requiere margen adicional para el contexto y los buffers de inferencia):
-  - i1-IQ1_S: 19,9 GB
-  - i1-IQ2_M: 24,1 GB
-  - i1-Q3_K_M: 29,1 GB
-  - i1-IQ4_XS: 31,1 GB
-  - i1-Q4_K_S: 34,8 GB
-  - i1-Q4_K_M: 36,1 GB
-  - i1-Q5_K_M: 40,9 GB
-  - i1-Q6_K: 51,1 GB
-- GPU recomendadas: A100 80 GB o H100 para cuantizaciones altas (Q5, Q6) con contexto largo; A100 40 GB o RTX 6000 Ada 48 GB para Q4_K_M; RTX 4090 24 GB solo para cuantizaciones IQ1/IQ2 con contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090 24 GB con cuantizaciones IQ2 (21,9-24,1 GB) y contexto muy limitado; en RTX 3090 24 GB de forma similar. Las cuantizaciones Q4 o superiores no caben en GPU de consumo de 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). vLLM y TGI no soportan GGUF de forma nativa para este tipo de modelo; no disponible para despliegue en esos motores.
-- Latencia y throughput: no disponibles; al ser un MoE con 3B activos (segun el nombre), el throughput por token deberia ser superior al de un modelo denso de 35B, pero no se aportan mediciones.
+- VRAM/RAM estimada segun cuantizacion: desde 19,9 GB (i1-IQ1_S) hasta 51,1 GB (i1-Q6_K); la opcion recomendada i1-Q4_K_M ocupa 36,1 GB y la i1-Q4_K_S 34,8 GB.
+- Al ser un modelo MoE con aproximadamente 3B parametros activos (segun el nombre, sin confirmar), el throughput puede ser superior al de un modelo denso del mismo tamano total, aunque no hay cifras publicadas.
+- GPU recomendadas: no hay datos oficiales; por tamano, una RTX 4090 (24 GB) solo admite las cuantizaciones mas bajas (IQ1/IQ2, 20-24 GB) y con riesgo de desbordamiento a RAM. Para cuantizaciones Q4-Q5 se necesitan GPUs de 40-80 GB (A100 40/80 GB, H100) o configuraciones multi-GPU.
+- En consumer GPU: posible con las cuantizaciones IQ1/IQ2 en GPUs de 24 GB, y con Q3-Q4 si se combina VRAM y RAM del sistema mediante offloading.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los ficheros mmproj para vision estan en el repositorio estatico (mradermacher/Web-Qwen4-35B-A3B-Uncensored-GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificables de modelos comparables en la informacion proporcionada. La comparacion se limita a aspectos estructurales:
+No se dispone de datos de rendimiento del modelo base ni de variantes comparables en la informacion proporcionada. Como referencia estructural, se puede comparar con otras variantes del mismo modelo base:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Formato | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Web-Qwen4-35B-A3B-Uncensored (este) | 55,5B totales / 3B activos (segun nombre) | no disponible | Apache 2.0 | GGUF (i1) | Especializado en web/frontend, uncensored, vision |
-| Modelos Qwen MoE de referencia | no disponible | no disponible | no disponible | no disponible | No se aportan datos verificables |
-| Alternativas densas de ~30-35B | no disponible | no disponible | no disponible | no disponible | No se aportan datos verificables |
+| Web-Qwen4-35B-A3B-Uncensored-i1-GGUF (este) | 55.518.065.792 (metadatos) | GGUF i1 (imatrix) | no disponible | apache-2.0 | Hugging Face |
+| Web-Qwen4-35B-A3B-Uncensored-GGUF | mismo base | GGUF estatico | no disponible | apache-2.0 | Hugging Face |
+| Web-Qwen4-35B-A3B-Uncensored (original) | mismo base | safetensors (presumiblemente) | no disponible | apache-2.0 | Hugging Face |
 
-No disponible una comparativa cuantitativa fiable.
+No se conocen alternativas de otros autores con caracteristicas equivalentes (MoE multimodal especializado en frontend y sin alineamiento) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre (35B-A3B) y el recuento real de parametros en safetensors (55,5B); no se explica en la model card.
-- Ausencia total de benchmarks, datos de entrenamiento y detalles de arquitectura, lo que impide evaluar su calidad real.
-- Etiqueta "uncensored": el modelo ha sido desalineado y puede generar contenido danino, ofensivo o ilegal; no es apto para produccion sin moderacion externa.
-- Riesgo elevado de alucinacion por la falta de documentacion sobre el proceso de entrenamiento y el posible sesgo del dataset.
-- Idiomas limitados a ingles y chino; no se garantiza un rendimiento aceptable en castellano.
-- Longitud de contexto no documentada; no se puede planificar su uso en tareas de contexto largo.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset de entrenamiento impide verificar la procedencia de los datos y posibles reclamaciones de terceros.
-- El repositorio solo contiene GGUF; no incluye los pesos originales en safetensors, lo que limita su uso para fine-tuning o investigacion sobre los pesos completos.
-- La model card es una plantilla generica de mradermacher; no aporta informacion tecnica sustantiva sobre el modelo base.
-- El reducido numero de likes (1) y la ausencia de validacion por parte de la comunidad sugieren que el modelo no ha sido ampliamente probado.
+- Modelo "uncensored" y "abliterated": no aplica filtros de seguridad, por lo que puede generar contenido danino, ilegal o eticamente problematico. No es apto para aplicaciones orientadas al publico sin capas de moderacion adicionales.
+- Riesgo elevado de alucinacion: no hay datos de evaluacion que cuantifiquen su fiabilidad; los modelos abliterated suelen degradar capacidades de instruccion y coherencia.
+- Idiomas: solo se declaran en y zh; el rendimiento en castellano no esta documentado y probablemente sea limitado.
+- Contexto: se desconoce la longitud de ventana, lo que impide planificar casos de uso con documentos largos.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias y la responsabilidad legal del contenido generado recae en el desplegador.
+- Cuantizaciones muy bajas (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la propia model card advierte "very low quality" en algunas.
+- El repositorio pesa 678 GB en total; descargar solo los ficheros necesarios.
+- Fecha de creacion inusual (2026-12-07) en los metadatos: conviene verificar la procedencia y la integridad de los pesos antes de usarlos en produccion.
+- No hay informacion sobre sesgos especificos, pero al derivar de un modelo entrenado principalmente en ingles y chino, es esperable un sesgo cultural y linguistico hacia esos idiomas.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-i1-GGUF
-- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
-- Pagina de resumen del autor: https://hf.tst.eu/model#Web-Qwen4-35B-A3B-Uncensored-i1-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Web-Qwen4-35B-A3B-Uncensored-i1-GGUF
+- README de referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

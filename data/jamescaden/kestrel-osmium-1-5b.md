@@ -2,55 +2,56 @@
 
 ## Resumen
 
-Kestrel Osmium 1.5B es un modelo de lenguaje de 1.777.088.000 parámetros publicado por el desarrollador independiente jamescaden (bajo la marca DudZ) en diciembre de 2026. Se trata de un merge 50/50 modificado de dos modelos de razonamiento de la familia Qwen2: DeepSeek-R1-Distill-Qwen-1.5B y Qwen2.5-Math-1.5B-Instruct, con excepciones puntuales en las filas de vocabulario incompatibles entre ambos progenitores. El resultado es un checkpoint orientado a tareas de razonamiento matemático y generación de texto, empaquetado en un formato propietario de compresión sin pérdida denominado DOSM.
+Kestrel Osmium 1.5B es un modelo de generacion de texto fruto de una mezcla (merge) 50/50 entre DeepSeek-R1-Distill-Qwen-1.5B y Qwen2.5-Math-1.5B-Instruct, publicado por el autor independiente jamescaden (DudZ). El objetivo declarado no es tanto competir en capacidad bruta como ofrecer una via para ejecutar localmente en Windows un modelo pequeno de razonamiento y matematicas, empaquetado en un formato propietario de compresion sin perdida (DudZ Osmium, extension `.dosm`) que reduce el peso en disco y en memoria de GPU respecto al GGUF fusionado original.
 
-La relevancia del proyecto no reside tanto en el modelo en sí como en su envoltorio: el autor distribuye los pesos en un formato comprimido (.dosm) que reduce el fichero original en un 35,27 % (de 3,56 GB a 2,31 GB) preservando los 339 hashes de tensores. Para ello, el runtime decodifica 196 matrices de proyección en la GPU al arrancar y mantiene los pesos empaquetados durante la generación. El paquete incluye un runtime para Windows x64 con kernels experimentales para SM120 y requiere CUDA 13.5.
+El checkpoint fusionado almacena 1.777.088.000 parametros (la etiqueta "1.5B" sigue a la familia de los modelos padre), usa la plantilla de chat de Qwen y una ventana de contexto de 4.096 tokens. La distribucion incluye un runtime propio para Windows x64 con kernels CUDA orientados a SM120 (probados en una RTX 5090 con driver compatible con CUDA 13.5), un servidor local de chat en `127.0.0.1:8080` y utilidades de verificacion de descargas con firmas y hashes SHA-256.
 
-La arquitectura subyacente es un transformer decoder-only de tipo Qwen2 con 1.5B parámetros nominales, plantilla de chat de Qwen y una ventana de contexto de 4.096 tokens. La licencia es Apache 2.0, con la salvedad de que se retiene la licencia MIT original de DeepSeek en un fichero aparte. El modelo se distribuye sin inferencia alojada y con soporte nativo de Hugging Face no asumido.
+Su relevancia es acotada y muy especifica: demuestra una tecnica de compresion de pesos sin perdida aplicada a un merge de modelos, con metricas medidas (reduccion del 35,27% del fichero, 2.339,45 MiB de buffer de pesos en GPU en la variante Compact frente a 2.944,68 MiB del GGUF original) y una validacion de preservacion de tensores (339 hashes) y de respuestas (72 respuestas reproducidas). El modelo no esta pensado para inferencia estandar en frameworks convencionales: la model card marca `inference: false` y el formato requiere el decodificador suministrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), merge 50/50 de DeepSeek-R1-Distill-Qwen-1.5B y Qwen2.5-Math-1.5B-Instruct |
+| Arquitectura | Transformer decoder-only tipo Qwen2 (merge de dos modelos Qwen2) |
 | Parametros totales | 1.777.088.000 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | Formato propietario DOSM (Quick y Compact); no se documentan cuantizaciones estándar tipo GGUF Q4/Q8 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con licencia MIT de DeepSeek retenida) |
-| Formato de pesos | .dosm (formato propietario comprimido sin pérdida); requiere el decodificador incluido en el runtime |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos empaquetados en formato DudZ Osmium (`.dosm`), no cuantizaciones GGUF/AWQ estandar |
+| Idiomas soportados | no disponible (no declarados en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | DudZ Osmium (`.dosm`, variantes Quick y Compact); el merge de referencia se genero como GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se ha entrenado desde cero: es un merge de pesos (model merging) entre DeepSeek-R1-Distill-Qwen-1.5B y Qwen2.5-Math-1.5B-Instruct, ambos construidos sobre la arquitectura Qwen2. El autor aplica una media 50/50 de los tensores con excepciones en las filas de vocabulario incompatibles, lo que produce un checkpoint híbrido que hereda el comportamiento de razonamiento del distill de DeepSeek y el sesgo matemático del modelo de Qwen. No se documenta ningún proceso adicional de RLHF, DPO ni fine-tuning posterior al merge.
+El modelo es un merge de pesos, no un entrenamiento desde cero. Se promedian al 50/50 los checkpoints de DeepSeek-R1-Distill-Qwen-1.5B (destilado de razonamiento sobre base Qwen2) y Qwen2.5-Math-1.5B-Instruct (especializado en matematicas), con excepciones aplicadas a las filas de vocabulario incompatibles entre ambos padres. Ambos padres comparten la arquitectura Qwen2, lo que hace viable la fusion directa de tensores. El checkpoint resultante conserva la plantilla de chat de Qwen y un contexto de 4.096 tokens.
 
-La innovación técnica principal es el formato DOSM: una compresión sin pérdida del GGUF fusionado que el runtime decodifica parcialmente en GPU al arrancar (196 matrices de proyección) y mantiene empaquetada durante la generación, delegando al CPU la gestión del archivo y otros datos. El autor advierte que el procesamiento de prompts puede expandir temporalmente las matrices en memoria. El término "lossless" se refiere únicamente al GGUF fusionado, no a los modelos originales: el paso de media altera ambos progenitores.
+La innovacion tecnica principal no esta en el entrenamiento sino en el empaquetado: el runtime decodifica 196 matrices de proyeccion en la GPU al arrancar y mantiene los pesos empaquetados durante la generacion, mientras la CPU gestiona el directorio del archivo y otros datos. El procesamiento de prompts puede expandir temporalmente las matrices. La compresion se describe como sin perdida respecto al GGUF fusionado: se preservaron los 339 hashes de tensores y se reprodujeron las 72 respuestas y motivos de parada del modelo original. No se documentan tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO propias, ya que el autor no entrena el modelo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de tipo cadena de pensamiento, heredado de DeepSeek-R1-Distill (el modelo tiende a explicar sus respuestas incluso cuando se le pide una sola cifra o palabra).
-- Razonamiento matemático y resolución de problemas aritméticos y algebraicos, por la influencia de Qwen2.5-Math-1.5B-Instruct.
-- Generación de código y respuestas técnicas (capacidad heredada de los progenitores, no evaluada de forma específica en la model card).
-- Soporte de plantilla de chat de Qwen para conversaciones multi-turno.
-- Capacidades multilingües: no documentadas; la model card no especifica idiomas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking explícito con etiquetas think.
+- Generacion de texto y razonamiento paso a paso, heredado de DeepSeek-R1-Distill-Qwen-1.5B (el modelo padre emplea etiquetas think para el razonamiento explicito).
+- Resolucion de problemas matematicos, heredado de Qwen2.5-Math-1.5B-Instruct.
+- Generacion de codigo basica, propia de la familia Qwen2.5 de 1.5B.
+- Conversacion multi-turno mediante la plantilla de chat de Qwen.
+- Ejecucion local en Windows x64 con GPU NVIDIA mediante el runtime DudZ y un servidor HTTP de chat en loopback.
+- Verificacion criptografica de descargas (SHA-256 y firma con `DudZ.cer`).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues explicitas.
 
 ## Casos de uso
 
-- Asistencia matemática local en escritorio: el modelo puede resolver problemas aritméticos y algebraicos en una máquina Windows con GPU NVIDIA, sin conexión a internet, gracias a su runtime autocontenido y a su ventana de 4.096 tokens.
-- Tutor de razonamiento paso a paso: su tendencia a explicar las respuestas (documentada por el autor) lo hace adecuado para entornos educativos donde se busca el desarrollo del razonamiento y no solo la respuesta final.
-- Prototipado de pipelines de razonamiento en local: investigadores que quieran experimentar con merges de modelos pequeños pueden usar el checkpoint como base y comparar su comportamiento frente a los progenitores originales.
-- Generación de código en entornos aislados: al ejecutarse en loopback y sin autenticación, encaja en estaciones de trabajo air-gapped para tareas de autocompletado o generación de snippets, siempre con verificación manual del código producido.
-- Evaluación de técnicas de compresión de pesos: el formato DOSM y su runtime sirven como banco de pruebas para estudiar el impacto de la compresión sin pérdida en latencia, throughput y uso de VRAM en GPUs consumer de gama alta.
-- Chat local de propósito general con contexto corto: para conversaciones de hasta 4.096 tokens en Windows con una RTX 5090, el modelo ofrece una alternativa ligera (2,3 GB en disco) sin dependencia de servicios en la nube.
-- Docencia y demostraciones de model merging: útil para ilustrar en clase cómo la media de pesos entre dos modelos de la misma familia produce comportamientos híbridos y qué artefactos aparecen (por ejemplo, respuestas más largas de lo solicitado).
+- Experimentacion con compresion de pesos: el modelo sirve como banco de pruebas reproducible para evaluar la tecnica DudZ Osmium comparando Quick y Compact frente al GGUF fusionado original con las metricas publicadas.
+- Razonamiento matematico local sin conexion: útil para resolver problemas de nivel escolar o universitario basico en una maquina Windows con GPU NVIDIA, manteniendo los datos en local.
+- Asistente de estudio offline: el servidor de chat en `127.0.0.1:8080` permite conversaciones multi-turno dentro de los 4.096 tokens de contexto para explicar pasos de calculo o depurar codigo sencillo.
+- Evaluacion de merges de modelos: investigadores pueden usar este checkpoint para estudiar como se comporta un promedio 50/50 entre un modelo de razonamiento y uno de matematicas, incluida la gestion de vocabularios incompatibles.
+- Prototipado de pipelines de inferencia con pesos empaquetados: util para medir el coste de decodificar 196 matrices en GPU al arrancar y el impacto en tiempo hasta el primer token.
+- Docencia y demos de despliegue local en Windows: el paquete con lanzadores `.cmd`, verificacion de hashes y servidor integrado simplifica montar una demo de inferencia en un aula o laboratorio con RTX 5090.
+- Pruebas de regresion de runtimes: los 339 hashes de tensores y las 72 respuestas de referencia permiten validar que un decodificador alternativo reproduce el comportamiento del original.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye mediciones de runtime en una RTX 5090 con una sola petición, comparando el GGUF fusionado original con las variantes Quick y Compact:
+El autor publica mediciones de rendimiento del runtime en una RTX 5090 con una sola peticion, medianas de tres lanzamientos con ficheros en cache (sin descargas iniciales, arranque de Python ni renderizado del navegador):
 
-| RTX 5090, peticion unica | GGUF fusionado original | Quick | Compact |
+| Metrica (RTX 5090, 1 peticion) | GGUF fusionado original | Quick | Compact |
 |---|---:|---:|---:|
 | Fichero de pesos (GB decimales) | 3,560416 | 2,317794 | 2,304645 |
 | Buffer de pesos en GPU (MiB) | 2.944,68 | 2.398,02 | 2.339,45 |
@@ -58,48 +59,49 @@ La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incl
 | Tokens de prompt por segundo | 36.971 | 37.452 | 36.601 |
 | Tokens generados por segundo | 379,19 | 398,72 | 391,82 |
 
-El autor indica que son medianas de tres lanzamientos en desarrollo con ficheros en caché, excluyendo descargas iniciales, arranque de Python y renderizado del navegador. En una prueba local de 72 respuestas, el modelo acertó 59/72 según revisión manual de contenido, aunque ninguna de las 72 respuestas completas coincidió literalmente con las claves cortas tras recortar y ignorar mayúsculas. El propio autor advierte que esta prueba no permite establecer capacidad general ni un ranking global.
+En calidad, el autor reporta una evaluacion manual de 72 respuestas: el merge obtuvo 59/72 en revision de contenido, pero ninguna de las 72 respuestas completas coincidio literalmente con las claves de respuesta corta tras recortar y ignorar mayusculas, y el modelo a menudo explica la respuesta pese a instrucciones de dar solo un numero o una palabra. El propio autor advierte que esta prueba local pequena no establece capacidad general ni ranking global. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,3-2,4 GiB solo para los pesos en GPU (buffer medido), más memoria adicional para contexto, buffers temporales y CUDA.
-- GPU recomendadas: NVIDIA RTX 5090 (SM120) es la única verificada. Los kernels experimentales requieren controlador compatible con CUDA 13.5.
-- Otras GPUs: no verificadas por el autor; el soporte para arquitecturas anteriores (Ampere, Ada) no está confirmado.
-- Cabe en GPU consumer: sí, en principio en cualquier GPU con al menos 4-6 GB de VRAM, aunque solo la RTX 5090 está validada.
-- Opciones de despliegue: runtime propietario incluido en el ZIP para Windows x64 (Run-Quick.cmd o Run-Combined.cmd), con servidor local en http://127.0.0.1:8080/. No se documenta soporte para vLLM, llama.cpp estándar, Ollama ni TGI; el loader del Kestrel basado en Qwen4 no puede abrir estos ficheros.
-- Latencia y throughput: en RTX 5090, 1,3-1,9 s hasta el primer texto y 379-399 tokens generados por segundo según variante.
+- VRAM estimada: aproximadamente 2,3-2,4 GiB solo para el buffer de pesos (Quick 2.398,02 MiB; Compact 2.339,45 MiB), mas VRAM adicional para contexto, buffers temporales y CUDA.
+- GPU probada: NVIDIA RTX 5090. Los kernels experimentales apuntan a SM120 y requieren un driver compatible con CUDA 13.5; otras GPU no estan verificadas.
+- GPU consumer: cabe en GPUs consumer con suficiente VRAM libre (el buffer de pesos ronda los 2,4 GiB), pero solo la RTX 5090 esta validada oficialmente.
+- Sistema operativo: Windows x64 exclusivamente para este paquete; existe un Kestrel separado basado en Qwen4 con paquetes para Windows, Linux y Docker cuyo loader no puede abrir estos ficheros.
+- Despliegue: runtime propio DudZ con decodificador incluido y lanzadores `Run-Quick.cmd` / `Run-Combined.cmd`; no compatible con vLLM, llama.cpp, Ollama o TGI de forma directa, ya que el formato `.dosm` requiere el decodificador suministrado. El primer arranque descarga bibliotecas CUDA fijadas por checksum desde una release de llama.cpp en GitHub.
+- Latencia y throughput: segun la tabla anterior, 1,515-1,860 s hasta el primer texto, 36.601-37.452 tokens/s de prompt y 391,82-398,72 tokens/s de generacion en RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kestrel Osmium 1.5B | 1,777 M | 4.096 | Apache 2.0 (+ MIT DeepSeek) | .dosm propietario, runtime Windows | Merge 50/50, solo RTX 5090 verificado |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1.500 M aprox. | 32.768 (tipico en Qwen2) | MIT | safetensors, GGUF, amplio ecosistema | Progenitor; razonamiento con cadena de pensamiento |
-| Qwen2.5-Math-1.5B-Instruct | 1.500 M aprox. | 4.096 (tipico) | Apache 2.0 | safetensors, GGUF, amplio ecosistema | Progenitor; especializado en matemáticas |
-| Qwen2.5-1.5B-Instruct | 1.500 M aprox. | 32.768 | Apache 2.0 | safetensors, GGUF, vLLM, Ollama | Alternativa generalista de la misma familia |
+| Kestrel Osmium 1.5B | 1.777.088.000 | 4.096 | `.dosm` con runtime DudZ, solo Windows x64 | Apache 2.0 | Merge 50/50; compresion sin perdida; validado en RTX 5090 |
+| DeepSeek-R1-Distill-Qwen-1.5B | ~1,5B | 32.768 (tipico en la familia Qwen2.5) | safetensors, GGUF; vLLM, llama.cpp, Ollama | MIT (modelo padre) | Razonamiento destilado; ecosistema estandar |
+| Qwen2.5-Math-1.5B-Instruct | ~1,5B | 4.096 | safetensors, GGUF; vLLM, llama.cpp | Apache 2.0 | Especializado en matematicas |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 | safetensors, GGUF; amplio soporte | Apache 2.0 | Base generalista de la familia |
 
-No se dispone de datos de benchmarks comparativos publicados por el autor que permitan contrastar el rendimiento del merge frente a sus progenitores en tareas estándar.
+La ventaja diferencial de Kestrel Osmium es el tamano en disco y memoria (2,30 GB frente a 3,56 GB del GGUF fusionado) y su paquete de despliegue Windows llave en mano; la desventaja es la ausencia de soporte en frameworks estandar, un contexto menor (4.096) y una validacion de calidad muy limitada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un merge de pesos, no un entrenamiento: el autor reconoce que la media altera ambos progenitores y que no hay evaluación de capacidad general.
-- En la prueba de 72 respuestas, el modelo tendió a explicar sus respuestas a pesar de las instrucciones de dar solo un número o una palabra; ninguna coincidió literalmente con las claves cortas.
-- Riesgo de alucinación no cuantificado; el autor recomienda verificar de forma independiente las respuestas importantes y el código generado.
-- Contexto limitado a 4.096 tokens, inferior al típico de los modelos Qwen2 de la misma familia.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe adecuado.
-- El formato .dosm es propietario y requiere el decodificador incluido; el codificador privado no se distribuye. No hay soporte nativo en Hugging Face ni inferencia alojada.
-- Hardware verificado únicamente en Windows x64 con RTX 5090 (SM120) y CUDA 13.5; otras GPUs no están validadas.
-- El servidor local no tiene autenticación: debe mantenerse en loopback y usarse solo con ficheros de confianza.
-- Licencia Apache 2.0 para el merge, con la licencia MIT de DeepSeek retenida; los componentes del runtime del ZIP tienen términos separados que deben revisarse antes de uso comercial.
-- El autor advierte que el loader del Kestrel basado en Qwen4 no puede abrir estos ficheros, lo que limita la interoperabilidad con el resto de su ecosistema.
+- El merge promedia ambos padres, por lo que degrada las capacidades especificas de cada uno respecto a los originales; el autor lo reconoce explicitamente ("the averaging step changes both parents").
+- Calidad no demostrada: la unica evaluacion es una prueba manual de 72 respuestas (59/72 correctas en contenido) que el propio autor califica de insuficiente para establecer capacidad general.
+- El modelo tiende a explicar las respuestas aunque se le pida solo un numero o una palabra, lo que complica su uso en pipelines que esperan salidas cortas y parseables.
+- Riesgo de alucinacion inherente a modelos de 1,5B; el autor recomienda verificar independientemente respuestas importantes y codigo generado.
+- Contexto limitado a 4.096 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Idiomas soportados no declarados; no hay garantia de calidad fuera del ingles y el chino habituales en la familia Qwen.
+- Compatibilidad de hardware restringida: kernels para SM120, probados solo en RTX 5090 con CUDA 13.5; otras GPU no verificadas.
+- Formato propietario: requiere el decodificador suministrado, el codificador privado no se incluye y el loader de otros Kestrel no puede abrir estos ficheros.
+- El servidor local no tiene autenticacion; debe mantenerse en loopback y usarse solo con ficheros de confianza.
+- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar `NOTICE`, `DeepSeek-LICENSE.txt` y `PROVENANCE.md` por las condiciones heredadas de los modelos padre (DeepSeek-R1-Distill se distribuye bajo licencia MIT).
+- Modelo con muy poca traccion (25 descargas, 0 likes en el momento de la consulta) y creado en diciembre de 2026; no hay comunidad ni soporte consolidado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B
+- Hilo de feedback: https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B/discussions/1
 - Runtime Windows x64 (ZIP): https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B/resolve/main/Kestrel-Osmium-Windows-x64.zip
-- Pesos Quick (.dosm): https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B/resolve/main/Kestrel-Quick.dosm
-- Pesos Compact (.dosm): https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B/resolve/main/Kestrel-Compact.dosm
-- Repositorio de integración y formato: https://github.com/skidneydudz/Kestrel/tree/main/integration
-- Modelo Kestrel basado en Qwen4: https://huggingface.co/jamescaden/Kestrel
-- Modelo base DeepSeek-R1-Distill-Qwen-1.5B: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Modelo base Qwen2.5-Math-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct
+- Variante Quick (`.dosm`): https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B/resolve/main/Kestrel-Quick.dosm
+- Variante Compact (`.dosm`): https://huggingface.co/jamescaden/Kestrel-Osmium-1.5B/resolve/main/Kestrel-Compact.dosm
+- Proyecto Kestrel (basado en Qwen4, Windows/Linux/Docker): https://huggingface.co/jamescaden/Kestrel
+- Modelo padre: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Modelo padre: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct

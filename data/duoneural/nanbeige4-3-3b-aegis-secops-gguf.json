@@ -5,7 +5,7 @@
   "author": "DuoNeural",
   "url": "https://huggingface.co/DuoNeural/Nanbeige4.3-3B-Aegis-SecOps-GGUF",
   "created_at": "2026-12-12T19:51:37.000Z",
-  "updated_at": "2026-12-12T19:57:12.000Z",
+  "updated_at": "2026-12-13T05:56:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1230,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",

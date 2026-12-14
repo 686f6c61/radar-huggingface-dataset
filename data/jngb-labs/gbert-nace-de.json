@@ -58,25 +58,25 @@
       "task": "NACE Rev. 2.1 class from a German company purpose",
       "dataset": null,
       "metric": "Accuracy, section (22 letters)",
-      "value": 0.831
+      "value": 0.824
     },
     {
       "task": "NACE Rev. 2.1 class from a German company purpose",
       "dataset": null,
       "metric": "Accuracy, division (2 digits)",
-      "value": 0.736
+      "value": 0.753
     },
     {
       "task": "NACE Rev. 2.1 class from a German company purpose",
       "dataset": null,
       "metric": "Accuracy, group (3 digits)",
-      "value": 0.68
+      "value": 0.668
     },
     {
       "task": "NACE Rev. 2.1 class from a German company purpose",
       "dataset": null,
       "metric": "Accuracy, class (4 digits)",
-      "value": 0.64
+      "value": 0.626
     }
   ],
   "sources": []

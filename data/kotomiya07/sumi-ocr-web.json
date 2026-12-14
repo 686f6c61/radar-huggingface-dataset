@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "Kotomiya07/sumi-ocr-web",
+  "slug": "kotomiya07-sumi-ocr-web",
+  "author": "Kotomiya07",
+  "url": "https://huggingface.co/Kotomiya07/sumi-ocr-web",
+  "created_at": "2026-12-14T01:48:02.000Z",
+  "updated_at": "2026-12-14T02:00:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "ja",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 507904485,
+  "storage_human": "508 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

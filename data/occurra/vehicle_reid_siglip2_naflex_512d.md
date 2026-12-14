@@ -2,88 +2,95 @@
 
 ## Resumen
 
-`occurra/vehicle_reid_siglip2_naflex_512d` es un modelo de re-identificación de vehículos (vehicle re-ID) desarrollado por el usuario occurra sobre la arquitectura SigLIP 2, adaptada con el módulo NAFlex. El modelo toma recortes de imágenes de vehículos y produce vectores de 512 dimensiones normalizados L2, que se comparan mediante similitud coseno para determinar si dos imágenes corresponden al mismo vehículo. Es un modelo de extracción de características visuales (image-feature-extraction) y no procesa texto.
+vehicle_reid_siglip2_naflex_512d es un modelo de re-identificacion de vehiculos (vehicle re-ID) publicado por el usuario occurra en Hugging Face. No es un modelo generativo: es un extractor de caracteristicas de imagen que recibe recortes de vehiculos y devuelve vectores de 512 dimensiones con norma unitaria, pensados para compararse mediante producto escalar (similitud coseno). El problema que resuelve es la recuperacion de la misma identidad de vehiculo a traves de distintas camaras, condiciones meteorologicas y momentos temporales.
 
-El modelo está diseñado para consumir imágenes a su relación de aspecto natural, sin forzar un redimensionado cuadrado, mediante tokenización de parches de 16×16 hasta un máximo de 256 parches. Esto lo hace especialmente robusto para escenarios reales donde los vehículos aparecen en distintas proporciones. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas. El repositorio incluye pesos en formato ONNX (opset 17) y un bundle de PyTorch, con un tamaño total de 1,5 GB.
+El modelo parte de un backbone SigLIP2 con tokenizacion NaFlex (procesamiento a resolucion nativa, sin redimensionado cuadrado fijo), lo que permite consumir los recortes en su relacion de aspecto natural, con hasta 256 parches de 16x16. Se distribuye en formato ONNX (opset 17) y como bundle de PyTorch, con licencia Apache 2.0 y un tamano de repositorio de 1,9 GB.
 
-El modelo se presenta como una alternativa a CLIP-ReID, con mejoras en métricas de mAP en varios benchmarks propios, aunque reconoce una ligera desventaja en el conjunto VeRi-776. Es relevante para aplicaciones de videovigilancia, seguimiento de tráfico y búsqueda de vehículos en bases de datos de imágenes.
+Su relevancia radica en el enfasis del autor en la evaluacion fuera de dominio: frente a CLIP-ReID, el modelo pierde en VeRi-776 (0,6451 frente a 0,7100 de mAP) pero gana de forma amplia en dos conjuntos de camaras reales (diferencias de 0,41-0,48 de mAP), lo que sugiere un comportamiento mas robusto en despliegue real que en leaderboards academicos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP 2 con adaptación NAFLEX (ViT con parches de 16×16, entrada de hasta 256 parches a resolución natural) |
-| Parametros totales | no disponible (el tamaño del repositorio es 1,5 GB, pero no se indica el número de parámetros) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (modelo de visión; procesa hasta 256 parches por imagen) |
-| Tipos de cuantizacion | no especificado (se distribuye en FP32, presumiblemente) |
-| Idiomas soportados | no aplica (modelo de visión, no procesa texto) |
+| Arquitectura | SigLIP2 con tokenizacion NaFlex (vision transformer con parches de 16x16, resolucion nativa) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de hasta 256 parches por imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17) y PyTorch bundle (.pth) |
+| Formato de pesos | ONNX (opset 17) y bundle PyTorch (.pth) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en SigLIP 2, un encoder visual-lingüístico multilingüe descrito en el paper arXiv 2502.14786, y lo combina con la adaptación NAFLEX (no se proporcionan detalles técnicos de esta adaptación en la documentación disponible). La arquitectura utiliza una tokenización de parches de 16×16 píxeles y procesa imágenes a su relación de aspecto natural, sin redimensionado cuadrado, lo que evita distorsiones en vehículos alargados o anchos. La entrada se estructura como una secuencia de hasta 256 parches, junto con una máscara de atención que distingue parches reales de padding y una indicación de la cuadrícula espacial.
+El modelo se construye sobre un backbone SigLIP2 adaptado a la extraccion de caracteristicas de imagen con tokenizacion NaFlex. La entrada no es una imagen redimensionada a cuadrado, sino una secuencia de parches de 16x16 que respeta la relacion de aspecto original, con un maximo de 256 parches. La interfaz ONNX expone tres entradas: `pixel_values` (B, 256, 768) con la secuencia de parches rellenada, `pixel_attention_mask` (B, 256) para distinguir parches reales de relleno y `spatial_shapes` (B, 2) con la rejilla de parches por imagen (filas y columnas). La salida es un embedding (B, 512) ya normalizado L2 dentro del grafo.
 
-El modelo se entrena para re-identificación de vehículos mediante una proyección de la representación nativa de 768 dimensiones a un espacio de 512 dimensiones con normalización L2. Esta proyección retiene el 99,8 % de la varianza de la representación original y, según el autor, mejora ligeramente el mAP en algunos benchmarks al eliminar direcciones de ruido de baja varianza. No se proporcionan detalles sobre el dataset de entrenamiento ni sobre el proceso de optimización (si se usó RLHF, DPO, etc.). El modelo se distribuye con pesos ya entrenados y no se ofrece información sobre fine-tuning adicional.
+Una innovacion destacable es que el redimensionado posicional se ejecuta dentro del grafo por imagen, de modo que un mismo lote puede mezclar relaciones de aspecto distintas sin necesidad de que sean uniformes. Sobre el backbone se anade una cabeza de proyeccion de 768 a 512 dimensiones con parametros `neck_scale`, `neck_shift`, `proj_weight` y `proj_bias`; segun el autor, esta proyeccion retiene el 99,8 % de la varianza del embedding y se mantiene dentro de mas o menos 0,004 de mAP en todos los benchmarks. El preprocesado es RGB con media y desviacion tipica de 0,5 e interpolacion bilineal.
+
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (poco habituales en tareas de retrieval).
 
 ## Capacidades
 
-- Re-identificación de vehículos: dado un recorte de un vehículo, produce un vector de 512 dimensiones normalizado L2 que permite comparar con otros vectores mediante producto punto (similitud coseno).
-- Procesamiento de imágenes a relación de aspecto natural: no requiere redimensionado cuadrado, lo que evita distorsiones y mejora la precisión en vehículos con proporciones no cuadradas.
-- Soporte de lotes con cuadrículas mixtas: el modelo maneja correctamente imágenes con diferentes tamaños de parche dentro de un mismo batch, gracias a que el ajuste posicional se realiza en el grafo.
-- Extracción de características visuales: se puede utilizar como encoder de imágenes para tareas de retrieval o comparación, aunque su especialidad es el dominio de vehículos.
-- No incluye generación de texto, tool calling ni capacidades multimodales más allá de la visión.
+- Extraccion de embeddings de imagen de 512 dimensiones con norma unitaria, listos para comparacion por similitud coseno.
+- Re-identificacion de vehiculos entre camaras: recuperacion de la misma identidad a partir de recortes.
+- Procesamiento a resolucion nativa con NaFlex, preservando relaciones de aspecto extremas (vehiculos alargados, recortes verticales).
+- Manejo correcto de lotes con rejillas de parches heterogeneas gracias al redimensionado posicional dentro del grafo.
+- Invariancia temporal: el conjunto de evaluacion B mide separacion mediana de 24,8 horas entre consulta y coincidencia real, lo que refleja robustez ante cambios de dia, clima e iluminacion.
+- Despliegue en produccion mediante ONNX Runtime (opset 17) o mediante el bundle de PyTorch.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo de vision para retrieval.
 
 ## Casos de uso
 
-- Vigilancia de tráfico y seguridad: identificar un vehículo capturado por una cámara en un instante y localizarlo en otras cámaras de la red, incluso si aparecen en días o condiciones climáticas diferentes. El modelo está específicamente evaluado para invarianza temporal (hasta 24,8 horas de separación en el benchmark real-camera set B).
-- Búsqueda de vehículos en bases de datos de imágenes: dado un recorte de un vehículo (por ejemplo, de una denuncia o un incidente), buscar coincidencias en archivos de imágenes de peajes, estacionamientos o cámaras de tráfico.
-- Seguimiento de flota: verificar que un vehículo de una flota aparece en determinados puntos de control mediante comparación de embeddings.
-- Detección de vehículos robados: comparar la imagen de un vehículo reportado como robado con capturas de cámaras en tiempo real para alertar coincidencias.
-- Análisis de comportamiento de conductores: asociar un vehículo con múltiples eventos capturados por distintas cámaras, por ejemplo para estudiar patrones de movilidad.
-- Aplicaciones de aparcamiento inteligente: identificar un vehículo al entrar y salir de un estacionamiento para gestionar tarifas o reservas, usando una imagen de referencia.
+- Busqueda de vehiculos en sistemas de videovigilancia urbana: indexar los embeddings de todos los recortes de vehiculos detectados por las camaras y recuperar las apariciones de una misma identidad mediante busqueda por similitud coseno en un indice vectorial, aprovechando la invariancia temporal medida en el conjunto B.
+- Control de accesos en parkings y recintos cerrados: comparar el embedding del vehiculo que entra con el de la reserva o el registro previo, con umbral calibrado sobre la distribucion de similitudes del propio despliegue.
+- Analisis forense de trafico: dada una imagen de un vehiculo implicado en un incidente, recuperar todas las apariciones en un rango temporal y reconstruir su trayectoria entre camaras.
+- Deduplicacion de catalogos de flotas y concesionarios: agrupar recortes del mismo vehiculo capturados en condiciones distintas para consolidar inventarios o detectar duplicados.
+- Peaje y gestion de infracciones: asociar capturas de distintas estaciones de peaje para verificar trayectos o reincidencias, con la ventaja de que el modelo funciona sin redimensionado cuadrado y admite lotes heterogeneos.
+- Etiquetado y curacion de datasets: generar embeddings masivos para agrupar recortes no etiquetados por identidad y reducir el esfuerzo de anotacion manual.
+- Reidentificacion en flotas logisticas: verificar que el vehiculo que llega a un muelle es el esperado comparando embeddings contra la base de datos de la flota, sin depender de lectura de matricula.
 
 ## Benchmarks y rendimiento
 
-El modelo publica resultados en cuatro benchmarks de re-identificación de vehículos. Los datos se presentan como mAP / rank-1, comparando con la versión anterior y con CLIP-ReID ViT-B/16.
+Resultados publicados por el autor (mAP / rank-1):
 
-| Benchmark | Este modelo | Versión anterior | CLIP-ReID ViT-B/16 |
+| Benchmark | Este modelo | Version anterior | CLIP-ReID ViT-B/16 |
 |---|---|---|---|
-| Real-camera set A (480q / 1,243g) | **0,6674 / 0,8042** | 0,6660 / **0,8333** | 0,2550 / 0,5729 |
-| Real-camera set B (296q / 3,927g) | **0,7470 / 0,8209** | 0,7263 / 0,8074 | 0,2647 / 0,4155 |
-| VeRi-776 | 0,6451 / 0,8439 | 0,5801 / 0,8045 | **0,7100 / 0,9321** |
-| VERI-Wild (test-3000) | **0,4474 / 0,5763** | 0,4158 / 0,5365 | 0,2274 / 0,4548 |
+| Conjunto de camaras reales A (480 consultas / 1.243 galeria) | 0,6674 / 0,8042 | 0,6660 / 0,8333 | 0,2550 / 0,5729 |
+| Conjunto de camaras reales B (296 consultas / 3.927 galeria) | 0,7470 / 0,8209 | 0,7263 / 0,8074 | 0,2647 / 0,4155 |
+| VeRi-776 | 0,6451 / 0,8439 | 0,5801 / 0,8045 | 0,7100 / 0,9321 |
+| VERI-Wild (test-3000) | 0,4474 / 0,5763 | 0,4158 / 0,5365 | 0,2274 / 0,4548 |
 
-Notas sobre el protocolo: en los conjuntos real-camera, las entradas de galería que comparten identidad y cámara con la consulta se descartan como basura, y las consultas sin coincidencia verdadera se omiten, excepto en real-camera set B, donde esta regla está deliberadamente desactivada porque el objetivo es medir la invarianza temporal (el vehículo vuelve a la misma cámara un día después). El modelo admite que CLIP-ReID supera en VeRi-776, el benchmark para el que fue ajustado, aunque la brecha se ha reducido de 0,130 a 0,065 mAP. No se han publicado resultados en otros benchmarks estándar como MMLU o HumanEval, ya que es un modelo de visión y no de lenguaje.
+Protocolo: se descartan las entradas de galeria que comparten identidad y camara con la consulta (regla de junk) y se omiten las consultas sin coincidencia real, salvo en el conjunto B, donde la regla se desactiva deliberadamente porque descartaria el 92 % de los positivos. El autor senala que CLIP-ReID sigue liderando en VeRi-776, el benchmark para el que fue ajustado, con una brecha que se ha reducido de 0,130 a 0,065 de mAP.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se proporcionan datos oficiales. Dado el tamaño del repositorio (1,5 GB) y la entrada de hasta 256 parches de 768 dimensiones, el modelo es relativamente ligero; se estima que puede inferir en GPU con al menos 4 GB de VRAM para batchs pequeños, aunque no se puede confirmar sin pruebas.
-- GPU recomendadas: para despliegue en producción, una GPU de gama media como RTX 3060 o superior sería suficiente para inferencia en lote. No se requieren GPUs de servidor como A100 o H100 para este modelo.
-- Si cabe en GPU de consumo: sí, probablemente en cualquier GPU con 6 GB o más de VRAM, pero no se especifica el consumo exacto.
-- Opciones de despliegue: al estar disponible en ONNX, se puede servir con ONNX Runtime, TensorRT, o mediante frameworks que soporten ONNX como Triton o OpenVINO. También se puede cargar el bundle de PyTorch directamente en un entorno Python.
-- Latencia y throughput: no se han publicado mediciones. Dependerá del hardware y del tamaño de lote, pero al ser un modelo de visión con una entrada de secuencia de 256 tokens, la latencia por imagen debería ser inferior a 10 ms en GPU modernas, aunque es una estimación.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,9 GB, lo que da una cota superior aproximada para los pesos en precision completa, pero el autor no publica cifras de memoria en ejecucion.
+- GPU recomendadas: no disponibles. Al tratarse de un modelo ONNX de vision de tamano moderado, es probable que quepa en GPU de consumo, pero no hay datos confirmados.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada.
+- Opciones de despliegue: ONNX Runtime (opset 17) con el fichero `.onnx`; el bundle `.pth` para uso con PyTorch. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-- CLIP-ReID ViT-B/16: es el modelo de referencia de re-identificación de vehículos, ajustado específicamente sobre VeRi-776. Tiene una arquitectura ViT-B/16 (86 millones de parámetros) y produce embeddings de 512 dimensiones. En benchmarks, CLIP-ReID supera a este modelo en VeRi-776 (0,7100 mAP vs 0,6451), pero pierde claramente en los conjuntos real-camera (0,2550 vs 0,6674 y 0,2647 vs 0,7470). La licencia de CLIP-ReID no se especifica en la información disponible.
-- Versión anterior del propio modelo: los pesos previos (sin especificar) tenían un rendimiento ligeramente inferior en mAP en todos los benchmarks, pero mejor rank-1 en real-camera set A. La nueva versión mejora la calidad general de ranking a costa de un peor top-1 en ese conjunto.
-- Otros modelos de re-ID de vehículos como VehicleNet o TransReID no están incluidos en la comparación de los datos disponibles.
+| Modelo | Parametros | Contexto / entrada | VeRi-776 (mAP / rank-1) | Camaras reales A (mAP / rank-1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| vehicle_reid_siglip2_naflex_512d | no disponible | hasta 256 parches, resolucion nativa | 0,6451 / 0,8439 | 0,6674 / 0,8042 | Apache 2.0 | Hugging Face, ONNX y PyTorch |
+| Version anterior del mismo autor | no disponible | no disponible | 0,5801 / 0,8045 | 0,6660 / 0,8333 | no disponible | no disponible |
+| CLIP-ReID ViT-B/16 | no disponible | no disponible (cuadrado, normalizacion CLIP) | 0,7100 / 0,9321 | 0,2550 / 0,5729 | no disponible | pesos publicados por sus autores |
+
+La comparativa se limita a los dos modelos incluidos en la model card; no se dispone de datos de otras alternativas de re-ID de vehiculos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en vehículos; no se puede aplicar a otros objetos sin reentrenamiento.
-- No hay información sobre posibles sesgos (por ejemplo, en tipos de vehículos, condiciones climáticas o regiones geográficas). Se desconoce si el entrenamiento incluye diversidad de vehículos de distintos países o épocas.
-- Riesgo de alucinación: no aplica, al ser un modelo de extracción de características y no generar contenido.
-- Limitaciones de contexto: no procesa texto, no es un modelo multimodal.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero el modelo se distribuye sin garantías. Los usuarios deben verificar el cumplimiento de las licencias de los datos de entrenamiento, que no se especifican.
-- Para producción, es recomendable evaluar el modelo en el propio dominio (cámaras específicas, condiciones de iluminación) ya que los benchmarks son de conjuntos propios y pueden no generalizar a escenarios no representados.
+- Sesgos conocidos: no documentados por el autor. Al ser un modelo de vision entrenado sobre datos no descritos, puede heredar sesgos de los conjuntos de captura (tipos de vehiculo, geografia, condiciones de iluminacion dominantes).
+- Riesgo de degradacion fuera de dominio: el propio autor muestra que el rendimiento cae en VERI-Wild (0,4474 de mAP) frente a los conjuntos internos, lo que indica sensibilidad al dominio de captura.
+- Regresion en rank-1: en el conjunto de camaras reales A, la version actual empeora el top-1 respecto a la anterior (0,8042 frente a 0,8333), aunque mejora en mAP.
+- Limitaciones de contexto e idioma: no aplica procesamiento de lenguaje; no hay soporte multilingue ni de texto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion, pero no se especifican los terminos de los datos de entrenamiento ni posibles restricciones derivadas del backbone SigLIP2.
+- Caveats para produccion: el modelo esta pensado para comparacion por similitud coseno, por lo que requiere calibracion de umbrales sobre datos propios; el protocolo de evaluacion del conjunto B desactiva la regla de junk, de modo que sus cifras no son directamente comparables con las de otros benchmarks; no se documentan requisitos de memoria, latencia ni cuantizacion.
+- Madurez: el repositorio no tiene descargas ni likes en el momento de la consulta, y no se han publicado resultados de benchmarks independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face (occurra): https://huggingface.co/occurra/vehicle_reid_siglip2_naflex_512d
-- Modelo en Hugging Face (apatc, posible mirror): https://huggingface.co/apatc/vehicle_reid_siglip2_naflex_512d
-- Repositorio de la adaptación SigLIP2-NAFlex: https://github.com/findit-ai/siglip2-naflex
-- Guía de modelos del repositorio anterior: https://github.com/Findit-AI/siglip2-naflex/blob/main/models/MODELS.md
-- Paper de SigLIP 2: https://arxiv.org/abs/2502.14786
+- Modelo en Hugging Face: https://huggingface.co/occurra/vehicle_reid_siglip2_naflex_512d
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.

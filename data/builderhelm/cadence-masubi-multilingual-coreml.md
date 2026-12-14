@@ -2,113 +2,111 @@
 
 ## Resumen
 
-Cadence Masubi es un modelo de reconocimiento automático del habla (ASR) multilingüe desarrollado por BuilderHelm, un estudio independiente conocido por su aplicación de dictado ZenVoice. Se trata de un ajuste fino de NVIDIA Parakeet TDT 0.6B v3, un modelo de arquitectura TDT (Token-and-Duration Transducer) con aproximadamente 600 millones de parámetros, que conserva las 25 lenguas originales y el tokenizador del modelo base. Su propósito es el dictado offline en dispositivos Apple, sin dependencia de la nube.
+Cadence Masubi Multilingual es un modelo de reconocimiento automatico del habla (ASR) para dictado sin conexion, desarrollado por BuilderHelm. Se trata de un ajuste fino (fine-tune) del modelo NVIDIA Parakeet TDT 0.6B v3, del que conserva las 25 lenguas originales y el tokenizador. El modelo se distribuye en dos builds: uno en Core ML (FP16, 1,27 GB) para ejecucion nativa en Apple Silicon mediante la libreria BuilderHelmAudio, y otro en GGUF (Q8_0, 941 MB) para parakeet.cpp con aceleracion Metal.
 
-El modelo se publica en dos formatos: una build Core ML en FP16 de 1,27 GB para Apple Silicon a través de la librería BuilderHelmAudio, y una build GGUF en Q8_0 de 941 MB para parakeet.cpp con Metal. Ambas emplean el mismo checkpoint ajustado, resultado de una continuación de 500 actualizaciones sobre una NVIDIA L4. La relevancia actual radica en que ofrece transcripción multilingüe de baja latencia completamente on-device en Mac, con un WER global de FLEURS del 12,61 % en Core ML y del 12,55 % en GGUF.
+La propuesta de valor es el dictado multilingue en local sobre hardware de consumo, sin dependencia de la nube. El checkpoint publicado procede de una continuacion de entrenamiento de 500 actualizaciones sobre el modelo base, en la que se ajustaron las cuatro capas superiores del encoder y las redes predictor y joint del decodificador TDT. Ambos builds se evaluaron sobre el mismo conjunto de 2.500 clips de FLEURS (100 por lengua) en un Apple M5, con un WER global de 14,24 % en Core ML FP16 y 14,19 % en GGUF Q8_0.
 
-El ajuste se centró en las cuatro capas superiores del encoder y en las redes predictor y joint del TDT, manteniendo intacto el resto del modelo base. El resultado es un modelo compacto y desplegable en hardware de consumo, orientado a aplicaciones de dictado y transcripción en tiempo real.
+Es relevante ahora porque demuestra que un modelo ASR de 0,6 mil millones de parametros puede ofrecer cobertura de 25 lenguas europeas con latencia de dispositivo y licencia CC BY 4.0, lo que facilita su integracion en aplicaciones de escritorio y moviles sin costes de inferencia por uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer) sobre encoder transformer, base Parakeet TDT 0.6B v3 |
-| Parametros totales | ~600 millones (0.6B, según modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 15 y 30 segundos (funciones del encoder); presupuesto de entrenamiento de 40 segundos por lote |
+| Arquitectura | Parakeet TDT (Token-and-Duration Transducer), encoder Transformer con etapas secuenciales |
+| Parametros totales | 0,6 mil millones (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; ventanas de audio de 15 y 30 segundos en el encoder |
 | Tipos de cuantizacion | FP16 (Core ML) y Q8_0 (GGUF) |
-| Idiomas soportados | 25: búlgaro, croata, checo, danés, neerlandés, inglés, estonio, finlandés, francés, alemán, griego, húngaro, italiano, letón, lituano, maltés, polaco, portugués, rumano, ruso, eslovaco, esloveno, sueco, ucraniano y español |
+| Idiomas soportados | 25: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `.mlpackage` (Core ML) y `.gguf` (Q8_0) |
+| Formato de pesos | Core ML (.mlpackage) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura TDT de Parakeet TDT 0.6B v3 de NVIDIA, un transducer que combina un encoder acústico con redes predictor y joint que emiten de forma conjunta tokens y duraciones, lo que permite decodificación no autorregresiva eficiente. El encoder se exporta en dos etapas secuenciales (Encoder y EncoderTail) con funciones para ventanas de 15 y 30 segundos, y el pipeline Core ML incluye un preprocesador de características log-mel con normalización por ventana.
+El modelo hereda la arquitectura Parakeet TDT v3 de NVIDIA: un encoder Transformer que procesa caracteristicas log-mel normalizadas por ventana y un decodificador de tipo transducer con prediccion conjunta de tokens y duraciones (TDT). En el build Core ML, el encoder se divide en dos etapas secuenciales (`Encoder.mlpackage` y `EncoderTail.mlpackage`) con funciones de 15 y 30 segundos, acompanadas de los modulos `Preprocessor`, `Predictor` y `Joint`, mas el vocabulario original de Parakeet.
 
-El ajuste fino consistió en 500 actualizaciones sobre una NVIDIA L4, entrenando únicamente las cuatro capas superiores del encoder y las redes predictor y joint del TDT. Se empleó un presupuesto de 40 segundos de audio por lote, 50 pasos de calentamiento y comprobaciones de desarrollo cada 100 actualizaciones. Posteriormente se realizaron dos experimentos adicionales de 500 actualizaciones con la mezcla de datos original y una mezcla priorizando ciertos idiomas; ambos seleccionaron el checkpoint inicial según el WER de desarrollo equilibrado por idioma, por lo que la release publicada corresponde al modelo original del paso 500. No se detalla la composición exacta del dataset ni si hubo RLHF o DPO.
+El ajuste fino consistio en 500 actualizaciones sobre una NVIDIA L4, entrenando las cuatro capas superiores del encoder y las redes predictor y joint, con un presupuesto de lote de 40 segundos de audio, 50 pasos de calentamiento y validacion cada 100 actualizaciones. Se realizaron dos experimentos posteriores de 500 actualizaciones con mezclas de datos distintas (original y prioritaria por lenguas), pero la seleccion final se hizo por WER de desarrollo con lenguas equiponderadas, lo que llevo a publicar el modelo original del paso 500.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multilingüe en 25 lenguas europeas, con detección automática del idioma a partir del audio.
-- Transcripción offline en dispositivo, sin envío de audio a servidores externos.
-- Decodificación TDT con emisión conjunta de tokens y duraciones, adecuada para streaming y dictado en tiempo real.
-- Soporte de ventanas de audio de 15 y 30 segundos mediante funciones dedicadas del encoder.
-- Integración nativa en Swift a través de BuilderHelmAudio para Core ML en Apple Silicon.
-- Ejecución en Mac mediante parakeet.cpp con backend Metal para la build GGUF.
-- Conserva el vocabulario y tokenizador originales de Parakeet TDT 0.6B v3.
-- No se documentan capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso; es un modelo exclusivamente ASR.
+- Transcripcion de voz a texto multilingue en 25 lenguas europeas, con deteccion automatica del idioma a partir del audio.
+- Funcionamiento completamente offline, sin llamadas a servicios externos.
+- Inferencia en dispositivo sobre Apple Silicon (Core ML) y sobre Mac con Metal (GGUF).
+- Procesamiento de audio en ventanas de 15 y 30 segundos mediante el encoder dividido.
+- Salida de transcripcion con normalizacion Unicode, plegado de mayusculas y manejo de puntuacion consistente entre builds.
+- Integracion programatica mediante Swift (`SpeechRecognizer` de BuilderHelmAudio) y CLI (`parakeet-cli`).
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio para Mac: el modelo transcribe en local con latencia baja y sin conexión, integrándose mediante BuilderHelmAudio en editores de texto o suites ofimáticas.
-- Subtitulado y transcripción de reuniones: procesa ventanas de 15 o 30 segundos y detecta el idioma automáticamente, útil para equipos multilingües en Europa.
-- Notas de voz a texto en aplicaciones móviles o de escritorio con privacidad estricta: al ejecutarse on-device, el audio no sale del dispositivo, lo que encaja en entornos sanitarios o legales.
-- Transcripción de contenido audiovisual multilingüe: cubre 25 lenguas con WER competitivo en inglés, francés y alemán (por debajo del 5,5 %), adecuado para archivística y accesibilidad.
-- Asistentes de voz locales: la build GGUF con parakeet.cpp permite integrar ASR en pipelines de línea de comandos o servicios locales sin GPU dedicada.
-- Investigación en ASR multilingüe: al ser un ajuste fino reproducible sobre Parakeet con licencia CC BY 4.0, sirve como punto de partida para experimentos de adaptación por idioma.
-- Herramientas de accesibilidad: transcripción en tiempo real para personas con dificultades auditivas en entornos presenciales, ejecutándose en un Mac portátil.
+- Dictado por voz en aplicaciones de escritorio para macOS: el build Core ML se integra con BuilderHelmAudio y permite transcribir audio localmente en un Mac con Apple Silicon, sin enviar datos a la nube y con compilacion de los paquetes una sola vez por dispositivo.
+- Subtitulado y transcripcion de reuniones multilingues: con 25 lenguas y deteccion automatica del idioma, el modelo puede procesar grabaciones de equipos distribuidos y generar transcripciones en el idioma original de cada intervencion.
+- Asistentes de voz para aplicaciones moviles o de escritorio: al ejecutarse en dispositivo con 941 MB en Q8_0, encaja en flujos donde la privacidad del audio es requisito y no se puede depender de conectividad.
+- Herramientas de accesibilidad: conversion de voz a texto para usuarios con movilidad reducida, con latencia local y sin coste por minuto de audio procesado.
+- Pipeline de postproduccion de audio y video: transcripcion por lotes mediante `parakeet-cli` con el GGUF y Metal, generando archivos de texto sincronizables con editores.
+- Investigacion en ASR multilingue: el modelo sirve como punto de partida para fine-tunes en lenguas concretas o para comparar el rendimiento de Core ML frente a GGUF sobre el mismo checkpoint.
+- Prototipado de interfaces conversacionales: integracion del reconocedor en apps Swift para convertir comandos de voz en texto antes de pasarlos a un LLM local.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 2.500 clips retenidos de FLEURS (100 por idioma) en un Apple M5, con normalización Unicode, plegado de mayúsculas y tratamiento de puntuación idénticos en ambas builds. La puntuación global pondera cada idioma por igual.
+Evaluacion sobre 2.500 clips de FLEURS retenidos (100 por lengua), en un Apple M5, con WER ponderado equitativamente por lengua:
 
-| Idioma | WER Core ML FP16 | WER GGUF Q8_0 |
+| Lengua | Core ML FP16 WER | GGUF Q8_0 WER |
 |---|---:|---:|
-| Inglés | 4,60 % | 4,55 % |
-| Alemán | 4,63 % | 4,72 % |
-| Francés | 5,22 % | 4,93 % |
-| Neerlandés | 7,24 % | 7,37 % |
-| Checo | 10,48 % | 10,27 % |
-| Búlgaro | 11,53 % | 11,28 % |
-| Finlandés | 12,34 % | 11,84 % |
-| Croata | 13,78 % | 13,78 % |
-| Estonio | 16,98 % | 16,73 % |
-| Danés | 18,00 % | 17,77 % |
-| Griego | 36,40 % | no disponible |
-| Global (25 idiomas) | 12,61 % | 12,55 % |
+| Bulgaro | 13,15 % | 13,39 % |
+| Croata | 14,15 % | 13,73 % |
+| Checo | 12,25 % | 12,30 % |
+| Danes | 19,92 % | 19,68 % |
+| Neerlandes | 9,15 % | 9,10 % |
+| Ingles | 6,83 % | 6,78 % |
+| Estonio | 16,14 % | 16,14 % |
+| Finés | 14,51 % | 14,57 % |
+| Frances | 6,23 % | 6,27 % |
+| Aleman | 6,26 % | 6,08 % |
+| Griego | 37,49 % | no disponible (dato truncado en la model card) |
+| Global (25 lenguas) | 14,24 % | 14,19 % |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR. Tampoco se detallan métricas de latencia o throughput más allá de la evaluación en M5.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR. El resto de lenguas individuales no figura en el extracto disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: 1,27 GB para la build Core ML FP16 y 941 MB para la GGUF Q8_0; el modelo cabe holgadamente en memoria unificada de cualquier Apple Silicon.
-- GPU recomendadas: Apple Silicon (evaluado en M5); la build Core ML requiere Apple Silicon y la GGUF usa Metal en Mac.
-- Cabe en GPU de consumo: sí, en cualquier Mac con chip de la familia M; no se documenta soporte para GPU NVIDIA o AMD.
-- Opciones de despliegue: BuilderHelmAudio (Swift, Core ML) y parakeet.cpp con Metal (GGUF).
-- Latencia y throughput: no disponibles en la información proporcionada; la model card solo indica evaluación en M5 sin cifras de latencia.
+- VRAM/espacio en disco: 1,27 GB para el build Core ML FP16 y 941 MB para el GGUF Q8_0.
+- Hardware objetivo: Apple Silicon (M1 en adelante); las pruebas se realizaron en un Apple M5.
+- GPU dedicadas: no se documenta soporte para A100, H100 ni RTX 4090; el foco es la inferencia en dispositivo Apple.
+- Cabe holgadamente en cualquier Mac con Apple Silicon, incluidos modelos con 8 GB de memoria unificada.
+- Despliegue: BuilderHelmAudio (Core ML) en Swift y parakeet.cpp con Metal (GGUF) mediante `parakeet-cli`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto de audio | Licencia | Formato |
-|---|---|---|---|---|---|
-| Cadence Masubi Multilingual | ~0,6B | 25 | Ventanas de 15/30 s | CC BY 4.0 | Core ML, GGUF |
-| NVIDIA Parakeet TDT 0.6B v3 (base) | ~0,6B | 25 | Ventanas de 15/30 s | No disponible en la información | Pesos originales NVIDIA |
-| Cadence Sae EN (misma familia) | No disponible | Inglés | No disponible | No disponible | No disponible |
-| Whisper large-v3 (referencia de la categoría) | ~1,55B | ~99 | 30 s | MIT | Safetensors, GGUF, Core ML |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+|---|---|---:|---|---|---|
+| Cadence Masubi Multilingual | 0,6 B | 25 | Core ML, GGUF | CC BY 4.0 | Fine-tune de Parakeet TDT v3, WER global 14,24 % en FLEURS |
+| NVIDIA Parakeet TDT 0.6B v3 | 0,6 B | 25 | NeMo/safetensors | no disponible en la informacion | Modelo base; mismo tokenizador y cobertura linguistica |
+| Cadence Sae EN | no disponible | 1 (ingles) | no disponible | no disponible | Modelo de la misma familia centrado en ingles |
+| Whisper large-v3 | 1,55 B | ~99 | safetensors, GGUF | MIT | Referencia ASR multilingue; no se dispone de comparacion directa en la informacion |
 
-La comparación con Whisper se ofrece como referencia de categoría; no se dispone de resultados de benchmarks cruzados en la información proporcionada. Frente a su modelo base, Cadence Masubi aporta empaquetado Core ML y GGUF listo para Apple Silicon, con métricas FLEURS publicadas por idioma.
+No se dispone de datos de WER comparativos entre Cadence Masubi y Whisper u otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El WER en griego es muy alto (36,40 % en Core ML), lo que desaconseja su uso en producción para esa lengua sin validación adicional.
-- Idiomas como danés (18,00 %), estonio (16,98 %) y croata (13,78 %) presentan tasas de error elevadas frente al inglés o el alemán.
-- Solo se evaluó en FLEURS; el rendimiento en audio con ruido, acentos marcados, jerga o habla espontánea puede degradarse notablemente.
-- El ajuste solo entrenó las cuatro capas superiores del encoder y las redes predictor y joint; el resto del modelo conserva los sesgos del modelo base de NVIDIA.
-- No se documentan sesgos demográficos ni evaluaciones de robustez; se recomienda auditar antes de desplegar en dominios sensibles.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base NVIDIA Parakeet TDT 0.6B v3.
-- Requiere Apple Silicon para la build Core ML; no hay soporte documentado para GPU NVIDIA o AMD.
-- El modelo detecta el idioma automáticamente, sin control explícito documentado para forzar una lengua concreta.
-- Es exclusivamente ASR: no genera texto libre, no razona ni soporta tool calling.
+- El WER es muy desigual entre lenguas: griego alcanza 37,49 % y danes 19,92 %, frente a 6,23 % en frances o 6,26 % en aleman. Para produccion en griego o lenguas balticas conviene validar con datos propios.
+- El modelo esta limitado a Apple Silicon para el build Core ML; el GGUF requiere parakeet.cpp con soporte TDT v3 y Metal, por lo que no es portable a otras plataformas sin trabajo adicional.
+- Al ser un modelo ASR, no genera texto libre ni razona: no debe usarse como sustituto de un LLM.
+- Riesgo de errores en audio con ruido, acentos no representados en FLEURS o vocabulario tecnico especifico; no hay datos de robustez fuera de FLEURS.
+- La licencia CC BY 4.0 permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base NVIDIA Parakeet TDT 0.6B v3 antes de redistribuir.
+- El checkpoint publicado corresponde al paso 500 de un entrenamiento corto; los experimentos posteriores no se publicaron, lo que sugiere margen de mejora no explotado.
+- No se documentan sesgos demograficos ni evaluaciones de equidad; la cobertura de 25 lenguas no implica calidad homogenea.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BuilderHelm/Cadence-Masubi-Multilingual-CoreML
 - Build GGUF: https://huggingface.co/BuilderHelm/Cadence-Masubi-Multilingual-GGUF
-- Modelo base NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Modelo hermano Cadence Sae EN: https://huggingface.co/BuilderHelm/Cadence-Sae-EN
-- Perfil del autor: https://huggingface.co/BuilderHelm
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Modelo de la familia centrado en ingles: https://huggingface.co/BuilderHelm/Cadence-Sae-EN
 - Repositorio BuilderHelmAudio: https://github.com/BuilderHelm/BuilderHelmAudio
 - parakeet.cpp: https://github.com/mudler/parakeet.cpp
-- ZenVoice (homepage): https://getzenvoice.com
-- Descarga ZenVoice para Mac: https://getzenvoice.com/download
+- Web de ZenVoice: https://getzenvoice.com
+- Descarga de ZenVoice para Mac: https://getzenvoice.com/download
+- Perfil del autor: https://huggingface.co/BuilderHelm
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

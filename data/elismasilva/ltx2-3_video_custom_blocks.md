@@ -2,98 +2,87 @@
 
 ## Resumen
 
-ltx2.3_video_custom_blocks es un repositorio de codigo publicado por el usuario elismasilva que contiene bloques modulares para Modular Diffusers, pensados para la generacion conjunta de video y audio con la familia LTX 2.3. No incluye pesos: el repositorio solo aporta la logica de pipeline (condiciones explicitas, etapas y manifiesto) que se combina con un checkpoint externo, en este caso OzzyGT/LTX-2.3-Distilled-1.1. La licencia declarada es Apache 2.0 y la libreria de referencia es diffusers.
+LTX 2.3 Video custom modular blocks es un repositorio de bloques modulares para Diffusers, publicado por el usuario elismasilva, que implementa flujos de generacion conjunta de video y audio sobre el modelo base OzzyGT/LTX-2.3-Distilled-1.1. No se trata de un modelo con pesos propios, sino de codigo de orquestacion: define las etapas de un pipeline de difusion (codificacion de texto, conectores, codificadores de imagen y audio, preparacion de latentes, denoising conjunto, recorte y decodificacion) y las expone mediante la API de Modular Diffusers. El repositorio contiene exclusivamente codigo; los pesos, los medios de entrada y el DDO (presumiblemente un objeto de configuracion de despliegue) se distribuyen por separado.
 
-El problema que resuelve es de orquestacion: en lugar de una pipeline monolitica con argumentos agregados, expone las condiciones como registros explicitos (LTX2ImageCondition, LTX2AudioCondition) y divide la ejecucion en diez etapas extraibles de forma independiente (inputs, text_encoder, connectors, video_encoder, audio_encoder, reference_encoder, prepare, denoise, trim, decode). Esto permite cargar y descargar componentes por fases, algo relevante para ejecucion en GPUs con memoria limitada.
+El problema que resuelve es la rigidez de los pipelines monoliticos de text-to-video e image-to-video: aqui las condiciones se modelan como registros explicitos (condiciones de imagen con frame y fuerza, condiciones de audio con inicio y fin en la linea temporal), lo que permite combinar prompt, imagen y audio en distintas modalidades sin reescribir el pipeline. El manifiesto selecciona un flujo destilado de ocho pasos (`LTX2VideoDistilledBlocks`), y la clase base `LTX2VideoBlocks` queda exportada para configurar recetas no destiladas.
 
-Es relevante ahora por dos motivos: la generacion conjunta de video y audio con condicionamiento multimodal (texto, imagen y audio en la misma linea temporal) y la adopcion del sistema Modular Diffusers, que todavia requiere un fork especifico de la libreria (probado con 0.41.0.dev0). El flujo destilado del manifiesto funciona con 8 pasos de inferencia y un ejemplo nominal de 121 fotogramas a 24 fps (unos 5 segundos) a 704x1280.
+La relevancia es doble: por un lado, demuestra el patron de Modular Diffusers aplicado a generacion audiovisual conjunta; por otro, sirve como referencia de ingenieria para ejecutar un modelo de video de gran tamano en GPUs de 8 GiB mediante carga por etapas y offloading. La licencia es Apache 2.0 y la libreria declarada es diffusers 0.41.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion conjunta de video y audio (familia LTX 2.3) implementada como bloques de Modular Diffusers; repositorio de codigo, sin pesos |
-| Parametros totales | no disponible (el repositorio no almacena tensores de modelo) |
-| Longitud de contexto | no disponible (no aplica: modelo de difusion de video; carga nominal de 121 fotogramas a 24 fps) |
-| Tipos de cuantizacion | bfloat16 para los componentes principales y float32 para el vocoder; reutilizacion opcional de conversion FP8 en feed-forward como experimento acotado (las matematicas de cuantizacion las gestiona TorchAO/Diffusers). No se documentan GGUF ni INT8 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (repositorio de codigo; la licencia del checkpoint base debe verificarse por separado) |
-| Formato de pesos | no aplica: el repositorio no contiene pesos. Los pesos se cargan desde el checkpoint con diffusers |
-| Tareas declaradas | text-to-video, image-to-video, audio-to-video y generacion conjunta video+audio |
-| Checkpoint base | OzzyGT/LTX-2.3-Distilled-1.1 |
-| Pasos de inferencia (flujo destilado) | 8 |
-| Resolucion y duracion de ejemplo | 704x1280, 121 fotogramas, 24 fps |
-| Version de diffusers requerida | fork con diffusers.modular_pipelines.ltx2 (probado con 0.41.0.dev0) |
-| Componentes esperados | text_encoder, tokenizer, connectors, transformer, vae, audio_vae, vocoder, scheduler y guiders de video/audio |
+| Arquitectura | Difusion modular sobre transformer de video/audio (LTX-2.3); pipeline de bloques con denoising conjunto de video y audio |
+| Parametros totales | no disponible (el repositorio no contiene pesos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; la ventana temporal nominal es de 121 frames a 24 fps (aproximadamente 5 segundos) |
+| Tipos de cuantizacion | no disponible como listado oficial; se menciona conversion FP8 opcional de feed-forward como experimento acotado, con la matematica de cuantizacion delegada en TorchAO/Diffusers |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | no aplica (repositorio solo de codigo); los pesos se cargan desde el checkpoint base en formato Diffusers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un modelo de difusion de la familia LTX 2.3 que genera video y audio de forma conjunta, con un transformer de codigo local que preserva las claves del checkpoint y anade mecanismos opcionales de ejecucion: chunking de activaciones, modulacion local por fase, timesteps compactos, reutilizacion de residuales y RoPE, y callbacks de computo experimentales. Estos mecanismos son caracteristicas de ejecucion de LTX y no un soporte generico de FP8 para DDO; no se activan de forma silenciosa al cargar desde el Hub. El repositorio no entrena ni publica pesos: la parte entrenada corresponde al checkpoint base.
+El repositorio no entrena ningun modelo: es una capa de composicion sobre el checkpoint destilado LTX-2.3-Distilled-1.1. El flujo destilado se compone de diez etapas de nivel superior: validacion de entradas, codificacion de texto sin logits de LM-head, conectores que adaptan los embeddings de texto a las condiciones de video y audio, codificador de video para anclajes opcionales de imagen o video, codificador de audio para condiciones de audio en la linea temporal, codificador de referencias para IC-LoRA compatibles, preparacion de latentes, mascaras, timesteps y coordenadas posicionales, denoising conjunto con guiders y schedulers separados para video y audio, recorte de tokens de referencia antes de decodificar, y decodificacion a frames y formas de onda.
 
-El pipeline destilado se compone de diez etapas modulares: inputs (valida dimensiones y controles), text_encoder (lee estados ocultos del prompt sin logits de LM-head), connectors (adapta embeddings de texto para condicionamiento de video y audio), video_encoder y audio_encoder (codifican anclas opcionales de imagen/video y de audio en la linea temporal), reference_encoder (codifica referencias compatibles con IC-LoRA), prepare (crea latentes, mascaras, timesteps y coordenadas posicionales), denoise (denoising conjunto de video y audio con guiders y schedulers separados), trim (elimina tokens de referencia antes de decodificar) y decode (genera fotogramas y formas de onda). No se aportan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Cada etapa puede extraerse de `blocks.sub_blocks` e inicializarse por separado para ejecucion sensible a memoria. El transformer local conserva las claves del checkpoint e incluye funciones opcionales de ejecucion: chunking de activaciones, modulacion local por fase, timesteps compactos, reutilizacion de residuales y RoPE, y callbacks de computo experimentales. Estas funciones no se activan silenciosamente al cargar desde el Hub. La reutilizacion de conversion FP8 en feed-forward se describe como un experimento de computo acotado, no como soporte generico de FP8. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video a partir de texto, con audio generado de forma conjunta en la misma pasada.
-- Image-to-video: condicionamiento con una imagen anclada a un fotograma concreto mediante LTX2ImageCondition (parametros frame y strength).
-- Audio-to-video: condicionamiento con una forma de onda resampleada a la frecuencia del audio_vae, con ventana temporal definida por start_time y end_time.
-- Condicionamiento conjunto: texto + imagen + audio en la misma ejecucion.
-- Soporte de referencias IC-LoRA a traves de la etapa reference_encoder.
-- Ejecucion por etapas: cada bloque puede extraerse de blocks.sub_blocks e inicializarse por separado para entornos con memoria ajustada.
-- Flujo destilado de 8 pasos mediante la clase LTX2VideoDistilledBlocks; la clase base LTX2VideoBlocks tambien se exporta y requiere configurar sus guiders de forma explicita.
-- Salida de video codificable a MP4 (encode_video) y de audio con la frecuencia de muestreo del vocoder.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni soporte multilingue declarado.
+- Generacion de video a partir de texto (text-to-video) con audio generado de forma conjunta.
+- Generacion de video guiada por imagen (image-to-video) mediante condiciones de imagen con frame de anclaje y fuerza configurables.
+- Generacion de video condicionada por audio (audio-to-video): se suministra una forma de onda y el modelo sincroniza el video con ella.
+- Condicionamiento conjunto de imagen y audio sobre el mismo prompt.
+- Generacion de audio asociada al video, decodificada mediante un VAE de audio y un vocoder dedicado.
+- Soporte de referencias IC-LoRA opcionales a traves del codificador de referencias.
+- Control fino del proceso de inferencia: pasos, dimensiones, numero de frames, frame rate, semilla y guiders separados para video y audio.
+- Ejecucion por etapas con extraccion de sub-bloques para entornos con memoria limitada.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni soporte multilingue explicito.
 
 ## Casos de uso
 
-- Clips musicales con audio sincronizado: el modelo genera video y audio en la misma pasada, de modo que la pista sonora no se anade en postproduccion. El flujo nominal de 121 fotogramas a 24 fps cubre unos 5 segundos por generacion, adecuado para extractos promocionales.
-- Animatic a partir de storyboard: usando LTX2ImageCondition con frame=0 y strength=1.0 se anima una ilustracion fija, lo que permite validar secuencias antes de producirlas en 3D o rodaje real.
-- Doblaje y lip-sync controlado: con LTX2AudioCondition se fija una locucion concreta en una ventana temporal (por ejemplo de 0 a 5 segundos) y el modelo genera el video condicionado a esa pista, util para prototipos de localizacion de contenido.
-- Previsualizacion de VFX y entornos: el ejemplo de la model card (un musico tocando la guitarra en un pueblo del oeste) ilustra la generacion de planos de ambientacion a 704x1280 sin necesidad de sets fisicos.
-- Publicidad y contenido para redes: generacion de piezas verticales u horizontales cortas con audio integrado, ajustando altura y anchura por llamada.
-- Investigacion en pipelines modulares: las diez etapas extraibles permiten medir el coste de cada fase (codificacion de texto, denoising, decodificacion) y ensayar estrategias de offloading por componente en GPUs de 8 GiB.
-- Evaluacion de recetas destiladas y de conversion FP8: el transformer local admite reutilizacion opcional de conversion FP8 en feed-forward como experimento de computo acotado, util para comparar calidad y coste.
-- Integracion en herramientas de edicion asistida: al exponer las condiciones como registros, un editor puede construir lineas temporales con multiples anclas (imagen en el fotograma 0, audio en un intervalo) sin reescribir la pipeline.
+- Prototipado de generacion audiovisual conjunta: un equipo de investigacion puede montar un pipeline text-to-video con audio sincronizado en ocho pasos de inferencia, usando el flujo destilado como linea base reproducible con semilla fija.
+- Animacion de imagenes fijas para previsualizacion de storyboards: se parte de un fotograma clave como condicion de imagen en el frame 0 con fuerza 1.0 y se genera una secuencia de 121 frames a 24 fps para evaluar continuidad visual.
+- Doblaje y sincronizacion labial aproximada: se carga una pista de voz resampleada a la tasa del VAE de audio y se condiciona el video con una ventana temporal concreta (inicio y fin), util para generar planos de un interprete que canta o habla en sincronia.
+- Generacion de clips musicales cortos: el condicionamiento por audio permite alinear el movimiento visual con una pista musical de hasta cinco segundos, adecuado para maquetas de videoclip.
+- Experimentacion con Modular Diffusers: el repositorio sirve como plantilla para construir pipelines propios sustituyendo o reordenando sub-bloques, con condiciones modeladas como registros en lugar de argumentos monoliticos.
+- Despliegue en hardware modesto: mediante carga por etapas y offloading se puede ejecutar en una GPU de 8 GiB, lo que habilita pruebas en estaciones de trabajo con RTX 3060 Ti, 3070 o 4060 Ti en lugar de exigir un cluster.
+- Investigacion sobre control de condiciones: la separacion entre codificador de video, codificador de audio y codificador de referencias facilita ablaciones sobre que modalidad guia la generacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas tipo FVD, CLIP score, MMLU, HumanEval ni comparaciones cuantitativas con otros modelos de generacion de video, y el repositorio no aporta evaluaciones propias.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad visual, FVD, sincronizacion audio-video ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- Memoria: la documentacion indica que el ejemplo completo "asume memoria suficiente para todos los componentes" y que en una GPU de 8 GiB debe recurrirse a carga y offloading por etapas en lugar de mover la pipeline entera a CUDA. No se publican cifras exactas de VRAM para resoluciones o configuraciones concretas.
-- Precision: los componentes principales se cargan en bfloat16 y el vocoder en float32, lo que incrementa ligeramente el consumo frente a un pipeline completamente en bf16.
-- GPU recomendadas: no disponible. El unico dato de referencia es el escenario de 8 GiB con carga escalonada; no se mencionan modelos concretos (A100, H100, RTX 4090 u otros).
-- Compatibilidad con GPU de consumo: condicionada a la memoria disponible y a la estrategia de offloading; sin cifras publicadas no puede confirmarse mas alla del caso de 8 GiB con carga por etapas.
-- Despliegue: requiere el fork de Diffusers que aporta diffusers.modular_pipelines.ltx2 (probado con 0.41.0.dev0) y cargar los bloques con trust_remote_code=True. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de difusion de este tipo.
-- Latencia y throughput: no disponible. Solo se especifica el coste en pasos (8 pasos de inferencia para el flujo destilado) y la carga de trabajo nominal (121 fotogramas, 24 fps, 704x1280).
+- VRAM estimada: no disponible de forma oficial. La model card menciona explicitamente el caso de una GPU de 8 GiB, que requiere carga por etapas y offloading de componentes en lugar de mover el pipeline completo a CUDA.
+- El ejemplo minimo de pipeline completo asume memoria suficiente para todos los componentes simultaneamente: text encoder, tokenizer, conectores, transformer, VAE de video, VAE de audio, vocoder y scheduler en bfloat16, con el vocoder en float32.
+- GPU recomendadas: no se enumeran modelos concretos. Por el perfil de memoria descrito, una GPU de 24 GiB o mas permite el pipeline completo sin offloading; una GPU de 8 GiB solo es viable con ejecucion por etapas.
+- Cabe en GPU de consumo: si, segun la model card, en tarjetas de 8 GiB con la estrategia de carga escalonada. No se garantiza latencia ni throughput.
+- Opciones de despliegue: Diffusers 0.41.0 con ModularPipelineBlocks y `trust_remote_code=True`; se desaconseja inyectar forks historicos. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
+- Latencia y throughput: no disponibles. El flujo destilado usa ocho pasos de inferencia, lo que reduce el coste frente a recetas no destiladas, pero no se aportan tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo o componente | Que aporta | Parametros | Contexto o duracion | Pasos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| elismasilva/ltx2.3_video_custom_blocks | Bloques modulares y condiciones explicitas para LTX 2.3 | no aplica (solo codigo) | 121 fotogramas a 24 fps en el ejemplo | 8 (destilado) | Apache 2.0 | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| LTX2VideoBlocks (clase base del mismo modulo) | Flujo no destilado; obliga a configurar guiders | no disponible | no disponible | no disponible | Apache 2.0 (mismo repositorio) | Incluida en el mismo modulo de confianza |
-| OzzyGT/LTX-2.3-Distilled-1.1 | Checkpoint que aporta los pesos y la configuracion | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base declarado) |
-
-No se dispone de datos de otros modelos comparables (parametros, contexto, rendimiento o licencia) en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye datos de parametros, contexto ni rendimiento de modelos alternativos, y este repositorio es una capa de codigo sobre un checkpoint concreto, por lo que una comparacion rigurosa exigiria especificaciones del modelo base y de sus competidores que no se han suministrado.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene unicamente codigo: sin el checkpoint OzzyGT/LTX-2.3-Distilled-1.1 y sus componentes no hay inferencia posible.
-- Requiere un fork especifico de Diffusers con diffusers.modular_pipelines.ltx2, probado con 0.41.0.dev0; una release estandar de Diffusers no es compatible.
-- La carga se hace con trust_remote_code=True, lo que implica ejecutar codigo remoto: la model card recomienda fijar una revision concreta (revision="<reviewed-commit>") por reproducibilidad y seguridad.
-- Una sola linea temporal de audio de origen se comparte en todo el lote de salida; no esta implementada la generacion de audio independiente por prompt.
-- La rejilla de fotogramas es causal y sigue el patron 8n+1 (121 fotogramas para el caso nominal de cinco segundos); otros recuentos pueden no ser validos.
-- El soporte de FP8 es un experimento de computo acotado y no un modo de cuantizacion oficial; TorchAO/Diffusers gestiona las matematicas de cuantizacion.
-- No hay resultados de benchmarks publicados, ni datos de sesgos, ni evaluacion de calidad reportada por terceros; el repositorio registra 0 descargas y 0 likes en la informacion disponible.
-- No se declaran idiomas soportados, lo que impide planificar despliegues multilingues con garantias.
-- La licencia Apache 2.0 cubre este repositorio de codigo; la licencia del checkpoint base y de sus pesos debe comprobarse por separado antes de un uso comercial.
-- La fecha de creacion y ultima actualizacion registradas son del 10 de octubre de 2026 y no hay historial de mantenimiento posterior en los datos disponibles.
+- El repositorio contiene solo codigo: no incluye pesos, medios de entrada ni DDO, que deben obtenerse por separado. No es un modelo autonomo.
+- Requiere `trust_remote_code=True` para cargar los bloques, lo que implica ejecutar codigo del autor; conviene fijar una revision concreta (commit revisado) para reproducibilidad y seguridad.
+- Dependencia estricta de diffusers 0.41.0 y de un entorno Torch/Transformers compatible con el checkpoint; inyectar forks historicos puede romper el pipeline.
+- La linea temporal de audio es unica y compartida por todo el lote de salida: no se implementa audio independiente por prompt.
+- El flujo destilado esta pensado para el checkpoint LTX-2.3-Distilled-1.1; la clase base requiere configurar los guiders explicitamente y los valores por defecto neutros no seleccionan una receta especifica de checkpoint.
+- Las funciones de chunking de activaciones, modulacion por fase, timesteps compactos y callbacks de computo son opcionales y no se activan al cargar desde el Hub; el soporte FP8 es experimental y acotado, no un soporte generico.
+- Riesgo de alucinacion visual y de desalineacion entre audio y video no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad en produccion.
+- Sesgos conocidos: no documentados. Al depender de un checkpoint de difusion de video, es esperable heredar los sesgos de sus datos de entrenamiento, pero no se aporta informacion al respecto.
+- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingue de los prompts.
+- Uso comercial: la licencia del repositorio es Apache 2.0, pero la del checkpoint base debe verificarse por separado antes de un despliegue comercial.
+- Sin descargas ni likes en el momento de la consulta: no hay evidencia de comunidad ni de validacion externa del codigo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/elismasilva/ltx2.3_video_custom_blocks
-- Modelo base declarado: https://huggingface.co/OzzyGT/LTX-2.3-Distilled-1.1
-- Documentacion de Modular Diffusers citada en la model card: https://huggingface.co/docs/diffusers/main/en/modular_diffusers/overview
-- Papers, blogs, repositorios adicionales o demos: no disponibles en la informacion proporcionada.
+- Modelo base: https://huggingface.co/OzzyGT/LTX-2.3-Distilled-1.1
+- Documentacion de Modular Diffusers: https://huggingface.co/docs/diffusers/main/en/modular_diffusers/overview
+- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos.

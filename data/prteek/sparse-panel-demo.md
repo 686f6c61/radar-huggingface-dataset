@@ -2,106 +2,91 @@
 
 ## Resumen
 
-`prteek/sparse-panel-demo` es un repositorio de código, no un modelo con pesos publicados. Contiene una red neuronal pequeña en PyTorch que estima un **nivel prevaleciente suave** (la tendencia subyacente, sin el ruido diario) para cada combinación de localización y día de un panel, para dos magnitudes relacionadas de forma simultánea. Está pensada para observaciones que son medias diarias ruidosas, con huecos largos y con series que pueden faltar por completo. El autor la desarrolló para el artículo sobre suavizado conjunto de PM2.5 y PM10 y alimenta el Space de demostración del mismo nombre.
+`prteek/sparse-panel-demo` es un modelo de series temporales en formato de panel (panel data) desarrollado por el usuario prteek para estimar un "nivel prevalente" suavizado en ubicaciones con observaciones diarias ruidosas, huecos largos y series completamente ausentes. No se trata de un modelo de lenguaje ni de un transformer generativo: es una red neuronal pequena en PyTorch que aprende, para cada ubicacion y dia, un nivel latente suave de hasta dos magnitudes relacionadas simultaneamente (por defecto PM2.5 y PM10). El repositorio contiene el codigo y la receta de entrenamiento, no pesos preentrenados.
 
-Técnicamente no es un transformer ni un modelo de lenguaje: es un perceptrón multicapa con una embedding de área de 8 dimensiones, un desplazamiento por estación penalizado y una base temporal de funciones gaussianas fijas, con un tronco compartido de dos capas de 64 unidades y dos cabezas lineales (una por contaminante). El modelo se ajusta a un panel concreto; no es transferible entre paneles ni rangos de fechas. Sobre los 12 sensores de Pekín y cuatro años de datos del conjunto Beijing Multi-Site Air Quality, el ajuste tarda unos segundos en CPU.
+La relevancia del modelo es metodologica: aborda el problema de la imputacion y suavizado en paneles dispersos mediante una formulacion que combina embeddings de ubicacion (con retroceso a nivel de area), una base temporal de funciones gaussianas fijas y una perdida de verosimilitud gaussiana enmascarada con penalizacion de curvatura. Fue desarrollado para el articulo de blog "Smooth Levels from Sparse, Gappy Panels" y alimenta el Space de demostracion del mismo autor.
 
-La relevancia es metodológica más que de producto: muestra cómo combinar una verosimilitud gaussiana enmascarada (que pondera cada media diaria por el número de lecturas `n` que la respaldan) con una penalización de curvatura aplicada a toda la rejilla de días, observados o no. El propio autor advierte de que un GAM de efectos mixtos con suavidad fijada a mano rinde igual o mejor, y el repositorio no registra descargas ni interacciones, por lo que debe tratarse como material de replicación y experimentación, no como componente listo para producción.
+Al ser un modelo especifico de panel, sus embeddings y base temporal solo aplican al panel y rango de fechas con el que se ajusta. El ajuste sobre los datos de referencia (12 estaciones, cuatro anos de Pekin) tarda unos segundos en CPU. La licencia es CC BY 4.0 y el modelo se distribuye como codigo fuente, no como artefacto de pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feedforward (MLP) con embeddings de localización (8 dimensiones de área más un desplazamiento por estación penalizado) y base temporal de funciones gaussianas fijas; no es un transformer ni un modelo de lenguaje |
-| Parámetros totales | No disponible (el autor no publica el recuento; el tamaño depende del número de áreas del panel y de la resolución de la base temporal) |
-| Parámetros activos | No aplica (no es un modelo Mixture of Experts) |
-| Longitud de contexto | No aplica (no procesa secuencias de tokens; el equivalente es el rango de fechas del panel ajustado) |
-| Tipos de cuantización | No disponible (no se publican pesos entrenados que puedan cuantizarse) |
-| Idiomas soportados | No aplica (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal feedforward (MLP de 2 capas ocultas de 64 unidades con SiLU) con embeddings de ubicacion y base temporal gaussiana fija; dos cabezas lineales de salida |
+| Parametros totales | no disponible (depende del numero de areas y estaciones del panel; el articulo no publica el recuento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; cubre el rango de fechas del panel de ajuste (en el ejemplo, cuatro anos de datos diarios) |
+| Tipos de cuantizacion | no disponible (no se distribuyen pesos; el modelo se entrena en el panel del usuario) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | No hay pesos publicados: el repositorio contiene código Python (`model.py`, `example.py`) para PyTorch y la receta de entrenamiento; los pesos se generan al ajustar el modelo a un panel concreto |
-| Pipeline de Hugging Face | No disponible |
-| Tareas declaradas | Series temporales, datos de panel, datos faltantes, suavizado, imputación, calidad del aire |
-| Datos del artículo | Beijing Multi-Site Air Quality (Song Chen, 2017, UCI), 12 estaciones, cuatro años, PM2.5 y PM10 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-10-26 / 2026-10-26 |
+| Formato de pesos | no aplica; el repositorio contiene codigo Python (`model.py`, `example.py`), no pesos entrenados |
 
 ## Arquitectura y entrenamiento
 
-Cada fila del panel es una localización y un día, con hasta dos objetivos (`y1`, `y2`, en escala logarítmica y estandarizados). La entrada se construye como `x = [e_área + e_estación, b(t)]`, donde la embedding de área tiene 8 dimensiones y el desplazamiento de estación arranca cerca de cero y se penaliza, de modo que una estación con pocos datos tiende a su área. La base temporal son funciones gaussianas `b_k(t) = exp(-0,5·((t - c_k)/w)^2)` con centros cada `w` días, lo que impone que el nivel sea una función suave del tiempo. El tronco son dos capas de 64 unidades con activación SiLU y una cabeza lineal por objetivo: un día en el que solo se observó un contaminante sigue entrenando las representaciones de las que depende el otro.
+La red codifica cada fila (ubicacion x dia) como la concatenacion de un embedding de 8 dimensiones por area, un offset por estacion inicializado cerca de cero y penalizado con L2, y una base temporal compuesta por funciones gaussianas fijas con centros separados cada `w` dias (30 por defecto). Sobre esa representacion se aplica un tronco compartido de dos capas de 64 unidades con activacion SiLU y dos cabezas lineales, una por magnitud objetivo. El offset por estacion permite que una estacion con pocos datos retroceda hacia el comportamiento de su area.
 
-La pérdida es una log-verosimilitud gaussiana negativa promediada solo sobre las celdas observadas: como el valor observado es una media de `n` lecturas, su varianza alrededor del nivel se modela como `σ_j²/n + τ_j²`, con `σ_j` y `τ_j` aprendidos por objetivo; un objetivo ausente se enmascara, no se descarta. Se añaden una penalización de curvatura `λ · media((μ_{t+1} - 2μ_t + μ_{t-1})²)` calculada sobre la serie predicha de cada localización en toda la rejilla de días (observados o no), que mantiene el nivel suave a través de los huecos, y una L2 pequeña sobre los desplazamientos de estación. El entrenamiento es Adam a lote completo con schedule coseno: `rough` = 1e5, `spacing` = 30 días, ancho oculto 64, tasa de aprendizaje 5e-3, weight decay 1e-4, `station_l2` = 1e-3, 1000 pasos de schedule, 100 pasos de entrenamiento y semilla 0. Para un modelo de un solo objetivo se pasa `use=["PM2.5"]` a `fit`. Las lecturas de entrada van en formato largo con columnas `station`, `area`, `date`, `pollutant`, `value` (media diaria > 0, modelada en log) y `n`.
+La perdida es una verosimilitud gaussiana negativa enmascarada: cada valor observado es una media de `n` lecturas con varianza `sigma_j^2 / n + tau_j^2`, con `sigma_j` y `tau_j` aprendidos por objetivo, y se promedia solo sobre celdas observadas (un objetivo ausente se enmascara, no se elimina). Se anaden una penalizacion de curvatura (segunda diferencia sobre la serie predicha de cada ubicacion en toda la rejilla de dias, observada o no) que fuerza suavidad a traves de los huecos, y una penalizacion L2 sobre los offsets de estacion. El entrenamiento es Adam en lote completo con schedule coseno de tasa de aprendizaje (5e-3), weight decay 1e-4, 100 pasos y semilla 0; los hiperparametros se eligieron por validacion cruzada con look-ahead en el articulo de blog.
+
+Incluye dos opciones desactivadas por defecto: correccion de sesgo por desigualdad de Jensen (`jensen: True`, que aprende `b` por objetivo con tasa propia `b_lr` de 0.05) y pesos por fila (`fit(..., weights=...)`), que con pesos Exp(1) aleatorios sobre varios ajustes produce un ensemble tipo bootstrap para bandas de confianza.
 
 ## Capacidades
 
-- Estimación conjunta del nivel prevaleciente de dos magnitudes relacionadas (por defecto PM2.5 y PM10) para cada localización y día del panel.
-- Predicción de toda la rejilla localización × día, incluidas las celdas sin observación, mediante `predict(model, enc, enc.grid())`.
-- Manejo nativo de huecos largos y de series completamente ausentes, gracias al respaldo sobre la embedding de área.
-- Ponderación explícita por el número de lecturas `n` que respalda cada media diaria, con varianza heterocedástica aprendida por objetivo.
-- Enmascaramiento de objetivos ausentes: un día con un solo contaminante observable sigue aportando señal al tronco compartido.
-- Configuración de los nombres de objetivo en `model.TARGETS`, lo que permite reutilizar el código para otras parejas de magnitudes.
-- Modo de un solo objetivo mediante el parámetro `use` de `fit`.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, agentes, capacidades multilingües, visión, audio ni modo de razonamiento: no es un modelo de lenguaje y esas filas no aplican.
+- Estimacion de nivel latente suavizado para cada ubicacion y dia, incluidas celdas no observadas.
+- Modelado conjunto de dos magnitudes relacionadas (por defecto PM2.5 y PM10), de modo que un dia con solo un objetivo observado entrena las representaciones compartidas.
+- Manejo nativo de datos faltantes: series completas ausentes y huecos largos, con retroceso de estacion a area.
+- Ponderacion de observaciones por numero de lecturas (`n`) detras de cada media diaria.
+- Correccion opcional del sesgo de escala logaritmica mediante el parametro `jensen`.
+- Generacion de bandas de confianza mediante ensemble bootstrap con pesos aleatorios por fila.
+- Ajuste rapido en CPU (unos segundos en el panel de referencia de 12 estaciones y cuatro anos).
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es un modelo estadistico de panel.
 
 ## Casos de uso
 
-- Imputación de series de calidad del aire en redes de sensores con caídas: el modelo reconstruye el nivel diario de PM2.5 y PM10 en estaciones con huecos de semanas y en estaciones sin datos, apoyándose en el área a la que pertenecen.
-- Construcción de paneles completos para estudios epidemiológicos: los modelos de salud que cruzan exposición y mortalidad necesitan una rejilla sin faltantes; aquí se obtiene una estimación suave por estación y día con incertidumbre modelada por `σ_j²/n + τ_j²`.
-- Suavizado de series con pocas lecturas diarias: al ponderar por `n`, las medias basadas en dos o tres lecturas no arrastran el nivel tanto como las basadas en veinticuatro, algo que una media móvil simple no distingue.
-- Detección de episodios frente a la tendencia: comparar el valor observado con el nivel prevaleciente permite separar una subida real de una fluctuación de muestreo; útil para alertas de contaminación.
-- Punto de partida para predicción a corto plazo: el nivel suavizado y sin huecos sirve como entrada o como base de comparación para modelos de ahora-casting que no toleran faltantes.
-- Calibración de estaciones nuevas: una estación con pocos meses de histórico puede integrarse en el ajuste y quedar anclada a su área hasta acumular datos propios.
-- Docencia y replicación metodológica: `example.py` ajusta la red a un panel sintético y predice todas las celdas, lo que permite reproducir el método en unos segundos sin infraestructura.
-- Comparación de baselines en investigación aplicada: permite contrastar frente a un GAM de efectos mixtos con suavidad fijada a mano, que en el artículo rinde igual o mejor, para justificar la elección de método.
+- Imputacion de series de calidad del aire: ajustar el modelo al panel de estaciones de una ciudad para obtener una estimacion diaria de PM2.5 y PM10 en cada estacion, incluidos los dias sin lectura, aprovechando la suavidad temporal y el retroceso a area.
+- Reconstruccion de series historicas con huecos: cuando una estacion estuvo fuera de servicio durante meses, el modelo rellena el nivel prevalente a partir de la base temporal y de las estaciones vecinas de su area.
+- Armonizacion de paneles multi-fuente: combinar mediciones de redes de sensores oficiales y de bajo coste con distinto numero de lecturas por media, usando el parametro `n` para ponderar cada observacion segun su fiabilidad.
+- Analisis de tendencias a largo plazo: obtener una curva de nivel suavizada por estacion para estudiar tendencias estacionales o interanuales sin que el ruido diario domine la senal.
+- Deteccion de anomalias por residuo: comparar la observacion diaria con el nivel predicho por el modelo; desviaciones grandes respecto a la banda de confianza bootstrap pueden senalar episodios de contaminacion o fallos de sensor.
+- Generacion de bandas de incertidumbre para informes: ejecutar varios ajustes con pesos Exp(1) aleatorios y escalar la dispersion del ensemble para producir intervalos de confianza calibrados.
+- Prototipado metodologico en docencia o investigacion: el codigo es compacto (`model.py` y `example.py`) y se ejecuta tal cual sobre un panel sintetico, lo que facilita experimentar con penalizaciones de curvatura y espaciados de la base temporal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas comparativas con métricas de error (RMSE, MAE, cobertura de intervalos) ni comparaciones numéricas frente a alternativas; solo referencias cualitativas.
-
-| Aspecto | Dato disponible |
-|---|---|
-| Métricas estándar (MMLU, HumanEval, GSM8K, etc.) | No aplica (no es un modelo de lenguaje) |
-| Métricas de imputación o suavizado (RMSE, MAE, CRPS) | No disponible en la información proporcionada |
-| Tiempo de ajuste | Unos segundos en CPU sobre 12 estaciones y cuatro años de datos de Pekín |
-| Comparación con alternativas | El autor indica que un GAM de efectos mixtos con suavidad fijada a mano rinde igual o mejor |
-| Validación | Selección de hiperparámetros por validación cruzada con look-ahead, según el artículo |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas comparativas numericas; unicamente menciona que, en el articulo de blog, un GAM de efectos mixtos con suavidad fijada manualmente rinde igual o mejor que esta red.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la práctica; el modelo es una MLP diminuta y se ejecuta en CPU.
-- GPU recomendadas: ninguna en particular; el autor documenta ajustes de unos segundos en CPU para el panel de referencia. Cualquier GPU consumer permite ejecutarlo, pero no aporta ventaja relevante.
-- Cabe en GPU consumer: sí, con margen amplio; también en CPU de un portátil.
-- Memoria: el entrenamiento es a lote completo y la penalización de curvatura cubre todas las localizaciones × días, por lo que el consumo crece con el tamaño del panel; en paneles grandes la memoria, no la capacidad de cómputo, es el límite.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI (no hay pesos ni tokenizador). Se usa como módulo Python dentro de un script o servicio propio; existe una demo pública en Hugging Face Spaces.
-- Latencia y throughput: no disponibles de forma numérica; el coste dominante es el ajuste completo (100 pasos de Adam a lote completo), no la predicción.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo se entrena y predice en CPU con un consumo de memoria que crece con el tamano del panel (entrenamiento en lote completo y penalizacion sobre toda la rejilla ubicacion x dia).
+- GPU recomendadas: no se especifican; el ajuste de referencia (12 estaciones, cuatro anos) tarda unos segundos en CPU, por lo que no requiere acelerador.
+- Cabe en GPU de consumo: si, aunque no es necesario; cualquier GPU moderna puede ejecutarlo, pero el cuello de botella es la memoria del panel, no la potencia de calculo.
+- Opciones de despliegue: ejecucion directa con PyTorch (`model.py`), sin integracion documentada con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles; el autor solo indica que el ajuste de referencia tarda unos segundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / alcance | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `prteek/sparse-panel-demo` | MLP con embeddings de localización y base gaussiana temporal | No disponible | No aplica (rango de fechas del panel) | CC BY 4.0 | Código y receta en Hugging Face; sin pesos entrenados |
-| GAM de efectos mixtos con suavidad fijada a mano (baseline del artículo) | Modelo aditivo generalizado | No disponible | No aplica | No disponible (depende de la implementación) | Implementaciones estadísticas estándar; el autor lo sitúa igual o mejor que esta red |
-| Media móvil o interpolación sobre la serie | Método no paramétrico | No aplica | No aplica | No aplica | Universal, sin dependencias |
-| Modelos neuronales de imputación de paneles de otras familias | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas directamente comparables en la información disponible |
+| prteek/sparse-panel-demo | MLP con embeddings y base temporal gaussiana | no disponible | Panel y rango de fechas de ajuste | CC BY 4.0 | Codigo en Hugging Face |
+| GAM de efectos mixtos (referencia del articulo) | Modelo aditivo generalizado | no aplica | Panel y rango de fechas de ajuste | no disponible | Implementacion externa, no incluida en el repo |
+| Media movil sobre datos completos | Metodo estadistico simple | no aplica | Serie por estacion | no aplica | Trivial de implementar |
+
+La model card senala explicitamente que el GAM de efectos mixtos con suavidad fijada manualmente es una alternativa solida que rinde igual o mejor. No se dispone de datos para comparar con otros modelos neuronales de imputacion de paneles.
 
 ## Limitaciones y advertencias
 
-- No es transferible: las embeddings de localización y la base temporal son específicas de un panel y un rango de fechas; para localizaciones o fechas nuevas hay que reajustar.
-- No hay pesos entrenados publicados. El repositorio contiene código y receta; cualquier uso implica entrenar sobre datos propios y validar el resultado.
-- La suavidad es una decisión de diseño, no un parámetro objetivo. La validación cruzada que puntúa contra lecturas ruidosas premia seguir episodios cortos y tiende a infra-suavizar; `rough` y `spacing` deben tratarse como elecciones sobre cuánto debe suavizarse el nivel.
-- Sesgo de escala logarítmica: al ajustar sobre logaritmos de medias calculadas con pocas lecturas, el nivel queda ligeramente por debajo de una media móvil sobre datos completos (desigualdad de Jensen).
-- Un GAM de efectos mixtos con suavidad fijada a mano es una alternativa fuerte y, según el artículo, rinde igual o mejor; conviene justificar la elección de la red.
-- La memoria crece con el tamaño del panel por el entrenamiento a lote completo y la penalización sobre toda la rejilla; no se documentan estrategias de mini-batch.
-- Cobertura limitada a dos magnitudes relacionadas y a datos horarios agregados a media diaria; no se documenta su comportamiento con otras frecuencias temporales ni con más de dos objetivos.
-- No hay validación externa ni evidencias de adopción: el repositorio no registra descargas ni likes, y la búsqueda web realizada no devolvió resultados relevantes sobre el modelo ni sobre su artículo, por lo que no se ha podido contrastar de forma independiente.
-- Licencia CC BY 4.0: permite uso comercial y obras derivadas con atribución. Los datos del artículo (Beijing Multi-Site Air Quality, Song Chen 2017) se distribuyen también bajo CC BY 4.0 y requieren citar el DOI de UCI.
-- Advertencia sobre el artículo: el enlace a alphaXiv se reproduce tal como lo facilita el autor; su contenido no se ha podido verificar en la búsqueda realizada.
+- No transferible: los embeddings de ubicacion y la base temporal son especificos de un panel y rango de fechas; hay que reajustar para nuevas ubicaciones o fechas.
+- La suavidad es una decision de diseno: la validacion cruzada contra lecturas ruidosas tiende a infra-suavizar, por lo que `rough` y `spacing` deben tratarse como elecciones sobre el grado de suavizado deseado.
+- Sesgo de escala logaritmica: al ajustarse sobre logaritmos de medias con pocas lecturas, el nivel queda por defecto ligeramente por debajo de una media movil de datos completos (desigualdad de Jensen); hay que activar `jensen` para corregirlo.
+- Memoria: el entrenamiento es en lote completo y la penalizacion cubre toda la rejilla ubicacion x dia, por lo que el consumo de memoria crece con el tamano del panel.
+- No incluye pesos entrenados: el repositorio solo contiene codigo y receta; cualquier uso requiere ajustar el modelo al panel propio.
+- Sin capacidades de lenguaje, vision ni agentes; no es adecuado para tareas fuera del modelado de paneles de series temporales.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; conviene revisar los terminos de los datos de origen (Beijing Multi-Site Air Quality, tambien CC BY 4.0) si se redistribuyen resultados.
+- Riesgo de sobreajuste en estaciones con muy pocos datos, mitigado solo parcialmente por el retroceso al area y la penalizacion L2 sobre offsets.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/prteek/sparse-panel-demo
-- Conjunto de datos de la demo: https://huggingface.co/datasets/prteek/sparse-panel-demo
-- Space de demostración: https://huggingface.co/spaces/prteek/sparse-panel-demo
-- Artículo citado por el autor (alphaXiv): https://www.alphaxiv.org/abs/2610.pm25-pm10-joint-smoothing
-- Conjunto de datos original (UCI, Beijing Multi-Site Air Quality, Song Chen 2017): https://doi.org/10.24432/C5RK5G
-- Búsqueda web: no se han encontrado resultados relevantes sobre este modelo, su artículo o implementaciones de terceros.
+- Modelo en Hugging Face: https://huggingface.co/prteek/sparse-panel-demo
+- Dataset de demostracion: https://huggingface.co/datasets/prteek/sparse-panel-demo
+- Space de demostracion: https://huggingface.co/spaces/prteek/sparse-panel-demo
+- Articulo de blog: https://huggingface.co/blog/prteek/sparse-panel-modelling
+- Dataset original Beijing Multi-Site Air Quality (UCI): https://doi.org/10.24432/C5RK5G

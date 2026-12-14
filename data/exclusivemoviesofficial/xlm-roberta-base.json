@@ -5,7 +5,7 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/xlm-roberta-base",
   "created_at": "2026-12-09T04:10:42.000Z",
-  "updated_at": "2026-12-09T04:18:03.000Z",
+  "updated_at": "2026-12-13T07:08:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -226,7 +226,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

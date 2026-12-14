@@ -2,115 +2,102 @@
 
 ## Resumen
 
-FORGE (FOG Representation via Generative Encoding) es un conjunto de codificadores auto-supervisados para la deteccion de episodios de congelacion de la marcha (Freezing of Gait, FOG) en enfermedad de Parkinson a partir de un unico acelerometro situado en la zona lumbar baja. Lo publica el usuario Liornis en Hugging Face bajo licencia MIT. El modelo se preentrena mediante autoencodificacion enmascarada (masked autoencoding) sobre 11.724 horas (aproximadamente 21 millones de ventanas) de grabaciones domiciliarias sin etiquetar procedentes de 65 participantes, y despues se ajusta para deteccion de FOG unicamente sobre la cohorte DeFOG de 57 participantes.
+FORGE (FOG Representation via Generative Encoding) es un conjunto de codificadores auto-supervisados para la deteccion de freezing of gait (FOG) en pacientes con enfermedad de Parkinson a partir de un unico acelerometro lumbar. Lo desarrolla el autor Liornis y se distribuye con licencia MIT. No es un modelo de lenguaje: es un modelo de series temporales especializado en clasificacion de ventanas de acelerometria, preentrenado mediante masked autoencoding sobre 11.724 horas (unos 21 millones de ventanas) de registros domiciliarios sin etiquetar de 65 participantes.
 
-El problema que aborda es la generalizacion entre cohortes: la mayoria de detectores de FOG se degradan al cambiar de estudio, de protocolo, de dispositivo o de estado de medicacion. FORGE se evalua sin entrenamiento en la cohorte objetivo (zero-shot) en cuatro cohortes externas, y reporta una concordancia a nivel clinico con la anotacion experta por video: ICC(%TF) = 0,899 [0,700; 0,970] en la cohorte FogAtHome-provoking con un solo IMU.
+El modelo se presenta en tres variantes de contexto temporal: LC (ventana de 1000 frames, 14,1 M de parametros), MC (500 frames, 14,1 M) y SC (200 frames, 12,9 M). Sobre estos codificadores se entrenan cabezas BiGRU de clasificacion con el cohorte DeFOG (57 participantes) y se evalua sin entrenamiento en el cohorte objetivo sobre cuatro cohortes externas. El resultado principal es un ICC(%TF) de 0,899 [0,700, 0,970] frente a anotacion experta por video en un cohorte independiente.
 
-Es relevante porque demuestra que el preentrenamiento auto-supervisado sobre datos no etiquetados de la vida diaria mejora de forma medible la transferencia a cohortes externas respecto a entrenar desde cero de forma supervisada (por ejemplo, +0,212 de AUROC en tDCS-FOG). No es un modelo linguistico: es un modelo de clasificacion de series temporales de sensores inerciales, con 12,9-14,1 millones de parametros por codificador y ventanas de 200, 500 o 1000 fotogramas.
+Su relevancia actual radica en que demuestra que el preentrenamiento auto-supervisado sobre datos domiciliarios no etiquetados mejora de forma medible la deteccion de FOG respecto al entrenamiento supervisado desde cero, y que un unico IMU lumbar puede sostener un detector con buena discriminacion bajo cambios de estudio, protocolo y dispositivo, aunque el umbral fijo de operacion no siempre transfiere.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador auto-supervisado tipo autoencoder enmascarado (MAE) sobre representaciones espectrales-temporales de series temporales; numero de capas y dimension oculta no disponibles |
-| Parametros totales | 14.147.072 (contextos LC y MC), 12.918.272 (contexto SC) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | ventanas de 1000 fotogramas (LC), 500 fotogramas (MC) y 200 fotogramas (SC); la frecuencia de muestreo no se especifica |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors sin cuantizar) |
-| Idiomas soportados | no aplica (modelo de series temporales de acelerometro, no linguistico) |
+| Arquitectura | Codificador transformer con masked autoencoding (MAE) sobre series temporales; cabezas BiGRU para clasificacion |
+| Parametros totales | 14.147.072 (LC y MC); 12.918.272 (SC) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1000 frames (LC), 500 frames (MC), 200 frames (SC) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con metadatos de cadena: name, context, phase, fold, seed y la configuracion `experiment`) |
-| Tamano del repositorio | 2,1 GB |
-| Modalidad de entrada | acelerometro unico en zona lumbar baja |
-| Pipeline declarado | other |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-FORGE es una familia de codificadores auto-supervisados que aprenden representaciones espectrales-temporales de senales de acelerometro mediante autoencodificacion enmascarada. Se publican tres variantes segun la longitud de ventana de contexto: LC (1000 fotogramas, `encoders/lc.safetensors`), MC (500 fotogramas, `encoders/mc.safetensors`) y SC (200 fotogramas, `encoders/sc.safetensors`). El preentrenamiento usa 11.724 horas de grabaciones domiciliarias sin etiquetar de 65 participantes, lo que equivale a unos 21 millones de ventanas. La model card no detalla la composicion del dataset, la funcion de perdida ni el numero de tokens o epocas.
+FORGE emplea un esquema de preentrenamiento auto-supervisado tipo masked autoencoder sobre senales de acelerometro de un solo eje lumbar. El preentrenamiento usa 11.724 horas (aproximadamente 21 millones de ventanas) de grabaciones domiciliarias sin etiquetar de 65 participantes. Se liberan tres codificadores con distintas ventanas de contexto (LC, MC y SC), que comparten el mismo paradigma de enmascarado y reconstruccion espectral-temporal.
 
-Sobre el codificador congelado se entrenan cabezas de clasificacion en tres fases distintas (`probe`, `finetune` y `supervised`) y tres particiones de validacion cruzada a nivel de participante sobre la cohorte DeFOG (57 participantes), con semilla 42. La comparacion controlada del articulo enfrenta dos ramas que solo difieren en la inicializacion del codificador, con el mismo entrenamiento posterior: auto-supervisado frente a supervisado desde cero. El detector liberado promedia nueve cabezas (3 particiones x 3 semillas) sobre un unico codificador congelado; el lanzamiento publica las 27 cabezas de la semilla 42, cuya ensembla de tres particiones queda a unos 0,02 de los numeros de nueve cabezas. El punto de operacion de DeFOG es 0,35. La publicacion es solo de pesos: no incluye configuracion de entrenamiento, estado del optimizador ni rutas locales, y la carga no ejecuta codigo serializado con pickle.
+El ajuste downstream se realiza exclusivamente sobre el cohorte DeFOG (57 participantes) con validacion cruzada a nivel de participante en 3 folds. Para cada contexto y fold se publican tres fases de pesos: probe (sonda congelada), finetune y supervised (entrenamiento desde cero como control). El detector liberado es un ensemble de nueve cabezas BiGRU (3 folds x 3 semillas: 42, 43, 44) sobre el codificador MC congelado, con un punto de operacion fijo de 0,35 heredado de DeFOG. La innovacion principal es el uso de datos domiciliarios no etiquetados para aprender representaciones transferibles, evaluadas en regimen zero-shot sobre cohortes externas.
 
 ## Capacidades
 
-- Deteccion binaria de episodios de congelacion de la marcha (FOG) a partir de la senal de un acelerometro lumbar.
-- Estimacion del porcentaje de tiempo en congelacion (%TF) con concordancia tipo clinico frente a anotacion experta por video (ICC = 0,899 en FogAtHome-provoking).
-- Extraccion de representaciones auto-supervisadas reutilizables: los codificadores preentrenados se pueden congelar y usar como extractor de caracteristicas con cabezas ligeras (fase `probe`).
-- Transferencia zero-shot a cohortes externas sin entrenamiento en la cohorte objetivo (cuatro cohortes evaluadas).
-- Tres contextos temporales alternativos (200, 500 y 1000 fotogramas) para ajustar la latencia y el alcance temporal del detector.
-- Clasificacion de ventanas individuales con posterior agregacion a nivel de registro para obtener %TF.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision ni audio.
-- Capacidades multilingues: no aplica.
+- Deteccion de freezing of gait a partir de acelerometria lumbar de un solo sensor.
+- Clasificacion de ventanas temporales en tres resoluciones de contexto (200, 500 y 1000 frames).
+- Extraccion de representaciones auto-supervisadas reutilizables para otras tareas de series temporales.
+- Inferencia con codificador congelado mas sonda ligera (frozen probe), lo que reduce el coste de adaptacion.
+- Ensemble de nueve cabezas con estimacion de incertidumbre mediante intervalos de confianza publicados.
+- Evaluacion cross-study, cross-protocol y cross-device documentada en cuatro cohortes externas.
+- No soporta tool calling, agentes, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Monitorizacion ambulatoria domiciliaria de pacientes con Parkinson: el codificador MC, preentrenado precisamente con grabaciones de la vida diaria, procesa la senal de un unico acelerometro lumbar y estima el %TF sin necesidad de anotacion experta ni de personal en la habitacion.
-- Deteccion de FOG en ensayos clinicos con protocolos provocativos: el rendimiento en tDCS-FOG (AUROC 0,917; ICC 0,876) lo hace util para cuantificar el efecto de intervenciones comparando el %TF antes y despues del tratamiento.
-- Cribado y seguimiento longitudinal personalizado: al mantener el punto de operacion 0,35 se pueden generar series temporales de episodios por paciente para analizar tendencias semanales o mensuales de congelacion.
-- Estimacion de carga de congelacion durante la deambulacion: el modelo permite calcular la carga condicionada a marcha y sedestacion en registros naturalistas (en FogAtHome daily living se puntua sobre un subdominio de 58,18 h de 301,8 h, con un 2,92 % de FOG).
-- Investigacion en representaciones de series temporales: los pesos de `encoders/*.safetensors` sirven como base congelada para probar nuevas cabezas, nuevas tareas de actividad humana o nuevos sensores, gracias a la evaluacion por sonda congelada.
-- Integracion en pipelines de investigacion reproducibles: cada archivo incluye metadatos (contexto, fase, particion, semilla y configuracion `experiment`) y `manifest.yaml` documenta los resultados y sus intervalos de confianza, lo que facilita replicar tablas del articulo.
-- Desarrollo de prototipos con recursos muy limitados: con 12,9-14,1 millones de parametros, el modelo se puede ejecutar en CPU o en GPU de gama baja dentro de un dispositivo portatil o de un ordenador de investigacion.
+- Monitorizacion ambulatoria de pacientes de Parkinson: el codificador MC procesa ventanas de 500 frames de acelerometro lumbar para estimar la proporcion de tiempo en freezing durante el dia, con un ICC de 0,899 en cohorte externa.
+- Ensayos clinicos con endpoints motores: el ensemble de nueve cabezas permite agregar predicciones con intervalos de confianza y reducir la varianza entre sujetos en la cuantificacion de FOG.
+- Deteccion en tiempo casi real con sensor unico: la variante SC (200 frames) reduce la latencia de ventana y el coste computacional, adecuada para prototipos embebidos o moviles.
+- Adaptacion a nuevas cohortes con pocas etiquetas: la fase probe con codificador congelado permite entrenar solo una cabeza BiGRU sobre datos locales sin reentrenar el backbone.
+- Investigacion en representaciones de series temporales: los codificadores preentrenados sirven como inicializacion para otras tareas de clasificacion con acelerometria (marcha, actividad, caidas).
+- Analisis retrospectivo de registros domiciliarios largos: la ventana LC de 1000 frames captura contexto temporal amplio para revisar episodios de FOG en grabaciones de varias horas.
+- Control de calidad en despliegues multicentrico: los resultados cross-device y cross-protocol documentados permiten anticipar el comportamiento del detector al cambiar de hardware o protocolo.
 
 ## Benchmarks y rendimiento
 
-Resultados externos del detector liberado (ensembla de nueve cabezas MC con sonda congelada, 3 particiones x 3 semillas), sin entrenamiento en la cohorte objetivo y con el punto de operacion fijo de DeFOG en 0,35:
+Resultados del detector liberado (ensemble de nueve cabezas MC congeladas, sin entrenamiento en el cohorte objetivo, umbral 0,35):
 
-| Cohorte (N) — tipo de desplazamiento | AUROC | AP | ICC(%TF) |
+| Cohorte (N) — tipo de cambio | AUROC | AP | ICC(%TF) |
 |---|---|---|---|
-| FogAtHome-provoking (12) — entre estudios | 0,887 [0,830; 0,922] | 0,804 [0,573; 0,902] | 0,899 [0,700; 0,970] |
-| tDCS-FOG (71) — entre protocolos | 0,917 [0,863; 0,950] | 0,812 [0,550; 0,923] | 0,876 [0,810; 0,920] |
-| Stanford (7) — sitio / dispositivo / estado de medicacion | 0,734 [0,624; 0,846] | 0,400 | -0,119 [-0,920; 0,670] |
-| FogAtHome daily living (11) — naturalista | 0,803 [0,737; 0,877] | 0,105 | 0,656 [-0,129; 0,872] |
+| FogAtHome-provoking (12) — cross-study | 0,887 [0,830, 0,922] | 0,804 [0,573, 0,902] | 0,899 [0,700, 0,970] |
+| tDCS-FOG (71) — cross-protocol | 0,917 [0,863, 0,950] | 0,812 [0,550, 0,923] | 0,876 [0,810, 0,920] |
+| Stanford (7) — sitio, dispositivo y estado de medicacion | 0,734 [0,624, 0,846] | 0,400 | -0,119 [-0,920, 0,670] |
+| FogAtHome daily living (11) — naturalistico | 0,803 [0,737, 0,877] | 0,105 | 0,656 [-0,129, 0,872] |
 
-Notas de la model card: la cohorte daily living se puntua dentro de un dominio de marcha y bipedestacion independiente de la etiqueta (58,18 h de 301,8 h, 2,92 % de FOG), por lo que mide carga condicionada a marcha y no %TF del registro completo. Stanford se presenta como evidencia negativa: la discriminacion se mantiene, pero el umbral fijo no (su umbral por regla oraculo es 0,18). Referencia en distribucion: AP a nivel de ventana de 0,730 en las particiones de validacion de DeFOG.
+Referencia in-distribution: AP a nivel de ventana de 0,730 en los folds de validacion de DeFOG. El AP de 0,812 en tDCS-FOG se conserva como resultado historico de analisis fold-safe; el manifiesto publico del codigo registra AP 0,866 [0,661, 0,946] para el ensamblado de nueve cabezas con los 71 participantes.
 
-Comparacion controlada del articulo (conjunto de modelos distinto, dos ramas que solo difieren en la inicializacion del codificador bajo el mismo entrenamiento posterior):
+Comparacion controlada (conjunto de modelos distinto, mismo entrenamiento downstream y solo cambia la inicializacion del codificador):
 
-| Cohorte | Metrica | Auto-supervisado | Supervisado desde cero | Diferencia [IC 95 %] |
+| Cohorte | Metrica | Auto-supervisado | Supervisado desde cero | Diferencia [IC 95%] |
 |---|---|---|---|---|
-| FogAtHome-provoking | AUROC | 0,861 | 0,752 | +0,109 [0,029; 0,182] |
-| FogAtHome-provoking | AP | 0,784 | 0,592 | +0,192 [0,064; 0,338] |
-| tDCS-FOG | AUROC | 0,869 | 0,657 | +0,212 [0,126; 0,280] |
-| tDCS-FOG | AP | 0,811 | 0,501 | +0,310 [0,133; 0,397] |
-
-No se han publicado en la informacion disponible resultados de benchmarks genericos tipo MMLU, HumanEval o GSM8K, ya que el modelo no es linguistico.
+| FogAtHome-provoking | AUROC | 0,861 | 0,752 | +0,109 [0,029, 0,182] |
+| FogAtHome-provoking | AP | 0,784 | 0,592 | +0,192 [0,064, 0,338] |
+| tDCS-FOG | AUROC | 0,869 | 0,657 | +0,212 [0,126, 0,280] |
+| tDCS-FOG | AP | 0,811 | 0,501 | +0,310 [0,133, 0,397] |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB por codificador en precision de 32 bits (14,1 millones de parametros equivalen a unos 56 MB de pesos, mas activaciones de la ventana de entrada). El conjunto de 27 cabezas de clasificacion mas los 3 codificadores ocupa 2,1 GB en disco.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo esta muy por debajo de los requisitos de una A100 o una H100, que lo ejecutarian con una utilizacion marginal.
-- Compatibilidad con GPU de consumo: si, cabe sin problema en cualquier GPU de consumo (por ejemplo, GTX 1650, RTX 3060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: carga directa de safetensors con el repositorio companero indicado en la model card; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
-- Almacenamiento: los pesos de los codificadores son pequenos, pero el repositorio completo ocupa 2,1 GB.
+- VRAM estimada: inferior a 1 GB en FP32 para los codificadores de 12-14 M de parametros; el repo completo ocupa 2,6 GB por incluir todos los checkpoints.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente; tambien es viable en CPU para inferencia por lotes.
+- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
+- Opciones de despliegue: PyTorch nativo con safetensors; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de otros modelos comparables en la informacion proporcionada. La unica comparacion documentada es interna al propio trabajo y enfrenta el mismo modelo con inicializacion auto-supervisada frente al mismo modelo entrenado de forma supervisada desde cero (ver tabla de la seccion anterior): la rama auto-supervisada mejora entre +0,109 y +0,310 de AUROC o AP segun cohorte, con intervalos de confianza que excluyen el cero.
-
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FORGE (este modelo) | 12,9-14,1 M por codificador | 200 / 500 / 1000 fotogramas | AUROC 0,734-0,917 segun cohorte | MIT | Hugging Face |
-| Entrenamiento supervisado desde cero (linea base interna) | similar | no disponible | AUROC 0,657-0,752 en las mismas cohortes | no aplica | no disponible |
-| Otros detectores de FOG publicos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FORGE (este modelo) | 12,9-14,1 M | 200-1000 frames | MAE auto-supervisado + BiGRU | MIT | Hugging Face |
+| Alternativas especificas de FOG con acelerometria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Codificadores genericos de series temporales (p. ej. family de MAE temporales) | no disponible | no disponible | MAE | variable | no disponible |
+
+No se dispone de datos verificables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Desplazamiento de dominio con umbral fijo: en la cohorte Stanford el ICC es -0,119 [-0,920; 0,670] pese a mantener AUROC 0,734; el umbral de 0,35 calibrado en DeFOG no se transfiere a ese sitio, dispositivo o estado de medicacion (su umbral por regla oraculo seria 0,18). Requiere recalibracion por centro.
-- Precision baja en AP sobre datos naturalistas: en FogAtHome daily living el AP es 0,105, muy inferior al 0,804 de la cohorte provocativa, lo que limita su uso directo como detector de alta precision en la vida diaria.
-- Dependencia de una unica modalidad y ubicacion: solo acepta acelerometro lumbar bajo; no hay evidencia de funcionamiento con otras ubicaciones, con giroscopio u otras senales.
-- Base de entrenamiento limitada: el preentrenamiento usa 65 participantes y el ajuste 57, con composicion demografica no documentada; no se reportan analisis de sesgo por edad, sexo, etnia ni gravedad de la enfermedad.
-- Riesgo de sobreajuste a la cohorte DeFOG: todas las cabezas de clasificacion se entrenan solo con esa cohorte, lo que puede trasladar sus sesgos a los resultados externos.
-- Datos de salud: aunque la licencia es MIT, el uso sobre pacientes reales esta sujeto a regulacion de dispositivos medicos y a las normativas de proteccion de datos aplicables (por ejemplo, RGPD en la Union Europea); el modelo no se presenta como producto sanitario.
-- Uso clinico no validado: no hay evidencia de validacion prospectiva ni de aprobacion regulatoria; los resultados son de investigacion retrospectiva.
-- Rendimiento de la publicacion: el lanzamiento contiene las 27 cabezas de la semilla 42, no la ensembla completa de nueve cabezas; la model card indica una diferencia de aproximadamente 0,02 respecto a las cifras de nueve cabezas.
-- Documentacion incompleta: la model card esta truncada y no incluye la configuracion de entrenamiento, la frecuencia de muestreo ni las instrucciones completas de reconstruccion del modelo.
-- Idiomas: no aplica, pero conviene senalar que la ficha y la documentacion estan en ingles.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso independiente ni de replicacion por terceros.
+- El umbral fijo de 0,35 no transfiere a todos los cohortes: en Stanford la discriminacion se mantiene (AUROC 0,734) pero el ICC cae a -0,119; el umbral optimo en ese cohorte es 0,18.
+- En FogAtHome daily living el AP es 0,105 porque la metrica se calcula dentro de un dominio condicionado a marcha (58,18 h de 301,8 h, 2,92% de FOG), no sobre la grabacion completa.
+- El rendimiento en cohortes con pocos participantes (Stanford N=7, FogAtHome daily living N=11) tiene intervalos de confianza amplios.
+- El ajuste downstream se limita al cohorte DeFOG; el comportamiento en poblaciones con caracteristicas distintas no esta caracterizado.
+- Requiere un acelerometro lumbar; no se documenta funcionamiento con otras ubicaciones o tipos de sensor.
+- No es un modelo linguistico ni multimodal: no genera texto, no soporta tool calling ni agentes.
+- No se documentan sesgos demograficos ni analisis de equidad por subgrupo.
+- Licencia MIT permite uso comercial, pero se trata de una herramienta de investigacion: no debe usarse como dispositivo medico sin validacion regulatoria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Liornis/forge-fog
-- Paper, repositorio de codigo, demo o blog: no disponibles en la informacion proporcionada.
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo (los resultados obtenidos corresponden a foros no relacionados).

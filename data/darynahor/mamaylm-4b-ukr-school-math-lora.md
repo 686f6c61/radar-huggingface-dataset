@@ -2,87 +2,100 @@
 
 ## Resumen
 
-MamayLM-4B-ukr-school-math-lora es un adaptador LoRA publicado por DarynaHor sobre el modelo base INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, que a su vez es un ajuste del modelo Gemma 3 de 4B parametros orientado a búlgaro y otros idiomas. El nombre del adaptador sugiere un ajuste supervisado (SFT) para matematicas escolares en ucraniano, aunque la model card no documenta explicitamente el dataset, los hiperparametros ni los objetivos de entrenamiento.
+MamayLM-4B-ukr-school-math-lora es un adaptador LoRA de ajuste supervisado (SFT) construido sobre el modelo base INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, una variante de Gemma 3 de 4B parametros adaptada al ucraniano por el INSAIT Institute. El adaptador resuelve problemas de matematicas escolares de quinto grado del curriculo ucraniano paso a paso y termina siempre con una linea con el formato "Відповідь: <numero>". Lo desarrolla DarynaHor como parte de la tarea Homework 4 de un curso de IA.
 
-El repositorio contiene unicamente los pesos del adaptador en formato safetensors (0,2 GB), no el modelo completo. Se trata de un artefacto experimental de bajo perfil: cero descargas y cero likes en el momento de la consulta, sin licencia declarada y con la model card generada a partir de la plantilla por defecto de Hugging Face, con la mayoria de campos marcados como "More Information Needed".
+El interes tecnico del artefacto no esta en el modelo en si, sino en la metodologia de destilacion y generacion de datos: el autor filtro las soluciones de un modelo profesor (Qwen3-4B-Instruct-2507) exigiendo coincidencia exacta con la respuesta dorada y mas del 80% de texto en ucraniano, y completo el conjunto con 300 problemas sinteticos generados por codigo para reforzar habilidades debiles. El resultado es un adaptador pequeno (0,3 GB de repo) que mejora la exactitud de validacion del 0,902 del modelo base al 0,965.
 
-Su relevancia es limitada y muy especifica: sirve como ejemplo de adaptacion de un modelo multilingue pequeno (4B) a un dominio concreto (matematicas escolares en ucraniano) mediante PEFT y Unsloth, pero carece de documentacion suficiente para evaluar su calidad o reproducibilidad.
+Es relevante como ejemplo reproducible de un pipeline de especializacion de bajo coste: QLoRA de rango 16 sobre una base cuantizada a 4 bits, dos epocas y una tasa de aprendizaje de 2e-4, alcanzando mejoras de casi 5 puntos en un dominio acotado con solo 1062 ejemplos. La ficha describe el adaptador, no el modelo base completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Gemma 3) |
-| Parametros totales | 4B en el modelo base; el adaptador ocupa 0,2 GB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en el adaptador; heredada del modelo base (no documentada aqui) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion estandar) |
-| Idiomas soportados | no disponibles; el nombre sugiere ucraniano, el modelo base esta orientado a búlgaro y multilingue |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 3 (base MamayLM-Gemma-3-4B-IT-v1.0) |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 4B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la model card) |
+| Tipos de cuantizacion | Base entrenada en 4 bits (QLoRA); pesos del adaptador en safetensors; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Ucraniano (unico idioma declarado) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Rango LoRA / alpha | 16 / 16 |
+| Epocas de entrenamiento | 2 |
+| Tasa de aprendizaje | 2e-4 |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | peft |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0, un modelo basado en la arquitectura Gemma 3 de Google DeepMind con 4B parametros. Gemma 3 emplea un transformer decoder-only con atencion por ventanas deslizantes y atencion global intercaladas, aunque los detalles exactos del modelo base no se reproducen en la informacion disponible. El adaptador en si es un conjunto de matrices LoRA de bajo rango aplicadas a las capas del modelo base, entrenadas mediante SFT con las librerias TRL y Unsloth segun las etiquetas del repositorio.
+El adaptador se aplica sobre MamayLM-Gemma-3-4B-IT-v1.0, un transformer decoder-only de la familia Gemma 3 con 4B parametros, ajustado por INSAIT para instrucciones en ucraniano. El entrenamiento usa QLoRA: la base se mantiene cuantizada a 4 bits y solo se entrenan las matrices de bajo rango, con rango 16, alpha 16, dos epocas y learning rate 2e-4. La herramienta de entrenamiento mencionada es Unsloth, segun las etiquetas del repositorio.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO, ni los hiperparametros concretos (rango LoRA, alpha, learning rate, numero de epocas). La model card no incluye seccion de datos ni de procedimiento cumplimentada. La unica referencia tecnica explicita es la cita a Lacoste et al. (2019) sobre el calculo de emisiones, que aparece en la plantilla por defecto y no aporta informacion sobre el entrenamiento real.
+El conjunto de datos consta de 1062 ejemplos en su version v3. De ellos, 762 provienen de problemas del split de entrenamiento resueltos por Qwen3-4B-Instruct-2507 como modelo profesor, con dos filtros estrictos: la solucion debe contener exactamente la respuesta dorada y al menos el 80% del texto debe estar en ucraniano. Los 300 restantes son problemas sinteticos generados por codigo para cubrir habilidades debiles detectadas en evaluacion. El objetivo de salida es una solucion paso a paso terminada en la linea "Відповідь: <numero>", lo que hace la evaluacion determinista por comparacion de la respuesta final.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Gemma 3 4B IT.
-- Razonamiento matematico a nivel escolar, presumiblemente en ucraniano segun el nombre del adaptador, aunque no hay evaluacion que lo confirme.
-- Soporte multilingue limitado al que ofrezca el modelo base (no documentado en este repositorio).
-- No hay evidencia de soporte de tool calling, function calling ni capacidades de agente en la informacion disponible.
-- No hay evidencia de vision, audio ni modo de razonamiento extendido (etiquetas think) en este adaptador.
-- El adaptador requiere cargarse junto al modelo base; no es un modelo autonomo.
+- Resolucion de problemas de matematicas escolares de quinto grado del curriculo ucraniano, con razonamiento paso a paso.
+- Formato de salida controlado: termina siempre con la linea "Відповідь: <numero>", lo que facilita la extraccion automatica de la respuesta.
+- Generacion de texto conversacional en ucraniano, heredada del modelo base ajustado a instrucciones.
+- Especializacion en un dominio estrecho (aritmetica y problemas verbales escolares), no en matematicas avanzadas.
+- Soporte de tool calling, agentes, vision o audio: no disponible (no declarado en la model card).
+- Capacidades multilingues: limitadas al ucraniano segun la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado de tutoria matematica escolar en ucraniano: el adaptador puede combinarse con el modelo base para responder ejercicios de aritmetica y algebra de nivel educativo, aunque la ausencia de evaluacion exige validacion manual previa.
-- Investigacion sobre adaptacion de bajo rango: sirve como ejemplo reproducible de un pipeline PEFT + TRL + Unsloth sobre un modelo de 4B, util para estudiar el coste y los artefactos de un SFT ligero.
-- Experimentacion con modelos pequenos multilingues: al ocupar solo 0,2 GB, el adaptador se puede intercambiar rapidamente sobre el mismo modelo base para comparar dominios (matematicas, lengua, historia) en entornos de investigacion.
-- Generacion de material didactico de apoyo: con validacion humana, puede producir borradores de problemas y soluciones paso a paso para profesores que preparan ejercicios en ucraniano.
-- Fine-tuning incremental sobre dominio educativo: el adaptador puede servir de punto de partida (continued SFT) para incorporar nuevos temas o niveles educativos sin reentrenar el modelo base completo.
-- Evaluacion de riesgos de alucinacion en dominios factuales: util para medir hasta que punto un SFT pequeno sobre matematicas introduce errores de calculo o respuestas inventadas en un modelo de 4B.
+- Correccion automatica de deberes de matematicas: el adaptador produce la solucion paso a paso y una respuesta final en formato fijo, lo que permite a un corrector automatico comparar la linea "Відповідь:" con la solucion dorada sin parseo complejo.
+- Tutoria educativa en ucraniano: integrado en una aplicacion de apoyo escolar, explica el procedimiento y no solo el resultado, adecuado para alumnos de quinto grado.
+- Generacion de bancos de ejercicios resueltos: combinado con un generador de problemas sinteticos, puede producir pares problema-solucion para ampliar materiales didacticos.
+- Evaluacion comparativa de tecnicas de destilacion: sirve como referencia reproducible de un pipeline profesor-alumno con filtrado por exactitud y calidad linguistica.
+- Filtrado de calidad en pipelines de datos: la logica de entrenamiento (exigir respuesta dorada y >80% de texto en ucraniano) es reutilizable para curar datasets de matematicas en lenguas de bajos recursos.
+- Prototipado de asistentes educativos en entornos con GPU de consumo: el adaptador de 0,3 GB sobre una base de 4B cuantizada cabe en hardware modesto, lo que permite desplegar demos locales sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta exactitud de validacion (accuracy sobre la respuesta final) en dos conjuntos: val y dev300.
+
+| Modelo | val | dev300 |
+|---|---|---|
+| Base, mejor prompt | 0,902 | 0,907 |
+| SFT v2 (sin sinteticos) | 0,959 | 0,937 |
+| SFT v3 (con sinteticos) | 0,965 | 0,953 |
+
+No se han publicado resultados en benchmarks estandar (MMLU, GSM8K, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,2 GB; el modelo base de 4B requiere aproximadamente 8 GB en bf16/fp16, 4-5 GB en cuantizacion de 4 bits y 2,5-3 GB en 3 bits.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A10, L4); para cuantizacion de 4 bits basta con 6-8 GB (RTX 3060, RTX 4060, T4).
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas en cuantizacion, y en 12-16 GB en bf16.
-- Opciones de despliegue: transformers + PEFT (carga del adaptador sobre el modelo base), vLLM (con soporte de adaptadores LoRA), TGI, llama.cpp/Ollama tras fusionar el adaptador en el modelo base y convertir a GGUF.
-- Latencia y throughput: no disponibles; al ser un modelo de 4B se espera un throughput moderado-alto en GPU modernas, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible de forma explicita. Como referencia, una base de 4B en 4 bits ocupa aproximadamente 2,5-3 GB de pesos, mas overhead de activaciones y contexto; el adaptador anade un tamano despreciable (0,3 GB de repo).
+- GPU recomendadas: no especificadas en la model card. Por tamano, una GPU de consumo con 8-12 GB de VRAM deberia ser suficiente para inferencia en 4 bits; A100/H100 no son necesarias para este tamano.
+- Cabe en GPU de consumo: probablemente si, en tarjetas con 8 GB o mas en cuantizacion de 4 bits; no confirmado por el autor.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar la base MamayLM-Gemma-3-4B-IT-v1.0 y aplicar el adaptador con la libreria peft; despliegue con vLLM, TGI o llama.cpp no documentado para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MamayLM-4B-ukr-school-math-lora | 4B (base) + LoRA | no disponible | no disponible | Hugging Face (0 descargas) | Adaptador experimental sin documentacion |
-| INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0 | 4B | no disponible | no disponible | Hugging Face | Modelo base del adaptador |
-| Gemma 3 4B IT (Google) | 4B | 128K (segun documentacion oficial de Gemma 3) | Gemma Terms of Use | Hugging Face, Kaggle | Modelo original sin ajuste a búlgaro/ucraniano |
-| Qwen2.5-3B-Instruct | 3B | 32K | Apache 2.0 | Hugging Face | Alternativa multilingue con licencia permisiva |
+| MamayLM-4B-ukr-school-math-lora (este) | 4B base + LoRA r16 | No disponible | val 0,965 / dev300 0,953 | No disponible | Hugging Face, 27 descargas |
+| MamayLM-Gemma-3-4B-IT-v1.0 (base) | 4B | No disponible | val 0,902 / dev300 0,907 con mejor prompt | No disponible | Hugging Face (INSAIT) |
+| Qwen3-4B-Instruct-2507 (profesor) | 4B | No disponible | No evaluado en esta tarea como alumno | No disponible | Hugging Face |
+
+La comparativa se limita a los modelos implicados en el pipeline de entrenamiento; no se dispone de datos de otros adaptadores equivalentes para matematicas escolares en ucraniano.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: la mayoria de campos estan sin cumplimentar, lo que impide verificar el dataset, el procedimiento y la calidad del ajuste.
-- Licencia no declarada: no se puede asumir uso comercial permitido; ademas, la licencia del modelo base (Gemma Terms of Use) impone sus propias restricciones que el adaptador hereda.
-- Riesgo alto de alucinacion en matematicas: un SFT ligero sobre un modelo de 4B no garantiza correccion aritmetica; no hay evaluacion que lo respalde.
-- Idiomas no documentados: el nombre sugiere ucraniano, pero no hay confirmacion oficial ni cobertura declarada.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad, no hay evidencia de que el adaptador funcione segun lo esperado.
-- No es un modelo autonomo: requiere el modelo base INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0 y la libreria PEFT 0.21.2 o compatible.
-- Repositorio de 0,2 GB: solo contiene el adaptador; no incluye tokenizer, configuracion ni pesos fusionados.
-- Fecha de creacion futura (2026-12-10): metadato anomalo que sugiere un repositorio de prueba o generado automaticamente.
+- Dominio muy estrecho: entrenado solo para problemas de matematicas de quinto grado en ucraniano; el rendimiento fuera de ese ambito no esta evaluado y probablemente degrade.
+- Sesgos conocidos: no documentados por el autor; al derivar de datos sinteticos y de un modelo profesor, puede heredar sesgos de ambos.
+- Riesgo de alucinacion: presente en cualquier modelo generativo; el formato de respuesta final ayuda a detectar fallos, pero no los elimina.
+- Limitaciones de idioma: solo ucraniano declarado; el filtro de entrenamiento exige >80% de texto en ucraniano, por lo que el soporte de otros idiomas no esta garantizado.
+- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse la licencia del modelo base (Gemma 3 tiene sus propios terminos) antes de cualquier despliegue en produccion.
+- Conjunto de validacion pequeno (val y dev300): las diferencias entre versiones (0,959 frente a 0,965) pueden no ser estadisticamente significativas.
+- Artefacto de curso: entrenado como tarea academica, sin garantias de mantenimiento ni soporte.
+- Requiere cargar el modelo base completo: el adaptador por si solo no es desplegable.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/DarynaHor/MamayLM-4B-ukr-school-math-lora
 - Modelo base: https://huggingface.co/INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0
-- Paper de referencia citado en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
-- Libreria PEFT: https://github.com/huggingface/peft
-- Libreria TRL: https://github.com/huggingface/trl
+- Modelo profesor: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Libreria PEFT: https://huggingface.co/docs/peft
 - Unsloth: https://github.com/unslothai/unsloth

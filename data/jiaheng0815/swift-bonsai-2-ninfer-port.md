@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Swift-Bonsai-2-NInfer-Port es un paquete de despliegue comunitario publicado por el usuario jiaheng0815 que adapta el modelo Swift Bonsai 2 (UkisAI) para el motor de inferencia NInfer sobre Windows y GPUs NVIDIA Blackwell (sm_120a). No se trata de un modelo nuevo entrenado desde cero: es la combinacion de un binario de motor, DLLs, artefactos cuantizados y scripts de arranque, mas un recorte de vocabulario (de 248.320 a 208.030 entradas) que, segun el autor, no introduce perdida en chino ni en ingles. El modelo subyacente es un ajuste fino de Ternary Bonsai 2 27B (PrismML), derivado a su vez de Qwen3.8-27B, con pesos cuantizados en ternario 1.58-bit.
+Swift-Bonsai-2-NInfer-Port es un paquete de inferencia completo, no un modelo nuevo, publicado por el usuario jiaheng0815 en Hugging Face. Empaqueta el modelo Swift Bonsai 2 27B de UkisAI —una variante de eficiencia de razonamiento del modelo ternario Ternary Bonsai 2 27B de PrismML, a su vez basado en Qwen3.8-27B— junto con el motor NInfer en una distribución lista para ejecutar en Windows sobre GPUs NVIDIA Blackwell (sm_120a). El objetivo es ofrecer inferencia de un modelo de 27B con cuantización ternaria de 1.58 bits y una ventana de contexto de 262.144 tokens en una única tarjeta de 16 GB, algo que en precisión convencional requeriría mucha más VRAM.
 
-La relevancia actual del paquete radica en que permite ejecutar un modelo de 27B con contexto de 262.144 tokens y capacidades multimodales (vision) en una GPU de consumo como la RTX 5060 Ti de 16 GB, con cifras medidas de 654 tok/s de prefill y 64-82 tok/s de decodificacion. Incluye MTP con K=3, cache KV en nvfp4 y API compatible con OpenAI en el puerto 8080. Es, por tanto, una solucion de inferencia local empaquetada "llave en mano" para hardware muy concreto.
+El aporte original del proyecto es la poda de vocabulario (de 248.320 a 208.030 tokens, sin pérdida de tokenización en chino e inglés) y un proceso de verificación byte a byte del artefacto convertido, además de ser la primera medición pública de un Swift completo con 262.144 tokens de contexto en una GPU Blackwell de 16 GB. El repositorio ocupa 14,2 GB e incluye el ejecutable del motor, DLLs, el modelo ya podado, la herramienta de recorte de vocabulario y scripts de arranque.
 
-El proyecto se declara no oficial y sin vinculo con PrismML, UkisAI, Qwen ni CraneBW. La licencia de los pesos es Apache-2.0 y el motor (CraneBW/ninfer-ternary-bonsai-ada) tambien es Apache-2.0.
+Se trata de un port comunitario sin afiliación con PrismML, UkisAI, Qwen ni CraneBW, orientado a usuarios que quieran probar el modelo sin montar un entorno de compilación ni resolver dependencias.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer heredado de Qwen3.8-27B, con cuantizacion ternaria 1.58-bit; no se detalla mas en la informacion disponible |
-| Parametros totales | 27B (segun denominacion del modelo) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Ternaria 1.58-bit (artefacto a partir de `Swift-Bonsai-2-PQ2_0.gguf`); cache KV en nvfp4, 16 KiB por token |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Arquitectura | Transformer (base Qwen3.8-27B), pesos ternarios 1.58 bits |
+| Parámetros totales | 27B (según denominación del modelo base) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (KV en nvfp4, 16 KiB/token) |
+| Tipos de cuantización | Ternaria 1.58 bits (formato PQ2_0 del GGUF original); KV cache en nvfp4 |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Artefactos propietarios del motor NInfer, generados a partir de GGUF (`PQ2_0`); repositorio de 7,4 GB |
+| Formato de pesos | Artefacto propietario del motor NInfer (derivado byte a byte del GGUF oficial `Swift-Bonsai-2-PQ2_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cadena de derivaciones: Qwen3.8-27B como base, Ternary Bonsai 2 27B de PrismML como cuantizacion ternaria intermedia, y Swift Bonsai 2 de UkisAI como ajuste fino orientado a eficiencia de inferencia. El ajuste de Swift Bonsai 2 se presenta como una optimizacion del razonamiento que reduce la mediana de tokens de pensamiento en un 39,8 %, medido sobre GPQA-Diamond. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo subyacente es un transformer de 27B parámetros con pesos cuantizados de forma ternaria (1.58 bits), lo que reduce drásticamente el espacio de almacenamiento y el ancho de banda de memoria necesario en inferencia. Swift Bonsai 2 es un ajuste fino de eficiencia sobre Ternary Bonsai 2 27B orientado a reducir la longitud de las cadenas de razonamiento: el autor original reporta una mediana de −39,8 % en tokens de pensamiento medida sobre GPQA-Diamond. El modelo conserva capacidades multimodales, ya que la model card indica pruebas de visión con gráficos, escenas, pares de imágenes y vídeo.
 
-La innovacion tecnica del port no reside en el entrenamiento, sino en el empaquetado: los artefactos se generan byte a byte desde el GGUF oficial sin des-cuantizar y re-cuantizar, y se validan mediante un conjunto de comprobaciones (disposicion de carga, tabla de simbolos, orden de filas y ensamblado completo, 15/15). Ademas se recorta el vocabulario y se emplea MTP con K=3 en decodificacion. En la informacion disponible no se detalla el tipo de atencion ni si existe algun componente SSM o hibrido.
+El port no reentrena ni recuantiza: convierte el GGUF oficial a un artefacto NInfer mediante un empaquetado byte a byte, sin desquantizar y volver a cuantizar, y valida el resultado con cuatro comprobaciones (disposición de la carga útil, tabla de símbolos, orden de filas y ensamblaje completo, 15/15). Después aplica una poda de vocabulario de 248.320 a 208.030 entradas con una auditoría de reconstrucción exacta y pérdida de tokenización de 0,0000 % en chino e inglés, reduciendo el artefacto de 7,736 GiB a 7,629 GiB. El motor NInfer emplea decodificación especulativa multi-token (MTP) con K=3 y caché de prefijo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (thinking tokens), segun la propia descripcion del ajuste de Swift Bonsai 2.
-- Vision: procesa graficos, imagenes de escena, pares de imagenes y video, y todas las pruebas visuales declaradas se superan.
-- Contexto largo: recuperacion verificada tipo needle-in-haystack con 144.975 tokens de contexto.
-- Multilingue limitado a chino e ingles.
-- Servidor compatible con la API de OpenAI (`/v1/models` en `http://127.0.0.1:8080`, nombre de modelo `swift-bonsai2-27b`).
-- Decodificacion con MTP (K=3) y cache de prefijos que reduce el TTFT a 79 ms en contextos de 15k.
-- Soporte de tool calling / function calling y de agentes multi-paso: no disponible en la informacion proporcionada.
-- Audio: no soportado segun la informacion disponible.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) heredado del modelo base.
+- Comprensión de imágenes: gráficos, fotografías de escenas, comparación de dos imágenes y entrada de vídeo, según las pruebas del autor.
+- Contexto largo real: recuperación correcta en una prueba de aguja en un pajar con 144.975 tokens.
+- Soporte de chino e inglés; el vocabulario podado está optimizado para ambos idiomas.
+- Servidor compatible con la API de OpenAI (`/v1/models` en `http://127.0.0.1:8080`), lo que facilita integrarlo con clientes existentes.
+- Caché de prefijo para acelerar peticiones repetidas sobre el mismo contexto.
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local con privacidad de datos: al ejecutarse integramente en una estacion de trabajo Windows con RTX 50, permite procesar informacion sensible sin enviarla a servicios externos.
-- Analisis de documentos extensos: gracias a los 262.144 tokens de contexto y a la recuperacion verificada en 144.975 tokens, puede resumir o consultar contratos, informes tecnicos o expedientes largos en una sola pasada.
-- Analisis de graficos e imagenes tecnicas: la capacidad de vision permite extraer conclusiones de diagramas, capturas de pantalla o figuras de articulos cientificos para generar informes descriptivos.
-- Atencion al cliente multilingue zh/en: con cache de prefijos y baja latencia de primer token, es adecuado para asistentes conversacionales que mantienen contexto largo entre turnos.
-- Recuperacion aumentada (RAG) sobre corpus grandes: el cache de prefijos con TTFT de 825 ms a 131k tokens reduce coste cuando se reutiliza un mismo contexto de sistema o base documental.
-- Despliegue de servicios OpenAI-compatibles en local: al exponer `/v1/models` y un endpoint compatible, se integra en herramientas que ya consumen la API de OpenAI sin cambios de codigo.
-- Prototipado de razonamiento con modo de pensamiento: util para tareas que requieren cadenas de razonamiento largas, aprovechando la reduccion de tokens de pensamiento declarada por el autor del ajuste.
-- Evaluacion y benchmarking en hardware Blackwell: sirve como banco de pruebas para medir el rendimiento de cuantizaciones ternarias y del motor NInfer en GPUs sm_120a.
+- Análisis de documentos largos en local: con 262.144 tokens de contexto se pueden cargar informes completos, expedientes o bases de código medianas en una sola petición sin fragmentar, usando una RTX 5060 Ti de 16 GB.
+- Asistente de razonamiento con presupuesto de tokens ajustado: el ajuste de Swift reduce la mediana de tokens de pensamiento un 39,8 % en tareas de razonamiento largo, lo que abarata el coste por respuesta en despliegues con muchas consultas.
+- Procesamiento de documentación técnica bilingüe chino-inglés: la poda de vocabulario preserva la tokenización de ambos idiomas, por lo que es adecuado para traducción, resumen y extracción de datos en pares zh-en.
+- Inspección de gráficos y capturas: la capacidad de visión permite extraer datos de diagramas, tablas en imagen o comparar capturas de interfaz en flujos de control de calidad.
+- Despliegue de escritorio sin dependencias: el paquete incluye ejecutable, DLLs de FFmpeg y runtime de VC++, de modo que se puede distribuir una estación de trabajo Windows con inferencia local sin instalar CUDA ni Python.
+- Prototipado e investigación sobre cuantización ternaria: sirve como banco de pruebas reproducible para medir perplejidad (4,9912 frente a 4,9895 de la línea base con KV fp8) y throughput en hardware Blackwell de gama consumer.
+- Servicio interno con API compatible con OpenAI: al exponer `/v1/models`, se puede conectar a herramientas que ya hablan el protocolo de OpenAI sin adaptadores adicionales.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad (PPL, mismo corpus con KV fp8) | 4,9912 (linea base 4,9895) |
-| Prefill, contexto de 20k | 654 tok/s |
-| Prefill, contexto de 131k | 484 tok/s |
-| Decodificacion, prosa | 64 tok/s |
-| Decodificacion, 131k con MTP K=3 | 82 tok/s |
-| TTFT con prefijo cacheado, 15k | 79 ms |
-| TTFT con prefijo cacheado, 131k | 825 ms |
-| Recuperacion en contexto largo | needle-in-haystack de 144.975 tokens, correcto |
-| Reduccion de tokens de pensamiento | -39,8 % de mediana (dato oficial de Swift Bonsai 2 sobre GPQA-Diamond; no reproducido en local) |
-| Validacion de artefactos | 15/15 |
+Datos medidos por el autor en una RTX 5060 Ti de 16 GB con Windows 11:
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar. El propio autor advierte que la reduccion del 39,8 % de tokens de pensamiento no mostro diferencias significativas en pruebas A/B de tareas cortas en su maquina.
+| Métrica | Valor |
+|---|---|
+| Contexto máximo | 262.144 tokens (KV nvfp4, 16 KiB/token) |
+| Prefilling | 654 tok/s (entrada de ~20k) / 484 tok/s (131k) |
+| Decodificación | 64 tok/s (texto corrido) / 82 tok/s (profundidad 131k, MTP K=3) |
+| TTFT con caché de prefijo | 79 ms (15k) / 825 ms (131k) |
+| Perplejidad (PPL) | 4,9912 (línea base 4,9895, mismo corpus con KV fp8) |
+| Recuperación en contexto largo | correcta con 144.975 tokens |
+| Verificación del artefacto | 15/15 en las cuatro comprobaciones; auditoría de poda ALL PASSED |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica que la reducción del 39,8 % de tokens de pensamiento se midió en GPQA-Diamond y que en tareas cortas no observó diferencias significativas en su comparación A/B local.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 GB (configuracion probada en una RTX 5060 Ti de 16 GB).
-- GPU recomendadas: exclusivamente NVIDIA Blackwell sm_120a, es decir, la serie RTX 50. No hay soporte indicado para generaciones anteriores ni para GPUs de datacenter.
-- Compatibilidad con GPU de consumo: si, en RTX 5060 Ti 16 GB y, presumiblemente, en el resto de la serie RTX 50 con VRAM suficiente; no se confirma mas alla de esa configuracion.
-- Sistema operativo: Windows 10/11 de 64 bits.
-- Opciones de despliegue: motor NInfer empaquetado (ejecutable + DLL + scripts). CUDA va enlazado de forma estatica y FFmpeg y las librerias VC++ se incluyen en el paquete, por lo que no requiere dependencias externas. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 654 tok/s a 20k, 484 tok/s a 131k; decodificacion de 64 tok/s en prosa y 82 tok/s a 131k con MTP K=3; TTFT de 79 ms a 15k y 825 ms a 131k con prefijo cacheado.
+- GPU NVIDIA Blackwell con sm_120a (serie RTX 50); el paquete no funciona en arquitecturas anteriores.
+- VRAM mínima: 16 GB, suficiente para el modelo podado y 262.144 tokens de KV en nvfp4.
+- Sistema operativo: Windows 10 u 11 de 64 bits.
+- CUDA enlazado estáticamente; no requiere instalación de CUDA, FFmpeg ni VC++ (se incluyen en el paquete).
+- Despliegue mediante el script `launch\launch_windows.bat` y el motor NInfer incluido; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta distribución.
+- Throughput de referencia: 64-82 tok/s de decodificación y 484-654 tok/s de prefilling según profundidad de contexto.
+- Ajustes recomendados en `docs/TUNING.md`: chunk 8192, MTP K=3, kv-capacity 262144.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento de modelos comparables de la misma categoria (27B, cuantizacion ternaria, despliegue local). El unico dato de contexto es la relacion de dependencia con los modelos predecesores: Ternary Bonsai 2 27B (PrismML) y Qwen3.8-27B (Qwen), para los que tampoco se aportan cifras comparativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Bonsai-2-NInfer-Port | 27B | 262.144 tokens | PPL 4,9912; 64-82 tok/s decode | Apache-2.0 | Windows + Blackwell sm_120a |
-| Ternary Bonsai 2 27B (base) | 27B | no disponible | no disponible | no disponible | no disponible |
-| Qwen3.8-27B (base raiz) | 27B | no disponible | no disponible | no disponible | no disponible |
+| Swift-Bonsai-2-NInfer-Port (este) | 27B | 262.144 | Ternaria 1.58 bits | Apache-2.0 | Paquete Windows/Blackwell en HF, ModelScope, GitHub y Gitee |
+| Swift Bonsai 2 (UkisAI) | 27B | no disponible en la información | GGUF (PQ2_0) | Apache-2.0 | Hugging Face |
+| Ternary Bonsai 2 27B (PrismML) | 27B | no disponible en la información | Ternaria 1.58 bits (GGUF) | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B (Qwen) | 27B | no disponible en la información | Precisión completa y cuantizaciones habituales | no disponible en la información | Hugging Face |
+
+La comparación se limita a la cadena de derivación del propio modelo; no se dispone de datos de rendimiento de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware muy restrictiva: solo funciona en GPUs NVIDIA Blackwell sm_120a (serie RTX 50) y Windows 10/11 de 64 bits. Queda excluida cualquier otra GPU o sistema operativo.
-- Cobertura idiomatica limitada a chino e ingles; no hay soporte declarado de castellano ni de otros idiomas.
-- Sesgos conocidos: no disponible. Al derivarse de Qwen, se heredan los sesgos de ese modelo base, pero no se documenta un analisis especifico.
-- Riesgo de alucinacion: no se documenta. La PPL de 4,9912 no equivale a una garantia de veracidad en tareas de conocimiento.
-- La reduccion del 39,8 % de tokens de pensamiento es un dato oficial del ajuste Swift Bonsai 2 medido en GPQA-Diamond, y el autor del port reconoce que no reproduce diferencias significativas en tareas cortas.
-- Licencia Apache-2.0 en pesos y motor, pero el paquete distribuye FFmpeg (LGPL/GPL) y las librerias VC++ de Microsoft; conviene revisar `NOTICE.txt` antes de un uso comercial o redistribucion.
-- Proyecto no oficial sin respaldo de PrismML, UkisAI, Qwen ni CraneBW. No hay garantias de soporte, mantenimiento ni correccion de errores.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de terceros.
-- El recorte de vocabulario, aunque declarado sin perdida en chino e ingles, altera el tokenizador respecto al modelo original; puede afectar a la reproducibilidad frente al GGUF de origen.
-- No se documentan capacidades de tool calling, function calling ni despliegue multi-agente, por lo que no deben asumirse para produccion.
+- Solo funciona en GPUs NVIDIA Blackwell sm_120a y Windows 10/11 de 64 bits; no hay soporte para Linux, macOS ni GPUs anteriores.
+- El artefacto usa un formato propietario del motor NInfer, no safetensors ni GGUF estándar; queda atado al ejecutable incluido.
+- Idiomas limitados a chino e inglés; el vocabulario podado puede degradar la tokenización en otros idiomas.
+- La cuantización ternaria introduce pérdida de precisión; la PPL medida (4,9912) es ligeramente superior a la línea base (4,9895).
+- Riesgo de alucinación inherente a un modelo de 27B con razonamiento extendido; no se han publicado evaluaciones de fidelidad factual.
+- No se documenta soporte de tool calling ni de uso agéntico con llamadas a funciones.
+- Es un port comunitario sin respaldo de PrismML, UkisAI, Qwen ni CraneBW; la licencia Apache-2.0 cubre los pesos y las herramientas, pero el paquete redistribuye FFmpeg (LGPL/GPL) y el runtime de VC++, con obligaciones propias.
+- La reducción del 39,8 % de tokens de pensamiento no se reprodujo en tareas cortas según el propio autor.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay validación independiente de las mediciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jiaheng0815/Swift-Bonsai-2-NInfer-Port
-- Release en GitHub (paguete en volumenes): https://github.com/jiaheng0815/Swift-Bonsai-2-NInfer-Port/releases/tag/v1.0.0
-- Repositorio del port en GitHub: https://github.com/jiaheng0815/Swift-Bonsai-2-NInfer-Port
-- Modelo base (GGUF): https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF
-- Base ternaria original: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Motor de inferencia: https://github.com/CraneBW/ninfer-ternary-bonsai-ada
+- Hugging Face: https://huggingface.co/jiaheng0815/Swift-Bonsai-2-NInfer-Port
+- ModelScope: https://www.modelscope.cn/models/jiaheng0815/Swift-Bonsai-2-NInfer-Port
+- GitHub: https://github.com/jiaheng0815/Swift-Bonsai-2-NInfer-Port
+- Gitee: https://gitee.com/fengjiaheng123/swift-bonsai-2-ninfer-port
+- Modelo base (Swift Bonsai 2, UkisAI): https://huggingface.co/ukisai/Swift-Bonsai-2-GGUF
+- Modelo ternario original (PrismML): https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+- Motor NInfer base (CraneBW): https://github.com/CraneBW/ninfer-ternary-bonsai-ada

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/NemonsterExtreme-12b-TheDarkness-GGUF",
+  "slug": "mradermacher-nemonsterextreme-12b-thedarkness-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/NemonsterExtreme-12b-TheDarkness-GGUF",
+  "created_at": "2024-12-23T07:47:56.000Z",
+  "updated_at": "2026-12-13T21:13:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:OmnicromsBrain/NemonsterExtreme-12b-TheDarkness",
+    "base_model:quantized:OmnicromsBrain/NemonsterExtreme-12b-TheDarkness",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 229,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 84692339328,
+  "storage_human": "84.7 GB",
+  "context_length": 1024000,
+  "base_model": "OmnicromsBrain/NemonsterExtreme-12b-TheDarkness",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

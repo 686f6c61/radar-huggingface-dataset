@@ -2,75 +2,85 @@
 
 ## Resumen
 
-NativeMEM es un modelo de tipo Vision-Language-Action (VLA) desarrollado por el autor Ziyeeee, diseñado para abordar el problema de la retención de historias visuales de largo horizonte en políticas robóticas preentrenadas. Su propuesta central, descrita en el artículo "NativeMEM: Native Memory Compression for Long-Horizon Visual-Language-Action Policies" (arXiv:2607.06678), consiste en una compresión de memoria nativa que permite mantener actualizaciones de alta frecuencia sin sacrificar la eficiencia ni el horizonte temporal de la memoria. Esto lo diferencia de enfoques que dependen de gestión de memoria externa, que suelen limitar la capacidad de reacción o la duración del historial.
+NativeMEM es una política vision-language-action (VLA) para robótica que incorpora memoria visual a largo plazo actualizada en tiempo real. Lo desarrolla el equipo de OpenDriveLab (publicado bajo el identificador Ziyeeee en Hugging Face) y se construye sobre la arquitectura pi0.5, un modelo VLA preentrenado. El problema que resuelve es la ausencia de memoria persistente en las políticas VLA convencionales: NativeMEM comprime cada observación histórica de una vista en un único token nativo de memoria mediante su esquema Native Memory Compression, reutilizando el propio codificador visual del VLA, y añade esos tokens a la secuencia de entrada original.
 
-El modelo se distribuye bajo licencia Apache 2.0, aunque su acceso en Hugging Face está restringido (gated), por lo que es necesario aceptar condiciones adicionales para descargarlo. El repositorio ocupa 226 GB, lo que sugiere un conjunto de pesos considerable, probablemente en formato de precisión completa o media. A día de hoy no se han publicado especificaciones técnicas detalladas (número de parámetros, arquitectura interna, contexto, etc.) en la información disponible, por lo que gran parte de la ficha se basa en el resumen del artículo y en las características generales de los modelos VLA.
+El modelo se distribuye en dos etapas: un tokenizador de memoria preentrenado (etapa 1) y políticas NativeMEM específicas por tarea (etapa 2). El repositorio ocupa 226,1 GB, lo que refleja el tamaño de los pesos de una política VLA de gran escala más los checkpoints por tarea. Es relevante para investigación en manipulación robótica con dependencia de contexto temporal largo, donde el agente necesita recordar observaciones pasadas para completar tareas de varios pasos.
 
-La relevancia de NativeMEM radica en su enfoque nativo para la compresión de memoria, que podría permitir que robots y agentes interactúen con entornos dinámicos durante largos períodos de tiempo manteniendo una respuesta en tiempo real. Esto es crítico para aplicaciones de robótica en entornos no estructurados, donde la memoria visual de alta frecuencia es esencial para la toma de decisiones.
+La ficha se basa únicamente en la model card y los metadatos disponibles; no se han publicado detalles de arquitectura interna, número de parámetros ni resultados de benchmarks en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) con compresión de memoria nativa |
+| Arquitectura | Vision-language-action (VLA) basada en pi0.5 con compresión de memoria nativa |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo es multimodal, probablemente inglés, pero no se especifica) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio de 226 GB sugiere safetensors o binarios, sin confirmar) |
+| Formato de pesos | no disponible (checkpoints con directorios `params` y `assets`; extensión concreta no indicada) |
 
 ## Arquitectura y entrenamiento
 
-El artículo describe NativeMEM como una política VLA que integra compresión de memoria directamente en la arquitectura, en lugar de depender de módulos externos de gestión de memoria. Esto permite que el modelo retenga historias visuales de largo plazo con actualizaciones de alta frecuencia, manteniendo la reactividad del policy preentrenado. La técnica de compresión nativa probablemente se implementa mediante mecanismos de atención o representaciones latentes que condensan la información visual a lo largo del tiempo, aunque los detalles técnicos exactos no se han publicado en los resultados de búsqueda disponibles.
+NativeMEM parte de una política VLA preentrenada (pi0.5) y le añade un mecanismo de memoria visual a largo plazo. La innovación principal es el esquema Native Memory Compression: en lugar de introducir un módulo de memoria externo, reutiliza el codificador visual del propio VLA para comprimir cada observación histórica de una vista en un solo token de memoria nativo. Estos tokens se concatenan a la secuencia de entrada original del VLA, de modo que el modelo atiende conjuntamente a la observación actual y al historial comprimido.
 
-En cuanto al entrenamiento, no se dispone de información sobre el número de tokens, la composición del dataset o si se emplearon técnicas como RLHF o DPO. Dado que es un modelo VLA, es probable que se haya entrenado con datos de demostraciones robóticas y pares imagen-texto-acción, pero estos datos no están confirmados. El tamaño del repositorio (226 GB) sugiere un modelo de gran escala, posiblemente en el rango de decenas de miles de millones de parámetros, pero esto es una especulación y no un dato verificado.
+El entrenamiento se organiza en dos etapas. La etapa 1 entrena un tokenizador de memoria (checkpoint `checkpoints/mem_tokenizer_pretrain/pretrain/49999/params`). La etapa 2 entrena políticas NativeMEM específicas por tarea sobre el VLA preentrenado (checkpoints `checkpoints/nativemem_pi05/<task>/19999`), cada una con sus estadísticas de normalización en `assets`, que se recargan en evaluación. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Procesamiento de entradas visuales y textuales para generar acciones (política VLA).
-- Retención de historias visuales de largo horizonte con actualizaciones de alta frecuencia, gracias a la compresión de memoria nativa.
-- Capacidad de operar en entornos dinámicos donde la información visual cambia rápidamente.
-- Integración con políticas preentrenadas, lo que permite adaptar modelos existentes a tareas de largo plazo.
-- No se ha confirmado soporte para tool calling, agentes multi-paso, ni capacidades de razonamiento avanzado más allá de las propias de un VLA.
+- Control robótico mediante políticas vision-language-action: genera acciones a partir de observaciones visuales e instrucciones.
+- Memoria visual a largo plazo actualizada en tiempo real, con compresión de cada frame-vista histórica en un token nativo.
+- Razonamiento multi-paso dependiente de contexto temporal: la memoria permite condicionar la acción en observaciones pasadas.
+- Procesamiento de entradas multimodales (visión y lenguaje) heredado de la base pi0.5.
+- Checkpoints específicos por tarea para despliegue en escenarios concretos de manipulación.
+- Soporte de tool calling, agentes de texto, audio o thinking mode: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Manipulación robótica en entornos no estructurados: el modelo puede procesar secuencias de imágenes de alta frecuencia para ajustar la posición del efector final en tiempo real, manteniendo memoria de acciones pasadas para evitar errores acumulativos.
-- Navegación autónoma con memoria visual: un robot móvil puede recordar obstáculos o hitos vistos hace varios minutos, gracias a la compresión de memoria, sin perder capacidad de reacción ante cambios súbitos.
-- Control de drones en entornos dinámicos: la retención de historial visual permite al dron mantener una trayectoria estable mientras reacciona a ráfagas de viento u objetos en movimiento.
-- Teleoperación asistida: el modelo puede complementar la entrada del operador humano con información visual histórica para mejorar la precisión en tareas de precisión (p. ej., cirugía o ensamblaje).
-- Aprendizaje por imitación de larga duración: al conservar episodios completos de demostraciones, el modelo puede generalizar mejor en tareas que requieren recordar el contexto inicial.
-- Robótica de servicio en hogares: un robot que debe recordar la ubicación de objetos o el estado de una habitación durante interacciones prolongadas, sin necesidad de reiniciar su memoria.
+- Manipulación robótica de varios pasos: el modelo mantiene tokens de memoria de observaciones previas, lo que permite recordar la posición de objetos ya movidos y evitar repetir acciones en secuencias largas.
+- Tareas con oclusión temporal: cuando un objeto desaparece de la vista actual, la memoria comprimida permite al agente inferir su ubicación a partir de frames anteriores.
+- Ensamblaje y apilado: la política puede condicionar cada acción en el historial de la escena para mantener la coherencia geométrica durante el apilado de piezas.
+- Investigación en VLA con memoria: el tokenizador de memoria preentrenado (etapa 1) sirve como componente reutilizable para experimentos que requieran compresión de historial visual en políticas VLA.
+- Evaluación comparativa de políticas con y sin memoria: los checkpoints por tarea permiten medir el efecto de la memoria nativa frente a la base pi0.5 en el mismo entorno.
+- Despliegue en entornos de laboratorio con cámaras fijas: el esquema de un token por frame-vista reduce el coste de secuencia frente a almacenar observaciones completas, lo que facilita el uso en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo en arXiv podría contener evaluaciones comparativas con otros VLA, pero el resumen no las detalla. Por tanto, no es posible presentar una tabla de rendimiento sin inventar datos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio (226 GB) indica que el modelo requiere hardware de gama alta, probablemente con varias GPUs de gran memoria (A100 80 GB, H100, etc.).
-- No se dispone de información sobre VRAM estimada para inferencia ni sobre cuantizaciones compatibles.
-- Es poco probable que quepa en GPUs de consumo (RTX 4090) sin cuantización, y no se han publicado versiones GGUF o cuantizadas.
-- Opciones de despliegue: no disponibles en la información actual. Dado el formato desconocido, no se puede confirmar compatibilidad con vLLM, llama.cpp u otros frameworks.
+- VRAM estimada para inferencia: no disponible. El repositorio de 226,1 GB sugiere pesos de gran tamaño, pero no se indican requisitos de memoria.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del repositorio, es previsible que requiera GPUs de centro de datos (A100, H100), aunque no se confirma.
+- Cabeza en GPU de consumo: no disponible.
+- Opciones de despliegue: el autor indica descarga mediante `hf download` y uso con el repositorio de código OpenDriveLab/NativeMEM; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos suficientes. NativeMEM pertenece a la categoría de modelos VLA, junto con OpenVLA (7B, licencia MIT) o RT-2 (de Google, no open source). Sin embargo, no se conocen los parámetros ni el rendimiento de NativeMEM, por lo que no es posible establecer una comparación rigurosa. Se recomienda consultar el artículo original para obtener métricas si se publican.
+| Modelo | Parametros | Contexto | Memoria visual | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NativeMEM | no disponible | no disponible | Sí (compresión nativa por frame-vista) | Apache 2.0 | Hugging Face + GitHub |
+| pi0.5 (base) | no disponible | no disponible | No indicada | no disponible | no disponible |
+| Políticas VLA genéricas (p. ej. RT-2, OpenVLA) | no disponible | no disponible | No indicada | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de parámetros de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo requiere aceptar condiciones adicionales en Hugging Face, lo que puede limitar su uso en entornos de investigación o producción.
-- Falta de documentación técnica: no se han publicado especificaciones detalladas (parámetros, arquitectura, contexto, etc.), lo que dificulta la evaluación previa.
-- Tamaño del repositorio: 226 GB implica altos costes de almacenamiento y despliegue, y no se ofrecen versiones cuantizadas.
-- Riesgo de alucinación y sesgos: al ser un modelo multimodal entrenado con datos no especificados, puede presentar sesgos en la interpretación visual o generar acciones incorrectas en situaciones fuera de distribución.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer restricciones adicionales no detalladas.
-- Sin benchmarks públicos: no es posible verificar su rendimiento frente a otros VLA, lo que supone un riesgo para adopción en producción.
+- La model card no documenta sesgos conocidos ni evaluación de robustez.
+- Riesgo de alucinación: no evaluado en la información disponible; en políticas VLA, errores de percepción pueden traducirse en acciones incorrectas.
+- Idiomas soportados: no disponibles; la interfaz de lenguaje depende de la base pi0.5, no documentada aquí.
+- Longitud de contexto y límites de memoria: no disponibles; el número máximo de tokens de memoria que admite el modelo no se especifica.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni documentación de seguridad para despliegue físico.
+- Los checkpoints son específicos por tarea; no se indica un checkpoint generalista listo para producción.
+- El repositorio de 226,1 GB implica costes de almacenamiento y descarga considerables.
+- No se han publicado resultados de benchmarks que permitan validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ziyeeee/NativeMEM
-- GitHub: https://github.com/Ziyeeee/NativeMEM
-- Paper (arXiv): https://arxiv.org/abs/2607.06678
+- Paper: https://arxiv.org/abs/2607.06678
+- Código: https://github.com/OpenDriveLab/NativeMEM
+- Página del proyecto: https://opendrivelab.com/NativeMEM

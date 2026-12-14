@@ -57,14 +57,14 @@
       "snippet": "Your Apple Account is the account you use for all Apple services."
     },
     {
+      "title": "account.apple.com",
+      "url": "https://account.apple.com/sign-in",
+      "snippet": ""
+    },
+    {
       "title": "Assistance Apple officielle",
       "url": "https://support.apple.com/fr-fr",
       "snippet": "Découvrez les rubriques et fonctionnalités populaires, et accédez à des ressources qui vous aideront à utiliser tous vos produits Apple."
-    },
-    {
-      "title": "Apple — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Apple",
-      "snippet": "Apple conçoit en interne ses propres processeurs connus sous le nom d' Apple Silicon pour iPhone, iPad, iPod Touch, Apple Watch, …"
     }
   ]
 }

@@ -46,37 +46,37 @@
       "task": null,
       "dataset": "fev-bench",
       "metric": "Win rate (all 100 tasks)",
-      "value": 0.893
+      "value": 0.901
     },
     {
       "task": null,
       "dataset": "fev-bench",
       "metric": "Scaled quantile loss skill score (all 100 tasks)",
-      "value": 51.3
+      "value": 51.4
     },
     {
       "task": null,
       "dataset": "GIFT-Eval",
       "metric": "MASE (geometric mean, relative to seasonal naive)",
-      "value": 0.644
+      "value": 0.64
     },
     {
       "task": null,
       "dataset": "GIFT-Eval",
       "metric": "CRPS (geometric mean, relative to seasonal naive)",
-      "value": 0.438
+      "value": 0.436
     },
     {
       "task": null,
       "dataset": "TIME",
       "metric": "MASE (geometric mean, relative to seasonal naive, 98 tasks)",
-      "value": 0.624
+      "value": 0.623
     },
     {
       "task": null,
       "dataset": "TIME",
       "metric": "CRPS (geometric mean, relative to seasonal naive, 98 tasks)",
-      "value": 0.523
+      "value": 0.522
     }
   ],
   "sources": []

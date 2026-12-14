@@ -2,99 +2,99 @@
 
 ## Resumen
 
-longcot-qwen2.5-0.5b-full-d3-t1 es un ajuste fino completo (full fine-tuning) del modelo Qwen2.5-0.5B-Instruct, desarrollado por Bartu Önder como parte de un experimento de investigación sobre el efecto de las trazas de razonamiento largas (long chain-of-thought) en modelos pequeños. El modelo parte de la arquitectura transformer decoder-only de Qwen2.5, con 494 millones de parámetros, y se entrenó sobre 8.000 trazas del dataset OpenR1-Math-220k, generadas originalmente por DeepSeek-R1.
+longcot-qwen2.5-0.5b-full-d3-t1 es un ajuste fino completo del modelo Qwen2.5-0.5B-Instruct, desarrollado por Bartu Önder como parte de un experimento de investigación sobre el efecto de entrenar con trazas de razonamiento largas (long chain-of-thought) en modelos pequeños. El modelo parte de la arquitectura transformer decoder-only de Qwen2.5, con 494 millones de parámetros, y se entrenó sobre 8.000 trazas del conjunto OpenR1-Math-220k, generadas originalmente por DeepSeek-R1.
 
-El objetivo del experimento es estudiar si el ajuste fino sobre cadenas de razonamiento largas mejora o degrada el rendimiento matemático en modelos de muy pequeño tamaño. El resultado documentado por el autor es negativo: el modelo pierde precisión frente a su base en todos los benchmarks evaluados, con una caída de 17,2 puntos en MATH-500. El propio autor lo describe como un "output de investigación, no destinado a uso más allá de su estudio".
+El objetivo del experimento es estudiar si el entrenamiento con cadenas de razonamiento extensas mejora o degrada el rendimiento matemático en modelos de escala reducida. El resultado es negativo: el ajuste fino reduce la precisión en MATH-500 en 17,2 puntos porcentuales respecto al modelo base, hasta el 13,6%, y el 33,2% de las respuestas no terminan dentro del límite de 16.384 tokens. El propio autor declara explícitamente que se trata de un artefacto de investigación y no de un modelo destinado a uso productivo.
 
-Es relevante ahora como evidencia empírica sobre los límites de la destilación de razonamiento en modelos sub-1B y como ejemplo de práctica de pre-registro y publicación de resultados negativos. No es un modelo pensado para producción, sino una pieza de un estudio reproducible con código, preregistro y paper disponibles en GitHub.
+Por tanto, su relevancia es metodológica: documenta con rigor (preregistro, semillas, subconjuntos de datos identificados por hash) el fenómeno de la "long-CoT noise floor" en modelos pequeños, y proporciona las generaciones completas para su análisis. No es un modelo recomendable para aplicaciones reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino completo |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; compatible con cuantizacion estandar de transformers/GGUF via conversion) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base Qwen2.5; el entrenamiento uso longitud maxima de 16.384 |
+| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en bfloat16 es cuantizable a GGUF/AWQ por herramientas externas |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-0.5B-Instruct: un transformer decoder-only con atención por componentes (query, key, value con sesgos), RoPE, SwiGLU en las capas feed-forward y normalización RMSNorm. El contexto nativo es de 32.768 tokens. El ajuste fue completo (no LoRA), con learning rate 5e-5, 4 épocas, batch global de 8, longitud máxima de 16.384 tokens y semilla 1, sobre el subconjunto de datos 3. El entrenamiento se ejecutó en una GPU NVIDIA A40.
+El modelo hereda la arquitectura de Qwen2.5-0.5B-Instruct: un transformer decoder-only con atención por grupos de consultas (GQA), RoPE, activación SwiGLU y normalización RMSNorm, con 24 capas y dimensión oculta de 896 (según la arquitectura estándar de la familia Qwen2.5-0.5B). No incorpora innovaciones arquitectónicas propias; el interés está en el procedimiento de ajuste.
 
-Los datos de entrenamiento son 8.000 trazas de razonamiento de OpenR1-Math-220k (revisión e4e141ec), un dataset cuyos problemas provienen de NuminaMath 1.5 y cuyas trazas fueron generadas por DeepSeek-R1. Los identificadores exactos de las muestras usadas están en `training_ids.csv`. No se documenta RLHF ni DPO; es un ajuste supervisado sobre trazas largas. La innovación metodológica del trabajo es el pre-registro del experimento y la publicación de resultados negativos con intervalos de confianza, algo poco habitual en la literatura de ajuste fino.
+El entrenamiento consistió en un ajuste fino completo (no LoRA) sobre 8.000 trazas de razonamiento del dataset open-r1/OpenR1-Math-220k, con learning rate 5e-5, 4 épocas, batch global de 8, longitud máxima de 16.384 tokens, semilla 1 y subconjunto de datos 3, ejecutado en una GPU NVIDIA A40. Los identificadores exactos de las muestras de entrenamiento se publican en `training_ids.csv`, con hash SHA-256 de la lista, lo que permite reproducir el experimento. No se aplicó RLHF ni DPO posterior; el ajuste es puramente supervisado sobre trazas largas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base instruct.
-- Razonamiento matemático con cadenas de pensamiento largas (hasta 16.384 tokens generados en evaluación), aunque con rendimiento degradado.
-- Generación de trazas de razonamiento extensas, útil para estudiar dinámicas de long-CoT en modelos pequeños.
-- Soporte de tool calling y function calling: no documentado en la model card; el modelo base Qwen2.5-Instruct lo soporta, pero no se ha verificado tras el ajuste.
-- Capacidades de agente y razonamiento multi-paso: no documentadas ni evaluadas.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking: no dispone de modo thinking explícito; las trazas largas son el objeto de estudio, no una capacidad de producto.
+- Generación de texto conversacional en inglés, heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Razonamiento matemático con cadenas de pensamiento largas (el modelo tiende a generar trazas extensas, a menudo superando los 16.384 tokens).
+- Generación de código básico y respuesta a instrucciones simples, por herencia del ajuste instructivo del modelo base.
+- Soporte limitado de tool calling y function calling, procedente del modelo base, aunque no se ha validado tras el ajuste fino.
+- Capacidades multilingües muy reducidas: la model card solo declara inglés.
+- No dispone de modo thinking explícito separado ni de etiquetas think estructuradas; las trazas largas son texto generado de forma continua.
 
 ## Casos de uso
 
-- Estudio académico de long chain-of-thought en modelos pequeños: el modelo sirve como punto de comparación controlado frente a su base para medir el efecto de trazas largas en precisión matemática, con datos y código reproducibles.
-- Reproducción de resultados negativos: investigadores pueden replicar el experimento usando el commit de código y el preregistro publicados en GitHub para validar la metodología.
-- Análisis de fallos en razonamiento matemático: las generaciones completas están publicadas en el dataset longcot-noise-floor-generations, lo que permite estudiar por qué el 33,2% de las respuestas de MATH-500 no terminan dentro del límite de tokens.
-- Docencia sobre ajuste fino y evaluación: ejemplo práctico de full fine-tuning con hyperparámetros documentados, evaluación con intervalos de confianza y publicación de artefactos.
-- Investigación sobre destilación de DeepSeek-R1: permite analizar cómo se comportan trazas generadas por un modelo grande al transferirse a un modelo de 0,5B.
-- Baseline en experimentos de RL o destilación: punto de partida para comparar técnicas alternativas (LoRA, DPO, RLVR) sobre el mismo subconjunto de datos.
+- Investigación sobre long chain-of-thought: el modelo sirve como punto de comparación controlado para estudiar cómo afectan las trazas largas al rendimiento en modelos de menos de 1.000 millones de parámetros, con datos y semillas documentados.
+- Reproducción de experimentos: gracias a `training_ids.csv` y al código en GitHub, un investigador puede replicar el ajuste y verificar la caída de precisión reportada.
+- Análisis de fallos de razonamiento: el conjunto de generaciones publicado (longcot-noise-floor-generations) permite estudiar por qué las respuestas no terminan o terminan incorrectamente en problemas de MATH-500.
+- Estudio de eficiencia de decodificación: el 33,2% de respuestas truncadas a 16.384 tokens lo convierte en un caso útil para analizar el coste computacional de las trazas largas en modelos pequeños.
+- Docencia y divulgación: ejemplo práctico de por qué el entrenamiento con long-CoT no se transfiere automáticamente a modelos pequeños.
+- Pruebas de pipelines de evaluación: sirve para validar arneses de evaluación matemática (AIME, AMC, MATH-500) con un modelo cuyo comportamiento degradado es conocido.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Muestras por pregunta | Precisión | Diferencia vs base [IC 95%] |
+| Benchmark | Muestras por pregunta | Precisión | Diferencia vs. base [IC 95%] |
 |---|---|---|---|
 | aime24 | 8 | 0,0% | -1,2 [-3,3, +0,0] puntos |
 | amc23 | 8 | 5,6% | -3,8 [-7,8, -0,3] puntos |
 | math500 | 4 | 13,6% | -17,2 [-19,9, -14,5] puntos |
 
-Evaluación con temperatura 0,6, top-p 0,95, top-k y penalización por repetición desactivados, y hasta 16.384 tokens nuevos. El 33,2% de las respuestas de MATH-500 no finalizaron dentro de ese límite.
+Evaluación con temperatura 0,6, top-p 0,95, top-k y penalización por repetición desactivados, y hasta 16.384 tokens nuevos. El 33,2% de las respuestas de MATH-500 no finalizaron dentro de ese límite, lo que explica en parte la caída de precisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 1 GB de pesos más overhead de activaciones y KV cache; con contexto de 16.384 tokens la KV cache añade varios cientos de MB.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para contexto largo; A40 (usada en entrenamiento), A100, H100 para evaluaciones por lotes.
-- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, e incluso GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (recomendado por el autor), text-generation-inference (tag endpoints_compatible), vLLM y llama.cpp/Ollama tras conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo de 0,5B, el throughput esperado es alto en GPU modernas, pero las generaciones de hasta 16.384 tokens penalizan la latencia por respuesta.
+- VRAM para inferencia en bfloat16: aproximadamente 1 GB para los pesos (494 millones de parámetros), más overhead de activaciones y caché KV; en la práctica cabe en cualquier GPU con 4 GB o más.
+- Cuantización a 8 bits: alrededor de 0,5 GB; a 4 bits: alrededor de 0,3 GB, con pérdida adicional de calidad no evaluada.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para evaluación a gran escala se usó una NVIDIA A40 durante el entrenamiento.
+- Cabe holgadamente en GPU de consumo, e incluso en CPU con llama.cpp u Ollama para pruebas puntuales.
+- Despliegue: transformers (librería declarada), text-generation-inference (tag presente), vLLM y llama.cpp tras conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada; el principal coste es la generación de hasta 16.384 tokens por respuesta, que domina el tiempo de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MATH-500 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| longcot-qwen2.5-0.5b-full-d3-t1 | 494M | 32.768 | 13,6% | Apache-2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct (base) | 494M | 32.768 | ~30,8% (implícito: 13,6% + 17,2) | Apache-2.0 | Hugging Face |
-| Qwen2.5-Math-1.5B-Instruct | 1,5B | 32.768 | no disponible en esta ficha | Apache-2.0 | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32.768 | no disponible en esta ficha | MIT | Hugging Face |
+| longcot-qwen2.5-0.5b-full-d3-t1 | 494 M | 32.768 (base) | 13,6% | Apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct (base) | 494 M | 32.768 | ~30,8% (implícito: +17,2 puntos) | Apache-2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1.540 M | 32.768 | no disponible en la información | Apache-2.0 | Hugging Face |
 
-La comparación directa más fiable es con el modelo base, ya que el autor reporta la diferencia con intervalos de confianza. Para alternativas destiladas de razonamiento se recomienda consultar sus respectivas model cards, ya que no se han incluido sus cifras en la información disponible.
+La comparación directa con el modelo base es la más relevante: el ajuste fino con long-CoT reduce la precisión en MATH-500 de forma estadísticamente significativa. No se dispone de datos de otros ajustes long-CoT comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento matemático degradado: pierde 17,2 puntos en MATH-500, 3,8 en AMC23 y 1,2 en AIME24 respecto al base; no debe usarse como modelo matemático de producción.
-- Alto porcentaje de respuestas truncadas: el 33,2% de las generaciones de MATH-500 no terminan en 16.384 tokens, lo que indica que el ajuste favorece trazas excesivamente largas.
-- Solo inglés: la model card declara únicamente inglés, aunque el base es multilingüe.
-- Riesgo de alucinación: no evaluado específicamente; en modelos de 0,5B el riesgo es alto y el ajuste sobre trazas largas puede amplificar razonamientos plausibles pero incorrectos.
-- Sesgos: no documentados por el autor; hereda los sesgos del base y de las trazas de DeepSeek-R1 usadas en el entrenamiento.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor desaconseja explícitamente su uso más allá de la investigación; las trazas de entrenamiento provienen de DeepSeek-R1 (MIT) y NuminaMath 1.5 (Apache-2.0), con la salvedad de que NuminaMath no especifica licencia por fuente.
-- Caveat de producción: el autor lo describe como "research output, not intended for use beyond studying it"; no hay garantías de calidad, soporte ni mantenimiento.
-- Contexto: aunque el base soporta 32.768 tokens, las evaluaciones se hicieron con hasta 16.384 tokens nuevos, y el comportamiento más allá de ese límite no está verificado tras el ajuste.
+- Rendimiento matemático degradado de forma sustancial respecto al modelo base (-17,2 puntos en MATH-500, -3,8 en AMC-23).
+- Alto porcentaje de respuestas truncadas (33,2% en MATH-500) por generar trazas que exceden los 16.384 tokens.
+- El autor declara explícitamente que es un resultado de investigación y no debe usarse más allá de su estudio.
+- Solo declara soporte de inglés; el multilingüismo del modelo base no está garantizado tras el ajuste.
+- Riesgo elevado de alucinación y de razonamientos largos pero incorrectos, dado el entrenamiento sobre trazas generadas por otro modelo (DeepSeek-R1).
+- Licencia Apache-2.0 permite uso comercial, pero las trazas de entrenamiento provienen de OpenR1-Math-220k y, en última instancia, de NuminaMath 1.5 y DeepSeek-R1; conviene revisar las condiciones de cada fuente antes de un uso comercial derivado.
+- Sesgos no evaluados en la model card; al ser un modelo pequeño y entrenado solo con matemáticas, su comportamiento fuera de dominio es incierto.
+- No apto para producción: sin evaluaciones de seguridad, sin soporte de tool calling validado y con calidad conversacional degradada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Bartu0nder/longcot-qwen2.5-0.5b-full-d3-t1
-- Dataset de generaciones: https://huggingface.co/datasets/Bartu0nder/longcot-noise-floor-generations
-- Código, preregistro y paper: https://github.com/bartuonder/longcot-noise-floor
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE
+- Dataset de generaciones: https://huggingface.co/datasets/Bartu0nder/longcot-noise-floor-generations
 - Dataset de entrenamiento: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
-- NuminaMath 1.5: https://huggingface.co/datasets/AI-MO/NuminaMath-1.5
-- DeepSeek-R1: https://huggingface.co/deepseek-ai/DeepSeek-R1
+- Dataset original de problemas: https://huggingface.co/datasets/AI-MO/NuminaMath-1.5
+- Modelo generador de trazas: https://huggingface.co/deepseek-ai/DeepSeek-R1
+- Código, preregistro y fuente del paper: https://github.com/bartuonder/longcot-noise-floor
+- Paper (DOI): https://doi.org/10.5281/zenodo.25069535
+- Código (DOI): https://doi.org/10.5281/zenodo.25068432
 - Informe técnico Qwen2.5: https://arxiv.org/abs/2412.15115
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

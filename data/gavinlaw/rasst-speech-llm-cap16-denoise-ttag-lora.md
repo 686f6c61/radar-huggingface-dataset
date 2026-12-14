@@ -2,94 +2,94 @@
 
 ## Resumen
 
-RASST speech-LLM adapters es un conjunto de tres adaptadores LoRA de rango 32 publicados por el usuario gavinlaw para traduccion de voz en streaming (speech translation) desde ingles hacia chino, aleman y japones, con terminologia aumentada por recuperacion (retrieval-augmented terminology). Los adaptadores se montan sobre el modelo base Qwen/Qwen3-Omni-30B-A3B-Instruct, un modelo omni (texto, audio, vision) de arquitectura Mixture-of-Experts con 30 000 millones de parametros totales y 3 000 millones activos, lo que permite servir los tres pares de idiomas con una sola instancia del modelo base mediante multi-LoRA.
+Los adaptadores RASST son un conjunto de tres LoRA de rango 32 disenados para traduccion de voz en streaming (speech translation) del ingles al chino, aleman y japones, con terminologia aumentada por recuperacion (retrieval-augmented terminology). No se trata de un modelo independiente, sino de adaptadores PEFT que se montan sobre el modelo base Qwen/Qwen3-Omni-30B-A3B-Instruct, un modelo omni multimodal de Qwen con arquitectura MoE de 30.000 millones de parametros totales y 3.000 millones activos. El autor es gavinlaw y el repositorio tiene licencia Apache 2.0.
 
-El interes tecnico del artefacto reside en su metodo de extraccion: en lugar de publicar los checkpoints fusionados completos, el autor deriva los adaptadores como la descomposicion en valores singulares de rango 32 de la diferencia entre el checkpoint fusionado y el modelo base (`lora_B = U_32 S_32`, `lora_A = V_32^T`), aplicada unicamente a las proyecciones de atencion y a las proyecciones de expertos del "thinker" de Qwen3-Omni. Esto reduce el coste de almacenamiento y permite conmutar de idioma en tiempo de peticion con vLLM 0.34 o superior.
+La propuesta tecnica central es permitir que un unico modelo base sirva tres pares de idiomas mediante multi-LoRA, evitando mantener tres checkpoints completos de un modelo de 30B. Cada adaptador se ha extraido mediante descomposicion en valores singulares (SVD) de la diferencia entre el checkpoint fusionado y el modelo base, aplicada unicamente a las proyecciones de atencion y a las proyecciones de expertos del componente thinker de Qwen3-Omni. El repositorio ocupa 10,1 GB e incluye los tres subdirectorios de adaptadores mas un informe de extraccion.
 
-El repositorio ocupa 10,1 GB y no registra descargas ni likes en el momento de la consulta, lo que sugiere un artefacto de investigacion reciente y poco difundido. La licencia es Apache 2.0, heredada del modelo base, y no se declaran idiomas soportados en los metadatos de Hugging Face mas alla de los pares de traduccion descritos en la model card.
+Es relevante para equipos que despliegan traduccion de voz multilingue en produccion con vLLM 0.34 o superior, ya que el autor documenta un procedimiento de servicio con multi-LoRA y una verificacion de fidelidad frente a los checkpoints fusionados originales. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, y no se han publicado resultados de benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen3-Omni-30B-A3B-Instruct (transformer MoE multimodal con modulo "thinker") |
-| Parametros totales | No disponible para los adaptadores; el modelo base declara 30B totales (3B activos) |
-| Parametros activos | 3B en el modelo base (MoE); no disponible el desglose de parametros del adaptador |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors, presumiblemente bf16) |
-| Idiomas soportados | Ingles como origen; chino (zh), aleman (de) y japones (ja) como destino |
+| Arquitectura | LoRA (PEFT) sobre Qwen3-Omni-30B-A3B-Instruct (transformer MoE multimodal) |
+| Parametros totales | 30.000 millones (modelo base); tamano de los adaptadores no disponible |
+| Parametros activos | 3.000 millones (modelo base, MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (origen) a chino, aleman y japones (destino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
-| Rango LoRA | 32 (alpha 32) |
-| Modulos adaptados | Proyecciones de atencion y proyecciones de expertos del thinker de Qwen3-Omni |
-| Tamano del repositorio | 10,1 GB |
-| Libreria | peft |
-| Version minima de vLLM | 0.34 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se entrenaron como LoRA de rango 32 con alpha 32 sobre todas las capas lineales del thinker de Qwen3-Omni-30B-A3B-Instruct y posteriormente se publicaron como checkpoints fusionados (`gavinlaw/rasst-speech-llm-{zh,de,ja}-cap16-denoise-ttag`). El artefacto de este repositorio no contiene esos checkpoints fusionados, sino su reexpresion como LoRA: para cada modulo adaptado se calcula la diferencia `merged - base` y se retiene su descomposicion en valores singulares de rango 32, de modo que `lora_B = U_32 S_32` y `lora_A = V_32^T`. Solo difieren de la base las proyecciones de atencion y las proyecciones de expertos; los adaptadores de expertos son por experto y con layout 2D.
+Los adaptadores son LoRA de rango 32 con alpha 32 aplicados sobre cada capa lineal del thinker de Qwen3-Omni. Segun la model card, los modelos RASST se entrenaron originalmente como LoRA y se publicaron como checkpoints fusionados; este repositorio invierte el proceso extrayendo los adaptadores mediante la descomposicion top-32 de la diferencia `merged - base`, con `lora_B = U_32 S_32` y `lora_A = V_32^T`. Solo difieren de la base las proyecciones de atencion y las proyecciones de expertos, y los adaptadores de expertos son por experto en disposicion 2D.
 
-El autor indica que el resto de la diferencia respecto al checkpoint fusionado corresponde al redondeo bf16 de los pesos fusionados, y que cada carpeta incluye un `extraction_report.json` con la fraccion de energia de la diferencia conservada por tipo de modulo. La extraccion se genero con `scripts/extract_lora_from_merged.py` del repositorio `luojiaxuan/autoterm-sst` (rama `explore/llm-router`). No se detallan en la informacion disponible el volumen de datos de entrenamiento, la composicion del corpus ni si se emplearon tecnicas de RLHF o DPO; el nombre del checkpoint sugiere el uso de "denoise" y "ttag" (probablemente terminology tagging) junto a una ventana de contexto de 16 (cap16).
+El adaptador de aleman usa una SVD exacta; los de chino y japones usan una SVD aleatorizada (rango 32 mas 16 de sobremuestreo y 4 iteraciones de potencia), que segun el autor coincide con la exacta dentro de un 0,34 % de error relativo en 256 modulos de aleman. El fichero `extraction_report.json` de cada carpeta detalla la fraccion de energia de la diferencia conservada por tipo de modulo; el resto corresponde al redondeo bf16 de los pesos fusionados. La generacion se hizo con `scripts/extract_lora_from_merged.py` del repositorio `luojiaxuan/autoterm-sst` (rama `explore/llm-router`). No se detallan en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Traduccion de voz en streaming de ingles a chino, aleman y japones, con un adaptador dedicado por par de idiomas.
-- Terminologia aumentada por recuperacion (retrieval-augmented terminology), segun la model card.
-- Conmutacion de idioma en tiempo de peticion mediante multi-LoRA en vLLM (`"model": "zh" | "de" | "ja"`).
-- Servicio de los tres pares con una unica instancia del modelo base Qwen3-Omni-30B-A3B-Instruct.
-- Capacidades heredadas del modelo base Qwen3-Omni (multimodalidad texto/audio/vision, razonamiento, tool calling) potencialmente disponibles, aunque no documentadas para estos adaptadores en la informacion proporcionada.
-- No se documentan en la informacion disponible capacidades de agentes, modo thinking explicito ni soporte multilingue adicional.
+- Traduccion de voz en streaming del ingles a chino, aleman y japones, con un unico modelo base y seleccion de idioma por peticion.
+- Terminologia aumentada por recuperacion: los adaptadores estan entrenados para integrar terminos recuperados externamente en la traduccion.
+- Servicio multi-LoRA: los tres adaptadores se cargan simultaneamente en vLLM y se seleccionan mediante el campo `model` de la peticion.
+- Capacidades heredadas del modelo base Qwen3-Omni-30B-A3B-Instruct (multimodalidad, razonamiento, etc.), aunque no estan documentadas especificamente para estos adaptadores.
+- Soporte de tool calling y agentes: no documentado en la informacion disponible para estos adaptadores.
 
 ## Casos de uso
 
-- Subtitulado y traduccion simultanea de conferencias: el modelo traduce voz en streaming de ingles a chino, aleman o japones, y la naturaleza de streaming del entrenamiento encaja con la generacion incremental de subtitulos en directo.
-- Interpretacion en reuniones multilingues: una sola instancia del modelo base con multi-LoRA permite atender asistentes de habla china, alemana y japonesa seleccionando el adaptador por peticion, reduciendo el coste de infraestructura frente a desplegar tres modelos.
-- Traduccion con terminologia especializada: el uso de terminologia aumentada por recuperacion resulta adecuado para dominios con vocabulario tecnico controlado (medico, legal, industrial), donde la coherencia terminologica es critica.
-- Localizacion de contenido audiovisual: traduccion de pistas de audio o transcripciones inglesas a los tres idiomas destino para doblaje o subtitulado posterior.
-- Atencion al cliente internacional en tiempo real: traduccion de intervenciones de agentes angloparlantes hacia clientes en zh/de/ja, con el modelo base aportando comprension de audio directamente.
-- Investigacion en traduccion de voz: el artefacto sirve como referencia reproducible para estudiar la extraccion de LoRA a partir de checkpoints fusionados y la preservacion de energia por tipo de modulo via `extraction_report.json`.
-- Evaluacion de multi-LoRA en produccion: util para medir el rendimiento de vLLM 0.34 con `--enable-mixed-moe-lora-format` y `--max-loras 3` sobre un modelo MoE multimodal de 30B.
+- Traduccion simultanea de conferencias: el modelo traduce en streaming intervenciones en ingles a chino, aleman o japones, con un unico despliegue que conmuta de idioma por peticion, lo que simplifica la infraestructura frente a mantener tres modelos separados.
+- Subtitulado multilingue en directo: integrado en una pipeline de ASR mas traduccion, el adaptador correspondiente genera el texto traducido mientras se recibe el audio, aprovechando la naturaleza streaming del entrenamiento.
+- Localizacion de contenido audiovisual: traduccion de transcripciones en ingles a los tres idiomas de destino para doblaje o subtitulos, con terminologia especifica recuperada de un glosario por dominio.
+- Atencion al cliente multilingue en tiempo real: traduccion de conversaciones de voz de agentes o usuarios angloparlantes hacia los idiomas de destino, con terminologia de producto recuperada dinamicamente.
+- Traduccion tecnica con glosario controlado: en dominios como legal o medico, la recuperacion de terminologia permite inyectar terminos obligatorios y mantener consistencia terminologica en la salida.
+- Evaluacion e investigacion en speech translation: el formato LoRA extraido mediante SVD facilita experimentar con combinaciones de adaptadores y comparar su fidelidad frente a los checkpoints fusionados, segun el procedimiento de verificacion documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una verificacion de fidelidad (no benchmarks estandar) sobre 40 frases en ingles del corpus ACL 60/60, comparando la traduccion greedy del checkpoint fusionado (objetivo) con la del modelo base mas adaptador, con vLLM 0.34.0 sobre una B200 por servidor:
+
+| Idioma | Base + adaptador | Fusionado con kernels eager | Base sin adaptador |
+|---|---|---|---|
+| zh | 30/40, 0,147 | 31/40, 0,145 | 3/40, 1,366 |
+| de | 30/40, 0,140 | 31/40, 0,126 | 6/40, 1,311 |
+| ja | 28/40, 0,116 | 28/40, 0,132 | 4/40, 1,230 |
+
+La primera cifra es el numero de salidas identicas al objetivo y la segunda la diferencia media absoluta de log-probabilidad por token. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen3-Omni-30B-A3B-Instruct (30B totales, 3B activos) y de la cuantizacion elegida, no de los adaptadores, que son ligeros en comparacion.
-- GPU recomendadas: el ejemplo de servicio de la model card usa `--tensor-parallel-size 2`, lo que implica al menos dos GPU de gama alta (por ejemplo, A100 o H100) para servir el modelo base en bf16.
-- Compatibilidad con GPU de consumo: no confirmada; un modelo MoE de 30B totales en bf16 no cabe en una unica GPU de consumo de 24 GB, aunque variantes cuantizadas podrian reducir el requisito (no documentado para estos adaptadores).
-- Opciones de despliegue: vLLM 0.34 o superior con `--enable-lora`, `--enable-mixed-moe-lora-format`, `--max-lora-rank 32` y `--max-loras 3`. No se documentan otras opciones (llama.cpp, Ollama, TGI) para este artefacto.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 30.000 millones de parametros, por lo que en bf16 requiere del orden de 60 GB solo para pesos, mas el coste de los adaptadores y del estado de inferencia.
+- GPU recomendadas: el autor verifica el servicio con una NVIDIA B200 por servidor y usa `--tensor-parallel-size 2`, lo que sugiere despliegues multi-GPU de gama alta.
+- Cabe en GPU de consumo: no disponible; por el tamano del modelo base no es esperable en GPUs consumer de 24 GB sin cuantizacion agresiva, que no esta documentada.
+- Opciones de despliegue: vLLM 0.34 o superior con `--enable-lora`, `--enable-mixed-moe-lora-format`, `--max-lora-rank 32` y `--max-loras 3`. No se documentan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| RASST speech-LLM adapters (este) | LoRA sobre base 30B/3B activos | No disponible | Traduccion de voz EN→ZH/DE/JA con LoRA multi-idioma | Apache 2.0 | Hugging Face (gavinlaw) |
-| Qwen3-Omni-30B-A3B-Instruct (base) | 30B totales / 3B activos | No disponible en esta ficha | Modelo omni multimodal sin adaptacion a traduccion | Apache 2.0 | Hugging Face (Qwen) |
-| Checkpoints fusionados RASST (`-zh`, `-de`, `-ja`) | 30B totales / 3B activos | No disponible | Misma tarea, pesos fusionados completos | Apache 2.0 | Hugging Face (gavinlaw) |
+| RASST speech LLM adapters (este) | 30B base, 3B activos | no disponible | Apache 2.0 | Hugging Face, 0 descargas | LoRA de traduccion de voz EN-ZH/DE/JA sobre Qwen3-Omni |
+| Qwen3-Omni-30B-A3B-Instruct | 30B, 3B activos | no disponible | no disponible en la informacion | Hugging Face | Modelo base multimodal sin adaptacion de traduccion |
+| Checkpoints fusionados RASST (zh/de/ja) | 30B, 3B activos | no disponible | Apache 2.0 | Hugging Face | Version fusionada de los mismos adaptadores; referencia de fidelidad |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo frente a otras alternativas de traduccion de voz.
+No se dispone de datos de rendimiento comparativo con otros sistemas de speech translation en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre la direccion ingles → chino/aleman/japones; no se documenta traduccion inversa ni otros pares.
-- El artefacto depende completamente del modelo base Qwen3-Omni-30B-A3B-Instruct; cualquier limitacion, sesgo o alucinacion del base se hereda.
-- Al ser una reexpresion de rango 32 de los checkpoints fusionados, se descarta parte de la diferencia respecto a la base (la fraccion restante se atribuye al redondeo bf16, pero conviene verificar `extraction_report.json` para cada modulo).
-- No se documentan datos de entrenamiento, composicion del corpus ni proceso de alineacion, lo que dificulta evaluar sesgos y robustez.
-- Riesgo de alucinacion en terminologia especializada si el mecanismo de recuperacion no esta bien calibrado; no hay evaluacion publicada al respecto.
-- Requiere vLLM 0.34 o superior y flags especificos (`--enable-mixed-moe-lora-format`), lo que limita la portabilidad a otros motores de inferencia.
-- El repositorio no registra descargas ni likes, y la model card es escueta; se recomienda validacion propia antes de uso en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base.
-- No se declaran idiomas soportados en los metadatos de Hugging Face; la informacion de idiomas proviene unicamente de la model card.
+- Modelo sin traccion: cero descargas y cero likes en el momento de la consulta; no hay validacion independiente.
+- Cobertura de idiomas limitada: solo pares ingles a chino, aleman y japones; no se documentan otros pares ni traduccion inversa.
+- Verificacion limitada: la fidelidad se evalua sobre 40 frases y una sola GPU (B200), sin benchmarks de calidad de traduccion (BLEU, COMET, etc.).
+- Dependencia estricta de vLLM 0.34 o superior y de la bandera `--enable-mixed-moe-lora-format`; otras herramientas de inferencia no estan soportadas segun la model card.
+- La SVD aleatorizada de los adaptadores zh y ja introduce un error relativo documentado de hasta el 0,34 % en la reconstruccion, ademas del redondeo bf16.
+- Riesgo de alucinacion y sesgos: no documentados especificamente; hereda los del modelo base Qwen3-Omni, no evaluados aqui.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-Omni-30B-A3B-Instruct, que no se detallan en la informacion disponible.
+- El repositorio incluye los adaptadores y un informe de extraccion; no se documenta el proceso de entrenamiento original ni los datos utilizados.
 
 ## Enlaces
 
-- Hugging Face del artefacto: https://huggingface.co/gavinlaw/rasst-speech-llm-cap16-denoise-ttag-lora
+- Hugging Face: https://huggingface.co/gavinlaw/rasst-speech-llm-cap16-denoise-ttag-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
 - Checkpoint fusionado zh: https://huggingface.co/gavinlaw/rasst-speech-llm-zh-cap16-denoise-ttag
 - Checkpoint fusionado de: https://huggingface.co/gavinlaw/rasst-speech-llm-de-cap16-denoise-ttag
 - Checkpoint fusionado ja: https://huggingface.co/gavinlaw/rasst-speech-llm-ja-cap16-denoise-ttag
-- Repositorio del script de extraccion: `luojiaxuan/autoterm-sst` (rama `explore/llm-router`), referenciado en la model card; no se proporciona URL directa en la informacion disponible.
+- Repositorio del script de extraccion: `luojiaxuan/autoterm-sst` (rama `explore/llm-router`), sin URL publica en la informacion disponible.

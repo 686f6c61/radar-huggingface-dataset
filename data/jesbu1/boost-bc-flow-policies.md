@@ -2,127 +2,99 @@
 
 ## Resumen
 
-`boost-bc-flow-policies` es una colección de políticas de comportamiento (behavior cloning) basadas en flow matching para robótica manipulativa, publicada por el usuario jesbu1 en Hugging Face. El repositorio no contiene un modelo único, sino un conjunto de checkpoints organizados por tarea y por tasa de éxito objetivo (aproximadamente 10, 25, 50, 75 y 90 %), pensados como bases fijas de partida para fine-tuning con aprendizaje por refuerzo (RL). Las tareas cubiertas son MimicGen Stack_D0 y Stack_D1, robosuite Tool Hang, FurnitureBench one_leg y Adroit Pen (AdroitHandPenSparse-v1).
+`boost-bc-flow-policies` es una coleccion de 19 politicas de control robotico entrenadas mediante imitacion (behavior cloning) con un backend de flow matching, distribuidas como puntos de partida fijos para ajuste fino con aprendizaje por refuerzo (RL). El modelo lo publica el usuario `jesbu1` en Hugging Face y se entrena con el codebase `rfm_rl` (componente `GenerativeActor`), cuyos detalles experimentales se documentan en el archivo `RSS_EXPERIMENTS.md` de ese repositorio.
 
-El interés de esta publicación es metodológico: en lugar de ofrecer solo el mejor checkpoint de cada tarea, el autor ofrece un espectro graduado de rendimiento, de modo que un investigador puede arrancar un experimento de RL desde una política con un nivel de competencia controlado. El autor documenta explícitamente que los niveles más débiles son checkpoints tempranos del mismo entrenamiento sobre las mismas demostraciones, lo que permite estudiar cómo influye la calidad de la política inicial en el proceso de RL.
+No se trata de un modelo de lenguaje, sino de un conjunto de actores para tareas de manipulacion robotica en simulacion: apilado de cubos (MimicGen Stack D0 y D1), ensamblaje de tres piezas (ThreePieceAssembly D0), colgado de herramientas (robosuite Tool Hang), montaje de una pata de mueble (FurnitureBench one_leg) y manejo de un boligrafo (Adroit Pen). Cada tarea se ofrece en varios niveles de exito calibrados (aproximadamente 10, 25, 50, 75 y 90 %), lo que permite estudiar como escala el RL desde bases de distinta calidad.
 
-No se dispone de información sobre la arquitectura interna del actor (`GenerativeActor`, backend de flow matching), el número de parámetros ni la longitud de contexto; el repositorio pesa 1,6 GB y almacena pesos en formato PyTorch (`.pt`). La licencia figura como "other", sin que la model card concrete sus términos.
+La relevancia es metodologica: proporciona checkpoints con tasas de exito medidas sobre semillas nuevas, con intervalos de confianza declarados, y una regla explicita sobre el conjunto de demos que debe usarse al hacer RL. El repositorio ocupa 6,2 GB, aunque la descarga completa de las 19 politicas se anuncia en unos 1,6 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se cita `GenerativeActor` con backend de flow matching, sin detalle de capas) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (observaciones por paso: imagen 96x96 de agentview y wrist + propiocepción de 9 dimensiones) |
-| Tipos de cuantización | no disponible (pesos distribuidos en `.pt` sin versiones cuantizadas) |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades de lenguaje) |
-| Licencia | other (términos no especificados en la model card) |
-| Formato de pesos | PyTorch `.pt` (`ema_actor.pt`); configuración en `config.yaml` y `train_overrides.yaml`; metadatos en `deploy_metadata.json`; normalización en `norm.npz` (solo Pen) |
+| Arquitectura | Actor generativo con backend de flow matching (codebase `rfm_rl`, `GenerativeActor`) para behavior cloning |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (politica de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en `ema_actor.pt`, sin variantes GGUF u otras) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | other |
+| Formato de pesos | PyTorch (`ema_actor.pt`), mas `config.yaml`, `train_overrides.yaml`, `deploy_metadata.json`, `eval/*.json`, `eval_summary.json` y `norm.npz` (solo Pen) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que las políticas se entrenaron con el código `rfm_rl` (componente `GenerativeActor`, backend de flow matching), y remite a `RSS_EXPERIMENTS.md` de ese repositorio para los detalles. No se especifica el número de parámetros, la profundidad de la red, el tipo de codificador visual ni el número de pasos de integración del flow matching. Las observaciones son imágenes de 96x96 píxeles (vistas agentview y wrist) más un vector propioceptivo de 9 dimensiones; las acciones se normalizan en un rango min-max (archivo `norm.npz`, solo para Adroit Pen).
+Cada checkpoint es un actor de flow matching entrenado por behavior cloning sobre demostraciones. Las observaciones combinan imagen (agentview y wrist a 96x96) con propriocepcion de 9 dimensiones en las tareas MimicGen; el resto de tareas sigue el esquema definido en `deploy_metadata.json`, que declara las claves y formas de observacion y accion. El entrenamiento se realiza con el codebase `rfm_rl` y la configuracion resuelta completa se incluye en `config.yaml` de cada carpeta.
 
-El entrenamiento es de imitación supervisada (behavior cloning) sobre conjuntos de demostraciones distintos por tarea: Stack_D0 usa 1010 demostraciones (10 humanas de `source/stack.hdf5` y 1000 generadas con MimicGen de `core/stack_d0.hdf5`, con las humanas primero); Stack_D1 usa 1000 demostraciones generadas con MimicGen (`core/stack_d1.hdf5`), sin mezclar las humanas de Stack_D0; Tool Hang usa las 200 demostraciones proficient-human de robomimic convertidas a robosuite v1.5; Pen usa demostraciones expertas para los niveles de 75 % o superiores. Los niveles de éxito más bajos corresponden a checkpoints tempranos del mismo entrenamiento (misma semilla y mismas demostraciones), conservando el schedule completo de learning rate. Las tasas de éxito se midieron sobre semillas nuevas no usadas para seleccionar el checkpoint, con n = 200 o n = 500 episodios (±7 puntos a n=200 y ±4,5 a n=500, 2σ).
+Los niveles mas debiles corresponden a checkpoints mas tempranos sobre las mismas demos; las ejecuciones cortas mantienen el calendario completo de learning rate. El conjunto de demos varia por tarea: en Stack_D0 son 1010 demostraciones (10 humanas de `source/stack.hdf5` mas 1000 generadas con MimicGen de `core/stack_d0.hdf5`, con las humanas primero, procedentes de `amandlek/mimicgen_datasets`). En Pen, los niveles de 75 % o mas usan demos de experto. Las tasas de exito se midieron sobre semillas nuevas no usadas para seleccionar el checkpoint, con n de episodios declarado y margen de ±7 puntos a n=200 y ±4,5 a n=500 (2 sigma).
 
 ## Capacidades
 
-- Control robótico por imitación en tareas de manipulación con observaciones visuales y propioceptivas.
-- Generación de acciones mediante flow matching condicionado a observaciones (política de acción continua).
-- Stacks de cubos en dos variantes de MimicGen (Stack_D0 con 2 cubos; Stack_D1 con 2 cubos e inicialización amplia).
-- Inserción de herramienta colgante (robosuite Tool Hang).
-- Ensamblaje de una pata de mueble (FurnitureBench one_leg, simulación con baja aleatoriedad).
-- Manipulación diestra de un bolígrafo (Adroit Pen, AdroitHandPenSparse-v1).
-- Punto de partida para fine-tuning con RL, con niveles de competencia graduados (10/25/50/75/90 %).
-- No se documentan capacidades de lenguaje, tool calling, agentes, visión general, audio ni modo de razonamiento.
+- Generacion de acciones de control robotico por flow matching a partir de observaciones visuales y propioceptivas.
+- Behavior cloning multi-tarea: apilado de cubos, ensamblaje de tres piezas, colgado de herramientas, montaje de muebles y manejo de boligrafo.
+- Niveles de competencia calibrados y verificados (10, 25, 50, 75, 90 %), utiles como bases de distinta calidad para RL.
+- Integracion con entornos de simulacion estandar: MimicGen, robosuite y FurnitureBench, con Adroit Pen (`AdroitHandPenSparse-v1`).
+- Metadatos de despliegue incluidos (`deploy_metadata.json`) para reconstruir el contrato de observacion y accion.
+- Normalizacion min-max de estados y acciones en Pen mediante `norm.npz`.
+- No dispone de tool calling, capacidades linguisticas, vision general ni modos de razonamiento: es una politica de control, no un modelo de proposito general.
 
 ## Casos de uso
 
-- Investigación en fine-tuning con RL desde políticas iniciales de distinta calidad: usar pares de checkpoints (por ejemplo, `sr10` frente a `sr75` de Stack_D0) para medir cómo la calidad de la política base afecta a la muestra y la estabilidad del RL, manteniendo fijo el conjunto de demostraciones.
-- Reproducción de experimentos de behavior cloning con flow matching: los archivos `config.yaml` y `train_overrides.yaml` permiten reconstruir la configuración exacta de cada checkpoint y comparar checkpoints tempranos y tardíos del mismo entrenamiento.
-- Estudio de curvas de rendimiento en imitación: los checkpoints por paso (400, 500, 750, 1500 y 2000 en Stack_D0) permiten analizar la relación entre pasos de entrenamiento y tasa de éxito confirmada.
-- Evaluación estandarizada en robosuite/MimicGen: los checkpoints de Tool Hang y Stack encajan en pipelines de evaluación existentes con observaciones de 96x96 y propiocepción de 9 dimensiones, siempre que se respete el conjunto de demostraciones original.
-- Benchmarking de algoritmos de RL sobre políticas preentrenadas: las tasas de éxito confirmadas con n=200/500 y sus intervalos (±7 y ±4,5 puntos) sirven como línea base estadística para comparar métodos.
-- Estudio de manipulación diestra con normalización min-max: el checkpoint de Adroit Pen incluye `norm.npz`, lo que facilita reproducir el preprocesado exacto de estados y acciones en experimentos de destreza fina.
-- Docencia y prototipado en simulación: los niveles de 10 % y 25 % permiten disponer de políticas que fallan de forma controlada, útiles para demostrar recuperación o para entrenar críticos en RL.
+- Investigacion en RL desde bases fijas: usar un checkpoint de nivel 10 o 25 % como punto de partida y medir cuanto mejora un algoritmo de RL con un presupuesto fijo, siguiendo la regla de reutilizar el mismo conjunto de demos del base.
+- Estudios de currriculum y escalado: comparar el coste de llevar a exito un base debil frente a uno fuerte (por ejemplo, Stack_D0 sr10 con 13,0 % frente a sr90 con 89,0 %) y analizar la relacion entre calidad inicial y muestras necesarias.
+- Reproducibilidad de experimentos: los `eval/*.json` y `eval_summary.json` permiten replicar las tasas de exito declaradas y verificar la seleccion de checkpoints sobre semillas nuevas.
+- Benchmarking de algoritmos de RL offline y online en manipulacion: Tool Hang y ThreePieceAssembly D0 ofrecen tareas de horizonte largo con niveles intermedios bien caracterizados.
+- Evaluacion de robustez ante variacion de inicializacion: Stack_D1 (inicializacion amplia) con un unico checkpoint al 55,0 % sirve para probar politicas bajo mayor aleatoriedad.
+- Control fino de destreza: Adroit Pen con 500 episodios por nivel y margen de ±4,5 puntos permite comparaciones estadisticamente mas ajustadas que el resto de tareas.
+- Montaje de muebles en simulacion: FurnitureBench one_leg con baja aleatoriedad, util para validar pipelines de imitacion antes de trasladarlos a entornos con mas ruido.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son tasas de éxito confirmadas por checkpoint (no benchmarks de lenguaje). Se reproducen a continuación.
+Tasas de exito confirmadas por tarea y nivel (n entre parentesis):
 
 | Tarea | 10 % | 25 % | 50 % | 75 % | 90 % |
 |---|---|---|---|---|---|
-| MimicGen Stack_D0 (2 cubos) | 13,0 % (n=200) | 22,5 % (n=200) | 47,0 % (n=500) | 72,0 % (n=200) | 89,0 % (n=200) |
-| MimicGen Stack_D1 (2 cubos, init amplia) | — | — | 55,0 % (n=200) | — | — |
-| robosuite Tool Hang | 11,5 % (n=200) | 25,0 % (n=200) | 49,5 % (n=200) | 73,5 % (n=200) | no alcanzado (mejor confirmado: el de 75 %) |
-| FurnitureBench one_leg (sim, baja aleatoriedad) | 12,5 % (n=200) | 25,0 % (n=200) | 50,0 % (n=200) | no alcanzado; mejor 56,0 % (n=200) | no alcanzado |
-| Adroit Pen (AdroitHandPenSparse-v1) | 10,0 % (n=500) | 26,2 % (n=500) | 51,8 % (n=500) | 75,6 % (n=500) | no alcanzado; mejor 83,6 % (n=500) |
+| MimicGen Stack_D0 (2 cubos) | 13,0 % (200) | 22,5 % (200) | 47,0 % (500) | 72,0 % (200) | 89,0 % (200) |
+| MimicGen Stack_D1 (2 cubos, init amplia) | — | — | 55,0 % (200) | — | — |
+| MimicGen ThreePieceAssembly_D0 | 11,0 % (200) | 26,0 % (200) | 49,0 % (200) | 66,0 % (200) | — |
+| robosuite Tool Hang | 11,5 % (200) | 25,0 % (200) | 49,5 % (200) | 73,5 % (200) | no alcanzado (mejor confirmado: el de 75 %) |
+| FurnitureBench one_leg (sim, baja aleatoriedad) | 12,5 % (200) | 25,0 % (200) | 50,0 % (200) | no alcanzado; mejor 56,0 % (200) | no alcanzado |
+| Adroit Pen (AdroitHandPenSparse-v1) | 10,0 % (500) | 26,2 % (500) | 51,8 % (500) | 75,6 % (500) | no alcanzado; mejor 83,6 % (500) |
 
-Detalle de checkpoints en Stack_D0 (paso de entrenamiento y ejecución de origen): 10 % desde `rss_bc_stack_img_xfine_s1` @ 400; 25 % desde `rss_bc_stack_img_fine_s2` @ 500; 50 % desde `rss_bc_stack_img_fine_s1` @ 750; 75 % desde `rss_bc_stack_img_fine_s2` @ 1500; 90 % desde `rss_bc_stack_img_fine_s1` @ 2000. Stack_D1 50 % desde `rss_bc_stackd1_img_s1` @ 1000. Tool Hang 10 % desde `rss_bc_toolhang_img_fine_s0` @ 9000. Los intervalos de confianza son ±7 puntos a n=200 y ±4,5 a n=500 (2σ).
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible; los datos anteriores son tasas de exito de las propias politicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio completo pesa 1,6 GB, pero el tamaño por checkpoint no se detalla; al tratarse de políticas con codificador visual de 96x96, la inferencia es presumiblemente ligera, aunque no hay cifras publicadas.
-- GPU recomendadas: no disponible. No se especifican requisitos de GPU para entrenamiento ni para inferencia.
-- Viabilidad en GPU de consumo: no disponible; no se confirma ni se descarta.
-- Opciones de despliegue: los pesos están en PyTorch (`.pt`) y se cargan como `state_dict` del actor EMA; no se ofrecen versiones GGUF, ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables aquí). El despliegue requiere el código `rfm_rl` y los metadatos `deploy_metadata.json`.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (6,2 GB) corresponde a 19 checkpoints, no a un unico modelo; el tamano por checkpoint no se detalla.
+- GPU recomendadas: no disponible. Al tratarse de politicas con entrada de imagen 96x96 y propriocepcion de 9 dimensiones, es plausible ejecutarlas en GPU de consumo, pero no se aporta dato concreto.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: carga directa de `ema_actor.pt` como `state_dict` en PyTorch con el codebase `rfm_rl`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada (ni parámetros, ni contexto, ni licencia de alternativas). Por tanto, la comparativa se indica como no disponible.
+No se dispone de comparativas con otras politicas de flow matching o behavior cloning en la informacion proporcionada. Como referencia interna, el propio repositorio ofrece niveles graduados de la misma tarea, lo que permite comparar el efecto de la calidad inicial, pero no frente a modelos externos.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| boost-bc-flow-policies | no disponible | no disponible | tasas de éxito por tarea (ver tabla) | other | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| boost-bc-flow-policies | no disponible | no aplica | 10-89 % segun tarea y nivel | other | Hugging Face, publico |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados; al entrenarse con demostraciones generadas (MimicGen) o humanas de robomimic, las políticas heredan las distribuciones y sesgos de esos conjuntos, sin que el autor los analice.
-- Alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de acciones fuera de distribución ante observaciones no vistas; no se cuantifica.
-- Contexto e idioma: no hay soporte de lenguaje ni ventana de contexto textual; las observaciones son imágenes de 96x96 y propiocepción de 9 dimensiones, con el preprocesado exacto descrito en `deploy_metadata.json`.
-- Restricciones de licencia: la licencia figura como "other" y la model card no detalla condiciones; no se puede asumir uso comercial sin consultar los términos del autor.
-- Regla del conjunto de demostraciones: el autor exige que el RL que parta de estas bases use el mismo conjunto de demostraciones con el que se entrenó la base (mismo número y mismas demostraciones), salvo experimentos que fijen deliberadamente otro número por una razón declarada.
-- Niveles no alcanzados: Tool Hang no llega al 90 % (mejor confirmado 73,5 %); FurnitureBench one_leg no alcanza el 75 % (mejor 56,0 %); Adroit Pen no alcanza el 90 % (mejor 83,6 %).
-- Cobertura limitada: Stack_D1 solo publica el nivel del 50 %; no hay checkpoints de 10, 25, 75 ni 90 %.
-- Incertidumbre estadística: las tasas tienen ±7 puntos a n=200 y ±4,5 a n=500 (2σ); comparaciones finas entre checkpoints próximos pueden no ser significativas.
-- Dependencia del código: sin el repositorio `rfm_rl` y su documentación (`RSS_EXPERIMENTS.md`) no se pueden reproducir entrenamiento ni evaluación.
-- Sin datos de hardware ni latencia: no es posible planificar despliegue en producción con la información publicada.
+- Licencia "other": no se detallan los terminos, por lo que el uso comercial requiere revisar las condiciones reales antes de cualquier despliegue.
+- Son politicas de simulacion: Stack, ThreePieceAssembly, Tool Hang, one_leg y Pen se evaluan en entornos simulados; no hay evidencia de transferencia a robot real.
+- Las tasas de exito son las declaradas por el autor con margenes de ±7 puntos (n=200) y ±4,5 (n=500) a 2 sigma; diferencias menores entre niveles pueden no ser significativas.
+- Algunos niveles objetivo no se alcanzaron (Tool Hang 90 %, one_leg 75 % y 90 %, Pen 90 %); en esos casos el mejor checkpoint confirmado es inferior al nivel nominal.
+- Regla estricta para RL: el ajuste fino debe usar el mismo conjunto de demos con el mismo numero de demostraciones que el base, salvo experimento justificado; ignorarla invalida la comparacion.
+- Los niveles debiles son checkpoints tempranos de las mismas demos, no politicas entrenadas con menos datos, lo que condiciona su interpretacion.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones idiomaticas porque el modelo no procesa lenguaje.
+- El autor del repositorio en la model card (`boost-tri-uw`) difiere del indicado en los metadatos de Hugging Face (`jesbu1`); conviene verificar el origen antes de integrar.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar el despliegue en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jesbu1/boost-bc-flow-policies
-- Checkpoint Stack_D0 10 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/stack_d0/sr10/ema_actor.pt
-- Checkpoint Stack_D0 25 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/stack_d0/sr25/ema_actor.pt
-- Checkpoint Stack_D0 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/stack_d0/sr50/ema_actor.pt
-- Checkpoint Stack_D0 75 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/stack_d0/sr75/ema_actor.pt
-- Checkpoint Stack_D0 90 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/stack_d0/sr90/ema_actor.pt
-- Checkpoint Stack_D1 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/stack_d1/sr50/ema_actor.pt
-- Checkpoint Tool Hang 10 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/tool_hang/sr10/ema_actor.pt
-- Checkpoint Tool Hang 25 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/tool_hang/sr25/ema_actor.pt
-- Checkpoint Tool Hang 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/tool_hang/sr50/ema_actor.pt
-- Checkpoint Tool Hang 75 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/tool_hang/sr75/ema_actor.pt
-- Checkpoint FurnitureBench one_leg 10 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/one_leg/sr10/ema_actor.pt
-- Checkpoint FurnitureBench one_leg 25 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/one_leg/sr25/ema_actor.pt
-- Checkpoint FurnitureBench one_leg 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/one_leg/sr50/ema_actor.pt
-- Checkpoint FurnitureBench one_leg (mejor confirmado, 56,0 %): https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/one_leg/srmax/ema_actor.pt
-- Checkpoint Adroit Pen 10 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/pen/sr10/ema_actor.pt
-- Checkpoint Adroit Pen 25 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/pen/sr25/ema_actor.pt
-- Checkpoint Adroit Pen 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/pen/sr50/ema_actor.pt
-- Checkpoint Adroit Pen 75 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/pen/sr75/ema_actor.pt
-- Checkpoint Adroit Pen (mejor confirmado, 83,6 %): https://huggingface.co/jesbu1/boost-bc-flow-policies/resolve/main/pen/srmax/ema_actor.pt
-- Carpeta Stack_D0 10 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/stack_d0/sr10
-- Carpeta Stack_D0 25 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/stack_d0/sr25
-- Carpeta Stack_D0 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/stack_d0/sr50
-- Carpeta Stack_D0 75 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/stack_d0/sr75
-- Carpeta Stack_D0 90 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/stack_d0/sr90
-- Carpeta Stack_D1 50 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/stack_d1/sr50
-- Carpeta Tool Hang 10 %: https://huggingface.co/jesbu1/boost-bc-flow-policies/tree/main/tool_hang/sr10
-- Código `rfm_rl` (referenciado en la model card; URL no indicada en la información disponible)
-- Conjunto de demostraciones MimicGen: `amandlek/mimicgen_datasets` (referenciado; URL no indicada en la información disponible)
-- Repositorio robomimic (demostraciones proficient-human de Tool Hang; URL no indicada en la información disponible)
-- FurnitureBench (URL no indicada en la información disponible)
-- AdroitHandPenSparse-v1 (entorno Adroit; URL no indicada en la información disponible)
+- Descarga directa de ejemplo (Stack_D0 sr10): https://huggingface.co/boost-tri-uw/boost-bc-flow-policies/resolve/main/stack_d0/sr10/ema_actor.pt
+- Codebase `rfm_rl` (mencionado en la model card, sin URL): no disponible
+- Paper o blog asociado: no disponible
+- Demo: no disponible

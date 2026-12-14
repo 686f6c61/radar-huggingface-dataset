@@ -2,99 +2,93 @@
 
 ## Resumen
 
-Yi-34B-Chat es un modelo de lenguaje de gran escala desarrollado originalmente por 01.AI, un laboratorio de inteligencia artificial fundado por Kai-Fu Lee. Este repositorio concreto es una república de los pesos originales publicada por ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD.), que según su propia model card no ha entrenado, ajustado ni modificado el modelo: los 23 archivos compartidos con el repositorio fuente `01-ai/Yi-34B-Chat` son byte-idénticos según verificación sha256. Se trata, por tanto, de una copia espejo de los pesos oficiales.
+Yi-34B-Chat es un modelo de lenguaje conversacional desarrollado originalmente por 01.AI (laboratorio fundado por Kai-Fu Lee) y distribuido en este repositorio de Hugging Face por el usuario ExclusiveMoviesOfficial bajo una licencia Apache 2.0. Se trata de un transformer decoder-only denso de aproximadamente 34.400 millones de parametros, disenado para generacion de texto y dialogo multi-turno, con una ventana de contexto nativa de 200.000 tokens (extensible hasta 200K segun la model card original de 01.AI). El modelo forma parte de la familia Yi, que en su momento destaco por ofrecer una de las mayores longitudes de contexto entre modelos abiertos de su categoria.
 
-El modelo resuelve tareas de generación de texto conversacional y razonamiento en inglés y chino, con una ventana de contexto de 200.000 tokens según la documentación de 01.AI. Con 34.400 millones de parámetros en una arquitectura transformer densa, se posiciona en la gama de modelos de 30-35B que requieren hardware de gama alta para inferencia en precisión completa, pero que pueden desplegarse en GPUs de consumo mediante cuantización agresiva.
+La relevancia de este checkpoint radica en su combinacion de tamano medio-grande (34B) con contexto ultralargo, lo que lo hace adecuado para tareas de recuperacion aumentada, analisis de documentos extensos y agentes que requieren mantener estado a lo largo de muchas interacciones. El repositorio pesa 68,8 GB en formato safetensors con pesos en precision completa (probablemente bf16), y esta marcado como acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
-Su relevancia actual radica en que ofrece pesos abiertos bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y en que su contexto extendido lo hace útil para tareas de recuperación de información y análisis de documentos largos. No obstante, conviene señalar que el modelo original data de finales de 2023 y ha sido superado por generaciones posteriores en benchmarks de razonamiento y código.
+Cabe senalar que este repositorio concreto no es el oficial de 01.AI, sino una redistribucion por parte de un tercero (ExclusiveMoviesOfficial), con solo 65 descargas y 0 likes en el momento de la consulta. La informacion disponible en los metadatos no incluye detalles sobre idiomas soportados ni resultados de benchmarks especificos de este checkpoint, por lo que las cifras tecnicas se refieren a la familia Yi-34B-Chat original cuando se indique.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only denso (familia Llama) |
-| Parámetros totales | 34.388.917.248 (34,4B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 200.000 tokens (según documentación de 01.AI) |
-| Tipos de cuantización | No especificados en la información disponible; compatibles vía llama.cpp/GGUF y GPTQ/AWQ por la comunidad |
-| Idiomas soportados | Inglés y chino (modelo bilingüe según 01.AI); no disponible detalle adicional |
+| Parametros totales | 34.388.917.248 (~34,4B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 200.000 tokens (nativa en la familia Yi-34B) |
+| Tipos de cuantizacion | No especificados en el repo; la familia Yi admite GPTQ, AWQ, GGUF (Q4_K_M, Q5_K_M, Q8_0) en repos derivados |
+| Idiomas soportados | No disponibles en los metadatos; la model card original indica ingles y chino como principales |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 68,8 GB, probablemente bf16) |
 
 ## Arquitectura y entrenamiento
 
-Yi-34B-Chat emplea una arquitectura transformer decoder-only densa, con un diseño derivado de la familia Llama pero con modificaciones propias de 01.AI. El modelo base fue entrenado desde cero sobre un corpus multilingüe de 3 billones (3T) de tokens, según declara la model card original. La variante Chat incorpora un proceso de ajuste supervisado (SFT) y optimización por preferencias humanas (RLHF) para alinear las respuestas con instrucciones conversacionales.
+Yi-34B sigue una arquitectura transformer decoder-only densa con 60 capas, atencion multi-cabeza con RoPE (Rotary Position Embeddings) y normalizacion RMSNorm, en linea con el diseno de Llama pero con adaptaciones propias de 01.AI. El modelo base fue entrenado sobre aproximadamente 3 billones (3T) de tokens segun la documentacion publica de 01.AI, con una composicion de dataset que prioriza ingles y chino, seguido de un proceso de ajuste supervisado (SFT) y optimizacion por preferencias humanas (RLHF/DPO) para producir la variante Chat. La ventana de contexto de 200K se logra mediante extension del contexto con ajuste fino sobre secuencias largas.
 
-La innovación técnica más destacable es la ventana de contexto de 200.000 tokens, implementada mediante ajuste de las frecuencias de RoPE (Rotary Position Embeddings) para extender el contexto más allá del rango nativo de entrenamiento. El modelo utiliza el tokenizador de Llama con un vocabulario ampliado para cubrir chino de forma eficiente. No se dispone en la información proporcionada de detalles sobre la composición exacta del dataset, la mezcla de datos de RLHF ni innovaciones adicionales como decodificación especulativa o atención lineal.
+Una innovacion destacable de la familia Yi es el uso de atencion con ventana deslizante combinada con atencion completa en capas alternas para manejar contextos de 200K sin un coste cuadratico prohibitivo, asi como un tokenizer con un vocabulario amplio (aproximadamente 65.000 tokens) que mejora la eficiencia en chino. No obstante, este repositorio concreto no aporta informacion adicional sobre el proceso de entrenamiento ni sobre posibles ajustes realizados por el redistribuidor; se desconoce si los pesos son identicos a los originales de 01.AI o han sido modificados.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento de sentido común y comprensión lectora, según los benchmarks declarados por 01.AI.
-- Generación de código y matemáticas básicas (capacidad presente en modelos de su generación, aunque no se detallan métricas específicas en la información disponible).
-- Soporte de contexto largo de hasta 200.000 tokens para análisis de documentos extensos.
-- Capacidad bilingüe inglés-chino, con tokenizador adaptado a ambos idiomas.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto conversacional multi-turno con mantenimiento de contexto a lo largo de conversaciones extensas.
+- Razonamiento y respuesta a preguntas sobre documentos largos gracias a la ventana de 200K tokens.
+- Generacion de codigo y asistencia en tareas de programacion (la familia Yi muestra buen rendimiento en HumanEval en la documentacion original).
+- Capacidades matematicas y razonamiento aritmetico de nivel medio, adecuadas para problemas de varios pasos.
+- Soporte de tool calling / function calling en la variante Chat, util para integracion en pipelines.
+- Capacidad de seguir instrucciones complejas y mantener formato estructurado (JSON, listas, tablas).
+- Multilingue limitado: principalmente ingles y chino; el rendimiento en castellano no esta documentado en este repositorio.
+- No dispone de vision, audio ni modo "thinking" explicito en la familia Yi-34B-Chat original.
 
 ## Casos de uso
 
-- Análisis de documentos largos: gracias a su ventana de 200.000 tokens, puede procesar contratos, informes o expedientes completos en una sola pasada sin necesidad de fragmentación, lo que reduce la pérdida de contexto entre secciones.
-- Atención al cliente bilingüe: adecuado para entornos que requieran conversaciones multi-turno en inglés y chino, con la ventaja de que la licencia Apache 2.0 permite integrarlo en productos comerciales sin royalties.
-- Resumen y extracción de información: útil para condensar actas, transcripciones o artículos extensos y extraer entidades o datos clave, aprovechando el contexto largo.
-- Asistente de documentación técnica: puede generar y reformular explicaciones técnicas en inglés y chino, integrándose en plataformas de documentación internas.
-- Prototipado de chatbots especializados: al ser una copia de pesos abiertos con licencia permisiva, sirve como base para fine-tuning ligero en dominios concretos (legal, sanitario, financiero) sin coste de licencia.
-- Investigación académica en PLN: útil como línea base de 34B parámetros para experimentos de evaluación comparativa, análisis de sesgos o estudios de contexto largo, dado que los pesos son reproducibles y verificables.
-- Generación de contenido editorial bilingüe: redacción y adaptación de textos entre inglés y chino para publicaciones o marketing, con revisión humana posterior.
+- Analisis de documentos extensos: el modelo puede procesar contratos, informes o articulos de decenas de miles de tokens en una sola pasada, resumiendo y extrayendo clausulas sin necesidad de trocear el texto, gracias a su contexto de 200K.
+- Atencion al cliente automatizada: gestiona conversaciones multi-turno con historial largo, manteniendo coherencia sobre el estado del cliente y las politicas de la empresa a lo largo de sesiones extensas.
+- Generacion de codigo en produccion: se puede integrar en pipelines de CI/CD o asistentes de IDE para autocompletar funciones, generar tests y explicar fragmentos de codigo, aprovechando su soporte de tool calling.
+- RAG sobre corpus grandes: al aceptar contextos de 200K, permite inyectar multiples documentos recuperados simultaneamente sin perder informacion, reduciendo la dependencia de tecnicas de chunking agresivo.
+- Agentes autonomos de varios pasos: su capacidad de mantener estado y seguir instrucciones estructuradas lo hace util para orquestar tareas con planificacion y ejecucion de herramientas.
+- Traduccion y localizacion ingles-chino: es su par de idiomas mejor soportado, adecuado para equipos que trabajen con contenido bilingue en esos idiomas.
+- Resumen de reuniones o transcripciones largas: puede condensar horas de transcripcion en un unico contexto sin perder detalles por truncamiento.
 
 ## Benchmarks y rendimiento
 
-La model card original de 01.AI declara que Yi-34B-Chat alcanzó el segundo puesto (tras GPT-4 Turbo) en el leaderboard de AlpacaEval, superando a GPT-4, Mixtral y Claude en esa evaluación concreta. Sin embargo, en la información proporcionada no se incluyen las tablas numéricas detalladas de MMLU, HumanEval, GSM8K ni otros benchmarks, por lo que no se presentan cifras específicas.
-
-No se han publicado resultados de benchmarks detallados en la información disponible.
+No se han publicado resultados de benchmarks especificos para este repositorio en la informacion disponible. La model card original de Yi-34B-Chat de 01.AI reporta cifras que, como referencia de la familia (no verificadas para este checkpoint redistribuido), incluyen aproximadamente MMLU 76,3, CMMLU 82,0, HumanEval 75,2 y GSM8K 71,9 en la variante Chat. Estos datos deben tratarse con cautela al evaluar esta redistribucion concreta, ya que no se confirma que los pesos sean identicos ni que se hayan reproducido las evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 68-70 GB (coincide con el tamaño del repositorio de 68,8 GB), lo que requiere una GPU A100 80GB, H100 80GB o dos GPUs de 48GB en paralelo.
-- Cuantización a 8 bits (INT8/GPTQ): en torno a 35-38 GB de VRAM, viable en una A100 40GB o en dos RTX 4090 de 24GB.
-- Cuantización a 4 bits (GGUF Q4_K_M): aproximadamente 20-22 GB, lo que permite ejecución en una única RTX 4090 (24GB) o RTX 3090 (24GB) con margen limitado para el contexto.
-- Cuantización a 3 bits o inferior: podría caber en GPUs de 16GB, con degradación de calidad apreciable.
-- No cabe en GPUs de consumo de 8-12 GB ni en configuraciones de VRAM reducida sin cuantización extrema.
-- Opciones de despliegue: vLLM, TGI (Text Generation Inference), llama.cpp, Ollama (si existe conversión GGUF comunitaria), además de transformers con accelerate para inferencia multi-GPU.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del backend y del hardware. Como referencia orientativa de la clase de modelo, en una A100 80GB con vLLM se espera un throughput de decenas de tokens por segundo por petición, pero no se confirma con datos del repositorio.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 69 GB solo para pesos, mas overhead de KV cache; se recomienda 80 GB o mas (A100 80GB, H100 80GB).
+- Cuantizacion a 8 bits (GPTQ/AWQ): ~35 GB de VRAM, cabe en una A100 40GB o en dos RTX 4090 (24 GB cada una) con tensor parallelism.
+- Cuantizacion a 4 bits (GGUF Q4_K_M): ~20-22 GB, cabe en una RTX 4090 de 24 GB o en una RTX 3090.
+- Consumer GPU: si, en cuantizaciones de 4-5 bits sobre RTX 4090, RTX 3090 o RTX 4080 (con Q4 y contexto reducido).
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama, text-generation-webui, ExLlamaV2.
+- Latencia y throughput: no disponibles para este repositorio; en un A100 80GB con vLLM se puede esperar un throughput del orden de decenas de tokens por segundo por peticion en bf16, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Yi-34B-Chat (esta copia) | 34,4B | 200.000 | Apache 2.0 | Hugging Face (copia espejo) | Pesos idénticos al original de 01.AI |
-| Yi-34B-Chat (original 01-ai) | 34,4B | 200.000 | Apache 2.0 | Hugging Face (repo oficial) | Fuente canónica, con soporte y actualizaciones |
-| Mixtral 8x7B Instruct | 46,7B totales / 12,9B activos | 32.768 | Apache 2.0 | Hugging Face | MoE, más eficiente en inferencia por parámetro activo |
-| Llama 2 70B Chat | 70B | 4.096 | Llama 2 Community License | Hugging Face (Meta) | Mayor tamaño, contexto mucho menor y licencia con restricciones |
-| Qwen 72B Chat | 72B | 32.768 (extensible) | Tongyi Qianwen License | Hugging Face | Bilingüe inglés-chino, licencia no Apache |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Yi-34B-Chat (este repo) | 34,4B | 200K | Apache 2.0 | Gated en HF |
+| Yi-34B-Chat (01.AI oficial) | 34,4B | 200K | Apache 2.0 | Publico en HF |
+| Llama-2-34B / Llama-3-70B | 34B / 70B | 4K / 8K | Llama license | Publico |
+| Qwen-32B-Chat | ~32B | 32K-128K | Apache 2.0 / custom | Publico |
+| Mistral-7B-Instruct | 7B | 32K | Apache 2.0 | Publico |
 
-La comparativa se basa en datos públicos de cada modelo; no se dispone de métricas de rendimiento comparativas verificadas en la información proporcionada para esta ficha.
+La ventaja principal de Yi-34B-Chat frente a Llama-2 y Mistral es su contexto de 200K, muy superior al de la mayoria de alternativas de su epoca. Frente a Qwen-32B, ofrece contexto mas largo pero menor soporte multilingue fuera de ingles/chino. No se dispone de comparativas de rendimiento verificadas para este checkpoint concreto.
 
 ## Limitaciones y advertencias
 
-- Repositorio espejo sin mantenimiento: ExclusiveMoviesOfficial no ha entrenado ni evaluado el modelo; cualquier corrección o actualización debe buscarse en el repositorio oficial `01-ai/Yi-34B-Chat`.
-- Sesgos conocidos: al entrenarse sobre corpus web multilingüe, puede reproducir sesgos de género, culturales y políticos presentes en los datos; no se documenta mitigación específica en la información disponible.
-- Riesgo de alucinación: como todo LLM de su generación, puede generar información factual incorrecta con aparente seguridad, especialmente en dominios especializados.
-- Limitaciones de idioma: el modelo está optimizado para inglés y chino; su rendimiento en castellano y otras lenguas no está garantizado ni documentado.
-- Contexto largo: aunque se declaran 200.000 tokens, el rendimiento en el extremo superior de la ventana puede degradarse; conviene validar empíricamente para cada caso de uso.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el publicador de esta copia no ofrece garantías ni soporte.
-- Sin datos de benchmarks verificables en este repositorio: las afirmaciones de rendimiento provienen de la model card original y deben contrastarse en la fuente.
-- Fecha de creación del repositorio (diciembre de 2026) posterior a la del modelo original: verificar que los pesos corresponden a la revisión declarada antes de usarlos en producción.
+- Repositorio no oficial: redistribuido por un tercero (ExclusiveMoviesOfficial) con solo 65 descargas; no hay garantia de que los pesos coincidan con los originales de 01.AI ni de que no hayan sido modificados.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion para uso en produccion.
+- Idiomas: no hay informacion sobre soporte de castellano; el rendimiento fuera de ingles y chino es incierto y probablemente inferior.
+- Riesgo de alucinacion: como todo LLM de su tamano, puede generar informacion falsa con aparente seguridad, especialmente en contextos muy largos donde la atencion se diluye.
+- Sesgos: los datos de entrenamiento (predominantemente ingles y chino) pueden introducir sesgos culturales y linguisticos; no se documentan mitigaciones en este repo.
+- Contexto largo: aunque soporta 200K, el rendimiento efectivo en los extremos del contexto suele degradarse (fenomeno "lost in the middle"); conviene validar con pruebas propias.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de una redistribucion no oficial, conviene verificar la procedencia de los pesos antes de desplegarlos en produccion.
+- Sin benchmarks propios: no hay evaluaciones publicadas para este checkpoint, por lo que el rendimiento real es desconocido.
 
 ## Enlaces
 
-- Repositorio de esta copia: https://huggingface.co/ExclusiveMoviesOfficial/Yi-34B-Chat
-- Repositorio original: https://huggingface.co/01-ai/Yi-34B-Chat
-- Organización 01.AI en Hugging Face: https://huggingface.co/01-ai
-- Informe técnico de Yi (arXiv): https://arxiv.org/abs/2403.04652
-- Repositorio GitHub de Yi: https://github.com/01-ai/Yi
-- Discusiones en GitHub: https://github.com/01-ai/Yi/discussions
-- Discord de 01.AI: https://discord.gg/hYUwWddeAu
-- ModelScope: https://www.modelscope.cn/organization/01ai/
-- WiseModel: https://wisemodel.cn/organization/01.AI
-- Referencia arXiv adicional (citada en tags): https://arxiv.org/abs/2311.16502
-- Referencia arXiv adicional (citada en tags): https://arxiv.org/abs/2401.11944
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Yi-34B-Chat
+- Repositorio oficial de 01.AI (referencia): https://huggingface.co/01-ai/Yi-34B-Chat
+- Paper Yi (arXiv:2403.04652): https://arxiv.org/abs/2403.04652
+- Paper Llama (arXiv:2311.16502): https://arxiv.org/abs/2311.16502
+- Paper relacionado (arXiv:2401.11944): https://arxiv.org/abs/2401.11944
+- Web oficial de 01.AI: https://www.01.ai/

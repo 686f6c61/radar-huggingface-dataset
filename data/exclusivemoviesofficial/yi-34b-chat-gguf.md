@@ -2,88 +2,95 @@
 
 ## Resumen
 
-Yi-34B-Chat-GGUF es una cuantizacion en formato GGUF del modelo Yi-34B-Chat desarrollado originalmente por 01.AI. El repositorio, publicado por el usuario ExclusiveMoviesOfficial, contiene una unica version del modelo re-codificada a 4 bits por peso (Q4_K_M) mediante llama.cpp, con el objetivo de reducir el espacio en disco y los requisitos de memoria para facilitar su despliegue en maquinas con recursos limitados. No se trata de un modelo nuevo ni de un fine-tune: son los mismos pesos del modelo original, unicamente re-codificados.
+Yi-34B-Chat-GGUF es una cuantización en formato GGUF del modelo Yi-34B-Chat desarrollado originalmente por 01.AI, publicada por el usuario ExclusiveMoviesOfficial en Hugging Face. El modelo base es un transformer denso de 34.400 millones de parámetros (34.388.917.248 pesos según los metadatos del Hub) entrenado para conversación, y esta versión GGUF está pensada para su ejecución con llama.cpp y runtimes compatibles, lo que permite desplegarlo en hardware más modesto que los pesos originales en safetensors.
 
-El modelo base Yi-34B-Chat es un transformer denso de aproximadamente 34.400 millones de parametros, con 60 bloques, una dimension de embedding de 7168 y una longitud de contexto de 4096 tokens segun la geometria leida del propio archivo f16 generado. Esta orientado a conversacion y soporta ingles y chino. La licencia Apache 2.0 del modelo original se hereda en esta cuantizacion.
+La relevancia de esta ficha es doble. Por un lado, Yi-34B-Chat es un modelo bilingüe inglés-chino con ventana de contexto de 200.000 tokens en su versión original, una de las más amplias de su categoría en el momento de su publicación. Por otro, esta publicación concreta presenta particularidades importantes: la licencia indicada es "proprietary-exclusive-movies-ltd", distinta de la licencia del modelo base, el acceso está restringido (gated) y el repositorio tiene solo 30 descargas y 0 likes, lo que sugiere una republicación no oficial más que una distribución canónica.
 
-La relevancia de esta publicacion es principalmente practica: permite ejecutar un modelo de 34B en hardware consumer o en servidores modestos mediante llama.cpp, a costa de una perdida de precision inherente a la cuantizacion de 4 bits. El autor documenta de forma inusualmente detallada el proceso de conversion, verificacion de integridad y consumo de memoria, aunque advierte que el archivo cuantizado no ha sido ejecutado por el propio autor.
+Conviene señalar desde el principio que la información verificable sobre esta publicación específica es escasa: no se detallan los métodos de cuantización empleados, no hay benchmarks propios y la licencia declarada no coincide con la del modelo original. El desarrollador del modelo base es 01.AI; el publicador de esta cuantización es un tercero no afiliado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (arquitectura `llama` en llama.cpp), 60 bloques, embedding 7168, feed-forward 20480, 56 cabezas de atencion de dimension 128, 8 cabezas key/value, RoPE base 5.000.000 |
-| Parametros totales | 34.388.917.248 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4096 tokens (segun geometria del archivo f16 generado) |
-| Tipos de cuantizacion | Q4_K_M (4 bits por peso); el repositorio solo incluye esta variante |
+| Arquitectura | Transformer denso (decoder-only), base Yi-34B-Chat de 01.AI |
+| Parametros totales | 34.388.917.248 (34,4 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en esta publicacion (el modelo base Yi-34B-Chat soporta 200.000 tokens) |
+| Tipos de cuantizacion | No disponible (el repo GGUF no detalla los niveles incluidos) |
 | Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `yi-34b-chat-q4_k_m.gguf`, 20.658.711.360 bytes) |
+| Licencia | proprietary-exclusive-movies-ltd (distinta de la del modelo base) |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 20,7 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Modelo base | 01-ai/Yi-34B-Chat |
+| Tags | gguf, llama.cpp, quantized, endpoints_compatible, conversational |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso decoder-only con 60 capas, dimension de embedding de 7168, capa feed-forward de 20480 y atencion multi-cabeza con 56 cabezas de consulta y 8 cabezas key/value (GQA), lo que reduce el coste de memoria de la cache KV. El vocabulario es de 64000 tokens y la base RoPE es 5.000.000, un valor elevado que en el modelo original se asocia a contextos largos, aunque la geometria leida en este archivo f16 indica una longitud de contexto de 4096.
+El modelo base Yi-34B-Chat es un transformer decoder-only denso de 34.400 millones de parámetros desarrollado por 01.AI. La familia Yi se caracteriza por su ventana de contexto extendida de 200.000 tokens y por un entrenamiento bilingüe inglés-chino. El modelo Chat incorpora un ajuste supervisado y optimización de preferencias orientados a conversación, con soporte para diálogo multi-turno. La arquitectura concreta del base (número de capas, dimensión oculta, cabezas de atención) no se detalla en la información proporcionada para esta publicación.
 
-Esta ficha corresponde exclusivamente a la cuantizacion: no se ha realizado ningun entrenamiento, fine-tune ni modificacion de comportamiento. El proceso documentado por el autor consistio en convertir los 15 shards safetensors del repositorio canonico `01-ai/Yi-34B-Chat` (revision `cf02cb50f2a03dead2fe205766a1c5598a90bf80`) a f16 con llama.cpp (commit `307ffd87481d64aea413003ac9e798669f06d4ce`), verificando el sha256 y el tamano de los 15 shards contra los digests del repositorio upstream (15 de 15 coinciden), y posteriormente cuantizar a Q4_K_M con `llama-quantize --max-buffer-size 256`. La conversion se realizo en una maquina de 1 vCPU y 1993 MB de RAM sin swap, con `CHUNK_TENSORS=1` y `CHUNK_TENSOR_BYTES=268435456`, lo que permitio procesar un modelo de 68 GB con memoria anonima pico de 852 MB. No se dispone de informacion sobre los datos de entrenamiento del modelo original en la informacion proporcionada.
+Sobre el proceso de cuantización aplicado en esta republicación no hay información disponible: no se especifica qué niveles GGUF (Q4_K_M, Q5_K_M, Q8_0, etc.) se incluyen, ni qué herramienta se usó (llama.cpp convert, quantize), ni si se aplicó imatrix. El tamaño de 20,7 GB para 34,4 mil millones de parámetros sugiere pesos en torno a 4-5 bits por parámetro de media, pero es una estimación derivada del tamaño del repo, no un dato declarado. No hay información sobre datos de entrenamiento del base (número de tokens, composición del dataset) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento y respuesta a instrucciones en formato de dialogo (modelo chat).
-- Generacion de codigo y matematicas: capacidad heredada del modelo base Yi-34B-Chat, aunque no se documentan resultados especificos en esta ficha.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a ingles y chino segun los metadatos del repositorio.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles en la informacion proporcionada.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Razonamiento y respuesta a instrucciones, heredado del ajuste de Yi-34B-Chat.
+- Capacidades de código y matemáticas propias del modelo base (sin métricas publicadas en esta publicación).
+- Soporte de contexto largo en el modelo base (200.000 tokens), aunque la longitud efectiva en esta cuantización GGUF no está declarada.
+- Ejecución mediante llama.cpp y runtimes compatibles con GGUF (Ollama, LM Studio, servidores compatibles con la API de endpoints).
+- No se declara soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- No se declara capacidad de agentes o multi-step reasoning específica para esta publicación.
 
 ## Casos de uso
 
-- Despliegue en hardware consumer: gracias a la cuantizacion Q4_K_M (20,7 GB), el modelo puede ejecutarse en equipos con 24-32 GB de RAM o VRAM mediante llama.cpp, algo inviable con los 68 GB del modelo en f16. Adecuado para prototipado local y pruebas de concepto.
-- Asistente conversacional en ingles o chino: el modelo mantiene el comportamiento de dialogo del Yi-34B-Chat original y puede gestionar conversaciones multi-turno dentro de su ventana de 4096 tokens, suficiente para interacciones de asistencia general.
-- Generacion de texto en entornos con GPU de gama alta consumer: una RTX 4090 (24 GB) puede alojar el archivo Q4_K_M completo en VRAM, permitiendo inferencia rapida sin offloading a CPU.
-- Experimentacion e investigacion: util para investigadores que necesitan evaluar el comportamiento de un modelo de 34B sin disponer de infraestructura de datacenter, dado el bajo coste de almacenamiento del archivo cuantizado.
-- Integracion en pipelines de llama.cpp u Ollama: el formato GGUF es compatible con llama.cpp, Ollama y otros runners basados en GGML, lo que facilita su inclusion en flujos de trabajo existentes.
-- Servicio de inferencia en CPU: en servidores sin GPU, el modelo puede ejecutarse con llama.cpp en CPU con suficiente RAM (32 GB o mas recomendable), aunque con latencia alta; adecuado para tareas por lotes no interactivas.
-- Fine-tuning ligero o evaluacion comparativa: como punto de partida para comparar el impacto de la cuantizacion frente al modelo original en tareas de generacion y razonamiento.
+- Despliegue local en estaciones de trabajo: al estar en GGUF, el modelo puede ejecutarse con llama.cpp u Ollama en equipos sin GPU de datacenter, cargando los pesos cuantizados en RAM o VRAM según el nivel elegido. Adecuado para prototipado y pruebas offline.
+- Asistente conversacional bilingüe inglés-chino: el modelo base está entrenado para ambos idiomas, por lo que sirve para atención al usuario en entornos que requieran alternar entre inglés y chino en la misma conversación.
+- Procesamiento de documentos largos: si se confirma la ventana de 200.000 tokens del base en la cuantización, podría usarse para resumir o extraer información de contratos, informes o transcripciones extensas. Requiere verificar la longitud efectiva antes de producción.
+- Generación y revisión de código en flujos de desarrollo: el modelo base tiene capacidades de código; puede integrarse en editores o pipelines de revisión, aunque sin tool calling declarado la integración sería mediante prompts directos.
+- Investigación y evaluación de cuantizaciones: útil para comparar la degradación de calidad de Yi-34B-Chat en distintos niveles GGUF frente a los pesos originales en safetensors.
+- Fine-tuning y experimentación con LoRA sobre GGUF: algunos runtimes permiten adaptar modelos cuantizados; sirve para experimentar con dominios específicos sin necesidad de los 68 GB de pesos en fp16.
+- Chatbot de soporte interno con datos sensibles: al ejecutarse on-premise, permite mantener las conversaciones fuera de APIs de terceros, siempre que la licencia lo autorice.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el archivo cuantizado no ha sido ejecutado en su maquina, por lo que no se han observado salidas de esta cuantizacion. No se deben asumir los resultados del modelo base como validos para esta version sin verificacion previa.
+No se han publicado resultados de benchmarks en la informacion disponible. La publicación no incluye métricas propias (MMLU, HumanEval, GSM8K ni comparativas de perplejidad tras la cuantización). Cualquier cifra de rendimiento del modelo base Yi-34B-Chat debería consultarse en la model card oficial de 01-ai/Yi-34B-Chat, no en esta republicación.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 20,7 GB solo para los pesos en Q4_K_M; anadir la cache KV, que con 4096 tokens de contexto, 60 capas, 8 cabezas KV de dimension 128 y f16 supone del orden de 0,5-1 GB adicional, mas overhead del runtime. Se recomienda un minimo de 24 GB de memoria total.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para alojar el modelo completo en VRAM; A100 40 GB, H100 o L40S para mayor margen y throughput. En GPUs de 16 GB seria necesario offloading parcial a CPU.
-- Cabe en consumer GPU: si, en RTX 4090 y RTX 3090 (24 GB) con margen ajustado; en GPUs de 16 GB o menos requiere offloading.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y otros runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este modelo sin conversion a otro formato.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dependen fuertemente del hardware y de la configuracion de offloading.
+- VRAM estimada: para 34,4 mil millones de parámetros, una cuantización a ~4 bits requiere aproximadamente 18-20 GB de VRAM; a ~5 bits, unos 22-24 GB; a 8 bits, unos 34-36 GB. Estas cifras son estimaciones por tamaño, no declaradas en la publicación.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para carga completa en VRAM. En consumer, una RTX 4090 (24 GB) podría alojar cuantizaciones de 4-5 bits, ajustada.
+- Cabe en consumer GPU: sí, en RTX 4090 (24 GB) con cuantizaciones de 4 bits; en GPUs de 16 GB solo con cuantizaciones más agresivas o descarga parcial a RAM (offloading).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de endpoints (el tag endpoints_compatible lo indica) y otros runtimes GGUF.
+- Latencia y throughput: no disponibles. Dependen del nivel de cuantización, del hardware y del offloading; no hay mediciones publicadas en esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Yi-34B-Chat-GGUF (esta ficha) | 34,4B | 4096 | GGUF Q4_K_M | Apache 2.0 | Hugging Face (1 descarga) |
-| 01-ai/Yi-34B-Chat (original) | 34,4B | no disponible en esta ficha | safetensors f16/bf16 | Apache 2.0 | Hugging Face (repositorio canonico) |
-| Modelos de ~30-34B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Yi-34B-Chat-GGUF (esta publicacion) | 34,4 B | No disponible (base: 200k) | proprietary-exclusive-movies-ltd | GGUF | Gated, 30 descargas |
+| 01-ai/Yi-34B-Chat (original) | 34,4 B | 200.000 tokens | Yi License (permite uso comercial con condiciones) | Safetensors | Abierto |
+| Qwen1.5-32B-Chat | 32,5 B | 32.768 tokens (extensible) | Apache 2.0 | Safetensors, GGUF | Abierto |
+| Llama-3-70B-Instruct | 70 B | 8.192 tokens | Llama 3 Community License | Safetensors, GGUF | Abierto (gated) |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa rigurosa. La comparacion principal es con el modelo original Yi-34B-Chat, del que esta cuantizacion deriva: misma arquitectura y licencia, pero con un tamano de archivo reducido de 68,8 GB a 20,7 GB a costa de precision.
+La comparación relevante es con el propio Yi-34B-Chat original: esta publicación no aporta mejoras técnicas, solo una conversión a GGUF con una licencia distinta y acceso restringido. Frente a Qwen1.5-32B-Chat, este último ofrece licencia Apache 2.0 y cuantizaciones GGUF oficiales, lo que lo hace más adecuado para producción. Llama-3-70B-Instruct es de mayor tamaño y contexto menor, pero con ecosistema y licencia más claros.
 
 ## Limitaciones y advertencias
 
-- Perdida de precision por cuantizacion: Q4_K_M introduce degradacion en la calidad de las respuestas respecto al modelo en f16; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- El autor no ha ejecutado el archivo cuantizado: no hay evidencia empirica de que la cuantizacion produzca salidas correctas. Se recomienda validar antes de usar en produccion.
-- Ventana de contexto limitada a 4096 tokens segun la geometria del archivo, lo que restringe tareas que requieran contexto largo.
-- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de esta escala; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base, no documentados aqui.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion de terceros conviene verificar la procedencia y los terminos del repositorio original antes de un despliegue comercial.
-- Repositorio con muy baja traccion (1 descarga, 0 likes) y publicado por un usuario no oficial; la trazabilidad del proceso esta documentada por el autor pero no auditada de forma independiente.
-- Compatibilidad limitada: al ser GGUF, no es directamente utilizable con frameworks que requieran safetensors (por ejemplo, vLLM o TGI sin conversion).
+- Licencia ambigua y potencialmente incompatible: la licencia declarada ("proprietary-exclusive-movies-ltd") no coincide con la del modelo base Yi-34B-Chat, cuya licencia original impone condiciones propias. Redistribuir o usar comercialmente esta cuantización bajo una licencia distinta puede vulnerar los términos del modelo base. Verificar con 01.AI antes de cualquier uso comercial.
+- Publicación no oficial: el autor (ExclusiveMoviesOfficial) no es 01.AI; no hay garantía de integridad de los pesos cuantizados ni de que la conversión se haya realizado con parámetros estándar.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que añade fricción para despliegues automatizados.
+- Sin benchmarks propios: no hay evidencia publicada de la degradación de calidad tras la cuantización.
+- Idiomas limitados: solo inglés y chino declarados; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de esta escala; sin datos de evaluación específicos para esta cuantización.
+- Sesgos: no documentados en esta publicación; heredados del dataset de entrenamiento del base, no auditados aquí.
+- Contexto efectivo incierto: aunque el base soporta 200.000 tokens, la longitud real en esta cuantización GGUF no está declarada y podría estar truncada por configuración del runtime.
+- Sin soporte declarado de tool calling ni agentes: limita su uso en pipelines que requieran function calling estructurado.
+- Baja tracción: 30 descargas y 0 likes indican poca validación comunitaria; no hay issues ni discusiones que permitan evaluar su fiabilidad.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/ExclusiveMoviesOfficial/Yi-34B-Chat-GGUF
-- Modelo base original: https://huggingface.co/01-ai/Yi-34B-Chat
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs o demos.
+- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Yi-34B-Chat-GGUF
+- Modelo base: https://huggingface.co/01-ai/Yi-34B-Chat
+- Repositorio de la familia Yi (01.AI): https://github.com/01-ai/Yi
+- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama (runtime GGUF): https://github.com/ollama/ollama

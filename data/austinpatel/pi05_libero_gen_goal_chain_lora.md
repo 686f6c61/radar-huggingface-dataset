@@ -2,99 +2,88 @@
 
 ## Resumen
 
-`pi05_libero_gen_goal_chain_lora` es un checkpoint de ajuste fino mediante LoRA sobre el modelo base `physical-intelligence/pi05_base`, un modelo visio-linguistico-accion (VLA) de la familia pi0.5 desarrollado por Physical Intelligence. El checkpoint lo publica el usuario `austinpatel` y esta asociado al metodo Behavior Prompting, liberado junto al repositorio `real-stanford/behavior_prompting`. Su proposito es servir como politica robótica entrenada especificamente para tareas del benchmark LIBERO bajo el esquema "Gen Goal Chain".
+`pi05_libero_gen_goal_chain_lora` es un checkpoint de ajuste fino mediante LoRA del modelo de robotica `pi05_base` de Physical Intelligence, desarrollado por el usuario austinpatel y publicado en Hugging Face. El modelo forma parte del trabajo de investigacion "What Enables In-Context Behavior Prompting for Manipulation?" y esta orientado a tareas de manipulacion robotica en el benchmark LIBERO-Gen, concretamente a la variante Goal Chain.
 
-El modelo no es un modelo de lenguaje de proposito general: es una politica de control robótico que produce acciones a partir de observaciones visuales e instrucciones en lenguaje natural. Se distribuye como checkpoint en formato Orbax nativo de la libreria openpi, no como pesos safetensors o GGUF, y el repositorio ocupa 9,6 GB. Corresponde a un unico directorio de paso de entrenamiento (paso 99999) del experimento `pi05_libero_gen_goal_chain_lora_seed0_v1`.
+El modelo no es un modelo de lenguaje generalista, sino una politica visomotora (vision-language-action) entrenada para generar secuencias de acciones a partir de observaciones visuales e instrucciones en lenguaje natural. Se distribuye como checkpoint nativo de openpi en formato Orbax, no como safetensors ni GGUF, y requiere el fork de openpi con la rama `liberogen` para su servicio y evaluacion.
 
-Su relevancia es acotada al ambito de investigacion en robotica y aprendizaje por imitacion: permite reproducir y evaluar el metodo Behavior Prompting sobre LIBERO sin reentrenar desde cero, partiendo de un adaptador LoRA sobre el modelo base. La model card no especifica licencia, idiomas soportados, ni detalles de arquitectura o contexto.
+Su relevancia radica en que demuestra el paradigma de "behavior prompting": la capacidad de un modelo de robotica de adaptarse a nuevas tareas mediante ejemplos en contexto, en lugar de reentrenamiento completo. El checkpoint corresponde al paso 99999 de entrenamiento y se publica bajo licencia Apache-2.0, aunque hereda las restricciones de los Gemma Terms of Use por su base PaliGemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo visio-linguistico-accion (VLA) de la familia pi0.5; adaptador LoRA sobre `physical-intelligence/pi05_base`. Detalle interno no especificado en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | Vision-language-action (VLA) basada en pi0.5, construida sobre PaliGemma |
+| Parametros totales | no disponible (el repo pesa 9,6 GB e incluye `train_state/` y `assets/`) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint distribuido en formato Orbax, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint nativo Orbax en precision de entrenamiento) |
+| Idiomas soportados | no disponible (las instrucciones de tarea son en lenguaje natural, presumiblemente ingles) |
+| Licencia | Apache-2.0, sujeta adicionalmente a Gemma Terms of Use |
 | Formato de pesos | Orbax (checkpoint openpi: `params/`, `train_state/`, `assets/`, `_CHECKPOINT_METADATA`) |
-| Tamano del repositorio | 9,6 GB |
-| Paso de entrenamiento | 99999 |
-| Modelo base | `physical-intelligence/pi05_base` |
-| Dataset de entrenamiento | `austinpatel/libero_gen_goal_chain_train_openpi` |
-| Libreria | openpi |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Por los tags y el pipeline declarado (`robotics`, `openpi`, `pi0.5`), se trata de una politica VLA de la familia pi0.5 de Physical Intelligence, ajustada mediante LoRA sobre `pi05_base`. El artefacto publicado es un checkpoint bruto de openpi que contiene el contenido de un unico directorio de paso de entrenamiento, con los subdirectorios `params/`, `train_state/`, `assets/` y el fichero `_CHECKPOINT_METADATA`. No se especifican hiperparametros de LoRA, rango, modulos objetivo, presupuesto de tokens ni composicion exacta del dataset.
+El modelo es un ajuste fino LoRA sobre `physical-intelligence/pi05_base`, un modelo visomotor de tipo VLA que combina un backbone de vision-lenguaje PaliGemma con un cabezal de generacion de acciones. La adaptacion LoRA reduce el numero de parametros entrenables y permite especializar el modelo base en un dominio concreto sin modificar los pesos originales. El checkpoint corresponde al paso 99999 del experimento `pi05_libero_gen_goal_chain_lora_seed0_v1`.
 
-El ajuste se realizo sobre el dataset `libero_gen_goal_chain_train_openpi` y esta vinculado al metodo Behavior Prompting, liberado junto al repositorio `real-stanford/behavior_prompting`. El experimento se identifica como `pi05_libero_gen_goal_chain_lora_seed0_v1`, con semilla 0, y el checkpoint corresponde al paso 99999. No se documenta si hubo fases de RLHF, DPO u otras optimizaciones posteriores, ni innovaciones tecnicas adicionales mas alla del propio esquema de Behavior Prompting y del condicionamiento por "goal chain".
+El entrenamiento se realizo sobre el dataset `austinpatel/libero_gen_goal_chain_train_openpi`, derivado del benchmark LIBERO-Gen en su variante Goal Chain, que evalua la capacidad del modelo de encadenar objetivos de manipulacion. No se dispone de informacion sobre el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion principal del trabajo es el "behavior prompting" en contexto: el modelo aprende a condicionar su comportamiento en funcion de demostraciones o ejemplos proporcionados en el propio prompt, en lugar de requerir un ajuste por tarea.
 
 ## Capacidades
 
-- Control robótico condicionado por lenguaje: genera acciones a partir de observaciones visuales e instrucciones en lenguaje natural, siguiendo el paradigma VLA de pi0.5.
-- Behavior prompting: soporte del esquema "Gen Goal Chain", orientado a descomponer tareas en cadenas de objetivos intermedios.
-- Ajuste especifico para LIBERO: politica entrenada para las tareas del benchmark LIBERO tal como se define en el dataset asociado.
-- Adaptador LoRA: cambios de bajo rango sobre el modelo base, lo que permite reutilizar `pi05_base` y cargar el adaptador por separado.
-- Reanudacion de entrenamiento: el directorio `train_state/` permite continuar el entrenamiento desde el paso 99999.
-- No se documenta soporte de tool calling, function calling, agentes genericos, razonamiento multi-paso textual, vision general, audio ni modo "thinking".
-- Capacidades multilingues: no disponibles.
+- Generacion de acciones de manipulacion robotica a partir de observaciones visuales e instrucciones de tarea en lenguaje natural.
+- Encadenamiento de objetivos (goal chain) en tareas de manipulacion de multiples pasos.
+- Behavior prompting en contexto: adaptacion del comportamiento a partir de ejemplos incluidos en el prompt.
+- Procesamiento conjunto de vision y lenguaje (arquitectura VLA sobre PaliGemma).
+- Ejecucion en el ecosistema openpi para servicio y evaluacion en simulacion LIBERO.
+- No se documentan capacidades de tool calling, function calling, agentes genericos, audio ni thinking mode.
 
 ## Casos de uso
 
-- Reproduccion de resultados en LIBERO: cargar el checkpoint en el fork de openpi con la rama `liberogen` y ejecutar la evaluacion descrita en `docs/libero_openpi.md`, replicando el experimento `pi05_libero_gen_goal_chain_lora_seed0_v1`.
-- Investigacion en Behavior Prompting: usar el modelo como politica de referencia para comparar el condicionamiento por "goal chain" frente a otras formas de prompting de comportamiento.
-- Punto de partida para nuevos ajustes LoRA: dado que es un adaptador sobre `pi05_base`, sirve como inicializacion para reajustar a otras tareas robóticas manteniendo el coste de entrenamiento bajo.
-- Reanudacion de entrenamiento: emplear `train_state/` para continuar el entrenamiento desde el paso 99999, por ejemplo para explorar mas pasos o nuevos datos.
-- Evaluacion de robustez de politicas VLA: someter la politica a variaciones de iluminacion, posicion de objetos o formulacion de instrucciones en el entorno simulado de LIBERO para medir degradacion.
-- Estudio de la transferencia LoRA en robotica: analizar que porcentaje del rendimiento depende del modelo base `pi05_base` frente al adaptador ajustado sobre LIBERO.
-- Integracion en pipelines de evaluacion automatizada: descargar el checkpoint con `hf download` y omitir `train_state/` para inferencia, reduciendo el peso de la descarga.
+- Evaluacion de investigacion en LIBERO-Gen: servir el checkpoint con el fork de openpi y medir su rendimiento en las tareas Goal Chain del benchmark, comparando con el modelo base.
+- Estudio de behavior prompting: usar el modelo para analizar como influyen las demostraciones en contexto en el comportamiento de un VLA, replicando los experimentos del paper.
+- Punto de partida para ajustes LoRA adicionales: el checkpoint y su `train_state/` permiten reanudar entrenamiento y adaptar el modelo a nuevos dominios de manipulacion.
+- Reproducibilidad de resultados: el checkpoint en el paso 99999 permite reproducir exactamente las cifras publicadas en el paper asociado.
+- Prototipado de politicas de manipulacion en simulacion: integrar el modelo en pipelines de simulacion robotica para generar trayectorias de accion ante instrucciones de tarea.
+- Investigacion sobre adaptacion eficiente: servir como referencia de cuanto puede especializarse un VLA grande mediante LoRA de bajo rango en un dominio acotado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card identifica el benchmark de destino (LIBERO-Gen Goal Chain) y el dataset de entrenamiento, pero no incluye tasas de exito, metricas de exito por tarea ni comparaciones numericas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas (tasa de exito en LIBERO-Gen u otras), aunque remite al paper "What Enables In-Context Behavior Prompting for Manipulation?" para los resultados del trabajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se especifican parametros totales ni precision del checkpoint, por lo que no puede calcularse una cifra fiable.
-- Tamano en disco: el repositorio ocupa 9,6 GB; puede reducirse excluyendo `train_state/*` durante la descarga.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Para el ajuste fino de modelos VLA de esta familia es habitual el uso de GPU de datacenter (A100, H100), pero esto no se confirma en la model card.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el unico camino documentado es el fork de openpi con la rama `liberogen`, sirviendo el checkpoint y evaluandolo segun `docs/libero_openpi.md`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo completo pesa 9,6 GB, pero incluye `train_state/` (prescindible para inferencia con `--exclude "train_state/*"`), por lo que el peso real de los parametros es inferior.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del modelo base (PaliGemma) se requiere una GPU con memoria suficiente para el backbone VLA, tipicamente A100 o H100 en entornos de investigacion.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamano efectivo de pi05_base y de si se aplica cuantizacion, dato no disponible.
+- Opciones de despliegue: servidor de openpi (fork con rama `liberogen`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un checkpoint Orbax de robotica.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `austinpatel/pi05_libero_gen_goal_chain_lora` | VLA + LoRA (pi0.5) | no disponible | no disponible | no disponible | Hugging Face (checkpoint Orbax) |
-| `physical-intelligence/pi05_base` | VLA pi0.5 base | no disponible en esta informacion | no disponible | no disponible | Hugging Face / openpi |
-| Modelos VLA comparables (por ejemplo, familias OpenVLA o pi0) | VLA | no disponible | no disponible | no disponible | no disponible |
+| pi05_libero_gen_goal_chain_lora | no disponible (LoRA sobre pi05_base) | no disponible | VLA / manipulacion LIBERO-Gen | Apache-2.0 + Gemma Terms | Hugging Face (openpi) |
+| physical-intelligence/pi05_base | no disponible | no disponible | VLA generalista | segun model card del base | Hugging Face |
+| Otros VLA de manipulacion (p. ej. OpenVLA, RT-2) | no disponible en la informacion | no disponible | manipulacion robotica | varian por modelo | varian por modelo |
 
-No se dispone de datos numericos suficientes para establecer una comparacion cuantitativa fiable con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido a robotica: no es un modelo de proposito general; su salida son acciones de control, no texto.
-- Licencia no especificada: la model card no declara licencia, por lo que el uso comercial no puede asumirse sin consultar al autor y al modelo base.
-- Idiomas no declarados: no hay informacion sobre el idioma de las instrucciones soportadas.
-- Formato no estandar: el checkpoint es Orbax nativo de openpi y requiere el fork con la rama `liberogen`; no se puede cargar directamente con frameworks que esperan safetensors o GGUF.
-- Dependencia del modelo base: el adaptador LoRA no funciona de forma autonoma; necesita `pi05_base`.
-- Datos de entrenamiento poco documentados: no se especifica el numero de episodios, la composicion del dataset ni el procedimiento de recogida.
-- Riesgo de sobreajuste al benchmark: al estar entrenado especificamente para LIBERO-Gen Goal Chain, el rendimiento fuera de ese entorno no esta caracterizado.
-- Sin datos de sesgo, alucinacion o robustez: no se han publicado analisis al respecto.
-- Repositorio con cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Metadata temporal inusual: la fecha de creacion indicada (2026-10-07) es posterior a la fecha de actualidad habitual, lo que conviene verificar antes de citarla.
+- Modelo especializado en manipulacion robotica en simulacion (LIBERO-Gen); no es un modelo de proposito general ni un chatbot.
+- El checkpoint es un artefacto de investigacion en formato Orbax; requiere el fork especifico de openpi (`liberogen`) y no es directamente compatible con herramientas estandar de inferencia de LLM.
+- Licencia dual: Apache-2.0 para los pesos LoRA, pero el uso queda sujeto a los Gemma Terms of Use por derivar de PaliGemma; es necesario revisar ambas antes de uso comercial.
+- Riesgo de sobreajuste al dominio LIBERO-Gen Goal Chain; el rendimiento fuera de ese benchmark no esta documentado.
+- No hay informacion sobre sesgos, robustez ante distribuciones fuera de dominio ni tasas de alucinacion en la generacion de acciones.
+- El modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
+- No se documentan idiomas soportados ni limitaciones de contexto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/austinpatel/pi05_libero_gen_goal_chain_lora
 - Modelo base: https://huggingface.co/physical-intelligence/pi05_base
 - Dataset de entrenamiento: https://huggingface.co/datasets/austinpatel/libero_gen_goal_chain_train_openpi
-- Repositorio openpi (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
-- Fork de openpi con la rama `liberogen`: https://github.com/austinapatel/openpi
-- Repositorio Behavior Prompting: https://github.com/real-stanford/behavior_prompting
-- Documentacion de evaluacion en LIBERO: https://github.com/real-stanford/behavior_prompting/blob/main/docs/libero_openpi.md
-- Resultados de busqueda web: no se han encontrado enlaces relevantes; los resultados devueltos no guardan relacion con el modelo.
+- Paper: https://huggingface.co/papers/2606.30457
+- Codigo del proyecto: https://github.com/real-stanford/behavior_prompting
+- Documentacion de evaluacion LIBERO: https://github.com/real-stanford/behavior_prompting/blob/main/docs/libero_openpi.md
+- Fork de openpi: https://github.com/austinapatel/openpi
+- Repositorio openpi original: https://github.com/Physical-Intelligence/openpi

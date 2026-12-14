@@ -2,48 +2,63 @@
 
 ## Resumen
 
-VarTrace multipass 520m es un repositorio de modelos de lenguaje de tipo causal (causal LM) publicados por el usuario WUrbane bajo el paraguas del experimento "VarTrace multi-pass". No se trata de un modelo único, sino de una colección de directorios de modelo completos, cada uno correspondiente a una configuración distinta del mismo experimento de ajuste fino: se parte de un modelo base preentrenado (de las familias `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`) y se ejecuta el mismo calendario de entrenamiento VarTrace v1 E1 durante 1, 2, 4 u 8 pasadas, empleando AdamW o Muon como optimizador de ajuste fino.
+VarTrace multipass 520m es un repositorio experimental publicado por el usuario WUrbane en Hugging Face que agrupa dieciseis modelos de lenguaje de aproximadamente 520 millones de parametros, todos derivados de un mismo experimento de ajuste fino multi-pasada denominado VarTrace v1 E1. Cada subcarpeta del repositorio contiene un directorio de modelo completo con su propia model card y un fichero `EXPORT.json`, y se corresponde con una combinacion concreta de optimizador de preentrenamiento (AdamW o Muon), optimizador de ajuste fino (AdamW o Muon) y numero de pasadas sobre los datos (1, 2, 4 u 8).
 
-El objetivo del experimento es comparar el efecto del número de pasadas de ajuste fino y del optimizador utilizado sobre un mismo modelo base, manteniendo constante el resto de hiperparámetros relevantes (semilla de orden 20261023, rotación k0, precisión de matmul tf32, clase de host a100). El nombre "520m" sugiere un tamaño de aproximadamente 520 millones de parámetros, aunque la model card no lo confirma explícitamente.
+El objetivo del experimento no es tanto ofrecer un modelo listo para produccion como estudiar el efecto del numero de pasadas de ajuste fino y de la eleccion de optimizador sobre un modelo base preentrenado. Los modelos base pertenecen a las familias `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`, y el ajuste se realiza con AdamW o Muon segun la variante. El bloque experimental es unico (semilla de orden 20261023, rotacion k0), lo que significa que no hay replicas por configuracion y, por tanto, no se puede estimar varianza entre semillas.
 
-La relevancia actual es fundamentalmente metodológica: el repositorio documenta de forma estructurada un estudio de ablación sobre optimizadores y repetición de datos, con ficheros `EXPORT.json` por subcarpeta y model cards individuales. No obstante, la información pública disponible es muy limitada: no se especifican licencia, idiomas, pipeline ni resultados de evaluación, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+La relevancia actual es metodologica: el repositorio permite comparar de forma controlada como interactuan el optimizador de preentrenamiento y el de ajuste fino, y como escala el numero de pasadas (de 682 a 5456 pasos) en terminos de coste de computo (clases de host A100, H200 y H100). La licencia, los idiomas y el pipeline no estan declarados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (causal LM); detalles internos no disponibles |
-| Parametros totales | Aproximadamente 520M (según el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizar publicados) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | no disponible (se infiere transformer decoder-only por el uso de `AutoModelForCausalLM`, sin confirmacion en la model card) |
+| Parametros totales | aproximadamente 520 millones (segun el nombre del repositorio) |
+| Parametros activos | no aplica (no se describe como MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 51.2 GB (conjunto de las 16 variantes) |
+| Libreria | transformers |
+| Optimizadores | AdamW y Muon (preentrenamiento y ajuste fino) |
+| Pasadas de ajuste fino | 1, 2, 4 y 8 |
+| Pasos de entrenamiento | 682, 1364, 2728 y 5456 |
+| Learning rates | 3e-05 (adamw/adamw), 0.001 (adamw/muon), 3e-06 (muon/adamw), 0.0001 (muon/muon) |
+| Precision matmul | tf32 |
+| Rotacion / semilla | k0 / 20261023 |
+| Clases de host | A100 (1 y 2 pasadas), H200 (4 pasadas), H100 (8 pasadas) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un experimento de ajuste fino multi-pass sobre modelos base preentrenados. La arquitectura subyacente es un transformer causal estándar cargable mediante `AutoModelForCausalLM`, pero no se detallan el número de capas, dimensión oculta, cabezas de atención ni la longitud de contexto. El tamaño del repositorio (6,4 GB) es coherente con varios directorios de modelo de ~520M de parámetros en precisión de 16 o 32 bits, aunque el número exacto de subcarpetas publicadas no se especifica en su totalidad (la tabla de la model card solo muestra dos filas de ejemplo).
+La informacion disponible no detalla la arquitectura interna del modelo base (numero de capas, dimension oculta, cabezas de atencion, tipo de normalizacion o activacion). El uso de `AutoModelForCausalLM` y `AutoTokenizer` de la libreria transformers es compatible con un transformer decoder-only autorregresivo, pero la model card no lo confirma explicitamente. Tampoco se especifica el tokenizador, el vocabulario ni la longitud de contexto.
 
-El entrenamiento consiste en ejecutar el mismo calendario VarTrace v1 E1 con 1, 2, 4 u 8 pasadas sobre el modelo base, usando AdamW o Muon como optimizador de ajuste fino. En la configuración mostrada, el ajuste con AdamW emplea un learning rate principal de 3e-05 y 682 pasos, mientras que el ajuste con Muon usa un learning rate de 0,001 y los mismos 682 pasos. Todos los runs comparten la semilla de orden 20261023, la rotación k0, precisión tf32 para matmul y clase de host a100. No se indica si hubo RLHF, DPO ni qué composición tiene el dataset de ajuste fino.
+El entrenamiento descrito es un ajuste fino sobre modelos preentrenados de la familia `OptimizerStudy` (con variantes preentrenadas con AdamW y con Muon). El experimento VarTrace multipass ejecuta el mismo schedule VarTrace v1 E1 con 1, 2, 4 y 8 pasadas, y para cada pasada entrena dos variantes de ajuste fino (AdamW y Muon) sobre cada uno de los dos modelos base, dando lugar a las 16 combinaciones del repositorio. Los learning rates difieren por combinacion (3e-05, 0.001, 3e-06 y 0.0001), lo que sugiere que cada par de optimizadores requiere un rango de LR distinto. El bloque es unico (semilla 20261023, rotacion k0), por lo que no hay replicas que permitan estimar la variabilidad del resultado.
+
+No se documentan el volumen de tokens de ajuste fino, la composicion del dataset, si hubo RLHF, DPO o cualquier otra etapa de alineamiento, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica innovacion metodologica identificable es el propio diseno factorial (optimizador de preentrenamiento x optimizador de ajuste fino x numero de pasadas) y el uso de precision tf32 en las matmuls.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como modelo causal estándar de la familia transformers.
-- Ajuste fino comparativo bajo dos optimizadores (AdamW y Muon) y distinto número de pasadas, lo que permite estudiar la dinámica de repetición de datos.
-- No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multimodales (visión, audio) ni modo "thinking".
-- Capacidades multilingües: no disponibles.
-- No se documentan capacidades específicas de código o matemáticas.
+- Generacion de texto autorregresiva (se infiere del uso de `AutoModelForCausalLM`; no confirmado en la model card).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues ni idiomas cubiertos.
+- No se documentan modos especiales (thinking mode, vision, audio) ni capacidades de codigo o matematicas.
+- No se documentan capacidades de contexto largo.
+
+La model card no describe ninguna capacidad funcional mas alla del propio ajuste fino; cualquier afirmacion sobre habilidades concretas carece de respaldo en la informacion disponible.
 
 ## Casos de uso
 
-- Estudio de ablación de optimizadores: comparar el efecto de AdamW frente a Muon sobre el mismo modelo base y calendario de ajuste fino, usando los checkpoints publicados como referencia reproducible.
-- Investigación sobre repetición de datos (multi-pass): analizar cómo evoluciona el modelo al ejecutar 1, 2, 4 u 8 pasadas del mismo schedule, un tema relevante en el debate sobre data repetition en el preentrenamiento y ajuste fino.
-- Reproducibilidad de experimentos: cada subcarpeta incluye su propia model card y `EXPORT.json`, lo que facilita replicar o auditar las condiciones exactas de cada run (learning rate, pasos, semilla, precisión, host).
-- Punto de partida para ajuste fino posterior: al ser modelos causales de ~520M cargables con transformers, pueden servir como base para tareas de generación de texto específicas del dominio del investigador.
-- Docencia y formación: ejemplo práctico y bien documentado de cómo estructurar un experimento de ajuste fino con múltiples configuraciones y exportar los resultados de forma ordenada.
-- Benchmarking interno de infraestructura: comparar el comportamiento de entrenamiento en GPUs A100 con precisión tf32 frente a otras configuraciones de hardware.
+- Estudio de ablacion de optimizadores: comparar, con el mismo schedule y los mismos datos, el efecto de AdamW frente a Muon en el ajuste fino sobre un modelo preentrenado con AdamW o con Muon, manteniendo constantes el resto de factores.
+- Analisis del numero de pasadas: evaluar si el rendimiento mejora de forma monotona al pasar de 1 a 2, 4 y 8 pasadas (682, 1364, 2728 y 5456 pasos) o si aparece sobreajuste, usando las 16 variantes como puntos de medida.
+- Reproduccion de experimentos de investigacion: el repositorio incluye `EXPORT.json` por subcarpeta y una semilla y rotacion fijas, lo que facilita reproducir o auditar la configuracion exacta de cada ejecucion.
+- Base para ajuste fino posterior en tareas concretas: al ser modelos de 520 millones de parametros, son manejables en una sola GPU y sirven como punto de partida para experimentos de bajo coste antes de escalar a modelos mayores.
+- Docencia y divulgacion: el diseno factorial y el tamano reducido permiten ilustrar en clase como interactuan optimizador, learning rate y presupuesto de entrenamiento sin necesidad de infraestructura grande.
+- Investigacion sobre Muon: dado que el repositorio incluye variantes preentrenadas y ajustadas con Muon, permite estudiar el comportamiento de este optimizador en regimen de ajuste fino con learning rates especificos (0.001 y 0.0001).
+
+No se dispone de informacion para proponer casos de uso de produccion (atencion al cliente, generacion de codigo en CI/CD, etc.) con garantias, porque no se documentan capacidades, idiomas ni licencia.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +66,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de ~520M de parámetros, en fp16 serían aproximadamente 1,1 GB de pesos, más overhead de activaciones y KV cache; en fp32, unos 2,1 GB. Estas cifras son estimaciones basadas en el tamaño nominal y no están confirmadas por el autor.
-- GPU recomendadas: el autor indica que el entrenamiento se realizó en GPUs A100 (clase de host `a100`), con precisión tf32. Para inferencia, una RTX 3090, RTX 4090 o cualquier GPU con 8 GB o más de VRAM debería ser suficiente según la estimación anterior.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de GPUs consumer modernas con 8 GB o más, aunque no hay confirmación oficial.
-- Opciones de despliegue: al publicarse en formato transformers/safetensors, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF) y Ollama (previa conversión). No se proporcionan pesos GGUF en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Para un modelo de aproximadamente 520 millones de parametros en safetensors, una estimacion orientativa en precision completa (fp32) seria de unos 2 GB de pesos, y en bf16/fp16 de aproximadamente 1 GB, a lo que habria que sumar el coste de activaciones y cache KV, que depende de la longitud de contexto (no documentada).
+- GPU recomendadas para entrenamiento: el autor cita A100 para 1 y 2 pasadas, H200 para 4 pasadas y H100 para 8 pasadas, con precision tf32.
+- GPU de consumo: por tamano, el modelo deberia caber en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 3090 o RTX 4090) para inferencia, aunque no hay confirmacion ni mediciones en la informacion disponible.
+- Opciones de despliegue: al estar en formato transformers con safetensors, es compatible con el ecosistema transformers (por ejemplo, `AutoModelForCausalLM.from_pretrained`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni existen pesos GGUF en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| WUrbane/vartrace-multipass-520m | ~520M (nominal) | No disponible | No disponible | Hugging Face, safetensors | Repositorio de experimento de ablación, sin benchmarks publicados |
-| Alternativas de ~500M (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 360M–500M | 32k (Qwen2.5) / 8k (SmolLM2) | Apache 2.0 (Qwen2.5) / Apache 2.0 (SmolLM2) | Hugging Face, GGUF, vLLM | Modelos con benchmarks publicados y amplia adopción |
-| Alternativas de ~1B (p. ej. Llama 3.2-1B) | 1,2B | 128k | Llama 3.2 Community License | Hugging Face, GGUF, vLLM | Mayor tamaño, contexto muy superior, benchmarks publicados |
-
-La comparación es orientativa: no se dispone de datos de rendimiento del modelo VarTrace que permitan una comparación cuantitativa justa con estas alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni ninguna otra evaluación, por lo que se desconoce su calidad real.
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier uso en producción.
-- Idiomas no documentados: se desconoce qué lenguas domina y con qué calidad.
-- Contexto no documentado: no se conoce la longitud máxima de secuencia soportada.
-- Riesgo de alucinación: inherente a los modelos causales de este tamaño, agravado por la falta de evaluación.
-- Sesgos: no se documenta ningún análisis de sesgos ni de seguridad.
-- Naturaleza experimental: es un artefacto de investigación (ablación de optimizadores y pasadas), no un modelo orientado a producción; su uso previsto es la reproducibilidad científica.
-- Sin descargas ni validación comunitaria: cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validación externa.
-- Tamaño del repositorio (6,4 GB) sugiere múltiples subcarpetas con pesos completos; conviene verificar el contenido antes de descargar todo el repositorio.
+- El repositorio agrupa 16 variantes experimentales; no hay un unico modelo "oficial" y el usuario debe elegir subcarpeta explicitamente.
+- Cada configuracion se ha entrenado con un solo bloque (semilla 20261023, rotacion k0), sin replicas, por lo que no se puede estimar la varianza entre semillas ni la significancia estadistica de las diferencias.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier uso en produccion.
+- No se declaran idiomas soportados ni se documenta el dataset de entrenamiento, por lo que se desconocen sesgos y cobertura linguistica.
+- No se documentan evaluaciones de calidad, seguridad ni alineamiento; el riesgo de alucinacion y de respuestas inadecuadas no esta caracterizado.
+- No se especifica la longitud de contexto, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
+- El modelo tiene aproximadamente 520 millones de parametros, un tamano propio de experimentacion mas que de despliegue en tareas de alta exigencia.
+- El repositorio ocupa 51.2 GB en total; descargar solo la subcarpeta necesaria para evitar transferencias innecesarias.
+- No hay informacion sobre el pipeline ni sobre tareas soportadas de forma nativa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/WUrbane/vartrace-multipass-520m
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios de codigo o demos) asociados a este modelo.

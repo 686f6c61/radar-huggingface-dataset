@@ -2,95 +2,99 @@
 
 ## Resumen
 
-AES-128 Algebraic Verification Suite no es un modelo de inteligencia artificial, sino un conjunto de herramientas de verificacion criptografica de codigo abierto desarrollado por Snapkitty (SNAPKITTYWEST). Su proposito es proporcionar evidencia comprobable por maquina de que AES-128 resiste el criptanalisis algebraico a lo largo de 10 rondas, formalizando el concepto "Topography of Failure" para demostrar exactamente donde y por que las estrategias de ataque algebraico encuentran barreras matematicas.
+El repositorio `Snapkitty/aes-verification-suite`, publicado por el autor Snapkitty (SNAPKITTYWEST), no es un modelo de lenguaje sino un conjunto de herramientas de verificación formal y criptoanálisis algebraico centrado en AES-128. Incluye aritmética de campo GF(2^8), verificación de la S-box, búsqueda de trazas diferenciales mediante programación lineal entera mixta (MILP), cálculo de rango jacobiano sobre GF(2) y demostraciones formales en Lean 4. Su objetivo declarado es aportar evidencia verificada por máquina de que AES-128 resiste el criptoanálisis algebraico a lo largo de sus 10 rondas.
 
-La suite incluye herramientas Python para aritmetica de campos finitos GF(2^8), verificacion de la S-box de AES, busqueda corregida de trails diferenciales MILP, computacion de rango Jacobiano sobre GF(2), y pruebas formales completas en Lean 4 con cero axiomas sin demostrar (zero sorry). El resultado terminal afirma que no existe un operador Q con coste inferior a 2^97 para invertir AES-128 completo de 10 rondas.
+El material se organiza en tres componentes: utilidades en Python (`src/`), pruebas formales en Lean 4 (`lean4/`) y documentación de resultados (`results/`). Según la model card, las pruebas Lean 4 están completamente descargadas ("zero sorry") y el resultado terminal afirma que no existe un operador Q con coste inferior a 2^97 capaz de invertir algebraicamente el cifrado completo.
 
-Este repositorio es relevante para la comunidad de seguridad y criptografia porque ofrece verificacion formal y herramientas reproducibles para evaluar la resistencia de un estandar critico en infraestructuras globales. Fue publicado en Hugging Face el 3 de septiembre de 2026 y cuenta con 0 descargas y 0 likes en el momento de la consulta.
+Es relevante para investigadores en criptografía simétrica y verificación formal, no para tareas de generación de texto, razonamiento general ni inferencia con modelos neuronales. No se dispone de información sobre arquitectura de red neuronal, parámetros, contexto ni capacidades lingüísticas, ya que el artefacto no pertenece a esa categoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Tipo de artefacto | Suite de verificacion criptografica (no es un modelo de IA) |
-| Arquitectura | No aplica (herramientas Python + pruebas formales Lean 4) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (codigo y documentacion en ingles) |
-| Licencia | AGPL-3.0 (tri-licencia con BSL-1.1 y MPL-2.0) |
-| Formato de pesos | No aplica (codigo fuente Python y Lean 4) |
+| Arquitectura | No aplica (suite de verificación formal y criptoanálisis; no es un modelo neuronal) |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No disponible (no aplica) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
+| Licencia | snapkitty-tri-license (AGPL-3.0 por defecto, con opciones BSL-1.1 y MPL-2.0; licencia comercial propietaria disponible) |
+| Formato de pesos | No aplica; el repositorio contiene código Python y ficheros Lean 4 |
 
 ## Arquitectura y entrenamiento
 
-Este artefacto no es una red neuronal y no ha sido entrenado. Se trata de una suite de verificacion compuesta por dos tipos de componentes: herramientas Python en `src/` y pruebas formales en Lean 4 en `lean4/`.
+No se trata de un modelo entrenado. La suite implementa componentes algorítmicos y matemáticos: aritmética del campo finito GF(2^8) con multiplicación, potencia e inversa verificadas; la S-box de AES expresada como x^254 más una transformación afín y contrastada contra la tabla estándar; cálculo del jacobiano y análisis de rango sobre F_2 con matrices de 128x128; y una búsqueda de trazas diferenciales MILP corregida para 4 a 8 rondas, en la que el autor afirma haber reparado un error de indexación de ShiftRows en la formulación estándar.
 
-Las herramientas Python implementan aritmetica de campos finitos GF(2^8) (`gf256.py`), la S-box de AES como x^254 con transformacion afin (`sbox.py`), computacion de rango Jacobiano 128x128 sobre F_2 (`jacobian.py`), y una busqueda MILP corregida de trails diferenciales para 4-8 rondas (`trail_search.py`), que corrige un error de indexacion en ShiftRows presente en formulaciones estandar. Las pruebas Lean 4 cubren invariantes de trails diferenciales, estructura algebraica de AES (descomposicion R_NL, rango vs teorema de inversion) y el resultado terminal de las tres barreras (difusion, no linealidad y entrelazamiento).
-
-Las tres barreras demostradas son: (1) difusion con numero de rama MDS 5, que produce al menos 25 S-boxes activas tras 4 rondas y 63+ tras 10 rondas con probabilidad 2^-378+; (2) no linealidad con grado algebraico efectivo de ~127 tras 10 rondas, sin atajo polinomial por debajo de complejidad exponencial; y (3) entrelazamiento del programa de claves, donde 11 claves de ronda (1408 bits) estan determinadas por una clave de 128 bits, sin estrategia divide-y-venceras por debajo de 2^97.
+La parte formal se compone de tres ficheros Lean 4: `AES_Trail_Invariants.lean` (cotas de trazas diferenciales, número de rama MDS y monotonicidad), `AES_Algebraic_Structure.lean` (descomposición R_NL y teorema de rango frente a inversión) y `AES_Terminal_Result.lean` (los tres muros: difusión, no linealidad y entrelazado del key schedule). No hay datos de entrenamiento, RLHF ni DPO porque no existe fase de aprendizaje.
 
 ## Capacidades
 
-- Verificacion de aritmetica GF(2^8): multiplicacion, potenciacion e inversion en el campo finito, todas verificadas.
-- Verificacion de la S-box de AES: implementacion como x^254 con transformacion afin, contrastada contra la tabla estandar.
-- Busqueda de trails diferenciales MILP: para 4 a 8 rondas, con correccion del bug de indexacion en ShiftRows.
-- Computacion de rango Jacobiano: analisis de rango de la matriz Jacobiana 128x128 sobre F_2.
-- Pruebas formales Lean 4: invariantes de trails, estructura algebraica y resultado terminal, todas con cero axiomas sin demostrar (zero sorry).
-- Prueba de fallo B_A: demostracion formal de que la linealizacion implica perdida de informacion (Jacobiano con rango deficiente).
-- Frontera rango vs inversion: establece que rango F_2 = 128 es necesario pero no suficiente para inversion eficiente.
-- Reduccion a requisito funcional unico: el sistema de restricciones C reduce la posibilidad de romper AES-128 a la existencia de un operador Q con coste inferior a 2^97.
-- Verificacion de resistencia algebraica: evidencia formal de que AES-128 completo de 10 rondas resiste la inversion algebraica.
-- Ejecucion unificada: script `verify_all.py` que ejecuta todas las verificaciones e imprime resultados.
+- Verificación de aritmética en GF(2^8): multiplicación, exponenciación e inversa con comprobaciones automáticas.
+- Verificación de la S-box de AES frente a la tabla estándar mediante la expresión algebraica x^254 más transformación afín.
+- Búsqueda de trazas diferenciales con MILP para 4 a 8 rondas, con recuento de S-boxes activas y peso de traza.
+- Cálculo de jacobianos sobre GF(2) y análisis de rango en matrices de 128x128 sobre F_2.
+- Demostraciones formales en Lean 4 con Mathlib, declaradas sin `sorry`.
+- Documentación del resultado terminal sobre las 10 rondas de AES-128.
+- No soporta tool calling, agentes, razonamiento multi-step en lenguaje natural, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Auditoria de seguridad de implementaciones AES-128: el suite permite verificar que una implementacion cumple las propiedades algebraicas esperadas, ejecutando `python src/verify_all.py` sobre el codigo fuente.
-- Investigacion academica en criptanalisis algebraico: los resultados de trails diferenciales y el teorema de inversion pueden servir como base para publicaciones o comparaciones con nuevos ataques.
-- Verificacion formal de propiedades criptograficas: las pruebas Lean 4, con cero axiomas sin demostrar, proporcionan garantias matematicas rigurosas para articulos o informes tecnicos.
-- Educacion avanzada en criptografia: el codigo de `gf256.py` y `sbox.py` es didactico para ensenar aritmetica de campos finitos y diseno de AES en cursos universitarios.
-- Evaluacion de seguridad de sistemas basados en AES: los resultados de probabilidad de trails (2^-150 a 2^-300) pueden citarse en evaluaciones de riesgo de sistemas que dependen de AES-128.
-- Desarrollo de herramientas de criptanalisis: la busqueda MILP corregida puede reutilizarse o ampliarse para otros cifradores de la familia SPN.
-- Verificacion de la correccion de herramientas MILP: la correccion del bug de indexacion en ShiftRows puede servir como referencia para otras implementaciones de busqueda de trails diferenciales.
+- Auditoría criptográfica de AES-128: el investigador ejecuta `python src/verify_all.py` para reproducir las comprobaciones de campo, S-box y jacobiano antes de citar los resultados en un artículo.
+- Búsqueda de trazas diferenciales en entornos académicos: `src/trail_search.py` permite recalcular las cotas de S-boxes activas para 4 a 8 rondas y contrastarlas con la literatura (Daemen-Rijmen y trabajos MILP posteriores).
+- Verificación formal de cotas de seguridad: las pruebas Lean 4 sirven como base para extender demostraciones sobre invariantes de trazas diferenciales en otros cifrados de bloque.
+- Docencia en criptografía simétrica: los módulos de GF(2^8) y S-box permiten ilustrar la construcción algebraica de AES con código ejecutable y verificable.
+- Revisión de formulaciones MILP: la corrección del bug de indexación de ShiftRows descrita por el autor puede usarse como referencia al implementar modelos de búsqueda de trazas propios.
+- Integración en pipelines de investigación reproducible: al ser código Python con dependencia única (`pulp`) y Lean 4 con Lake, puede incorporarse a flujos de integración continua para validar cambios en implementaciones criptográficas.
+- Evaluación de riesgos de linearización: el análisis de rango jacobiano y la prueba de pérdida de información al linealizar sirven para justificar por qué ciertas estrategias de ataque algebraico no escalan.
 
 ## Benchmarks y rendimiento
 
-Los resultados clave de la suite se presentan en la tabla de trails diferenciales:
+La model card presenta resultados de recuento de S-boxes activas y peso de traza, no benchmarks de modelos de lenguaje. Se reproducen a continuación tal como aparecen en la información disponible:
 
-| Rondas | S-boxes activas | Peso del trail | Probabilidad | Estado |
+| Rondas | S-boxes activas | Peso de traza | Probabilidad | Estado |
 |---|---|---|---|---|
 | 4 | 25 | 150 bits | 2^-150 | Cota ajustada (Daemen-Rijmen) |
 | 5 | 26 | 156 bits | 2^-156 | Verificado |
 | 6 | 30 | 180 bits | 2^-180 | Verificado |
 | 7 | 34 | 204 bits | 2^-204 | Verificado |
-| 8 | 50 | 300 bits | 2^-300 | Barrera de seguridad |
+| 8 | 50 | 300 bits | 2^-300 | Muro de seguridad |
 
-Resultado terminal: AES-128 completo de 10 rondas resiste la inversion algebraica. No existe operador Q con Cost(Q) < 2^97.
-
-No se han publicado resultados de benchmarks comparativos con otros modelos o herramientas en la informacion disponible, ya que este artefacto no es un modelo de IA y no presenta metricas de rendimiento de inferencia.
+Resultado terminal declarado: AES-128 completo con 10 rondas resiste la inversión algebraica; no existe operador Q con Cost(Q) < 2^97. No se han publicado resultados de benchmarks de modelos de lenguaje en la información disponible, ni comparaciones numéricas con otras implementaciones de búsqueda de trazas.
 
 ## Requisitos de hardware
 
-- Las herramientas Python requieren solo una CPU moderna y Python 3 con la dependencia `pulp` (instalable via pip). No se requiere GPU.
-- Las pruebas Lean 4 requieren Lean 4 y Mathlib instalados, y se compilan con `lake build`. El hardware necesario es modesto: cualquier estacion de trabajo con 8-16 GB de RAM es suficiente.
-- No hay requisitos de VRAM ni GPU, al no tratarse de un modelo de inferencia.
-- Opciones de despliegue: ejecucion local con `python src/verify_all.py` o compilacion de pruebas con `lake build`.
+- No requiere GPU: es código Python y Lean 4, no un modelo neuronal.
+- Dependencia Python: `pulp` para el solver MILP; el resto de módulos usan la biblioteca estándar según la información disponible.
+- Para Lean 4 se requiere el toolchain de Lean 4 y Mathlib; la compilación con `lake build` puede consumir varios GB de RAM y tiempo de CPU según la versión de Mathlib.
+- El cálculo jacobiano sobre matrices de 128x128 en F_2 es de tamaño reducido y cabe en cualquier máquina convencional.
+- La búsqueda MILP para 8 rondas puede ser intensiva en CPU; no se especifican tiempos de ejecución ni latencias en la información proporcionada.
+- Opciones de despliegue: ejecución local con Python 3 y Lean 4; no aplican vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No disponible. Este artefacto no es un modelo de IA y no existen modelos comparables en la misma categoria dentro del ecosistema de Hugging Face. En el ambito de herramientas de verificacion criptografica, no se han identificado alternativas equivalentes en la informacion proporcionada que combinen herramientas Python y pruebas formales Lean 4 para AES-128.
+| Herramienta | Enfoque | Cobertura | Verificación formal | Licencia |
+|---|---|---|---|---|
+| aes-verification-suite (Snapkitty) | MILP + Lean 4 + GF(2) | 4-10 rondas AES-128 | Lean 4 sin `sorry` (según autor) | Tri-licencia AGPL/BSL/MPL + comercial |
+| Herramientas MILP de trazas diferenciales (literatura académica) | MILP | Variable según implementación | Habitualmente no | Variable |
+| Pruebas de corrección en Coq/Isabelle para AES | Demostración formal | Variable | Sí | Variable |
+
+No se dispone de datos verificables de rendimiento comparado con alternativas concretas en la información proporcionada; la comparativa anterior es cualitativa y no incluye métricas numéricas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni realiza inferencias. No debe confundirse con un LLM.
-- Alcance limitado a AES-128: no cubre AES-192 ni AES-256, ni otros cifradores.
-- Requiere conocimientos especializados en criptografia y algebra para interpretar correctamente los resultados.
-- La licencia AGPL-3.0 (opcion por defecto) tiene implicaciones para uso comercial: cualquier redistribucion o servicio basado en este codigo debe publicar su codigo fuente bajo la misma licencia.
-- Los resultados dependen de la correccion de las herramientas y pruebas; aunque se afirma que todas las pruebas Lean 4 estan completamente demostradas, la verificacion externa independiente no esta documentada.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face, lo que sugiere que no ha sido ampliamente validado por la comunidad.
+- El repositorio no es un modelo de lenguaje; cualquier uso esperado de generación de texto, código o razonamiento general no está cubierto.
+- No hay datos de descargas ni de likes (0 y 0 en el momento de la consulta), lo que impide evaluar adopción o revisión por pares de la comunidad.
+- Las afirmaciones de seguridad (por ejemplo, el resultado terminal con cota 2^97) proceden del propio autor y no consta validación independiente en la información disponible.
+- La corrección del bug de ShiftRows y las contribuciones novedosas descritas requieren revisión externa antes de citarse como resultados consolidados.
+- La licencia es tri-licencia con AGPL-3.0 por defecto; el uso comercial propietario exige licencia adicional de Snapkitty Collective LLC, con obligaciones de compartición de código bajo AGPL en caso contrario.
+- No se especifican idiomas soportados ni ámbito geográfico; la documentación está en inglés.
+- No se detallan sesgos, tasas de alucinación ni limitaciones de contexto porque no aplican a un artefacto no neuronal.
+- El enlace de citación apunta a un repositorio de GitHub distinto del de Hugging Face; conviene verificar su disponibilidad y correspondencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/aes-verification-suite
-- Repositorio GitHub: https://github.com/SNAPKITTYWEST/aes-verification-suite
-- License Policy Engine: https://github.com/SNAPKITTYWEST/license-policy-engine
+- Licencia: https://huggingface.co/Snapkitty/aes-verification-suite/blob/main/LICENSE
+- Repositorio citado: https://github.com/SNAPKITTYWEST/aes-verification-suite
+- Política de licencias: https://github.com/SNAPKITTYWEST/license-policy-engine
+- Contacto comercial: mailto:A.parr@belespritdaccord.uk

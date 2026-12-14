@@ -2,96 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje multimodal (texto e imagen) desarrollado por Qwen (Alibaba), publicado en abierto bajo licencia Apache-2.0. La ficha que nos ocupa, sin embargo, no es el modelo original sino una cuantizacion GGUF realizada por el curv institute a partir de la release BF16 oficial. El nombre comercial indica una arquitectura Mixture-of-Experts (MoE) con 35B parametros totales y 3B activos por token, aunque el recuento real de parametros del checkpoint safetensors asciende a 56.376.690.560 (unos 56,4B), dato que conviene tener en cuenta al planificar el despliegue.
+Qwen4-35B-A3B-GGUF es una distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por curv institute (curv-institute) bajo licencia Apache-2.0. El paquete esta orientado a la ejecucion de un asistente de codificacion en hardware local, con especial atencion a equipos con memoria unificada como AMD Strix Halo (128 GB) y NVIDIA GB10. La cuantizacion principal, denominada CURV-Q4_K_G2, ocupa 36,18 GB en disco repartidos en dos ficheros: uno de 24,66 GB con los pesos y otro de 11,52 GB que actua como tabla de consulta leida desde disco por llama.cpp.
 
-La contribucion principal de esta build es una cuantizacion hibrida denominada CURV-Q5_K, pensada y medida especificamente para cargas de trabajo de agentes de codigo. Combina Q5_K en los expertos enrutados con Q8_0 en atencion, atencion lineal, hiperconexiones y experto compartido, y anade una tabla n-gram (PLE) en un segundo fichero. El autor reporta una divergencia KL frente al modelo de precision completa de 0,0134 bits por token, ligeramente mejor que la build de referencia UD-Q4_K_XL de unsloth (0,0149) con solo un 4% mas de tamano.
+El modelo base es un transformer con arquitectura MoE (el sufijo A3B indica aproximadamente 3.000 millones de parametros activos por token), aunque la model card no detalla la composicion exacta de expertos ni la longitud de contexto nativa. Los metadatos del Hub reportan 56.376.690.560 parametros totales en los pesos, una cifra que no coincide con la denominacion comercial "35B" y que conviene tratar con cautela. El pipeline declarado es image-text-to-text, e incluye un componente de vision opcional (mmproj-BF16.gguf, 0,90 GB).
 
-El modelo esta optimizado para AMD Strix Halo, pero al ser GGUF estandar funciona en cualquier backend reciente de llama.cpp. Incluye proyector de vision (mmproj-BF16) y soporte de decodificacion especulativa mediante el drafter DFlash2 de RadixArk, lo que lo hace relevante para quienes despliegan agentes multimodales en hardware de consumo o en APUs con memoria unificada.
+La relevancia de esta publicacion reside en su enfoque practico: ofrece una receta probada de despliegue con llama.cpp, un modo de decodificacion especulativa basada en la cabeza de prediccion multi-token integrada (MTP) y una evaluacion comparativa frente a la cuantizacion UD-Q4_K_XL de Unsloth sobre tareas de agente de codificacion. No se trata de un modelo nuevo, sino de una distribucion optimizada del modelo de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal, hiperconexiones y cabezal MTP (multi-token prediction); multimodal texto-imagen |
-| Parametros totales | 56.376.690.560 (segun safetensors); 35B segun nombre comercial |
-| Parametros activos | 3B (segun nombre comercial A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: CURV-Q5_K (expertos Q5_K, atencion Q8_0, head Q6_K, embeddings Q8_0, tabla n-gram IQ4_NL); referencia Q8_0 y UD-Q4_K_XL de unsloth |
+| Arquitectura | Transformer con mezcla de expertos (MoE, segun el sufijo A3B) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial 35B |
+| Parametros activos | aproximadamente 3B (segun el sufijo A3B); no confirmado en la model card |
+| Longitud de contexto | no disponible (los ejemplos de despliegue usan 8.192 y 32.768 tokens) |
+| Tipos de cuantizacion | CURV-Q4_K_G2, CURV-Q4_K_G, CURV-Q5_K (GGUF); componente de vision en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos ficheros: pesos + tabla n-gram PLE), mas mmproj-BF16.gguf para vision |
+| Licencia | Apache-2.0 (heredada de Qwen) |
+| Formato de pesos | GGUF (dos partes para Q4_K_G2; mmproj-BF16.gguf para vision) |
 
 ## Arquitectura y entrenamiento
 
-La build se genera a partir de la revision BF16 oficial de Qwen (`c93e56b8...`), que incluye los pesos MTP del 7 de diciembre. La arquitectura subyacente es un transformer MoE con 40 capas de expertos enrutados, atencion lineal combinada con atencion estandar, hiperconexiones y un experto compartido. El checkpoint incorpora un cabezal MTP (blk.40) que habilita decodificacion especulativa nativa, y una tabla n-gram (PLE) separada que se carga como segundo fichero GGUF.
+La model card no describe el proceso de entrenamiento del modelo base ni los datos utilizados; esa informacion corresponde a la ficha de Qwen/Qwen4-35B-A3B. Lo que si documenta esta publicacion es el proceso de conversion y cuantizacion: los pesos originales de Qwen se convierten a GGUF mediante llama.cpp y se cuantizan con el esquema propietario CURV, que en la variante G2 separa los pesos (24,66 GB) de una tabla de consulta de 11,52 GB leida desde disco bajo demanda. Esta separacion permite reducir la presion sobre la VRAM a costa de latencia de acceso a disco.
 
-El proceso de cuantizacion es selectivo: los tensores de mayor sensibilidad (atencion, atencion lineal, hiperconexiones, experto compartido, embeddings y cabezal de salida) se mantienen en Q8_0 o Q6_K, mientras que los expertos enrutados bajan a Q5_K y la tabla n-gram a IQ4_NL. Router, normas, indexer y tensores pequenos quedan sin cuantizar (F32/BF16/F16). El autor midio la fidelidad con llama.cpp sobre Vulkan usando 34 sesiones de agente de codigo y 35.000 tokens puntuados de razonamiento y llamadas a herramientas, reportando intervalos bootstrap del 95% por sesion. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens, ni si hubo RLHF o DPO.
+La innovacion tecnica destacable es el aprovechamiento de la cabeza de prediccion multi-token (MTP) integrada en el modelo para decodificacion especulativa. El runtime Gufo 0.41 propone varios tokens por paso y el modelo los verifica antes de devolverlos, lo que incrementa el throughput sin cambiar la distribucion de salida. Como alternativa, se ofrece un modelo borrador separado DFlash2 (Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf) para el mismo fin. No se dispone de informacion sobre RLHF, DPO ni composicion del dataset de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento explicito (etiquetas think) segun la model card del modelo base.
-- Generacion y edicion de codigo, con enfasis medido en cargas de agente de codigo (sesiones con llamadas a herramientas).
-- Vision: pipeline image-text-to-text, con proyector mmproj-BF16 compartido por todas las builds.
-- Tool calling y function calling, compatible con el flag `--jinja` de llama-server.
-- Capacidades de agente: razonamiento multi-paso, emision de acciones y llamadas a herramientas en formato estructurado.
-- Decodificacion especulativa mediante drafter DFlash2 (RadixArk), integrable en Gufo 0.41+.
-- Multilingue: no disponible el detalle de idiomas en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con contexto configurable (8K por defecto en los ejemplos, ampliable segun memoria).
+- Codificacion y tareas de agente de codificacion: la evaluacion del autor se centra en tareas de agente sobre repositorios y ficheros de codigo.
+- Tool calling y function calling, con soporte del flag `--jinja` de llama.cpp para plantillas de chat.
+- Entrada de imagen a texto mediante el componente de vision opcional mmproj-BF16.gguf.
+- Decodificacion especulativa con cabeza MTP integrada o con modelo borrador DFlash2, con ganancias de velocidad medidas.
+- Servidor compatible con la API de OpenAI (`/v1`), integrable en clientes de codificacion existentes.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agente de codigo en local: el modelo esta cuantizado y medido precisamente sobre sesiones de agente de codigo (razonamiento + tool calls), por lo que es adecuado para asistentes que editan ficheros, ejecutan tests y consultan documentacion en un bucle multi-paso.
-- Despliegue en APU AMD Strix Halo: la build esta optimizada para memoria unificada de esta plataforma, permitiendo ejecutar un MoE de ~56B parametros (3B activos) en un equipo de sobremesa sin GPU discreta.
-- Asistente multimodal de documentacion tecnica: con el proyector de vision puede procesar capturas de pantalla, diagramas de arquitectura o errores en consola junto con texto para diagnosticar problemas.
-- Automatizacion de revision de codigo en CI/CD: integrado via llama-server con `--jinja`, puede consumirse como endpoint compatible con la API de OpenAI para pre-revisar diffs y sugerir cambios.
-- Prototipado de agentes con decodificacion especulativa: el drafter DFlash2 permite reducir latencia en generacion larga, util para demos interactivas y entornos de investigacion.
-- Inferencia privada en estacion de trabajo: al ser GGUF y Apache-2.0, permite ejecutar cargas sensibles sin salida a la nube, con control total sobre pesos y prompts.
-- Evaluacion comparativa de cuantizaciones: la tabla de divergencia KL publicada sirve como referencia para investigadores que comparan estrategias de cuantizacion en modelos MoE multimodales.
+- Asistente de codificacion local: el paquete esta disenado para servir un endpoint compatible con OpenAI en `http://127.0.0.1:8080/v1` y conectarlo a un cliente de codificacion; los 8.192 tokens de contexto por defecto cubren conversaciones de edicion de codigo de tamano medio.
+- Revision de codigo en repositorios: la evaluacion del autor cubre 60 ficheros de 26 repositorios, lo que respalda su uso en tareas de analisis y propuesta de cambios sobre codigo existente.
+- Automatizacion de agentes de codificacion multi-paso: el soporte de tool calling y de plantillas Jinja permite encadenar llamadas a herramientas dentro de un pipeline de CI/CD o de un entorno de desarrollo.
+- Despliegue en estaciones de trabajo con memoria unificada: los 36,18 GB de la cuantizacion G2 caben en equipos de 128 GB como el Ryzen AI Max+ 395, lo que habilita un asistente privado sin dependencia de la nube.
+- Prototipado con entrada de imagen: el componente mmproj permite pasar capturas de pantalla o diagramas al modelo para tareas de descripcion o extraccion de informacion, aunque las mediciones de calidad publicadas solo cubren texto.
+- Servicio de inferencia de baja concurrencia: la configuracion recomendada (`-np 1`) sirve una sola conversacion, adecuada para uso individual o equipos pequenos con varias instancias.
+- Experimentacion con decodificacion especulativa: sirve como banco de pruebas para comparar MTP integrado frente a modelo borrador DFlash2 en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de fidelidad de cuantizacion (divergencia KL en bits por token), no rendimiento en tareas:
+Los datos disponibles son comparaciones del autor frente a la cuantizacion UD-Q4_K_XL de Unsloth, no benchmarks estandar de capacidad (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks academicos en la informacion disponible.
 
-| Build | Tamano fichero 1 | KL todos los tokens | KL solo acciones |
-|---|---:|---:|---:|
-| Q8_0 | 38,2 GB | 0,0116 [0,0103, 0,0130] | 0,0057 [0,0051, 0,0065] |
-| CURV-Q5_K | 25,7 GB | 0,0134 [0,0119, 0,0151] | 0,0070 [0,0059, 0,0085] |
-| unsloth UD-Q4_K_XL | 24,7 GB | 0,0149 [0,0134, 0,0166] | 0,0077 [0,0068, 0,0088] |
+| Medicion | CURV-Q4_K_G2 | UD-Q4_K_XL |
+|---|---:|---:|
+| Tareas superadas de 30 (media de tres ejecuciones) | 27,7 | 27,0 |
+| Velocidad tras prompt de 8K, cabeza MTP (tokens/s) | 99 | 92 |
+| Velocidad tras prompt de 32K, cabeza MTP (tokens/s) | 104 | 92 |
+| Descarga para uso de texto | 36,18 GB | 36,24 GB |
 
-Comparacion pareada CURV-Q5_K frente a UD-Q4_K_XL: diferencia de KL de -0,0015 (IC95% [-0,0021, -0,0007]) en el conjunto, y -0,0007 (IC95% [-0,0015, +0,0004]) solo en acciones (dentro del ruido). Los resultados de tareas de agente en held-out estan pendientes.
+Datos adicionales del autor: en respuestas y llamadas a herramientas, las predicciones de siguiente token de G2 estuvieron aproximadamente un 8 % mas cerca del Qwen de precision completa segun divergencia KL; en codigo plano la diferencia es compatible con un empate. Con modelo borrador DFlash2 se midieron 94 tokens/s tras 8K y 91 tokens/s tras 32K en el mismo Ryzen AI Max+ 395 de 128 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 25,7 GB para CURV-Q5_K (fichero 1) mas 11,5 GB de tabla n-gram; el proyector de vision mmproj-BF16 anade unos pocos GB. La build Q8_0 de referencia ocupa 38,2 GB.
-- GPU recomendadas: AMD Strix Halo (objetivo declarado, memoria unificada); cualquier GPU con 32 GB o mas de VRAM para CURV-Q5_K con vision; A100 40/80 GB, H100 o RTX 6000 Ada para margen holgado.
-- Consumer GPU: cabe en RTX 4090 (24 GB) solo si se prescinde de parte de la tabla n-gram o se usa offload a RAM; en RTX 5090 (32 GB) entra con holgura. En GPUs de 16 GB no es viable sin offload agresivo.
-- Opciones de despliegue: Gufo 0.41+ (con drafter DFlash2), llama.cpp / llama-server (`-ngl 99 -fa on --jinja`), y cualquier runtime que consuma GGUF reciente.
-- Latencia y throughput: no disponibles de forma numerica; el autor no publica tokens/s. La decodificacion especulativa con DFlash2 esta pensada para reducir latencia en generacion larga.
+- VRAM/memoria: la cuantizacion G2 requiere 36,18 GB en disco; el primer fichero (24,66 GB) contiene los pesos y el segundo (11,52 GB) se lee desde disco. Hay que anadir memoria para la conversacion y los buffers del runtime.
+- En una RTX 3090 de 24 GB, la configuracion con descarga completa en GPU, contexto de 32K, cabeza borrador integrada y cache de contexto de 16 bits excedio la memoria disponible, segun el autor.
+- Hardware probado por el autor: AMD Strix Halo (Ryzen AI Max+ 395, 128 GB) y NVIDIA GB10.
+- GPU recomendadas: no disponibles de forma explicita; por capacidad de memoria, el modelo encaja en equipos con 48 GB o mas de VRAM o en sistemas de memoria unificada de 128 GB. Para GPUs de 24 GB conviene reducir `-ngl` y dejar capas en memoria del sistema.
+- Opciones de despliegue: llama.cpp (compilacion con soporte de Qwen4 y la opcion `-lzm`) mediante `llama-server`; runtime Gufo 0.41 para decodificacion especulativa MTP o DFlash2. No se mencionan vLLM, TGI ni Ollama.
+- Throughput medido: 99-104 tokens/s con MTP y 91-94 tokens/s con DFlash2 en Ryzen AI Max+ 395, para un solo flujo tras prompts de 8K y 32K.
+- Vision: anadir `--mmproj mmproj-BF16.gguf` (0,90 GB adicionales).
+- Muestreo recomendado por Qwen: temperatura 1,0, top-p 0,95, top-k 20.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en la suite del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| curv-institute/Qwen4-35B-A3B-GGUF (CURV-Q5_K) | ~56,4B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Optimizado Strix Halo, KL 0,0134 |
-| Qwen/Qwen4-35B-A3B (original BF16) | ~56,4B totales / 3B activos | no disponible | Apache-2.0 | safetensors | Referencia de precision completa |
-| unsloth UD-Q4_K_XL (Qwen4-35B-A3B) | ~56,4B totales / 3B activos | no disponible | Apache-2.0 | GGUF | 24,7 GB, KL 0,0149 |
-| Q8_0 (Qwen4-35B-A3B) | ~56,4B totales / 3B activos | no disponible | Apache-2.0 | GGUF | 38,2 GB, KL 0,0116 |
+| Qwen4-35B-A3B-GGUF (CURV-Q4_K_G2) | 35B nominales (56,4B en metadatos) | no disponible | 27,7/30 tareas; 99-104 tok/s | Apache-2.0 | Hugging Face, 3.558 descargas |
+| Qwen4-35B-A3B-GGUF (UD-Q4_K_XL, Unsloth) | mismo modelo base | no disponible | 27,0/30 tareas; 92 tok/s | Apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (precision completa) | mismo modelo base | no disponible | referencia de fidelidad (KL) | Apache-2.0 | Hugging Face |
+
+No se dispone de comparaciones con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La fidelidad de CURV-Q5_K se midio sobre datos de diseno (34 sesiones), no sobre un conjunto held-out; los resultados de tareas de agente estan pendientes de publicacion.
-- La comparacion con UD-Q4_K_XL en acciones (respuestas y tool calls) cae dentro del ruido estadistico; la ventaja se concentra en el texto de razonamiento.
-- La calidad se midio con llama.cpp (Vulkan); Gufo usa kernels propios y su salida no se ha comparado aun contra la referencia de precision completa.
-- El modelo base puede alucinar y presentar sesgos; no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
-- No se detalla la composicion del dataset de entrenamiento ni los idiomas soportados, lo que limita la evaluacion de cobertura multilingue.
-- El nombre comercial (35B) no coincide con el recuento real de parametros (~56,4B); planificar memoria y almacenamiento con el dato real.
-- Aunque la licencia es Apache-2.0 (permite uso comercial), conviene verificar los terminos del modelo base y de cualquier componente de terceros (drafter DFlash2, Gufo) por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (diciembre de 2026) sin validacion externa de la comunidad.
+- La model card no documenta sesgos, composicion del dataset ni evaluaciones de seguridad; esos riesgos deben consultarse en la ficha del modelo base de Qwen.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad para esta cuantizacion.
+- La cuantizacion Q4 introduce desviaciones respecto al modelo de precision completa: el autor reporta un 8 % de mejora en KL frente a UD-Q4_K_XL, pero sigue siendo una aproximacion.
+- La variante CURV-Q5_K se describe como "preview" y su rendimiento en tareas de codificacion independientes no esta verificado por el autor.
+- La configuracion probada sirve una sola conversacion (`-np 1`) con 8.192 tokens de contexto; ampliar contexto o concurrencia exige mas memoria y puede provocar fallos de asignacion en GPUs de 24 GB.
+- El uso de la tabla de consulta de 11,52 GB desde disco puede degradar la latencia en funcion del almacenamiento; no se publican mediciones al respecto.
+- El pipeline declarado es image-text-to-text, pero las mediciones de calidad publicadas cubren solo texto; el rendimiento con imagenes no esta cuantificado.
+- La discrepancia entre la denominacion "35B" y los 56,4B parametros de los metadatos del Hub debe verificarse antes de dimensionar el hardware.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar los terminos del modelo base de Qwen por si imponen condiciones adicionales.
+- El modelo requiere una compilacion de llama.cpp con soporte de Qwen4 y la opcion `-lzm`; las versiones estandar pueden no cargarlo.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/curv-institute/Qwen4-35B-A3B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/curv-institute/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Instituto autor: https://curv.institute
-- Gufo runtime: https://github.com/gufo-org/gufo
-- Drafter DFlash2 (RadixArk): https://huggingface.co/gufo-org/Qwen4-35B-A3B-DFlash2-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Runtime Gufo: https://github.com/gufo-org/gufo
+- Modelo borrador DFlash2: https://huggingface.co/gufo-org/Qwen4-35B-A3B-DFlash2-GGUF
+- Evaluacion actual: gates/RECORD-qwen4-v2.md (en el repositorio del modelo)
+- Evaluacion previa: gates/RECORD-qwen4-v1.md (en el repositorio del modelo)
+- Sumas de verificacion: SHA256SUMS (en el repositorio del modelo)
+- curv institute: https://curv.institute

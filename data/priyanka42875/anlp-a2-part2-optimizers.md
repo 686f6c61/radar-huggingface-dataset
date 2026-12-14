@@ -2,91 +2,74 @@
 
 ## Resumen
 
-`priyanka42875/anlp-a2-part2-optimizers` es un repositorio de checkpoints publicado en Hugging Face, no un modelo entrenado listo para inferencia. Contiene los pesos finales de cinco ejecuciones de entrenamiento correspondientes a la segunda parte de una asignatura de Procesamiento de Lenguaje Natural Avanzado (ANLP), presumiblemente la asignatura ANLP de CMU (primavera de 2026) que aparece en los resultados de busqueda. Cada subcarpeta del repositorio almacena un unico fichero `final.pt` con un diccionario serializado por `torch.load` que incluye `model_state_dict` y `config`.
+`priyanka42875/anlp-a2-part2-optimizers` no es un modelo de lenguaje publicado para uso general, sino una coleccion de checkpoints de entrenamiento procedentes de la asignatura ANLP (Assignment 2, Part 2), centrada en la comparacion de optimizadores. El repositorio contiene ocho ejecuciones independientes, cada una con su checkpoint final en formato PyTorch (`torch.load`), que incluyen un `model_state_dict` y su `config` asociada.
 
-El interes del repositorio es comparativo y experimental, no de producto: las cinco ejecuciones corresponden a cinco optimizadores distintos (AdamW, Lion, Mars, Muon y Sophia) aplicados sobre la misma arquitectura y el mismo corpus, lo que permite estudiar diferencias de convergencia, estabilidad y coste de memoria entre ellos. Se trata de un artefacto academico de reproducibilidad: no hay pesos en formato safetensors ni GGUF, no hay tokenizador publicado en este repositorio, no hay licencia declarada y no hay pipeline de inferencia asociado.
+El objetivo del autor es documentar y comparar el comportamiento de distintos optimizadores (AdamW, MARS, Lion y Muon) sobre una misma arquitectura base, ademas de un barrido de hiperparametros de tipo bonus sobre la tasa de aprendizaje de Lion y el parametro gamma de MARS. Por tanto, su interes es academico y experimental: sirve como material reproducible de un ejercicio docente, no como artefacto listo para produccion.
 
-El autor no documenta arquitectura, numero de parametros, longitud de contexto, idiomas ni datos de entrenamiento en la model card. Un repositorio hermano de la misma asignatura (`siddarthg44/anlp-a2-p2-sophia`) describe la parte 2 como un transformer decoder-only denso procedente de la parte 1, entrenado sobre `browndw/human-ai-parallel-corpus` con una implementacion desde cero del optimizador Sophia; esa descripcion es plausible para este repositorio, pero no esta confirmada por su autora y debe tratarse como contexto externo, no como especificacion verificada.
+No se dispone de informacion sobre la arquitectura subyacente, el tamano del modelo, el dataset de entrenamiento ni las capacidades resultantes. El repositorio ocupa 0,5 GB en total, lo que sugiere modelos de escala pequena, coherentes con un entorno de practicas. Cualquier evaluacion de rendimiento o uso practico queda fuera del alcance de la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio hermano de la misma asignatura describe un transformer decoder-only denso, sin confirmacion en este repositorio) |
-| Parametros totales | no disponible (estimacion indirecta: 5 checkpoints en 0,3 GB, ~60 MB por checkpoint) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los checkpoints son `final.pt` en precision de entrenamiento, sin versiones cuantizadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (diccionario con `model_state_dict` y `config`, cargable con `torch.load`) |
+| Formato de pesos | checkpoints PyTorch (`.pt`, cargables con `torch.load`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card se limita a enumerar las cinco ejecuciones: `part2_adamw/final.pt`, `part2_lion/final.pt`, `part2_mars/final.pt`, `part2_muon/final.pt` y `part2_sophia/final.pt`. Cada una corresponde a una unica ejecucion de entrenamiento con un optimizador distinto y guarda el estado final del modelo junto con su configuracion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, el regimen de precision ni la existencia de fases de ajuste por preferencias (RLHF, DPO u otras).
+La model card no describe la arquitectura del modelo base: solo indica que cada subcarpeta contiene el checkpoint final de una ejecucion, serializado como un diccionario con las claves `model_state_dict` y `config`. No se especifican numero de capas, dimensiones ocultas, tipo de transformer ni tokenizador.
 
-Por el contexto de la asignatura, el diseno experimental tipico de este tipo de entrega consiste en mantener fija la arquitectura y los datos, y variar unicamente el optimizador para comparar curvas de perdida, uso de memoria y estabilidad del entrenamiento. El valor tecnico del repositorio esta, por tanto, en el conjunto de estados finales y sus hiperparametros asociados (recogidos en la clave `config` de cada fichero), no en el modelo resultante como sistema desplegable.
+En cuanto al entrenamiento, la unica informacion disponible es la identidad de los optimizadores empleados en cada ejecucion: AdamW, MARS, Lion y Muon, mas dos variantes de Lion con tasas de aprendizaje 3e-5 y 3e-4, y dos variantes de MARS con gamma 0,1 y 0,3. No se detalla el numero de tokens, la composicion del dataset, si hubo ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: no confirmada en la model card, aunque es la capacidad esperable de un transformer decoder-only denso si la descripcion del repositorio hermano es aplicable.
-- Razonamiento, matematicas y generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Uso como artefacto de investigacion: si, es la funcion documentada del repositorio (cinco checkpoints comparables entre optimizadores).
+- No se documenta ninguna capacidad funcional del modelo (generacion de texto, razonamiento, codigo, matematicas o vision).
+- No hay informacion sobre soporte de tool calling ni function calling.
+- No hay informacion sobre uso como agente o razonamiento multi-paso.
+- No se declaran capacidades multilingues.
+- El unico proposito documentado es servir como evidencia experimental de la comparacion entre optimizadores.
 
 ## Casos de uso
 
-- Comparativa de optimizadores en docencia o investigacion: el repositorio permite cargar los cinco estados finales y medir diferencias de perdida final, norma de gradiente o calidad de generacion entre AdamW, Lion, Mars, Muon y Sophia bajo un mismo presupuesto de entrenamiento.
-- Reproducibilidad de un experimento academico: los ficheros `final.pt` permiten verificar los resultados declarados en la memoria de la asignatura sin reentrenar desde cero, siempre que se disponga del codigo del modelo y del tokenizador por separado.
-- Analisis de estabilidad de entrenamiento: comparar los pesos finales de optimizadores con precondicionamiento distinto (Sophia, Mars) frente a metodos de primer orden (AdamW) ayuda a estudiar divergencias y colapsos de norma.
-- Estudio de memoria y coste computacional: las cinco ejecuciones, con la misma arquitectura y datos, permiten aislar el coste adicional de estado del optimizador en entrenamiento, un factor critico al escalar modelos.
-- Punto de partida para ajuste fino controlado: si la configuracion embebida es completa, los checkpoints pueden servir como inicializacion para experimentos de ajuste fino en tareas concretas, comparando cual de los cinco puntos de partida converge mejor.
-- Docencia de implementacion de optimizadores: util como referencia de que artefactos produce una implementacion desde cero que solo hereda de `torch.optim.Optimizer`, tal como se describe en repositorios hermanos de la misma asignatura.
-- Evaluacion de calidad del corpus `browndw/human-ai-parallel-corpus`: si se confirma que es el corpus de entrenamiento, los checkpoints permiten estudiar como distintos optimizadores explotan los mismos datos paralelos humano-IA.
+- Reproduccion academica de experimentos: cargar cada `final.pt` con `torch.load` y comparar curvas de perdida o metricas de validacion entre optimizadores bajo una misma configuracion.
+- Estudio comparativo de optimizadores: analizar el efecto de AdamW frente a MARS, Lion y Muon en un mismo problema, usando los checkpoints como punto final de cada ejecucion.
+- Barrido de hiperparametros: emplear las variantes `part2_lion_lr3e-5` y `part2_lion_lr3e-4` para estudiar la sensibilidad de Lion a la tasa de aprendizaje.
+- Analisis de sensibilidad a gamma en MARS: comparar `part2_mars_gamma0.1` y `part2_mars_gamma0.3` frente a la ejecucion base de MARS.
+- Material docente: usar los checkpoints como ejemplo practico en un curso de aprendizaje profundo sobre seleccion de optimizadores.
+- Punto de partida para ajuste fino experimental: reanudar el entrenamiento desde un checkpoint concreto para probar variantes, siempre que se conozca la arquitectura y el tokenizador originales (no documentados).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de convergencia (perdida final, pasos hasta convergencia o uso de memoria por optimizador).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma confirmada. Como referencia de orden de magnitud, si el repositorio completo ocupa 0,3 GB repartido en cinco checkpoints, cada checkpoint rondaria los 60 MB, lo que situaria el modelo en el rango de decenas de millones de parametros; la VRAM necesaria seria de unos pocos cientos de MB en fp32 y menos de 1 GB en cuantizacion de 8 o 4 bits. Esta estimacion es derivada del tamano del repositorio y no esta confirmada por la autora.
-- GPU recomendadas: no disponible. Por el rango de tamano estimado, cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores) seria suficiente, pero es una inferencia, no un dato publicado.
-- Compatibilidad con GPU consumer: probablemente si, dado el tamano estimado del repositorio, sin confirmacion oficial.
-- Opciones de despliegue: no hay artefactos GGUF, safetensors ni configuracion de vLLM, TGI u Ollama. El unico camino documentado es cargar los `.pt` con PyTorch y reconstruir el modelo a partir de la clave `config` y del codigo de la asignatura (no incluido en este repositorio).
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,5 GB) sugiere que el conjunto completo de checkpoints cabe en memoria de una GPU de consumo, pero no se detalla el tamano de cada checkpoint individual.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: probable por el tamano del repositorio, aunque no confirmada.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`); no hay indicios de soporte para vLLM, llama.cpp, Ollama o TGI, ya que no se trata de un modelo de lenguaje empaquetado para inferencia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de especificaciones publicadas de este modelo (parametros, contexto, licencia) ni de resultados de benchmarks, por lo que no es posible establecer una comparativa cuantitativa fiable. Se listan a continuacion artefactos relacionados de la misma asignatura, sin datos tecnicos verificables en la informacion disponible.
-
-| Repositorio | Relacion | Parametros | Contexto | Licencia | Datos comparables |
-|---|---|---|---|---|---|
-| priyanka42875/anlp-a2-part2-optimizers | objeto de esta ficha: cinco optimizadores | no disponible | no disponible | no disponible | no disponible |
-| siddarthg44/anlp-a2-p2-sophia | misma asignatura, solo Sophia | no disponible | no disponible | no disponible | no disponible |
-| Arihant25/anlp-a2-optimizers | misma asignatura, comparativa de optimizadores | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se trata de un modelo de lenguaje comparable con alternativas de la misma categoria, sino de un conjunto de checkpoints de un ejercicio academico. No se conocen modelos equivalentes publicados con el mismo proposito y la misma informacion accesible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para produccion: no incluye tokenizador, codigo de modelado, configuracion de generacion ni pesos en formatos estandar de inferencia.
-- Ausencia total de licencia declarada: sin licencia explicita no hay cesion de derechos de uso comercial ni de redistribucion; hay que contactar con la autora antes de cualquier uso fuera del ambito academico.
-- Procedencia academica: son checkpoints de una entrega de asignatura, probablemente entrenados con presupuesto computacional minimo y sin validacion exhaustiva; no hay garantia de calidad de generacion.
-- Riesgo de alucinacion: no evaluable sin benchmarks, pero cualquier modelo de este tipo y tamano entrenado con pocos recursos presenta una tasa alta de afirmaciones incorrectas.
-- Sesgos: no documentados. Si el corpus es `browndw/human-ai-parallel-corpus`, los sesgos reflejarian la composicion de ese dataset y del语料 usado en la asignatura, sin filtrado conocido.
-- Limitaciones de idioma: los idiomas soportados no estan declarados; no debe asumirse cobertura multilingue.
-- Configuracion embebida: la carga depende de la clave `config` dentro de cada `.pt`; si el codigo del modelo no esta disponible, los checkpoints son practicamente inutilizables.
-- Versionado: los ficheros se crearon y actualizaron en septiembre de 2026 (fechas reportadas por la plataforma) y no hay historial de mantenimiento posterior.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de terceros.
+- Ausencia total de documentacion sobre arquitectura, tokenizador y datos de entrenamiento, lo que impide reutilizar los checkpoints de forma fiable.
+- Licencia no especificada: no hay autorizacion explicita para uso comercial ni para redistribucion.
+- Riesgo de alucinacion y sesgos: no evaluables, al no conocerse el modelo ni sus datos.
+- Sin garantias de calidad: son checkpoints de una practica de asignatura, no artefactos validados para produccion.
+- Formato no estandar: los pesos estan en `.pt` con `model_state_dict` y `config`, y requieren el codigo de definicion del modelo para cargarse; no hay conversion a safetensors, GGUF ni integracion con frameworks de inferencia.
+- Sin informacion sobre idiomas soportados ni limites de contexto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/priyanka42875/anlp-a2-part2-optimizers
-- Repositorio hermano con Sophia (misma asignatura): https://huggingface.co/siddarthg44/anlp-a2-p2-sophia
-- Repositorio hermano con optimizadores: https://huggingface.co/Arihant25/anlp-a2-optimizers
-- Repositorio GitHub con material de la asignatura: https://github.com/bitmap4/anlp-a2
-- Material GitHub adicional de ANLP: https://github.com/01294268442ww/anlp-spring2026-hw1/blob/main/README.md
-- Lista de reproduccion del curso CMU Advanced NLP Spring 2026: https://www.youtube.com/playlist?list=PLqC25OT8ZpD15emhQhNjRLym77-sp2kAx
-- Pagina del curso CMU ANLP Spring 2026: https://cmu-l3.github.io/anlp-spring2026/
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

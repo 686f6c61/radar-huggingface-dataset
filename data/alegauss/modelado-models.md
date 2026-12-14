@@ -2,61 +2,60 @@
 
 ## Resumen
 
-Modelado models (ONNX) es una colección de modelos convertidos al formato ONNX que el autor (alegauss) publica para su aplicación de escritorio Modelado, cuyo objetivo es convertir una fotografía de un objeto en una malla 3D ejecutándose en Windows, ya sea con DirectML sobre GPU o directamente en CPU. No se trata de un modelo único entrenado desde cero, sino de un paquete de artefactos de inferencia derivados de pesos de terceros (TripoSR, Depth Anything V2, U-2-Net y Real-ESRGAN), reexportados y verificados contra sus implementaciones originales en PyTorch.
+`alegauss/modelado-models` es un repositorio de pesos en formato ONNX que distribuye la aplicación de escritorio Modelado, una herramienta que convierte una fotografía de un objeto en una malla 3D sobre Windows. No se trata de un modelo entrenado por el autor, sino de un paquete de conversiones verificadas de modelos de terceros: TripoSR (encoder y decoder), Depth-Anything-V2-Small, U-2-Net y Real-ESRGAN x4plus. Cada archivo se exporta desde los pesos originales y se contrasta contra la implementación en PyTorch mediante el script `scripts/export_models.py`; el manifiesto `manifest.json` registra tamaño y SHA-256 de cada fichero, y la aplicación rechaza cualquier peso que no coincida con el hash.
 
-El repo resuelve un problema de despliegue más que de investigación: empaquetar en un único conjunto de ficheros ONNX todo el pipeline image-to-3D (eliminación de fondo, estimación de profundidad, codificación a triplano, decodificación de densidad y color, extracción de malla y reescalado), con un `manifest.json` que registra tamaño y SHA-256 de cada archivo para que la aplicación rechace binarios alterados. El tamaño total del repositorio es de 2,9 GB.
+El pipeline es de imagen a 3D: el encoder de TripoSR transforma una foto de 512 x 512 píxeles en un triplano, el decoder devuelve densidad y color en cualquier punto de ese triplano y la aplicación extrae la malla con marching cubes. Los modelos auxiliares cubren la eliminación de fondo (U-2-Net), la estimación de profundidad (Depth-Anything-V2-Small) y el reescalado de imagen (Real-ESRGAN x4plus). El repositorio ocupa 3,4 GB e incluye variantes en fp32, fp16 e int8 según el componente.
 
-Es relevante para desarrolladores que necesiten ejecutar reconstrucción 3D a partir de una imagen en entornos Windows sin cadena de herramientas CUDA, o en máquinas sin GPU dedicada, aprovechando DirectML o el backend de CPU de ONNX Runtime. La ficha describe, por tanto, el conjunto de artefactos y su función dentro del pipeline, no un modelo fundacional con contexto o capacidades generativas.
+Su relevancia es práctica: empaqueta en ONNX un conjunto de modelos de reconstrucción 3D y preprocesado que normalmente se distribuyen como pesos PyTorch, de modo que pueden ejecutarse en Windows con DirectML o en CPU sin depender de CUDA. No hay información sobre arquitecturas propias, datos de entrenamiento ni resultados de benchmarks en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de varios modelos: TripoSR (transformer encoder + decoder de triplano), Depth Anything V2 Small (ViT de estimación de profundidad), U-2-Net (U-Net de segmentación), Real-ESRGAN x4plus (RRDBNet de superresolución) |
-| Parametros totales | No disponible (no se publica el recuento de parámetros de cada componente) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; la entrada es una imagen de 512 x 512 píxeles) |
-| Tipos de cuantizacion | Precisión fp32 y fp16 según componente (ver tabla de variantes); no se documentan cuantizaciones int8 ni GGUF |
-| Idiomas soportados | No disponible (no aplica; el pipeline no procesa texto) |
-| Licencia | `other` / `per-model`: cada componente conserva su licencia upstream (MIT, Apache-2.0, BSD-3-Clause) |
-| Formato de pesos | ONNX |
+| Arquitectura | No disponible (el repositorio agrupa varios modelos: TripoSR encoder/decoder, Depth-Anything-V2-Small, U-2-Net, Real-ESRGAN x4plus) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantizacion | fp32, fp16, int8 (según componente) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Otra: licencia por modelo (MIT para TripoSR, Apache-2.0 para Depth-Anything-V2-Small y U-2-Net, BSD-3-Clause para Real-ESRGAN) |
+| Formato de pesos | ONNX, con manifiesto `manifest.json` (tamaño y SHA-256 por archivo) |
 
-Variantes publicadas por componente:
+Desglose de variantes por componente:
 
-| Modelo | Tarea | Variantes | Licencia |
-|---|---|---|---|
-| triposr-encoder | image-to-triplane | fp32 (1675 MB), fp16 (839 MB) | MIT |
-| triposr-decoder | triplane-decoder | fp32 (0,2 MB) | MIT |
-| depth-anything-v2-small | depth | fp32 (99 MB), fp16 (50 MB) | Apache-2.0 |
-| u2net | background-removal | fp32 (176 MB) | Apache-2.0 (pesos U-2-Net), MIT (export rembg) |
-| realesrgan-x4plus | upscale | fp32 (67 MB), fp16 (34 MB) | BSD-3-Clause |
+| Componente | Tarea | Variantes | Tamano | Licencia |
+|---|---|---|---|---|
+| triposr-encoder | image-to-triplane | fp32 / fp16 / int8 | 1675 MB / 839 MB / 433 MB | MIT |
+| triposr-decoder | triplane-decoder | fp32 | 0,2 MB | MIT |
+| depth-anything-v2-small | depth | fp32 / fp16 | 99 MB / 50 MB | Apache-2.0 |
+| u2net | background-removal | fp32 | 176 MB | Apache-2.0 (pesos U-2-Net), MIT (export rembg) |
+| realesrgan-x4plus | upscale | fp32 / fp16 | 67 MB / 34 MB | BSD-3-Clause |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningún modelo propio: cada artefacto se convierte desde los pesos originales del proyecto upstream correspondiente y se valida numéricamente contra PyTorch mediante el script `scripts/export_models.py`. El núcleo del pipeline es TripoSR, dividido en dos grafos ONNX: el encoder transforma una foto de 512 x 512 píxeles de un objeto en un triplano, y el decoder devuelve densidad y color en cualquier punto de ese triplano; la aplicación extrae la malla final mediante marching cubes. Alrededor de ese núcleo se sitúan Depth Anything V2 Small para estimación de profundidad, U-2-Net para eliminación de fondo y Real-ESRGAN x4plus para reescalado.
+El repositorio no entrena ningún modelo: es una capa de distribución y conversión a ONNX de pesos publicados por terceros. TripoSR, el componente central, se divide en dos grafos: un encoder que procesa una imagen de 512 x 512 y produce un triplano de características, y un decoder que evalúa densidad y color en coordenadas arbitrarias de ese triplano; la malla final se obtiene por marching cubes en la aplicación. Depth-Anything-V2-Small aporta el mapa de profundidad, U-2-Net segmenta el fondo y Real-ESRGAN x4plus reescala la imagen de entrada antes del pipeline.
 
-No se documentan en la información disponible los volúmenes de datos de entrenamiento, la composición de los datasets ni si los modelos upstream emplearon RLHF o DPO, ya que se trata de modelos de visión y reconstrucción 3D, no de lenguaje. La innovación técnica destacable es de ingeniería de despliegue: exportación ONNX con variantes fp32 y fp16, verificación de integridad por SHA-256 en `manifest.json` y ejecución sobre DirectML o CPU en Windows.
+La validación de las conversiones se realiza comparando cada exportación ONNX contra la implementación de referencia en PyTorch. No hay información disponible sobre el número de tokens, la composición del dataset ni procesos de RLHF o DPO, ya que los modelos subyacentes son de visión y sus detalles de entrenamiento pertenecen a las publicaciones originales de TripoSR, Depth-Anything-V2, U-2-Net y Real-ESRGAN, no a este repositorio.
 
 ## Capacidades
 
-- Reconstrucción 3D a partir de una única imagen (image-to-3D) mediante TripoSR y extracción de malla con marching cubes.
-- Estimación de profundidad monocular con Depth Anything V2 Small.
-- Eliminación de fondo de la imagen de entrada con U-2-Net.
-- Superresolución x4 con Real-ESRGAN x4plus para mejorar la imagen antes del proceso.
-- Ejecución en Windows con DirectML o en CPU mediante ONNX Runtime.
-- Verificación de integridad de los pesos mediante hash SHA-256 en `manifest.json`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
-- No dispone de capacidades multilingües ni de modo thinking, visión general o audio más allá del pipeline de imagen a malla descrito.
+- Reconstrucción 3D de un solo objeto a partir de una imagen: el encoder de TripoSR genera un triplano y el decoder permite extraer una malla mediante marching cubes.
+- Estimación de profundidad monocular con Depth-Anything-V2-Small, útil como señal auxiliar o para composición.
+- Eliminación de fondo con U-2-Net, paso previo habitual para aislar el objeto antes de la reconstrucción.
+- Reescalado de imagen x4 con Real-ESRGAN x4plus, para aumentar la resolución de la foto de entrada.
+- Ejecución en Windows mediante DirectML o en CPU, sin requerir CUDA ni GPU NVIDIA.
+- Verificación de integridad de pesos mediante SHA-256 en `manifest.json`.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modo de razonamiento: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Digitalización rápida de objetos físicos: un usuario fotografía un objeto con el móvil, elimina el fondo con U-2-Net y obtiene una malla 3D lista para impresión o visualización, todo en local sobre Windows.
-- Prototipado en estudios de modelado 3D: generar una base de malla aproximada a partir de una referencia fotográfica antes de retopologizar manualmente en Blender u otro software.
-- Aplicaciones de escritorio sin GPU dedicada: el pipeline puede ejecutarse en CPU con ONNX Runtime, lo que permite distribuir la herramienta en equipos de oficina convencionales.
-- Catalogación de productos en comercio electrónico: convertir fotos de catálogo en modelos 3D para visores web o configuradores, usando la variante fp16 para reducir el peso del paquete distribuido.
-- Educación y demostraciones: explicar el funcionamiento de un pipeline image-to-3D completo (segmentación, profundidad, triplano, marching cubes) con artefactos verificables y de código abierto.
-- Integración en herramientas de realidad aumentada: generar mallas ligeras a partir de fotos para previsualizaciones en entornos AR donde no se requiere alta fidelidad geométrica.
-- Preprocesado en pipelines de captura: usar Depth Anything V2 Small y Real-ESRGAN x4plus de forma aislada como etapas de mejora y estimación de profundidad en otros flujos de trabajo.
+- Digitalización de objetos físicos para catálogo: fotografiar una pieza sobre fondo neutro, eliminar el fondo con U-2-Net, reconstruir la malla con TripoSR y exportarla para un visor web o un motor de juego.
+- Prototipado rápido en modelado 3D: obtener una malla base a partir de una foto para retocarla después en Blender u otro editor, reduciendo el tiempo inicial de bloqueo de formas.
+- Flujos de trabajo en estaciones Windows sin GPU NVIDIA: al ejecutarse con DirectML o en CPU, el pipeline es viable en equipos de oficina con gráficas integradas.
+- Preprocesado de imágenes para otras tareas: usar Depth-Anything-V2-Small para generar mapas de profundidad y Real-ESRGAN para mejorar fotos de baja resolución antes de un pipeline propio.
+- Aplicaciones educativas y de demostración: mostrar en un taller o clase cómo se pasa de una foto a una malla 3D con componentes de código abierto y licencias permisivas.
+- Integración en herramientas de escritorio: al ser ONNX con manifiesto verificable, el paquete se puede incrustar en una aplicación que necesite validar la integridad de los pesos antes de cargarlos.
+- Generación de assets para realidad aumentada: reconstruir objetos pequeños y exportar mallas ligeras para visualización en móvil o web.
 
 ## Benchmarks y rendimiento
 
@@ -64,39 +63,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el componente más pesado es `triposr-encoder` (1675 MB en fp32, 839 MB en fp16), por lo que la inferencia completa en fp16 requiere del orden de 1-2 GB de memoria si se ejecuta en GPU, aunque esta cifra no está confirmada en la documentación.
-- GPU recomendadas: no se especifican modelos concretos; el pipeline está pensado para DirectML en Windows, lo que cubre GPU AMD, Intel y NVIDIA compatibles con DirectX 12.
-- GPU de consumo: al no requerir CUDA y poder ejecutarse en CPU, cabe en equipos sin GPU dedicada; en GPU de consumo el requisito principal es soporte de DirectML.
-- Opciones de despliegue: ONNX Runtime con ejecución DirectML o CPU; la aplicación Modelado actúa como front-end de escritorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita. Como referencia de tamaño, la variante más pesada es `triposr-encoder` en fp32 con 1675 MB, seguida de fp16 con 839 MB e int8 con 433 MB; el resto de componentes suma menos de 350 MB en fp32.
+- GPU recomendadas: no disponibles en la información proporcionada. El repositorio está pensado para ejecutarse con DirectML en Windows o en CPU, por lo que no exige GPU NVIDIA.
+- GPU de consumo: el diseño con variantes fp16 e int8 y el soporte de CPU sugieren viabilidad en equipos sin GPU dedicada, aunque no se especifican modelos concretos ni requisitos mínimos.
+- Opciones de despliegue: la aplicación Modelado (Windows, DirectML o CPU) y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Formato |
+| Modelo | Tarea | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Modelado models (este paquete) | Pipeline image-to-3D empaquetado en ONNX | Imagen 512 x 512 | Malla 3D | per-model (MIT, Apache-2.0, BSD-3-Clause) | ONNX |
-| TripoSR (stabilityai) | Modelo image-to-3D original | Imagen | Malla 3D | MIT | PyTorch (safetensors) |
-| Depth Anything V2 Small | Estimación de profundidad | Imagen | Mapa de profundidad | Apache-2.0 | PyTorch, ONNX |
-| Real-ESRGAN x4plus | Superresolución | Imagen | Imagen x4 | BSD-3-Clause | PyTorch, ONNX |
+| alegauss/modelado-models | Imagen a 3D con preprocesado | No disponible | No aplica | Por modelo (MIT, Apache-2.0, BSD-3-Clause) | ONNX |
+| stabilityai/TripoSR | Imagen a 3D | No disponible en la información | No aplica | MIT | PyTorch |
+| depth-anything/Depth-Anything-V2-Small-hf | Estimación de profundidad | No disponible en la información | No aplica | Apache-2.0 | PyTorch / safetensors |
 
-La diferencia principal frente a los proyectos upstream es el empaquetado: Modelado models ofrece los artefactos ya convertidos y verificados para ONNX Runtime en Windows, mientras que los originales se distribuyen habitualmente como pesos PyTorch. No se dispone de datos de rendimiento comparativo entre ambas opciones.
+La comparación relevante es de empaquetado: frente a los pesos originales en PyTorch, este repositorio ofrece los mismos modelos convertidos a ONNX con verificación de integridad y variantes cuantizadas, a cambio de depender de la aplicación Modelado para el pipeline completo. No hay datos de rendimiento comparativo disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no admite instrucciones en lenguaje natural.
-- La reconstrucción 3D a partir de una sola imagen produce geometría aproximada; las partes ocluidas del objeto se infieren y pueden ser incorrectas.
-- La licencia es `other` con esquema `per-model`: cada componente conserva su licencia upstream, por lo que el uso comercial exige revisar individualmente MIT, Apache-2.0 y BSD-3-Clause, así como las condiciones del export de rembg para U-2-Net.
-- La aplicación rechaza ficheros cuyo SHA-256 no coincida con `manifest.json`, lo que impide modificar o recuantizar los pesos sin actualizar el manifiesto.
-- El pipeline está orientado a Windows con DirectML o CPU; no se documenta soporte para otros backends de aceleración.
-- Riesgo de alucinación geométrica: el modelo puede generar detalles plausibles pero inexistentes en la fotografía original.
-- No se documentan sesgos específicos ni limitaciones idiomáticas, al no tratar texto ni datos personales de forma directa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria publicada.
+- No es un modelo único ni un modelo entrenado por el autor: es una colección de conversiones ONNX; los méritos y limitaciones corresponden a los modelos originales.
+- La reconstrucción 3D de TripoSR está pensada para un solo objeto por imagen; escenas complejas, oclusiones o fondos cargados degradan el resultado.
+- La licencia es "other" con condiciones por modelo: TripoSR es MIT, Depth-Anything-V2-Small y U-2-Net son Apache-2.0 y Real-ESRGAN es BSD-3-Clause. Cualquier uso comercial debe revisar cada licencia upstream por separado.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en fechas de 2026 según los metadatos; no hay evidencia de adopción ni de mantenimiento a largo plazo.
+- No hay información sobre sesgos, tasas de alucinación ni evaluación de calidad de las mallas generadas.
+- El pipeline está orientado a Windows con DirectML o CPU; no se documentan otros sistemas operativos ni aceleradores.
+- La aplicación rechaza pesos cuyo SHA-256 no coincida con el manifiesto, lo que exige mantener el manifiesto sincronizado con los archivos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/alegauss/modelado-models
 - Proyecto Modelado en GitHub: https://github.com/alegauss/modelado
-- TripoSR: https://huggingface.co/stabilityai/TripoSR
-- Depth Anything V2 Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
-- U-2-Net: https://github.com/xuebinqin/U-2-Net
-- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- TripoSR (Stability AI): https://huggingface.co/stabilityai/TripoSR
+- Depth-Anything-V2-Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+- U-2-Net (licencia de pesos): https://github.com/xuebinqin/U-2-Net/blob/master/LICENSE
+- Real-ESRGAN (licencia): https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE

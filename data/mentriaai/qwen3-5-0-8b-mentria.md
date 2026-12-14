@@ -2,99 +2,108 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-mentria es una versión cuantizada a Q4_0 del modelo multimodal Qwen3.5-0.8B de Alibaba, adaptada por el estudio mentria.ai para ejecutarse íntegramente en el navegador mediante WebGPU a través de su runtime propietario mentria-engine. El modelo combina una arquitectura híbrida (18 capas DeltaNet de atención lineal + 6 capas GQA de atención clásica) con una torre de visión ViT de 12 capas, lo que le permite procesar texto e imágenes sin necesidad de servidor. Incluye además un adaptador LoRA intercambiable en caliente, afinado para generar citas motivacionales.
+Qwen3.5-0.8B-mentria es una distribucion cuantizada del modelo base Qwen/Qwen3.5-0.8B, publicada por mentriaai y empaquetada especificamente para mentria-engine, un runtime propio basado en WebGPU que ejecuta el modelo integramente en el navegador. El modelo resuelve el problema de desplegar inferencia multimodal (texto e imagen) en dispositivos sin GPU dedicada, incluyendo telefonos, mediante pesos en formato Q4_0 safetensors de aproximadamente 450 MB para el modelo de lenguaje y 60 MB para la torre de vision.
 
-Su relevancia radica en que es el escalón más pequeño (0.8B) de una escalera de modelos (0.8B → 2B → 4B) diseñada para funcionar en cualquier dispositivo compatible con WebGPU, incluidos teléfonos móviles. Con un peso total de carga en frío de aproximadamente 510 MB (modelo de lenguaje atado + torre de visión), ofrece una experiencia de IA generativa y multimodal completamente local, con cero dependencia de infraestructura en la nube. La cuantización emplea escalas por bloque óptimas en el sentido del error cuadrático medio (MSE), lo que según sus autores recupera parte de la pérdida de precisión frente a métodos min-max convencionales.
+La arquitectura del modelo base es hibrida: 18 capas DeltaNet, 6 capas de atencion GQA y MLP SwiGLU, con 24 capas totales y 0,8 mil millones de parametros. Incorpora una torre de vision de 12 capas ViT con hidden de 768, patch de 16 y merge espacial de 2, que proyecta a embeddings de texto de 1024 dimensiones. El tokenizador BPE de Qwen3.5 maneja un vocabulario de 248.320 tokens.
 
-## Especificaciones técnicas
+La relevancia actual del modelo reside en su enfoque on-device: carga en frio de unos 510 MB en la primera visita y cacheo en IndexedDB para visitas posteriores, con licencia Apache 2.0 que permite uso comercial. Incluye ademas un adaptador LoRA intercambiable en caliente (r=16, alpha=32) especializado en generacion de citas motivacionales, y forma parte de una escalera de modelos (0.8B, 2B, 4B) donde este nivel es el que corre en cualquier dispositivo compatible con WebGPU.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 18 capas DeltaNet (atención lineal) + 6 capas GQA (atención clásica) + MLP SwiGLU, 24 capas en total |
-| Parametros totales | 0.8B (modelo base Qwen3.5-0.8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262K según documentación de Qwen3.5 0.8B; no confirmado en la model card de esta versión |
-| Tipos de cuantizacion | Q4_0 (grupo de 32, escala F16 por bloque K, escalas óptimas MSE) |
-| Idiomas soportados | Inglés (declarado en la model card) |
+| Arquitectura | Hibrida: 18 capas DeltaNet + 6 capas GQA Attention + SwiGLU MLP, 24 capas |
+| Parametros totales | 0,8B (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_0 (group size 32, escala F16 por bloque K, escalas MSE-optimal) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (layout específico de mentria-engine) |
+| Formato de pesos | safetensors (layout Q4_0 especifico de mentria-engine) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida que combina atención lineal (DeltaNet) en 18 de sus 24 capas con atención clásica de consultas agrupadas (GQA) en las 6 restantes, junto con MLP SwiGLU. Esta mezcla busca equilibrar eficiencia computacional y capacidad de razonamiento de largo alcance. La versión mentria se obtiene mediante un pipeline de conversión offline que cuantiza los pesos BF16 originales a Q4_0 con escalas por bloque optimizadas por MSE, logrando una recuperación del 5.6% del error de cuantización frente a escalas min-max estándar. La torre de visión es un ViT de 12 capas con 768 dimensiones ocultas, parche de 16 y fusión espacial de 2, que proyecta a 1024 dimensiones de texto.
+El modelo base Qwen3.5-0.8B emplea una arquitectura hibrida que combina 18 capas DeltaNet (atención lineal de estado recurrente) con 6 capas de atencion GQA, sobre un total de 24 capas, con MLP SwiGLU. La torre de vision es un ViT de 12 capas con hidden de 768, patch de 16 y merge espacial de 2, que proyecta sus salidas a embeddings de texto de 1024 dimensiones. El tokenizador es BPE de Qwen3.5 con 248.320 tokens.
 
-Además, se incluye un adaptador LoRA (rank 16, alpha 32, dropout 0.05, LR 2e-4 con decaimiento coseno, AdamW, máscara de prompt) entrenado sobre un conjunto curado de citas motivacionales en formato de chat. Los módulos objetivo abarcan todas las proyecciones del MLP y de la atención (q, k, v, o, a, b, g), lo que constituye un afinado de cobertura completa. El adaptador es intercambiable en caliente, permitiendo activar o desactivar el estilo de citas sin recargar el modelo.
+Los pesos publicados no son un entrenamiento nuevo, sino una conversion offline desde el checkpoint BF16 original de Qwen, aplicando cuantizacion Q4_0 con escalas por bloque optimizadas para error cuadratico medio (MSE-optimal) en lugar de min-max simple. El autor reporta que este esquema recupera aproximadamente un 5,6% del error de cuantizacion frente a Q4_0 min-max convencional. La variante por defecto usa embedding y lm_head atados (tied), de modo que la tabla de embeddings se comparte con la proyeccion de salida y se envia una sola vez, reduciendo el tamano a unos 450 MB; existe una variante legacy sin atar de unos 602 MB.
+
+El adaptador LoRA incluido (rank 16, alpha 32, dropout 0.05, LR 2e-4 con decaimiento coseno, AdamW, prompt-masked) se entreno sobre citas motivacionales curadas en formato chat. Los modulos objetivo cubren `mlp.{down,gate,up}_proj` y `self_attn.{q,k,v,o,a,b,g}_proj`, es decir, fine-tune de cobertura completa. El autor indica que una version mas diversa del dataset degrada la coherencia a escala 0.8B, por lo que este nivel mantiene deliberadamente un estilo de plantilla rigido.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat integrada (chat_template.jinja).
-- Razonamiento y comprensión de imágenes: entrada de imágenes a través de la torre de visión ViT cuantizada.
-- Procesamiento multimodal image-text-to-text (pipeline declarado).
-- Ejecución completamente en el navegador vía WebGPU, sin servidor ni dependencias externas.
-- LoRA intercambiable en caliente para el caso de uso de citas motivacionales.
-- Compatibilidad con dispositivos de bajos recursos, incluidos teléfonos móviles con WebGPU.
-- Tokenizador BPE de Qwen3.5 con vocabulario de 248,320 tokens.
-- No se documenta soporte explícito para tool calling, agentes o razonamiento multi-paso en esta versión.
+- Generacion de texto conversacional multi-turno en ingles.
+- Comprension de imagenes (image-text-to-text): VQA, descripcion de imagenes y respuesta a preguntas visuales.
+- Razonamiento basico sobre contenido textual y visual.
+- Generacion de citas motivacionales mediante el LoRA intercambiable en caliente.
+- Ejecucion integra en navegador via WebGPU, sin servidor ni GPU dedicada.
+- Cacheo del modelo en IndexedDB para carga instantanea en visitas posteriores.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun los metadatos.
+- Capacidades especiales: vision (torre ViT Q4), modo thinking: no disponible.
 
 ## Casos de uso
 
-- Chat multimodal en el navegador: la demo oficial (mentria.ai/tools/ai-chat) permite conversar con el modelo enviando texto e imágenes, todo procesado localmente. Es adecuado para usuarios que requieren privacidad total o conexiones inestables.
-- Generador de citas motivacionales: mediante el LoRA incluido, el modelo produce frases inspiradoras con un estilo rígido y coherente. La demo (mentria.ai/tools/quote) lo muestra en acción, y el adaptador puede activarse o desactivarse en caliente.
-- Asistente personal on-device en móviles: con ~510 MB de carga, cabe en la mayoría de teléfonos modernos y funciona sin conexión, ideal para asistentes de productividad o recordatorios con entrada de voz (si se combina con un STT externo).
-- Prototipado rápido de aplicaciones de IA sin backend: desarrolladores pueden integrar mentria-engine en sus proyectos web para añadir capacidades de generación de texto y visión sin aprovisionar servidores ni gestionar APIs.
-- Entornos con requisitos estrictos de privacidad: al ejecutarse íntegramente en el cliente, no se transmiten datos a terceros, lo que lo hace apto para sectores como salud, educación o finanzas donde la confidencialidad es crítica.
-- Demostraciones educativas y talleres de IA: su bajo peso y facilidad de despliegue (solo un navegador) permiten mostrar conceptos de modelos multimodales, cuantización y atención híbrida en aulas o conferencias sin infraestructura adicional.
-- Accesibilidad en dispositivos de gama baja: al ser el escalón más pequeño de la escalera mentria, garantiza que cualquier dispositivo con WebGPU pueda ejecutar una IA multimodal, democratizando el acceso a esta tecnología.
+- Chat con vision en navegador: el modelo puede responder preguntas sobre imagenes subidas por el usuario directamente en la pagina, sin enviar datos a un servidor, gracias a la torre de vision de 12 capas y a los pesos Q4 de 60 MB.
+- Generador de citas motivacionales: el LoRA de citas se carga en caliente sobre el modelo base para producir frases en un estilo de plantilla controlado, adecuado para una app de bienestar o productividad.
+- Demostraciones educativas de IA on-device: util para talleres y guias que muestran como ejecutar un LLM multimodal en el navegador con WebGPU, con carga inicial de unos 510 MB y cacheo posterior.
+- Procesamiento privado de documentos con imagenes: al no salir los datos del dispositivo, sirve para extraer informacion de capturas o formularios en entornos con requisitos de privacidad estrictos.
+- Prototipado rapido de interfaces conversacionales: desarrolladores pueden integrar el modelo en aplicaciones web sin infraestructura de servidor, usando el runtime mentria-engine y el chat template incluido.
+- Asistente ligero en movil: al ser el nivel por defecto de la escalera 0.8B/2B/4B, es la opcion que corre en telefonos y dispositivos con WebGPU limitada, mientras los dispositivos mas capaces reciben un nivel superior.
+- Clasificacion y filtrado de imagenes en cliente: la evaluacion POPE-adversarial (0,825 de precision) sugiere uso en tareas de verificacion visual donde se requiere descartar alucinaciones sobre objetos presentes o ausentes.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de una suite de 129 tareas (24 VQA, 20 de razonamiento, 5 de subtitulado y 80 POPE-adversarial) comparando el modelo BF16 base con esta versión Q4 (escalas MSE). La decodificación se realizó con greedy y 128 tokens.
+Resultados publicados por el autor sobre una suite de 129 tareas (24 VQA, 20 razonamiento, 5 captioning, 80 POPE-adversarial de VQA publica), decodificacion greedy a 128 tokens, comparando BF16 base frente a esta cuantizacion Q4:
 
 | Metrica | BF16 base | Q4 (escalas MSE) |
 |---|---|---|
-| Exactitud VQA | 0.792 | 0.792 |
-| Exactitud razonamiento | 0.60 | 0.65 |
-| Exactitud POPE-adversarial | 0.850 | 0.825 |
-| F1 de subtitulado (léxico) | 0.666 | 0.693 |
+| Precision VQA | 0,792 | 0,792 |
+| Precision en razonamiento | 0,60 | 0,65 |
+| Precision POPE-adversarial | 0,850 | 0,825 |
+| F1 de captioning (lexico) | 0,666 | 0,693 |
+| Acuerdo de grado con el base | — | 0,895 |
 
-Acuerdo de grado con el modelo base: 0.895. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Carga en frío: ~510 MB (modelo de lenguaje atado + torre de visión) o ~450 MB (solo modelo de lenguaje atado). Posteriormente se cachea en IndexedDB, haciendo las visitas siguientes instantáneas.
-- GPU: cualquier GPU compatible con WebGPU, incluidas GPUs integradas de portátiles y GPUs móviles. No requiere GPU dedicada de gama alta.
-- RAM: no se especifica, pero al ser un modelo de 0.8B cuantizado, se estima que funciona con menos de 1 GB de memoria del navegador.
-- Despliegue: exclusivamente mediante mentria-engine (runtime WebGPU). Los archivos safetensors tienen un layout específico y no son compatibles con otros runtimes estándar como vLLM, llama.cpp u Ollama. El modelo base Qwen3.5-0.8B sí está disponible en GGUF para Ollama y llama.cpp, pero no esta versión cuantizada.
-- Latencia y throughput: no se proporcionan datos numéricos. Al ser un modelo pequeño y ejecutarse en GPU vía WebGPU, se espera una latencia de decodificación de decenas de tokens por segundo en hardware moderno, pero no hay cifras oficiales.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo se ejecuta en el navegador sobre WebGPU. Carga en frio de aproximadamente 510 MB (LM atado + vision) o 450 MB (solo LM atado).
+- GPU recomendadas: cualquier dispositivo con soporte WebGPU; el autor indica que corre en telefonos. No se especifican modelos de GPU de escritorio concretos.
+- Cabe en GPU de consumo: si, al ser un modelo de 0,8B cuantizado a Q4; el requisito es soporte WebGPU en el navegador, no una GPU dedicada.
+- Opciones de despliegue: mentria-engine (runtime WebGPU propio). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato Q4_0 safetensors esta pensado especificamente para mentria-engine.
+- Latencia y throughput: el autor remite a su guia de "Run an LLM in your browser" para velocidades medidas, pero no se incluyen cifras concretas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen3.5-0.8B (BF16) | 0.8B | 262K | BF16 | Apache 2.0 | Safetensors | Modelo base original, mayor precisión pero mayor peso (~1.6 GB) |
-| Qwen3.5-0.8B-mentria (tied) | 0.8B | 262K (según base) | Q4_0 MSE | Apache 2.0 | Safetensors (mentria-engine) | Versión atada (embedding compartido), ~450 MB, específica para WebGPU |
-| Qwen3.5-0.8B-mentria (untied) | 0.8B | 262K (según base) | Q4_0 MSE | Apache 2.0 | Safetensors (mentria-engine) | Versión sin atar, ~602 MB, mantenida por compatibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-mentria | 0,8B | no disponible | Texto + imagen | Apache 2.0 | mentria-engine (WebGPU, navegador) |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | Texto + imagen | Apache 2.0 | Frameworks estandar (BF16) |
+| Qwen3.5-2B-mentria | 2B | no disponible | Texto + imagen | Apache 2.0 | mentria-engine (WebGPU, navegador) |
+| Qwen3.5-4B-mentria | 4B | no disponible | Texto + imagen | Apache 2.0 | mentria-engine (WebGPU, navegador) |
 
-No se dispone de comparativas con otros modelos de la misma categoría (p. ej., SmolVLM, Phi-3.5-vision) en la información proporcionada.
+La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card declara únicamente inglés. Aunque el modelo base Qwen3.5 podría soportar más idiomas, esta versión no lo garantiza.
-- Degradación por cuantización: la exactitud POPE-adversarial desciende de 0.850 a 0.825 frente al BF16, lo que indica una ligera pérdida en tareas de alucinación visual. Otras métricas mejoran o se mantienen, pero el acuerdo global con el base es de 0.895.
-- Dependencia de WebGPU: no todos los navegadores o dispositivos soportan WebGPU (especialmente versiones antiguas de Safari o navegadores sin actualizar). En esos casos el modelo no puede ejecutarse.
-- Formato propietario: los pesos safetensors están diseñados exclusivamente para mentria-engine. No son compatibles con herramientas estándar como llama.cpp, vLLM u Ollama, lo que limita su portabilidad.
-- LoRA de citas: el adaptador está optimizado para un estilo de plantilla rígido. Según los autores, en escalas pequeñas la diversidad del dataset degrada la coherencia, por lo que se mantiene el adaptador original en lugar del dataset más diverso usado en los modelos de 2B y 4B.
-- Sin soporte documentado para tool calling o agentes: aunque el modelo base podría tener estas capacidades, no se mencionan en la documentación de esta versión, por lo que no se recomienda su uso en pipelines de agentes complejos.
-- Riesgo de alucinación: como todo modelo pequeño, puede generar contenido plausible pero incorrecto, especialmente en tareas de razonamiento o hechos específicos. Se recomienda validación humana en aplicaciones críticas.
+- Solo soporta ingles segun los metadatos del modelo; el rendimiento en castellano no esta garantizado.
+- El formato de pesos es propietario de mentria-engine (layout Q4_0 safetensors con escalas MSE-optimal); no es directamente cargable en llama.cpp, vLLM u otros runtimes sin conversion.
+- La cuantizacion Q4 introduce degradacion medible: POPE-adversarial baja de 0,850 a 0,825 y el acuerdo de grado con el base es 0,895, no 1,0.
+- Riesgo de alucinacion en tareas visuales y de razonamiento, especialmente con objetos ausentes en la imagen (naturaleza del benchmark POPE-adversarial).
+- El LoRA de citas usa un estilo de plantilla rigido porque el dataset mas diverso degrada la coherencia a 0,8B; la variedad de salida es limitada.
+- No hay datos publicados sobre longitud de contexto, sesgos conocidos ni soporte de tool calling; conviene validar estos aspectos antes de usarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la cadena de conversion deben verificarse por separado.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mentriaai/Qwen3.5-0.8B-mentria
-- Demo de chat multimodal: https://mentria.ai/tools/ai-chat/
-- Demo de generador de citas: https://mentria.ai/tools/quote/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Nivel 2B de la escalera: https://huggingface.co/mentriaai/Qwen3.5-2B-mentria
+- Nivel 4B de la escalera: https://huggingface.co/mentriaai/Qwen3.5-4B-mentria
 - Dataset de citas motivacionales: https://huggingface.co/datasets/mentriaai/motivational-quotes
-- Versión ONNX del modelo con LoRA: https://huggingface.co/mentriaai/Qwen3.5-0.8B-quotes-ONNX
-- Guía de Qwen3.5 0.8B (externa): https://codersera.com/blog/run-and-benchmark-qwen35-08b/
-- Página de Ollama para Qwen3.5 0.8B: https://ollama.com/library/qwen3.5:0.8b
-- Guía completa de la familia Qwen 3.5: https://qwen-ai.com/qwen-3-5/
+- Demo de chat con texto y vision: https://mentria.ai/tools/ai-chat/
+- Demo de generador de citas: https://mentria.ai/tools/quote/
+- Guia para ejecutar un LLM en el navegador: https://mentria.ai/guides/run-llm-in-browser/
+- Sitio del proyecto: https://mentria.ai

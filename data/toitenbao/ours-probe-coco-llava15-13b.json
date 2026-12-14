@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Router Login funktioniert nicht? 192.168.0.1, 192.... - Vodafone …",
-      "url": "https://forum.vodafone.de/t5/Community-Blog/Router-Login-funktioniert-nicht-192-168-0-1-192-168-178-1-amp/ba-p/3339555",
-      "snippet": "Jun 24, 2026 · Du willst Router-Einstellungen vornehmen, aber der Login über 192.168.0.1, 192.168.178.1 oder 192.168.2.1 …"
-    },
-    {
-      "title": "Betriebsvereinbarung: Definition, Inhalte, Muster",
-      "url": "https://www.betriebsrat.com/wissen/betriebsratsvorsitzender/betriebsvereinbarung",
-      "snippet": "Jan 28, 2019 · Betriebsvereinbarung: Definition Abschluss Inhalt & Beendigung nach BetrVG. Vorlagen für Betriebsrat & Arbeitgeber …"
-    },
-    {
-      "title": "JAV-Wahl - Wahl der Jugend- und Auszubildendenvertretung",
-      "url": "https://www.betriebsrat.com/wissen/jugend-und-auszubildendenvertretung/wahl",
-      "snippet": "Jan 28, 2019 · Hier findest du alle Infos rund um die Wahl der Jugend- und Auszubildendenvertretung: Gesetz, Wahlberechtigung …"
-    },
-    {
-      "title": "Störungen im Kabel-Netz - Vodafone Community",
-      "url": "https://forum.vodafone.de/t5/St%C3%B6rungen-im-Kabel-Netz/bd-p/StorungsmeldungenInternetTVTelefon",
-      "snippet": "13 hours ago · Servicevereinbarung und Techniker-Servicepauschale bei Vodafone Kabel Deutschland Nach einem Technikereinsatz …"
-    },
-    {
-      "title": "SBV-Wahl – Wahl der Schwerbehindertenvertretung",
-      "url": "https://www.betriebsrat.com/wissen/schwerbehindertenvertretung/wahl",
-      "snippet": "Jan 28, 2019 · SBV-Wahl verständlich erklärt. Erfahren Sie alles zu Fristen, Wahlverfahren, Wählerliste und typischen Fehlerquellen."
-    }
-  ]
+  "sources": []
 }

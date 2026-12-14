@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Kimi-K2.7-Code-REAP-160E-3D-MLX es una conversión a MLX para Apple Silicon del checkpoint Kimi-K2.7-Code del desarrollador Moonshot AI, publicada por el usuario drillable. Se trata de una poda estructurada (REAP) del modelo original de 384 expertos a 160 expertos, seguida de una cuantización mixta de 3 y 4 bits diseñada específicamente para ejecutarse en Mac Studios de 256 GB y 512 GB con la librería estándar mlx-lm. El resultado ocupa 198,14 GiB frente a los 554,3 GiB del modelo padre, una reducción del 64,8 %.
+Kimi-K2.7-Code-REAP-160E-3D-MLX es una conversión cuantizada del modelo Kimi-K2.7-Code de Moonshot AI, adaptada para ejecutarse en Apple Silicon mediante la librería MLX. El trabajo lo firma Drillable, que aplica su técnica propietaria REAP (poda de expertos en arquitecturas MoE) y una mezcla de precisión bautizada como Drillable-3D para reducir el peso del modelo original desde 554,3 GiB hasta unos 195 GiB, lo que permite desplegarlo en un Mac Studio de 256 GB o 512 GB con `mlx-lm` estándar y sin kernels personalizados.
 
-El modelo base es un transformer MoE de tipo DeepSeek-V3 con atención MLA (Multi-head Latent Attention) y 61 capas, orientado a tareas de código y resolución de issues reales (SWE-bench). La poda REAP conserva el 91,93 % de la masa de routing con 160 expertos, umbral por debajo del cual el autor documenta un colapso severo de rendimiento (la variante de 128 expertos cayó a 11/40 en SWE-bench_Verified).
+El modelo base es un transformer MoE de tipo DeepSeek-V3 con 384 expertos enrutables y 61 capas, orientado a tareas de código y resolución de incidencias reales de repositorio. La conversión conserva 160 de esos 384 expertos, un umbral elegido tras comprobar que por debajo de esa cifra (128 expertos) el rendimiento en SWE-bench Verified se desploma de 25/40 a 11/40 aciertos. El checkpoint cuantizado mantiene 25/40 (62,5 %) en SWE-bench Verified, estadísticamente empatado con el modelo padre de 554 GiB (28/40, p = 0,375).
 
-La relevancia de esta ficha radica en que demuestra que un modelo de 434.000 millones de parámetros totales puede ejecutarse en hardware de consumo profesional (Mac Studio) manteniendo un 62,5 % de resolución en SWE-bench_Verified, estadísticamente equivalente al modelo padre según el test aplicado (p = 0,375). Es una pieza relevante para quienes investigan técnicas de compresión, poda de MoE y despliegue local de modelos de código de gran escala.
+La relevancia actual reside en que permite ejecutar localmente un modelo de código de escala frontera en hardware de consumo profesional (Mac Studio), con una caché KV MLA de solo 2,15 GiB a 32K de contexto. Es una opción realista para desarrolladores que necesitan depuración multiarchivo sin depender de infraestructura de GPUs de datacenter.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención MLA (familia DeepSeek-V3 / kimi_k25) |
-| Parametros totales | 434.411.700.608 (aprox. 434,4 mil millones) |
-| Parametros activos | no disponible (el modelo padre es MoE; el número de parámetros activos no se especifica en la información proporcionada) |
-| Longitud de contexto | no disponible explícitamente; la model card menciona caché KV MLA de 2,15 GiB a 32K de contexto, lo que sugiere soporte de al menos 32K |
-| Tipos de cuantizacion | Mixta: 4-bit g=32 nativo en 16 capas MoE (L1-L8 y L53-L60); 3-bit g=64 afín en 44 capas MoE intermedias (L9-L52); 4-bit g=64 afín en atención MLA, expertos compartidos, capa densa L0, embeddings y lm_head; routers y RMSNorms en BF16/FP32 |
-| Idiomas soportados | no disponible |
-| Licencia | modified-mit (heredada de moonshotai/Kimi-K2.7-Code; etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (MLX), cuantización afín de MLX; requiere mlx-lm |
+| Arquitectura | Transformer MoE con atención MLA (estilo DeepSeek-V3), 61 capas |
+| Parámetros totales | no disponible (el recuento no está verificado y no debe inferirse del tamaño de pesos) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 32K verificado en la model card (caché KV MLA de 2,15 GiB a 32K); máximo nativo no disponible |
+| Tipos de cuantización | Mezcla Drillable-3D: 4-bit g=32 nativo en capas L1–L8 y L53–L60; 3-bit g=64 affine MLX en capas L9–L52; 4-bit g=64 affine MLX en atención MLA, expertos compartidos, capa densa L0, embeddings y lm_head; routers y RMSNorm en BF16/FP32 |
+| Idiomas soportados | no disponible (la model card no detalla idiomas; el calibrado está orientado a código) |
+| Licencia | modified-mit (heredada de moonshotai/Kimi-K2.7-Code) |
+| Formato de pesos | safetensors (MLX), librería `mlx` |
+| Expertos | 160 de 384 (REAP-Sum, 91,93 % de masa retenida) |
+| Tamaño del repo | 212,8 GB (huella de ejecución ~195 GiB) |
+| Hardware objetivo | Mac Studio de 256 GB o 512 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una versión podada y cuantizada del Kimi-K2.7-Code de Moonshot AI, que a su vez sigue la arquitectura DeepSeek-V3: transformer con mezcla de expertos (MoE), atención MLA y 61 capas. La poda REAP reduce el número de expertos de 384 a 160, seleccionados para retener el 91,93 % de la masa de routing. El autor documenta una ablación con 40 issues reales de Django y SymPy en SWE-bench_Verified: con 160 expertos se obtienen 25/40 (62,5 %), mientras que con 128 expertos el rendimiento cae a 11/40 (27,5 %, p = 0,0005), lo que justifica el umbral elegido.
+El modelo hereda la arquitectura del Kimi-K2.7-Code original: un transformer MoE con atención Multi-head Latent Attention (MLA), 61 capas y 384 expertos enrutables. Sobre esa base, Drillable aplica REAP (Retained Expert Activation Pruning), una poda de expertos guiada por la activación observada en tareas de código, que reduce el número de expertos de 384 a 160. La decisión de 160 frente a 128 se justifica con ablaciones sobre 40 incidencias reales de SWE-bench Verified: 160 expertos retienen el 91,93 % de la masa y mantienen 25/40 aciertos, mientras que 128 expertos (88,89 % de masa) caen a 11/40 (p = 0,0005).
 
-La innovación técnica principal es la estrategia "Drillable-3D" de precisión mixta con protección de suelo (floor-protected). Las capas MoE de los extremos (L1-L8 y L53-L60) conservan la cuantización 4-bit g=32 nativa del checkpoint INT4 original, con sesgos ajustados como `-8 * scales`; las capas intermedias (L9-L52) usan 3-bit g=64 afín de MLX en SwitchGLU; la atención MLA, los expertos compartidos, la capa densa L0, los embeddings y el lm_head usan 4-bit g=64; y los routers y RMSNorms se mantienen en BF16/FP32 para preservar la estabilidad del routing. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantización Drillable-3D es una mezcla de precisión por capas: las capas de entrada (L1–L8) y de salida (L53–L60) conservan 4-bit g=32 copiado bit a bit de los pesos INT4 del padre (con biases = -8 * scales), las 44 capas intermedias usan 3-bit g=64 affine de MLX (SwitchGLU), y atención, expertos compartidos, embeddings y lm_head usan 4-bit g=64. Los routers y las RMSNorm se mantienen en BF16/FP32 para preservar el enrutamiento. No hay datos en la información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base; el trabajo de Drillable es de poda y cuantización, no de reentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con trazas de razonamiento (la model card menciona etiquetas think y advierte de bucles con decodificación greedy).
-- Generación y reparación de código: el modelo está especializado en tareas de ingeniería de software, resolución de issues y parches sobre repositorios reales.
-- Razonamiento multi-paso orientado a agentes de código (la evaluación SWE-bench implica aplicar parches y validar tests).
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión o audio: no disponibles.
-- Ejecución local en Apple Silicon mediante mlx-lm estándar, sin modificaciones del código de la librería.
+- Generación de texto y razonamiento con trazas de pensamiento (etiquetas think), heredadas del modelo base Kimi-K2.7-Code.
+- Generación y depuración de código en repositorios reales, con capacidad de resolución multiarchivo verificada en SWE-bench Verified (25/40).
+- Razonamiento multi-paso orientado a tareas de ingeniería de software (localización de fallos, parches, tests).
+- Soporte de conversación multi-turno con contexto de hasta 32K tokens verificado.
+- Capacidad multilingüe: no disponible en detalle; el calibrado está sesgado a código.
+- Tool calling / function calling: no documentado explícitamente en la model card de esta conversión.
+- Capacidades de visión o audio: no disponibles en esta conversión (el modelo base es de texto/código).
+- Ejecución en Apple Silicon con `mlx-lm` estándar, sin kernels personalizados.
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios Python: el modelo puede recibir un issue y el contexto del repositorio, generar un parche y validarlo contra la suite de tests, como demuestra su evaluación en SWE-bench_Verified con 25/40 resueltos.
-- Asistente de código en local para equipos con Mac Studio: al caber en 198 GiB, permite desplegar un modelo de 434 mil millones de parámetros en hardware de escritorio sin depender de la nube, útil para código propietario que no puede salir de la organización.
-- Revisión de pull requests y detección de bugs: con contexto de hasta 32K y atención MLA de bajo coste de caché (2,15 GiB), puede analizar diffs grandes y múltiples archivos en una sola pasada.
-- Generación de tests unitarios y parches de corrección: el modelo está entrenado y evaluado en tareas de aplicar parches que pasan tests, lo que lo hace adecuado para pipelines de CI que proponen correcciones automáticas.
-- Investigación en compresión de modelos: sirve como caso de estudio reproducible de poda REAP y cuantización mixta sobre un MoE de gran escala, con ablaciones documentadas (160E frente a 128E).
-- Migración y refactorización de código legacy: su capacidad de razonamiento multi-paso y contexto largo permite abordar tareas de refactorización sobre bases de código extensas.
-- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse íntegramente en local con mlx-lm, evita el envío de código a APIs externas.
+- Depuración local de repositorios en un Mac Studio: el modelo puede recibir varios archivos de un proyecto y localizar la causa de un fallo, gracias a los 32K de contexto y a su entrenamiento específico en SWE-bench. Es adecuado porque evita enviar código propietario a servicios en la nube.
+- Generación de parches en pipelines de integración continua: integrado vía `mlx-lm` en un runner macOS, el modelo puede proponer parches para incidencias etiquetadas y un humano los revisa antes de fusionar.
+- Asistente de código en el IDE para equipos con hardware Apple: al ejecutarse localmente con ~195 GiB, ofrece autocompletado y explicación de código sin latencia de red ni coste por token.
+- Análisis de código heredado: con 32K de contexto, puede resumir módulos grandes, detectar patrones obsoletos y proponer refactorizaciones sobre una base de código que no se puede subir a la nube.
+- Formación y experimentación con modelos MoE: investigadores pueden estudiar el efecto de la poda REAP y la cuantización mixta sobre el rendimiento en código sin necesitar 8× H200.
+- Prototipado de agentes de software: el modelo puede encadenar pasos de razonamiento (leer traza, proponer hipótesis, escribir test, verificar) en un bucle local, útil para validar arquitecturas de agentes antes de escalar a producción.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la pérdida de calidad entre el padre de 554 GiB, el INT4 de 244 GiB y esta versión MLX de 195 GiB sobre el mismo conjunto de incidencias.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor y se refieren a SWE-bench_Verified con 40 issues reales de Django y SymPy.
+Resultados publicados en la model card sobre SWE-bench Verified (40 incidencias reales de Django y SymPy):
 
-| Modelo | Disco / memoria | Hardware | SWE-bench_Verified (40) |
+| Modelo | Disco / memoria | Hardware | SWE-bench Verified (40) |
 |---|---:|---|---:|
 | moonshotai/Kimi-K2.7-Code (384E × 61L, padre) | 554,30 GiB | 8× H200 (oficial) | 28/40 (70,0 %) |
-| drillable/Kimi-K2.7-Code-REAP-160E-INT4 (origen de esta build) | 244,02 GiB | 2× H200 (vLLM estándar) | 25/40 (62,5 %, p=0,375 vs padre) |
-| Este repo (160E × 61L, 3/4-bit MLX) | 198,14 GiB | Mac Studio 256/512 GB (mlx-lm) | Cuantizado desde el INT4 de 25/40; verificado strict=True |
+| drillable/Kimi-K2.7-Code-REAP-160E-INT4 (origen de esta conversión) | 244,02 GiB | 2× H200 (vLLM estándar) | 25/40 (62,5 %, p = 0,375 vs padre) |
+| Este repo (160E × 61L, 3/4-bit MLX) | ~195 GiB | Mac Studio 256/512 GB (mlx-lm) | Cuantizado desde el INT4 de 25/40; verificado strict=True |
 | DeepSeek-V3.2 (671B) | ~671 GiB | 8× H200 | 24/40 (60,0 %) |
 | Qwen/Qwen3.8-27B-FP8 (denso) | 28,75 GiB | 1× H100 | 21/40 (52,5 %) |
-| Kimi-K2.7-Code REAP-128E × 61L (ablación descartada) | 199,69 GiB | 2× H200 | 11/40 (27,5 %, p=0,0005) |
+| Kimi-K2.7-Code REAP-128E × 61L (ablación descartada) | 199,69 GiB | 2× H200 | 11/40 (27,5 %, p = 0,0005) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Throughput declarado: 50,9 tok/s para el INT4 en 2× H200 y 51,1 tok/s para la ablación de 128E. Para esta conversión MLX no se publica throughput medido; el dato de latencia en Apple Silicon no está disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: 198,14 GiB en disco; requiere un Mac Studio con 256 GB o 512 GB de memoria unificada para cargar el modelo completo.
-- GPU recomendadas: Apple Silicon de gama alta (Mac Studio M-Ultra con 256 GB o 512 GB). No está pensado para GPUs NVIDIA; para esas plataformas existe el checkpoint INT4 de origen.
-- ¿Cabe en GPU de consumo? No en GPUs de consumo convencionales (RTX 4090 con 24 GB, etc.). Solo cabe en Apple Silicon con memoria unificada de al menos 256 GB.
-- Opciones de despliegue: mlx-lm estándar (verificado con strict=True), mediante `mlx_lm.generate` o la API de generación de mlx-lm. No se mencionan vLLM, llama.cpp ni Ollama para esta build MLX.
-- Latencia y throughput: no se proporcionan cifras para esta build MLX. Como referencia, el checkpoint INT4 de origen reporta 50,9 t/s a B=1 y 24K de contexto en 2× H200, y la ablación de 128E reporta 51,1 t/s en el mismo hardware.
-- Muestreo recomendado: temperatura 1,0 y top-p 0,95 (muestreo oficial de Moonshot); la decodificación greedy (temperatura 0,0) provoca bucles en las trazas de razonamiento.
+- Huella de ejecución: ~195 GiB, lo que exige un Mac Studio de 256 GB o 512 GB de memoria unificada.
+- Caché KV MLA: 2,15 GiB a 32K de contexto, muy contenida frente a arquitecturas con atención estándar.
+- GPU recomendadas: Apple Silicon de gama alta (M-series Ultra con 256 GB o 512 GB). No está pensado para GPUs NVIDIA; para esas existe la build INT4 (2× H200 o 4× H100 con vLLM).
+- ¿Cabe en GPU de consumo? No en el sentido habitual: requiere memoria unificada de 256 GB o más. No cabe en una RTX 4090 (24 GB) ni en configuraciones de 128 GB.
+- Despliegue: `mlx-lm` estándar (sin kernels personalizados). No se documentan opciones vLLM, llama.cpp, Ollama ni TGI para esta conversión MLX.
+- Latencia y throughput: no disponibles para esta build en Apple Silicon; el INT4 de referencia alcanza 50,9 tok/s en 2× H200.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SWE-bench_Verified | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Kimi-K2.7-Code REAP-160E-3D-MLX) | 434,4 mil millones (MoE, 160E) | al menos 32K (según caché KV) | 25/40 (62,5 %) | modified-mit | Hugging Face, MLX |
-| Kimi-K2.7-Code (padre) | 384E × 61L (MoE) | no disponible | 28/40 (70,0 %) | modified-mit | Hugging Face, pesos completos |
-| DeepSeek-V3.2 | 671 mil millones (MoE) | no disponible | 24/40 (60,0 %) | no disponible | Hugging Face |
-| Qwen3.8-27B-FP8 | 27 mil millones (denso) | no disponible | 21/40 (52,5 %) | no disponible | Hugging Face |
+| Modelo | Tamaño | Contexto | SWE-bench Verified (40) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (160E, 3/4-bit MLX) | ~195 GiB | 32K verificado | 25/40 (62,5 %) | modified-mit | Hugging Face, MLX |
+| Kimi-K2.7-Code (padre, 384E) | 554,30 GiB | no disponible | 28/40 (70,0 %) | modified-mit | Hugging Face |
+| Kimi-K2.7-Code-REAP-160E-INT4 | 244,02 GiB | no disponible | 25/40 (62,5 %) | modified-mit | Hugging Face, vLLM |
+| DeepSeek-V3.2 (671B) | ~671 GiB | no disponible | 24/40 (60,0 %) | no disponible en la información | Hugging Face |
+| Qwen3.8-27B-FP8 (denso) | 28,75 GiB | no disponible | 21/40 (52,5 %) | no disponible en la información | Hugging Face |
+
+La comparación relevante es con el padre y con la build INT4: esta versión MLX iguala en aciertos al INT4 (25/40) con un 20 % menos de huella (195 frente a 244 GiB), a costa de requerir hardware Apple en lugar de GPUs NVIDIA.
 
 ## Limitaciones y advertencias
 
-- La poda REAP a 160 expertos implica una pérdida de rendimiento respecto al padre (62,5 % frente a 70,0 % en SWE-bench_Verified), aunque el autor la considera estadísticamente no significativa con la muestra de 40 issues.
-- La cuantización mixta de 3 bits en 44 capas MoE puede degradar tareas fuera del dominio de código evaluado; no se han publicado benchmarks generales (MMLU, matemáticas, multilingüe).
-- La decodificación greedy produce bucles en las trazas de razonamiento; es obligatorio usar temperatura 1,0 y top-p 0,95 en producción.
-- El modelo está pensado exclusivamente para Apple Silicon con mlx-lm; no es portable directamente a vLLM, TGI o llama.cpp sin reconversión.
-- Requiere hardware de gama muy alta (Mac Studio de 256 GB o 512 GB); no cabe en GPUs de consumo.
-- Licencia modified-mit heredada del modelo base: conviene revisar los términos exactos del archivo LICENSE antes de uso comercial, ya que la etiqueta de Hugging Face es "other".
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; deben asumirse los del modelo base Kimi-K2.7-Code.
-- Idiomas soportados no confirmados; el foco declarado es código, principalmente Python según los benchmarks.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validación comunitaria externa.
+- Muestreo obligatorio: la model card advierte que el modo greedy (`--temp 0.0`) provoca bucles en las trazas think; hay que usar `--temp 1.0 --top-p 0.95` y `--max-tokens 8192` o más en depuración compleja.
+- Sesgo de dominio: el calibrado REAP-Sum está orientado a código; el chat general o las preguntas de cultura general pueden degradarse respecto al padre.
+- Pérdida frente al padre: 25/40 frente a 28/40 en SWE-bench Verified, aunque la diferencia no es estadísticamente significativa (p = 0,375).
+- Riesgo de alucinación: no cuantificado en la model card; como todo modelo de código, puede proponer parches plausibles pero incorrectos.
+- Idiomas: no se detalla la cobertura multilingüe; el sesgo hacia código e inglés es probable.
+- Licencia modified-mit: es una licencia modificada, no MIT estándar; conviene revisar el archivo LICENSE antes de uso comercial.
+- Hardware restringido: no ejecutable en GPUs de consumo ni en equipos con menos de 256 GB de memoria unificada.
+- Sin datos de benchmarks propios: esta build MLX no publica throughput ni latencia medidos en Apple Silicon; solo se verifica que carga con strict=True.
+- Recuento de parámetros no verificado: no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-3D-MLX
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K2.7-Code
-- Checkpoint INT4 de origen: https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-INT4
+- Build INT4 de referencia: https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-INT4
 - Licencia del modelo base: https://huggingface.co/moonshotai/Kimi-K2.7-Code/blob/main/LICENSE
-- Librería mlx-lm: no se proporciona enlace en la información disponible.
+- Sitio del autor: https://drillable.com

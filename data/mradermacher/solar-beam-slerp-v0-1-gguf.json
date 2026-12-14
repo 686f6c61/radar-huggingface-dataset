@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/solar-beam-slerp-v0.1-GGUF",
+  "slug": "mradermacher-solar-beam-slerp-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/solar-beam-slerp-v0.1-GGUF",
+  "created_at": "2024-12-22T14:15:27.000Z",
+  "updated_at": "2026-12-13T23:29:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:blueRab2it/solar-beam-slerp-v0.1",
+    "base_model:quantized:blueRab2it/solar-beam-slerp-v0.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 78,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63934574336,
+  "storage_human": "63.9 GB",
+  "context_length": 4096,
+  "base_model": "blueRab2it/solar-beam-slerp-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-AfriModernBERT-base es un modelo de lenguaje tipo encoder basado en la arquitectura ModernBERT, desarrollado por el usuario rasyosef. Se ha preentrenado desde cero sobre un corpus de aproximadamente 3.000 millones de tokens que cubre 16 lenguas africanas, con una ventana de contexto nativa de 4.096 tokens y un tokenizador BPE (65.152 entradas) entrenado específicamente sobre esa mezcla de idiomas. Es el hermano mayor de AfriModernBERT-small y comparte con él tokenizador y datos de entrenamiento.
+AfriModernBERT-base es un codificador (encoder) de tipo ModernBERT preentrenado desde cero por el desarrollador rasyosef sobre un corpus de aproximadamente 3.000 millones de tokens que cubre 16 lenguas africanas. No es un modelo generativo: se trata de un modelo de enmascaramiento de tokens (masked language modeling) diseñado para producir representaciones contextuales de texto, sirviendo como base para tareas de comprensión (clasificación de secuencias, etiquetado de tokens, extracción de embeddings, etc.).
 
-El modelo resuelve el problema de la escasez de encoders de calidad para lenguas africanas de bajos recursos: la mayoría de modelos multilingües disponibles están dominados por inglés y otras lenguas de altos recursos, lo que degrada su rendimiento en amárico, suajili, hausa, yoruba, zulú, etc. AfriModernBERT-base ofrece una alternativa ligera (131 millones de parámetros) y de licencia permisiva para tareas de comprensión del lenguaje (masked language modeling y fine-tuning posterior en clasificación de secuencias y de tokens).
+Su relevancia radica en dos factores. Primero, la escasez de codificadores de calidad para lenguas africanas de bajos recursos: la mayoría de modelos multilingües (XLM-R, mBERT) dedican una fracción mínima de su capacidad a estos idiomas. Segundo, incorpora las innovaciones de ModernBERT (atención local/global alternada, RoPE, GeGLU) con una ventana de contexto nativa de 4.096 tokens, muy superior a los 512 tokens típicos de BERT-base, lo que habilita tareas sobre documentos largos.
 
-Su relevancia actual radica en combinar la eficiencia arquitectónica de ModernBERT (atención alterna local/global, RoPE, GeGLU, pre-norm) con un contexto largo de 4.096 tokens y un vocabulario adaptado, lo que lo hace adecuado para NER, clasificación de noticias, análisis de sentimiento y otras tareas de NLP en lenguas africanas con recursos computacionales modestos.
+Con 131 millones de parámetros totales (unos 81 millones sin contar embeddings) y licencia Apache 2.0, se posiciona como alternativa ligera y de libre uso comercial para pipelines de NLP en lenguas como swahili, hausa, yoruba, amárico o zulú.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (pre-norm, GeGLU, RoPE, atención alterna local/global) |
-| Parametros totales | 130.933.888 (131M; ~81M sin embeddings) |
+| Arquitectura | ModernBERT (pre-norm, GeGLU, RoPE, atención local/global alternada) |
+| Parametros totales | 131 M (~81 M sin embeddings) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en bf16/fp32; admite cuantización estándar vía transformers/bitsandbytes, no documentada por el autor) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización int8/fp16 posible vía herramientas estándar, no documentada por el autor) |
 | Idiomas soportados | am, ti, om, so, sw, ha, yo, ig, rw, rn, lg, ny, sn, sot, xh, zu (16 lenguas africanas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
-Detalles adicionales de arquitectura recogidos en la model card: 16 capas × tamaño oculto 768, 12 cabezas de atención (dimensión de cabeza 64), tamaño de feed-forward 1.152, atención global cada 3.ª capa y ventana deslizante de 128 tokens en el resto, RoPE θ de 160.000 (global) y 10.000 (local), vocabulario BPE de 65.152 entradas.
+Otros datos técnicos: 16 capas × tamaño oculto 768, 12 cabezas de atención (dimensión por cabeza 64), tamaño de feed-forward 1.152, vocabulario BPE de 65.152 tokens, atención global cada 3 capas y ventana deslizante de 128 tokens en el resto, RoPE con theta 160.000 en capas globales y 10.000 en locales.
 
 ## Arquitectura y entrenamiento
 
-AfriModernBERT-base es un transformer encoder de la familia ModernBERT. Emplea normalización pre-norm, activación GeGLU, embeddings rotatorios (RoPE) y un esquema de atención alterna: una capa de atención global cada tres capas y ventana deslizante de 128 tokens en las demás, lo que reduce el coste cuadrático en secuencias largas y permite operar con 4.096 tokens de contexto de forma eficiente. El tokenizador BPE se entrenó sobre la propia mezcla de preentrenamiento, lo que mejora la cobertura morfológica de las lenguas incluidas.
+AfriModernBERT-base sigue la arquitectura ModernBERT: transformer encoder con normalización pre-norm, activación GeGLU, embeddings rotatorios (RoPE) y un esquema de atención que alterna capas de atención global con capas de atención local de ventana deslizante de 128 tokens. Esta combinación reduce el coste computacional en secuencias largas y permite extender el contexto a 4.096 tokens de forma nativa. El tokenizador BPE (65.152 entradas) se entrenó específicamente sobre la mezcla de preentrenamiento, lo que mejora la eficiencia de tokenización en estas lenguas frente a vocabularios centrados en inglés.
 
-El entrenamiento se realizó en dos fases sobre aproximadamente 3.000 millones de tokens de texto web extraídos de los subconjuntos de FineWeb-2 para las 16 lenguas. La fase 1 consistió en 5 épocas a 512 tokens con 15 % de masking y learning rate máximo de 3e-4 con decaimiento lineal. La fase 2, de extensión de contexto, supuso 3 épocas a 4.096 tokens con 15 % de masking y learning rate de 1,2e-4 decayendo linealmente a cero. Todo el entrenamiento se ejecutó en una única GPU NVIDIA RTX PRO 6000 Blackwell (96 GB) con precisión mixta bf16 y FlashAttention-2. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste por preferencias, lo cual es coherente con un modelo exclusivamente encoder y orientado a masked language modeling.
+El entrenamiento se realizó en dos fases sobre texto web de los subconjuntos de FineWeb-2 para las 16 lenguas, totalizando unos 3.000 millones de tokens. La fase 1 consistió en 5 épocas con secuencias de 512 tokens, enmascaramiento del 15 % y learning rate pico de 3e-4 con decaimiento lineal. La fase 2, de extensión de contexto, aplicó 3 épocas con secuencias de 4.096 tokens, enmascaramiento del 15 % y learning rate de 1,2e-4 con decaimiento lineal hasta cero. Todo el entrenamiento se ejecutó en una única GPU NVIDIA RTX PRO 6000 Blackwell (96 GB) con precisión mixta bf16 y FlashAttention-2. No se documenta uso de RLHF ni DPO, algo esperable en un modelo de enmascaramiento.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (fill-mask) en 16 lenguas africanas: amárico, tigriña, oromo, somalí, suajili, hausa, yoruba, igbo, kinyarwanda, kirundi, luganda, chichewa, shona, sesoto, xhosa y zulú.
-- Codificación contextual de texto para fine-tuning en clasificación de secuencias (sentimiento, tópicos, detección de toxicidad) y clasificación de tokens (NER, POS, chunking).
-- Manejo de contexto largo de hasta 4.096 tokens, útil para documentos y artículos completos.
-- Tokenizador adaptado a la morfología de las lenguas incluidas, con vocabulario de 65.152 entradas.
-- Compatibilidad con FlashAttention-2 mediante `attn_implementation="flash_attention_2"` para acelerar entradas largas.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un encoder, no un modelo generativo causal.
-- Capacidad multilingüe limitada a las 16 lenguas listadas; no entrena sobre inglés ni otras lenguas de altos recursos.
+- Modelado de lenguaje enmascarado (fill-mask): predice tokens ocultos en contexto, útil para evaluación intrínseca y para tareas de completado.
+- Generación de embeddings contextuales de texto para las 16 lenguas africanas cubiertas.
+- Clasificación de secuencias: análisis de sentimiento, detección de tópicos, clasificación de noticias (por ejemplo, sobre MasakhaNEWS).
+- Etiquetado de tokens: reconocimiento de entidades nombradas (NER), etiquetado morfosintáctico, chunking.
+- Respuesta a preguntas extractiva mediante ajuste fino con cabeza de span prediction.
+- Procesamiento de documentos largos gracias a la ventana nativa de 4.096 tokens, sin necesidad de truncar.
+- Tokenización eficiente para las lenguas objetivo gracias al vocabulario BPE específico.
+- No soporta tool calling, function calling ni razonamiento multi-paso de forma nativa: es un encoder, no un modelo generativo ni un agente.
+- No dispone de capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Reconocimiento de entidades nombradas (NER) en lenguas africanas: fine-tuning con `AutoModelForTokenClassification` sobre datasets como MasakhaNER 2.0 para extraer personas, organizaciones y lugares en amárico, suajili, hausa, yoruba, zulú, etc. El vocabulario adaptado y el contexto de 4.096 tokens permiten procesar documentos completos sin truncar.
-- Clasificación de noticias y tópicos: ajuste con `AutoModelForSequenceClassification` sobre MasakhaNEWS para categorizar artículos periodísticos en suajili, somalí, tigriña o xhosa, aprovechando la ventana larga para cubrir el cuerpo completo de la noticia.
-- Análisis de sentimiento en redes sociales y reseñas: clasificación de opiniones en hausa, yoruba, igbo o zulú, donde el tokenizador específico reduce la fragmentación de palabras frente a tokenizadores multilingües genéricos.
-- Filtrado y moderación de contenido: detección de toxicidad y discurso de odio en lenguas de bajos recursos mediante fine-tuning de clasificación, un caso donde los modelos multilingües dominados por inglés suelen fallar.
-- Enriquecimiento de corpus y anotación semiautomática: uso de fill-mask para completar etiquetas o resolver ambigüedades léxicas en pipelines de anotación lingüística y construcción de datasets para lenguas africanas.
-- Búsqueda semántica y recuperación de documentos: extracción de embeddings contextuales del encoder para indexar y recuperar pasajes en suajili, somalí o kinyarwanda, con la ventaja de procesar fragmentos de hasta 4.096 tokens.
-- Investigación lingüística computacional: análisis de morfología y sintaxis en lenguas aglutinantes (zulú, xhosa, luganda) gracias al tokenizador BPE entrenado sobre la mezcla específica.
+- Reconocimiento de entidades nombradas en lenguas africanas: ajuste fino con `AutoModelForTokenClassification` sobre corpus como MasakhaNER 2.0 para extraer nombres de personas, organizaciones y lugares en swahili, hausa, yoruba o amárico, aprovechando el vocabulario específico para reducir la fragmentación de tokens.
+- Clasificación de noticias y análisis de medios: ajuste con `AutoModelForSequenceClassification` sobre MasakhaNEWS para categorizar titulares y artículos en 16 lenguas, con contexto suficiente para procesar el cuerpo completo de una noticia sin truncar.
+- Búsqueda semántica y recuperación de información multilingüe: uso del encoder para generar embeddings de documentos y consultas en un motor de búsqueda vectorial orientado a contenidos en lenguas africanas de bajos recursos.
+- Moderación de contenido y filtrado de texto: clasificación de comentarios o publicaciones en redes sociales para detectar toxicidad o spam, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin restricciones.
+- Análisis de sentimiento en atención al cliente: clasificación de reseñas y tickets en swahili, zulú o hausa para enrutamiento automático, con un modelo de 131 M de parámetros que cabe en infraestructura modesta.
+- Etiquetado de datos a escala para construcción de corpus: uso del modelo como anotador automático (weak labeling) en pipelines de creación de datasets etiquetados para lenguas con pocos recursos.
+- Procesamiento de documentos legales o administrativos largos: la ventana de 4.096 tokens permite clasificar contratos o formularios completos sin segmentación manual, algo inviable con BERT-base de 512 tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados en tareas downstream (MasakhaNER 2.0, MasakhaNEWS, SIB-200) están "coming soon".
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados en tareas downstream (MasakhaNER 2.0, MasakhaNEWS, SIB-200) están "coming soon" y no se han publicado cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 131M parámetros (~262 MB en bf16, ~524 MB en fp32). En la práctica, con activaciones y overhead de transformers, cabe holgadamente en menos de 2 GB de VRAM en bf16.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060 12 GB, RTX 4060, RTX 4090). Para entrenamiento a contexto completo de 4.096 tokens se recomienda al menos 16-24 GB (RTX 4090, A10, L4, A100); el autor usó una RTX PRO 6000 Blackwell de 96 GB para el preentrenamiento.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más para inferencia; incluso en CPU es viable para lotes pequeños.
-- Opciones de despliegue: transformers (pipeline `fill-mask`), TGI (Text Generation Inference no aplica a encoders, pero se puede servir vía Inference Endpoints), ONNX Runtime, TorchScript; no hay pesos GGUF publicados, por lo que llama.cpp/Ollama no están soportados de forma nativa sin conversión.
-- Latencia y throughput estimados: no disponible. Con FlashAttention-2 y bf16 en una RTX 4090 se espera un throughput alto para un encoder de 131M, pero el autor no publica cifras.
+- VRAM estimada para inferencia: en fp32, aproximadamente 0,5 GB de pesos (131 M × 4 bytes); en bf16/fp16, unos 0,26 GB. El repositorio ocupa 6,8 GB porque incluye múltiples artefactos, pero el modelo en sí es muy ligero.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente. Una RTX 3060, RTX 4060 o incluso una GTX 1650 pueden ejecutar inferencia en fp16. Para ajuste fino se recomienda RTX 4090, A100 o H100 si se usan lotes grandes y secuencias de 4.096 tokens.
+- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU consumer con 4 GB o más.
+- Opciones de despliegue: transformers (nativo), con soporte de FlashAttention-2 mediante `attn_implementation="flash_attention_2"`; también es compatible con ONNX Runtime y con despliegue vía TGI o vLLM en modo embedding (no generativo). Ollama y llama.cpp no son adecuados para un encoder de este tipo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño (16 capas, 768 ocultos), se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| AfriModernBERT-base | 131M | 4.096 | 16 lenguas africanas | Apache 2.0 | safetensors |
-| AfriModernBERT-small | no disponible en la información | no disponible | mismas 16 lenguas | Apache 2.0 | safetensors |
-| ModernBERT-base (answerdotai) | ~149M | 8.192 | principalmente inglés | Apache 2.0 | safetensors |
-| XLM-RoBERTa-base | ~278M | 512 | 100 idiomas | MIT | safetensors |
+| AfriModernBERT-base | 131 M | 4.096 | 16 lenguas africanas | Apache 2.0 | Encoder ModernBERT específico para lenguas africanas |
+| AfriModernBERT-small | no disponible | no disponible | 16 lenguas africanas | Apache 2.0 | Hermano menor, mismo tokenizador y datos |
+| ModernBERT-base (AnswerDotAI) | 149 M | 8.192 | Principalmente inglés | Apache 2.0 | Referencia arquitectónica; no cubre lenguas africanas |
+| XLM-R base | 278 M | 512 | 100 idiomas | MIT | Multilingüe pero con cobertura mínima por lengua africana |
+| mBERT | 178 M | 512 | 104 idiomas | Apache 2.0 | Multilingüe clásico, contexto corto |
 
-AfriModernBERT-base se posiciona como alternativa ligera y especializada frente a XLM-RoBERTa-base (más parámetros, contexto mucho menor y cobertura multilingüe superficial en lenguas africanas) y frente a ModernBERT-base (mejor contexto pero sin cobertura de lenguas africanas). No se dispone de datos de benchmarks comparativos publicados para cuantificar la diferencia de rendimiento.
+La comparativa con XLM-R y mBERT es cualitativa: no hay benchmarks publicados de AfriModernBERT-base que permitan una comparación numérica. La ventaja teórica del modelo es un vocabulario y unos datos de entrenamiento dedicados a las 16 lenguas, frente al reparto de capacidad de los modelos multilingües generalistas.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con texto web de FineWeb-2, que puede contener errores, sesgos y contenido ofensivo pese al filtrado; el modelo puede reproducir esos sesgos en tareas downstream.
-- No se ha entrenado con inglés ni otras lenguas de altos recursos, por lo que el texto con code-switching y las entidades nombradas extranjeras pueden manejarse peor.
-- Riesgo de alucinación: al ser un encoder de masked language modeling, no genera texto libre, pero las predicciones de fill-mask pueden ser incorrectas o reflejar coocurrencias espurias del corpus web.
-- Limitación de contexto: 4.096 tokens; secuencias más largas requieren truncado o chunking.
-- Cobertura lingüística limitada a las 16 lenguas listadas; no cubre otras lenguas africanas ni variantes dialectales no representadas en FineWeb-2.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene auditar sesgos antes de desplegar en producción.
-- No hay resultados de evaluación downstream publicados, por lo que el rendimiento real en NER, clasificación o sentimiento es desconocido y debe validarse empíricamente antes de adoptarlo.
-- El modelo es un encoder: no soporta generación, tool calling, agentes ni razonamiento multi-paso.
+- Entrenado únicamente con texto web de FineWeb-2: puede contener errores, sesgos y contenido ofensivo pese al filtrado aplicado.
+- No entrenado en inglés ni en lenguas de altos recursos: el texto con cambio de código (code-switching) y las entidades nombradas extranjeras pueden procesarse peor.
+- Riesgo de alucinación: al ser un modelo de enmascaramiento, no genera texto libre, pero las predicciones fill-mask pueden ser incorrectas o reflejar sesgos del corpus.
+- Cobertura lingüística limitada a las 16 lenguas listadas; no debe usarse con otras lenguas sin validación previa.
+- Sin resultados de benchmarks publicados: no es posible evaluar su calidad relativa frente a alternativas sin realizar una evaluación propia.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las condiciones de los datos de origen (FineWeb-2) si se redistribuye el modelo.
+- Es un encoder, no un modelo generativo: no sirve para tareas de generación de texto, agentes ni tool calling.
+- Para producción, requiere ajuste fino específico por tarea; el modelo base solo produce representaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasyosef/AfriModernBERT-base
-- Modelo hermano AfriModernBERT-small: https://huggingface.co/rasyosef/AfriModernBERT-small
+- Modelo hermano: https://huggingface.co/rasyosef/AfriModernBERT-small
 - Arquitectura ModernBERT (paper): https://arxiv.org/abs/2412.13663
 - Dataset FineWeb-2 (paper): https://arxiv.org/abs/2506.20920
 - Dataset FineWeb-2 en Hugging Face: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- ModernBERT-base de referencia: https://huggingface.co/answerdotai/ModernBERT-base
+- Modelo de referencia ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base

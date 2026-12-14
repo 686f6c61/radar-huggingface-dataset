@@ -2,103 +2,85 @@
 
 ## Resumen
 
-`tbd-lab/cof-maze-checkpoints` es un repositorio de checkpoints de entrenamiento, no un modelo listo para inferencia. Contiene los pesos de un generador de vídeo derivado de **Wan2.1-T2V-1.3B** (el transformer de difusión texto-a-vídeo de 1.3B parámetros de Alibaba) que ha sido adaptado a generación **autorregresiva causal (AR)** con condicionamiento de imagen (i2v) y entrenado específicamente para la tarea de **navegación en laberintos**. El autor es `tbd-lab` y el proyecto asociado se denomina COF-maze.
+COF-maze checkpoints es un repositorio de pesos de entrenamiento (checkpoints) publicado por el usuario tbd-lab en Hugging Face. No se trata de un modelo con una model card convencional, sino de un contenedor de estados intermedios de entrenamiento de un modelo de generacion de video condicionado por imagen (image-to-video, i2v) basado en Wan2.1-T2V-1.3B, adaptado a una tarea de navegacion en laberintos mediante un esquema autorregresivo causal (causal AR).
 
-El repositorio está organizado por ejecuciones de entrenamiento: cada directorio `<run>/checkpoint_model_XXXXXX/` incluye `model.pt` (pesos del generador) y `trainer.pt` (estado del optimizador, del cargador de datos y del generador de números aleatorios, necesario para reanudar el entrenamiento de forma exacta). Solo se suben hitos cada 2000 pasos; los checkpoints semilla bifurcados desde otras ejecuciones (enlaces simbólicos) no se duplican. El tamaño total del repositorio es de 721,2 GB.
+El contenido del repositorio se organiza por ejecuciones de entrenamiento (`<run>`), y dentro de cada una por hitos de pasos (`checkpoint_model_XXXXXX`), con dos ficheros por checkpoint: `model.pt` con los pesos del generador y `trainer.pt` con el estado del optimizador, del cargador de datos y del generador de numeros aleatorios, lo que permite reanudar el entrenamiento de forma exacta. Solo se suben hitos cada 2000 pasos, y los checkpoints semilla provenientes de otras ejecuciones no se duplican.
 
-Su relevancia es acotada pero clara: es material de investigación reproducible para estudiar técnicas de *causal forcing* en modelos de vídeo, evaluar la degradación o estabilidad de un modelo autorregresivo a lo largo del entrenamiento y servir de base para experimentos posteriores de *world models* aplicados a navegación. No es un modelo de propósito general ni está pensado para uso directo en producción.
+El repositorio tiene un tamano de 1039,7 GB, lo que refleja la acumulacion de multiples checkpoints completos (pesos y estado del entrenador) de un modelo de aproximadamente 1300 millones de parametros. La relevancia es acotada: es material de investigacion reproducible para quien quiera inspeccionar o continuar experimentos de "causal forcing" sobre generacion de video, no un modelo listo para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (base Wan2.1-T2V-1.3B) adaptado a generacion autorregresiva causal (AR) con condicionamiento de imagen (i2v) |
-| Parametros totales | 1.3B (segun la nomenclatura del modelo base; no confirmado de forma explicita en la model card) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer de difusion para video (Wan2.1-T2V-1.3B) adaptado a generacion autorregresiva causal (i2v) |
+| Parametros totales | aproximadamente 1300 millones (heredados de Wan2.1-T2V-1.3B; no confirmado de forma explicita en la model card) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen sin cuantizar, en formato `.pt`) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en `model.pt`, sin variantes cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch, serializacion pickle de tensores): `model.pt` para el generador y `trainer.pt` para el estado de entrenamiento |
-| Tamano del repositorio | 721,2 GB |
-| Periodicidad de los checkpoints | Cada 2000 pasos de entrenamiento |
-| Tarea | Navegacion en laberintos (generacion de video condicionada por imagen) |
-| Pipeline declarado en Hugging Face | no disponible |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | `.pt` (PyTorch), ficheros `model.pt` y `trainer.pt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de partida es el transformer de difusion de Wan2.1 en su variante T2V de 1.3B parametros, reutilizado aqui como generador autorregresivo causal con condicionamiento de imagen (i2v). El termino "COF" del nombre del proyecto probablemente corresponde a *Causal Forcing*, a juzgar por las rutas `causal-forcing-changes/configs/` citadas en la propia model card, aunque el autor no lo desarrolla de forma explicita. La nomenclatura de las ejecuciones (`maze_ar_scratch_i2v_var4_cut1_preloop_r2only`) indica que se entrenan variantes desde cero (*scratch*) sobre la tarea de laberintos, con distintos ajustes de configuracion.
+El modelo base es Wan2.1-T2V-1.3B, un transformer de difusion para generacion de video texto-a-video de aproximadamente 1300 millones de parametros. Sobre esa base, el autor aplica un esquema de generacion autorregresiva causal ("causal AR") en modalidad image-to-video (i2v), es decir, condicionada por una imagen inicial, y entrena la tarea concreta de navegacion en laberintos (COF-maze). El sufijo "causal forcing" del nombre de las ejecuciones sugiere una variante de entrenamiento con forzado causal, aunque la model card no detalla la formulacion matematica ni los hiperparametros.
 
-No se dispone de informacion sobre el volumen de tokens o frames de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. Si se documenta el mecanismo de reanudacion exacta: cada checkpoint incluye el estado del optimizador, del cargador de datos y del RNG en `trainer.pt`, lo que permite retomar el entrenamiento en el punto exacto en que se genero el checkpoint. La organizacion en repositorio unico por ejecucion, con hitos cada 2000 pasos y sin duplicar checkpoints semilla enlazados simbolicamente, apunta a un flujo de trabajo de investigacion con multiples ramas de entrenamiento comparables entre si. Las rutas de configuracion referenciadas (`causal-forcing-changes/configs/`, `ops/train/configs/`, `ops/workstation/jobs/`) no estan enlazadas en la informacion disponible.
+No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o ajuste por preferencias. Los checkpoints se organizan por ejecuciones con nombres como `maze_ar_scratch_i2v_var4_cut1_preloop_r2only`, y la configuracion exacta se remite a los ficheros `causal-forcing-changes/configs/` u `ops/train/configs/` del repositorio COF-maze, y a las cargas de trabajo en `ops/workstation/jobs/`. Cada checkpoint incluye estado completo del optimizador, del cargador de datos y del RNG, lo que indica un diseno orientado a la reanudacion exacta de entrenamientos largos.
 
 ## Capacidades
 
-- Generacion de video condicionada por imagen (i2v) con decodificacion autorregresiva causal de frames.
-- Modelado de secuencias de navegacion en laberintos: el modelo esta entrenado especificamente para esta tarea, no para generacion de video abierta.
-- Reanudacion exacta del entrenamiento: `trainer.pt` conserva optimizador, datos y RNG.
-- Comparabilidad entre ejecuciones: los checkpoints cada 2000 pasos permiten trazar la evolucion del modelo dentro de una misma ejecucion.
-- Ajuste fino posterior: los pesos `model.pt` pueden servir como punto de partida para continuar entrenamiento.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+- Generacion de video condicionada por imagen (i2v) sobre el backbone Wan2.1-T2V-1.3B.
+- Generacion autorregresiva causal de secuencias de video, orientada a la tarea de navegacion en laberintos.
+- Reanudacion exacta de entrenamiento gracias a los ficheros `trainer.pt` (optimizador, datos y RNG).
+- Inspeccion de hitos intermedios de entrenamiento cada 2000 pasos.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modo thinking.
+- Capacidades multilingues: no disponibles, al no ser un modelo de texto.
 
 ## Casos de uso
 
-- **Investigacion en generacion de video autorregresiva causal**: los checkpoints permiten reproducir y auditar experimentos de *causal forcing* sobre un transformer de difusion, comparando variantes de configuracion con nomenclaturas como `var4`, `cut1` o `preloop` dentro de un mismo marco experimental.
-- **Evaluacion de world models para navegacion**: el modelo genera rollouts visuales de trayectorias en laberintos, lo que permite analizar si el modelo mantiene coherencia espacial y temporal a lo largo de la secuencia y si es util como simulador para planificacion.
-- **Reproduccion exacta de experimentos**: gracias a `trainer.pt`, un equipo puede retomar una ejecucion detenida en el paso 2000, 4000, 6000, etc., sin perder el estado del optimizador ni de la secuencia de datos, algo poco habitual en repositorios de checkpoints publicos.
-- **Analisis de estabilidad del entrenamiento**: al disponer de hitos cada 2000 pasos, es posible medir deriva (*drift*), colapso o mejoria progresiva del generador en funcion del numero de pasos, algo relevante en modelos autorregresivos donde el error se acumula.
-- **Generacion de datos sinteticos para agentes de navegacion**: los rollouts de video pueden emplearse como datos de aumento para entrenar politicas de navegacion o modelos de prediccion de estado en un entorno simulado.
-- **Punto de partida para ajuste fino adicional**: un laboratorio puede cargar un `model.pt` intermedio y continuar el entrenamiento con su propio dataset de laberintos o con una tarea de control distinta, aprovechando que el estado del optimizador esta disponible.
-- **Benchmarking de tecnicas de decodificacion causal en video**: comparar este generador con alternativas de decodificacion no causal o con modelos de difusion estandar sobre la misma tarea de laberinto.
-- **Estudios de eficiencia de almacenamiento y checkpoints**: el repositorio (721,2 GB) sirve como caso real para disenar estrategias de versionado selectivo de checkpoints en proyectos de investigacion con multiples ramas.
+- Reproduccion de experimentos de investigacion: cargar `model.pt` y `trainer.pt` de un hito concreto para reanudar el entrenamiento exactamente donde se dejo, gracias al estado completo del optimizador y del RNG.
+- Estudio de "causal forcing" en generacion de video: comparar hitos de 2000 pasos de una misma ejecucion para analizar la evolucion del aprendizaje autorregresivo.
+- Analisis de la adaptacion de Wan2.1-T2V-1.3B a tareas de control: examinar como un modelo texto-a-video se reorienta a navegacion en laberintos condicionada por imagen.
+- Evaluacion de estabilidad de entrenamiento: los checkpoints intermedios permiten medir perdidas y calidad de generacion a lo largo de las ejecuciones.
+- Punto de partida para fine-tuning sobre otras tareas de video: reutilizar los pesos del generador como inicializacion en experimentos propios.
+- Auditoria de reproducibilidad: verificar que las ejecuciones registradas en el repositorio COF-maze coinciden con los pesos publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de generacion (FVD, PSNR, SSIM ni similares), resultados de exito en tareas de navegacion, ni comparaciones cuantitativas con otros modelos. Tampoco se documentan latencias o吞吐 en inferencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Almacenamiento**: el repositorio completo ocupa 721,2 GB. Conviene descargar solo la ejecucion y el hito concretos que se necesiten.
-- **Checkpoint individual**: 1.3B parametros. En fp32 los pesos del generador rondan los 5,2 GB; en bf16, unos 2,6 GB. Sumando el estado del optimizador en `trainer.pt` (habitualmente dos momentos de Adam mas posibles copias maestras en fp32), un checkpoint completo puede situarse en el rango de 15-20 GB por hito. Estas cifras son estimaciones derivadas del numero de parametros, no datos publicados por el autor.
-- **VRAM para inferencia**: no publicada. Como referencia orientativa (no confirmada), un modelo de 1.3B en bf16 ocupa unos 2,6-3 GB de pesos, mas activaciones dependientes de la resolucion y el numero de frames; cabria esperar un rango de 8-12 GB para clips cortos y de 16-24 GB para secuencias mas largas. No hay datos oficiales al respecto.
-- **GPU recomendadas**: no publicadas. Para inferencia, tarjetas consumer de gama alta con 16-24 GB (RTX 4080/4090) serian suficientes con alta probabilidad; para entrenamiento o ajuste fino, GPU de datacenter tipo A100 o H100 por el coste de memoria del estado del optimizador.
-- **Viabilidad en GPU de consumo**: probable para inferencia en configuraciones modestas, no confirmada por el autor. Para entrenamiento completo, poco realista en una unica GPU de consumo.
-- **Opciones de despliegue**: los pesos `.pt` no siguen el formato de Diffusers, GGUF ni safetensors, por lo que no son cargables directamente en llama.cpp, Ollama, vLLM, TGI ni pipelines estandar de Diffusers. Se requiere el codigo de entrenamiento original del proyecto COF-maze (no enlazado en la informacion disponible) o una conversion manual a safetensors/Diffusers.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de aproximadamente 1300 millones de parametros en precision FP16 se situaria en torno a 3-4 GB solo para pesos, mas el coste de las activaciones y del decodificador de video, que puede elevar el consumo notablemente.
+- Almacenamiento: el repositorio completo ocupa 1039,7 GB; conviene descargar solo los ficheros de un checkpoint concreto mediante `huggingface-cli download` con patrones de ruta.
+- GPU recomendadas: no disponibles; por tamano del modelo, una GPU consumer con 16-24 GB de VRAM (RTX 4090, RTX 3090) podria bastar para inferencia, aunque no se confirma.
+- Despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser pesos PyTorch (`.pt`) de un modelo de difusion de video, el despliegue requeriria el codigo del repositorio COF-maze.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con el modelo base del que derivan estos checkpoints. No se documentan otros modelos comparables en la model card.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| COF-maze checkpoints (tbd-lab) | aprox. 1300 M | no disponible | i2v autorregresivo, navegacion en laberintos | no disponible | Hugging Face, 0 descargas |
+| Wan2.1-T2V-1.3B | aprox. 1300 M | no disponible | texto-a-video | no disponible en esta ficha | modelo base publico de referencia |
+| Alternativas de video open source | no disponible | no disponible | generacion de video | no disponible | no disponible |
 
-| Modelo | Parametros | Modalidad | Tarea | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `tbd-lab/cof-maze-checkpoints` | 1.3B (heredados del base) | Video i2v autorregresivo causal | Navegacion en laberintos | no disponible | `.pt` (pesos + estado de entrenamiento) | Repositorio Hugging Face, 0 descargas |
-| Wan2.1-T2V-1.3B (modelo base) | 1.3B | Texto a video (difusion) | Generacion general de video | no disponible en la informacion proporcionada | safetensors / Diffusers (segun documentacion del autor original) | Publico en Hugging Face |
-
-Otros modelos comparables de la misma categoria (world models para navegacion o generadores de video autorregresivos de ~1-2B parametros): no disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo desplegable**: es un repositorio de checkpoints de investigacion. No incluye pipeline de inferencia, configuracion de decodificacion, tokenizer ni documentacion de uso.
-- **Licencia no declarada**: al no especificarse licencia, no hay autorizacion explicita de uso comercial. Ademas, al derivar de Wan2.1, siguen aplicando las condiciones de licencia del modelo base, que deben verificarse por separado en su repositorio original.
-- **Sin evaluacion de calidad**: no hay benchmarks, metricas de similitud ni tasas de exito en la tarea de navegacion. No es posible afirmar que el modelo funcione bien en ningun escenario concreto.
-- **Especializacion extrema**: el entrenamiento se centra en navegacion en laberintos, por lo que es previsible una perdida de capacidades de generacion general respecto al modelo base. Esta degradacion no esta cuantificada.
-- **Riesgo de acumulacion de error**: en generacion autorregresiva de video, los errores se propagan frame a frame y pueden producir incoherencia temporal o colapso visual en rollouts largos. No se documenta ningun mecanismo de mitigacion ni su eficacia.
-- **Formato `.pt` y seguridad**: cargar pesos en formato pickle con `torch.load` implica riesgo de ejecucion de codigo arbitrario. Se recomienda `weights_only=True` o conversion previa a safetensors.
-- **Consumo de almacenamiento**: 721,2 GB de repositorio, con checkpoints individuales que probablemente superan los 15 GB al incluir el estado del optimizador.
-- **Ausencia de informacion sobre sesgos e idiomas**: no se documentan sesgos conocidos, composicion del dataset de entrenamiento ni idiomas cubiertos, lo que impide cualquier evaluacion de equidad o cobertura linguistica.
-- **Inconsistencia en las fechas**: el repositorio figura como creado y actualizado el 2026-10-04, una fecha futura respecto al momento de redaccion de esta ficha. Esto sugiere un error de marca temporal o datos inconsistentes en el registro de Hugging Face.
-- **Documentacion unicamente en chino**: la model card esta redactada en chino y no incluye guia de uso, hiperparametros de inferencia ni descripcion del dataset.
+- No es un modelo listo para produccion: son checkpoints de entrenamiento intermedios de una tarea de investigacion muy especifica (navegacion en laberintos).
+- Licencia no declarada: no se puede confirmar el uso comercial ni la redistribucion; hay que verificar la licencia del modelo base Wan2.1-T2V-1.3B y la del repositorio COF-maze antes de cualquier uso.
+- Sesgos: no documentados; al derivar de un modelo de video entrenado con datos no especificados, pueden heredarse sesgos de ese corpus.
+- Riesgo de alucinacion visual: no evaluado en la informacion disponible.
+- Idiomas: no aplica como modelo de texto; no se documentan capacidades linguisticas.
+- Tamano del repositorio: 1039,7 GB dificultan la descarga completa; se recomienda descargar selectivamente.
+- Dependencia de codigo externo: la configuracion y el uso requieren el repositorio COF-maze, cuyas rutas se mencionan pero no se enlazan en la model card.
+- Sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tbd-lab/cof-maze-checkpoints
-- Repositorio COF-maze (referenciado en la model card, sin URL disponible): no disponible
-- Configuraciones de entrenamiento (`causal-forcing-changes/configs/`): no disponible
-- Configuraciones de entrenamiento (`ops/train/configs/`): no disponible
-- Cargas de trabajo (`ops/workstation/jobs/`): no disponible
-- Modelo base Wan2.1-T2V-1.3B: repositorio oficial del autor original, no enlazado en la informacion proporcionada
-- Paper, blog o demo asociados: no disponibles
+- Repositorio COF-maze (referenciado en la model card, sin URL directa): rutas `causal-forcing-changes/configs/`, `ops/train/configs/` y `ops/workstation/jobs/`
+- Modelo base Wan2.1-T2V-1.3B: no disponible en la informacion proporcionada
+- Paper, blog, demo o repositorio adicionales: no disponibles

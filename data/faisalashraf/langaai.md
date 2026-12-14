@@ -2,107 +2,91 @@
 
 ## Resumen
 
-LangAAI es un modelo de lenguaje de proteínas enmascarado (masked language model) para secuencias de regiones determinantes de complementariedad (CDR) de anticuerpos, condicionado por el antígeno diana. Lo publica el usuario faisalashraf (Faisal Bin Ashraf) bajo licencia MIT, con los pesos alojados en Hugging Face y el código de carga e inferencia en un repositorio de GitHub independiente.
+LangAAI es un modelo de lenguaje de proteinas enmascarado y condicionado por antigeno, disenado especificamente para predecir y disenar secuencias de las regiones determinantes de complementariedad (CDR) de anticuerpos. Lo desarrolla el autor independiente faisalashraf y se publica bajo licencia MIT. A diferencia de la mayoria de modelos de lenguaje de anticuerpos, que procesan unicamente la secuencia del anticuerpo, LangAAI incorpora la secuencia del antigeno diana en una pila de atencion conjunta, de modo que las predicciones sobre el bucle CDR dependen del antigeno que el anticuerpo debe reconocer. El modelo es exclusivamente secuencial: no consume ni produce estructuras tridimensionales.
 
-A diferencia de la mayoría de modelos de lenguaje de anticuerpos, que procesan únicamente la secuencia del anticuerpo, LangAAI introduce el antígeno en la misma pila de autoatención conjunta: los residuos que predice para un bucle CDR dependen de aquello que el anticuerpo debe unir. La arquitectura parte de facebook/esm2_t12_35M_UR50D (ancho 480) congelado y añade dos torres ESM-2, adaptadores por lado y una pila conjunta de 4 capas y 8 cabezas.
+Tecnicamente se construye sobre el backbone ESM-2 de 35 millones de parametros (`facebook/esm2_t12_35M_UR50D`, anchura 480), que permanece congelado, y anade componentes entrenados: dos torres ESM-2 alimentan una pila de auto-atencion conjunta de 4 capas y 8 cabezas, con adaptadores laterales, embeddings de segmento, un token agrupado (pooled token) y una cabeza LM atada. El checkpoint contiene 48,8 millones de parametros en total, de los cuales 15,5 millones corresponden a las partes entrenadas. La longitud conjunta maxima vista en entrenamiento es de 1.024 tokens, cubriendo anticuerpo y antigeno.
 
-El checkpoint contiene 48,8 M de parámetros (33,3 M del tower ESM-2 congelado y 15,5 M de componentes entrenados) y una longitud conjunta máxima de 1.024 tokens, que cubren anticuerpo y antígeno simultáneamente. Es un modelo estrictamente secuencial: no ve estructuras ni predice afinidad de unión. Su interés actual reside en ser una aproximación ligera (≈195 MB), ejecutable en CPU, a un problema de diseño de anticuerpos guiado por el antígeno.
+Su relevancia actual reside en el diseno computacional de anticuerpos: al condicionar la generacion de CDR por el antigeno, abre la puerta a tareas de optimizacion de uniones y humanizacion guiada por diana sin necesidad de estructura cristalografica. Es un modelo pequeno (unos 195 MB), desplegable en CPU y orientado a investigacion mas que a produccion de alto rendimiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Dos torres ESM-2 con backbone congelado y pila de autoatención conjunta de 4 capas y 8 cabezas |
-| Parámetros totales | 48,8 M (33,3 M en 198 tensores del tower ESM-2 congelado; 15,5 M en 65 tensores entrenados) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 1.024 tokens de longitud conjunta, cubriendo anticuerpo y antígeno |
-| Tipos de cuantización | no disponible (se distribuye solo el checkpoint nativo de PyTorch; no se documentan versiones cuantizadas) |
-| Idiomas soportados | no aplica: la entrada son secuencias de proteínas (dominio variable heavy y light opcional, más antígeno); no procesa lenguaje natural |
-| Licencia | MIT (pesos y código) |
-| Formato de pesos | torch.save (`langaai.pt`), cargable con `weights_only=True`; no se ofrecen safetensors ni GGUF |
-| Modelo base | facebook/esm2_t12_35M_UR50D (width 480), congelado y almacenado dentro del propio fichero |
-| Componentes entrenados | Adaptadores por lado, pila conjunta, embeddings de segmento, token pooled y cabeza LM con pesos compartidos |
-| Requisito de librería | `transformers>=5.0` (con 4.x falla la carga por claves `rotary_embeddings.inv_freq`) |
-| Tamaño del repositorio | 0,2 GB (checkpoint ≈195 MB) |
+| Arquitectura | Dos torres ESM-2 hacia una pila de auto-atencion conjunta de 4 capas y 8 cabezas |
+| Parametros totales | 48,8 M (33,3 M backbone ESM-2 congelado + 15,5 M entrenados) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens conjuntos (anticuerpo + antigeno) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (secuencias de proteinas; alfabeto de aminoacidos) |
+| Licencia | MIT (pesos y codigo) |
+| Formato de pesos | `torch.save` (`langaai.pt`), cargable con `weights_only=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo masked language model con dos ramas de entrada. Cada rama arranca de una torre ESM-2 de 12 capas y ancho 480 tomada de facebook/esm2_t12_35M_UR50D, que permanece congelada; sobre ella se entrenan adaptadores específicos por lado. Las representaciones de ambas ramas se fusionan en una pila de autoatención conjunta de 4 capas y 8 cabezas, que procesa a la vez los tokens del anticuerpo y los del antígeno con embeddings de segmento que distinguen cada parte. La cabeza de predicción es una cabeza LM con pesos compartidos (tied) sobre las representaciones del anticuerpo, más un token pooled empleado para obtener el embedding global `cls_embedding`. El objetivo es de reconstrucción enmascarada: se ocultan posiciones (por ejemplo, el rango de CDR3) y el modelo predice la distribución de aminoácidos en cada posición condicionada por el antígeno.
+LangAAI parte del backbone ESM-2 `esm2_t12_35M_UR50D` (12 capas, anchura 480), que se mantiene congelado y se almacena integro en el checkpoint para que el fichero sea autocontenido. Sobre el se anaden dos adaptadores laterales (uno por cada lado, cadena pesada y cadena ligera opcional), una pila de auto-atencion conjunta de 4 capas y 8 cabezas que procesa simultaneamente tokens de anticuerpo y de antigeno, embeddings de segmento para distinguir cada modalidad, un token agrupado y una cabeza de lenguaje atada. El state dict final contiene 198 tensores del backbone (33,3 M parametros) y 65 tensores entrenados (15,5 M).
 
-El fichero `langaai.pt` es un payload de `torch.save` que contiene el state dict completo: 48,8 M de parámetros repartidos en 263 tensores, de los cuales 198 corresponden al tower ESM-2 congelado (33,3 M) y 65 a las partes entrenadas (15,5 M). El código de carga instancia primero el backbone desde el Hub y después restaura este state dict sobre él.
-
-No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset (origen de los repertorios, proporción de pares anticuerpo-antígeno, especies cubiertas) ni si hubo etapas de ajuste adicionales. Al tratarse de un modelo de reconstrucción enmascarada sobre secuencias de proteínas, no se mencionan RLHF, DPO ni técnicas de alineación con preferencias humanas. Tampoco se describen innovaciones de eficiencia como decodificación especulativa o atención lineal; la aportación técnica diferencial es el condicionamiento por antígeno en atención conjunta sin información estructural.
+El entrenamiento es de tipo masked language modeling condicionado por antigeno: se enmascaran posiciones de las regiones CDR y el modelo predice los residuos a partir del contexto conjunto anticuerpo-antigeno. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO; estos datos figuran como no disponibles. Una innovacion destacable es el uso de embeddings rotatorios (rotary embeddings) en el formato introducido por `transformers` 5.0, lo que obliga a usar esa version o superior. El modelo es puramente secuencial y no incorpora informacion estructural.
 
 ## Capacidades
 
-- Predicción de residuos enmascarados: `ab.mask_region("cdr3", spans=[(96, 108)])` permite enmascarar un rango y `model.predict_masked([...], top_k=5)` devuelve las distribuciones por posición (`p.position`, `p.top`), condicionadas por el antígeno.
-- Codificación de anticuerpo: `model.encode_antibody(heavy=..., light=...)`, con la cadena ligera como parámetro opcional.
-- Embedding de antígeno: `model.embed_antigen(secuencia)`.
-- Puntuación de secuencias: `score_sequence` devuelve una log-verosimilitud de reconstrucción enmascarada, útil como filtro relativo, no como afinidad.
-- Embeddings globales: `cls_embedding` para alimentar regresores u otros modelos downstream que se entrenen por separado.
-- Inspección de atención: el CLI expone un subcomando `attention` para examinar los patrones de atención conjunta entre anticuerpo y antígeno.
-- Interfaz de línea de comandos: `langaai predict|design|embed|attention` dirigida por ficheros JSON de configuración.
-- Entrada limitada a proteínas: dominio variable heavy y, opcionalmente, light, más la secuencia del antígeno.
-- No soporta tool calling ni function calling, ni uso como agente con razonamiento multi-paso: no es un modelo de instrucciones ni de diálogo.
-- Sin capacidades multimodales: no procesa estructura, imagen, audio ni texto en lenguaje natural.
-- Sin soporte de nucleótidos, residuos modificados más allá de `X` ni complejos con múltiples antígenos.
+- Prediccion de residuos enmascarados en regiones CDR de anticuerpos, condicionada por la secuencia del antigeno diana.
+- Codificacion de cadenas pesada y ligera (la ligera es opcional) mediante `encode_antibody`.
+- Generacion de embeddings de antigeno mediante `embed_antigen`.
+- Diseno de secuencias CDR a partir de un antigeno y un esqueleto de anticuerpo, mediante el comando `design` de la CLI.
+- Calculo de puntuaciones de reconstruccion enmascarada (`score_sequence`), que no equivalen a afinidad de union.
+- Extraccion de mapas de atencion entre residuos de anticuerpo y antigeno (comando `attention`).
+- Interfaz de linea de comandos basada en ficheros JSON de configuracion (`langaai predict|design|embed|attention`).
+- Soporte de carga offline y de checkpoint alternativo mediante variables de entorno (`LANGAAI_CHECKPOINT`, `LANGAAI_CHECKPOINT_URL`).
+- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso; su dominio es exclusivamente proteinas.
 
 ## Casos de uso
 
-- Rediseño de CDR guiado por antígeno: dado un par anticuerpo-antígeno conocido, enmascarar el rango de CDR-H3 y obtener la distribución de aminoácidos predicha para ese antígeno concreto, como propuesta de variantes a sintetizar y validar después en laboratorio.
-- Priorización de hits en campañas de screening: usar `score_sequence` como filtro relativo para ordenar cientos de secuencias candidatas antes de ensayos de unión, reduciendo el número de candidatas que pasan a validación experimental.
-- Humanización y maduración de afinidad asistida: comparar las predicciones del modelo sobre una secuencia murina y sus variantes humanizadas frente al mismo antígeno, para señalar posiciones donde la sustitución podría comprometer el patrón de reconstrucción aprendido.
-- Generación de embeddings para modelos predictivos propios: extraer `cls_embedding` de pares anticuerpo-antígeno y entrenar sobre ellos un regresor de afinidad o de propiedades de desarrollo, ya que el modelo no incluye esa capacidad de forma nativa.
-- Análisis de interacción anticuerpo-antígeno sin estructura: emplear el subcomando `attention` para localizar qué posiciones del antígeno concentran la atención cuando se predice un CDR, como hipótesis previa a un estudio de cristalografía o criomicroscopía.
-- Estimación de especificidad cruzada: puntuar la misma secuencia de anticuerpo frente a distintos antígenos y comparar las log-verosimilitudes de reconstrucción para detectar posibles reactividades no deseadas antes de ensayos de especificidad.
-- Imputación de posiciones ausentes en repertorios: rellenar huecos o posiciones ambiguas (`X`) en secuencias de anticuerpos de bases de datos, aprovechando el contexto del antígeno cuando este se conoce.
-- Investigación académica reproducible: al ser MIT, con 48,8 M de parámetros y ejecutable en CPU, sirve como banco de pruebas para estudiar condicionamiento por antígeno en modelos de lenguaje de proteínas sin requerir clústeres de GPU.
+- Diseno de CDR-H3 guiado por antigeno: dado un antigeno y un esqueleto de anticuerpo, el modelo propone secuencias de CDR-H3 plausibles bajo el contexto de union, util en campanas de descubrimiento de anticuerpos donde no se dispone de estructura.
+- Humanizacion de anticuerpos: enmascarando regiones CDR de un anticuerpo murino y condicionando por el antigeno humano, se pueden generar variantes con menor inmunogenicidad preservando el reconocimiento.
+- Priorizacion de variantes en bibliotecas: `score_sequence` permite puntuar reconstrucciones de candidatos generados por otras herramientas y filtrar los mas verosimiles antes de sintesis.
+- Analisis de especificidad cruzada: comparando las predicciones del modelo sobre un mismo anticuerpo frente a distintos antigenos, se puede explorar que residuos de CDR son sensibles al cambio de diana.
+- Investigacion en maduracion de afinidad: el modelo sirve como generador de propuestas en bucles de optimizacion in silico, que luego se validan experimentalmente; para afinidad real hay que entrenar un regresor propio sobre `cls_embedding`.
+- Extraccion de representaciones para modelos downstream: los embeddings de anticuerpo y antigeno pueden alimentar clasificadores de union o regresores de propiedades biofisicas.
+- Docencia y prototipado en bioinformatica: su tamano reducido (195 MB) y su licencia MIT permiten ejecutarlo en portatiles y modificar el codigo sin restricciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de reconstrucción enmascarada (por ejemplo, precisión por posición en CDR-H3), comparaciones con otros modelos de anticuerpos ni correlación con datos de afinidad medidos experimentalmente. La sección de citación de la model card aparece vacía, por lo que tampoco hay una publicación asociada de la que extraer resultados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del modelo: 48,8 M de parámetros. En FP32 los pesos ocupan ≈195 MB; en FP16 ≈98 MB; en INT8 ≈49 MB (no se distribuyen checkpoints cuantizados, son estimaciones de conversión manual).
-- VRAM estimada para inferencia: menos de 1 GB para el modelo en FP32; entre 1 y 2 GB si se añade el overhead de PyTorch, activaciones y un lote pequeño. Con FP16 se reduce aproximadamente a la mitad.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria es suficiente, incluidas RTX 4090, RTX 3060, GTX 1650 o incluso iGPU recientes. No requiere A100 ni H100.
-- Inferencia en CPU: viable, dado el tamaño del modelo; también es ejecutable en Apple Silicon. No se publican cifras de latencia en CPU.
-- Opciones de despliegue: paquete Python propio (`pip install git+https://github.com/fbabd/langaai.git`) sobre PyTorch. No hay soporte para vLLM, TGI, llama.cpp, Ollama ni otros servidores de inferencia de LLM, porque no es un modelo de texto y su arquitectura requiere código de carga específico.
-- Gestión del checkpoint: el loader descarga los pesos por HTTPS y los almacena en `langaai/checkpoints/langaai.pt`; se puede predescargar con `langaai download`, servir desde otra URL con `LANGAAI_CHECKPOINT_URL` o usar una copia local con `LANGAAI_CHECKPOINT=/ruta/langaai.pt`.
-- Latencia y throughput: no se han publicado mediciones. Por el tamaño de parámetros y la ventana de 1.024 tokens, cabe esperar latencias de milisegundos por lote en GPU moderna, pero es una estimación no verificada.
-- Dependencia crítica de versión: el checkpoint exige `transformers>=5.0`; cargarlo con 4.x falla con claves ausentes en `rotary_embeddings.inv_freq` de cada capa.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (48,8 M parametros, ~195 MB de pesos); en la practica cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, A100, H100); el modelo no aprovecha aceleradores de gama alta por su tamano.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas y en CPU.
+- Opciones de despliegue: el paquete propio `langaai` (instalable desde GitHub), con CLI y API Python; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo autoregresivo estandar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Condicionado por antígeno | Licencia | Formato |
+| Modelo | Parametros | Contexto | Condicionado por antigeno | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LangAAI | 48,8 M (33,3 M congelados) | 1.024 tokens conjuntos | Sí | MIT | torch.save (`langaai.pt`) |
-| facebook/esm2_t12_35M_UR50D (backbone congelado) | ≈35 M (según la denominación del modelo base) | no disponible | No | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| Modelos de anticuerpos sin condicionamiento por antígeno (categoría en la que se citan IgLM, AntiBERTy o ABLang) | no disponible | no disponible | No | no disponible | no disponible |
+| LangAAI | 48,8 M | 1.024 tokens conjuntos | Si | MIT | Hugging Face + GitHub |
+| ESM-2 (`esm2_t12_35M_UR50D`) | 35 M | 1.024 tokens | No | MIT | Hugging Face |
+| Antiberty / modelos de anticuerpos tipo BERT | no disponible | no disponible | No (solo anticuerpo) | variable | Hugging Face |
 
-Advertencia: los modelos de la tercera fila se mencionan únicamente como referencia de categoría funcional. No se dispone de sus especificaciones verificadas en la información proporcionada, por lo que no se incluyen cifras ni resultados comparativos. La diferencia conceptual verificable es que LangAAI incorpora la secuencia del antígeno en una pila de atención conjunta, mientras que los modelos de anticuerpo convencionales procesan solo la secuencia del anticuerpo.
+La comparativa se limita a ESM-2 como backbone de referencia y a la categoria generica de modelos de lenguaje de anticuerpos; no se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- `score_sequence` no es un predictor de afinidad de unión: es una log-verosimilitud de reconstrucción enmascarada. Para estimar afinidad hay que entrenar un regresor propio sobre `cls_embedding`.
-- No existe validación estructural: el modelo es puramente secuencial y nunca ve estructuras.
-- Los rangos de CDR deben proporcionarlos el usuario. No se incluye ninguna herramienta de numeración de CDR, por lo que el modelo no puede localizar CDR-H3 en una secuencia cruda.
-- Los antígenos de más de ≈780 residuos desplazan la secuencia conjunta por encima de los 1.024 tokens vistos en entrenamiento: la inferencia se ejecuta, pero fuera de distribución.
-- Solo admite proteínas: no procesa nucleótidos, ni residuos modificados más allá de `X`, ni complejos con múltiples antígenos.
-- Dependencia estricta de `transformers>=5.0`; cargar el checkpoint con 4.x produce errores por claves ausentes.
-- El repositorio de Hugging Face contiene solo los pesos; el código de carga e inferencia vive en GitHub, lo que añade una dependencia externa al pipeline. Se observa además una discrepancia de capitalización entre `github.com/fbabd/LangAAI` y el `git+https://github.com/fbabd/langaai.git` indicado en la model card.
-- La model card declara `inference: false`, de modo que no hay widget de inferencia alojado en el Hub.
-- El modelo registra 0 descargas y 0 me gusta, y no presenta resultados de benchmarks ni validación independiente publicados; su comportamiento real en producción es desconocido.
-- La sección de citación de la model card está vacía, lo que dificulta la atribución académica.
-- No se documenta la composición del dataset de entrenamiento (especies, origen de los repertorios, proporción de pares anticuerpo-antígeno, número de tokens), por lo que no se pueden evaluar sesgos de cobertura ni de germline.
-- La licencia MIT permite uso comercial de pesos y código, pero no ofrece garantías de rendimiento ni de idoneidad para uso clínico o diagnóstico; cualquier aplicación regulada exige validación propia.
+- `score_sequence` no es un predictor de afinidad de union: es una log-verosimilitud de reconstruccion enmascarada. Para afinidad hay que entrenar un regresor propio sobre `cls_embedding`.
+- No hay validacion estructural: todo el modelado es secuencial y no ve ni predice estructuras tridimensionales.
+- Los intervalos de CDR deben proporcionarse manualmente; no se incluye herramienta de numeracion (por ejemplo, ANARCI), por lo que el modelo no localiza CDR-H3 en una secuencia cruda.
+- Antigenos de mas de ~780 residuos empujan la secuencia conjunta por encima de los 1.024 tokens vistos en entrenamiento; el modelo funciona, pero fuera de distribucion.
+- Solo secuencias de proteinas: no admite nucleotidos, residuos modificados mas alla de `X` ni complejos multi-antigeno.
+- Requiere `transformers>=5.0`; cargarlo con la version 4.x falla por claves ausentes en `rotary_embeddings.inv_freq`.
+- Riesgo de alucinacion: como modelo de lenguaje, puede generar secuencias plausibles pero no funcionales; toda propuesta requiere validacion experimental.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre datos de anticuerpos posiblemente sesgados hacia ciertos germlines o familias, las predicciones pueden favorecer esos patrones.
+- Licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
+- Modelo con cero descargas y cero likes en el momento de la consulta: madurez y validacion por la comunidad no acreditadas.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/faisalashraf/langaai
-- Código y documentación: https://github.com/fbabd/LangAAI
-- Documentación del CLI: https://github.com/fbabd/langaai/blob/main/docs/cli.md
-- Modelo base: https://huggingface.co/facebook/esm2_t12_35M_UR50D
-- Perfil del autor en Hugging Face: https://huggingface.co/faisalashraf
-- Paper o publicación asociada: no disponible (la sección de citación de la model card está vacía)
+- Hugging Face: https://huggingface.co/faisalashraf/langaai
+- Repositorio GitHub: https://github.com/fbabd/LangAAI
+- Documentacion de la CLI: https://github.com/fbabd/langaai/blob/main/docs/cli.md
+- Modelo base ESM-2: https://huggingface.co/facebook/esm2_t12_35M_UR50D

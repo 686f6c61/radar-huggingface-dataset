@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "guo925658/efficient-transfer",
+  "slug": "guo925658-efficient-transfer",
+  "author": "guo925658",
+  "url": "https://huggingface.co/guo925658/efficient-transfer",
+  "created_at": "2026-12-14T03:11:39.000Z",
+  "updated_at": "2026-12-14T03:12:46.000Z",
+  "license": "mixed",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "vision-transformer",
+    "efficient-attention",
+    "hybrid-attention",
+    "linear-attention",
+    "diffusion",
+    "image-classification",
+    "text-to-image",
+    "arxiv:2611.31770",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 163717407,
+  "storage_human": "164 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "W11 Black screen on Desktop. Explorer issue - Windows 11 Forum",
+      "url": "https://www.elevenforum.com/t/w11-black-screen-on-desktop-explorer-issue.43327/",
+      "snippet": "Dec 27, 2025 · Hello. 1st post here as I am having a dreadful issue. I was transferring some files form a my PC to a smartphone and …"
+    }
+  ]
+}

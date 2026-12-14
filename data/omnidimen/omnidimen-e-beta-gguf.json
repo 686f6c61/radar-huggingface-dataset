@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "OmniDimen/OmniDimen-e-beta-GGUF",
+  "slug": "omnidimen-omnidimen-e-beta-gguf",
+  "author": "OmniDimen",
+  "url": "https://huggingface.co/OmniDimen/OmniDimen-e-beta-GGUF",
+  "created_at": "2026-12-10T04:25:20.000Z",
+  "updated_at": "2026-12-10T05:17:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:OmniDimen/OmniDimen-e-beta",
+    "base_model:quantized:OmniDimen/OmniDimen-e-beta",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 1063,
+  "trending_score": 0,
+  "parameters": 30697345596,
+  "parameters_human": "30.70B",
+  "storage_bytes": 81299315223,
+  "storage_human": "81.3 GB",
+  "context_length": 262144,
+  "base_model": "OmniDimen/OmniDimen-e-31B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

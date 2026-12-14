@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Buenos Aires - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Buenos_Aires",
-      "snippet": "Buenos Aires, [c] officially the Autonomous City of Buenos Aires, [d] is the capital and largest city of Argentina. It is located on the …"
-    },
-    {
-      "title": "Buenos Aires — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Buenos_Aires",
-      "snippet": "Buenos Aires [bɥenɔz‿ɛʁ]2 (en espagnol : [ˌb u̯ enos ˈa i̯ ɾes]3), officiellement la ville autonome de Buenos Aires (en espagnol : …"
-    },
-    {
-      "title": "Buenos Aires - Argentina",
-      "url": "https://buenosaires-ar.com/",
-      "snippet": "Buenos Aires' grid layout from its 1580 founding contrasts with its European flair. Its belle époque architecture earned it the \" Paris of …"
-    },
-    {
-      "title": "Buenos Aires Travel Guide: Things to Do, See & Plan ...",
-      "url": "https://allaboutbuenosaires.com/",
-      "snippet": "Planning a trip or thinking about living in Buenos Aires? This complete guide covers the best things to do, where to stay, travel costs, …"
-    },
-    {
-      "title": "Buenos Aires | History, Climate, Population, Map, Meaning, & Facts ...",
-      "url": "https://www.britannica.com/place/Buenos-Aires",
-      "snippet": "1 day ago · Buenos Aires is the capital of Argentina. It is one of Latin America’s most important ports and most populous cities, as …"
-    }
-  ]
+  "sources": []
 }

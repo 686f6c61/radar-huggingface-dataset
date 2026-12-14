@@ -2,83 +2,91 @@
 
 ## Resumen
 
-El modelo `amd/stable-diffusion-1.5-amdnpu-medusa` es una variante optimizada de Stable Diffusion 1.5 desarrollada por AMD para ejecutar el pipeline completo de generación de imágenes en las NPU integradas de los procesadores Ryzen AI. Se trata de una adaptación del repositorio `amd/stable-diffusion-1.5-amdnpu` que incorpora la técnica Medusa, una optimización específica de AMD para acelerar los pasos de denoising del UNet en hardware NPU. El modelo se distribuye en formato ONNX, con los componentes principales (UNet y VAE decoder) reestructurados para aprovechar el acelerador NPU, mientras que el text encoder, tokenizer y scheduler se mantienen compartidos con la versión para GPU.
+`amd/stable-diffusion-1.5-amdnpu-medusa` es una conversión del modelo de difusión texto-a-imagen Stable Diffusion 1.5, publicada por AMD y optimizada para ejecutarse en las NPU (unidades de procesamiento neuronal) de los procesadores AMD Ryzen AI. El modelo base es el conocido Stable Diffusion 1.5, desarrollado originalmente por Runway ML en colaboración con Stability AI, y esta versión concreta aplica cuantización y exportación a formato ONNX para aprovechar la aceleración por hardware de las NPU integradas en las plataformas AMD.
 
-Esta ficha es relevante porque permite ejecutar generación de imágenes por difusión en equipos sin GPU dedicada, utilizando únicamente la NPU integrada en los APU Ryzen AI, lo que reduce costes y consumo energético en entornos de edge computing y estaciones de trabajo ligeras. El modelo mantiene las capacidades del Stable Diffusion 1.5 original, incluyendo la generación de imágenes fotorrealistas a partir de prompts de texto, con una licencia CreativeML OpenRAIL-M que permite uso comercial bajo ciertas restricciones.
+La relevancia de esta ficha radica en que ejemplifica la tendencia de llevar modelos generativos de imagen a hardware de consumo con aceleradores dedicados de bajo consumo energético, en lugar de depender exclusivamente de GPUs discretas. El sufijo "medusa" hace referencia a la técnica de decodificación especulativa Medusa, aunque en el contexto de un modelo de difusión texto-a-imagen la información disponible no detalla su aplicación concreta.
+
+Se trata de un repositorio con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face, con un tamaño de 13,9 GB, lo que sugiere pesos en precisión completa o cuantización moderada junto con los artefactos ONNX necesarios para el despliegue en NPU. No se han publicado resultados de benchmarks ni detalles de entrenamiento adicionales en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Latent Diffusion Model (UNet + VAE + CLIP ViT-L/14 text encoder) |
-| Parametros totales | no disponible (el modelo original SD 1.5 tiene ~860M en el UNet, pero no se especifica para esta variante) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica, es texto a imagen; el text encoder CLIP tiene un máximo de 77 tokens) |
-| Tipos de cuantizacion | no especificada (el tag "Quantization" indica que está cuantizado, pero no se detalla el tipo ni el bit-width) |
-| Idiomas soportados | en (inglés) |
-| Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | ONNX (con algunos componentes en safetensors según los tags) |
+| Arquitectura | Difusion latente (UNet + VAE + text encoder CLIP), exportada a ONNX |
+| Parametros totales | no disponible (el modelo base SD 1.5 ronda los 860 M en la UNet, pero no se confirma en esta ficha) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; el text encoder CLIP acepta hasta 77 tokens) |
+| Tipos de cuantizacion | Cuantizacion para Ryzen AI NPU (niveles exactos no disponibles) |
+| Idiomas soportados | en (ingles) |
+| Licencia | creativeml-openrail-m |
+| Formato de pesos | ONNX (con artefactos de cuantizacion para NPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Stable Diffusion 1.5, un Latent Diffusion Model que combina un autoencoder VAE, un UNet para el proceso de denoising en el espacio latente y un text encoder CLIP ViT-L/14 preentrenado para convertir los prompts en embeddings condicionantes. El entrenamiento original se realizó sobre el dataset LAION-5B, con un proceso de difusión latente que reduce la dimensionalidad del espacio de generación. En esta variante de AMD, el UNet y el VAE decoder se han exportado y reestructurado específicamente para ejecutarse en NPU, utilizando técnicas de cuantización y optimización de grafos ONNX. La variante Medusa añade una capa adicional de optimización, aunque no se proporcionan detalles técnicos sobre su implementación en la documentación disponible. No se indica si se realizó un reentrenamiento o si es una conversión directa del modelo original.
+El modelo base Stable Diffusion 1.5 es una arquitectura de difusion latente que combina una UNet para el proceso de eliminacion de ruido, un autoencoder variacional (VAE) para comprimir y reconstruir imagenes en el espacio latente, y un text encoder basado en CLIP (ViT-L/14) que condiciona la generacion sobre el prompt de texto. Esta version de AMD mantiene esa arquitectura pero la exporta a ONNX y la cuantiza para su ejecucion en la NPU de Ryzen AI, lo que implica una conversion del grafo computacional y una calibracion de cuantizacion para mantener la calidad visual con precision reducida.
+
+No se dispone de informacion sobre el proceso de entrenamiento original mas alla de lo publico de SD 1.5 (entrenado sobre el dataset LAION-5B con filtrado, con etapas de ajuste fino y tecnicas de guidance). Tampoco se detalla en la informacion proporcionada como se aplica la decodificacion Medusa ni que innovaciones adicionales incorpora la conversion de AMD. Los papers referenciados en los tags (arXiv:2112.10752 para latent diffusion, arXiv:2103.00020 para CLIP y arXiv:2205.11487 para eDiff-I) corresponden a los trabajos fundacionales del modelo base.
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas a partir de prompts de texto en inglés, con resolución típica de 512x512 píxeles.
-- Edición de imágenes mediante inpainting y outpainting (si se combina con el pipeline adecuado, aunque no se incluye en este repositorio).
-- Control de estilo y composición mediante prompts detallados, gracias al text encoder CLIP.
-- Ejecución completamente local en hardware AMD con NPU, sin necesidad de conexión a internet ni servicios en la nube.
-- Integración con el ecosistema de Hugging Face Diffusers, ya que la estructura de carpetas (scheduler, text_encoder, tokenizer, unet, vae_decoder) es compatible con el pipeline estándar.
-- No soporta tool calling, agentes ni razonamiento multi-paso; es exclusivamente un modelo de generación de imágenes.
+- Generacion de imagenes a partir de descripciones textuales (text-to-image) en ingles.
+- Condicionamiento por prompt con el text encoder CLIP, incluyendo soporte de negative prompts segun el pipeline estandar de difusion.
+- Ejecucion acelerada en NPU de AMD Ryzen AI mediante ONNX Runtime y cuantizacion especifica.
+- Compatibilidad con el ecosistema diffusers y stable-diffusion-diffusers segun los tags del repositorio.
+- No se documentan capacidades de tool calling, agentes, vision de entrada ni audio.
+- Capacidad multilingue limitada al ingles, segun el campo de idiomas del repositorio.
 
 ## Casos de uso
 
-- Generación de imágenes en equipos sin GPU dedicada: ideal para portátiles y mini-PCs con procesadores Ryzen AI, permitiendo a diseñadores y desarrolladores crear prototipos visuales sin depender de hardware gráfico costoso.
-- Automatización de contenido visual en entornos de edge computing: se puede desplegar en dispositivos con NPU para generar imágenes bajo demanda en aplicaciones de publicidad, marketing o redes sociales, con baja latencia y consumo energético reducido.
-- Creación de datasets sintéticos para entrenamiento de otros modelos: al ejecutarse localmente, permite generar grandes volúmenes de imágenes etiquetadas sin costes de API, útil para investigación en visión por computador.
-- Asistencia creativa en flujos de diseño: los artistas pueden iterar rápidamente sobre conceptos visuales usando prompts, con la ventaja de que el modelo se ejecuta en el propio equipo, manteniendo la privacidad de los borradores.
-- Educación y demostraciones técnicas: sirve como ejemplo de despliegue de modelos de difusión en hardware heterogéneo, mostrando cómo optimizar ONNX para NPU en talleres y cursos de IA.
-- Generación de imágenes para documentación técnica o presentaciones: los desarrolladores pueden crear ilustraciones personalizadas para manuales, slides o diagramas sin salir del entorno de desarrollo.
+- Generacion de imagenes en portatiles y equipos de sobremesa con Ryzen AI: el modelo se ejecuta en la NPU integrada, lo que permite crear ilustraciones y conceptos visuales sin GPU discreta y con menor consumo energetico.
+- Prototipado rapido de assets para videojuegos y aplicaciones: artistas tecnicos pueden generar variaciones de personajes, entornos o iconos en local, integrando el modelo en herramientas internas mediante ONNX Runtime.
+- Generacion de imagenes en entornos con restricciones de privacidad: al ejecutarse en local sobre la NPU, los prompts y las imagenes no salen del equipo, lo que resulta adecuado para material sensible o confidencial.
+- Automatizacion de contenido editorial: generacion de imagenes de apoyo para blogs, documentacion o presentaciones dentro de pipelines que ya dispongan de hardware Ryzen AI, reduciendo la dependencia de servicios en la nube.
+- Educacion e investigacion en eficiencia de modelos: sirve como caso de estudio de cuantizacion y despliegue de modelos de difusion en aceleradores de bajo consumo, util para comparar calidad frente a ejecuciones en GPU.
+- Pruebas de integracion en aplicaciones de escritorio: desarrolladores que distribuyan software para plataformas AMD pueden empaquetar el modelo ONNX y ofrecer generacion de imagenes offline como funcionalidad nativa.
+- Demos y talleres sobre IA generativa en hardware de consumo: permite mostrar difusion latente en un portatil sin GPU dedicada, con latencias dependientes del modelo de Ryzen AI concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan métricas de velocidad, latencia o calidad de imagen para esta variante Medusa en comparación con el modelo original o con otras implementaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere un procesador AMD Ryzen AI con NPU integrada (por ejemplo, las series Ryzen 7040 o posteriores con motor XDNA).
-- No se especifica la cantidad de VRAM necesaria, ya que la inferencia se realiza en la NPU, no en la GPU. La memoria del sistema (RAM) debe ser suficiente para cargar los modelos ONNX, que en conjunto ocupan aproximadamente 1.3 GB.
-- No es compatible con GPUs convencionales en esta versión específica, aunque los componentes compartidos (text encoder, tokenizer, scheduler) pueden ejecutarse en CPU o GPU.
-- Para el despliegue se recomienda usar el repositorio `sd-sandbox` de AMD, que proporciona el código de ejemplo y las instrucciones de ejecución.
-- El formato ONNX permite su uso con ONNX Runtime, pero no se mencionan herramientas específicas como vLLM, llama.cpp u Ollama, que son para modelos de lenguaje.
+- Hardware objetivo: NPU de AMD Ryzen AI (procesadores de las generaciones recientes con unidad neuronal integrada); no se especifica la generacion minima compatible.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo se ejecuta en la NPU y en memoria del sistema. El repositorio ocupa 13,9 GB, por lo que se recomienda al menos 16 GB de RAM para manejar los artefactos ONNX y los pesos cuantizados.
+- GPU recomendadas: no disponibles para esta conversion; el modelo esta pensado para NPU, aunque los artefactos ONNX podrian ejecutarse en CPU o GPU mediante ONNX Runtime, sin garantias de rendimiento.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: ONNX Runtime con el proveedor de ejecucion de Ryzen AI; el pipeline text-to-image de diffusers figura entre los tags, pero la ruta de despliegue recomendada es la NPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| amd/stable-diffusion-1.5-amdnpu-medusa | Latent Diffusion (SD 1.5) | ONNX | NPU AMD Ryzen AI | CreativeML OpenRAIL-M | Hugging Face |
-| stable-diffusion-v1-5/stable-diffusion-v1-5 | Latent Diffusion (SD 1.5) | PyTorch / safetensors | GPU (CUDA) | CreativeML OpenRAIL-M | Hugging Face |
-| amd/stable-diffusion-1.5-amdnpu | Latent Diffusion (SD 1.5) | ONNX | NPU AMD Ryzen AI | CreativeML OpenRAIL-M | Hugging Face |
+| amd/stable-diffusion-1.5-amdnpu-medusa | no disponible (base SD 1.5) | 512x512 tipico en SD 1.5 | creativeml-openrail-m | Gated en Hugging Face | Optimizado para NPU Ryzen AI |
+| Stable Diffusion 1.5 (original) | ~860 M (UNet) | 512x512 | creativeml-openrail-m | Publico | Referencia de calidad y ecosistema |
+| Stable Diffusion XL | ~2,6 B (UNet) | 1024x1024 | creativeml-openrail-m | Publico | Mayor calidad, mas recursos |
+| SDXL Turbo / LCM | segun variante | 512-1024 | variable | Publico | Enfoque en generacion rapida |
 
-La diferencia principal entre la variante Medusa y la variante estándar de AMD es la optimización adicional para acelerar el denoising, aunque no se documentan los detalles técnicos ni las ganancias de rendimiento. Frente al modelo original, esta versión sacrifica flexibilidad de hardware (solo NPU) a cambio de eficiencia en dispositivos sin GPU.
+La comparacion directa de rendimiento no es posible con los datos disponibles; la diferencia principal de esta version de AMD es el soporte de NPU y la cuantizacion, no una mejora en calidad de generacion.
 
 ## Limitaciones y advertencias
 
-- El modelo hereda los sesgos y limitaciones del Stable Diffusion 1.5 original, incluyendo posibles representaciones estereotipadas o inexactas de ciertos grupos demográficos, profesiones o escenarios.
-- Puede generar contenido inapropiado o dañino si se le pide explícitamente, a pesar de los filtros de seguridad del pipeline original. Se recomienda implementar medidas de moderación adicionales en entornos de producción.
-- La generación de imágenes puede presentar alucinaciones visuales, como objetos deformados, texto ilegible o anatomía incorrecta, especialmente con prompts complejos o poco comunes.
-- El modelo solo soporta prompts en inglés; no se ha entrenado ni optimizado para otros idiomas, lo que limita su uso en contextos multilingües.
-- La licencia CreativeML OpenRAIL-M permite uso comercial, pero impone restricciones sobre el uso del modelo para generar contenido ilegal, difamatorio o que viole los derechos de terceros. Es obligatorio revisar los términos completos de la licencia antes de su despliegue.
-- No se proporciona información sobre la robustez del modelo frente a ataques adversarios o sobre su comportamiento en escenarios de alta concurrencia. La ejecución en NPU puede tener limitaciones de throughput no documentadas.
+- Modelo limitado al idioma ingles; los prompts en otros idiomas pueden degradar la calidad.
+- Riesgo de sesgos y estereotipos heredados de los datos de entrenamiento del modelo base (LAION-5B), incluyendo sesgos de genero, raza y cultura.
+- Posibilidad de generar contenido inapropiado o no seguro si no se aplican filtros de seguridad externos.
+- La cuantizacion para NPU puede introducir perdida de calidad visual respecto al modelo original en precision completa; no se documenta el grado de degradacion.
+- Licencia CreativeML OpenRAIL-M: permite uso comercial pero impone restricciones de uso responsable y prohibiciones sobre determinados fines; es necesario revisar los terminos completos antes de desplegar en produccion.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas en CI/CD.
+- Dependencia de hardware AMD Ryzen AI: el rendimiento fuera de esa plataforma no esta garantizado.
+- No se documentan resultados de benchmarks ni latencias, por lo que la evaluacion de rendimiento debe hacerse de forma empirica.
+- El termino "medusa" sugiere decodificacion especulativa, pero su aplicacion en un modelo de difusion no esta explicada en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/amd/stable-diffusion-1.5-amdnpu-medusa
-- Modelo base original: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Repositorio de ejemplo de AMD (sd-sandbox): https://github.com/amd/sd-sandbox
-- Modelo AMD sin variante Medusa: https://huggingface.co/amd/stable-diffusion-1.5-amdnpu
-- Anuncio de colaboración AMD-Stability AI: https://stability.ai/news-updates/stable-diffusion-now-optimized-for-amd-radeon-gpus
-- Paper de Latent Diffusion Models: https://arxiv.org/abs/2112.10752
-- Paper de CLIP: https://arxiv.org/abs/2103.00020
-- Paper de Imagen (referencia para text encoder): https://arxiv.org/abs/2205.11487
+- Hugging Face: https://huggingface.co/amd/stable-diffusion-1.5-amdnpu-medusa
+- Paper de difusion latente (referenciado en tags): https://arxiv.org/abs/2112.10752
+- Paper de CLIP (referenciado en tags): https://arxiv.org/abs/2103.00020
+- Paper de eDiff-I (referenciado en tags): https://arxiv.org/abs/2205.11487
+- Documentacion de AMD Ryzen AI: no disponible en la informacion proporcionada
+- Repositorio de diffusers: no disponible en la informacion proporcionada

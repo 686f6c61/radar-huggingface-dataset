@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Outlook",
-      "url": "https://www.outlook.com/welearn365.com",
-      "snippet": ""
-    },
-    {
-      "title": "Outlook",
-      "url": "https://outlook.com/owa/schools.Nyc.gov",
-      "snippet": ""
-    },
-    {
-      "title": "Outlook",
-      "url": "https://pod51034.outlook.com/owa/",
-      "snippet": "Outlook ... Outlook"
-    },
-    {
-      "title": "ps.outlook.com",
-      "url": "https://ps.outlook.com/Powershell",
-      "snippet": "Shërbimi Outlook për menaxhimin e email-eve dhe kalendarit tuaj."
-    },
-    {
-      "title": "Outlook.com",
-      "url": "https://olmoauth.outlook.com/api/googleoauthredir/com.microsoft.office.outlook:/mac/google/oauth2redirect",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

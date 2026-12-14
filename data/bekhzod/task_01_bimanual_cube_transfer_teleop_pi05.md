@@ -2,103 +2,100 @@
 
 ## Resumen
 
-El modelo `Bekhzod/TASK_01_bimanual_cube_transfer_teleop_pi05` es un ajuste fino de la política robótica vision-lenguaje-acción π₀.₅ (Pi05) de Physical Intelligence, publicado por el usuario Bekhzod en Hugging Face. Se trata de una política de imitación entrenada con LeRobot para una tarea concreta de manipulación bimanual: coger un cubo con el brazo derecho, dejarlo en el centro y depositarlo en una caja con el brazo izquierdo. El modelo parte de `lerobot/pi05_base` y se ha especializado mediante aprendizaje por imitación sobre 75 episodios de teleoperación.
+Este repositorio contiene un ajuste fino (fine-tuning) de π₀.₅ (Pi05), un modelo Vision-Language-Action (VLA) desarrollado por Physical Intelligence y adaptado a la librería LeRobot de Hugging Face. El modelo base está diseñado para generalizar a entornos y situaciones no vistos durante el entrenamiento, y en este caso concreto se ha especializado en una tarea de manipulación bimanual: coger un cubo con el brazo izquierdo, dejarlo en el centro y colocarlo en una caja con el brazo derecho.
 
-La relevancia de esta ficha no reside en el modelo base —que es un VLA de propósito general— sino en el ejemplo de flujo de trabajo completo de LeRobot: recogida de datos teleoperados, entrenamiento de una política y despliegue en un robot real. El modelo tiene 4.143.404.816 parámetros en formato safetensors, un repositorio de 9,4 GB y consume tres cámaras RGB de 480×640 junto con un vector de estado de 14 dimensiones para producir acciones de 14 dimensiones.
+El ajuste lo publica el usuario Bekhzod y está pensado para controlar un robot Fairino de dos brazos equipado con tres cámaras (superior, izquierda y derecha). El modelo consume el estado de 14 articulaciones y tres imágenes RGB de 480x640, y produce un vector de acción de 14 dimensiones a 30 FPS. No es un modelo de lenguaje: es una política de imitación entrenada sobre 75 episodios de teleoperación (45.568 fotogramas).
 
-Es, por tanto, un artefacto de robótica de imitación, no un modelo de lenguaje: no genera texto libre ni responde a instrucciones conversacionales, sino que mapea observaciones multimodales a comandos motores a 30 FPS. Su licencia Apache 2.0 permite reutilización y modificación.
+Su relevancia radica en que ejemplifica el flujo actual de la robótica open source: partir de un VLA preentrenado de gran escala y especializarlo con un dataset pequeño y bien definido para una tarea concreta, todo ello con licencia Apache 2.0 y ejecutable mediante las herramientas estándar de LeRobot.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) π₀.₅ (Pi05), implementación LeRobot adaptada de OpenPI |
-| Parametros totales | 4.143.404.816 |
+| Arquitectura | Vision-Language-Action (VLA) basada en π₀.₅ (Pi05), transformer multimodal con entrada visual y de estado |
+| Parametros totales | 4.143.404.816 (≈4,14 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo robótico; no procesa lenguaje natural como salida) |
+| Longitud de contexto | no disponible (no aplica en el sentido de LLM; ventana de observación por paso de control) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ) |
+| Idiomas soportados | no disponible (el modelo no procesa lenguaje natural como tarea principal; recibe una instrucción de tarea en texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `lerobot`) |
-| Modelo base | `lerobot/pi05_base` |
-| Tipo de robot | Fairino |
-| Cámaras | `top`, `left`, `right` (3×480×640 RGB) |
-| Entrada de estado | `observation.state` de forma `(14,)` |
-| Salida de acción | `action` de forma `(14,)` |
-| Frecuencia de datos | 30 FPS |
-| Repositorio | 9,4 GB |
-| Pipeline | robotics |
+| Formato de pesos | safetensors (librería lerobot) |
+| Modelo base | lerobot/pi05_base |
+| Tipo de robot | Fairino (bimanual) |
+| Cámaras de entrada | top, left, right (3 x 480 x 640) |
+| Dimensión de estado | 14 |
+| Dimensión de acción | 14 |
+| Frecuencia de control | 30 FPS |
+| Tamaño del repositorio | 18,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de π₀.₅, la evolución de π₀ de Physical Intelligence orientada a generalización en entornos abiertos. La implementación utilizada es la de LeRobot, adaptada del repositorio OpenPI de la propia compañía. La arquitectura es de tipo vision-lenguaje-acción: procesa simultáneamente observaciones visuales de tres cámaras y un vector propioceptivo de 14 dimensiones, y emite directamente un vector de acción de 14 dimensiones que corresponde a las articulaciones del robot bimanual Fairino.
+El modelo es un VLA de tipo π₀.₅, la evolución del π₀ de Physical Intelligence orientada a la generalización en entornos abiertos. La implementación utilizada es la de LeRobot, adaptada del repositorio OpenPI. La política recibe como observación el estado articular (vector de 14 dimensiones) y tres flujos de imagen (cámaras superior, izquierda y derecha a 480x640) y emite directamente un vector de acción de 14 dimensiones, sin un módulo de planificación explícito separado.
 
-El entrenamiento se realizó por imitación sobre el dataset `Bekhzod/TASK_01_bimanual_cube_transfer_teleop_train`, compuesto por 75 episodios y 49.128 fotogramas a 30 FPS. La configuración reportada incluye 20.000 pasos de entrenamiento, batch size de 32, optimizador AdamW, learning rate de 2,5e-05 y semilla 1000, sobre LeRobot 0.6.1. No se documenta el uso de RLHF, DPO ni fases de refuerzo adicionales; se trata de aprendizaje supervisado puro sobre demostraciones teleoperadas.
+El ajuste fino se realizó sobre el dataset `Bekhzod/TASK_01_bimanual_cube_transfer_teleop_train`, compuesto por 75 episodios de teleoperación y 45.568 fotogramas a 30 FPS, con la instrucción de tarea "coger el cubo con el brazo izquierdo, dejarlo en el centro y colocarlo en la caja con el brazo derecho". La configuración de entrenamiento fue de 20.000 pasos, batch de 32, optimizador AdamW, tasa de aprendizaje 2,5e-5, semilla 1000 y LeRobot 0.6.1. No se documentan detalles sobre el dataset de preentrenamiento del modelo base ni sobre el uso de RLHF o DPO en esta especialización.
 
 ## Capacidades
 
-- Control motor bimanual: genera acciones de 14 dimensiones para un robot Fairino con dos brazos.
-- Percepción visual multi-cámara: integra tres vistas simultáneas (superior, izquierda y derecha) a 480×640.
-- Ejecución de una tarea específica de manipulación: recoger un cubo con el brazo derecho, colocarlo en el centro y meterlo en una caja con el brazo izquierdo.
-- Política de imitación en tiempo real: entrenada para operar a 30 FPS sobre datos teleoperados.
-- Integración con el ecosistema LeRobot: compatible con `lerobot-rollout` para despliegue y `lerobot-train` para reentrenamiento.
-- No soporta tool calling, function calling, agentes multi-paso ni generación de texto: es un modelo de acción, no un asistente conversacional.
-- Capacidades multilingües: no disponibles; el modelo no produce lenguaje natural.
+- Control robótico bimanual: genera acciones de 14 dimensiones para un robot Fairino de dos brazos.
+- Percepción visual multi-cámara: integra tres vistas simultáneas (superior, izquierda y derecha) para localizar objetos y planificar la manipulación.
+- Ejecución de instrucciones de tarea en lenguaje natural: acepta una descripción textual de la tarea (por ejemplo, la cadena de pick-and-place bimanual) como condicionamiento.
+- Manipulación pick-and-place: transferencia de un cubo entre brazos y colocación en una caja.
+- Política de imitación: reproduce comportamientos aprendidos de teleoperación a 30 FPS.
+- Integración con LeRobot: compatible con `lerobot-rollout` y `lerobot-train`.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento matemático ni generación de texto general.
 
 ## Casos de uso
 
-- Transferencia bimanual de objetos en línea de montaje: la política ejecuta la secuencia completa de coger, reposicionar y depositar un cubo, adecuada para tareas de pick-and-place con dos brazos coordinados.
-- Investigación en aprendizaje por imitación: sirve como referencia reproducible de un pipeline LeRobot completo, desde la teleoperación hasta el despliegue, con hiperparámetros documentados.
-- Prototipado de nuevas tareas por fine-tuning: al partir de `lerobot/pi05_base` y estar entrenado con LeRobot 0.6.1, se puede reajustar con un dataset propio para tareas de manipulación similares.
-- Validación de infraestructura robótica: útil para verificar cámaras, calibración y puertos de un robot Fairino antes de escalar a tareas más complejas.
-- Docencia y demostraciones: ejemplo tangible de VLA aplicado a robótica real, con comandos de despliegue incluidos en la model card.
-- Benchmark interno de políticas de imitación: punto de comparación para medir la calidad de nuevas políticas entrenadas sobre el mismo dataset o robot.
+- Automatización de pick-and-place bimanual en líneas de montaje: el modelo ejecuta la secuencia completa (coger con brazo izquierdo, transferir al centro, colocar con brazo derecho) sobre un robot Fairino, sustituyendo la programación explícita de trayectorias por una política aprendida.
+- Transferencia de piezas entre dos brazos: útil en celdas donde una sola mano no alcanza o donde se requiere pasar un objeto de un efector a otro; el modelo está entrenado exactamente para esa coordinación.
+- Prototipado rápido de tareas de manipulación: al partir de `lerobot/pi05_base`, un equipo puede grabar 75 episodios propios y reajustar la política en 20.000 pasos para una tarea nueva, lo que reduce el coste frente a entrenar desde cero.
+- Investigación en imitación bimanual: sirve como referencia reproducible (semilla, hiperparámetros y dataset públicos) para estudiar generalización de políticas VLA en tareas de coordinación de dos brazos.
+- Clasificación y colocación en cajas (bin picking): el escenario entrenado incluye depositar el objeto en una caja, por lo que es directamente aplicable a tareas de empaquetado sencillas.
+- Base para evaluación comparativa de VLAs: al ser un ajuste fino de π₀.₅ con licencia Apache 2.0, permite comparar el rendimiento de la política especializada frente al modelo base en la misma tarea.
+- Demostraciones y docencia en robótica: el flujo `lerobot-rollout` con `--strategy.type=base` permite ejecutar la política sin grabar episodios, lo que facilita demostraciones en laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación en robot real para esta política.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación en robot real para esta política.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 4.143 millones de parámetros en safetensors, el peso en precisión completa ronda los 8,3 GB solo en pesos, por lo que se requiere una GPU con al menos 12-16 GB para inferencia en FP16, aunque este cálculo no está confirmado por el autor.
-- GPU recomendadas: no disponibles; el autor no documenta hardware de referencia.
-- ¿Cabe en GPU de consumo? Probablemente en tarjetas con 16 GB o más (RTX 4080/4090), pero no está verificado.
-- Opciones de despliegue: `lerobot-rollout` con `--policy.path=Bekhzod/TASK_01_bimanual_cube_transfer_teleop_pi05` y `--strategy.type=base`; también `lerobot-train` para reentrenamiento con `--policy.path=lerobot/pi05_base`.
-- Latencia y throughput: no disponibles; los datos de entrenamiento están a 30 FPS, lo que sugiere que la política está pensada para operar a esa frecuencia, pero no se documenta el rendimiento real en inferencia.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 4,14 mil millones de parámetros, en FP16 el peso ronda los 8,3 GB, por lo que se necesita una GPU con al menos 12-16 GB para dejar margen a las tres imágenes de entrada y al resto del pipeline.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 4090 (24 GB) o una A100/H100 son opciones razonables; una RTX 3090 (24 GB) también debería ser suficiente en FP16.
+- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas de 16 GB o más en FP16; no se documenta cuantización que reduzca el requisito.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecución, `lerobot-train` para reentrenamiento). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: no disponibles. El control opera a 30 FPS, pero no se publican tiempos de inferencia por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `Bekhzod/TASK_01_bimanual_cube_transfer_teleop_pi05` | 4.143 M | no disponible | Manipulación bimanual específica | Apache 2.0 | Hugging Face |
-| `lerobot/pi05_base` | no disponible | no disponible | VLA de propósito general (base) | Apache 2.0 | Hugging Face |
-| π₀ (Pi0) de Physical Intelligence | no disponible | no disponible | VLA de propósito general | no disponible | OpenPI (código abierto) |
+| Bekhzod/TASK_01_bimanual_cube_transfer_teleop_pi05 | ≈4,14 mil M | VLA (π₀.₅ ajustado) | Apache 2.0 | Hugging Face | Especializado en tarea bimanual Fairino |
+| lerobot/pi05_base | no disponible | VLA (π₀.₅ base) | no disponible en la información | Hugging Face | Modelo base sin especializar; generalista |
+| π₀ (Pi0) de Physical Intelligence | no disponible | VLA | no disponible en la información | OpenPI (open source) | Predecesor de π₀.₅; menos orientado a generalización en entornos nuevos |
 
-No se dispone de datos de rendimiento comparables entre estas políticas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada para una única tarea y un único robot (Fairino); no generaliza a otras tareas sin reentrenamiento.
-- Sin evaluación publicada: no hay tasas de éxito en robot real, por lo que se desconoce su fiabilidad en producción.
-- Dependencia de la configuración de cámaras: los nombres e índices de cámara deben coincidir exactamente con las claves de observación (`top`, `left`, `right`); cualquier cambio invalida la política.
-- Dataset pequeño: 75 episodios y 49.128 fotogramas son una base limitada; el riesgo de sobreajuste y de fallo ante variaciones de iluminación, posición de objetos o distractores es alto.
-- Sin capacidades lingüísticas: no procesa instrucciones en lenguaje natural más allá de la tarea fijada en el entrenamiento; no debe evaluarse con benchmarks de texto.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume la responsabilidad sobre el comportamiento del robot y los riesgos físicos asociados.
-- Sin datos de cuantización ni de despliegue en GPU de consumo: la viabilidad en hardware modesto no está documentada.
-- Riesgo de alucinación motora: como toda política de imitación, puede generar acciones fuera de distribución ante estados no vistos, con riesgo de colisión o daño en el robot.
+- Especialización estrecha: la política está entrenada para una única tarea (transferencia bimanual de un cubo a una caja) y un único tipo de robot (Fairino); no se espera que generalice a otras tareas sin reajuste.
+- Sin evaluación publicada: no hay tasas de éxito en robot real, por lo que se desconoce su robustez ante cambios de posición de objetos, iluminación o distracciones.
+- Dependencia de la configuración de cámaras: los nombres y la disposición de las cámaras (`top`, `left`, `right`) deben coincidir exactamente con los del entrenamiento; un montaje distinto degradará el rendimiento.
+- Riesgo de sobreajuste al dataset: con solo 75 episodios, la variabilidad de escenarios es limitada y el modelo puede fallar fuera de la distribución de posiciones vistas.
+- Sesgos: no documentados, pero al derivar de teleoperación humana puede heredar sesgos en la forma de ejecutar la tarea.
+- Alucinación: no aplica en el sentido de generación de texto, pero la política puede producir acciones incorrectas o inseguras sin señal de confianza explícita.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `lerobot/pi05_base` y de los datos de teleoperación.
+- Uso en producción: requiere supervisión y protocolos de parada de seguridad, dado que no se documentan métricas de fiabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Bekhzod/TASK_01_bimanual_cube_transfer_teleop_pi05
 - Dataset de entrenamiento: https://huggingface.co/datasets/Bekhzod/TASK_01_bimanual_cube_transfer_teleop_train
 - Modelo base: https://huggingface.co/lerobot/pi05_base
-- Blog de π₀.₅ (Pi05): https://www.physicalintelligence.company/blog/pi05
-- Guía LeRobot pi05: https://huggingface.co/docs/lerobot/main/en/pi05
-- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Visualizar dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Bekhzod/TASK_01_bimanual_cube_transfer_teleop_train
-- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
-- Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Blog de π₀.₅ de Physical Intelligence: https://www.physicalintelligence.company/blog/pi05
+- Repositorio OpenPI: https://github.com/Physical-Intelligence/openpi
+- LeRobot (GitHub): https://github.com/huggingface/lerobot
+- Guía de pi05 en LeRobot: https://huggingface.co/docs/lerobot/main/en/pi05
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Bekhzod/TASK_01_bimanual_cube_transfer_teleop_train
+- Documentación de inferencia de LeRobot: https://huggingface.co/docs/lerobot/main/en/inference
