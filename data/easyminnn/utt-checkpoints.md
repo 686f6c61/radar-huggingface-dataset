@@ -2,77 +2,80 @@
 
 ## Resumen
 
-UTT checkpoints es un repositorio de puntos de control (checkpoints) de un modelo de robótica táctil, publicado por el usuario easyminnn en Hugging Face. No se trata de un modelo de lenguaje, sino de un conjunto de pesos de PyTorch orientados a tareas de percepción táctil en robótica, con pipeline declarado `robotics`. El repositorio contiene tres checkpoints de evaluación preservados byte a byte de sus respectivos entrenamientos, junto con metadatos de tamaño y suma de verificación.
+UTT checkpoints es un repositorio de puntos de control (checkpoints) de modelos de robótica táctil publicados por el usuario easyminnn en Hugging Face. No se trata de un modelo generativo de lenguaje, sino de un conjunto de pesos de PyTorch destinados a evaluación en tareas de robótica con percepción táctil, etiquetados con el pipeline `robotics`. El repositorio agrupa 36 checkpoints procedentes de distintas ejecuciones de entrenamiento, cada uno asociado a un identificador de evaluación, un número de paso y un commit de Git del código fuente de entrenamiento.
 
-La información disponible es muy escasa: la model card no describe la arquitectura interna, el tamaño en parámetros, la longitud de contexto ni los datos de entrenamiento. Lo único verificable es la existencia de tres evaluaciones identificadas como `baseline_100k`, `physics_30k` y `local_30k`, con sus pasos finales de entrenamiento (100 000, 30 000 y 30 000 respectivamente) y los commits de Git del código de entrenamiento asociado. El repositorio tiene cero descargas y cero likes en el momento de la consulta, y se creó y actualizó el 21 de noviembre de 2026.
+El propósito del repositorio es la preservación byte a byte de los pesos tal como se generaron durante el entrenamiento, de modo que los resultados sean reproducibles y auditables. Cada directorio de modelo incluye un `metadata.json` con el tamaño en bytes y el checksum SHA-256, y un `manifest.json` en la raíz lista todos los checkpoints confirmados. El tamaño total del repositorio es de 45,6 GB, lo que indica que se almacenan múltiples versiones completas de los pesos.
 
-Su relevancia actual es limitada y muy específica: sirve como material de reproducibilidad para quien quiera evaluar o comparar variantes de entrenamiento de un modelo táctil, no como un modelo listo para uso general. No hay información pública sobre el paper, el dataset ni los resultados de evaluación asociados.
+La relevancia para desarrolladores e investigadores radica en su uso como material de referencia para reproducir experimentos de robótica táctil, comparar variantes de entrenamiento (baseline, physics, local, observable, preserve) y verificar la integridad de los pesos. No hay información pública sobre la arquitectura, el número de parámetros ni el dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere red neuronal en PyTorch por los ficheros `.pt`, sin más detalle) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica táctil, no lingüístico) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pt`), con `metadata.json` por checkpoint (tamaño en bytes y SHA-256) |
+| Formato de pesos | PyTorch (`.pt`) |
+| Tamano del repositorio | 45,6 GB |
+| Numero de checkpoints | 36 |
+| Pipeline | robotics |
+| Etiquetas | tactile, robotics, pytorch |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura del modelo. Los artefactos son ficheros `.pt` de PyTorch, lo que indica pesos serializados de un modelo entrenado con ese framework, pero no se detalla si se trata de una CNN, un transformer, un modelo híbrido o una política de control. Tampoco se indica el número de parámetros ni la modalidad exacta de entrada (señales táctiles, imágenes de sensores, etc.), más allá de la etiqueta `tactile`.
+La información disponible no describe la arquitectura del modelo: no se indica si es un transformer, una red convolucional, un modelo híbrido o una política de control. Los checkpoints se organizan por familias de ejecución (`baseline`, `physics`, `local`, `observable`, `preserve`, `preserve_v3`, `preserve_v4`, `preserve_v5`, `preserve_v6`) y por número de paso de entrenamiento (25k, 30k, 50k, 75k, 100k, con una excepción en 30032). Cada familia apunta a un commit de Git concreto del código de entrenamiento, lo que sugiere que las variantes corresponden a cambios en la configuración o en el código de entrenamiento.
 
-Sobre el entrenamiento, solo se conocen los pasos finales y los commits de Git del código fuente: `baseline_100k` corresponde al paso 100 000 con el commit `9735936105f35d4befc2cabe9d1d18bf74623f9f`; `physics_30k` al paso 30 000 con el mismo commit; y `local_30k` al paso 30 000 con el commit `24f108fb56f28310bb9ec976c70d0ee099295c61`. No se documentan el número de tokens, la composición del dataset, ni si hubo RLHF, DPO u otras técnicas de alineación. Tampoco se describen innovaciones técnicas como decodificación especulativa o atención lineal.
+No se dispone de información sobre el número de tokens, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Dado el etiquetado `tactile` y `robotics`, es razonable inferir que el entrenamiento se realizó sobre datos de sensores táctiles en entornos robóticos, pero no hay detalles públicos que lo confirmen.
 
 ## Capacidades
 
-- Modelo orientado a robótica táctil (tag `tactile`), no a generación de texto ni a tareas lingüísticas.
-- No se documentan capacidades de razonamiento, código, matemáticas o visión.
-- No se indica soporte de tool calling ni de function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades multilingües (no aplica en principio).
-- No se declaran capacidades especiales como modo de pensamiento, audio o visión.
-- La única funcionalidad verificable es la carga de los tres checkpoints para evaluación o comparación de variantes de entrenamiento.
+- Evaluación de políticas o modelos de percepción táctil en robótica, según el etiquetado del repositorio.
+- Reproducción de experimentos de entrenamiento mediante checkpoints intermedios (25k, 30k, 50k, 75k, 100k pasos).
+- Comparación entre variantes de entrenamiento (`baseline`, `physics`, `local`, `observable`, `preserve` y sus versiones v3 a v6).
+- Verificación de integridad de pesos mediante checksums SHA-256 incluidos en `metadata.json`.
+- No se dispone de información sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o capacidades multilingües.
 
 ## Casos de uso
 
-- Reproducción de evaluaciones: cargar `models/baseline_100k/model_0100000.pt`, `models/physics_30k/model_0030000.pt` y `models/local_30k/model_0030000.pt` para repetir las evaluaciones originales, verificando la integridad mediante los SHA-256 de cada `metadata.json`.
-- Comparación de variantes de entrenamiento: contrastar el efecto de un entrenamiento más largo (`baseline_100k`, 100 000 pasos) frente a variantes de 30 000 pasos (`physics_30k`, `local_30k`) en tareas táctiles, aislando la contribución del número de pasos y del código de entrenamiento (commits distintos).
-- Auditoría de reproducibilidad: usar los commits de Git indicados en la model card para reconstruir el pipeline de entrenamiento exacto que produjo cada checkpoint y validar que los pesos coinciden byte a byte.
-- Investigación en percepción táctil: emplear los checkpoints como línea base en experimentos académicos sobre sensores táctiles, siempre que se respete la licencia (no disponible) y se documente su procedencia.
-- Integración en pipelines de robótica experimental: cargar los pesos en PyTorch dentro de un entorno de simulación o de un banco de pruebas físico para evaluar el comportamiento del modelo en tareas de manipulación.
-- Docencia y formación: utilizar los tres checkpoints como ejemplo de gestión de versiones de modelos y de preservación de artefactos de entrenamiento con metadatos de integridad.
+- Reproducción de experimentos de robótica táctil: los checkpoints permiten repetir evaluaciones en los mismos pasos de entrenamiento y con el mismo código fuente (identificado por commit de Git), lo que facilita la comparación entre variantes.
+- Auditoría de integridad de pesos: el `metadata.json` con SHA-256 permite verificar que los pesos descargados coinciden byte a byte con los originales del entrenamiento.
+- Estudio de curvas de aprendizaje: al disponer de checkpoints en 25k, 30k, 50k, 75k y 100k pasos, es posible analizar la evolución del rendimiento a lo largo del entrenamiento.
+- Comparación de configuraciones de entrenamiento: las familias `physics`, `local`, `observable` y `preserve` permiten aislar el efecto de cambios en el código o en la configuración sobre el rendimiento final.
+- Base para fine-tuning en tareas táctiles específicas: los checkpoints intermedios pueden servir como inicialización para nuevos entrenamientos en dominios de manipulación robótica.
+- Integración en pipelines de evaluación offline: los pesos en formato `.pt` se cargan directamente con PyTorch, lo que simplifica su uso en scripts de evaluación sin necesidad de conversiones.
+- Archivado y trazabilidad de resultados de investigación: al preservar los pesos byte a byte junto con el commit de Git, el repositorio actúa como registro reproducible de experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conoce el número de parámetros ni el tamaño de los ficheros).
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 45,6 GB en total, pero se reparte entre 36 checkpoints; el tamaño individual de cada checkpoint no se detalla en la información proporcionada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamaño real de los pesos, que no se documenta.
-- Opciones de despliegue: carga directa en PyTorch (`torch.load`) es la vía natural dado el formato `.pt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que en principio no aplican a un modelo táctil.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: los pesos están en formato PyTorch (`.pt`), por lo que se cargan con PyTorch. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, que son herramientas orientadas a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de robótica táctil ni datos de rendimiento que permitan establecer una comparación rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de robótica táctil con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre arquitectura, tamaño y datos de entrenamiento, lo que impide evaluar su idoneidad para producción.
-- Licencia no disponible: no se puede asumir permiso para uso comercial; es necesario contactar con el autor antes de cualquier despliegue.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- Riesgo de que el repositorio esté incompleto: la propia model card indica que los ficheros se suben de forma secuencial y que debe consultarse `manifest.json` para confirmar la release completa.
-- No es un modelo de lenguaje: no debe evaluarse con métricas tipo MMLU, HumanEval o GSM8K, ni usarse para tareas de texto.
-- Sin información sobre sesgos, alucinación o limitaciones idiomáticas, aunque estos conceptos no aplican de forma directa a un modelo táctil.
-- Los checkpoints están preservados byte a byte, pero sin el código de entrenamiento (solo se da el hash del commit) la reproducibilidad completa no está garantizada.
+- No se especifica la licencia, por lo que no se puede confirmar si el uso comercial está permitido.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de idioma; el modelo no es de lenguaje, por lo que estas categorías no aplican directamente, pero tampoco se documentan sesgos en la percepción táctil.
+- No se describe la arquitectura ni el dataset de entrenamiento, lo que impide evaluar la generalización fuera del dominio de entrenamiento.
+- Los checkpoints están pensados para evaluación y reproducción; no se indica que sean modelos listos para producción ni se documentan procesos de validación.
+- El repositorio es de tamaño elevado (45,6 GB) y contiene múltiples versiones; descargar el conjunto completo puede ser costoso en almacenamiento y ancho de banda.
+- No se proporcionan instrucciones de uso, dependencias ni scripts de evaluación en la información disponible.
+- La fecha de creación (2026-11-21) y actualización (2026-12-02) son posteriores a la fecha actual de referencia habitual; conviene verificar la vigencia y procedencia del repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/easyminnn/utt-checkpoints
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código, demos ni páginas del autor.
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información proporcionada.

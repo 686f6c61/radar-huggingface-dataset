@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "symbex-lab/mlp-fashion",
+  "renamed_at": "2026-12-14T18:50:47.733Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "zeyadhost",
   "url": "https://huggingface.co/zeyadhost/errata-1.3m",
   "created_at": "2026-12-13T12:59:48.000Z",
-  "updated_at": "2026-12-13T19:39:20.000Z",
+  "updated_at": "2026-12-14T19:19:49.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

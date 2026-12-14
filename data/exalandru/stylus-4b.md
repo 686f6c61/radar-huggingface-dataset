@@ -2,86 +2,82 @@
 
 ## Resumen
 
-Stylus 4B es un modelo de lenguaje especializado en la reescritura de prompts para modelos generativos de imagen, vídeo, canción y música. Lo desarrolla exalandru y se distribuye como un fine-tune del modelo base google/gemma-4-E4B-it, sobre el que se ha ajustado para una única tarea: tomar una idea expresada en lenguaje natural, en cualquier idioma, junto con el nombre del modelo de destino y sus opciones, y devolver el prompt final con el formato exacto que ese modelo espera.
+Stylus 4B es un modelo de reescritura de prompts (prompt rewriter) afinado por el usuario exalandru a partir de `google/gemma-4-E4B-it`. Su funcion es convertir una idea breve, escrita en cualquier idioma, en el prompt completo y formateado que espera un modelo generativo concreto (imagen, video, cancion o musica), sin anadir preambulos ni explicaciones.
 
-El modelo resuelve un problema concreto de los flujos de trabajo con generadores: cada modelo de imagen, vídeo o audio tiene su propia sintaxis (párrafo descriptivo, lista de etiquetas, JSON estructurado, caption, etc.) y los usuarios suelen escribir peticiones demasiado vagas o en un formato incompatible. Stylus actúa como capa intermedia que traduce esa intención a la sintaxis del destino, sin preámbulos ni explicaciones, y cubre 34 destinos distintos.
+El modelo cubre 34 destinos distintos (entre ellos `krea-2`, `flux-3-klein`, `midjourney`, `seedance`, `veo`, `kling`, `suno`, `udio`, `ace-step-1.5` o `stable-audio-3`), cada uno con sus propias reglas de formato: parrafo descriptivo, lista de etiquetas, caption estructurado o JSON. Se distribuye bajo licencia Apache 2.0 y esta integrado en las aplicaciones Quantum Image Studio y Quantum Music Composer como reescritor de prompts.
 
-Aunque la model card lo presenta como un modelo de 4B parámetros, los pesos reales en safetensors suman 7.518.069.034 parámetros, lo que sugiere que el nombre comercial "4B" no refleja el total de parámetros almacenados (posiblemente por una arquitectura con parámetros compartidos o por el esquema de nomenclatura del modelo base). El repositorio ocupa 15,1 GB en BF16 y se distribuye bajo licencia Apache 2.0, con variantes GGUF y MLX para despliegue local.
+El modelo se publica en formato transformers con pesos safetensors (BF16) y existe una build GGUF separada para ejecucion local. Los metadatos del Hub indican 7.518.069.034 parametros totales, aunque la model card lo describe como un modelo de 4B; esta discrepancia no se aclara en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de google/gemma-4-E4B-it) |
-| Parámetros totales | 7.518.069.034 (según safetensors) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo base: google/gemma-4-E4B-it, familia Gemma 4) |
+| Parametros totales | 7.518.069.034 segun metadatos del Hub; la model card indica 4B |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (referencia); GGUF y MLX (oQ8e, oQ6e, oQ5e) en repositorios derivados |
-| Idiomas soportados | no disponible (la model card indica "cualquier idioma de entrada") |
+| Tipos de cuantizacion | BF16 en el repositorio principal; existe build GGUF en exalandru/Stylus-4B-GGUF |
+| Idiomas soportados | no disponible (la model card indica que acepta entrada en cualquier idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); GGUF y MLX en repositorios separados |
+| Formato de pesos | safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stylus es un fine-tune supervisado del modelo google/gemma-4-E4B-it, un transformer de la familia Gemma 4. La model card no detalla la composición del dataset de ajuste, el número de tokens utilizados, ni si se emplearon técnicas de RLHF o DPO; tampoco especifica si el entrenamiento se centró exclusivamente en pares de instrucción-respuesta para reescritura de prompts. La información disponible se limita a la relación de fine-tune con el modelo base y a la tarea objetivo.
+No se dispone de informacion sobre la arquitectura interna mas alla de que deriva de `google/gemma-4-E4B-it` mediante fine-tuning. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovación principal no es arquitectónica sino de especialización: el modelo está ajustado para emitir únicamente el prompt final, sin texto adicional, y para reconocer 34 destinos distintos agrupados en cuatro categorías (imagen en prosa, imagen en etiquetas, imagen en JSON, vídeo, canción y música). La model card recomienda desactivar el modo de razonamiento (thinking off), usar temperatura 0,2, top_p 0,95 y top_k 64, y aplicar una penalización de repetición de 1,1 sobre los últimos 64 tokens solo para el destino `anima`.
+El comportamiento del modelo se define mediante un system prompt fijo que lo instruye a reescribir la peticion del usuario segun el modelo destino indicado en la primera linea del mensaje. El razonamiento (thinking) esta desactivado en la plantilla de chat, de modo que activarlo en el cliente no tiene efecto. La model card recomienda temperature 0.2, top_p 0.95 y top_k 64 (valores por defecto en `generation_config.json`), y temperature 0 para obtener siempre el mismo prompt. Para el destino `anima` indica ademas una penalizacion de repeticion de 1.1 sobre los ultimos 64 tokens.
 
 ## Capacidades
 
-- Reescritura de prompts para 34 modelos de destino de imagen, vídeo, canción y música, con reglas de formato específicas por destino.
-- Acepta entradas en cualquier idioma y produce el prompt en el formato que espera el modelo de destino.
-- Salida limpia: devuelve solo el prompt, sin preámbulo, explicación ni advertencias.
-- Soporta formatos de salida variados: párrafo descriptivo, lista de etiquetas, caption estructurado y JSON.
-- Interpreta opciones por destino (por ejemplo, duración del clip en vídeo, `sung`/`instrumental` en música, tempo y tonalidad en MiniMax Music 3).
-- Responde preguntas sobre sí mismo y sobre la Quantum Suite cuando la petición no incluye una línea `Target:`.
-- Integración con las aplicaciones Quantum Image Studio y Quantum Music Composer como reescritor de prompts.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio de entrada ni matemáticas avanzadas.
+- Reescritura de prompts para 34 modelos destino de imagen, video, cancion y musica, cada uno con su formato esperado (prosa descriptiva, etiquetas, caption estructurado o JSON).
+- Acepta la idea de entrada en cualquier idioma y genera el prompt en el formato que espera el modelo destino.
+- Salida limpia: devuelve unicamente el prompt, sin preambulos, explicaciones ni avisos.
+- Conversacion de un solo turno con system prompt fijo; sin la linea `Target:` responde preguntas sobre si mismo y sobre la Quantum Suite.
+- No escribe parametros de generacion (aspect ratio, duracion, semilla) dentro del prompt; estos se pasan directamente al modelo destino.
+- Compatible con endpoints OpenAI (LM Studio, Ollama, llama.cpp con GGUF, oMLX en macOS).
+- Sin soporte de tool calling, agentes ni vision documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de imágenes con modelos de prosa: el usuario escribe una idea breve y Stylus la expande al párrafo descriptivo detallado que esperan destinos como `krea-2`, `flux-3-klein`, `midjourney` o `gpt-image`, incluyendo composición, iluminación, paleta y profundidad de campo.
-- Generación de imágenes con modelos de etiquetas o JSON: para destinos como `anima` (etiquetas) o `qwen-image-2.1`, `ideogram-4` y `fibo-2` (JSON), Stylus produce la estructura exacta que el modelo de destino requiere, evitando errores de formato que romperían la generación.
-- Creación de vídeo con parámetros de duración: con destinos como `veo`, `kling`, `wan` o `ltx`, el usuario indica la duración del clip y Stylus redacta el prompt respetando esa restricción, lo que resulta útil en pipelines de generación de vídeo por lotes.
-- Composición musical y de canciones: para `suno`, `udio`, `ace-step-1.5` o `stable-audio-3`, Stylus transforma una descripción vaga en un prompt que especifica instrumentación, género, estado de ánimo y si la pieza es cantada o instrumental.
-- Integración en aplicaciones de escritorio: las apps Quantum Image Studio y Quantum Music Composer lo usan como reescritor integrado, de modo que el usuario final no necesita conocer la sintaxis de cada modelo de destino.
-- Despliegue local en portátil: al ser un modelo pequeño con variantes GGUF y MLX, puede ejecutarse en LM Studio, Ollama, llama.cpp u oMLX en Windows, Linux y macOS, lo que permite reescribir prompts sin depender de servicios en la nube.
-- Automatización de pipelines de generación: al devolver solo el prompt y aceptar una API compatible con OpenAI, puede insertarse como paso previo en flujos automatizados que alimentan generadores de imagen, vídeo o audio.
+- Generacion de prompts para modelos de imagen: el usuario escribe una idea breve en su idioma y Stylus devuelve el parrafo descriptivo o la lista de etiquetas que espera el destino (por ejemplo `krea-2` o `midjourney`), listo para pegar.
+- Prompts estructurados en JSON: para destinos como `qwen-image-2.1`, `ideogram-4` o `fibo-2`, el modelo genera el JSON con el esquema requerido, util en pipelines automatizados que consumen la salida directamente.
+- Generacion de video: con destinos como `seedance`, `veo`, `kling` o `ltx` y una duracion indicada como opcion (por ejemplo `5 s`), produce el prompt de video con el formato adecuado.
+- Composicion de canciones y musica: para `suno`, `udio`, `ace-step-1.5` o `stable-audio-3` genera prompts de cancion o musica, con opcion `sung` o `instrumental` y, en MiniMax Music 3, tempo y tonalidad (por ejemplo `120 bpm, D minor`).
+- Integracion en aplicaciones de escritorio: Quantum Image Studio y Quantum Music Composer lo usan como reescritor de prompts integrado, descargable desde la hoja de modelos de la aplicacion.
+- Despliegue local en portatil: al ejecutarse en local (BF16 o GGUF via llama.cpp/Ollama), permite reescribir prompts sin enviar las ideas del usuario a servicios externos.
+- Normalizacion multilingue de prompts: un equipo que trabaja en varios idiomas puede escribir la idea en su lengua y obtener el prompt en el formato del modelo destino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia, un modelo de ~7.500 millones de parámetros en BF16 requiere aproximadamente 15 GB solo para los pesos; las variantes GGUF y MLX cuantizadas (oQ8e, oQ6e, oQ5e) reducen ese requisito de forma proporcional.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 4090 de 24 GB en BF16) y en GPUs profesionales tipo A100 o H100 para despliegues concurrentes.
-- Cabe en GPU de consumo: sí, especialmente en las variantes cuantizadas GGUF y MLX, según indica la model card ("runs on a laptop").
-- Opciones de despliegue: transformers (BF16), llama.cpp, LM Studio, Ollama, oMLX en Mac, y cualquier servidor local con API compatible con OpenAI.
-- Latencia y throughput: no disponibles.
-- Presupuesto de tokens recomendado por destino: 700 para prosa y etiquetas de imagen, 1.800 para destinos JSON, 1.100 para vídeo, 1.400 para música y canciones.
+- VRAM estimada: no disponible de forma explicita. Con 7.518.069.034 parametros en BF16, el peso ronda los 15 GB (el repositorio ocupa 15.1 GB); en cuantizacion GGUF de 4 bits el requisito seria considerablemente menor, pero no se indica un valor concreto.
+- GPU recomendadas: no disponible. La model card afirma que "runs on a laptop" y que es un modelo de 4B, aunque los metadatos indican 7.5B parametros.
+- Compatibilidad con GPU de consumo: la model card indica ejecucion en portatil; no se especifican modelos de GPU concretos.
+- Opciones de despliegue: transformers (pesos BF16), llama.cpp con la build GGUF, Ollama, LM Studio y oMLX en macOS; todos mediante API compatible con OpenAI.
+- Latencia y throughput: no disponible.
+- Presupuesto de tokens recomendado por la model card: 700 para prosa y etiquetas de imagen, 1.800 para destinos JSON, 1.100 para video y 1.400 para musica y canciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparativas con alternativas de reescritura de prompts ni con otros fine-tunes de Gemma 4. Se indica "no disponible".
+No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base es `google/gemma-4-E4B-it`, del que Stylus 4B es un fine-tuning; no se han encontrado en la informacion disponible otros reescritores de prompts comparables con los que contrastar parametros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en reescritura de prompts; fuera de esa tarea su utilidad es limitada y responde solo preguntas sobre sí mismo y la Quantum Suite.
-- No se documentan sesgos conocidos, pero al derivar de un modelo base de propósito general puede heredar sesgos de este.
-- Riesgo de alucinación: la model card advierte que con temperatura 1 (valor por defecto habitual en chat) el modelo "empieza a inventar detalles"; recomienda temperatura 0,2 o 0 para resultados deterministas.
-- No escribe parámetros de generación (relación de aspecto, duración, semilla) dentro del prompt; el usuario debe pasarlos al modelo de destino por separado.
-- El nombre "4B" no coincide con los 7.518.069.034 parámetros reales en safetensors, lo que puede confundir al estimar requisitos de hardware.
-- La longitud de contexto no está documentada, lo que dificulta planificar entradas largas.
-- No se especifican los idiomas soportados más allá de la afirmación genérica de "cualquier idioma de entrada".
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base google/gemma-4-E4B-it, ya que los términos de Gemma pueden imponer restricciones adicionales.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación comunitaria ni informes de uso en producción.
+- Discrepancia de tamano: los metadatos del Hub indican 7.518.069.034 parametros, mientras que la model card lo presenta como un modelo de 4B; conviene verificar el requisito real de memoria antes de desplegarlo.
+- Riesgo de invencion de detalles: la model card advierte explicitamente que con la temperature por defecto de chat (1) el modelo empieza a inventar detalles; recomienda 0.2 o 0.
+- El razonamiento (thinking) esta desactivado en la plantilla de chat y no puede activarse desde el cliente.
+- El modelo no gestiona parametros de generacion (aspect ratio, duracion, semilla): deben pasarse al modelo destino.
+- La salida depende de un system prompt fijo y de la linea `Target:`; un uso fuera de ese formato cambia el comportamiento (responde preguntas sobre si mismo y la Quantum Suite).
+- No hay informacion sobre sesgos, idiomas evaluados ni limites de contexto.
+- Licencia Apache 2.0: permite uso comercial, pero no se detallan restricciones adicionales derivadas del modelo base Gemma 4, que habria que verificar.
+- No se documentan capacidades de tool calling, agentes ni vision, pese a que las etiquetas del Hub incluyen `image-text-to-text`.
 
 ## Enlaces
 
-- Hugging Face (BF16): https://huggingface.co/exalandru/Stylus-4B
-- GGUF: https://huggingface.co/exalandru/Stylus-4B-GGUF
-- MLX oQ8e: https://huggingface.co/exalandru/Stylus-4B-oQ8e
-- MLX oQ6e: https://huggingface.co/exalandru/Stylus-4B-oQ6e
-- MLX oQ5e: https://huggingface.co/exalandru/Stylus-4B-oQ5e
+- Hugging Face: https://huggingface.co/exalandru/Stylus-4B
+- Build GGUF: https://huggingface.co/exalandru/Stylus-4B-GGUF
+- Pagina del autor: https://exalandru.com/stylus-4b
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it

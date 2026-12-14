@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "maaz-usmani-dev/dermatune-qwen2.5-1.5b-lora",
+  "slug": "maaz-usmani-dev-dermatune-qwen2-5-1-5b-lora",
+  "author": "maaz-usmani-dev",
+  "url": "https://huggingface.co/maaz-usmani-dev/dermatune-qwen2.5-1.5b-lora",
+  "created_at": "2026-12-14T20:01:32.000Z",
+  "updated_at": "2026-12-14T20:01:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333102,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

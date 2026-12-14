@@ -5,7 +5,7 @@
   "author": "mginesti",
   "url": "https://huggingface.co/mginesti/clasificador-muchocine",
   "created_at": "2026-12-13T17:03:37.000Z",
-  "updated_at": "2026-12-13T17:04:02.000Z",
+  "updated_at": "2026-12-14T11:55:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 109854725,
   "parameters_human": "109.9M",

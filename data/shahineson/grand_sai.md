@@ -2,44 +2,50 @@
 
 ## Resumen
 
-Grand_SAI es un repositorio de modelo publicado en Hugging Face por el usuario Shahineson bajo el identificador `Shahineson/Grand_SAI`. En el momento de redactar esta ficha, la informacion publica disponible es minima: no se declara pipeline, licencia, idiomas soportados, arquitectura, numero de parametros ni formato de pesos. El repositorio cuenta con 0 descargas y 1 like, y fue creado el 21 de septiembre de 2026, con una ultima actualizacion apenas once minutos despues, lo que sugiere una publicacion muy reciente o posiblemente incompleta.
+Grand_SAI es un modelo de question-answering publicado en Hugging Face por el usuario Shahineson bajo licencia Unlicense. Se trata de un fine-tune del modelo Null-Guard/LFM2.5-230M-distilled-Gemini-3.8-Flash, un modelo de la familia LFM (Liquid Foundation Models) de aproximadamente 230 millones de parametros que, segun su nombre, ha sido destilado a partir de Gemini 3.8 Flash. El repositorio no incluye model card descriptiva mas alla del frontmatter YAML, por lo que la mayor parte de las especificaciones tecnicas no estan documentadas por el autor.
 
-El unico dato tecnico reseñable que acompaña al repositorio es la etiqueta `doi:10.57967/hf/10534`, correspondiente a un identificador digital de objeto generado por Hugging Face para el propio repositorio, y la etiqueta `region:us`, que indica la region de almacenamiento. No se ha encontrado informacion adicional en la busqueda web: los resultados devueltos corresponden a sitios de mods de Farming Simulator y no guardan relacion alguna con el modelo.
+La relevancia de este modelo es limitada y fundamentalmente experimental: cuenta con cero descargas y un unico "like" en el momento de la consulta, y fue creado en septiembre de 2026 con una actualizacion en octubre del mismo ano. No se han publicado resultados de benchmarks, detalles de entrenamiento ni documentacion sobre el proceso de fine-tuning.
 
-Dado que no hay especificaciones publicas verificables, esta ficha se limita a documentar lo que consta oficialmente y a marcar como "no disponible" cualquier dato que no pueda confirmarse. Se recomienda contactar directamente con el autor o consultar el repositorio en busca de actualizaciones antes de considerar el modelo para cualquier uso.
+Dado que el autor no proporciona informacion sobre datos de entrenamiento, composicion del dataset, tecnicas de alineacion ni capacidades verificadas, esta ficha se limita a recoger los datos disponibles en los metadatos del repositorio y a inferir caracteristicas a partir del modelo base declarado, marcando explicitamente como "no disponible" todo aquello que no ha sido confirmado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Arquitectura | no disponible (heredada del modelo base LFM2.5-230M; presumiblemente transformer, sin confirmar) |
+| Parametros totales | aproximadamente 230M (segun el identificador del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Licencia | Unlicense (dominio publico) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. Se desconoce si se trata de un transformer denso, una mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura hibrida o cualquier otra variante.
+No se dispone de informacion sobre la arquitectura interna del modelo. El identificador del modelo base (Null-Guard/LFM2.5-230M-distilled-Gemini-3.8-Flash) sugiere que se trata de un modelo de la familia LFM de aproximadamente 230 millones de parametros, destilado a partir de Gemini 3.8 Flash. Sin embargo, el autor de Grand_SAI no documenta si el fine-tune ha modificado la arquitectura, si ha aplicado tecnicas de alineacion como RLHF o DPO, ni cual ha sido el volumen y la composicion del dataset de entrenamiento.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, RLHF) o innovaciones tecnicas destacables. No se dispone de ninguna fuente adicional en la busqueda web que permita completar esta seccion.
+Tampoco se especifican innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda la informacion relativa al proceso de entrenamiento y a las tecnicas empleadas debe considerarse no disponible.
 
 ## Capacidades
 
-No se ha publicado informacion sobre las capacidades del modelo en la informacion disponible. No es posible confirmar:
-
-- Si realiza generacion de texto, razonamiento, codigo o matematicas.
-- Si soporta tool calling o function calling.
-- Si soporta agentes o razonamiento multi-paso.
-- Si tiene capacidades multilingues.
-- Si dispone de modo de razonamiento (thinking mode), vision, audio u otras capacidades especiales.
+- Generacion de texto y respuesta a preguntas: el pipeline declarado es question-answering, por lo que la capacidad principal esperada es la respuesta extractiva o generativa a preguntas sobre un contexto.
+- Capacidades conversacionales multi-turno: no confirmadas por el autor.
+- Razonamiento y matematicas: no documentadas.
+- Generacion de codigo: no documentada.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles; el campo de idiomas del repositorio esta vacio.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer las capacidades, el tamaño, la licencia ni los requisitos del modelo. Enumerarlos implicaria inventar caracteristicas no confirmadas. Se recomienda consultar la documentacion del repositorio (si existe) o solicitar informacion al autor.
+- Respuesta a preguntas sobre documentacion tecnica: el pipeline declarado permite usar el modelo para responder preguntas extractivas sobre fragmentos de texto, aunque sin datos de contexto maximo ni de calidad verificada.
+- Prototipado rapido de sistemas de QA: al ser un modelo de 230M de parametros, puede ejecutarse en hardware modesto para validar pipelines de retrieval-augmented generation antes de escalar a modelos mayores.
+- Experimentacion academica con destilacion: util para investigadores que quieran estudiar el comportamiento de fine-tunes sobre modelos destilados de Gemini en tareas de QA.
+- Clasificacion y extraccion de informacion en textos cortos: el tamano reducido permite procesar grandes volumenes de documentos con bajo coste computacional, siempre que se valide la calidad de las respuestas.
+- Despliegue en entornos con recursos limitados: su tamano de aproximadamente 230M de parametros lo hace candidato para inferencia en CPU o GPUs de gama baja, aunque no se han publicado mediciones de latencia.
+- Base para fine-tunes especificos de dominio: al estar bajo licencia Unlicense, puede servir como punto de partida para ajustes posteriores sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -47,29 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos sobre el tamaño del modelo, por lo que no es posible estimar:
-
-- VRAM necesaria para inferencia segun cuantizacion.
-- GPU recomendadas (A100, H100, RTX 4090, etc.).
-- Si cabe en GPU de consumo y en cuales.
-- Opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, etc.).
-- Latencia ni throughput estimados.
+- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de aproximadamente 230M de parametros en precision FP16 requiere alrededor de 0,5 GB de VRAM solo para los pesos, cantidad que aumentaria con el contexto y el cache KV; sin embargo, no se ha confirmado el tamano exacto ni el formato de pesos.
+- GPU recomendadas: no disponibles. Por tamano, cabria esperar que funcione en GPUs consumer como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion del autor.
+- Compatibilidad con GPU consumer: probable por el tamano del modelo base, no verificada.
+- Opciones de despliegue: no documentadas. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamaño ni la licencia del modelo, no es posible establecer comparaciones fundamentadas con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Grand_SAI | aprox. 230M | no disponible | Unlicense | Hugging Face |
+| Null-Guard/LFM2.5-230M-distilled-Gemini-3.8-Flash (modelo base) | aprox. 230M | no disponible | no disponible | Hugging Face |
+| Modelos QA de la familia LFM de Liquid AI | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, por lo que se desconoce si su uso comercial esta permitido o restringido. Cualquier uso en produccion deberia aclararse previamente con el autor.
-- No se dispone de informacion sobre sesgos conocidos ni sobre riesgo de alucinacion.
-- Se desconocen las limitaciones de contexto e idioma.
-- La ausencia de pipeline, idiomas, formato de pesos y documentacion tecnica impide evaluar su idoneidad para cualquier tarea.
-- El repositorio presenta 0 descargas y una unica actualizacion once minutos despues de su creacion, lo que apunta a un proyecto en estado muy inicial o posiblemente abandonado.
-- La busqueda web no ha devuelto ninguna fuente relacionada con el modelo; todos los resultados obtenidos corresponden a sitios de mods de Farming Simulator y no son pertinentes.
+- Ausencia total de model card descriptiva: el repositorio solo contiene el frontmatter YAML, sin informacion sobre entrenamiento, datos, evaluacion o uso previsto.
+- Riesgo elevado de alucinacion: al no documentarse el proceso de alineacion ni evaluacion, no hay garantias sobre la fidelidad de las respuestas.
+- Sesgos desconocidos: no se ha publicado informacion sobre la composicion del dataset ni sobre sesgos demograficos, linguisticos o culturales.
+- Idiomas no especificados: el campo de idiomas esta vacio, por lo que se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del ingles.
+- Contexto maximo no documentado: no es posible planificar su uso en tareas que requieran ventanas largas.
+- Licencia Unlicense: permite uso comercial y modificacion sin restricciones, pero tambien implica ausencia de garantias por parte del autor.
+- Modelo sin traccion: cero descargas y un unico "like" en el momento de la consulta, lo que reduce la probabilidad de encontrar soporte de la comunidad o correcciones de errores.
+- Dependencia del modelo base: cualquier limitacion del modelo Null-Guard subyacente se hereda, y este tampoco esta documentado en la informacion disponible.
+- No apto para produccion sin evaluacion previa: no existen benchmarks ni pruebas de robustez publicadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Shahineson/Grand_SAI
-- DOI del repositorio: https://doi.org/10.57967/hf/10534
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la busqueda web.
+- Modelo base: https://huggingface.co/Null-Guard/LFM2.5-230M-distilled-Gemini-3.8-Flash
+- DOI asociado: 10.57967/hf/10534

@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook verrouillé et code reçu par whatsapp - Facebook",
-      "url": "https://forums.commentcamarche.net/forum/affich-38130243-facebook-verrouille-et-code-recu-par-whatsapp",
-      "snippet": "Dec 5, 2024 · Mon compte Facebook est bloqué car on me demande un code par Whatsapp (que je n'utilise pas) ou deux pièces …"
-    },
-    {
-      "title": "adi696969/os-agent-lora-v3 · Hugging Face",
-      "url": "https://huggingface.co/adi696969/os-agent-lora-v3",
-      "snippet": "Instructions to use adi696969/os-agent-lora-v3 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use adi696969/os-agent-lora-v3 with Transformers:"
-    },
-    {
-      "title": "Descargar Snaptube: PC, Android (APK) - CCM",
-      "url": "https://es.ccm.net/descargas/internet/6550-snaptube/",
-      "snippet": "Feb 6, 2024 · Snaptube es un programa que descarga de forma rápida y sencilla contenidos de YouTube y otras plataformas como …"
-    },
-    {
-      "title": "adi696969/os-agent-lora-v2 · Hugging Face",
-      "url": "https://huggingface.co/adi696969/os-agent-lora-v2",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Descargar YouTube: PC / Mac / Android (APK)",
-      "url": "https://es.ccm.net/descargas/entretenimiento/6598-youtube/",
-      "snippet": "Feb 12, 2024 · YouTube se puede conectar a Facebook, Twitter, Talk, Reddit, Pinterest, Tumblr, LinkedIn y más. Asimismo, …"
-    }
-  ]
+  "sources": []
 }

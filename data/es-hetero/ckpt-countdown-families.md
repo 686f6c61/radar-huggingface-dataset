@@ -2,105 +2,94 @@
 
 ## Resumen
 
-ckpt-countdown-families es un repositorio de checkpoints de Hugging Face publicado por el usuario es-hetero (serie CDFAM) que recoge el resultado de entrenar cinco familias de modelos no-Qwen sobre la tarea Countdown mediante estrategias de evolución (Evolution Strategies, ES). Las familias son cd-llama3b-*, cd-gemma4b-*, cd-llama8b-*, cd-olmo7b-* y cd-olmoe-*, y cada una se entrena con cinco variantes o brazos (fixed, fresh, hetero, mirror y mirror-v3) durante 300 iteraciones.
+`es-hetero/ckpt-countdown-families` es un repositorio de checkpoints de ajuste fino mediante estrategias de evolución (Evolution Strategies, ES) realizado sobre IBM Blue Vela. No contiene un unico modelo, sino un conjunto de 30 ejecuciones (6 modelos base distintos x 5 variantes de configuracion: `fixed`, `fresh`, `hetero`, `mirror` y `mirror-v3`), cada una con su guardado final tras 300 iteraciones de ES.
 
-No se trata de un modelo listo para inferencia, sino de los artefactos de un estudio de investigación sobre heterogeneidad en ES denominado "learning while serving", alojado en el repositorio https://github.com/akshat57/es-heterogeneity. Cada ejecución incluye checkpoints periódicos, un guardado final, las generaciones de evaluación por ejemplo y un registro de pasos.
+El repositorio agrupa pesos en formato `.pth` (state dicts en bf16 con nombres de parametro de vLLM, con `qkv_proj` y `gate_up_proj` fusionados) pensados para reanudar entrenamiento o para inferencia con vLLM. Los modelos base abarcan desde 3B hasta 8B parametros, incluyendo un MoE (`OLMoE-1B-7B`), lo que convierte al repositorio en una matriz comparativa de experimentos de ES sobre arquitecturas y familias diversas.
 
-El interés actual del repositorio es de reproducibilidad: permite reanudar entrenamientos ES, comparar el efecto de distintas políticas de muestreo de lotes y servir como punto de partida para convertir los pesos a safetensors de transformers y desplegarlos. La licencia declarada es Apache-2.0 y el repositorio no registra descargas ni likes.
+Su relevancia es metodologica: permite comparar el efecto de distintas variantes de ES sobre modelos open source populares. El tamano del repositorio (2314 GB) refleja la acumulacion de checkpoints de todas las ejecuciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformers decoder-only (familias Llama, Gemma y OLMo) y arquitectura MoE (familia OLMoE); la model card no detalla las variantes exactas |
-| Parametros totales | Cinco familias de distinto tamano, segun el identificador del brazo: cd-llama3b-* (aprox. 3B), cd-gemma4b-* (aprox. 4B), cd-olmo7b-* (aprox. 7B), cd-olmoe-* (aprox. 7B) y cd-llama8b-* (aprox. 8B). Valores exactos no disponibles |
-| Parametros activos | No disponible. El brazo cd-olmoe-* corresponde a un modelo MoE, pero la model card no indica el numero de parametros activos |
-| Longitud de contexto | No disponible (depende del modelo base, no especificado) |
-| Tipos de cuantizacion | No disponible. Los checkpoints se publican exclusivamente en bf16; no hay versiones GGUF, AWQ, GPTQ ni FP8 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (los pesos derivados pueden quedar ademas sujetos a las licencias de los modelos base, que la model card no especifica) |
-| Formato de pesos | `.pth` (state dicts de PyTorch en bf16, con claves correspondientes a nombres de parametros de vLLM y proyecciones fusionadas `qkv_proj` y `gate_up_proj`). La conversion a safetensors de transformers esta anunciada pero pendiente |
+| Arquitectura | Transformer (diversas familias base: DeepSeek-V2-Lite, Gemma 3, Llama 3.x, OLMo-2, OLMoE) |
+| Parametros totales | Variable segun ejecucion: 3B, 4B, 7B, 8B y MoE 1B activos / 7B totales |
+| Parametros activos | 1B en las ejecuciones basadas en OLMoE-1B-7B; no aplica al resto |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (repositorio); las licencias de los modelos base pueden diferir (Llama y Gemma tienen terminos propios) |
+| Formato de pesos | `.pth` (state dicts PyTorch en bf16, nombres de parametro de vLLM) |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es el resultado de ajustar un modelo base mediante Evolution Strategies, un metodo de optimizacion sin gradiente que perturba los parametros, evalua la funcion de fitness de cada miembro de la poblacion y actualiza los pesos a partir de las perturbaciones mejor valoradas. El entrenamiento se realiza sobre la tarea Countdown, un problema de razonamiento aritmetico en el que hay que alcanzar un numero objetivo combinando una lista de operandos con operaciones basicas. No se documenta en la model card el uso de RLHF, DPO ni supervision con anotaciones humanas.
+El repositorio no entrena modelos desde cero: aplica ajuste fino con Evolution Strategies sobre seis modelos base preentrenados e instruidos. Las ejecuciones cubren `deepseek-ai/DeepSeek-V2-Lite-Chat`, `google/gemma-3-4b-it`, `meta-llama/Llama-3.2-3B-Instruct`, `NousResearch/Meta-Llama-3.1-8B-Instruct`, `allenai/OLMo-2-1124-7B-Instruct` y `allenai/OLMoE-1B-7B-0125-Instruct`. Cada modelo base tiene cinco variantes (`fixed`, `fresh`, `hetero`, `mirror`, `mirror-v3`), todas con iteracion final 300 y sin checkpoints periodicos intermedios publicados.
 
-El eje del estudio es la composicion del lote compartido entre miembros de la poblacion, y se materializa en cinco brazos: fixed (L0, un unico lote compartido reutilizado), fresh (L0.5, un lote compartido nuevo en cada paso), hetero (L1, un lote nuevo por miembro), mirror (V1, pares antiteticos con lote por par) y mirror-v3 (V3, pares antiteticos con lote por miembro). Cada ejecucion se compone de checkpoints periodicos `<run>/iter<N>.pth`, un guardado final `<run>/final/pytorch_model.pth` situado dos o tres pasos ES despues del ultimo checkpoint periodico, generaciones de evaluacion por ejemplo en `<run>/eval-output/` y un registro `<run>/steps.jsonl`. La innovacion tecnica destacable es precisamente la comparacion sistematica de politicas de muestreo de lotes (reutilizado, fresco, heterogeneo y antitetico) en un mismo presupuesto de 300 iteraciones y sobre cinco arquitecturas base distintas.
+Los pesos se almacenan como state dicts bf16 con nombres de parametro compatibles con vLLM (proyecciones fusionadas `qkv_proj` y `gate_up_proj`), lo que permite cargarlos directamente en vLLM o en la ruta de reanudacion del entrenador. La model card advierte de que el guardado final no es identico al checkpoint periodico de la misma iteracion: la diferencia L2 relativa es de 0,002 a 0,004, frente a 0,008 que supone avanzar diez iteraciones, por lo que `final/` debe tratarse como los pesos canonicos de fin de ejecucion.
 
 ## Capacidades
 
-- Generacion de respuestas para la tarea Countdown: composicion de operaciones aritmeticas para alcanzar un numero objetivo a partir de una lista de operandos.
-- Razonamiento aritmetico de varios pasos, inducido por el entrenamiento ES y no por instrucciones genericas.
-- Reanudacion de entrenamiento: los checkpoints son compatibles con la ruta de resume del entrenador original.
-- Evaluacion reproducible: cada ejecucion incluye las generaciones de evaluacion por ejemplo en `eval-output/`.
-- Trazabilidad experimental: el fichero `steps.jsonl` actua como libro mayor de pasos del entrenamiento.
-- Comparacion entre familias base: permite contrastar el comportamiento de Llama, Gemma, OLMo y OLMoE bajo el mismo algoritmo de optimizacion.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio, modo thinking ni capacidades multilingues.
-- No se ha publicado ninguna version convertida a safetensors ni empaquetada para servidores de inferencia estandar.
+- Hereda las capacidades de cada modelo base: generacion de texto, razonamiento, codigo y matematicas en los modelos instruidos.
+- Soporte de tool calling y function calling: depende del modelo base (Llama 3.x, Gemma 3 y DeepSeek-V2-Lite lo soportan en mayor o menor medida).
+- Razonamiento multi-paso y uso como agente: depende del modelo base; no hay evaluacion especifica en la informacion disponible.
+- Capacidades multilingues: no disponibles en la model card; heredadas del modelo base.
+- Capacidad especial: los checkpoints son el resultado de ajuste fino con ES, no de RLHF clasico; no se documentan modos de pensamiento ni modalidades adicionales.
+- Carga en vLLM: los state dicts usan nombres de parametro de vLLM con proyecciones fusionadas, lo que facilita el despliegue directo.
 
 ## Casos de uso
 
-- Investigacion en optimizacion sin gradiente: los checkpoints permiten reproducir y auditar experimentos de Evolution Strategies sobre LLM sin reentrenar desde cero, reanudando desde `iter<N>.pth`.
-- Estudio de politicas de muestreo de lotes: comparar los brazos L0, L0.5, L1, V1 y V3 sobre las mismas condiciones controla el efecto de la heterogeneidad del lote en la convergencia de ES.
-- Analisis de "learning while serving": el diseno del estudio permite medir como evoluciona el rendimiento del modelo mientras se sigue sirviendo, gracias al ledger `steps.jsonl` y a las generaciones de evaluacion.
-- Ajuste eficiente en memoria de tareas de razonamiento: al no requerir retropropagacion, el enfoque ES es utilizable en escenarios con memoria de entrenamiento muy limitada, partiendo de los modelos base de 3B a 8B.
-- Punto de partida para despliegue: una vez convertidos a safetensors, los pesos pueden cargarse en vLLM, cuyas convenciones de nombres de parametros ya siguen los checkpoints.
-- Comparacion entre familias de modelos: el repositorio permite contrastar Llama 3B frente a Llama 8B, Gemma 4B, OLMo 7B y OLMoE bajo un presupuesto identico de 300 iteraciones.
-- Docencia y divulgacion: los artefactos intermedios permiten ilustrar visualmente como se comporta la evaluacion paso a paso en una tarea de razonamiento acotada.
-- Replicacion academica: el enlace al repositorio del estudio (`akshat57/es-heterogeneity`) facilita la verificacion independiente de los resultados publicados.
+- Comparativa metodologica de ES: usar las cinco variantes (`fixed`, `fresh`, `hetero`, `mirror`, `mirror-v3`) sobre un mismo modelo base para medir el impacto de cada configuracion de Evolution Strategies en tareas de evaluacion estandar, aprovechando que todas parten del mismo checkpoint y llegan a la iteracion 300.
+- Investigacion en ajuste fino sin gradientes: reproducir o extender el pipeline de ES sobre modelos de 3B a 8B usando los checkpoints finales como punto de partida para nuevas ejecuciones, con la ruta de reanudacion del entrenador.
+- Despliegue de inferencia con vLLM: cargar los `.pth` bf16 directamente en vLLM gracias a los nombres de parametro fusionados (`qkv_proj`, `gate_up_proj`), sin necesidad de conversion intermedia.
+- Estudio de escalado de arquitecturas: comparar el efecto de ES entre un modelo denso de 7B (OLMo-2), un MoE (OLMoE-1B-7B) y modelos de 3B-4B, lo que permite analizar como la sparseidad afecta al ajuste fino evolutivo.
+- Analisis de divergencia entre checkpoints: usar la diferencia L2 documentada (0,002-0,004 entre guardado final y periodico; 0,008 cada diez iteraciones) para calibrar criterios de parada y seleccion de checkpoints en futuros experimentos.
+- Reproduccion de experimentos de IBM Blue Vela: los checkpoints permiten verificar resultados publicados sobre el entorno de entrenamiento Blue Vela y comparar configuraciones de ES en condiciones controladas.
+- Punto de partida para ajuste posterior: los pesos finales pueden servir como inicializacion para SFT, DPO o cuantizacion, dado que mantienen el formato de state dict estandar de PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la estructura de los artefactos (checkpoints, guardado final, generaciones de evaluacion y ledger) pero no incluye cifras agregadas de exactitud en Countdown, MMLU, HumanEval, GSM8K ni ninguna otra metrica, ni comparaciones numericas entre brazos o familias.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la diferencia L2 relativa entre checkpoints (0,002 a 0,004 entre guardado final y periodico de la misma iteracion; 0,008 por cada diez iteraciones), sin metricas de calidad downstream.
 
 ## Requisitos de hardware
 
-- Los checkpoints se almacenan como state dicts en bf16 y pueden cargarse en CPU con memoria RAM suficiente antes de transferirlos a GPU.
-- VRAM estimada para inferencia en bf16 (aproximada, segun el tamano del modelo base): en torno a 7-9 GB para las familias de 3B-4B, y en torno a 15-18 GB para las familias de 7B-8B (incluido OLMoE, que ocupa memoria por sus parametros totales aunque active una fraccion en cada token).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para servir varias familias en paralelo o hacer ajuste ES; RTX 4090 24 GB para las familias de 3B a 8B en bf16.
-- Cabe en GPU de consumo: las familias de 3B y 4B caben en tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070) y las de 7B-8B en tarjetas de 16-24 GB (RTX 4080, RTX 4090).
-- Opciones de despliegue: vLLM es la via natural, dado que los checkpoints usan sus nombres de parametros con `qkv_proj` y `gate_up_proj` fusionados. Las alternativas llama.cpp, Ollama y TGI no son utilizables sin una conversion previa a safetensors y, en su caso, a GGUF.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo de respuesta.
+- VRAM estimada para inferencia en bf16: aproximadamente 6-7 GB para los modelos de 3B, 8-9 GB para los de 4B, 14-16 GB para los de 7B-8B y alrededor de 14 GB para OLMoE-1B-7B (pesos totales de 7B con 1B activos).
+- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y reanudacion de ES; para inferencia bastan RTX 4090 (24 GB) o A10G (24 GB) en los modelos de hasta 8B en bf16.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) para todos los modelos base en bf16; en GPUs de 12-16 GB solo con cuantizacion, que no se distribuye en este repositorio.
+- Opciones de despliegue: vLLM (los state dicts usan nombres de parametro de vLLM con proyecciones fusionadas), y la ruta de reanudacion del entrenador para continuar ejecuciones de ES. No se documentan GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se conocen colecciones publicas de checkpoints directamente comparables (mismo estudio, misma tarea y mismo presupuesto de 300 iteraciones ES). La comparacion mas informativa es interna, entre los cinco brazos definidos en la model card:
-
-| Brazo | Denominacion | Politica de lote | Reutilizacion |
-|---|---|---|---|
-| fixed | L0 | Un unico lote compartido, reutilizado | Maxima |
-| fresh | L0.5 | Lote compartido nuevo | Alta |
-| hetero | L1 | Lote nuevo por miembro | Nula |
-| mirror | V1 | Pares antiteticos, lote por par | Media |
-| mirror-v3 | V3 | Pares antiteticos, lote por miembro | Nula |
-
-En cuanto a las familias de modelos base incluidas, la model card solo aporta el identificador de cada brazo:
-
-| Familia | Parametros aproximados | Contexto | Licencia del modelo base | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| cd-llama3b-* | aprox. 3B | no disponible | no especificada en la model card | checkpoints en este repositorio |
-| cd-gemma4b-* | aprox. 4B | no disponible | no especificada en la model card | checkpoints en este repositorio |
-| cd-olmoe-* | aprox. 7B (MoE) | no disponible | no especificada en la model card | checkpoints en este repositorio |
-| cd-olmo7b-* | aprox. 7B | no disponible | no especificada en la model card | checkpoints en este repositorio |
-| cd-llama8b-* | aprox. 8B | no disponible | no especificada en la model card | checkpoints en este repositorio |
+| ckpt-countdown-families (DeepSeek-V2-Lite) | 16B MoE (2,4B activos) | no disponible | Apache 2.0 (repo) | Hugging Face |
+| ckpt-countdown-families (Gemma 3 4B) | 4B | no disponible | Apache 2.0 (repo); terminos Gemma para el base | Hugging Face |
+| ckpt-countdown-families (Llama 3.2 3B) | 3B | no disponible | Apache 2.0 (repo); licencia Llama para el base | Hugging Face |
+| ckpt-countdown-families (Llama 3.1 8B) | 8B | no disponible | Apache 2.0 (repo); licencia Llama para el base | Hugging Face |
+| ckpt-countdown-families (OLMo-2 7B) | 7B | no disponible | Apache 2.0 (repo y base) | Hugging Face |
+| ckpt-countdown-families (OLMoE-1B-7B) | 7B MoE (1B activos) | no disponible | Apache 2.0 (repo y base) | Hugging Face |
+
+No se dispone de datos de rendimiento para comparar frente a los modelos base originales ni frente a otros checkpoints de ES; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: el repositorio contiene checkpoints de entrenamiento, no un artefacto listo para inferencia. Falta la conversion anunciada a safetensors de transformers.
-- Ambito restringido: el ajuste se ha realizado sobre la tarea Countdown, por lo que no cabe esperar comportamiento de asistente general, seguimiento de instrucciones libres ni conversacion abierta.
-- Sin datos de evaluacion agregados: no hay cifras publicas de exactitud, por lo que no es posible estimar la calidad real de los checkpoints.
-- Riesgo de alucinacion y de degeneracion en las generaciones: es esperable en modelos ajustados con ES sobre una tarea acotada, y no hay metricas que lo cuantifiquen.
-- Idiomas: no documentados. La tarea Countdown es eminentemente numerica y no se declara cobertura multilingue.
-- Sesgos: no evaluados. Los checkpoints heredan los sesgos de los modelos base, que la model card no identifica con version exacta.
-- Encaje de licencias: la licencia declarada es Apache-2.0, pero al tratarse de pesos derivados de modelos de terceros (Llama, Gemma, OLMo) conviene verificar las condiciones de cada modelo base antes de cualquier uso comercial. La model card no aclara este punto.
-- Cuantizacion: no existen versiones GGUF, AWQ, GPTQ ni FP8, lo que limita el despliegue en entornos de baja VRAM.
-- Trazabilidad incompleta: los checkpoints se guardan como state dicts con nombres de parametros de vLLM, por lo que su carga directa en transformers no esta garantizada sin el conversor pendiente.
-- Inconsistencia de metadatos: la fecha de creacion que declara Hugging Face para el repositorio es 2026-09-11, posterior a la fecha habitual de publicacion, lo que sugiere un error de registro.
-- Adopcion nula: cero descargas y cero likes, sin validacion externa conocida.
+- No se han publicado evaluaciones de calidad: no hay benchmarks que indiquen si el ajuste con ES mejora o degrada las capacidades del modelo base.
+- Riesgo de alucinacion: heredado del modelo base y no evaluado tras el ajuste con ES.
+- Sesgos conocidos: no documentados; dependen del modelo base y de los datos usados en el ajuste.
+- Idiomas soportados: no disponibles; la model card no especifica cobertura linguistica.
+- Restricciones de licencia: el repositorio es Apache 2.0, pero los modelos base Llama y Gemma tienen terminos propios que pueden limitar el uso comercial de los derivados; conviene revisar cada licencia base antes de produccion.
+- Formato de pesos no estandar: los `.pth` bf16 con nombres de parametro de vLLM no son directamente compatibles con llama.cpp, Ollama o GGUF sin conversion.
+- El guardado final difiere del checkpoint periodico de la misma iteracion (diferencia L2 relativa de 0,002 a 0,004); usar `final/` como pesos canonicos.
+- Tamano del repositorio: 2314 GB, lo que exige almacenamiento considerable para descargar el conjunto completo.
+- No hay checkpoints periodicos intermedios en ninguna ejecucion (columna "periodic checkpoints: none"), por lo que no es posible analizar la trayectoria de entrenamiento.
+- Ejecuciones en curso no estan publicadas; solo aparecen las que alcanzaron la iteracion 300.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/es-hetero/ckpt-countdown-families
-- Repositorio del estudio "learning while serving" (ES heterogeneity): https://github.com/akshat57/es-heterogeneity
-- Resultados de la busqueda web: no aportan informacion relevante sobre el modelo. Los enlaces devueltos corresponden a dominios de una comercializadora electrica francesa (es.fr, particuliers.es.fr) y a entradas de diccionario sobre la preposicion francesa "es"/"ès", sin relacion con el repositorio.
-- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/es-hetero/ckpt-countdown-families
+- Modelo base DeepSeek-V2-Lite-Chat: https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat
+- Modelo base Gemma 3 4B IT: https://huggingface.co/google/gemma-3-4b-it
+- Modelo base Llama 3.2 3B Instruct: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Modelo base Llama 3.1 8B Instruct: https://huggingface.co/NousResearch/Meta-Llama-3.1-8B-Instruct
+- Modelo base OLMo-2 7B Instruct: https://huggingface.co/allenai/OLMo-2-1124-7B-Instruct
+- Modelo base OLMoE-1B-7B Instruct: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct

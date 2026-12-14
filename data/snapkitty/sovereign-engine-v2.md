@@ -2,78 +2,83 @@
 
 ## Resumen
 
-Sovereign Engine v2 es un entorno completo de desarrollo de agentes LLM, no un modelo de lenguaje con pesos preentrenados. Desarrollado por Snapkitty, el proyecto integra un IDE nativo en C Win32 (editor, terminal ConPTY, LSP, DAP, git), un motor de inferencia Python con enrutamiento MoE personalizado basado en álgebra de Jordan, y una capa de ensamblador NASM x86-64 para operaciones tensoriales de bajo nivel. El sistema suma 50.444 líneas de código en 142 archivos fuente, sin dependencias externas más allá de la biblioteca estándar de Python y las APIs nativas de Windows.
+Sovereign Engine v2 es un entorno de desarrollo para agentes LLM publicado por el usuario Snapkitty en Hugging Face. No es un modelo de lenguaje con pesos entrenados, sino un repositorio que empaqueta un IDE nativo en C para Win32, un motor de inferencia en Python (con enrutamiento MoE propio, agentes ReAct y 34 herramientas) y una capa de ensamblador NASM x86-64. Segun la model card, el proyecto suma 50.444 lineas de codigo repartidas en 142 ficheros fuente.
 
-El proyecto resuelve el problema de construir un entorno de desarrollo integrado para agentes LLM con control total sobre el pipeline de inferencia, desde el enrutamiento hasta las operaciones de cómputo. Su relevancia radica en demostrar una arquitectura alternativa al enfoque habitual de envoltorios sobre APIs, apostando por un sistema monolítico con comunicación IPC de baja latencia (buffer anular mmap con polling de 50 μs). La licencia BSL 1.1 permite uso no comercial y limita el despliegue en producción.
+El repositorio se presenta como una alternativa "sin dependencias" a frameworks como LangChain, con almacenamiento binario WORM, una capa de continuidad de cuatro paradigmas y un pipeline de enrutamiento de 11 etapas. La fecha de creacion indicada en los metadatos es 2026-09-03.
 
-Cabe señalar que la fecha de creación en Hugging Face (2026-09-03) es posterior a la fecha de corte de conocimiento de este documento, y el repositorio no publica métricas de rendimiento ni especificaciones de un modelo de pesos concreto.
+Es relevante para desarrolladores interesados en arquitecturas de agentes de bajo nivel, pero conviene senalar que el repositorio tiene 0.0 GB de tamano, 0 descargas y 0 likes, y no incluye pesos de modelo ni datos de entrenamiento. La informacion disponible no permite verificar su funcionamiento ni su rendimiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE personalizado con enrutamiento por álgebra de Jordan (QRA Router, 6 glifos) |
-| Parametros totales | no disponible (no es un modelo con pesos; es un sistema de software) |
+| Arquitectura | No es un modelo de lenguaje; es un entorno (IDE en C + motor Python + capa NASM) con enrutamiento MoE propio |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no aplica (no hay pesos serializados) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Business Source License 1.1 (BSL 1.1) |
-| Formato de pesos | no aplica (código fuente: C, Python, NASM) |
+| Licencia | snapkitty-tri-license (en la model card se menciona tambien BSL 1.1 en un badge) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-Sovereign Engine v2 no es un modelo entrenado con pesos, sino un sistema de software compuesto por cuatro capas: un IDE nativo Win32 en C (4.459 líneas), un motor Python de inferencia (38.576 líneas), una capa de ensamblador NASM x86-64 (7.019 líneas) y un despachador IPC en C con buffer anular mmap (390 líneas). El motor Python implementa un pipeline de enrutamiento en 11 etapas con un router QRA basado en seis glifos y cómputo de bloques de Jordan con instrucciones SSE2/AVX2. Incluye agentes ReAct con observador sombra, 34 herramientas distribuidas en nueve namespaces, un sistema de continuidad de cuatro paradigmas y almacenamiento binario WORM (write-once-read-many). No hay información sobre datos de entrenamiento, número de tokens, ni procesos de alineación como RLHF o DPO, ya que el proyecto se centra en la infraestructura de ejecución, no en el entrenamiento de un modelo base.
+El proyecto se describe como un sistema de tres capas comunicadas por IPC: un IDE nativo Win32 escrito en C (47 ficheros, 4.459 lineas) con editor de buffer con huecos, terminal ConPTY, cliente LSP, depurador DAP, renderizado Direct2D y cliente git; un motor Python (87 modulos, 38.576 lineas) con pipeline de enrutamiento de 11 etapas, agente ReAct con observador en sombra, 34 herramientas en 9 espacios de nombres, almacenamiento binario WORM y un router QRA de 6 glifos; y una capa nativa en NASM x86-64 (7 ficheros, 7.019 lineas) con runtime, operaciones tensoriales QRA, bloques de Jordan con SSE2/AVX2, kernel NAND y despachador IPC con buffer circular mmap y sondeo de 50 microsegundos.
+
+No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO. La model card menciona "Jordan Algebra" como base matematica del enrutamiento y un lenguaje DSL de origen, pero no detalla como se obtienen o entrenan los pesos del motor. No hay evidencia de que exista un modelo entrenado asociado.
 
 ## Capacidades
 
-- Entorno de desarrollo integrado con editor de buffer gap, terminal ConPTY, cliente LSP, depurador DAP y control de versiones git.
-- Motor de inferencia con pipeline de enrutamiento en 11 etapas y router QRA basado en álgebra de Jordan.
-- 34 herramientas en 9 namespaces para interacción con el sistema (archivos, procesos, red, etc.).
-- Agentes ReAct con observador sombra para razonamiento multi-paso.
-- Sistema de continuidad de cuatro paradigmas para mantener estado entre interacciones.
-- Almacenamiento binario WORM para persistencia de datos inmutable.
-- Capa nativa NASM x86-64 con operaciones tensoriales QRA, cómputo de bloques de Jordan y kernel NAND.
-- Comunicación IPC de baja latencia mediante buffer anular mmap y polling de 50 μs.
-- Evaluador de lenguaje de comandos formales (FCL) integrado en el IDE.
+- Generacion de codigo mediante un agente ReAct que invoca 34 herramientas en 9 espacios de nombres.
+- Edicion de codigo en un IDE nativo con LSP y DAP integrados.
+- Ejecucion de comandos en terminal ConPTY embebida.
+- Control de versiones con git desde el propio IDE.
+- Almacenamiento persistente binario WORM para el estado del agente.
+- Capa de continuidad de cuatro paradigmas (no se detalla cuales).
+- Enrutamiento MoE propio con pipeline de 11 etapas y router QRA de 6 glifos.
+- Ejecucion de operaciones tensoriales y bloques de Jordan en ensamblador x86-64 con SSE2/AVX2.
+- Comunicacion IDE-motor mediante HTTP en el puerto 19000, named pipes y buffer mmap.
+- No se documentan capacidades de vision, audio, tool calling estandar ni soporte multilingue.
 
 ## Casos de uso
 
-- Desarrollo de agentes LLM en local: el entorno integra editor, terminal y depurador, permitiendo iterar sobre agentes ReAct sin salir de la aplicación.
-- Automatización de tareas de sistema: las 34 herramientas en 9 namespaces permiten al agente manipular archivos, ejecutar procesos y gestionar red, útil para pipelines de CI/CD o administración de entornos.
-- Investigación en enrutamiento MoE alternativo: el router QRA basado en álgebra de Jordan ofrece un laboratorio para probar esquemas de selección de expertos fuera de los enfoques convencionales.
-- Depuración de pipelines de inferencia: la combinación de DAP, LSP y el despachador IPC permite inspeccionar cada etapa del enrutamiento y las operaciones tensoriales.
-- Desarrollo de aplicaciones nativas Windows con integración LLM: el IDE en C Win32 y la capa NASM facilitan la creación de herramientas de escritorio que invocan el motor Python vía HTTP o named pipes.
-- Formación y experimentación en sistemas de agentes: la arquitectura modular y la ausencia de dependencias externas simplifican el estudio de componentes como el observador sombra o la continuidad de paradigmas.
+- Desarrollo asistido en Windows: el IDE nativo en C con LSP y DAP permite editar, depurar y ejecutar codigo sin depender de Electron ni de un navegador, lo que reduce el consumo de recursos frente a alternativas basadas en web.
+- Automatizacion de tareas de agente: el agente ReAct con 34 herramientas puede encadenar pasos multi-etapa (leer ficheros, ejecutar comandos, aplicar parches) dentro de un flujo controlado por el motor Python.
+- Experimentacion con enrutamiento MoE propio: el pipeline de 11 etapas y el router QRA permiten investigar tecnicas de enrutamiento alternativas sobre un motor sin dependencias externas.
+- Investigacion en computacion de bajo nivel: la capa NASM con bloques de Jordan y kernel NAND sirve como banco de pruebas para operaciones tensoriales en ensamblador x86-64.
+- Integracion en pipelines de CI/CD: el motor se puede invocar desde Python (`SovereignEngine.run`) para tareas de generacion y analisis de codigo en entornos automatizados.
+- Prototipado de almacenamiento persistente para agentes: el almacenamiento binario WORM ofrece un mecanismo de registro inmutable para trazas de agente y estados de sesion.
+- Evaluacion de arquitecturas de continuidad: la capa de cuatro paradigmas permite estudiar como mantener contexto entre sesiones sin depender de ventanas de contexto de un LLM externo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El README no incluye métricas de latencia, throughput ni comparativas con otros sistemas. El único dato de rendimiento mencionado es el polling de 50 μs del despachador IPC, pero sin contexto de carga.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Sistema operativo Windows para el IDE nativo (Win32, Direct2D, ConPTY).
-- Python 3.11 o superior para el motor de inferencia.
-- Ensamblador NASM x86-64 para compilar la capa nativa.
-- Compilador C compatible con MSVC (Visual Studio 2022) y CMake para construir el IDE.
-- No se especifican requisitos de GPU; las operaciones SSE2/AVX2 indican que el cómputo se realiza en CPU.
-- Opciones de despliegue: ejecución local con `python -c` para el motor, o compilación del IDE para uso interactivo. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible; el repositorio no distribuye pesos de modelo.
+- GPU recomendadas: no disponible. El IDE usa Direct2D, que requiere una GPU compatible con Windows.
+- Cabe en GPU consumer: no aplica sin pesos; el IDE y el motor Python pueden ejecutarse en CPU.
+- Opciones de despliegue: ejecucion directa con Python 3.11+ (`python -c "..."`), compilacion del IDE con CMake y MSVC en Windows, y comunicacion por HTTP en el puerto 19000, named pipes y mmap.
+- Latencia y throughput: no disponible; la model card menciona un sondeo IPC de 50 microsegundos, pero no hay cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. Sovereign Engine v2 no es un modelo de lenguaje con pesos, por lo que no existe una comparativa directa con modelos como Llama, Mistral o Qwen. En el ámbito de entornos de desarrollo para agentes LLM, podría compararse con frameworks como LangChain o AutoGen, pero el README no proporciona datos de rendimiento ni funcionalidad detallada para establecer una comparación rigurosa.
+No disponible. El proyecto no es un modelo de lenguaje con pesos comparables a MMLU, HumanEval o GSM8K, y no se han identificado alternativas equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia BSL 1.1: restringe el uso en producción hasta que se convierta a una licencia de código abierto (normalmente tras un periodo de cambio, no especificado aquí).
-- El IDE nativo solo funciona en Windows; no hay soporte oficial para Linux o macOS.
-- No se documenta si el motor Python incluye un modelo base propio o si requiere conectarse a un LLM externo; el ejemplo de uso muestra una llamada a `engine.run(...)` sin especificar el origen de los pesos.
-- La fecha de creación en Hugging Face (2026-09-03) es futura respecto a la fecha de corte de este documento, lo que sugiere que el proyecto puede ser un placeholder o estar en desarrollo activo.
-- No hay benchmarks, métricas de calidad de generación ni evaluaciones de sesgo o alucinación.
-- El repositorio GitHub indicado (SNAPKITTYWEST/sovereign-engine-v2) no ha sido verificado en esta búsqueda; la URL puede no ser accesible.
-- La arquitectura de almacenamiento WORM implica que los datos escritos no pueden modificarse, lo que puede ser una limitación en escenarios que requieran actualización de estado.
+- El repositorio tiene 0.0 GB de tamano, 0 descargas y 0 likes; no hay evidencia de que contenga pesos ni de que el motor funcione.
+- No se documentan datos de entrenamiento, arquitectura del modelo subyacente ni benchmarks.
+- La licencia aparece como `snapkitty-tri-license` en los metadatos y como BSL 1.1 en un badge de la model card; la discrepancia debe resolverse antes de cualquier uso comercial.
+- El IDE es exclusivamente Win32 y requiere CMake y MSVC; no hay soporte documentado para Linux o macOS.
+- La capa NASM es x86-64, lo que limita el despliegue a esa arquitectura.
+- No se especifican sesgos, riesgo de alucinacion ni limitaciones de idioma porque no hay modelo entrenado documentado.
+- Las afirmaciones de la model card (50.444 lineas, 142 ficheros, "zero dependencies") no son verificables con la informacion disponible.
+- La fecha de creacion (2026-09-03) es posterior a la fecha actual en muchos contextos; conviene verificar la autenticidad del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/sovereign-engine-v2
-- GitHub (referenciado en el README): https://github.com/SNAPKITTYWEST/sovereign-engine-v2
+- Licencia: https://huggingface.co/Snapkitty/sovereign-engine-v2/blob/main/LICENSE.tri
+- Repositorio GitHub citado en la model card: https://github.com/SNAPKITTYWEST/sovereign-engine-v2

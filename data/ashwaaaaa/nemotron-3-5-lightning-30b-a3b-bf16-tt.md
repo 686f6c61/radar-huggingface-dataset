@@ -2,114 +2,98 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado desde cero, sino un paquete de despliegue (bring-up) del modelo `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` optimizado para hardware Tenstorrent. Lo publica el usuario `ashwaaaaa` como «experimental community bring-up», generado con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1) y planificado con `tt_hw_planner`, que ajusta kernels y palancas de rendimiento contra un pipeline extremo a extremo validado por PCC. El objetivo es servir el modelo citado con una API compatible con OpenAI sobre una malla `P300x2` (dos tarjetas Tenstorrent Blackhole p300).
+`ashwaaaaa/nemotron-3-5-lightning-30b-a3b-bf16-tt` es un paquete de despliegue para hardware Tenstorrent del checkpoint `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`. No es un modelo nuevo: reproduce los mismos pesos de NVIDIA (30 000 millones de parametros totales, 3 000 millones activos) y los empaqueta para ejecutarse en una configuracion Tenstorrent p300x2 con un servidor compatible con la API de OpenAI lanzado mediante un unico comando (`tt serve`).
 
-El modelo base es la familia Nemotron 3.5 Lightning de NVIDIA; por la nomenclatura del nombre (30B-A3B) se deduce una arquitectura de mezcla de expertos con unos 30 000 millones de parametros totales y unos 3000 millones activos por token, aunque la model card de este paquete no detalla contexto, composicion de entrenamiento ni idiomas. El paquete en si ocupa 2,4 GB porque no incluye los pesos: estos se descargan aparte desde el repositorio de NVIDIA en la cache de Hugging Face durante la instalacion.
+El modelo base emplea una arquitectura hibrida MoE que combina Mamba-2, mezcla de expertos y atencion, con decodificacion autoregresiva de texto y modo de razonamiento activado por defecto (etiquetas think, desactivables por peticion). El paquete anade capas de infraestructura propias de Tenstorrent: cache de modelo, contenedor de modelo y plugin de vLLM, con los expertos almacenados en 4 bits (`bfloat4_b`) en el chip mientras el checkpoint distribuido se mantiene en BF16.
 
-Su relevancia es doble: por un lado, demuestra el flujo de publicacion de paquetes portados a Tenstorrent (`tt model pull` / `tt serve`, servidor en el puerto 20000, chat completions, completions y `/v1/models`); por otro, aporta medidas de latencia reales sobre p300x2 con hasta 32 secuencias concurrentes. Es un artefacto de infraestructura, no una ficha de capacidades del modelo base, y asi debe leerse.
+Su relevancia es de nicho pero concreta: permite evaluar y servir un MoE de 30B en aceleradores Tenstorrent sin escribir kernels propios, con cifras de rendimiento medidas y reproducibles (unos 40 tok/s por usuario y hasta 1 270 tok/s agregados con 32 usuarios concurrentes). El repositorio ocupa 12,5 GB y se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | autoport del modelo base `nvidia_nemotron_3_5_lightning_30b_a3b_bf16` (familia Nemotron 3.5 Lightning; arquitectura interna no detallada en la model card) |
-| Parametros totales | ~30 000 millones (deducido del nombre del modelo base; no confirmado en la model card) |
-| Parametros activos | ~3000 millones (deducido del sufijo A3B del nombre; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 unicamente (el paquete solo publica la variante BF16; no se listan GGUF, FP8, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (declarada en este paquete; los pesos provienen del repositorio base de NVIDIA y se rigen por la licencia de este) |
-| Formato de pesos | no disponible; los pesos BF16 no se incluyen en el repositorio (2,4 GB) y se descargan desde `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` a la cache de Hugging Face |
-| Hardware objetivo | malla `P300x2` (Tenstorrent, tag `blackhole`, tag `p300x2`) |
-| Concurrencia maxima | 32 secuencias |
-| Servidor | API compatible con OpenAI en `http://127.0.0.1:20000/v1` |
-| Tamano del repositorio | 2,4 GB |
-| Estado | experimental, community bring-up |
+| Arquitectura | MoE hibrida: Mamba-2 + MoE + atencion |
+| Parametros totales | 30B |
+| Parametros activos | 3B |
+| Longitud de contexto | 2048 tokens por usuario en el despliegue Tenstorrent (prompt + salida) |
+| Tipos de cuantizacion | Checkpoint en BF16; expertos en 4 bits (`bfloat4_b`) en chip |
+| Idiomas soportados | en, es, fr, de, it, ja |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (checkpoint BF16) mas contenedor Tenstorrent (`tt-model-container`, `tt-model-cache`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no reentrena ni modifica los pesos: empaqueta una build de inferencia. La cadena de compilacion esta declarada con hashes concretos en la seccion de trazabilidad: tt-metal en el commit `2e7a7397ab7f6aac52527a0b56a26963e26d71bd`, vLLM `v0.24.0`, el plugin `vllm-tt-plugin` en el commit `35090660433d5606957ded97f7130b5cc75f94f7` y un digest `code/` (sha256, primeros 16 digitos hex) de `6783233236f143f4`, compilado el 2026-09-26T18:50:33+00:00 por tt-model 0.1.0. El directorio `code/` del repositorio es identico byte a byte al codigo de modelo embebido en la imagen.
+La arquitectura del modelo base es una mezcla de expertos hibrida que integra capas Mamba-2 (modelo de espacio de estados), capas de mezcla de expertos y capas de atencion. Con 30B parametros totales y solo 3B activos por token, el coste de inferencia se aproxima al de un modelo denso de 3B, mientras que la capacidad representacional corresponde a un modelo mucho mayor. En el despliegue Tenstorrent, los expertos se almacenan en formato `bfloat4_b` (4 bits) en la memoria del chip, mientras que las capas Mamba y el experto compartido permanecen en mayor precision; el checkpoint publicado se distribuye en BF16.
 
-La parte de «entrenamiento» del modelo subyacente (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no se documenta en esta model card y por tanto queda como no disponible. Lo que si se documenta es el mecanismo de portado: `tt_hw_planner` realiza autotuning de kernels y palancas de rendimiento contra un pipeline extremo a extremo con puerta de PCC, y el arranque en frio compila kernels para el dispositivo, lo que tarda varios minutos. La verificacion de correccion se hace en dispositivo comparando la salida del pipeline Tenstorrent contra la implementacion de referencia de Hugging Face con teacher forcing sobre la secuencia generada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal mas alla de lo implicito en Mamba-2. El modo de razonamiento se controla mediante parametros del chat template (`enable_thinking`), con etiquetas think activadas por defecto.
 
 ## Capacidades
 
-- Generacion de texto mediante endpoint compatible con OpenAI (`chat completions`, `completions`, `/v1/models`).
-- Servicio batcheado con decodificacion concurrente de hasta 32 secuencias en una malla p300x2.
-- Integracion con vLLM (version 0.24.0) a traves de `vllm-tt-plugin`, lo que permite reutilizar clientes y herramientas habituales del ecosistema vLLM.
-- Capacidades del modelo base (razonamiento, codigo, matematicas, multilingue, tool calling): no se documentan en esta model card, por lo que no se pueden afirmar desde esta fuente.
-- Modo de pensamiento, vision o audio: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion de este paquete.
+- Generacion de texto autoregresiva en seis idiomas: ingles, espanol, frances, aleman, italiano y japones.
+- Modo de razonamiento (thinking) activado por defecto, desactivable por peticion con `chat_template_kwargs: {"enable_thinking": false}`.
+- Servicio mediante API compatible con OpenAI (endpoints de chat completions y completions, con streaming).
+- Procesamiento concurrente de hasta 32 usuarios, cada uno con su propio estado Mamba y cache de atencion.
+- Muestreo de tokens en el chip durante la decodificacion.
+- Capacidad de responder correctamente a 32 preguntas distintas enviadas simultaneamente (verificado en la model card con preguntas sobre capitales de paises).
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Servicio interno de inferencia con API OpenAI: se levanta con `tt serve` en el puerto 20000 y los clientes existentes solo tienen que apuntar a `http://127.0.0.1:20000/v1` pasando `"model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"`, lo que evita reescribir integraciones ya existentes.
-- Evaluacion de rendimiento de hardware Tenstorrent: el paquete incorpora un arnes de rendimiento en dispositivo (`test_main_perf`) con prompts de longitud fija, salida fijada y concurrencia controlada, util para comparar p300x2 frente a otras plataformas con la misma carga.
-- Banco de pruebas de migracion de vLLM a aceleradores: al fijar la version de vLLM y el commit del plugin, sirve como referencia reproducible para validar que una migracion mantiene la correccion (PCC 0.9999 frente a la referencia HF).
-- Laboratorio de investigacion con throughput agregado alto: con 32 usuarios concurrentes el paquete reporta 2576 tok/s totales, adecuado para generacion masiva de datos sinteticos o anotacion por lotes en un nodo unico.
-- Validacion de kernels y del planificador `tt_hw_planner`: el directorio `code/` identico a la imagen permite auditar y reproducir la build exacta, util para equipos que depuran diferencias de precision en aceleradores.
-- Despliegue en el borde de red con requisitos de acelerador no NVIDIA: al ejecutarse sobre mallas p300x2, encaja en entornos donde no se quieren o no se pueden usar GPU de NVIDIA.
-- Integracion en pipelines de evaluacion continua: su condicion de PCC como puerta end-to-end permite usarlo como test de regresion de precision cada vez que se actualiza el stack (tt-metal, vLLM o el plugin).
+- Evaluacion de hardware Tenstorrent: sirve para medir el rendimiento real de un MoE de 30B en p300x2 con cargas reproducibles; el script de benchmark incluido en la model card genera las filas de latencia y throughput con un solo comando.
+- Servicio de chat en produccion con API compatible con OpenAI: al exponer `http://localhost:20000/v1`, cualquier cliente OpenAI (Python, Node, etc.) puede conectarse sin cambios de codigo, lo que facilita integrar el modelo en aplicaciones existentes.
+- Atencion al cliente multilingue: el soporte de seis idiomas permite atender consultas en ingles, espanol, frances, aleman, italiano y japones con un unico despliegue, aunque limitado a 2048 tokens de contexto por usuario.
+- Generacion de texto por lotes con concurrencia: con 32 usuarios simultaneos y un throughput agregado de aproximadamente 1 270 tok/s, es adecuado para tareas de generacion masiva como resumenes o redaccion de borradores.
+- Razonamiento con modo thinking para tareas de analisis: activado por defecto, puede usarse en escenarios que requieren pasos intermedios de razonamiento, y desactivarse por peticion cuando se prioriza la latencia.
+- Prototipado e investigacion en arquitecturas hibridas Mamba-2/MoE: el paquete permite estudiar el comportamiento de este tipo de modelos en aceleradores no convencionales sin implementar kernels propios.
+- Despliegue en entornos sin GPU NVIDIA: para equipos que ya disponen de hardware Tenstorrent, ofrece una alternativa de servicio local con un solo comando (`tt model pull` y `tt serve`).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del paquete:
+Cifras medidas en Tenstorrent p300x2 (mesh 1x4) con decodificacion greedy, ISL 128 y OSL 128:
 
-| Metrica | Resultado | Valor |
-|---|---|---|
-| PCC extremo a extremo frente a la referencia de Hugging Face (teacher forcing) | pasa | 0,9999 |
+| Batch (usuarios) | ISL | OSL | TTFT | TPOT | tok/s por usuario | tok/s total |
+|---|---|---|---|---|---|---|
+| 1 | 128 | 128 | ~0,13 s | ~25 ms | ~40 | ~40 |
+| 32 | 128 | 128 | ~1,5 s | ~25 ms | ~40 | ~1 270 |
 
-Latencia medida en dispositivo (`test_main_perf`, 2026-09-26), con prompts de exactamente ISL tokens y salida fijada a OSL tokens, decodificacion batcheada:
-
-| ISL | OSL | Usuarios | TPOT (ms) | Decode (tok/s/usuario) | Out (tok/s total) |
-|---|---|---|---|---|---|
-| 128 | 128 | 1 | 12,4 | 80,5 | 80 |
-| 128 | 128 | 8 | 12,4 | 80,5 | 644 |
-| 128 | 128 | 32 | 12,4 | 80,5 | 2 576 |
-
-La seccion «Expected performance» de la model card resume 78,5 tok/s por usuario en decodificacion (un +2984 % frente a la linea base) y 12,7 ms por token en p300x2. La model card menciona que las suites generativas IFEval, GPQA Diamond, AIME 2025 y MMLU se ejecutan a traves de un endpoint compatible con OpenAI y se reportan para modelos servidos con el plugin vLLM de Tenstorrent, pero no se publica ningun resultado de esas suites para este paquete.
+TTFT: tiempo hasta el primer token. TPOT: tiempo por token de salida. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: malla `P300x2` (dos tarjetas Tenstorrent Blackhole p300). Es el unico hardware validado segun la propia model card («only p300x2 was validated»).
-- VRAM/espacio de acelerador: los pesos en BF16 de un modelo de ~30 000 millones de parametros ocupan aproximadamente 60 GB en bruto por calculo aritmetico (30e9 x 2 bytes), sin contar cache KV ni activaciones; la model card no publica la huella real en p300x2.
-- GPU de NVIDIA: no aplica a este paquete, que se ejecuta sobre el stack Tenstorrent (tt-metal mas `vllm-tt-plugin`). No se ha validado en A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible para este paquete. Como referencia aritmetica, la variante BF16 del modelo base no cabria en una GPU de 24 GB sin cuantizacion, y este repositorio no publica pesos cuantizados.
-- Opciones de despliegue: `tt` CLI (`tt model pull`, `tt serve`) o `tt-model` (`tt-model pull --with-weights`, `tt-model serve`); servidor compatible con OpenAI en el puerto 20000 o el siguiente libre.
-- Arranque: la primera ejecucion compila kernels para el dispositivo y tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
-- Concurrencia y latencia: hasta 32 secuencias concurrentes, 12,4 ms por token de decodificacion por usuario y 80,5 tok/s por usuario mantenidos de 1 a 32 usuarios segun las medidas publicadas.
+- Hardware objetivo: Tenstorrent p300x2 en configuracion mesh 1x4; no se documenta soporte para GPU NVIDIA u otros aceleradores en este paquete.
+- VRAM estimada: no disponible; el despliegue se realiza sobre la memoria del chip Tenstorrent, con expertos en 4 bits (`bfloat4_b`).
+- GPU recomendadas: no aplica; el paquete esta orientado a Tenstorrent p300x2.
+- Cabe en GPU consumer: no disponible para este paquete de despliegue.
+- Opciones de despliegue: CLI `tt` (`uv tool install tenstorrent`, `tt model pull`, `tt serve`), servidor compatible con OpenAI en `http://localhost:20000/v1`, plugin de vLLM incluido en el paquete.
+- Tiempo de arranque: aproximadamente 7 minutos en el primer arranque (compilacion de kernels) y unos 5 minutos en arranques posteriores.
+- Latencia y throughput: TTFT de ~0,13 s con 1 usuario y ~1,5 s con 32; TPOT de ~25 ms; ~40 tok/s por usuario y ~1 270 tok/s agregados con 32 usuarios.
+- Nota operativa: tras detener el servidor es necesario ejecutar `tt device reset -y` (unos 45 s) antes de volver a lanzar `tt serve`; sin el reinicio, el arranque falla en unos 2 minutos con un error de timeout en el core de ethernet.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Rendimiento documentado |
-|---|---|---|---|---|---|
-| `ashwaaaaa/nemotron-3-5-lightning-30b-a3b-bf16-tt` (este paquete) | ~30B totales, ~3B activos (segun nombre del base) | no disponible | apache-2.0 | Contenedor Tenstorrent, pesos BF16 descargados aparte; vLLM 0.24.0 + vllm-tt-plugin | PCC 0,9999; 80,5 tok/s por usuario; 2 576 tok/s con 32 usuarios en p300x2 |
-| `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (modelo base) | ~30B totales, ~3B activos (segun nombre) | no disponible | consultar la model card de NVIDIA | Pesos BF16 para el ecosistema Hugging Face | no disponible en la informacion proporcionada |
-| Alternativas de terceros del mismo tamano o categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `ashwaaaaa/nemotron-3-5-lightning-30b-a3b-bf16-tt` (este paquete) | 30B totales / 3B activos | 2048 tokens por usuario en el despliegue Tenstorrent | apache-2.0 | Hugging Face, despliegue via CLI `tt` en Tenstorrent p300x2 |
+| `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (modelo base) | 30B totales / 3B activos | no disponible en la informacion proporcionada | apache-2.0 | Hugging Face, pesos BF16 para infraestructura estandar |
+| `apande-TT/nemotron-3-5-lightning-30b-a3b-bf16-tt` | 30B totales / 3B activos | 2048 tokens por usuario | apache-2.0 | Bundle de la comunidad Tenstorrent referenciado en la model card |
 
-La informacion proporcionada solo permite comparar el paquete con su modelo base; no incluye datos de modelos competidores comparables.
+No se dispone de datos de benchmarks comparativos entre estas variantes ni con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un «experimental community bring-up»: no es un artefacto oficial de Tenstorrent ni de NVIDIA, aunque use su tooling y sus pesos.
-- Solo se ha validado en p300x2; el comportamiento en otras mallas o dispositivos Tenstorrent no esta documentado.
-- El repositorio acumula 0 descargas y 0 likes, por lo que no hay validacion independiente de la comunidad.
-- Riesgo de alucinacion inherente al modelo generativo base; no se documentan tasas de error ni evaluaciones de veracidad en este paquete.
-- Sesgos conocidos: no disponible. No se publica ninguna evaluacion de sesgo, toxicidad o seguridad para este paquete.
-- Cobertura de idiomas: no disponible. No se puede asumir soporte multilingue ni castellano a partir de esta ficha.
-- Longitud de contexto: no disponible. Las unicas medidas publicadas usan ISL y OSL de 128 tokens, muy por debajo de lo que suele soportar un modelo de esta familia.
-- Restricciones de licencia para uso comercial: este paquete declara apache-2.0, pero los pesos no se distribuyen aqui y se rigen por la licencia de `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`; hay que revisarla antes de cualquier uso comercial.
-- No incluye pesos en el repositorio: la descarga requiere red y espacio en la cache de Hugging Face, y el arranque en frio compila kernels durante varios minutos.
-- Trampa de integracion: el identificador que debe enviarse en la peticion es el de los pesos (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`), no el nombre de este paquete.
-- Fechas y marcas temporales del repositorio (2026-09-26) segun lo reportado; conviene verificar la vigencia del stack fijado (tt-metal, vLLM 0.24.0) antes de desplegar en produccion.
+- El paquete es un bundle de la comunidad marcado como "unverified community bundle" en la propia CLI; `tt serve` solicita confirmacion explicita antes de arrancarlo.
+- El contexto efectivo en este despliegue esta limitado a 2048 tokens por usuario (prompt mas salida), muy por debajo de lo habitual en modelos de 30B; no sirve para tareas que requieran ventanas largas.
+- El despliegue esta acotado a hardware Tenstorrent p300x2; no se documenta portabilidad a GPU NVIDIA, AMD u otros aceleradores.
+- Requiere reinicio del dispositivo (`tt device reset -y`) tras cada parada del servidor; sin el, el arranque falla.
+- El primer arranque tarda unos 7 minutos por compilacion de kernels, lo que complica despliegues efimeros o autoescalado agresivo.
+- La CLI `tt` solicita telemetria anonima en el primer uso; conviene revisar la politica antes de desplegar en entornos corporativos.
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion muy limitada por parte de la comunidad.
+- No se documentan capacidades de tool calling, agentes ni vision; no deben asumirse en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias de Tenstorrent pueden tener condiciones adicionales que conviene verificar.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/ashwaaaaa/nemotron-3-5-lightning-30b-a3b-bf16-tt
-- Discusiones del paquete: https://huggingface.co/ashwaaaaa/nemotron-3-5-lightning-30b-a3b-bf16-tt/discussions
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Commit de tt-metal: https://github.com/apande-TT/tt-metal/commit/2e7a7397ab7f6aac52527a0b56a26963e26d71bd
-- Release de vLLM v0.24.0: https://github.com/vllm-project/vllm/releases/tag/v0.24.0
-- Commit de vllm-tt-plugin: https://github.com/tenstorrent/vllm-tt-plugin/commit/35090660433d5606957ded97f7130b5cc75f94f7
-- Soporte de producto Tenstorrent: support@tenstorrent.com
+- Repositorio en Hugging Face: https://huggingface.co/ashwaaaaa/nemotron-3-5-lightning-30b-a3b-bf16-tt
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Bundle de la comunidad Tenstorrent referenciado: `apande-TT/nemotron-3-5-lightning-30b-a3b-bf16-tt`

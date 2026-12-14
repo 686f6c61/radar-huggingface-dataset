@@ -2,89 +2,94 @@
 
 ## Resumen
 
-`WUrbane/igsm-finetune-1.2b` es un repositorio que agrupa varios ajustes finos (fine-tunings) de modelos de lenguaje de aproximadamente 1.200 millones de parametros, publicados por el usuario WUrbane. Cada subcarpeta del repositorio contiene un directorio de modelo completo, con su propia model card y un fichero `EXPORT.json` que documenta hiperparametros, hashes y el modelo base del que parte. El repositorio no contiene un modelo unico, sino una coleccion de variantes experimentales.
+`WUrbane/igsm-finetune-1.2b` es un repositorio que agrupa cuatro modelos de lenguaje de aproximadamente 1.200 millones de parámetros, obtenidos mediante ajuste fino (fine-tuning) supervisado a partir de modelos base preentrenados del proyecto `OptimizerStudy` (variantes `adamw_*` y `muon_*`). Lo publica el usuario WUrbane en Hugging Face con fecha de creación en noviembre de 2026 y lo etiqueta como `fine-tuned`, compatible con `transformers` y con pesos en formato `safetensors`.
 
-El proposito declarado es el estudio comparativo de optimizadores durante el ajuste fino: los modelos parten de bases preentrenadas identificadas como `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`, y se afinan con AdamW o con Muon, con tasas de aprendizaje distintas y bajo una misma semilla de rotacion (`k0 / 20261023`). La nomenclatura `igsm` sugiere un ajuste sobre tareas de tipo iGSM (un conjunto de tareas sinteticas de razonamiento aritmetico y de planificacion), aunque la model card no lo detalla.
+El propósito declarado es un estudio comparativo de optimizadores: cada subcarpeta corresponde a una combinación distinta de optimizador de preentrenamiento (AdamW o Muon) y optimizador de ajuste fino (AdamW o Muon) sobre el mismo conjunto de datos iGSM, con semilla y rotación fijas (`k0 / 20261023`) y 682 pasos de entrenamiento. Es relevante para investigadores interesados en el efecto de Muon frente a AdamW en modelos pequeños, no como un modelo listo para producción.
 
-Se trata, por tanto, de un artefacto de investigacion mas que de un modelo listo para produccion: tiene 0 descargas y 0 likes en el momento de la consulta, no declara licencia ni idiomas, y su valor esta en la reproducibilidad de los experimentos de optimizacion, no en capacidades de proposito general documentadas.
+El repositorio ocupa 25,7 GB y contiene cuatro directorios de modelo completos, cada uno con su propia model card y un fichero `EXPORT.json` con hiperparámetros, hashes y modelo base. No se especifican arquitectura exacta, licencia, idiomas ni resultados de evaluación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de `transformers`; detalles no disponibles) |
-| Parametros totales | ~1.200 millones (segun el nombre del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo causal de tipo transformer, inferido de `AutoModelForCausalLM`; detalles no publicados) |
+| Parámetros totales | aproximadamente 1,2 mil millones (según el nombre del repositorio) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Tipos de cuantización | no disponible (pesos publicados en `safetensors`; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | `safetensors` (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna mas alla de que los modelos son cargables con `AutoModelForCausalLM` de `transformers`, lo que implica una arquitectura transformer causal estandar. El tamano del repositorio (12,8 GB) es coherente con varias copias de pesos en precision de 16 o 32 bits de un modelo de ~1,2B de parametros.
+No se publica información sobre la arquitectura interna (número de capas, dimensiones, tipo de atención, tokenizador o función de activación). Por el uso de `AutoModelForCausalLM` se trata de un modelo de lenguaje causal estándar de la familia `transformers`, pero no hay datos verificables en la información proporcionada.
 
-El entrenamiento consta de dos fases: un preentrenamiento previo (bases `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`) y un ajuste fino posterior con dos optimizadores distintos. La tabla de la model card documenta dos variantes: `rrsurf-v51p2b-A-adamw-lr3e-5-k0-o23` (optimizador AdamW, LR 3e-05, 682 pasos) y `rrsurf-v51p2b-A-muon-lr1e-3-k0-o23` (optimizador Muon, LR 0.001, 682 pasos). Ambas comparten la rotacion y semilla `k0 / 20261023`, se ejecutaron en clase de host `a100` y con precision de matmul `tf32`. No se especifican tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO.
+El entrenamiento documentado es únicamente el ajuste fino sobre el conjunto iGSM (tarea sintética de razonamiento aritmético y algorítmico). Los cuatro modelos parten de bases preentrenadas por el proyecto `OptimizerStudy` y se ajustan durante 682 pasos con precisión `tf32` en GPU A100, con rotación y semilla `k0 / 20261023`. La matriz de variantes es:
+
+| Subcarpeta | Optimizador de preentrenamiento | Optimizador de ajuste fino | LR principal | Pasos |
+|---|---|---|---|---|
+| `rrsurf-v51p2b-A-adamw-lr3e-5-k0-o23` | AdamW | AdamW | 3e-05 | 682 |
+| `rrsurf-v51p2b-A-muon-lr1e-3-k0-o23` | AdamW | Muon | 0,001 | 682 |
+| `rrsurf-v51p2b-M-adamw-lr1e-5-k0-o23` | Muon | AdamW | 1e-05 | 682 |
+| `rrsurf-v51p2b-M-muon-lr1e-4-k0-o23` | Muon | Muon | 0,0001 | 682 |
+
+No se documenta número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante `AutoModelForCausalLM` y su tokenizer asociado.
-- Ajuste fino orientado a tareas de razonamiento de tipo iGSM (aritmetica y planificacion), segun la nomenclatura del repositorio; el alcance exacto no esta documentado.
-- Carga por subcarpeta mediante el parametro `subfolder` de `from_pretrained`.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto autorregresiva mediante `AutoModelForCausalLM` y su tokenizador asociado.
+- Ajuste específico sobre tareas de tipo iGSM (razonamiento aritmético y algorítmico sintético), según el nombre y la descripción del repositorio.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso más allá de lo que pueda emerger del ajuste en iGSM.
+- Capacidades multilingües: no disponibles.
+- No se documentan capacidades de visión, audio, modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de optimizacion: cargar las variantes AdamW y Muon con la misma semilla y comparar curvas de perdida y calidad final del ajuste fino en las mismas condiciones.
-- Investigacion sobre optimizadores alternativos: usar la variante Muon (LR 0.001) frente a AdamW (LR 3e-05) para estudiar estabilidad y convergencia en modelos de ~1,2B.
-- Estudio de sensibilidad a la tasa de aprendizaje: el par de variantes permite aislar el efecto del LR y del optimizador manteniendo fija la rotacion `k0 / 20261023`.
-- Base para ajustes finos propios: al ser un modelo causal de ~1,2B en safetensors, puede servir como punto de partida para tareas posteriores en entornos con GPU de gama alta.
-- Evaluacion de tareas sinteticas de razonamiento: si el ajuste iGSM se confirma, permite medir el rendimiento en problemas aritmeticos y de planificacion generados sinteticamente.
-- Docencia y divulgacion: ejemplo practico de publicacion reproducible de fine-tunings con `EXPORT.json` que documenta hiperparametros y hashes.
+- Estudio comparativo de optimizadores: usar las cuatro variantes con la misma semilla y el mismo número de pasos para medir el efecto de AdamW frente a Muon en ajuste fino de un modelo de 1,2 B; es el uso principal para el que se publica el repositorio.
+- Reproducción de experimentos de investigación: el fichero `EXPORT.json` de cada subcarpeta contiene hiperparámetros y hashes que permiten reproducir el ajuste y verificar la integridad de los pesos.
+- Evaluación de transferencia en tareas sintéticas de razonamiento: comparar el rendimiento en iGSM de modelos preentrenados con AdamW frente a Muon antes y después del ajuste.
+- Línea base en experimentos de escalado de optimizadores: servir como referencia de 1,2 B para contrastar con modelos mayores entrenados con las mismas recetas.
+- Ajuste adicional sobre dominios específicos: al ser modelos pequeños y en `safetensors`, se pueden reajustar con LoRA o QLoRA en una única GPU consumer para probar hipótesis de investigación.
+- Docencia y formación en entrenamiento de LLM: el repositorio ilustra de forma explícita la matriz de decisiones (optimizador de preentrenamiento x optimizador de ajuste fino x LR) con artefactos verificables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 2,4-3 GB solo para pesos, mas overhead de activaciones y cache KV (tipicamente 4-6 GB en total para contexto moderado).
-- VRAM estimada en fp32: aproximadamente 4,8-5 GB solo para pesos.
-- GPU recomendadas: A100 (clase de host usada en el entrenamiento documentado); tambien viable en H100 y en GPUs consumer con 8 GB o mas.
-- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores) para inferencia en fp16.
-- Opciones de despliegue: `transformers` (referencia), vLLM, TGI y llama.cpp/Ollama previa conversion a GGUF (no se proporcionan pesos GGUF en el repositorio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en `fp16`/`bf16`: aproximadamente 2,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 3 y 5 GB según longitud de contexto.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,2-1,5 GB de pesos; en 4 bits, alrededor de 0,7-0,9 GB (estimaciones teóricas, no documentadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en precisión completa, por ejemplo RTX 3060, RTX 4060, RTX 4070 o superiores; el autor indica que el ajuste fino se realizó en A100 con `tf32`.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; no se han publicado mediciones.
+- Opciones de despliegue: `transformers` (soporte nativo documentado en la model card); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, aunque al ser un modelo `transformers` estándar podría convertirse a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| WUrbane/igsm-finetune-1.2b | ~1,2B | no disponible | no disponible | Hugging Face (0 descargas) |
-| TinyLlama-1.1B | ~1,1B | 2.048 tokens | Apache 2.0 | Hugging Face, ampliamente adoptado |
-| Qwen2.5-1.5B | ~1,5B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente adoptado |
-| SmolLM2-1.7B | ~1,7B | 8.192 tokens | Apache 2.0 | Hugging Face, ampliamente adoptado |
+No se dispone de datos de rendimiento del modelo ni de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría. Como referencia estructural, los modelos de ~1,2 B parámetros de código abierto más habituales (por ejemplo, la familia Qwen2.5-1.5B o Llama-3.2-1B) tienen licencias publicadas, contextos documentados y benchmarks oficiales, mientras que este repositorio no publica ninguno de esos datos.
 
-La comparativa se limita a tamano y disponibilidad: no hay datos publicados de rendimiento, contexto ni licencia para `igsm-finetune-1.2b`, por lo que no puede establecerse una comparacion cuantitativa con las alternativas.
+| Modelo | Parámetros | Contexto | Licencia | Benchmarks publicados |
+|---|---|---|---|---|
+| `WUrbane/igsm-finetune-1.2b` | ~1,2 B | no disponible | no disponible | no disponible |
+| Alternativas de ~1-1,5 B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no puede asumirse uso comercial ni redistribucion; es imprescindible contactar con el autor antes de cualquier uso en produccion.
-- Sin idiomas declarados: no hay garantia de calidad multilingue ni de comportamiento en castellano.
-- Sin benchmarks publicados: no es posible evaluar su calidad frente a alternativas de tamano similar.
-- Artefacto de investigacion con 0 descargas y 0 likes: sin validacion por parte de la comunidad.
-- Riesgo de alucinacion inherente a los modelos causales de ~1,2B, agravado por la falta de documentacion sobre datos de entrenamiento.
-- Sesgos desconocidos: no se documenta la composicion del dataset de preentrenamiento ni del ajuste fino.
-- Contexto maximo no documentado: no debe asumirse una ventana larga.
-- La model card no aclara si el ajuste iGSM es sobre tareas sinteticas especificas; el uso fuera de ese dominio puede degradar el rendimiento.
-- El repositorio contiene multiples subcarpetas; es necesario seleccionar explicitamente la variante con `subfolder` para evitar confusiones.
+- Licencia no especificada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier despliegue productivo.
+- Modelo de investigación: el ajuste se realizó únicamente sobre el conjunto sintético iGSM, por lo que el comportamiento fuera de ese dominio no está caracterizado.
+- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad en tareas generales de lenguaje, código o matemáticas más allá de iGSM.
+- Sin información sobre idiomas: no se puede garantizar un rendimiento aceptable en castellano ni en ningún otro idioma.
+- Sin información sobre sesgos, alineamiento o mitigación de alucinaciones; al no documentarse RLHF/DPO, es esperable un comportamiento de modelo base ajustado solo de forma supervisada.
+- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas.
+- Repositorio de 25,7 GB con cuatro subcarpetas: la descarga completa es pesada; conviene descargar solo la subcarpeta necesaria mediante `subfolder`.
+- Fecha de creación anómala (2026): conviene verificar la procedencia y los hashes de `EXPORT.json` antes de reutilizar los pesos.
+- El repositorio no registra descargas ni likes, lo que sugiere ausencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/WUrbane/igsm-finetune-1.2b
-- Variante AdamW: https://huggingface.co/WUrbane/igsm-finetune-1.2b/tree/main/rrsurf-v51p2b-A-adamw-lr3e-5-k0-o23
-- Variante Muon: https://huggingface.co/WUrbane/igsm-finetune-1.2b/tree/main/rrsurf-v51p2b-A-muon-lr1e-3-k0-o23
-- Paper, blog, repositorio de codigo o demo: no disponibles
+- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs completas en la información disponible)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

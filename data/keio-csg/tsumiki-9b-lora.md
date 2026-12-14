@@ -2,117 +2,103 @@
 
 ## Resumen
 
-TSUMIKI-9B (v2) es un adaptador LoRA de generacion de codigo especializado en el diseno automatico de layout de circuitos integrados analogicos, desarrollado por el grupo Keio-CSG (Keio University, Computer Science Group). Se construye sobre el modelo base Qwen/Qwen3.5-9B y resuelve un problema muy concreto: la sintesis de layouts analogicos verificables (DRC, LVS, RC-PEX) sobre el proceso abierto SkyWater SKY130 a 1.8 V, una tarea tradicionalmente reservada a herramientas propietarias y a ingenieros expertos.
+TSUMIKI-9B es un adaptador LoRA (r=32, alpha=64) desarrollado por el Keio Computer Science Group (keio-csg) sobre el modelo base Qwen/Qwen3.5-9B. Está especializado en la generación de layouts de circuitos integrados analógicos para el proceso SKY130, un nodo de código abierto de SkyWater Technology de 130 nm. El adaptador se destila a partir de trayectorias verificadas del modelo hermano TSUMIKI-27B, de mayor tamaño, lo que permite reducir los requisitos de hardware manteniendo un rendimiento competitivo en tareas de automatización de diseño electrónico (EDA).
 
-El adaptador es ligero (repo de 0.5 GB, LoRA con r=32, alpha=64 y dropout=0.05) y esta pensado para ejecutarse en una sola GPU de consumo de 24-32 GB, lo que lo hace relevante para equipos que necesitan automatizar layout analogico detras del cortafuegos de la fundicion sin depender de APIs en la nube ni de pesos propietarios. Su interes actual radica en que combina SFT multi-ronda con GRPO de recompensa verificada (Magic/Netgen/ngspice) y un modo de razonamiento restringido a reparacion, logrando resultados competitivos con modelos frontera en tareas jerarquicas.
+El modelo aborda un problema concreto del sector: la escasez de herramientas de automatización para diseño analógico, un área donde las metodologías de síntesis digital no están tan extendidas. TSUMIKI genera código de layout, lo compila con herramientas EDA y verifica el resultado mediante simulación eléctrica, cerrando el bucle de diseño de forma automática. El adaptador se publica bajo licencia Apache-2.0 y está pensado para ejecutarse en una única GPU de consumo mediante vLLM con soporte de LoRA.
 
-La version v2 anade sobre la v1.0 (solo SFT) un entrenamiento GRPO con recompensa de verificador y "souping" de pesos LoRA, mejorando la tasa de exito en una sola pasada de 39.3% a 52.0% en el benchmark SKY130 de 164 tareas. La licencia es Apache-2.0 y el modelo se distribuye como adaptador PEFT en safetensors.
+La relevancia del proyecto radica en su enfoque de evaluación: incluye un benchmark público de 253 tareas distribuidas en 154 familias disjuntas, con verificación mediante simulación ngspice y máscaras de layout. El adaptador ocupa 0,7 GB en el repositorio y se distribuye en formato safetensors compatible con la librería PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3.5-9B |
-| Parametros totales | 9B (modelo base); adaptador LoRA r=32, alpha=64, dropout=0.05 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 24 576 tokens (segun el ejemplo de despliegue con `--max-model-len 24576`) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer (modelo base Qwen3.5-9B) con adaptador LoRA |
+| Parametros totales | 9B (modelo base); adaptador LoRA de rango 32 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16384 tokens (configurado en el quickstart con `--max-model-len 16384`) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite las cuantizaciones habituales de Qwen3.5-9B) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA acoplado a Qwen/Qwen3.5-9B, un transformer decoder-only de 9B parametros. El adaptador usa rango 32, alpha 64 y dropout 0.05, y se distribuye como pesos PEFT en safetensors. El entrenamiento se realizo estrictamente sobre circuitos abiertos SkyWater SKY130 a 1.8 V, con una combinacion de SFT multi-ronda equilibrado y edicion en lenguaje natural, seguido de GRPO con recompensa de verificador (Magic para DRC, Netgen para LVS y ngspice para simulacion post-layout con RC-PEX). El modo de razonamiento se restringe a reparacion ("repair-only thinking"), es decir, el modelo solo emite etiquetas think durante las rondas de correccion, no en la generacion inicial.
+El adaptador se construye sobre Qwen3.5-9B, un transformer denso de 9.000 millones de parámetros, mediante LoRA con rango 32 y alpha 64. El adaptador se ha destilado a partir de trayectorias verificadas generadas por TSUMIKI-27B sobre el proceso SKY130, lo que transfiere el conocimiento de un modelo mayor a uno más pequeño y desplegable en una sola GPU de consumo. El entrenamiento se centra en la generación de código de layout analógico, su compilación con herramientas EDA y la verificación del resultado mediante simulación eléctrica con ngspice y comprobación de máscaras de layout.
 
-La innovacion tecnica principal es el bucle de verificacion real: el modelo recibe un JSON de tarea y la documentacion de la API TSUMIKI v1.0, genera un layout, y las rondas de reparacion se guian por la salida de los verificadores fisicos. Ademas, se aplico "souping" de pesos LoRA para combinar checkpoints y estabilizar el rendimiento. El presupuesto de evaluacion es de 4 ejecuciones por tarea con hasta 5 rondas cada una. No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion detallada del dataset mas alla de la restriccion a SKY130.
+El proyecto incluye un compilador, un verificador y un benchmark de 253 tareas con 154 familias disjuntas, lo que permite evaluar el modelo en condiciones controladas. La verificación se realiza con un verificador de máscara plana ("flat mask-only verifier") y con simulación RC-PEX mediante ngspice. El repositorio de código asociado está etiquetado como v3.0 (commit 208901a) en GitHub. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo de layout analogico en el flujo TSUMIKI API v1.0 sobre SKY130 1.8 V (single-block, macros multi-bloque y subsistemas jerarquicos de 58-110 dispositivos).
-- Razonamiento de reparacion guiado por verificadores: interpreta errores de DRC (Magic y KLayout), LVS (Netgen) y simulacion post-layout (ngspice RC-PEX) para corregir el layout en rondas sucesivas.
-- Modo de razonamiento "repair-only" mediante etiquetas think, activable con `--thinking-mode repair_only`.
-- Generacion de texto y codigo general heredada del modelo base Qwen3.5-9B.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (no se documenta explicitamente para el adaptador).
-- Capacidades de agente multi-paso: el bucle de reparacion multi-ronda actua como razonamiento multi-paso acotado al dominio EDA.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: verificacion fisica integrada (DRC/LVS/RC-PEX) y evaluacion sobre benchmark abierto de 195 tareas SKY130.
+- Generación de código de layout de circuitos integrados analógicos para el proceso SKY130.
+- Compilación y verificación automática de layouts mediante herramientas EDA y simulación ngspice.
+- Razonamiento multi-paso orientado a tareas de diseño: el modelo opera en bucles de hasta 5 rondas con verificación intermedia.
+- Generación de código en general, heredada del modelo base Qwen3.5-9B.
+- Capacidad conversacional y de generación de texto (pipeline text-generation).
+- Soporte de despliegue como módulo LoRA en vLLM con `--enable-lora`.
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Sintesis de layouts analogicos en una sola GPU: un equipo de diseno puede desplegar el adaptador con vLLM en una GPU de 24-32 GB y generar layouts SKY130 verificables sin salir de su infraestructura, evitando enviar propiedad intelectual a APIs en la nube.
-- Reparacion automatica de DRC/LVS: dado un layout que falla las comprobaciones de Magic o Netgen, el modelo en modo `repair_only` recibe el informe del verificador y propone correcciones iterativas, reduciendo el tiempo de depuracion manual.
-- Prototipado rapido de bloques analogicos: para circuitos de un solo bloque (track Easy), el modelo alcanza 69.4% best-of-4, lo que permite generar candidatos iniciales que el ingeniero revisa y refina.
-- Macros multi-bloque: en el track Medium (36 macros primarios de 15 familias) logra 77.8% best-of-4, util para componer macros como amplificadores o referencias a partir de bloques ya validados.
-- Verificacion post-layout con RC-PEX: el modelo obtiene 75.0% best-of-4 en el track RC-PEX con ngspice, adecuado para iterar sobre parásitos y constraints de densidad antes del signoff.
-- Subsistemas jerarquicos: en Hard-16 (subsistemas de 58-110 dispositivos) alcanza 68.8% full, superando a claude-haiku (18.8%) y gpt-6.1-terra (62.5%), lo que lo hace viable para descomponer y resolver subsistemas completos de forma local.
-- Integracion en pipelines CI/CD de EDA: el arnes de evaluacion (`eval/eval_vllm.py`) y la API v1.0 permiten automatizar la generacion y verificacion de layouts como paso de un flujo de integracion continua.
+- Automatización de layout analógico en SKY130: el modelo genera código de layout para celdas y subsistemas, lo compila con las herramientas EDA del proyecto y verifica el resultado con ngspice, reduciendo el trabajo manual en el diseño de circuitos analógicos.
+- Prototipado rápido de celdas estándar analógicas: con una tasa de éxito best-of-4 del 80,6% en el track Easy (108 circuitos), el modelo es adecuado para generar borradores de layout que un ingeniero revisa y refina.
+- Verificación eléctrica automatizada: el track Electrical RC-PEX alcanza un 80,0% best-of-4 con simulación ngspice, lo que permite integrar el modelo en pipelines de comprobación eléctrica previa a la fabricación.
+- Diseño jerárquico de subsistemas: el track Subsystem-16 (58-110 dispositivos) obtiene un 37,5% best-of-4, útil para explorar particiones y estructuras jerárquicas en bloques de mayor complejidad.
+- Investigación en EDA y agentes de código: el benchmark público de 253 tareas y el código del compilador y verificador permiten reproducir experimentos y comparar estrategias de generación y verificación.
+- Despliegue en estaciones de trabajo con una sola GPU: al ser un adaptador LoRA de 0,7 GB sobre un modelo de 9B, puede servirse con vLLM en una GPU de consumo, lo que facilita su uso en entornos académicos y de prototipado.
+- Generación de código asistida en flujos de diseño electrónico: combinado con el modelo base, puede emplearse para tareas generales de código en scripts de automatización de EDA.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark abierto SKY130 (verificador GDS-only: Magic DRC + Netgen LVS + signoff estructural/constraint/densidad, mas ngspice RC-PEX en su track), con presupuesto 4 ejecuciones x hasta 5 rondas y cero solapamiento de familias:
+Resultados publicados en la model card (4 ejecuciones × hasta 5 rondas, verificador de máscara plana):
 
-| Modelo | Despliegue | Easy (108) best-of-4 | Medium (36) best-of-4 | RC-PEX (20) best-of-4 | Pooled (164) single-run | Pooled (164) best-of-4 | Hard (16) best-of-4 |
-|---|---|---|---|---|---|---|---|
-| Greedy-Row (no LLM) | Local | 38/108 (35.2%) | 10/36 (27.8%) | 6/20 (30.0%) | 216/656 (32.9%) | 54/164 (32.9%) | 0/16 (0.0%) |
-| claude-haiku | API nube | 75/108 (69.4%) | 25/36 (69.4%) | 14/20 (70.0%) | 347/656 (52.9%) | 114/164 (69.5%) | 3/16 (18.8%) |
-| gpt-6.1-terra (med) | API nube | 101/108 (93.5%) | 34/36 (94.4%) | 19/20 (95.0%) | 519/656 (79.1%) | 154/164 (93.9%) | 10/16 (62.5%) |
-| gpt-6.1-sol (med) | API nube | 103/108 (95.4%) | 35/36 (97.2%) | 19/20 (95.0%) | 583/656 (88.9%) | 157/164 (95.7%) | 15/16 (93.8%) |
-| TSUMIKI-9B (v2) | Local (1 GPU) | 75/108 (69.4%) | 28/36 (77.8%) | 15/20 (75.0%) | 341/656 (52.0%) | 118/164 (72.0%) | 11/16 (68.8%) |
-| TSUMIKI-27B (v2) | Local (1-2 GPU) | 103/108 (95.4%) | 34/36 (94.4%) | 18/20 (90.0%) | 473/656 (72.1%) | 155/164 (94.5%) | 13/16 (81.3%) |
+| Track | First-Shot | Single-Run (5r) | Best-of-4 (5r) |
+|---|---:|---:|---:|
+| Leaf-164 Easy (108 circuitos, 39 familias) | 23,6% | 56,5% | 80,6% (87/108) |
+| Leaf-164 Medium (36 circuitos, 12 familias) | 24,3% | 61,1% | 86,1% (31/36) |
+| Leaf-164 Electrical RC-PEX (20 circuitos, ngspice) | 28,8% | 61,3% | 80,0% (16/20) |
+| Leaf-164 Pooled (164 circuitos, 71 familias) | 24,4% | 58,1% | 81,7% (134/164) (16,3 llamadas/resuelto) |
+| Subsystem-16 Hierarchical (58-110 dispositivos) | — | — | 37,5% (6/16) |
+| Blind-Elec-26 (26 circuitos RC-PEX congelados por SHA-256) | — | — | 80,8% (21/26) |
 
-Desglose por track de TSUMIKI-9B v2 (Magic DRC + KLayout DRC + Netgen LVS):
-
-| Track | First-shot | Single-run (5r) | Best-of-4 (5r) |
-|---|---|---|---|
-| Easy (108 circuitos, 39 familias) | 27.1% | 47.5% | 69.4% (75/108) |
-| Medium (36 macros, 15 familias) | 46.5% | 61.8% | 77.8% (28/36) |
-| RC-PEX post-layout (20 circuitos, ngspice) | 42.5% | 58.8% | 75.0% (15/20) |
-| Pooled leaf blocks (164 tareas) | 33.2% | 52.0% | 72.0% (118/164) |
-| Hard-16 jerarquico (subsistemas 58-110 dispositivos) | — | — | 68.8% (11/16 full; 73/80 hojas) |
-
-La v2 mejora la tasa single-run de la v1.0 en +12.7 pp (52.0% vs 39.3%) y mas que duplica el baseline no-LLM Greedy-Row (32.9%).
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: apto para una sola GPU de consumo de 24-32 GB segun el autor (modelo base 9B en precision de servicio; el adaptador LoRA ocupa 0.5 GB).
-- GPU recomendadas: RTX 4090 (24 GB), A100 (40/80 GB), H100 (80 GB); el autor indica explicitamente una GPU de 24-32 GB.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y tarjetas de 32 GB.
-- Despliegue: vLLM con soporte LoRA (`--enable-lora --max-lora-rank 32 --lora-modules tsumiki-9b=keio-csg/tsumiki-9b-lora --max-model-len 24576`); el adaptador es PEFT y compatible con el ecosistema Hugging Face (transformers/peft). No se documenta en la informacion disponible soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El benchmark usa 4 ejecuciones x hasta 5 rondas por tarea, pero no se publican cifras de tokens/s ni latencia por layout.
+- El adaptador LoRA ocupa 0,7 GB; el modelo base Qwen3.5-9B requiere la VRAM correspondiente a sus 9B parámetros.
+- En precisión completa (BF16), el modelo base necesita aproximadamente 18 GB de VRAM, por lo que cabe en GPUs como A100 40GB, H100 o RTX 4090 (24 GB).
+- Con cuantización (por ejemplo, 8 bits o 4 bits), el modelo base puede caber en GPUs de consumo con 12-16 GB de VRAM; no se detallan cuantizaciones específicas en la información disponible.
+- Despliegue recomendado: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules tsumiki-9b=keio-csg/tsumiki-9b-lora --max-model-len 16384`, según el quickstart de la model card.
+- Al ser un adaptador PEFT, también puede cargarse con la librería `peft` sobre el modelo base en frameworks compatibles; no se documentan opciones para llama.cpp u Ollama.
+- No se publican datos de latencia ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Despliegue | Hard-16 best-of-4 |
-|---|---|---|---|---|---|---|
-| TSUMIKI-9B (v2) | 9B (LoRA) | 24 576 | Layout analogico SKY130 | Apache-2.0 | 1 GPU local | 68.8% |
-| TSUMIKI-27B (v2) | 27B (LoRA) | no disponible | Layout analogico SKY130 | Apache-2.0 (segun repo hermano) | 1-2 GPU local | 81.3% |
-| claude-haiku | no disponible | no disponible | LLM general via API | propietaria | API nube | 18.8% |
-| gpt-6.1-terra (med) | no disponible | no disponible | LLM general via API | propietaria | API nube | 62.5% |
-| gpt-6.1-sol (med) | no disponible | no disponible | LLM general via API | propietaria | API nube | 93.8% |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TSUMIKI-9B (este modelo) | 9B + LoRA r=32 | 16384 | Layout analógico SKY130 | Apache-2.0 | Hugging Face (adaptador) |
+| TSUMIKI-27B | 27B + LoRA | no disponible | Layout analógico SKY130 | Apache-2.0 | Hugging Face (`keio-csg/tsumiki-27b-lora`, `keio-csg/tsumiki-27b-fp8`) |
+| Qwen3.5-9B (modelo base) | 9B | no disponible | Propósito general | no disponible en la información | Hugging Face (`Qwen/Qwen3.5-9B`) |
 
-Frente a los LLM generales en la nube, TSUMIKI-9B v2 ofrece un rendimiento superior a claude-haiku en casi todos los tracks y competitivo con gpt-6.1-terra en Hard-16, con la ventaja de ejecutarse localmente y bajo licencia permisiva. Para precision frontera en hojas y macros, el autor remite a la variante de 27B.
+No se dispone de datos de rendimiento comparativos entre TSUMIKI-9B y TSUMIKI-27B en la información proporcionada, más allá de que el adaptador de 9B se destila a partir de trayectorias verificadas del de 27B. No se identifican otros modelos especializados en layout analógico SKY130 en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado estrictamente en SkyWater SKY130 1.8 V; no se garantiza transferencia a otros nodos, tecnologias o voltajes.
-- Rendimiento por debajo de modelos frontera en tracks Easy, Medium y RC-PEX (69.4%, 77.8% y 75.0% frente a 95.4%, 97.2% y 95.0% de gpt-6.1-sol).
-- Tasa single-run de 52.0% en Pooled: casi la mitad de las generaciones fallan en una sola pasada, por lo que requiere el bucle de reparacion multi-ronda para ser util.
-- Dependencia de verificadores externos (Magic, KLayout, Netgen, ngspice): el valor del modelo esta ligado a disponer de ese stack EDA y de su integracion en el pipeline.
-- Riesgo de alucinacion en codigo de layout: puede producir geometrias o constraints que no cumplen DRC/LVS, de ahi la necesidad de verificacion fisica obligatoria antes de cualquier signoff.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un adaptador de dominio tecnico, el riesgo de sesgo social es bajo pero no se ha documentado una evaluacion al respecto.
-- Idiomas soportados: no disponibles; no se documenta comportamiento multilingue.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
-- Longitud de contexto: el ejemplo de despliegue fija 24 576 tokens; no se documenta el maximo nativo del modelo base en esta informacion.
-- Resultados de benchmark autoinformados por el autor y ligados a su propio arnes de evaluacion (API v1.0 y verificador GDS-only); la reproducibilidad depende de ese stack.
+- El adaptador está especializado en SKY130 y en tareas de layout analógico; su rendimiento en tareas generales depende del modelo base y no está evaluado en la información disponible.
+- La tasa de éxito en diseño jerárquico de subsistemas es baja (37,5% best-of-4 en Subsystem-16), por lo que no es fiable para bloques de gran complejidad sin revisión humana.
+- El first-shot es bajo (23,6-28,8% según el track), lo que indica que el modelo rara vez acierta al primer intento y depende de bucles de verificación y reintento.
+- Riesgo de alucinación en la generación de código de layout: los resultados deben verificarse siempre con las herramientas EDA y la simulación ngspice incluidas en el proyecto.
+- No se documentan sesgos conocidos ni limitaciones idiomáticas en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener sus propias condiciones que deben verificarse por separado.
+- El adaptador requiere cargar el modelo base completo; no es un modelo autónomo y su despliegue depende de la infraestructura de vLLM o PEFT.
+- No se detallan los datos de entrenamiento ni los idiomas soportados, lo que limita la evaluación de su comportamiento fuera del dominio de EDA.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/keio-csg/tsumiki-9b-lora
-- Paper arXiv: https://arxiv.org/abs/2612.03056
-- Pagina del proyecto: https://keio-csg.github.io/tsumiki/
-- Demo (showcase precompilado): https://huggingface.co/spaces/keio-csg/tsumiki-demo
-- Codigo, API v1.0, verificador y benchmark SKY130 de 195 tareas: https://github.com/Keio-CSG/tsumiki
-- Variante 27B: https://huggingface.co/keio-csg/tsumiki-27b-lora
-- Checkpoint anterior v1.0 (SFT single-GPU): https://huggingface.co/keio-csg/tsumiki-9b-lora/tree/v1.0
+- Hugging Face del adaptador: https://huggingface.co/keio-csg/tsumiki-9b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante 27B (LoRA): https://huggingface.co/keio-csg/tsumiki-27b-lora
+- Variante 27B (FP8): https://huggingface.co/keio-csg/tsumiki-27b-fp8
+- Dataset de benchmark SKY130 (253 tareas): https://huggingface.co/datasets/keio-csg/tsumiki-sky130-bench
+- Repositorio de código, compilador y verificador: https://github.com/Keio-CSG/tsumiki
+- Release v3.0: https://github.com/Keio-CSG/tsumiki/releases/tag/v3.0
+- Paper (arXiv:2612.03056): https://arxiv.org/abs/2612.03056

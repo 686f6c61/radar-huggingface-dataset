@@ -2,96 +2,99 @@
 
 ## Resumen
 
-kai-decider-27b-qwen3.8 es un modelo de decisión derivado por fine-tuning de Qwen/Qwen3.8-27B (revisión 3756181), desarrollado por kroonen-ai y presentado a la White Circle Halo Competition. A diferencia de un modelo generativo al uso, no produce texto: lee un estado (texto libre o JSON) junto con una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve una distribución de probabilidad sobre las etiquetas de cada opción, extraída directamente de la distribución next-token del modelo base. El resultado es un clasificador estructurado y calibrado en lugar de un generador.
+kai-decider-27b-qwen3.8 es un modelo de decisión derivado por fine-tuning de Qwen/Qwen3.8-27B (revisión `3756181`), desarrollado por kroonen-ai en el marco de Muse Spark Open y la White Circle Halo Competition. A diferencia de un modelo generativo convencional, no escribe texto: lee un estado (texto libre o JSON) y una o más preguntas tipadas (`choice`, `noul`, `score`), y devuelve una distribución de probabilidad sobre las opciones de cada pregunta, extraída de la distribución del siguiente token sobre las etiquetas de las opciones. El resultado es un clasificador de decisiones con probabilidades calibradas, no un asistente conversacional.
 
-El modelo conserva la arquitectura del Qwen3.8-27B subyacente (27.356.728.560 parámetros totales según safetensors) y se obtiene mediante LoRA entrenado con la herramienta Halo y posteriormente fusionado. Su valor práctico está en convertir un LLM grande en un motor de decisión con salidas numéricas calibradas (temperaturas por tipo de pregunta ajustadas en un split de calibración reservado), lo que permite integrarlo en pipelines de enrutamiento, scoring y clasificación sin parsing de texto libre.
+La arquitectura subyacente es la de Qwen3.8-27B, un transformer de aproximadamente 27.000 millones de parámetros según el nombre del checkpoint base (dato no verificado en la información disponible). El fine-tuning se realizó con LoRA mediante la herramienta Halo y posteriormente se fusionó en los pesos, por lo que el repositorio contiene un modelo denso estándar de 54,7 GB en safetensors y bfloat16, sin adaptadores separados.
 
-La relevancia actual reside en su formato de salida tipado y su compatibilidad con servidores de inferencia estándar (vLLM 0.35.0, SGLang 1.0.0, Ollama, llama.cpp, MLX) a través de un endpoint dedicado `POST /v1/systemone`. Está publicado bajo licencia muse-spark-open y solo declara inglés como idioma soportado.
+Su relevancia práctica está en el nicho: sustituye la generación de texto por una interfaz de decisión estructurada con calibración explícita (temperaturas por tipo de pregunta ajustadas sobre un split de calibración reservado: 1.01 para `choice`, 1.25 para `noul`, 0.969 para `score`). Esto lo hace adecuado para enrutamiento, triaje y extracción de etiquetas donde se necesita una probabilidad interpretable en lugar de una respuesta en lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.8-27B, fine-tuning LoRA fusionado) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (configuración de servido documentada con `--max-model-len 32768`) |
-| Tipos de cuantizacion | bfloat16 (repo principal), GGUF (rob-x-ai), MLX 4-bit y 8-bit (rob-x-ai), NVFP4 (rob-x-ai) |
-| Idiomas soportados | en |
-| Licencia | muse-spark-open (license: other) |
-| Formato de pesos | safetensors; exports GGUF, MLX y NVFP4 en repos derivados |
+| Arquitectura | Transformer (derivado de Qwen3.8-27B, tipo `qwen3_5` en transformers); fine-tuning LoRA fusionado |
+| Parametros totales | 27B según el nombre del modelo base (no verificado en la información disponible) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (configuración usada en los ejemplos de vLLM y SGLang) |
+| Tipos de cuantizacion | bfloat16 (repo principal), GGUF (repo `rob-x-ai/kai-decider-27b-qwen3.8-GGUF`), MLX 4-bit y 8-bit, NVFP4 (repo `rob-x-ai/kai-decider-27b-qwen3.8-NVFP4`) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `muse-spark-open` (licencia propia, enlazada en el repositorio) |
+| Formato de pesos | safetensors (transformers), GGUF, MLX, NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B y se ajusta con LoRA mediante Halo, tras lo cual los adaptadores se fusionan en los pesos completos. La innovación principal no está en la arquitectura del backbone sino en la cabeza de decisión: el modelo no genera texto, sino que lee la distribución next-token sobre las etiquetas de opción (A a Z, luego AA a ZZ, hasta 255 opciones por pregunta) y la convierte en probabilidades. Existen tres tipos de pregunta: `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel más valor esperado). Las probabilidades se calibran con una temperatura por tipo de pregunta (choice 1.01, noul 1.25, score 0.969) ajustada sobre un split de calibración reservado.
+El modelo parte de Qwen3.8-27B y se especializa mediante LoRA aplicado con Halo y fusionado después en los pesos base. La innovación principal no está en la arquitectura del transformer, sino en la interfaz: el repositorio incluye `decision.json` y `decision_template.jinja`, que definen cómo se construye el prompt de decisión y cómo se leen las probabilidades de la distribución del siguiente token sobre las etiquetas de opción. Las opciones se etiquetan de A a Z y luego de AA a ZZ, hasta 255 por pregunta. Cada tipo de pregunta tiene su propia temperatura de calibración ajustada sobre un split reservado.
 
-El entrenamiento usa 117.870 filas en seis familias, publicadas como kroonen-ai/kai-decider-data. Todas las etiquetas proceden de anotaciones gold de datasets públicos o de construcción determinista (el código que genera la fila fija su etiqueta); ninguna es un juicio de modelo. El profesor Muse Spark Open sobre Baseten redacta el texto de los escenarios sintéticos según una especificación, y una segunda llamada al profesor descarta escenarios cuyo texto no coincide con la especificación. La familia `typed_public` recastiza decisiones tipadas a partir de anotaciones de datasets públicos con licencia de uso comercial.
+El entrenamiento usó 117.870 filas publicadas como `kroonen-ai/kai-decider-data`, organizadas en seis familias. Todas las etiquetas provienen de anotación gold de los datasets de origen o de construcción determinista (el código que genera la fila fija su etiqueta); ninguna es el juicio de un modelo. El profesor Muse Spark Open, servido en Baseten, genera el texto de los escenarios sintéticos según una especificación, con una segunda llamada de profesor para filtrar. No se especifica en la información disponible el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de decisión tipada: devuelve probabilidades por opción para preguntas `choice`, `noul` y `score`.
-- Scoring con valor esperado: el tipo `score` entrega la probabilidad de cada nivel y su valor esperado.
-- Entrada de estado flexible: acepta texto libre o JSON estructurado como estado de partida.
-- Soporte de hasta 255 opciones por pregunta (etiquetado A-Z, AA-ZZ).
-- Calibración de probabilidades por tipo de pregunta.
-- Integración con tooling de inferencia: transformers (pipeline `decision`), vLLM, SGLang, Ollama, llama.cpp y MLX.
-- Endpoint HTTP dedicado `POST /v1/systemone` en transformers serve, vLLM y SGLang.
-- Capacidad multimodal heredada del backbone (pipeline `image-text-to-text`), aunque la función documentada es la de decisión.
-- No soporta tool calling, agentes ni razonamiento multi-step como tales: no genera texto.
+- Clasificación de decisión tipada: responde preguntas `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
+- Entrada de estado en texto libre o JSON estructurado, con preguntas anidadas en un mismo objeto de petición.
+- Salida puramente probabilística: no genera texto libre, lo que elimina el riesgo de alucinación en la respuesta.
+- Probabilidades calibradas por tipo de pregunta, aptas para umbrales y políticas de decisión.
+- Soporte de hasta 255 opciones por pregunta mediante etiquetado A–Z y AA–ZZ.
+- Interfaz HTTP `POST /v1/systemone` en `transformers serve`, vLLM 0.35.0 y SGLang 1.0.0.
+- Capacidad multimodal heredada del pipeline `image-text-to-text` del modelo base (no documentada como entrenada en esta ficha).
+- Sin soporte de tool calling, agentes ni razonamiento multi-paso: el modelo no es un generador de acciones.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket como estado y una pregunta `choice` con criterios por equipo (billing, shipping, tech); devuelve la probabilidad de cada equipo y permite umbralizar o escalar a revisión humana si la confianza es baja.
-- Detección de solicitud de reembolso: con una pregunta `noul` sobre el estado del ticket, se obtiene la probabilidad de que se solicite reembolso, útil para priorizar la cola de facturación sin parsing de texto.
-- Priorización de facturas: dado un JSON con vendedor, importe, estado de pago y fecha de vencimiento, una pregunta `choice` (paid, overdue, draft) y una `score` de urgencia permiten ordenar la cola de finanzas con valor esperado de urgencia.
-- Triaje de alertas de seguridad: el estado puede ser un evento JSON y la pregunta `score` de severidad; el valor esperado sirve como señal continua para el sistema de alertas.
-- Clasificación de documentos con criterios múltiples: una única llamada puede resolver varias preguntas tipadas sobre el mismo estado, reduciendo el número de invocaciones frente a un clasificador por etiqueta.
-- Scoring calibrado en pipelines de ML: al devolver probabilidades calibradas, las salidas pueden alimentar modelos de decisión posteriores o reglas de negocio con umbrales justificables.
-- Evaluación de escenarios sintéticos: el dataset kroonen-ai/kai-decider-data y el formato tipado facilitan construir conjuntos de evaluación de decisiones reproducibles.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket como estado y una pregunta `choice` con los equipos posibles (facturación, envíos, técnico) más una pregunta `noul` sobre si se solicita reembolso, devolviendo probabilidades que se enrutan por umbral. El ejemplo aparece literalmente en la model card.
+- Validación de facturas en cuentas a pagar: con un estado JSON que incluye proveedor, importe, estado de pago y fecha de vencimiento, se pregunta el estado (`choice`: pagada, vencida, borrador) y la urgencia (`score` de cuatro niveles), obteniendo un valor esperado que ordena la cola de revisión.
+- Moderación y etiquetado de contenido: preguntas `noul` encadenadas (por ejemplo, "¿es spam?", "¿contiene datos personales?") con probabilidad de verdadero por cada una, útil cuando se necesita una puntuación continua y no una etiqueta binaria.
+- Enrutamiento de correo entrante: clasificación `choice` sobre departamentos con contexto de 32.768 tokens, suficiente para hilos de correo largos o adjuntos textuales extensos.
+- Puntuación de riesgo en procesos de onboarding: pregunta `score` con niveles definidos por criterios, cuyo valor esperado se usa como variable continua en un motor de reglas posterior.
+- Evaluación de calidad de datos sintéticos: uso del modelo como juez probabilístico sobre pares estado-pregunta, aprovechando que las probabilidades están calibradas para comparar contra umbrales fijos en lugar de depender de la confianza verbal de un LLM generativo.
+- Automatización de decisiones en pipelines batch: despliegue en vLLM o SGLang con `--max-num-seqs 256` y contexto de 32.768 tokens para clasificar lotes grandes con latencia controlada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una comparación de consistencia entre vLLM/SGLang y el repositorio propio sobre "Typed Decisions": en aproximadamente una de cada diez preguntas la respuesta principal difiere, medida en una RTX PRO 6000. No se aportan cifras de MMLU, HumanEval, GSM8K ni de exactitud de clasificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: en torno a 55 GB solo para pesos (el repo ocupa 54,7 GB), más overhead de activaciones y KV cache; se recomienda al menos 80 GB para servido cómodo con contexto largo.
-- GPU recomendadas: A100 80 GB, H100 80 GB, RTX PRO 6000 (usada en las comprobaciones del autor) y GPUs Blackwell para el export NVFP4.
-- Consumer GPU: el repo principal en bf16 no cabe en GPUs de consumo; las variantes GGUF (llama.cpp/Ollama) y MLX 4-bit/8-bit permiten ejecución en Apple silicon y en GPUs NVIDIA con memoria suficiente según cuantización.
-- Opciones de despliegue: transformers 5.26 o superior (pipeline `decision`), `transformers serve`, vLLM 0.35.0, SGLang 1.0.0, Ollama y llama.cpp, MLX.
-- Configuración de servido documentada: `--max-model-len 32768`, `--max-num-seqs 256`, `--logprobs-mode raw_logprobs` en vLLM; `--context-length 32768`, `--mem-fraction-static 0.85`, `--max-running-requests 256` en SGLang.
-- Latencia y throughput: no disponible.
+- VRAM estimada en bfloat16: el repo pesa 54,7 GB, por lo que la inferencia completa requiere del orden de 60 GB o más de VRAM, sin margen para caché KV.
+- Cuantización GGUF: permite ejecución en CPU, Apple silicon y GPUs NVIDIA mediante Ollama o llama.cpp; el nivel de cuantización concreto debe consultarse en el repo GGUF.
+- MLX 4-bit y 8-bit: orientados a Apple silicon; el 4-bit reduce el peso a aproximadamente una cuarta parte del original.
+- NVFP4: exportación para GPUs NVIDIA Blackwell, servida igual que el repo principal y verificada contra él según su model card.
+- GPU recomendadas: A100 80 GB, H100, RTX PRO 6000 (usada en las pruebas del autor) para bfloat16; GPUs consumer de 24 GB solo con cuantización agresiva (GGUF Q4 o MLX 4-bit), con posible offload a CPU.
+- Despliegue: transformers 5.26 o superior (`transformers serve`), vLLM 0.35.0 (requiere `--logprobs-mode raw_logprobs` para el endpoint de decisión), SGLang 1.0.0, Ollama y llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kai-decider-27b-qwen3.8 | 27,36 B | 32.768 | Decision tipada con probabilidades | muse-spark-open | HF, Ollama, GGUF, MLX, NVFP4 |
-| Qwen/Qwen3.8-27B (base) | no disponible en la informacion | no disponible | Generacion de texto multimodal | no disponible | HF |
-| Clasificadores BERT de decision | no disponible | no disponible | Clasificacion de etiqueta unica | variable | HF |
+No se dispone de datos de benchmarks ni de modelos directamente comparables en la información proporcionada. Como referencia estructural, el modelo base Qwen/Qwen3.8-27B comparte arquitectura y tamaño, pero es generativo y no ofrece la interfaz de decisión ni la calibración por tipo de pregunta. Cualquier comparación de rendimiento con clasificadores dedicados o con LLM usados como jueces requeriría datos que no se han publicado.
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada; la comparación se limita a parámetros, contexto, función y licencia.
+| Modelo | Parametros | Contexto | Interfaz | Licencia |
+|---|---|---|---|---|
+| kai-decider-27b-qwen3.8 | 27B (no verificado) | 32.768 | Decisión probabilística tipada | muse-spark-open |
+| Qwen/Qwen3.8-27B (base) | 27B | No disponible en esta ficha | Generación de texto | No disponible en esta ficha |
+| Otros clasificadores dedicados | No disponible | No disponible | Etiqueta única | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo declara inglés; no hay soporte multilingüe documentado.
-- No genera texto: no sirve para tareas generativas, tool calling ni razonamiento multi-step.
-- Riesgo de alucinación estructural: al leer la distribución next-token, opciones mal definidas o criterios ambiguos pueden producir probabilidades poco informativas; la calibración se ajustó en un split concreto y puede no transferir a otros dominios.
-- En vLLM y SGLang el prompt de decisión se construye desde la plantilla de chat y no desde `decision_template.jinja`, por lo que aproximadamente una de cada diez preguntas tipadas puede diferir en su respuesta principal respecto al repo (comprobado en una RTX PRO 6000).
-- El `pipeline("decision")` requiere cargar primero el modelo y pasarlo manualmente; construirlo directamente produce una cabeza sin entrenar.
-- Licencia muse-spark-open: es necesario revisar el archivo LICENSE-MUSE-SPARK-OPEN.md antes de uso comercial, ya que no es una licencia estándar.
-- El modelo está vinculado a la competición White Circle Halo; su mantenimiento y soporte a largo plazo no están garantizados.
-- El tamaño del repo (54,7 GB) y los requisitos de VRAM limitan su despliegue a infraestructura con GPU de 80 GB o cuantizaciones derivadas.
+- Solo inglés: la model card declara únicamente `en`; el rendimiento en castellano no está evaluado.
+- No genera texto: no puede usarse como asistente, para resumir, traducir ni responder preguntas abiertas.
+- Sin soporte de tool calling ni de agentes; cualquier flujo multi-paso debe orquestarse externamente.
+- Riesgo de sesgo heredado del corpus de entrenamiento y del modelo base, no cuantificado en la información disponible.
+- Las probabilidades están calibradas sobre un split reservado del propio dataset; la calibración puede degradarse en dominios distintos.
+- Inconsistencia entre servidores: vLLM y SGLang construyen el prompt desde la plantilla de chat y no desde `decision_template.jinja`, lo que produce discrepancias en aproximadamente una de cada diez preguntas.
+- La licencia `muse-spark-open` es propia y no estándar: es imprescindible revisar el archivo `LICENSE-MUSE-SPARK-OPEN.md` antes de cualquier uso comercial.
+- El recuento de parámetros (27B) procede del nombre del modelo base y no está verificado; no debe usarse para dimensionar VRAM sin comprobar los pesos reales.
+- El pipeline declarado es `text-classification`, pero la carga correcta requiere `AutoModelForImageTextToText`; usar `pipeline("decision")` directamente construye una cabeza no entrenada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kroonen-ai/kai-decider-27b-qwen3.8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Dataset de entrenamiento: https://huggingface.co/datasets/kroonen-ai/kai-decider-data
-- Licencia: https://huggingface.co/kroonen-ai/kai-decider-27b-qwen3.8/blob/main/LICENSE-MUSE-SPARK-OPEN.md
-- Herramienta Halo: https://github.com/whitecircle/halo
+- Writeup: https://huggingface.co/spaces/kroonen-ai/kai-decider-writeup-qwen3.8
+- Código (rama `ft-hf`, carpeta `kai-decider/`): https://github.com/rob-x-ai/halo/tree/ft-hf/kai-decider
+- Repositorio Halo: https://github.com/whitecircle/halo
 - GGUF: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-GGUF
 - MLX 4-bit: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-MLX-4bit
 - MLX 8-bit: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-MLX-8bit
 - NVFP4: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-NVFP4
 - Ollama: https://ollama.com/kroonen-ai/kai-decider-27b-qwen3.8
+- Licencia: https://huggingface.co/kroonen-ai/kai-decider-27b-qwen3.8/blob/main/LICENSE-MUSE-SPARK-OPEN.md

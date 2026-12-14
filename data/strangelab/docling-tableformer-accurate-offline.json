@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 96,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,6 +47,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 with embedded text. 18 annual report table pages and 12 prose controls.",
+      "metric": "Accurate bundle (MB)",
+      "value": 384.43
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 with embedded text. 18 annual report table pages and 12 prose controls.",
+      "metric": "Pages matching stock Markdown and table cells (count out of 30)",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 with embedded text. 18 annual report table pages and 12 prose controls.",
+      "metric": "Denominator for pages matching stock markdown and table cells",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 with embedded text. 18 annual report table pages and 12 prose controls.",
+      "metric": "Stock cache download (MB)",
+      "value": 530
+    }
+  ],
   "sources": []
 }

@@ -2,88 +2,88 @@
 
 ## Resumen
 
-`ot-distill-qwen38-27b-t9-3ep-lora` es un conjunto de adaptadores LoRA publicados por el usuario helloelwin sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un ajuste fino por destilación (distillation) cuyo objetivo es transferir el comportamiento de un agente "profesor" —T9, identificado en la model card como GLM 5.3 Flash servido por OpenRouter con proveedor Z.AI en fp8 y esfuerzo de razonamiento alto— a un modelo abierto de 27B. El dominio de destilación son trayectorias del agente Terminus-2 sobre las tareas del dataset OpenThoughts-Agent-SFT-3.16K (`yixiaoh/OT-SFT-Data`, configuración `T9-3.16k-sft-v0`, 2.701 filas).
+`ot-distill-qwen38-27b-t9-3ep-lora` es un conjunto de adaptadores LoRA publicados por el usuario helloelwin sobre el modelo base Qwen/Qwen3.8-27B. El objetivo del proyecto es destilar el comportamiento de un agente Terminus-2 impulsado por T9 = GLM 5.3 Flash (servido por OpenRouter con el proveedor Z.AI en fp8 y esfuerzo de razonamiento alto) sobre tareas de agente del dataset yixiaoh/OT-SFT-Data, configuracion `T9-3.16k-sft-v0`, que contiene 2.701 filas, una por tarea.
 
-El interés técnico del artefacto está en dos frentes: por un lado, es un ejemplo de destilación de trayectorias agénticas (no solo de respuestas finales) conservando los bloques `<think>` de cada turno del asistente; por otro, el recetario LoRA cubre no solo las proyecciones habituales de atención y MLP, sino también las proyecciones de la atención lineal Gated DeltaNet del modelo base, lo que indica que Qwen3.8-27B emplea una arquitectura híbrida. El resultado son 0,93B parámetros entrenables sobre un modelo de 27B.
+El repositorio incluye tres carpetas, una por cantidad de entrenamiento (`epoch-1`, `epoch-2`, `epoch-3`), con el mismo recetario que una variante de 6 epocas publicada por el mismo autor; esta version solo acorta el calendario coseno a 3 epocas. El adaptador entrena 0,93B parametros sobre todas las capas lineales del modelo de texto, incluidas las proyecciones de atencion lineal Gated DeltaNet, e incorpora los turnos de razonamiento del asistente (etiquetas think) en el calculo de la perdida.
 
-La relevancia práctica es limitada pero específica: el adaptador está pensado para reproducir el estilo de resolución de tareas agénticas de un profesor propietario en un checkpoint abierto, con un coste de entrenamiento modesto (3 épocas, 507 pasos, 4 GPUs, bf16). No se han publicado evaluaciones del estudiante, por lo que su utilidad debe validarse empíricamente antes de cualquier uso en producción.
+Es relevante ahora porque muestra una receta reproducible de destilacion de trayectorias de agente sobre un modelo hibrido con atencion lineal, y porque documenta explicitamente los detalles de integracion con vLLM y PEFT, incluida la peculiaridad de los nombres de las claves del adaptador. No obstante, el autor no ha publicado evaluaciones del estudiante, por lo que su rendimiento real no esta verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer híbrido con atención lineal Gated DeltaNet; modelo base Qwen/Qwen3.8-27B |
-| Parametros totales | 27B en el modelo base; 0,93B entrenables en el adaptador |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (truncación usada en entrenamiento); contexto nativo del base: no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del base) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.8-27B; modelo base con atencion lineal Gated DeltaNet y torre de vision (no usada en este adaptador) |
+| Parametros totales | 0,93B parametros entrenables en el adaptador (tamano del modelo base no disponible en la informacion proporcionada) |
+| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
+| Longitud de contexto | 32.768 tokens (truncado durante el entrenamiento) |
+| Tipos de cuantizacion | no disponible (entrenado en bf16) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores LoRA, `adapter_model.safetensors` + `adapter_config.json`) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA: `adapter_model.safetensors` y `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.8-27B, un modelo que, según los nombres de módulos citados en la model card, combina capas de atención estándar con proyecciones de atención lineal Gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`). El LoRA tiene rango 128, alpha 256 y dropout 0,05, y se aplica a todas las capas lineales del modelo de texto: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` y las cinco proyecciones de Gated DeltaNet. El entrenamiento usó pico de learning rate 3e-4 con decaimiento coseno durante 3 épocas tras un warmup del 3% (15 pasos), batch efectivo 16 (4 GPUs × acumulación 4), precisión bf16 y pérdida calculada en todos los turnos del asistente. Las secuencias se renderizaron con los marcadores `<|im_start|>`/`<|im_end|>` alrededor del texto literal del turno, sin plantilla de chat, y se truncaron a 32.768 tokens: 1.046 de las 2.701 filas superaron ese límite, con 66,6M tokens por época. La pérdida media por época fue 0,947 y 0,879 (parcial).
+El adaptador aplica LoRA de rango 128, alpha 256 y dropout 0,05 sobre todas las capas lineales del modelo de texto: atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) mas las proyecciones de la atencion lineal Gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`). El modelo base Qwen3.8-27B es un modelo hibrido con atencion lineal Gated DeltaNet y una torre de vision que vLLM sirve como `Qwen3_5ForConditionalGeneration`; el adaptador no utiliza la parte de vision.
 
-Los datos provienen de trayectorias del agente Terminus-2 generadas por el profesor T9 (GLM 5.3 Flash, fp8, reasoning effort high) sobre las tareas de OpenThoughts-Agent-SFT-3.16K, conservando cada bloque `<think>` de los turnos del asistente. El autor publica además una variante entrenada 6 épocas con la misma receta (`helloelwin/ot-distill-qwen38-27b-t9-6ep-lora`); esta versión solo acorta el schedule coseno a 3 épocas. No se ejecutaron evaluaciones del estudiante.
+El entrenamiento se realizo en bf16 con pico de learning rate 3e-4, decaimiento coseno durante 3 epocas tras un 3% de warmup (15 pasos), 507 pasos en total, batch efectivo de 16 (4 GPUs con acumulacion 4) y perdida calculada en todos los turnos del asistente. Las secuencias se renderizaron con los marcadores `<|im_start|>`/`<|im_end|>` literales en lugar de la plantilla de chat y se truncaron a 32.768 tokens, afectando a 1.046 de las 2.701 filas; el volumen total es de 66,6M tokens por epoca. La perdida media por epoca fue 0,947 / 0,834 / 0,702. Los datos son trayectorias del agente Terminus-2 generadas con GLM 5.3 Flash (fp8, esfuerzo de razonamiento alto) sobre las tareas de OpenThoughts-Agent-SFT-3.16K, conservando las etiquetas think de cada turno del asistente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" explícito, heredado de las trayectorias del profesor que conservan los bloques `<think>`.
-- Ejecución de tareas agénticas multi-paso al estilo Terminus-2 (planificación, uso de herramientas de terminal/ficheros y verificación), que es el dominio exacto de destilación.
-- Tool calling / function calling: presumiblemente soportado por el modelo base, aunque el adaptador no documenta un esquema específico.
-- Razonamiento sobre trayectorias largas: el entrenamiento cubre secuencias de hasta 32.768 tokens.
-- Capacidades multilingües: no documentadas para el adaptador.
-- Capacidades de visión: el base incluye una torre de visión, pero el adaptador se entrena solo sobre el modelo de texto y la receta de vLLM desactiva imagen y vídeo (`--limit-mm-per-prompt '{"image":0,"video":0}'`).
+- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think conservadas en el entrenamiento).
+- Ejecucion de tareas de agente segun el formato de trayectorias Terminus-2.
+- Uso de tool calling y razonamiento multi-paso, heredado del modelo base y reforzado por las trayectorias de agente del dataset.
+- Integracion con vLLM mediante `--enable-lora`, `--max-lora-rank 128` y `--reasoning-parser qwen3`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision: la torre de vision del modelo base existe, pero el adaptador no la usa y en la receta de vLLM se limita a 0 imagenes y 0 videos por prompt.
 
 ## Casos de uso
 
-- Agentes de resolución de tareas en terminal: el adaptador reproduce el estilo de Terminus-2 sobre tareas de OpenThoughts-Agent, por lo que encaja en entornos de ejecución de comandos, edición de ficheros y comprobación de resultados con ciclos de varios turnos.
-- Destilación de profesores propietarios a modelos abiertos: sirve como referencia de receta (rango 128, alpha 256, cobertura de Gated DeltaNet) para equipos que quieran transferir trayectorias agénticas de un modelo cerrado a un checkpoint abierto de 27B.
-- Investigación en aprendizaje por imitación de agentes: al conservar los bloques `<think>`, permite estudiar cómo se destila el razonamiento intermedio y no solo la acción final.
-- Evaluación comparativa de schedules de entrenamiento: la pareja 3 épocas / 6 épocas del mismo autor permite aislar el efecto de la duración del schedule coseno sobre el comportamiento agéntico.
-- Despliegue con vLLM multi-LoRA: al usar los nombres de módulo del modelo completo, el adaptador se sirve directamente con `--enable-lora --max-lora-rank 128` junto al base, lo que facilita comparar varias variantes en un mismo servidor.
-- Base para ajustes posteriores específicos de dominio: al ser un adaptador ligero (3,7 GB de repo), se puede componer con otros LoRA o continuar el entrenamiento con datos propios de un flujo agéntico concreto.
+- Destilacion de agentes para tareas de OpenThoughts-Agent-SFT-3.16K: el adaptador reproduce el estilo de trayectoria de Terminus-2 con GLM 5.3 Flash sobre el modelo base Qwen3.8-27B, util para comparar recetas de destilacion con 1, 2, 3 o 6 epocas.
+- Servicio de agentes con vLLM: se puede cargar el adaptador `epoch-3` como modulo LoRA (`--lora-modules t9-3ep-e3=...`) y servir el modelo base con `--reasoning-parser qwen3` para tareas de razonamiento de varios pasos.
+- Experimentos de investigacion sobre atencion lineal: al incluir adaptadores en las proyecciones de Gated DeltaNet, permite estudiar como el ajuste fino afecta a las capas de atencion lineal frente a las de atencion estandar.
+- Evaluacion de recetas de truncado: el entrenamiento truncado a 32.768 tokens sobre 1.046 de 2.701 filas sirve como caso de estudio del impacto del truncado en datos de agente.
+- Integracion con PEFT sobre el modelo completo: cargando con `AutoModelForImageTextToText` los adaptadores se aplican tal cual, lo que facilita prototipos rapidos en entornos de investigacion con 4 GPUs.
+- Comparativa de calendarios de entrenamiento: junto con la variante de 6 epocas del mismo autor, permite analizar el efecto de acortar el decaimiento coseno de 6 a 3 epocas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evals were run for this student". Solo se reportan pérdidas de entrenamiento (0,947 en época 1 y 0,879 parcial en época 2).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecutaron evaluaciones para este estudiante. Los unicos datos numericos de entrenamiento son la perdida media por epoca (0,947 / 0,834 / 0,702), 507 pasos, batch efectivo 16 y 66,6M tokens por epoca.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 3,7 GB de repo en safetensors; en inferencia se suma al peso del base.
-- Modelo base en bf16: aproximadamente 54 GB de pesos, por lo que requiere GPUs de 80 GB (A100, H100) o reparto multi-GPU.
-- Modelo base cuantizado: no se documentan cuantizaciones del adaptador; con el base en 8 bits o 4 bits cabría en GPUs consumer de 24 GB (RTX 4090) o 48 GB, pero la compatibilidad del LoRA con cuantización no está verificada en la información disponible.
-- Despliegue recomendado por el autor: vLLM con `--enable-lora --max-lora-rank 128`, `--reasoning-parser qwen3` y `--limit-mm-per-prompt '{"image":0,"video":0}'`.
-- Carga con PEFT: sobre el modelo completo con `AutoModelForImageTextToText` los pesos cargan tal cual; sobre el modelo de texto (`AutoModelForCausalLM`) hay que renombrar las claves eliminando el segmento `.language_model` antes de cargar.
-- Entrenamiento: 4 GPUs en bf16 con batch efectivo 16 y 507 pasos para 3 épocas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen3.8-27B y de la cuantizacion elegida, no del adaptador (0,93B parametros entrenables, repo de 11,2 GB).
+- GPU recomendadas: el entrenamiento se realizo con 4 GPUs en bf16 con acumulacion 4; no se especifica el modelo de GPU.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 128 --limit-mm-per-prompt '{"image":0,"video":0}' --reasoning-parser qwen3 --lora-modules ...`; PEFT con `AutoModelForImageTextToText`; para `AutoModelForCausalLM` es necesario renombrar las claves de `base_model.model.model.language_model.layers.` a `base_model.model.model.layers.` antes de cargar el safetensors.
+- Latencia y throughput estimados: no disponibles.
+- Temperatura recomendada de muestreo: 1.0 (segun Qwen3.8).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ot-distill-qwen38-27b-t9-3ep-lora | 27B base / 0,93B entrenables | 32.768 (entrenamiento) | LoRA de destilación agéntica | no disponible | Hugging Face (0 descargas) |
-| ot-distill-qwen38-27b-t9-6ep-lora | 27B base / 0,93B entrenables | 32.768 (entrenamiento) | LoRA de destilación agéntica, 6 épocas | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B | 27B | no disponible | Modelo base híbrido con Gated DeltaNet | no disponible | Hugging Face |
+| ot-distill-qwen38-27b-t9-3ep-lora | 0,93B entrenables sobre Qwen3.8-27B | 32.768 tokens (truncado en entrenamiento) | Sin evaluaciones publicadas | no disponible | Hugging Face, 0 descargas, 0 likes |
+| ot-distill-qwen38-27b-t9-6ep-lora | 0,93B entrenables sobre Qwen3.8-27B | 32.768 tokens (mismo recetario) | Sin evaluaciones publicadas en la informacion disponible | no disponible | Hugging Face (mismo autor) |
+| Qwen/Qwen3.8-27B (modelo base) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de licencias de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros entrenables, contexto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No se han ejecutado evaluaciones: no hay evidencia publicada de que el adaptador mejore al base en ninguna tarea.
-- El adaptador solo cubre el modelo de texto; la torre de visión del base queda fuera del entrenamiento y la receta de vLLM la desactiva.
-- El truncamiento a 32.768 tokens afectó a 1.046 de 2.701 filas, de modo que parte de las trayectorias largas del profesor se entrenaron incompletas.
-- El dominio es estrecho: trayectorias Terminus-2 sobre OpenThoughts-Agent; el comportamiento fuera de ese formato puede degradarse.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución, ni del adaptador ni del base.
-- Idiomas soportados no documentados; no hay garantía de calidad multilingüe.
-- Riesgo de alucinación y de imitar errores del profesor (GLM 5.3 Flash) sin mecanismo de verificación propio.
-- El autor advierte de que los nombres de claves usan el esquema del modelo completo; cargarlos sobre el modelo de texto sin renombrar fallará.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay validación comunitaria.
+- No se ejecutaron evaluaciones: el rendimiento del adaptador no esta verificado y no hay benchmarks publicados.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; habria que consultar la licencia del modelo base Qwen/Qwen3.8-27B y del dataset yixiaoh/OT-SFT-Data.
+- Idiomas soportados no disponibles; el adaptador se entrena sobre trayectorias de agente en el formato del dataset, lo que puede degradar capacidades generales no presentes en esos datos.
+- Riesgo de alucinacion: no cuantificado; el ajuste sobre trayectorias de agente puede favorecer respuestas con formato de agente fuera de contexto.
+- El entrenamiento trunca a 32.768 tokens y afecta a 1.046 de 2.701 filas, por lo que las tareas mas largas pierden informacion.
+- Los nombres de claves del adaptador usan el prefijo `base_model.model.model.language_model.layers.`; cargarlo con `AutoModelForCausalLM` sin renombrar las claves falla.
+- La torre de vision del modelo base no se usa; en vLLM se limita explicitamente a 0 imagenes y 0 videos por prompt.
+- El adaptador se entrena con los marcadores `<|im_start|>`/`<|im_end|>` literales en lugar de la plantilla de chat, lo que puede provocar diferencias de formato al inferir con la plantilla estandar.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion por la comunidad.
+- El dataset de destilacion proviene de un agente Terminus-2 con GLM 5.3 Flash; los sesgos del profesor pueden transferirse al estudiante.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-t9-3ep-lora
-- Variante de 6 épocas: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-t9-6ep-lora
-- Dataset de entrenamiento: https://huggingface.co/datasets/yixiaoh/OT-SFT-Data
+- Variante de 6 epocas: https://huggingface.co/helloelwin/ot-distill-qwen38-27b-t9-6ep-lora
+- Dataset de destilacion: https://huggingface.co/datasets/yixiaoh/OT-SFT-Data
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

@@ -2,45 +2,49 @@
 
 ## Resumen
 
-Tekir-1.5B-LoRA es un repositorio publicado en Hugging Face por el usuario otekizbas bajo el identificador `otekizbas/Tekir-1.5B-LoRA`. Por el propio nombre del repositorio y por el tamano declarado (aproximadamente 0,1 GB), todo apunta a que se trata de un adaptador LoRA (Low-Rank Adaptation) destinado a ajustar un modelo base de alrededor de 1.500 millones de parametros, aunque esta interpretacion no esta confirmada en la informacion disponible. La model card publicada es la plantilla autogenerada por Hugging Face y no contiene ningun dato concreto: todos los campos figuran como "[More Information Needed]".
+Tekir-1.5B-LoRA es un repositorio publicado en Hugging Face por el usuario otekizbas que, por su nomenclatura y tamano (0,2 GB en el repositorio), parece corresponder a un adaptador LoRA asociado a un modelo base de aproximadamente 1.500 millones de parametros. El repositorio se creo el 11 de octubre de 2026 y se actualizo tres dias despues, sin descargas ni "likes" registrados en el momento de la consulta.
 
-El modelo no incluye pipeline declarado, licencia, idiomas soportados ni descripcion funcional. No cuenta con descargas ni "likes" en el momento de la consulta, y fue creado el 11 de octubre de 2026. La etiqueta `arxiv:1910.09700` que aparece en los tags corresponde exclusivamente a la referencia bibliografica de la calculadora de impacto medioambiental (Lacoste et al., 2019) incluida en la plantilla de Hugging Face, por lo que no debe interpretarse como un articulo cientifico asociado al modelo.
+La model card es la plantilla generada automaticamente por Hugging Face y no contiene informacion sustantiva: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluacion) aparecen como "[More Information Needed]". Esto impide determinar que modelo base se utiliza, que tarea se ha adaptado ni con que datos se ha entrenado.
 
-En consecuencia, esta ficha recoge exclusivamente los metadatos verificables del repositorio y marca de forma explicita todos los apartados para los que no existe informacion publicada. No se ha localizado documentacion tecnica, articulo, demo ni resultados de evaluacion vinculados a este modelo.
+A efectos practicos, la ficha debe leerse como un registro de un repositorio sin documentar. Es relevante unicamente como ejemplo de publicacion incompleta en el Hub y como advertencia para quienes evaluen modelos: la ausencia de model card, licencia e idiomas impide cualquier uso en produccion sin una inspeccion tecnica previa de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un adaptador LoRA sobre un transformer, sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere un modelo base de ~1,5B, sin confirmar) |
-| Parametros activos | no aplica / no disponible |
+| Arquitectura | no disponible (el nombre sugiere adaptador LoRA sobre un modelo base de ~1,5B, sin confirmar) |
+| Parametros totales | no disponible (el nombre indica 1,5B; el repo ocupa 0,2 GB, coherente con un adaptador LoRA) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (tag declarado en el repositorio) |
+| Formato de pesos | safetensors (segun los tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El tag `transformers` indica compatibilidad con la libreria homonima de Hugging Face y el tag `safetensors` que los pesos se almacenan en ese formato. El sufijo "LoRA" del identificador sugiere que el repositorio contiene pesos de adaptacion de bajo rango en lugar de un modelo completo, pero no hay confirmacion en la model card.
+No hay informacion disponible sobre la arquitectura. Los tags del repositorio indican `transformers` y `safetensors`, y el nombre "Tekir-1.5B-LoRA" sugiere un adaptador de bajo rango (LoRA) aplicado sobre un modelo base de 1,5B de parametros, pero ni la model card ni los metadatos confirman el modelo base, el rango del adaptador, los modulos objetivo ni la tarea de ajuste.
 
-Tampoco existe informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, el uso de tecnicas de alineacion (RLHF, DPO) ni sobre innovaciones tecnicas concretas. Todos los apartados de la model card ("Training Data", "Training Procedure", "Training Hyperparameters") aparecen como "[More Information Needed]".
+Tampoco se dispone de datos sobre el conjunto de entrenamiento, el numero de tokens, el regimen de precision (fp16, bf16, fp8), la existencia de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico tag adicional relevante es `arxiv:1910.09700`, que corresponde al articulo de Lacoste et al. (2019) sobre estimacion de emisiones de carbono y aparece en la plantilla por defecto de la model card, no como referencia tecnica del modelo. El tag `endpoints_compatible` indica que el repositorio es compatible con los endpoints de inferencia de Hugging Face.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de las capacidades del modelo. No hay informacion disponible sobre:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades multimodales (vision, audio) o modos especiales (thinking mode).
-- Cualquier otra funcionalidad declarada por el autor.
+- Generacion de texto: no confirmada; depende del modelo base, que no se identifica.
+- Razonamiento, codigo y matematicas: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el campo de idiomas de la model card esta vacio.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Compatibilidad con la libreria `transformers` y con los endpoints de Hugging Face: confirmada por los tags del repositorio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre el modelo base, el dataset de ajuste, el dominio de especializacion y la licencia. Cualquier propuesta seria especulativa. Como referencia generica, un adaptador LoRA de ~1,5B podria emplearse en tareas de ajuste de estilo, dominio o formato sobre un modelo base ya conocido, pero se desconoce por completo para que fue entrenado Tekir-1.5B-LoRA.
+- Evaluacion tecnica del adaptador: inspeccionar los tensores safetensors para identificar el modelo base, el rango LoRA y los modulos adaptados antes de considerar cualquier uso. Es el unico caso de uso inmediato y realista dado el estado del repositorio.
+- Integracion en un pipeline de ajuste: si se confirma que es un adaptador LoRA, podria cargarse sobre su modelo base en `transformers` o `peft` para reproducir el ajuste, siempre que se documente la configuracion.
+- Pruebas de inferencia via endpoints de Hugging Face: el tag `endpoints_compatible` permite desplegarlo en la infraestructura gestionada del Hub, aunque sin model card no hay garantias de comportamiento.
+- Fines de investigacion sobre publicacion de modelos: el repositorio sirve como caso de estudio de una publicacion sin documentar y de los riesgos de evaluar modelos sin licencia ni idiomas declarados.
+- Uso como punto de partida para completar la model card: un mantenedor podria rellenar los campos vacios con la informacion del modelo base y los datos de entrenamiento.
+- Descartado para produccion: no es adecuado para atencion al cliente, generacion de codigo, agentes ni ninguna tarea de negocio mientras no se publique licencia, idiomas, contexto y evaluacion.
 
 ## Benchmarks y rendimiento
 
@@ -48,34 +52,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No hay datos verificables sobre requisitos de hardware, ya que se desconoce el modelo base sobre el que se aplica el adaptador. De forma orientativa para un hipotetico adaptador LoRA sobre un transformer de ~1,5B en precision de 16 bits:
-
-- VRAM estimada para inferencia en fp16: en torno a 3-4 GB para el modelo base mas el adaptador, dependiendo de la implementacion.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 2 GB.
-- VRAM estimada en cuantizacion de 4 bits (GGUF Q4): aproximadamente 1-1,5 GB.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 2070 o superiores) seria suficiente para inferencia; para entrenamiento del adaptador se recomienda al menos 12-16 GB (RTX 3090, RTX 4080, A5000).
-- Opciones de despliegue: al declarar `transformers` y `safetensors`, seria compatible con la libreria transformers; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada ni descartada.
-- Latencia y throughput: no disponible.
-
-Estas cifras son extrapolaciones basadas unicamente en el tamano sugerido por el identificador y no deben tomarse como datos oficiales del modelo.
+- VRAM estimada para inferencia: no disponible. Si el adaptador se aplica sobre un modelo base de 1,5B, la inferencia en fp16 requeriria del orden de 3-4 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1-2 GB, pero son estimaciones basadas solo en el nombre y no en datos confirmados.
+- GPU recomendadas: no disponible. Un modelo de 1,5B cabria en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, y en GPUs de datacenter como A100 o H100, pero no hay confirmacion del modelo base ni de sus requisitos reales.
+- Cabe en consumer GPU: probablemente si, segun el tamano indicado en el nombre, sin confirmar.
+- Opciones de despliegue: `transformers` (confirmado por el tag de libreria) y endpoints de Hugging Face (confirmado por el tag `endpoints_compatible`). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el modelo base sobre el que se aplica el adaptador, su dominio de especializacion ni su licencia, no es posible establecer una comparativa rigurosa con alternativas de la misma categoria.
+No disponible. No se identifica el modelo base ni la tarea, por lo que no es posible seleccionar alternativas comparables con rigor.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion sobre sesgos, riesgos o limitaciones tecnicas.
-- No se puede evaluar el riesgo de alucinacion sin datos de evaluacion ni descripcion del entrenamiento.
-- Se desconoce la licencia, por lo que no puede confirmarse si el uso comercial esta permitido. Se recomienda contactar con el autor antes de cualquier uso en produccion.
-- No se especifican los idiomas soportados, lo que impide garantizar un comportamiento correcto en castellano u otros idiomas.
-- No hay informacion sobre la longitud de contexto, por lo que no puede planificarse su uso en tareas que requieran ventanas amplias.
-- El repositorio tiene cero descargas y cero "likes", sin senales de adopcion ni validacion por parte de la comunidad.
-- El tag `arxiv:1910.09700` no es una referencia al modelo, sino a la calculadora de impacto de carbono de la plantilla de Hugging Face; no debe citarse como paper asociado.
-- Al tratarse, presumiblemente, de un adaptador LoRA, su uso requiere disponer del modelo base correspondiente, que no se identifica en la informacion disponible.
+- Model card sin documentar: todos los campos relevantes aparecen como "[More Information Needed]"; no hay informacion sobre desarrollador, datos de entrenamiento ni evaluacion.
+- Licencia no disponible: sin licencia declarada no se puede determinar si el uso comercial esta permitido; en la practica debe tratarse como no apto para produccion hasta que se aclare.
+- Idiomas no disponibles: no se puede asumir soporte de castellano ni de ningun otro idioma.
+- Modelo base desconocido: al ser presumiblemente un adaptador LoRA, sus capacidades y sesgos dependen del modelo base, que no se identifica; esto impide evaluar riesgos de alucinacion o sesgo.
+- Cero descargas y cero "likes": no hay evidencia de uso ni de validacion por parte de la comunidad.
+- Riesgo de alucinacion: no evaluable sin datos del modelo base ni pruebas de inferencia.
+- Fecha de creacion en 2026: el repositorio es muy reciente y no ha pasado por revision comunitaria.
+- Recomendacion: no utilizar en produccion sin inspeccionar los pesos, identificar el modelo base y obtener una licencia explicita.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/otekizbas/Tekir-1.5B-LoRA
-- Paper de la calculadora de impacto medioambiental (referencia de la plantilla, no del modelo): https://arxiv.org/abs/1910.09700
-- No se han encontrado articulos, blogs, repositorios ni demos adicionales asociados al modelo en la busqueda web realizada.
+- Articulo citado en el tag de la model card (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de machine learning mencionada en la plantilla: https://mlco2.github.io/impact

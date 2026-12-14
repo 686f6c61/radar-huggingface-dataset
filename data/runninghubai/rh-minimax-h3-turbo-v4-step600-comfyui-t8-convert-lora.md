@@ -2,118 +2,89 @@
 
 ## Resumen
 
-rh-minimax-h3-turbo-v4-step600-comfyui-t8-convert-lora es un adaptador LoRA publicado por RunningHubAI en Hugging Face. No es un modelo fundacional: se trata de un fichero de pesos de bajo rango que se aplica sobre un modelo base denominado "minimax-h3" (indicado en la model card como "Finetuned from: minimax-h3"). El repositorio contiene un unico fichero, `minimax_h3_turbo_v4_step600_comfyui_T8-convert.safetensors`, de 744 MiB, etiquetado para su uso en ComfyUI.
+`rh-minimax-h3-turbo-v4-step600-comfyui-t8-convert-lora` es un adaptador LoRA publicado por RunningHubAI a partir del modelo base `minimax-h3`, orientado a su uso dentro de ComfyUI y de la plataforma RunningHub. Segun la model card, el autor del entrenamiento es el usuario T8star-Aix y el artefacto se distribuye como un unico fichero de pesos en formato safetensors de 744 MiB. El nombre indica que se trata de la version turbo v4, entrenada hasta el paso 600, y convertida para su uso en ComfyUI con una configuracion identificada como T8.
 
-La model card es extremadamente escueta: no declara arquitectura, numero de parametros, longitud de contexto, idiomas, licencia concreta ni pipeline. Los metadatos de Hugging Face no incluyen pipeline, licencia ni idiomas. La unica informacion tecnica verificable es el tipo de artefacto (LoRA), su formato (safetensors), su tamano (744 MiB) y su vinculacion a ComfyUI.
+La ficha disponible no especifica la tarea concreta del adaptador (generacion de imagen, video o audio), ni el pipeline de difusion subyacente, ni los hiperparametros de entrenamiento. El repositorio tiene un tamano de 0,8 GB, cero descargas y cero likes en el momento de la consulta, y fue creado el 24 de septiembre de 2026. La model card remite a un repositorio externo (`larryvrh/MiniMax-H3-Turbo-Lora`) como referencia del modelo del que deriva.
 
-Su relevancia es, por tanto, acotada: interesa a quien ya trabaje con el modelo base minimax-h3 dentro de flujos de ComfyUI o en la plataforma RunningHub y quiera reproducir un ajuste concreto identificado por el autor como "v4", "step600" y "turbo". La propia model card remite a otro repositorio (larryvrh/MiniMax-H3-Turbo-Lora) como referencia de pesos relacionados, y delega la licencia al proyecto original o upstream, sin concretarla.
+Su relevancia practica es acotada: se trata de un artefacto de ajuste fino ligero (LoRA) pensado para modificar el comportamiento del modelo base `minimax-h3` dentro de un flujo de ComfyUI, no de un modelo completo con pesos independientes. Cualquier evaluacion de capacidades debe hacerse sobre el modelo base, ya que el LoRA por si solo no es ejecutable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el artefacto es un adaptador LoRA; la arquitectura del modelo base minimax-h3 no se declara) |
-| Parametros totales | no disponible (no se declara rango, alpha ni numero de parametros del adaptador) |
-| Parametros activos | no aplica (no se indica que el modelo base sea MoE) |
+| Arquitectura | no disponible (adaptador LoRA sobre el modelo base `minimax-h3`) |
+| Parametros totales | no disponible (el fichero LoRA ocupa 744 MiB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el fichero distribuido esta en safetensors; no se documentan cuantizaciones del adaptador) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible; la model card indica "Follow the original project or upstream license" y que el copyright permanece en el autor |
-| Formato de pesos | safetensors (un unico fichero: `minimax_h3_turbo_v4_step600_comfyui_T8-convert.safetensors`, 744 MiB) |
-| Tipo de artefacto | LoRA (adaptador de bajo rango) |
-| Modelo base | minimax-h3 (segun "Finetuned from" de la model card) |
-| Plataformas indicadas | ComfyUI, RunningHub, Hugging Face |
-| Tamano del repositorio | 0,8 GB |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
-| Fecha de creacion (metadatos) | 2026-09-24T14:16:06.000Z |
-| Ultima actualizacion (metadatos) | 2026-09-24T14:17:01.000Z |
+| Licencia | no disponible (la model card indica que se siga la licencia del proyecto original o del upstream) |
+| Formato de pesos | safetensors (`minimax_h3_turbo_v4_step600_comfyui_T8-convert.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ni sobre la del adaptador. La model card no especifica si minimax-h3 es un transformer, un modelo de difusion, un modelo hibrido ni de que modalidad (texto, imagen, video o audio). Tampoco se documentan la dimension de rango del LoRA, alpha, modulos objetivo ni estrategia de entrenamiento.
+No se dispone de informacion sobre la arquitectura del modelo base `minimax-h3` en la documentacion proporcionada. El artefacto publicado es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se aplican sobre las capas del modelo base para modificar su comportamiento sin reentrenar todos los pesos. El fichero unico en safetensors de 744 MiB es coherente con un adaptador de rango bajo sobre un modelo de difusion de gran tamano, aunque el tamano exacto del modelo base no se especifica.
 
-Los unicos datos de entrenamiento inferibles proceden del propio nombre del repositorio: "v4" y "step600" sugeririan una cuarta version del ajuste y un checkpoint asociado al paso 600 de entrenamiento, y "T8" coincidiria con el identificador del autor listado en la model card (@T8star). "Turbo" y "convert" aparecen en el nombre sin definicion tecnica en la documentacion. Estas lecturas son interpretaciones del nombre del fichero, no datos confirmados por el autor.
-
-No se indica ningun tipo de alineacion (RLHF, DPO), composicion del dataset, numero de tokens, resolucion de entrenamiento ni innovacion tecnica asociada. La model card unicamente declara que los pesos se pueden cargar en RunningHub y que el entrenamiento se puede realizar en su plataforma, con un enlace generico a su pagina de entrenamiento.
+Respecto al entrenamiento, el nombre del repositorio indica que se ha entrenado hasta el paso 600 (`step600`) y que corresponde a una iteracion `v4` de una familia de LoRAs `turbo`. No se detallan el numero de imagenes o muestras, la composicion del dataset, la resolucion de entrenamiento, el learning rate, el rango del LoRA ni si se emplearon tecnicas como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional mas alla de la propia naturaleza del adaptador y de su conversion para ComfyUI.
 
 ## Capacidades
 
-- Aplicacion de un ajuste LoRA sobre el modelo base minimax-h3; las capacidades finales son las del modelo base, no las del adaptador de forma aislada.
-- Carga en ComfyUI mediante el fichero safetensors proporcionado, segun las etiquetas `comfyui` y `lora` del repositorio.
-- Carga en la plataforma RunningHub, indicada explicitamente en la model card ("You can load them on RunningHub").
-- Generacion de texto: no disponible como capacidad declarada.
-- Razonamiento, matematicas y generacion de codigo: no disponible como capacidades declaradas.
-- Vision, audio o video: no disponible; la model card no especifica la modalidad del modelo base.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "thinking" o modos especiales de inferencia: no disponible.
+- Modificacion del comportamiento del modelo base `minimax-h3` mediante un adaptador LoRA ligero (744 MiB), sin necesidad de reentrenar el modelo completo.
+- Integracion en flujos de ComfyUI, segun los tags del repositorio (`comfyui`, `lora`).
+- Carga y ejecucion en la plataforma RunningHub, que es el entorno para el que se publica el artefacto.
+- Variante `turbo`, que por convencion en la comunidad de difusion suele asociarse a inferencia acelerada con menos pasos de muestreo; no confirmado en la documentacion disponible.
+- Capacidades concretas de generacion (texto, imagen, video, audio), tool calling, agentes o multilingueismo: no disponibles, ya que dependen del modelo base y no se documentan.
 
 ## Casos de uso
 
-- Reproduccion de un ajuste concreto en ComfyUI: cargar `minimax_h3_turbo_v4_step600_comfyui_T8-convert.safetensors` como LoRA sobre el modelo base minimax-h3 para replicar el comportamiento del checkpoint identificado como v4/step600, siempre que se disponga del modelo base y de la version de ComfyUI compatible.
-- Ejecucion remota en RunningHub: usar el modelo publico original enlazado en la model card (identificador 2086144978690093058) para probar el ajuste sin montar infraestructura local, ya que el autor publica el artefacto precisamente para su carga en esa plataforma.
-- Comparacion de checkpoints de entrenamiento: al estar etiquetado con "step600", sirve para evaluar el efecto de un paso de entrenamiento intermedio frente a otras versiones del mismo ajuste (por ejemplo, las del repositorio larryvrh/MiniMax-H3-Turbo-Lora) dentro de un mismo pipeline.
-- Integracion en pipelines de generacion automatizada: al ser un fichero safetensors de 744 MiB, se puede versionar y distribuir como dependencia dentro de un flujo de trabajo ComfyUI reproducible en CI, con el modelo base fijado por hash.
-- Evaluacion interna de adaptadores de bajo rango: usar este LoRA como punto de partida para medir deriva de estilo o degradacion respecto al modelo base, comparando salidas con y sin el adaptador.
-- Pruebas de compatibilidad de herramientas: verificar que una version concreta de ComfyUI, sus nodos LoRA y la plataforma RunningHub cargan correctamente el fichero y respetan los mapeos de nombres de claves esperados.
-- Distribucion en entornos con almacenamiento limitado: el peso del adaptador (744 MiB) es pequeno frente a un modelo base completo, lo que facilita su inclusion en imagenes de contenedor o en cache de nodos de un cluster.
-
-En todos los casos, la idoneidad practica depende de un modelo base minimax-h3 cuya licencia, modalidad y requisitos no se documentan en la informacion disponible.
+- Prototipado rapido en ComfyUI: cargar el LoRA junto con el modelo base `minimax-h3` para experimentar con el estilo o comportamiento que introduce el ajuste, sin tocar los pesos originales.
+- Iteracion de pipelines en RunningHub: usar el adaptador dentro de la plataforma del autor para comparar la variante `v4-step600` frente a otras versiones de la familia `turbo`.
+- Pruebas A/B de adaptadores: mantener el modelo base fijo y alternar distintos LoRAs para aislar el efecto del ajuste fino en las salidas.
+- Flujos de generacion acelerada: si la etiqueta `turbo` implica reduccion de pasos de muestreo, el LoRA permitiria generar resultados en menos iteraciones que el modelo base sin ajustar; conviene verificarlo empiricamente.
+- Distribucion de ajustes ligeros: el tamano de 744 MiB facilita compartir el adaptador entre equipos sin replicar el modelo base completo.
+- Reproduccion de experimentos: al estar el paso de entrenamiento en el nombre (`step600`), permite reproducir una configuracion concreta dentro de una secuencia de entrenamiento mas larga.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye metricas objetivas, comparaciones cuantitativas, evaluaciones humanas ni curvas de perdida. No se dispone de resultados de MMLU, HumanEval, GSM8K ni de metricas propias de generacion de medios (FID, CLIP score, VBench u otras) para este adaptador.
-
 ## Requisitos de hardware
 
-- VRAM del adaptador: aproximadamente 0,73 GiB adicionales en memoria para los pesos del LoRA (744 MiB) en precision de almacenamiento; el consumo real depende de si se fusiona con el modelo base o se aplica en tiempo de ejecucion.
-- VRAM total para inferencia: no disponible; viene determinada por el modelo base minimax-h3, cuyos requisitos no se declaran en la informacion proporcionada.
-- GPU recomendadas: no disponible. No se indican modelos de GPU en la model card ni en los metadatos.
-- Compatibilidad con GPU de consumo: no disponible; no se puede afirmar si cabe en una RTX 4090, RTX 3090 u otras sin conocer el modelo base.
-- Opciones de despliegue: ComfyUI (etiqueta `comfyui` y mencion explicita en la model card) y plataforma RunningHub (mencion explicita). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni otros servidores.
-- Latencia y throughput: no disponible.
-- Almacenamiento: repositorio de 0,8 GB; fichero unico de 744 MiB.
+- VRAM estimada para inferencia: no disponible; depende enteramente del modelo base `minimax-h3`, cuyos requisitos no se documentan en la ficha.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el adaptador en si ocupa 744 MiB, pero el modelo base sobre el que se aplica es el factor determinante.
+- Opciones de despliegue: ComfyUI (entorno declarado), RunningHub (plataforma del autor) y, en general, cualquier runtime que cargue safetensors y soporte LoRA sobre el modelo base; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye especificaciones de modelos comparables (parametros, contexto, rendimiento o licencia) que permitan una comparacion rigurosa. Como referencia documental, la propia model card apunta a otro repositorio de pesos relacionados del mismo ambito:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rh-minimax-h3-turbo-v4-step600-comfyui-t8-convert-lora | LoRA sobre `minimax-h3` | no disponible (744 MiB el adaptador) | no disponible | no disponible | Hugging Face, RunningHub |
+| larryvrh/MiniMax-H3-Turbo-Lora | LoRA sobre `minimax-h3` | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo base `minimax-h3` | Modelo completo | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
-| Artefacto | Tipo | Tamano declarado | Licencia | Datos comparables |
-|---|---|---|---|---|
-| rh-minimax-h3-turbo-v4-step600-comfyui-t8-convert-lora | LoRA safetensors | 744 MiB | no disponible | No disponible (no se declaran parametros, contexto ni benchmarks) |
-| larryvrh/MiniMax-H3-Turbo-Lora | LoRA (referenciado por el autor) | no disponible | no disponible | No disponible |
-| Modelo base minimax-h3 | no disponible | no disponible | no disponible | No disponible |
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Artefacto no autonomo: es un LoRA que requiere el modelo base minimax-h3; sin el, el fichero no es utilizable por si solo.
-- Documentacion minima: la model card no describe arquitectura, dataset, hiperparametros de entrenamiento ni proceso de evaluacion, lo que impide auditar el ajuste.
-- Licencia indeterminada: se delega explicitamente en "the original project or upstream license", sin nombrar cual es. Antes de cualquier uso comercial es imprescindible localizar y verificar la licencia del modelo base y del repositorio de origen; el uso comercial no puede asumirse permitido.
-- Riesgo de alucinacion: no evaluable en la informacion disponible; no se aportan evaluaciones de fiabilidad.
-- Sesgos conocidos: no disponibles; no se documenta composicion del dataset ni analisis de sesgo.
-- Limitaciones de idioma y contexto: no disponibles; no se declaran idiomas soportados ni longitud de contexto.
-- Modalidad no confirmada: la model card no especifica si el modelo base genera texto, imagen, video o audio; cualquier supuesto al respecto carece de respaldo documental.
-- Ambiguedad en el etiquetado del nombre del fichero: terminos como "turbo", "convert", "T8" o "step600" no se definen en la documentacion, por lo que no se puede garantizar que version del ajuste o que configuracion representan.
-- Ausencia de validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que aporten evidencia adicional de funcionamiento.
-- Anomalia en metadatos: las fechas de creacion y actualizacion (2026-09-24) y la diferencia de apenas un minuto entre ambas no permiten extraer informacion util sobre el ciclo de vida del modelo.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de que el adaptador mejore al modelo base en ninguna tarea.
-- Despliegue limitado: solo se documenta su uso en ComfyUI y RunningHub; no hay indicios de compatibilidad con servidores de inferencia estandar para produccion.
-- Las busquedas web realizadas no devolvieron documentacion tecnica relacionada: los resultados obtenidos (sitios de fuentes tipograficas, foros generalistas y noticias no relacionadas) no aportan informacion sobre minimax-h3 ni sobre este LoRA.
+- No es un modelo autonomo: requiere el modelo base `minimax-h3` para funcionar; el repositorio solo contiene el adaptador LoRA.
+- Ausencia total de documentacion tecnica: no se especifican arquitectura, dataset, hiperparametros, tarea objetivo ni metricas de evaluacion.
+- Licencia no declarada de forma explicita: la model card remite a la licencia del proyecto original o del upstream, por lo que el uso comercial queda condicionado a lo que establezca `minimax-h3` y su autor.
+- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre el modelo base ni sobre los datos de entrenamiento del LoRA.
+- Cobertura idiomatica desconocida: no se declaran idiomas soportados.
+- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- La etiqueta `turbo` y el sufijo `T8-convert` no se explican en la documentacion; conviene tratarlos como indicios y no como garantias de rendimiento o de formato.
+- Fecha de creacion en 2026 y actualizacion un dia despues: no hay historial de mantenimiento que permita evaluar la estabilidad del artefacto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/RunningHubAI/rh-minimax-h3-turbo-v4-step600-comfyui-t8-convert-lora
-- Modelo original en RunningHub: https://www.runninghub.ai/model/public/2086144978690093058
-- Repositorio de pesos relacionados citado en la model card: https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora/tree/main
-- Pagina del autor en RunningHub: https://www.runninghub.ai/user-center/1907375370302308353
-- Plataforma RunningHub: https://www.runninghub.ai
-- RunningHub China: https://www.runninghub.cn
-- Documentacion de la API (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
-- Documentacion de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
-- Pagina de entrenamiento en RunningHub: https://www.runninghub.ai/page-model
-- Llamada a la API con Seedance 2.5 (enlace promocional de la model card): https://www.runninghub.ai/call-api/api-detail/2133100000000700025
-- README en chino (referenciado en la model card): README_cn.md (dentro del propio repositorio)
-- Paper, blog tecnico o demo oficial: no disponible
+- Modelo de referencia del que deriva: https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora/tree/main
+- Proyecto original en RunningHub: https://www.runninghub.cn/model/public/2086145525757333505
+- Pagina del autor en RunningHub: https://www.runninghub.cn/user-center/1819214514410942465
+- RunningHub (internacional): https://www.runninghub.ai
+- RunningHub (China): https://www.runninghub.cn
+- Documentacion de la API de RunningHub (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
+- Documentacion de la API de RunningHub (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
+- Entrenamiento en RunningHub: https://www.runninghub.ai/page-model

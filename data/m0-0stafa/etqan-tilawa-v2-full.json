@@ -5,14 +5,14 @@
   "author": "m0-0stafa",
   "url": "https://huggingface.co/m0-0stafa/etqan-tilawa-v2-full",
   "created_at": "2026-12-13T17:21:12.000Z",
-  "updated_at": "2026-12-13T17:21:12.000Z",
+  "updated_at": "2026-12-13T17:39:39.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
-    "license:cc-by-4.0",
+    "onnx",
     "region:us"
   ],
   "likes": 0,
@@ -20,11 +20,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 67805289,
+  "storage_human": "68 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

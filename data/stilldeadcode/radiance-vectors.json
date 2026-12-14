@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "StillDeadcode/radiance-vectors",
+  "slug": "stilldeadcode-radiance-vectors",
+  "author": "StillDeadcode",
+  "url": "https://huggingface.co/StillDeadcode/radiance-vectors",
+  "created_at": "2026-12-14T17:29:07.000Z",
+  "updated_at": "2026-12-14T17:29:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1015808,
+  "parameters_human": "1.0M",
+  "storage_bytes": 4038784,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Radiance - StillDeadcode",
+      "url": "http://go/v1/ASR69Vl079kWayAnmAE8BoQVHl4VJOA6NGWi7lVhgYGHWlw2NxhoMJERptyONvEhe-gWQ6wTstxmR-nZaZqTd6TjWkNQh000FeIF9z_YpYaQZ2YvYDrj6F9xMg8PzO-i9LZM69NasFJdsF2l_IitYhY6WMX71jAGKaOsZuBPVnD39hIXOXU6x3U5ckC8mHUm1y8J",
+      "snippet": "An open-source local AI inference engine, written in C++ and HIP. Every model Radiance serves, with its quants, the VRAM each one needs, and a download or the recipe to convert it."
+    },
+    {
+      "title": "StillDeadcode",
+      "url": "http://go/v1/ASR69Vl079kWayAnmAE8BoQVHl4VJOA6NGWi7lVhgtv61xduyiK1fup16GP3BZsvzR_ZwcHTDIecfog2Pd7mpb_EmzLycWiPPJiLrlgRcnf2pFUe3lLQbJDSrEkM08GhFSfRfZp--ethilxxHXVeKuD4Pa1iz185de7VcAAIZCS9FrUKfnnNoiwJ",
+      "snippet": "An inference server for AMD GPUs, in C++ and HIP: language models, and image, video, speech, music and 3-D shape generation, several models in one process behind OpenAI-, Anthropic- and…"
+    }
+  ]
+}

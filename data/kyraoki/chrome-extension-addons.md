@@ -2,100 +2,83 @@
 
 ## Resumen
 
-`kyraoki/chrome-extension-addons` no es un modelo de lenguaje, sino un repositorio de artefactos binarios que las extensiones de navegador descargan bajo demanda ("add-ons") para ejecutar inferencia local en el dispositivo del usuario. El repositorio lo mantiene el usuario kyraoki y su propósito es servir como CDN versionado de pesos: cada add-on vive en su propia carpeta y los consumidores fijan un hash de commit en la URL de descarga y verifican cada fichero con su SHA-256, de modo que actualizar una carpeta no rompe una versión ya publicada.
+`kyraoki/chrome-extension-addons` no es un modelo de lenguaje, sino un repositorio de pesos en formato ONNX/binario pensado para que extensiones de Chrome descarguen "add-ons" bajo demanda y ejecuten inferencia en el dispositivo del usuario. El repositorio lo mantiene el usuario `kyraoki` y su contenido actual se reduce a un único add-on: los pesos del modelo de reescalado de imagen Real-ESRGAN `realesr-general-x4v3` (variante SRVGGNetCompact), almacenados en float16 little-endian.
 
-En el momento de la consulta el repositorio contiene una única carpeta, `enhance/`, con un fichero de pesos para superresolución de imagen: `realesr-general-x4v3-dn05.f16.bin`. Se trata de una mezcla de los pesos oficiales `realesr-general-x4v3` y `realesr-general-wdn-x4v3` de Real-ESRGAN, combinados con un nivel de denoise de 0,5 (el mecanismo DNI de Real-ESRGAN). El fichero ocupa 2.426.592 bytes, almacena 1.213.296 valores en float16 little-endian y corresponde a la arquitectura SRVGGNetCompact.
+La relevancia del repositorio es de infraestructura más que de modelado: propone un patrón de distribución versionado por commit hash con verificación SHA-256 de cada fichero, de modo que actualizar una carpeta no rompe una release existente de la extensión. El tamaño total del repositorio es de 0,2 GB y el fichero principal ocupa 2.426.592 bytes.
 
-La relevancia de este repositorio es de infraestructura más que de modelado: ilustra el patrón de distribución de pesos para extensiones de Chrome que ejecutan modelos ONNX en local sin enviar datos a un servidor. Conviene enmarcarlo en un contexto de seguridad delicado, ya que en los últimos años se han documentado campañas de extensiones de Chrome fraudulentas que se disfrazan de mejoras de IA para robar datos de usuario.
+Al no tratarse de un LLM, no hay parámetros de lenguaje, ventana de contexto ni capacidades de generación de texto que reportar; las secciones siguientes reflejan esa naturaleza y marcan como "no disponible" todo lo que no consta en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SRVGGNetCompact (CNN de superresolucion; 64 features, 32 bloques, factor x4) |
-| Parametros totales | 1.213.296 valores (~1,21 M) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de vision, no procesa secuencias de texto) |
-| Tipos de cuantizacion | float16 (little-endian); no se describen otras cuantizaciones |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | `other` / `per-folder`; la carpeta `enhance/` es BSD-3-Clause |
-| Formato de pesos | binario float16 little-endian en orden del state-dict; el repo declara el tag `onnx` |
-| Tamano del repositorio | 0,1 GB |
-| Factor de reescalado | x4 |
-| Fichero principal | `enhance/realesr-general-x4v3-dn05.f16.bin` (2.426.592 B) |
-| SHA-256 del fichero | `f264dc89e296f89ce169cb1a4dd10def60e1540fbf5f0231b7bb110429973cf0` |
-| Fuente de los pesos | Real-ESRGAN v0.2.5.0 |
-| Fecha de creacion | 2026-10-13 |
-| Ultima actualizacion | 2026-10-13 |
+| Arquitectura | SRVGGNetCompact (Real-ESRGAN `realesr-general-x4v3`): 64 features, 32 bloques, factor de escala x4 |
+| Parametros totales | 1.213.296 valores en float16 (2.426.592 bytes); equivalente a ~1,2 M parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | Float16 little-endian; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de imagen, no de texto) |
+| Licencia | BSD-3-Clause (Real-ESRGAN, Copyright (c) 2021 Xintao Wang); la etiqueta del repo es `other` con `license_name: per-folder` |
+| Formato de pesos | Binario float16 little-endian en el orden del state-dict del checkpoint (etiqueta `onnx` en el repo, aunque el fichero descrito es `.bin`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es SRVGGNetCompact, una red convolucional compacta de tipo VGG orientada a superresolución de imagen. Segun la model card, la variante empleada tiene 64 features y 32 bloques, con un factor de ampliacion x4. No emplea mecanismos de atencion tipo transformer ni arquitecturas híbridas: es una CNN pura, lo que explica su reducido número de parámetros (~1,21 M) y su idoneidad para ejecutarse en el navegador.
+El único add-on incluido son los pesos oficiales de Real-ESRGAN `realesr-general-x4v3` y `realesr-general-wdn-x4v3`, mezclados con denoise 0,5 (el mecanismo DNI de Real-ESRGAN). La red es una SRVGGNetCompact con 64 canales de características, 32 bloques convolucionales y factor de ampliación x4. Los pesos se almacenan como float16 little-endian siguiendo el orden del state-dict del checkpoint original, con 1.213.296 valores.
 
-Los pesos no se han entrenado para este repositorio: son una mezcla de los checkpoints oficiales `realesr-general-x4v3` y `realesr-general-wdn-x4v3` de Real-ESRGAN, combinados con denoise 0,5 mediante el mecanismo DNI (Deep Network Interpolation) del propio proyecto. El fichero almacena 1.213.296 valores float16 en el orden del state-dict del checkpoint original. No se documentan en la informacion disponible detalles sobre el dataset de entrenamiento original, el número de tokens (no aplica) ni procesos de RLHF/DPO (no aplican a un modelo de visión).
+No se documentan en la información disponible detalles sobre el dataset de entrenamiento, el número de pasos, ni si hubo etapas de ajuste adicionales más allá de la mezcla de los dos checkpoints oficiales. El origen de los pesos es la release v0.2.5.0 del repositorio GitHub de Real-ESRGAN.
 
 ## Capacidades
 
-- Superresolución de imagen: amplía imagenes a un factor x4 con restauracion de detalle.
-- Reduccion de ruido integrada: la mezcla con DNI a 0,5 incorpora el comportamiento de la variante `wdn` (weighted denoise), que suaviza artefactos y ruido en imagenes degradadas.
-- Inferencia en el dispositivo: pensada para ejecutarse de forma local en el navegador, sin envio de datos a un servidor.
-- Distribucion versionada: consumo mediante URL con hash de commit y verificacion por SHA-256 por fichero.
-- Generacion de texto, razonamiento, codigo, matematicas, vision multimodal, tool calling y agentes: no disponibles / no aplicables (no es un LLM).
-- Capacidades multilingues: no aplicables (no procesa lenguaje).
-- Capacidades especiales (thinking mode, audio): no disponibles / no aplicables.
+- Reescalado de imagen x4 (superresolución) sobre imágenes de entrada, con reducción de ruido configurable mediante la mezcla DNI (denoise 0,5 en este caso).
+- Ejecución completamente en el dispositivo del usuario (on-device), sin envío de datos a servidor, según describe la model card.
+- Distribución por add-ons descargables bajo demanda por extensiones de Chrome, con URL versionada por commit hash.
+- Verificación de integridad por SHA-256 de cada fichero descargado.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión semántica, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Mejora de imagenes en el navegador: una extension de Chrome puede descargar el fichero desde el repositorio fijando un commit, verificar su SHA-256 y aplicar superresolucion x4 sobre imagenes del usuario sin subirlas a ningun servidor.
-- Restauracion de capturas de pantalla o miniaturas: util para reescalar imagenes de baja resolucion en herramientas de edicion o catalogacion que funcionan totalmente en el cliente.
-- Procesamiento por lotes en local: aplicar la mejora a galerias de imagenes dentro del navegador o en un runtime local, aprovechando el reducido tamano del modelo (~2,4 MB).
-- Pipeline con distribucion desacoplada: integradores que necesitan actualizar los pesos de un add-on sin romper versiones ya desplegadas, gracias al pin de commit y la verificacion por SHA-256.
-- Mejora previa a OCR o analisis de imagen: el reescalado x4 con denoise puede mejorar la calidad de entrada antes de otras etapas de vision en cliente.
-- Aplicaciones sin conectividad o con requisitos de privacidad: escenarios donde los datos no pueden salir del dispositivo y se necesita una mejora de imagen totalmente offline una vez descargado el modelo.
-- Prototipado de add-ons de IA en el navegador: sirve como referencia de empaquetado y verificacion de pesos para extensiones que ejecutan modelos ONNX en local.
+- Mejora de imágenes en el navegador: una extensión de Chrome descarga el add-on `enhance/` y aplica el upscaler x4 localmente sobre capturas o imágenes de la página, sin subir contenido a ningún servidor.
+- Privacidad en tratamiento de imágenes: al ejecutarse on-device, es adecuado para usuarios que no quieren enviar fotografías a servicios en la nube; el modelo procesa la imagen íntegramente en el cliente.
+- Distribución de pesos por add-ons versionados: el patrón de URL con commit hash y verificación SHA-256 permite publicar actualizaciones del upscaler sin romper versiones ya desplegadas de la extensión.
+- Restauración de imágenes de baja resolución en herramientas de edición web: el factor x4 y el denoise 0,5 son adecuados para escalar miniaturas o imágenes comprimidas antes de mostrarlas a mayor tamaño.
+- Pipeline de verificación de integridad en clientes: los consumidores pueden fijar el commit y comprobar el SHA-256 de `realesr-general-x4v3-dn05.f16.bin` antes de cargarlo, lo que encaja en flujos de despliegue con requisitos de cadena de suministro.
+- Prototipado de extensiones con inferencia local: sirve como ejemplo de referencia para integrar modelos pequeños (≈1,2 M parámetros, 2,4 MB) en extensiones de navegador con descarga diferida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB, incluido el fichero de 2,4 MB mas los buffers de inferencia para imagenes de tamano habitual; el modelo en float16 ocupa aproximadamente 2,4 MB.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Se beneficia de aceleracion mediante WebGPU o WASM SIMD en el navegador.
-- GPU de consumo: cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, integradas) e incluso en telefonos y equipos de gama baja.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU/WASM) en extensiones de navegador, o runtimes nativos como ncnn (Real-ESRGAN dispone de implementaciones ncnn/Vulkan). No aplica vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran de la resolucion de entrada, el backend (WebGPU frente a WASM) y el hardware del cliente.
+- VRAM estimada para inferencia: no disponible de forma explícita; el fichero de pesos ocupa 2,4 MB en float16, por lo que la huella de memoria es muy reducida y compatible con ejecución en CPU.
+- GPU recomendadas: no disponible; el modelo está pensado para ejecutarse en el navegador del usuario, no se especifican GPU concretas.
+- Cabe en GPU consumer: sí, por el tamaño del checkpoint (≈1,2 M parámetros); no se detallan modelos concretos.
+- Opciones de despliegue: ejecución on-device dentro de una extensión de Chrome; el repo está etiquetado como `onnx`, aunque el fichero descrito es un binario float16 en orden de state-dict. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-Nota: los datos de comparacion de otras variantes proceden de documentacion publica de Real-ESRGAN y no de este repositorio; se marcan como aproximados cuando corresponde.
-
-| Modelo | Arquitectura | Factor | Parametros | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Escala | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `enhance/` (este repo) | SRVGGNetCompact, 64 features, 32 bloques, mezcla DNI denoise 0,5 | x4 | ~1,21 M | BSD-3-Clause (carpeta) | Hugging Face, fichero float16 |
-| `realesr-general-x4v3` | SRVGGNetCompact | x4 | ~1,21 M (aproximado) | BSD-3-Clause | GitHub Real-ESRGAN v0.2.5.0 |
-| `realesr-general-wdn-x4v3` | SRVGGNetCompact con denoise | x4 | ~1,21 M (aproximado) | BSD-3-Clause | GitHub Real-ESRGAN v0.2.5.0 |
-| Real-ESRGAN x4plus (RRDBNet) | RRDBNet | x4 | mayor que la variante compacta (no disponible cifra exacta en la informacion) | BSD-3-Clause | GitHub Real-ESRGAN |
+| `kyraoki/chrome-extension-addons` (Real-ESRGAN x4v3, DNI 0,5) | Upscaler de imagen (SRVGGNetCompact) | ~1,2 M | x4 | BSD-3-Clause (por carpeta) | Hugging Face, repo de 0,2 GB |
+| Real-ESRGAN `realesr-general-x4v3` oficial | Upscaler de imagen | ~1,2 M | x4 | BSD-3-Clause | Release v0.2.5.0 en GitHub |
+| Real-ESRGAN `realesr-general-wdn-x4v3` oficial | Upscaler de imagen | ~1,2 M | x4 | BSD-3-Clause | Release v0.2.5.0 en GitHub |
+| Otros upscalers (p. ej. ESRGAN, SwinIR) | Upscaler de imagen | No disponible | Variable | No disponible | No disponible |
+
+La comparativa se limita a las variantes oficiales de Real-ESRGAN citadas en la model card; no se dispone de datos de rendimiento para comparar numéricamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: carece de generacion de texto, razonamiento, codigo, tool calling o capacidades multilingues.
-- Alcance funcional limitado a superresolucion x4 con denoise; no realiza otras tareas de vision (deteccion, segmentacion, OCR).
-- Riesgo de artefactos o sobre-suavizado segun el nivel de denoise (0,5) y el tipo de imagen de entrada.
-- Formato de pesos especifico: binario float16 little-endian en orden del state-dict; requiere conversion o un cargador compatible (el tag `onnx` del repo no se corresponde con el formato descrito del fichero).
-- Licencia por carpeta (`per-folder`): cada add-on puede tener condiciones distintas; la carpeta `enhance/` es BSD-3-Clause, lo que exige conservar el aviso de copyright y la clausula de exencion de responsabilidad en redistribuciones.
-- Uso comercial: permitido bajo los terminos de BSD-3-Clause para la carpeta `enhance/`; para futuras carpetas debe consultarse su licencia especifica. La licencia del repositorio figura como `other`.
-- Contexto de seguridad: el ecosistema de extensiones de Chrome que afirman mejorar funciones de IA ha sido objeto de campañas maliciosas documentadas que roban datos de usuario. Al instalar cualquier add-on que descargue pesos de este tipo, conviene verificar permisos, origen y hashes; la mera presencia de un repositorio de pesos no garantiza la seguridad de la extension que lo consume.
-- Sin benchmarks publicados en la informacion disponible; no es posible validar la calidad de la mezcla frente a los checkpoints originales con datos aportados.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes; cualquier evaluación como LLM carece de sentido.
+- La licencia del repositorio se declara como `other` con `license_name: per-folder`; la carpeta `enhance/` hereda BSD-3-Clause, pero el resto de futuras carpetas podría tener licencias distintas, por lo que hay que revisar cada add-on antes de uso comercial.
+- La licencia BSD-3-Clause exige conservar el aviso de copyright y la cláusula de no promoción del nombre del titular; es compatible con uso comercial si se cumplen esas condiciones.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero el upscaler puede introducir artefactos o detalles inexistentes al reconstruir imágenes de muy baja calidad.
+- El repositorio se actualiza por commit hash; consumir la rama principal sin fijar commit puede romper la verificación SHA-256 esperada por el cliente.
+- El tamaño del repo (0,2 GB) y las descargas/likes (0) indican un proyecto reciente y sin tracción documentada; no hay evidencia de validación externa.
+- No se documentan idiomas ni sesgos; al ser un modelo de imagen, las consideraciones de sesgo se refieren a posibles sesgos en los datos de entrenamiento de Real-ESRGAN, no detallados aquí.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kyraoki/chrome-extension-addons
-- URL de descarga por commit: https://huggingface.co/kyraoki/chrome-extension-addons/resolve/<commit>/<folder>/<file>
-- Fuente de los pesos (Real-ESRGAN v0.2.5.0): https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0
-- Repositorio Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Contexto de seguridad (extensiones de Chrome de IA maliciosas): https://cybersecuritynews.com/chrome-ai-extensions-attacking-users/
-- Contexto de seguridad (extensiones que se hacen pasar por mejoras de ChatGPT): https://cyberpress.org/16-malicious-chatgpt-extensions-exposed/
-- Contexto de seguridad (extension falsa de Perplexity): https://www.gizmochina.com/2026/07/02/fake-perplexity-ai-chrome-extension-discovered-secretly-monitoring-search-activity/
-- Contexto de seguridad (extensiones que roban chats de ChatGPT y DeepSeek): https://thehackernews.com/2026/01/two-chrome-extensions-caught-stealing.html
-- Contexto de seguridad (extensiones de IA falsas dirigidas a mas de 300.000 usuarios): https://www.techradar.com/pro/security/fake-chrome-ai-extensions-targeted-over-300-000-users-to-steal-emails-personal-data-and-more
+- Release oficial de Real-ESRGAN v0.2.5.0: https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0
+- Repositorio GitHub de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN

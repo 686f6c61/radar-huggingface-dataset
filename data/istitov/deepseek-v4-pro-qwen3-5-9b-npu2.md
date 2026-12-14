@@ -2,113 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4-Pro-Qwen3.5-9B-NPU2 es una conversión no oficial, realizada por el usuario istitov, del fine-tune comunitario Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B al formato Q4NX de FastFlowLM, pensado para ejecutarse exclusivamente en las NPU AMD XDNA 2 (familia Ryzen AI 300 y posteriores). El modelo subyacente es un Qwen3.5-9B afinado por Jackrong sobre aproximadamente 250.000 respuestas de matemáticas y ciencias generadas por DeepSeek-V4-Pro, seguidas de aprendizaje por refuerzo; el nombre "DeepSeek-V4-Pro" identifica al profesor de destilación, no contiene pesos de DeepSeek ni tiene relación con esa compañía.
+DeepSeek-V4-Pro-Qwen3.5-9B-NPU2 es una conversion no oficial del fine-tune comunitario `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B`, realizado por el usuario `istitov`, al formato Q4NX de FastFlowLM para ejecutarse sobre la NPU AMD XDNA 2 de los Ryzen AI 300 y posteriores. No es un modelo entrenado desde cero ni un GGUF: el repositorio solo recuantiza y reempaqueta los pesos de Jackrong, que a su vez son un fine-tune de Qwen3.5-9B destilado sobre respuestas generadas por DeepSeek-V4-Pro. El nombre "DeepSeek-V4-Pro" alude al profesor, no a pesos de DeepSeek.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra que un fine-tune comunitario puede ejecutarse en la NPU de un portátil Ryzen AI cuando se convierte a Q4NX y se registra contra los kernels stock correspondientes. Por otro, documenta con precisión qué se conserva y qué cambia tras la cuantización: normas, capa de salida, tensores de convolución y de paso temporal, y `ssm_alpha`/`ssm_beta` quedan bit a bit idénticos; difieren las proyecciones, 21 de los 24 tensores `ssm_a` y los embeddings de tokens, almacenados en Q8_0 frente al BF16 del archivo original de FastFlowLM.
+El interes practico es que permite correr un modelo de 9B con capacidades de razonamiento y matematicas en la NPU integrada de un portatil Ryzen AI, sin GPU dedicada. La model card reporta 9,1-9,4 tokens/s en decodificacion y unos 425 tokens/s de prefill en un Ryzen AI 9 HX 370, con un consumo de memoria de aproximadamente 7,6 GB y un tamano de descarga de 8,2 GB. El contexto probado es de 8.192 tokens, aunque el registro de FastFlowLM define 32.768 por defecto.
 
-El repositorio pesa 8,2 GB y requiere FastFlowLM 1.0.15 o superior sobre Linux. No es un GGUF y no carga en Transformers, llama.cpp ni Ollama. Las pruebas reportadas por el autor alcanzan 9,1–9,4 tokens/s de decodificación en un Ryzen AI 9 HX 370, con prefill de unos 425 tokens/s sobre un prompt de 2.358 tokens.
+Es relevante ahora porque ilustra el ecosistema emergente de despliegue en NPU para modelos abiertos: conversiones comunitarias que adaptan fine-tunes a kernels propietarios de AMD, con licencia Apache 2.0 y pipeline image-text-to-text, aunque con soporte limitado a Linux y a una version concreta del runtime.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con estado (SSM) de la familia Qwen3.5, según los tensores `ssm_*` presentes; detalles completos no disponibles |
-| Parámetros totales | 9B (según nomenclatura del modelo base) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | 8.192 tokens probados; por defecto en el registro 32.768; contextos mayores no probados |
-| Tipos de cuantización | Q4NX (formato propio de FastFlowLM); embeddings de tokens en Q8_0 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3.5-9B (transformer hibrido con tensores SSM, segun los tensores `ssm_a`, `ssm_alpha`, `ssm_beta` citados); detalles completos no disponibles |
+| Parametros totales | 9B (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens probados; 32.768 por defecto en el registro de FastFlowLM |
+| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM); embeddings de tokens almacenados en Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Q4NX (no GGUF, no safetensors estándar); no compatible con Transformers, llama.cpp ni Ollama |
+| Formato de pesos | Q4NX (FastFlowLM); no es GGUF ni safetensors compatible con Transformers |
 | Runtime | FastFlowLM 1.0.15 o superior, Linux, NPU AMD XDNA 2 |
-| Tamaño del repositorio | 8,2 GB |
-| Memoria estimada | Aproximadamente 7,6 GB (huella del registro de FastFlowLM para el modelo stock) |
-| Modalidad | Texto e imagen (pipeline image-text-to-text) |
+| Tamano del repositorio | 8,2 GB |
+| Memoria en ejecucion | aproximadamente 7,6 GB |
 | Modelo base | Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B |
-| Autor de la conversión | istitov (cuantizado por istitov) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un Qwen3.5-9B, una arquitectura de la familia Qwen3.5 que combina mecanismos de atención con componentes de estado (tensores `ssm_a`, `ssm_alpha`, `ssm_beta`, convolución y paso temporal), lo que sugiere un diseño híbrido transformer-SSM. Jackrong realizó el fine-tune sobre unas 250.000 respuestas de matemáticas y ciencias generadas por DeepSeek-V4-Pro, seguidas de una fase de aprendizaje por refuerzo. No se dispone de información sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni los detalles del proceso de RL.
+El modelo subyacente es un fine-tune de Qwen3.5-9B. Segun la model card, Jackrong entreno el modelo sobre aproximadamente 250.000 respuestas de matematicas y ciencias generadas por DeepSeek-V4-Pro, seguidas de una fase de aprendizaje por refuerzo. No se especifican el numero total de tokens de entrenamiento, la composicion detallada del dataset ni los algoritmos concretos de RL empleados.
 
-La conversión de istitov no entrena nada: re-cuantiza y reempaqueta los pesos de Jackrong en Q4NX y los registra contra los kernels stock Qwen3.5-9B-NPU2 de FastFlowLM. Se descartó el bloque MTP (multi-token prediction) del modelo fuente porque los kernels de FastFlowLM para esta familia no lo utilizan. La plantilla de chat empleada es la propia de FastFlowLM para la familia, copiada sin cambios; según el autor, para conversaciones ordinarias ambas plantillas renderizan de forma idéntica (comprobado con system prompt, historial multi-turno y razonamiento previo, con thinking activado y desactivado), aunque la de Jackrong añade manejo de mensajes "developer" y fusiona dos mensajes de sistema iniciales. El registro de FastFlowLM marca el modelo como "thinking model" con posibilidad de desactivar el razonamiento; las pruebas se hicieron con los ajustes por defecto, en los que las respuestas no incluyeron bloque de razonamiento, y el thinking en sí no se examinó.
+La arquitectura presenta indicios de un diseno hibrido con componentes de espacio de estados: la conversion menciona tensores `ssm_a`, `ssm_alpha` y `ssm_beta`, ademas de convolucion y time-step tensors. Respecto a la conversion, la model card indica que las normas, la capa de salida, la convolucion, los time-step tensors y `ssm_alpha`/`ssm_beta` son bit-identicos al Qwen3.5-9B original tras la conversion, mientras que las proyecciones y 21 de los 24 tensores `ssm_a` difieren. El bloque MTP (multi-token prediction) del modelo fuente se descarto porque los kernels de FastFlowLM para esta familia no lo utilizan. No se realizo ningun entrenamiento adicional en esta conversion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento matemático y científico, reforzado por el fine-tune sobre respuestas de DeepSeek-V4-Pro.
-- Entrada de imágenes junto con texto (pipeline image-text-to-text).
-- Modo thinking activable y desactivable según el registro de FastFlowLM; no examinado en las pruebas del autor.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Ejecución en NPU AMD XDNA 2 mediante FastFlowLM, con servicio local vía `flm serve`.
+- Generacion de texto conversacional multi-turno con plantilla de chat de FastFlowLM para la familia Qwen3.5.
+- Razonamiento y matematicas: el fine-tune se entreno especificamente sobre respuestas de matematicas y ciencias, con mejoras reportadas de +0,93 puntos en MMLU-Pro (matematicas, fisica, quimica) y aproximadamente un 36% menos de tokens por respuesta correcta frente a Qwen3.5-9B base.
+- Entrada de imagenes: el pipeline declarado es image-text-to-text.
+- Modo de razonamiento ("thinking") que puede desactivarse segun el registro de FastFlowLM; en las pruebas con ajustes por defecto las respuestas no incluyeron bloque de razonamiento.
+- Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente matemático local en portátil Ryzen AI: el modelo resuelve problemas de matemáticas y ciencias aprovechando el fine-tune específico, con la ventaja de ejecutarse íntegramente en la NPU sin GPU dedicada ni conexión a la nube.
-- Tutor de ciencias en el dispositivo: gracias a la modalidad image-text-to-text, puede recibir la foto de un enunciado o de un diagrama y responder sobre él, manteniendo los datos en local.
-- Servicio de chat interno con `flm serve`: el modelo se expone como `deepseek-v4-pro-qwen3.5-9b-npu2:local` y puede integrarse en herramientas internas que consuman una API compatible, con un throughput de 9,1–9,4 tokens/s adecuado para uso interactivo individual.
-- Procesamiento por lotes de preguntas de opción múltiple: con prefill de unos 425 tokens/s, es viable clasificar y responder baterías de preguntas tipo MMLU-Pro (matemáticas, física, química) en local.
-- Prototipado de aplicaciones edge con NPU: sirve como banco de pruebas para desarrolladores que quieran validar pipelines de inferencia sobre XDNA 2 antes de invertir en infraestructura GPU.
-- Evaluación de fine-tunes comunitarios: permite comparar en hardware de consumo el comportamiento de un modelo destilado de DeepSeek-V4-Pro frente al Qwen3.5-9B stock, con contextos de hasta 8.192 tokens probados.
-- Docencia y demostraciones de cuantización: útil para ilustrar en clase o en un blog el efecto de la cuantización Q4NX comparando tensores bit a bit idénticos frente a los modificados.
+- Asistente de matematicas y ciencias en portatil: el modelo puede resolver problemas de fisica, quimica y matematicas en local sobre la NPU de un Ryzen AI, sin GPU dedicada, gracias a su entrenamiento especifico en esas areas y a un consumo de memoria de unos 7,6 GB.
+- Chat conversacional privado sin conexion: al ejecutarse integramente en la NPU local mediante FastFlowLM, permite conversaciones multi-turno sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
+- Servidor local ligero con `flm serve`: la model card documenta el arranque como servicio (`deepseek-v4-pro-qwen3.5-9b-npu2:local`), util para exponer el modelo a aplicaciones locales en un portatil de desarrollo.
+- Analisis de imagenes con texto asociado: el pipeline image-text-to-text permite describir o razonar sobre imagenes acompanadas de preguntas, por ejemplo en tareas de estudio o documentacion tecnica.
+- Prototipado de aplicaciones de razonamiento en hardware de consumo: con 9,1-9,4 tokens/s de decodificacion y unos 425 tokens/s de prefill, es viable para pruebas de concepto y demos interactivas en Ryzen AI 300.
+- Evaluacion comparativa de fine-tunes en NPU: util para investigadores que quieran medir el efecto de fine-tunes comunitarios sobre kernels propietarios AMD frente al Qwen3.5-9B original convertido.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los reportados por Jackrong antes de la conversión, medidos sobre 1.500 preguntas de MMLU-Pro (matemáticas, física, química). No se encontró evaluación independiente.
+Los unicos datos disponibles provienen de la model card y corresponden al fine-tune original de Jackrong, medidos antes de la conversion y sin evaluacion independiente:
 
-| Métrica | Resultado reportado |
+| Metrica | Resultado |
 |---|---|
-| MMLU-Pro (matemáticas, física, química), 1.500 preguntas | +0,93 puntos de media sobre Qwen3.5-9B |
-| Tokens por respuesta correcta | Aproximadamente 36% menos que Qwen3.5-9B |
-| Decodificación (Q4NX, Ryzen AI 9 HX 370) | 9,1–9,4 tokens/s |
-| Prefill (Q4NX, prompt de 2.358 tokens) | Aproximadamente 425 tokens/s |
-| Tiempo hasta el primer token (prompts de unos 30 tokens) | Aproximadamente 1 s |
+| MMLU-Pro (1.500 preguntas de matematicas, fisica y quimica) | +0,93 puntos de media frente a Qwen3.5-9B |
+| Tokens por respuesta correcta | aproximadamente 36% menos que Qwen3.5-9B |
+| Decodificacion (Ryzen AI 9 HX 370) | 9,1-9,4 tokens/s |
+| Prefill | aproximadamente 425 tokens/s en prompt de 2.358 tokens |
+| Tiempo al primer token | aproximadamente 1 s en prompts de unos 30 tokens |
 
-No se han publicado resultados de benchmarks del modelo convertido en la información disponible. Las cifras de MMLU-Pro corresponden al modelo original y fueron medidas antes de la conversión.
+No se han publicado resultados de benchmarks independientes del modelo convertido en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria (Ryzen AI 300 series y posteriores); el modelo no funciona en GPU ni CPU convencionales con este formato.
-- Memoria estimada: aproximadamente 7,6 GB, según la huella del registro de FastFlowLM para el modelo stock.
-- Descarga: 8,2 GB.
-- Hardware de referencia probado: Ryzen AI 9 HX 370.
-- Sistema operativo: Linux (Windows no fue probado).
-- Runtime: FastFlowLM 1.0.15 o superior; opcionalmente `flm-add` 0.2.0 para instalaciones registradas o versiones antiguas.
-- No cabe ni se ejecuta en GPU de consumo (RTX 4090, etc.) ni en A100/H100 con este formato; para esas GPU habría que usar el modelo base en otro formato.
-- Opciones de despliegue: `flm run` (ejecución puntual) y `flm serve` (servicio local). No compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: 9,1–9,4 tokens/s de decodificación y unos 425 tokens/s de prefill en el hardware de referencia.
+- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 series y posteriores. No funciona en GPU ni en CPU.
+- Memoria: aproximadamente 7,6 GB de huella en ejecucion; descarga de 8,2 GB.
+- No cabe en GPU consumer ni en CUDA: el formato Q4NX solo lo carga FastFlowLM sobre NPU.
+- Sistema operativo: Linux probado; Windows no fue probado.
+- Runtime: FastFlowLM 1.0.15 o superior; para versiones anteriores se documenta la herramienta comunitaria `flm-add` 0.2.0 (ruta no probada de extremo a extremo).
+- Despliegue: `flm run` con `--model-dir`, `--family qwen3.5`, `--xclbin-folder Qwen3.5-9B-NPU2` y `--ctx-len 8192`; o `flm serve` para exponerlo como servicio local.
+- Rendimiento medido: 9,1-9,4 tokens/s de decodificacion y aproximadamente 425 tokens/s de prefill en Ryzen AI 9 HX 370.
+- No es compatible con vLLM, llama.cpp, Ollama ni Transformers.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4-Pro-Qwen3.5-9B-NPU2 (este) | 9B | 8.192 probados (32.768 por defecto) | Q4NX / FastFlowLM, solo NPU XDNA 2 | Apache 2.0 | Hugging Face, 0 descargas |
-| Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B (base) | 9B | No disponible en la información proporcionada | Pesos estándar (presumiblemente safetensors) | Apache 2.0 | Hugging Face |
-| Qwen3.5-9B stock (referencia del fine-tune) | 9B | No disponible en la información proporcionada | Múltiples; también kernels stock en FastFlowLM | No disponible en la información proporcionada | Hugging Face / catálogo FastFlowLM |
-
-La comparación de rendimiento entre este modelo y Qwen3.5-9B stock solo está disponible en la forma del delta reportado por Jackrong (+0,93 puntos en MMLU-Pro y 36% menos tokens por respuesta correcta). No se dispone de comparativas con otras alternativas de la misma categoría en la información proporcionada.
+| DeepSeek-V4-Pro-Qwen3.5-9B-NPU2 (este) | 9B | 8.192 probado / 32.768 registro | Q4NX, FastFlowLM, NPU XDNA 2 | Apache 2.0 | Conversion comunitaria, solo NPU AMD |
+| Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B | 9B | no disponible | pesos originales del fine-tune | Apache 2.0 | Modelo fuente; requiere runtime compatible con Qwen3.5 |
+| Qwen3.5-9B (stock) | 9B | no disponible | varios | no disponible en la informacion | Referencia base; el fine-tune reporta +0,93 en MMLU-Pro |
+| Qwen3.5-9B-NPU2 (stock FastFlowLM) | 9B | 32.768 registro | Q4NX, FastFlowLM, NPU XDNA 2 | no disponible | Version oficial del catalogo de FastFlowLM para la misma NPU |
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial y no afiliada a Jackrong, DeepSeek, Qwen, AMD ni al proyecto FastFlowLM.
-- Solo funciona en NPU AMD XDNA 2; no carga en Transformers, llama.cpp, Ollama ni GPU convencionales.
-- El rendimiento en el modelo convertido no ha sido evaluado de forma independiente; las cifras de MMLU-Pro provienen del autor del fine-tune y fueron medidas antes de la conversión.
-- El thinking no fue examinado en las pruebas; con los ajustes por defecto las respuestas no incluyeron bloque de razonamiento.
-- Contextos superiores a 8.192 tokens no fueron probados, aunque el registro indique 32.768 por defecto.
-- La plantilla de chat es la de FastFlowLM, no la de Jackrong; difiere en el manejo de mensajes "developer" y en la fusión de mensajes de sistema iniciales.
-- El bloque MTP del modelo fuente fue descartado, por lo que no se dispone de decodificación multi-token especulativa.
-- Los embeddings de tokens se almacenan en Q8_0 en lugar de BF16, lo que introduce una diferencia de precisión respecto al archivo stock de FastFlowLM.
-- FastFlowLM advierte que no puede comprobar que los archivos coincidan con los kernels seleccionados mediante `--xclbin-folder`.
-- La ruta de instalación con `flm-add` no fue probada de extremo a extremo para este repositorio.
+- Conversion no oficial y no afiliada a Jackrong, DeepSeek, Qwen, AMD ni al proyecto FastFlowLM.
+- Solo funciona en NPU AMD XDNA 2 con FastFlowLM 1.0.15 o superior; no carga en Transformers, llama.cpp ni Ollama.
+- El contexto probado es de 8.192 tokens; contextos mayores no se han validado aunque el registro defina 32.768.
+- FastFlowLM no puede verificar que los kernels (`--xclbin-folder`) coincidan con los archivos del repositorio; se asume el riesgo de desajuste.
+- La plantilla de chat usada es la de FastFlowLM, no la de Jackrong: no gestiona mensajes "developer" ni fusiona mensajes de sistema iniciales.
+- El bloque MTP del modelo fuente se elimino; no hay decodificacion especulativa disponible.
+- Los benchmarks reportados son del autor del fine-tune, medidos antes de la conversion y sin evaluacion independiente.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica; aplican los riesgos habituales de modelos destilados de 9B.
+- Idiomas soportados no declarados; el soporte multilingue no esta garantizado.
+- La ruta de instalacion con `flm-add` para versiones antiguas de FastFlowLM no se probo de extremo a extremo.
 - Windows no fue probado.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; aplican los del modelo base y los del fine-tune, no evaluados de forma independiente.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías por parte de los autores de la conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/istitov/DeepSeek-V4-Pro-Qwen3.5-9B-NPU2
-- Modelo base (fine-tune de Jackrong): https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B
-- Proyecto FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Repositorio Hugging Face: https://huggingface.co/istitov/DeepSeek-V4-Pro-Qwen3.5-9B-NPU2
+- Modelo base: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B
+- FastFlowLM: https://github.com/ROCm/FastFlowLM
 - Herramienta flm-add: https://pypi.org/project/flm-add/

@@ -5,7 +5,7 @@
   "author": "openmodelkit",
   "url": "https://huggingface.co/openmodelkit/Ternary-Bonsai-2.5-27B-PQ2_0-OMK",
   "created_at": "2026-12-12T14:22:29.000Z",
-  "updated_at": "2026-12-13T15:19:58.000Z",
+  "updated_at": "2026-12-13T15:53:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1446,
+  "downloads_30d": 3236,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "openmodelkit/Ternary-Bonsai-2.5-27B-PQ2_0-prism-OMK",
+  "renamed_at": "2026-12-14T17:15:21.274Z",
   "benchmarks": [],
   "sources": []
 }

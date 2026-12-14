@@ -5,7 +5,7 @@
   "author": "tomosato01",
   "url": "https://huggingface.co/tomosato01/qwen3.5-0.8b-rag-ft-v4",
   "created_at": "2026-12-06T03:59:36.000Z",
-  "updated_at": "2026-12-06T04:00:21.000Z",
+  "updated_at": "2026-12-13T19:35:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",

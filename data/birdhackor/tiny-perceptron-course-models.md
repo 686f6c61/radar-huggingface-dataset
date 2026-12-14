@@ -2,98 +2,103 @@
 
 ## Resumen
 
-`birdhackor/tiny-perceptron-course-models` no es un unico modelo, sino un repositorio que agrupa una coleccion de modelos muy pequenos (denominados `tiny`) creados como material didactico de un curso. Segun su model card, el objetivo declarado es practicar el ciclo completo de entrenamiento desde cero, descarga y ejecucion de inferencia, no ofrecer un modelo de proposito general. El repositorio pertenece al autor `birdhackor`, tiene licencia de codigo MIT y un tamano total de 0,1 GB, con 0 descargas y 0 likes en el momento de la consulta.
+`tiny-perceptron-course-models` es un repositorio educativo publicado por el usuario `birdhackor` que contiene los pesos de un curso en chino tradicional sobre construcción de modelos desde cero. El componente principal son dos variantes entrenadas íntegramente por el autor, sin cargar redes preentrenadas: una de mezcla de expertos (MoE) y otra densa (Dense), ambas con un núcleo de texto compartido y tres entradas perceptivas para imagen, OCR y audio.
 
-La model card esta redactada en chino tradicional y advierte de forma explicita que los resultados de estos modelos corresponden a tareas pequenas y controladas, y que no deben extrapolarse como capacidad general ni como garantia de rendimiento alto. La coleccion publicada incluye, segun el README raiz, los submodelos `simple_models`, `text_foundation`, `real_text`, `tokenizer`, `sft`, `sft_ablation`, `style`, `lora` y `safety` (la lista aparece truncada en la informacion disponible).
+El modelo está diseñado para tareas acotadas y explícitamente definidas: peticiones de texto finitas en chino, clasificación de tres clases de Fashion-MNIST, lectura de 12 caracteres tradicionales en una región ROI de 1 a 4 caracteres, clasificación de temas de audio bancario de MInDS-14 y generación de peticiones de calculadora que un ejecutor real resuelve. No es un asistente generalista.
 
-Es relevante ahora como recurso pedagogico reproducible: cada submodelo esta anclado a un commit concreto de Hugging Face, de modo que las actualizaciones posteriores del README raiz no alteran esas versiones. No se dispone de datos sobre arquitectura, numero de parametros, contexto, idiomas ni benchmarks.
+Es relevante como material didáctico y como referencia reproducible de entrenamiento desde cero, con conjuntos de datos fijados por hash, recetas de entrenamiento, resultados de test completos y comparación entre arquitecturas MoE y Dense en el mismo marco de evaluación. El repositorio también conserva experimentos de capítulos anteriores y una extensión basada en Qwen3-VL y Whisper que no forma parte del entrenamiento desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no procede (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer con atención multi-cabeza (4 query heads, 2 KV heads), 4 capas, width 256, FFN hidden 512; variantes MoE (4 expertos FFN por capa, top-2) y Dense |
+| Parametros totales | MoE: 5.447.107 (incluye tres entradas perceptivas); Dense: 2.288.067 |
+| Parametros activos | MoE: 3.036.928 por token de texto; Dense: 1.981.184 |
+| Longitud de contexto | 512 posiciones |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card esta en chino tradicional, pero no se declaran idiomas del modelo) |
-| Licencia | codigo bajo MIT; pesos y datos con licencia individual por archivo (consultar `LICENSE` y `export-manifest.json` de cada modelo) |
-| Formato de pesos | no disponible (cada submodelo incluye un `export-manifest.json` que no se ha podido leer) |
+| Idiomas soportados | Chino (zh), según la model card |
+| Licencia | MIT |
+| Formato de pesos | safetensors (junto con `model-config.json`, `tokenizer.json` e `inference-manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en los datos disponibles. La model card describe los artefactos como "tiny models" orientados a practicar entrenamiento desde cero, descarga e inferencia, y menciona que existe un manifiesto de curso (`docs/course-experiments/public-models.json`) del que solo se listan los modelos ya publicados, sin detallar los que siguen en desarrollo. El nombre del repositorio sugiere un enfoque basado en perceptrones o redes minimas, pero esto es una inferencia del nombre y no un dato confirmado.
+El núcleo de texto es un transformer de 4 capas con 4 query heads y 2 KV heads, dimensión 256 y FFN de 512. En la variante MoE cada capa almacena 4 expertos FFN y selecciona 2 por token; la variante Dense usa un único FFN por capa. Un tokenizer de caracteres de 550 tokens, construido solo con los datos de entrenamiento del curso, sirve a las tres modalidades. Las entradas de imagen, OCR y audio pasan por cabezas perceptivas ("接頭") que proyectan sus características al espacio del núcleo de texto. Los parámetros de las tres entradas perceptivas son 91.907 (imagen), 126.829 (OCR) y 88.147 (audio).
 
-Respecto al entrenamiento, la propia lista de submodelos revela las etapas cubiertas por el curso: tokenizacion (`tokenizer`), modelos simples (`simple_models`), fundamentos de texto (`text_foundation`), texto real (`real_text`), ajuste supervisado (`sft`), una ablacion de SFT (`sft_ablation`), control de estilo (`style`), ajuste eficiente con LoRA (`lora`) y seguridad (`safety`). No se especifican volumen de tokens, composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se organiza en 12 etapas de referencia más ramas objetivo. Los hitos publicados son `moe-pretrain` (1.000 pasos, seleccionado en 250), `moe-sft` (8.000 pasos, seleccionado en 8.000), `moe-joint` (4.000 pasos, seleccionado en 1.000) y `dense-joint` (10.000 pasos, seleccionado en 1.000). En la última etapa MoE los pesos de pérdida de tool, numeric y native-voice son 4/1/4; en Dense son 4/4/1. La selección de pesos se hizo por validación. No se documenta uso de RLHF ni DPO. El conjunto de datos está fijado por SHA-256 e incluye 28.876 ejemplos de entrenamiento, 2.435 de validación y 3.734 de test, con 8.962 archivos en total (JSONL, imágenes, audio y notas de origen).
 
 ## Capacidades
 
-- No se declaran capacidades funcionales concretas en la informacion disponible.
-- La existencia de los submodelos `real_text`, `text_foundation` y `tokenizer` apunta a tareas basicas de modelado de lenguaje y tokenizacion, sin detalle de rendimiento.
-- La presencia de un submodelo `sft` y otro `sft_ablation` sugiere experimentos de ajuste supervisado y su evaluacion comparativa.
-- El submodelo `lora` apunta a experimentos de ajuste eficiente en parametros.
-- El submodelo `safety` sugiere experimentos relacionados con seguridad o moderacion, sin especificar el enfoque.
-- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible; no se menciona ninguna de estas capacidades.
-- Capacidades multilingues: no disponibles; no se declaran idiomas soportados.
+- Generación de texto en chino para un conjunto finito de peticiones y formatos enseñados en el curso; no es un asistente de conocimiento abierto.
+- Clasificación de imágenes de Fashion-MNIST en tres clases de prendas y de composiciones de dos celdas con relación de posición.
+- OCR restringido a 12 caracteres tradicionales conocidos, sobre una región ROI continua de 1 a 4 caracteres proporcionada por el usuario; no localiza texto ni lee páginas completas.
+- Clasificación de temas de audio bancario (dirección, app, tarjeta) a partir de características de audio conectadas directamente al núcleo de texto, sin ASR intermedio.
+- Generación de peticiones de calculadora en JSON que un ejecutor real resuelve, con evaluación separada de validez JSON, parámetros correctos, ejecución y respuesta final.
+- Conversación multi-turno limitada al contexto enseñado, con 512 posiciones de contexto.
+- No se documenta soporte de tool calling general, agentes autónomos, visión abierta, audio general ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Docencia de entrenamiento desde cero: el repositorio sirve como material de practica para que estudiantes reproduzcan el ciclo completo (definicion de datos, entrenamiento, exportacion e inferencia) en modelos de tamano minimo.
-- Estudio de tokenizacion: el submodelo `tokenizer` permite experimentar con vocabularios y estrategias de segmentacion en un entorno controlado, comparando el efecto sobre las etapas posteriores.
-- Practica de ajuste supervisado: los submodelos `sft` y `sft_ablation` permiten montar un experimento con y sin una modificacion concreta del pipeline de SFT y medir la diferencia en la tarea objetivo.
-- Ajuste eficiente con LoRA: el submodelo `lora` es adecuado para ejercicios comparativos entre ajuste completo y ajuste de bajo rango sobre un mismo conjunto de datos pequeno.
-- Experimentos de estilo: el submodelo `style` permite practicar tecnicas de control de estilo de generacion sin necesidad de recursos de computo elevados.
-- Ejercicios de seguridad y evaluacion: el submodelo `safety` puede usarse para montar protocolos de evaluacion de comportamiento indeseado en un entorno sin riesgo, dado el caracter controlado de las tareas.
-- Integracion en pipelines de formacion: al estar anclado cada modelo a un commit fijo, el conjunto es util para construir practicas reproducibles de versionado de artefactos de machine learning.
-- Inferencia local en equipos modestos: con un repositorio total de 0,1 GB, es viable ejecutar pruebas en portatiles o entornos sin GPU, siempre que el formato de pesos sea compatible con el runtime elegido (dato no confirmado).
+- Docencia de entrenamiento desde cero: el repositorio permite reproducir el pipeline completo (tokenizer, datos fijados por hash, recetas, evaluación) para enseñar cómo se construye un modelo multimodal pequeño sin pesos preentrenados.
+- Estudio comparado de MoE frente a Dense en un entorno controlado: las dos variantes comparten tokenizer, contexto y conjunto de test, lo que permite analizar el efecto de la mezcla de expertos con 5,4 M frente a 2,3 M de parámetros.
+- Evaluación de pipelines de OCR acotado: como caso de prueba de integración de una cabeza perceptiva que lee una ROI de 1 a 4 caracteres con dos fuentes (Sans y Serif), útil para validar sistemas de lectura de etiquetas cortas.
+- Clasificación de audio de atención al cliente: la cabeza de audio clasifica temas bancarios de MInDS-14 sin ASR, lo que sirve como ejemplo de enrutamiento por intención en un flujo de voz.
+- Integración de tool calling con ejecutor externo: el modelo genera peticiones de calculadora que un executor resuelve y devuelve al diálogo, útil para estudiar el bucle completo de generación, ejecución y respuesta.
+- Prototipado en CPU: con 2,3 M y 5,4 M de parámetros, ambos modelos caben holgadamente en CPU y permiten experimentar con inferencia y evaluación sin GPU.
+- Referencia de reproducibilidad: los manifiestos SHA-256 de datos, pesos y resultados permiten auditar experimentos y comparar réplicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explicitamente a la model card de cada submodelo para conocer tareas, resultados medidos y limitaciones, y advierte de que los resultados en tareas pequenas y controladas no deben generalizarse.
+Resultados de la prueba final fija de 3.734 preguntas (una sola pasada por variante, sin usar test para seleccionar):
+
+| Tarea y criterio | MoE | Dense |
+|---|---:|---:|
+| Texto: contenido conforme a reglas semánticas | 464/560 | 429/560 |
+| Texto: cadena objetivo tras normalización | 454/560 | 419/560 |
+| Texto: formato especificado correcto | 553/560 | 553/560 |
+| Tres clases de prendas: respuesta completa correcta | 357/360 | 356/360 |
+| Relación de posición en dos celdas: respuesta completa correcta | 1.427/1.440 | 1.426/1.440 |
+| OCR: región especificada correcta tras normalización | 252/324 | 281/324 |
+| OCR: CER | 7,32 % | 4,37 % |
+| Herramienta: petición correcta, ejecución real y respuesta final (ida y vuelta) | 0/276 | 7/276 |
+| Resultado de herramienta ya proporcionado: respuesta final correcta | 551/552 | 468/552 |
+| Audio: tema finito correcto | 42/90 | 37/90 |
+| Audio con seguimiento conversacional: primera y segunda ronda correctas | 26/60 | 24/60 |
+
+Los criterios originales exigían al menos 80 % por intención de texto y de audio, 90 % de formato, 80 % por clase de prenda y de relación, 80 % de OCR con CER máximo del 10 %, 95 % en ida y vuelta de herramienta y 80 % de aclaración en escenarios no soportados. Ninguna de las dos variantes cumple todos los criterios. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma desglosada. El repositorio completo ocupa 0,1 GB, por lo que los pesos de cada submodelo son, con alta probabilidad, de pocos megabytes; cualquier GPU consumer con unos pocos GB de VRAM deberia ser suficiente, aunque no se confirma el reparto de tamano entre submodelos.
-- GPU recomendadas: no disponible. Dado el tamano global, no se requiere hardware de gama alta; una GPU integrada o incluso CPU deberia bastar para inferencia de prueba.
-- Compatibilidad con GPU consumer: si, previsiblemente cualquiera (GTX 1050 o superior, integradas modernas), condicionado al runtime que soporte el formato de pesos, dato no confirmado.
-- Opciones de despliegue: no disponible. No se confirma el formato de pesos; si fuesen GGUF serian compatibles con llama.cpp u Ollama, y si fuesen safetensors requeririan transformers u otro runtime equivalente. El uso de vLLM o TGI no tiene sentido para modelos de este tamano.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño (2,3 M y 5,4 M de parámetros en safetensors, 0,2 GB de repositorio completo) la inferencia cabe en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente, y el autor documenta ejecución en CPU.
+- Cabe en GPU consumer: sí, en todas las gamas actuales.
+- Opciones de despliegue: carga mediante el modelo PyTorch personalizado del curso y `scripts/selftrained/chat.py`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen, a partir de la informacion proporcionada, modelos alternativos de la misma categoria con los que comparar de forma rigurosa. Se trata de artefactos didacticos de un curso concreto, sin parametros, contexto ni licencia comparables publicados, por lo que cualquier tabla comparativa exigiria datos que no estan disponibles.
+No se han identificado modelos comparables en la información proporcionada. Se trata de un proyecto educativo con tareas cerradas y arquitectura propia; no hay referencias a alternativas de la misma categoría ni datos de comparación con otros modelos.
 
 ## Limitaciones y advertencias
 
-- No son modelos de proposito general: la propia model card indica que los resultados en tareas pequenas y controladas no se pueden extrapolar a capacidad general ni a rendimiento alto.
-- Riesgo de alucinacion: no evaluado ni documentado en la informacion disponible; debe presumirse un comportamiento no fiable fuera de las tareas del curso.
-- Sesgos conocidos: no documentados. No hay informacion sobre composicion del dataset ni sobre evaluaciones de sesgo.
-- Idiomas: no se declaran idiomas soportados; la unica pista es que la documentacion esta en chino tradicional, lo que no implica capacidad multilingue del modelo.
-- Licencia: el codigo es MIT, pero la model card advierte de forma explicita que los pesos y los datos se rigen por licencias individuales por archivo. No se puede asumir MIT para los pesos; es obligatorio revisar `LICENSE`, `THIRD_PARTY_NOTICES.md` y `export-manifest.json` de cada modelo antes de cualquier uso, incluido el comercial.
-- Trazabilidad: cada modelo esta anclado a un commit concreto; las actualizaciones del README raiz no modifican esas versiones, lo que es una ventaja para reproducibilidad pero implica fijar el commit correcto.
-- Volumen de validacion: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso externo ni de validacion independiente.
-- Lista incompleta: la informacion disponible trunca la tabla de modelos publicados, por lo que podrian existir submodelos adicionales no contemplados aqui.
+- Las tareas están estrictamente acotadas: texto finito en chino, tres clases de Fashion-MNIST, 12 caracteres OCR, tres temas de audio y peticiones de calculadora. No hay validación de capacidad general en chino, OCR de escenas arbitrarias, generalización a fuentes no vistas, a hablantes nuevos ni a atención al cliente financiera real.
+- Ninguna de las dos variantes supera todos los criterios de capacidad originales; el rendimiento en la ida y vuelta de herramienta es prácticamente nulo (0/276 en MoE, 7/276 en Dense).
+- El modelo puede emitir el token UNK visible y el token EOS; los identificadores de rol, modalidad y relleno se enmascaran en la generación.
+- Las preguntas, formatos y materiales derivados pueden compartir fuentes; el número de preguntas no equivale al número de materiales independientes. Los audios no tienen identificador de hablante conocido.
+- La licencia MIT de los pesos no sustituye las licencias de los datos y fuentes originales: Fashion-MNIST (MIT), MInDS-14 en chino (CC BY 4.0) y Noto CJK Sans/Serif (SIL OFL 1.1).
+- La extensión basada en Qwen3-VL y Whisper incluida en el repositorio no es fruto del entrenamiento desde cero y no debe atribuirse a este.
+- No se documentan sesgos específicos ni tasas de alucinación; el riesgo de alucinación existe en cualquier generación de texto, pero no se ha medido.
+- No se documenta cuantización ni formatos GGUF, por lo que el despliegue en herramientas estándar de inferencia no está garantizado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/birdhackor/tiny-perceptron-course-models
-- Modelo `simple_models` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/fbbff36990db0d95a6e0af5ecdbc593f920938d8/course/course-v1/simple_models/README.md
-- Commit fijo de `simple_models`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/fbbff36990db0d95a6e0af5ecdbc593f920938d8
-- Modelo `text_foundation` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/2ba1278993a68d4ab30091534376a955b188df4c/course/course-v1/text_foundation/README.md
-- Commit fijo de `text_foundation`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/2ba1278993a68d4ab30091534376a955b188df4c
-- Modelo `real_text` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/c8416bcf4d54cf40fbd270d3f636655a522310a0/course/course-v1/real_text/README.md
-- Commit fijo de `real_text`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/c8416bcf4d54cf40fbd270d3f636655a522310a0
-- Modelo `tokenizer` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/58eb946c0eb9a37b8abb8d1930900685b42790bf/course/course-v1/tokenizer/README.md
-- Commit fijo de `tokenizer`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/58eb946c0eb9a37b8abb8d1930900685b42790bf
-- Modelo `sft` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/14293af762e79c5a65da5bdc5afed1bea68175a6/course/course-v1/sft/README.md
-- Commit fijo de `sft`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/14293af762e79c5a65da5bdc5afed1bea68175a6
-- Modelo `sft_ablation` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/e30b15712b798cecacf47b0787a92590d2a7d876/course/course-v1/sft_ablation/README.md
-- Commit fijo de `sft_ablation`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/e30b15712b798cecacf47b0787a92590d2a7d876
-- Modelo `style` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/23b58c077a2da2ec6b94f4902e88510c0364e3fc/course/course-v1/style/README.md
-- Commit fijo de `style`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/23b58c077a2da2ec6b94f4902e88510c0364e3fc
-- Modelo `lora` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/1bfb0ed028d3a980711a29cb38a993f58d127d02/course/course-v1/lora/README.md
-- Commit fijo de `lora`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/1bfb0ed028d3a980711a29cb38a993f58d127d02
-- Modelo `safety` (README): https://huggingface.co/birdhackor/tiny-perceptron-course-models/blob/308aa207d6917d5dc8f9c819f2d7257d5cad7f8e/course/course-v1/safety/README.md
-- Commit fijo de `safety`: https://huggingface.co/birdhackor/tiny-perceptron-course-models/commit/308aa207d6917d5dc8f9c819f2d7257d5cad7f8e
-- Nota sobre la busqueda web: las consultas realizadas no devolvieron resultados relevantes sobre este modelo; los enlaces obtenidos correspondian a foros sin relacion con el repositorio y se han descartado.
+- Curso "小小感知機 Tiny Perceptron": https://birdhackor.github.io/tiny-perceptron-vlm/
+- Código del curso: https://github.com/birdhackor/tiny-perceptron-vlm
+- Índice de etapas de entrenamiento v2: https://github.com/birdhackor/tiny-perceptron-vlm/blob/main/docs/selftrained/v2-training-stage-index.json
+- Selección final de pesos: https://github.com/birdhackor/tiny-perceptron-vlm/blob/main/docs/selftrained/results/v2-final-training-source-selection.json
+- Resultados públicos finales: https://github.com/birdhackor/tiny-perceptron-vlm/blob/main/docs/selftrained/results/v2-final-public-results.json
+- Revisión de integridad de resultados: https://github.com/birdhackor/tiny-perceptron-vlm/blob/main/docs/selftrained/results/v2-final-public-results-integrity-review.json
+- Manifiesto de datos v2: https://github.com/birdhackor/tiny-perceptron-vlm/blob/main/docs/selftrained/v2-manifest.json
+- Capítulo 19 (tarjeta de capacidad): https://github.com/birdhackor/tiny-perceptron-vlm/blob/main/course/chapters/19.md#19.12
+- Dataset PolyAI MInDS-14: https://huggingface.co/datasets/PolyAI/minds14/tree/40ce77cb32a384e4d50a568e1ec39ac804019d33

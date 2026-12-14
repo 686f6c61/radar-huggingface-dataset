@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Charm (ONNX) es una exportación a formato ONNX de los modelos de evaluación de estética y calidad de imagen Charm, presentados en CVPR 2025 por Fatemeh Behrad, Tinne Tuytelaars y Johan Wagemans (KU Leuven). El repositorio, mantenido por Miosp, convierte los checkpoints originales de PyTorch publicados en `FatemehBehrad/Charm` a grafos ONNX Runtime optimizados, manteniendo la fidelidad numérica del modelo original. Charm no es un modelo de lenguaje: es un clasificador de imágenes cuyo backbone es DINOv2 y cuya contribución principal es un esquema de tokenización para ViTs que preserva composición, alta resolución, relación de aspecto e información multiescala.
+Charm (ONNX) es una exportación a formato ONNX de los modelos de evaluación de estética y calidad de imagen Charm, presentados en CVPR 2025 por F. Behrad, T. Tuytelaars y J. Wagemans. El modelo original, disponible en el repositorio `FatemehBehrad/Charm`, emplea un esquema de tokenización para Vision Transformers (ViT) que preserva composición, alta resolución, relación de aspecto e información multiescala, usando DINOv2 como backbone.
 
-El problema que resuelve es la evaluación automática de la calidad estética y técnica de fotografías, una tarea relevante para sistemas de curación de contenido, motores de recomendación visual y pipelines de generación de imágenes que necesitan filtrar o puntuar resultados. El repositorio incluye siete variantes entrenadas sobre distintos datasets de referencia (AADB, AVA, BAID, KONIQ10K, PARA, SPAQ y TAD66K), cada una con su propio `model.onnx` en fp32 y la tabla de posiciones de DINOv2 necesaria para el tokenizador.
+Esta exportación, publicada por Miosp, convierte los checkpoints PyTorch originales a ONNX con operaciones estándar, de modo que la inferencia solo requiere `onnxruntime`, `numpy` y `pillow`. El repositorio incluye siete variantes, una por conjunto de datos de entrenamiento (aesthetics: `aadb`, `ava`, `baid`, `para`, `tad66k`; quality: `koniq10k`, `spaq`), cada una con su `model.onnx` en fp32 y la tabla de embeddings posicionales de DINOv2.
 
-La relevancia actual del repositorio es práctica: elimina la dependencia de PyTorch para inferencia (solo requiere `onnxruntime`, `numpy` y `pillow`), lo que facilita el despliegue en entornos de producción ligeros. El tamaño del repositorio es de 1,7 GB y la licencia es Apache-2.0, igual que el código y los checkpoints originales.
+La relevancia de esta ficha radica en que permite desplegar evaluación automática de estética y calidad fotográfica en entornos sin PyTorch, con paridad numérica cercana al modelo original (diferencias inferiores al 1e-6 con los mismos tokens y del 0,5 % del rango de puntuación de extremo a extremo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (DINOv2-small o DINOv2-large según dataset) con esquema de tokenización Charm |
-| Parametros totales | no disponible (depende del backbone: DINOv2-small o DINOv2-large) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada = parches de 14x14 px con selección multiescala) |
-| Tipos de cuantizacion | solo fp32 en este repositorio (ONNX Runtime transformer-fused) |
-| Idiomas soportados | no aplica (modelo de imagen, sin entrada de texto) |
+| Arquitectura | Vision Transformer (DINOv2) con esquema de tokenización Charm (multiescala, alta resolución, relación de aspecto) |
+| Parametros totales | No disponible en la model card (backbone DINOv2-small en 6 variantes y DINOv2-large en `ava`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada por parches de 14×14 px y tokens multiescala) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en fp32 |
+| Idiomas soportados | No aplica (modelo de imagen) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`) + `pos_embed.npy` (tabla posicional DINOv2) |
+| Formato de pesos | ONNX (`model.onnx`, fp32, operaciones estándar) + `pos_embed.npy` |
 
 ## Arquitectura y entrenamiento
 
-Charm es un esquema de tokenización para Vision Transformers que, en lugar de la rejilla uniforme estándar, selecciona parches a múltiples escalas y resoluciones preservando la composición y la relación de aspecto original de la imagen. El backbone es DINOv2 (variante small o large según el dataset de entrenamiento), y sobre él se añade una cabeza de predicción específica por tarea. La selección de parches de alta resolución se realiza mediante un ranking basado en FFT (configuración `frequency`, la recomendada por los autores para inferencia).
+Charm es un esquema de tokenización para ViT que, a diferencia del recorte y redimensionado convencional, conserva la composición original, la relación de aspecto, la alta resolución y la información multiescala de la imagen. El backbone es DINOv2, y la selección de parches de alta resolución se realiza mediante un ranking basado en FFT (implementado en la exportación solo en su variante `frequency`, la recomendada por los autores). La cabeza de predicción produce una puntuación de estética o calidad según el conjunto de datos: salida directa de la cabeza en `aadb`, `baid`, `koniq10k`, `spaq` y `tad66k`; media de una distribución 1-10 en `ava`; media de una distribución 1-5 en `para`.
 
-Cada una de las siete variantes se entrena sobre un dataset distinto de estética o calidad de imagen: AADB, AVA, BAID, KONIQ10K, PARA, SPAQ y TAD66K. La salida varía según el dataset: en algunos casos es la salida directa de la cabeza (`head output`), en AVA es la media de una distribución de 1 a 10, y en PARA la media de una distribución de 1 a 5. La conversión a ONNX reescribe el forward con operaciones trazables, pliega el LayerScale de DINOv2 en las capas lineales precedentes (equivalente numéricamente) y aplica las fusiones de transformer de ONNX Runtime.
+La exportación a ONNX reescribe el forward pass con operaciones trazables y pliega las capas LayerScale de DINOv2 en las lineales previas, lo que es numéricamente equivalente. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La precisión frente a los modelos PyTorch originales es de menos de 1e-6 con los mismos tokens y de hasta un 0,5 % del rango de puntuación de extremo a extremo, debido a la sensibilidad del ranking FFT a errores de redondeo en punto flotante.
 
 ## Capacidades
 
-- Puntuación de estética de imágenes (variantes `aadb`, `ava`, `baid`, `para`, `tad66k`).
+- Evaluación de estética de imágenes (variantes `aadb`, `ava`, `baid`, `para`, `tad66k`).
 - Evaluación de calidad de imagen (variantes `koniq10k`, `spaq`).
-- Procesamiento por lotes de imágenes con el mismo número de tokens (no hay máscara de atención).
-- Inferencia sin PyTorch: solo `onnxruntime`, `numpy` y `pillow`; el tokenizador Charm está reimplementado en NumPy.
-- Salidas dobles: `prediction [batch, classes]` y `score [batch]`.
-- No soporta tool calling, agentes, texto ni audio: es exclusivamente un clasificador de imagen.
+- Clasificación de imágenes con salida de distribución (`prediction [batch, classes]`) y puntuación agregada (`score [batch]`).
+- Tokenización Charm reimplementada en NumPy, sin dependencia de PyTorch.
+- Inferencia por lotes, siempre que las imágenes compartan el mismo número de tokens (no hay máscara de atención).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Curación automática de galerías fotográficas: usar la variante `ava` o `aadb` para ordenar o filtrar imágenes por puntuación estética antes de publicarlas en un catálogo o portfolio.
-- Filtrado de salidas de modelos generativos de imagen: puntuar cada imagen generada con `spaq` o `koniq10k` y descartar las que queden por debajo de un umbral de calidad técnica.
-- Moderación de calidad en plataformas de contenido generado por usuarios: preclasificar subidas con `aadb` y derivar a revisión humana solo las que caigan en rangos ambiguos.
-- Selección de miniaturas o imágenes de portada: puntuar candidatas con `tad66k` o `para` y elegir automáticamente la de mayor valor estético para un artículo o ficha de producto.
-- Investigación en evaluación estética: comparar las siete variantes sobre un mismo conjunto de imágenes para analizar cómo difieren los sesgos de cada dataset de entrenamiento.
-- Despliegue en servicios ligeros sin GPU: al requerir solo ONNX Runtime, el modelo puede ejecutarse en contenedores pequeños o entornos edge para preprocesar lotes de imágenes en pipelines de ingesta.
+- Filtrado automático de imágenes en plataformas de stock o bancos de fotos: puntuar cada imagen con la variante `ava` o `aadb` para ordenar o descartar candidatas antes de revisión humana.
+- Control de calidad en pipelines de generación de imágenes: usar `koniq10k` o `spaq` para detectar artefactos o degradación en imágenes sintéticas antes de publicarlas.
+- Moderación de contenido visual en redes sociales: combinar la puntuación de estética con reglas de negocio para priorizar revisiones.
+- Selección de miniaturas o portadas: puntuar con `para` (media de distribución 1-5) para elegir la imagen más atractiva de un conjunto.
+- Investigación en estética computacional: reproducir resultados de CVPR 2025 en entornos sin PyTorch usando `onnxruntime`.
+- Integración en servicios serverless: al requerir solo `onnxruntime`, `numpy` y `pillow`, el modelo se despliega en funciones ligeras sin GPU dedicada.
+- Evaluación de datasets de entrenamiento para modelos generativos: puntuar lotes con `tad66k` o `baid` para caracterizar la calidad estética de los datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la fidelidad de la conversión a ONNX: con los mismos tokens de entrada, las salidas coinciden con los modelos PyTorch originales con un error menor que 1e-6; de extremo a extremo, las puntuaciones quedan dentro del 0,5 % del rango de puntuación en las imágenes de prueba, con diferencias ocasionales en uno de los 64 regiones de alta resolución por el redondeo en punto flotante del ranking FFT.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la paridad numérica frente a los modelos PyTorch originales: coincidencia inferior a 1e-6 con los mismos tokens y desviación de hasta el 0,5 % del rango de puntuación de extremo a extremo en imágenes completas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al ser DINOv2-small o DINOv2-large en fp32, la huella es moderada y cabe holgadamente en GPUs de consumo actuales.
-- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT); para DINOv2-large conviene al menos 8 GB de VRAM.
-- Cabe en GPU de consumo: sí, tanto las variantes small como la large en fp32.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con el paquete `charm-onnx` instalable desde el repositorio de GitHub; también puede integrarse en cualquier runtime compatible con ONNX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 3,5 GB en total y cada variante se carga por separado. El backbone DINOv2-small (6 variantes) es sustancialmente más ligero que DINOv2-large (`ava`).
+- GPU recomendadas: no disponibles en la información proporcionada; al ser ONNX con operaciones estándar, funciona en CPU con `onnxruntime` y en GPU con el proveedor CUDA de ONNX Runtime.
+- Cabe en GPU de consumo: previsiblemente sí para las variantes DINOv2-small, aunque no se especifica VRAM exacta.
+- Opciones de despliegue: `onnxruntime` (CPU o GPU), integración vía el paquete `charm-onnx` (`pip install git+https://github.com/Miosp/charm-onnx`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Backbone | Contexto de entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Charm (ONNX) | Estética y calidad de imagen | DINOv2-small/large | Parches multiescala 14x14 | Apache-2.0 | Hugging Face + GitHub |
-| NIMA | Calidad estética | CNN (Inception-ResNet) | Imagen completa redimensionada | Código abierto (repositorio original) | Disponible |
-| MUSIQ | Calidad de imagen | ViT híbrido multiescala | Resolución nativa multiescala | Apache-2.0 (TensorFlow) | Disponible |
-| Q-Align | Calidad y estética | LLaVA-based | Imagen + prompt textual | no disponible en esta ficha | Disponible |
+| Charm (ONNX) | No disponible (DINOv2-small/large) | Parches 14×14 multiescala | Estética y calidad | Apache-2.0 | ONNX en HF |
+| Charm (PyTorch original) | No disponible (DINOv2-small/large) | Parches 14×14 multiescala | Estética y calidad | Apache-2.0 | PyTorch en HF |
+| NIMA | No disponible | Imagen redimensionada | Estética | No disponible | Disponible |
+| MUSIQ | No disponible | Imagen multiescala | Calidad | No disponible | Disponible |
 
-La comparación cuantitativa con estas alternativas no está disponible en la información proporcionada; los datos de rendimiento relativos requerirían una evaluación propia sobre los mismos datasets.
+No se dispone de datos cuantitativos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversión solo implementa la selección de parches `frequency`; otras configuraciones del modelo original no están cubiertas.
-- No hay máscara de atención: el batching solo funciona con imágenes que produzcan el mismo número de tokens.
-- Las puntuaciones son relativas al dataset de entrenamiento de cada variante; no son directamente comparables entre variantes sin calibración.
-- Riesgo de sesgo heredado de los datasets de estética (AVA, AADB, etc.), que sobrerrepresentan ciertos estilos fotográficos y culturas visuales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación externa.
-- Aunque la licencia es Apache-2.0, conviene verificar la licencia de los datasets originales si se redistribuyen los pesos entrenados sobre ellos.
-- No apto para tareas fuera de la evaluación de imagen: no procesa texto, audio ni secuencias.
+- No hay máscara de atención: el batching solo es posible con imágenes del mismo número de tokens.
+- Solo se implementa la selección de parches `frequency`; otras variantes del tokenizador original no están disponibles.
+- La tokenización basada en FFT puede diferir ocasionalmente en una de las 64 regiones de alta resolución por redondeo en punto flotante.
+- No se especifican sesgos conocidos ni riesgo de alucinación (no es un modelo generativo).
+- Licencia Apache-2.0: permite uso comercial con atribución y conservación del aviso de licencia.
+- El modelo puntúa estética y calidad según los datasets de entrenamiento; los sesgos de esos datasets (por ejemplo, preferencias culturales o de composición) se heredan.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Miosp/charm-onnx
 - Modelo base: https://huggingface.co/FatemehBehrad/Charm
-- Repositorio del autor original: https://github.com/FBehrad/Charm
-- Repositorio de la conversión ONNX: https://github.com/Miosp/charm-onnx
-- Paper (CVPR 2025): Behrad, Tuytelaars, Wagemans, "Charm: The Missing Piece in ViT Fine-Tuning for Image Aesthetic Assessment", pp. 7815-7824.
+- Código y script de exportación: https://github.com/Miosp/charm-onnx
+- Repositorio original Charm: https://github.com/FBehrad/Charm
+- Paper CVPR 2025: Charm: The Missing Piece in ViT Fine-Tuning for Image Aesthetic Assessment (Behrad, Tuytelaars, Wagemans), páginas 7815-7824.

@@ -5,7 +5,7 @@
   "author": "nicomanet",
   "url": "https://huggingface.co/nicomanet/fda-recall-sorter-ettin-150m",
   "created_at": "2026-12-08T13:08:17.000Z",
-  "updated_at": "2026-12-08T13:08:22.000Z",
+  "updated_at": "2026-12-14T09:20:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

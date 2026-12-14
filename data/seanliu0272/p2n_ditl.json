@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SeanLiu0272 (Haotian Liu) - Hugging Face",
-      "url": "https://huggingface.co/SeanLiu0272",
-      "snippet": "AI & ML interests ... Recent Activity liked a model 25 days ago ... published a model 25 days ago"
-    },
-    {
-      "title": "SeanLiu0272 (Haotian Liu) - Hugging Face",
-      "url": "https://huggingface.co/SeanLiu0272/models",
-      "snippet": "User profile of Haotian Liu on Hugging Face"
-    },
-    {
-      "title": "GitHub - facebookresearch/DiT: Official PyTorch Implementation of ...",
-      "url": "https://github.com/facebookresearch/DiT",
-      "snippet": "Official PyTorch Implementation of \"Scalable Diffusion Models with Transformers\" - facebookresearch/DiT"
-    },
-    {
-      "title": "llmdb.app — AI Discovery Platform & Prompt Sandbox",
-      "url": "https://llmdb.app/research/re-thinking-mammography-transfer-learning-the-dataset-informed-transfer-learning-ditl-framework-for-breast-cancer-screening-and-lesion-diagnosis",
-      "snippet": "Proposes DITL: a dataset-informed transfer learning framework with adaptive difficulty weighting and neighborhood triplet loss that requires no hyperparameter tuning, achieving SOTA on mammography classification."
-    },
-    {
-      "title": "MossyModels — Free YOLO and ONNX AI Models",
-      "url": "https://mossymodels.com/",
-      "snippet": "Free community library of YOLO and ONNX AI aimbot models for Fortnite, Valorant, Warzone, Apex Legends, CS2, and 40+ games. Download ONNX and PyTorch weights."
-    }
-  ]
+  "sources": []
 }

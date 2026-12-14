@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 109630082,
   "parameters_human": "109.6M",
@@ -48,6 +48,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Weight download (MB)",
+      "value": 219.32
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Question-answer pairs agreeing with labels (count out of 40)",
+      "value": 27
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Denominator for question-answer pairs agreeing with labels",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Summary pairs agreeing with labels (count out of 40)",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Denominator for summary pairs agreeing with labels",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Decisions matching stock (count out of 80)",
+      "value": 80
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Denominator for decisions matching stock",
+      "value": 80
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RAGTruth sample on CPU at threshold 0.5.",
+      "metric": "Reference Weight download (MB)",
+      "value": 438.54
+    }
+  ],
   "sources": []
 }

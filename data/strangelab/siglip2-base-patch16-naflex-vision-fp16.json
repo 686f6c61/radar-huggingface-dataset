@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 104,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": 92930304,
   "parameters_human": "92.9M",
@@ -50,6 +50,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Cross-modal retrieval with FP32 computation",
+      "dataset": "Flickr8k (1000 images and 5000 captions)",
+      "metric": "Image to text recall at 1 (%)",
+      "value": 87.4
+    },
+    {
+      "task": "Cross-modal retrieval with FP32 computation",
+      "dataset": "Flickr8k (1000 images and 5000 captions)",
+      "metric": "Image to text recall at 5 (%)",
+      "value": 98.3
+    },
+    {
+      "task": "Cross-modal retrieval with FP32 computation",
+      "dataset": "Flickr8k (1000 images and 5000 captions)",
+      "metric": "Image to text recall at 10 (%)",
+      "value": 99.7
+    },
+    {
+      "task": "Cross-modal retrieval with FP32 computation",
+      "dataset": "Flickr8k (1000 images and 5000 captions)",
+      "metric": "Text to image recall at 1 (%)",
+      "value": 74.56
+    },
+    {
+      "task": "Cross-modal retrieval with FP32 computation",
+      "dataset": "Flickr8k (1000 images and 5000 captions)",
+      "metric": "Text to image recall at 5 (%)",
+      "value": 93.68
+    },
+    {
+      "task": "Cross-modal retrieval with FP32 computation",
+      "dataset": "Flickr8k (1000 images and 5000 captions)",
+      "metric": "Text to image recall at 10 (%)",
+      "value": 97.2
+    }
+  ],
   "sources": []
 }

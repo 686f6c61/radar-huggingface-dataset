@@ -2,77 +2,86 @@
 
 ## Resumen
 
-Phonon-2-onnx es un modelo publicado en Hugging Face por el usuario onlyTheOnionNews bajo licencia CC-BY-4.0. El identificador del repositorio y el sufijo "onnx" sugieren que se trata de una exportacion al formato ONNX Runtime de un modelo previo denominado Phonon-2, aunque la model card asociada no contiene ninguna descripcion tecnica, arquitectonica ni de uso que lo confirme. No hay informacion publica sobre el proceso de entrenamiento, el tamano del modelo ni los datos utilizados.
+Phonon-2 (ONNX) es una exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) Phonon-2 de Fermion Research, pensada para ejecución en navegador mediante ONNX Runtime Web (WebAssembly). Phonon-2 es a su vez un modelo de transcripción de voz en inglés derivado de NVIDIA Parakeet TDT 0.6B v3, sobre el que Fermion Research volvió a entrenar y cuantizó los pesos lineales del encoder.
 
-El repositorio no presenta pipeline declarado, no especifica idiomas soportados y no incluye documentacion adicional mas alla de la linea de licencia. Fue creado y actualizado en la misma fecha (23 de noviembre de 2026), sin descargas ni interacciones registradas en el momento de redactar esta ficha. Todo ello impide verificar su procedencia o su calidad.
+El repositorio no contiene un modelo nuevo, sino la conversión de esos pesos a grafos ONNX (encoder, decoder_step y joint) junto con los ficheros auxiliares necesarios para el front end (filtros mel) y el vocabulario (SentencePiece). El objetivo es permitir ASR en cliente sin servidor, con un tamaño total de repositorio de unos 0,7 GB.
 
-La relevancia actual del modelo es, por tanto, limitada y dificil de evaluar: se desconoce que problema resuelve, con que datos se entreno y que capacidades ofrece. Esta ficha documenta exclusivamente los datos verificables del repositorio y marca como "no disponible" cualquier aspecto que no pueda confirmarse, dado que no existe material de referencia adicional en la informacion proporcionada.
+Es relevante porque demuestra un caso práctico de despliegue de un modelo TDT (Token-and-Duration Transducer) de 0,6B parámetros en el navegador, con cuantización de 8 bits en el encoder y decodificación greedy completa implementable en TypeScript.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; se desconoce si incluye variantes cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX (segun el identificador del repositorio) |
+| Arquitectura | FastConformer encoder + LSTM decoder (2 capas, 640) + joint network; TDT (Token-and-Duration Transducer) |
+| Parámetros totales | ~0,6B (heredados de Parakeet TDT 0.6B v3; no se detalla desglose exacto) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana por frames de 80 ms; sin límite explícito publicado) |
+| Tipos de cuantización | Encoder en 8 bits (per-channel, rango reducido); decoder y joint en fp32 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (encoder.onnx + .data, decoder_step.onnx + .data, joint.onnx + .data) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El sufijo "onnx" del identificador indica que los pesos estan exportados al formato ONNX, lo que permite su ejecucion con ONNX Runtime, pero no aporta datos sobre la topologia subyacente (transformer, MoE, SSM u otra). Tampoco se especifica si el modelo original Phonon-2 existe como repositorio separado ni que relacion guarda con esta exportacion.
+El modelo sigue la arquitectura TDT de NVIDIA Parakeet: un encoder FastConformer que procesa características mel de 128 bandas (entrada `features` [1, T, 128]) y produce frames de 640 dimensiones a 80 ms por frame; un decoder basado en embeddings de token más una LSTM de 2 capas y 640 unidades; y una red conjunta (joint) que emite logits sobre 8198 salidas (8193 tokens de vocabulario más 5 slots de duración). La decodificación es greedy TDT con batch 1: en cada frame se toma el argmax de token y de duración, se avanza según la duración y se detiene en el token EOS (id 3) o al agotar los frames.
 
-Respecto al entrenamiento, la model card no incluye numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas destacables. Toda esta seccion queda como no disponible.
+Fermion Research volvió a entrenar y cuantizó los pesos lineales del encoder de Parakeet TDT 0.6B v3. La conversión a ONNX de este repositorio mantiene los mismos pesos salvo la cuantización del encoder a 8 bits per-channel con rango reducido. El front end reproduce exactamente `ParakeetFeatureExtractor(feature_size=128)` de `transformers`: audio mono a 16 kHz, pre-énfasis 0.97, STFT de 512 puntos con ventana Hann de 400 muestras, hop 160, potencia, filtros mel Slaney de 128 bandas sobre 257 bins FFT, log(x + 2⁻²⁴) y normalización por característica sobre los frames válidos. No se publican en la información disponible detalles sobre el dataset de reentrenamiento de Fermion Research más allá de la referencia al fichero `NOTICE`.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay evidencia publicada de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas cubiertos.
-- No se documenta ningun modo especial (thinking mode, vision, audio u otros).
+- Transcripción de voz a texto en inglés (ASR) sobre audio mono a 16 kHz.
+- Decodificación TDT con predicción conjunta de token y duración, lo que permite saltar frames y reducir pasos de decodificación.
+- Ejecución en navegador mediante ONNX Runtime Web con execution provider `wasm` y pesos externos (`.onnx.data`).
+- Integración con SentencePiece (vocabulario `vocab_id_to_piece.json`, 8193 tokens; el prefijo "▁" indica inicio de palabra).
+- No se documentan capacidades de traducción, diarización, timestamps por palabra, tool calling ni agentes.
 
 ## Casos de uso
 
-Dado que no se dispone de informacion sobre las capacidades del modelo, no es posible recomendar casos de uso concretos con garantias. Los siguientes escenarios son genericos para modelos en formato ONNX y deberian validarse empiricamente antes de cualquier adopcion:
-
-- Despliegue en entornos con ONNX Runtime: el formato ONNX permite ejecutar el modelo en infraestructura que ya utilice este runtime, aunque se desconoce si el modelo es funcional o esta completo.
-- Inferencia en dispositivos con soporte ONNX: potencial integracion en aplicaciones de escritorio o moviles mediante ONNX Runtime, pendiente de verificar el tamano y los requisitos reales del modelo.
-- Evaluacion comparativa interna: util como candidato a probar en un banco de pruebas propio, siempre que se confirme primero que los pesos cargan correctamente.
-- Experimentacion academica: uso en entornos de investigacion que requieran modelos con licencia permisiva CC-BY-4.0, sujeto a validacion previa.
-- Integracion en pipelines de CI/CD para pruebas de formato: el repositorio puede servir para validar herramientas de carga de modelos ONNX, no para inferencia en produccion sin verificacion.
-- Prototipado con licencia permisiva: la licencia CC-BY-4.0 permite uso comercial con atribucion, lo que facilita pruebas exploratorias, aunque la ausencia de documentacion limita su utilidad practica.
+- Transcripción en el navegador sin servidor: el modelo se carga con ONNX Runtime Web (WASM) y permite dictado o subtitulado en cliente, evitando enviar audio a un backend y reduciendo costes de infraestructura.
+- Subtitulado de vídeo o audio grabado en aplicaciones web: el encoder procesa frames de 80 ms y el decoder greedy genera la transcripción completa en una pasada, adecuado para ficheros cortos o medios.
+- Asistentes de voz locales en aplicaciones de escritorio o PWA: al ejecutarse vía WASM, puede integrarse en un asistente que ya corre en el cliente (el autor referencia una implementación en el proyecto CLAJ, `src/assistant/phonon/`).
+- Prototipado rápido de pipelines ASR: el repositorio incluye filtros mel y vocabulario, de modo que un desarrollador puede reproducir el front end y la decodificación sin depender de librerías de audio externas.
+- Evaluación de cuantización en ASR: sirve como banco de pruebas para medir el impacto de un encoder en 8 bits frente al encoder fp32 (unos 2,4 GB) en la precisión de transcripción.
+- Aplicaciones con requisitos de privacidad: al no requerir envío de audio a un servidor, encaja en escenarios donde el audio no puede salir del dispositivo (notas de voz, grabaciones internas).
+- Integración en extensiones o herramientas web de accesibilidad: transcripción de audio en tiempo casi real para personas con discapacidad auditiva en contenidos web.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una observación cualitativa: en un clip de 13 segundos, el encoder de 8 bits con decoder y joint en precisión completa transcribe correctamente el texto salvo la última palabra y una palabra anterior, mientras que el encoder en precisión completa (unos 2,4 GB) coincide exactamente con la referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime es el runtime implicito por el formato; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: el repositorio ocupa unos 0,7 GB; el encoder ronda 610 MB, el decoder 61 MB y el joint 26 MB. En ejecución en navegador, la memoria residente será del orden de 0,7–1 GB según buffers de activaciones.
+- GPU recomendadas: no aplica de forma específica; el caso de uso principal es CPU vía WebAssembly. En servidor podría ejecutarse en cualquier GPU con ONNX Runtime, pero no se publican requisitos concretos.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~1 GB de VRAM libre si se usa un backend con aceleración; en CPU es viable por el tamaño reducido.
+- Opciones de despliegue: ONNX Runtime Web (WASM) para navegador; ONNX Runtime para Python/C++ en servidor; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR ONNX).
+- Latencia y throughput: no disponibles. La decodificación es greedy TDT con batch 1 y frames de 80 ms, pero no se publican cifras de RTF ni de latencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque se desconoce la categoria, el tamano y las capacidades de Phonon-2-onnx.
+| Modelo | Parámetros | Contexto / frames | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Phonon-2 (ONNX) | ~0,6B | frames de 80 ms; sin límite publicado | en | CC-BY-4.0 | ONNX | Hugging Face (este repo) |
+| FermionResearch/Phonon-2 | ~0,6B | no disponible | en | CC-BY-4.0 | pesos originales (no especificado) | Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v3 | ~0,6B | no disponible | no disponible | CC-BY-4.0 | no disponible | Hugging Face |
+| Whisper large-v3 (referencia de categoría) | ~1,55B | 30 s por ventana | multilingüe | MIT | safetensors, GGUF, ONNX (comunidad) | Hugging Face |
+
+La comparación con Whisper es orientativa de categoría (ASR); no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Riesgo de que el repositorio este incompleto o sea un experimento sin validar; no hay descargas ni likes que indiquen uso real.
-- Imposible evaluar sesgos, riesgo de alucinacion o calidad de las respuestas sin documentacion ni benchmarks.
-- No se declaran idiomas soportados, por lo que el rendimiento multilingue es desconocido.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero no exime de validar la procedencia y legalidad de los datos de entrenamiento, que se desconocen.
-- No debe utilizarse en produccion sin una evaluacion empirica previa que confirme que los pesos cargan y que el modelo produce resultados coherentes.
+- Solo soporta inglés; no hay soporte multilingüe documentado.
+- La cuantización a 8 bits del encoder introduce pérdida de precisión: en la prueba del autor se pierden la última palabra y una palabra anterior en un clip de 13 s. Hay que evaluar con audio propio antes de usarlo en producción.
+- No se publican métricas (WER, RTF) ni benchmarks; el rendimiento real es desconocido.
+- Riesgo de alucinación y errores en audio con ruido, acentos o vocabulario técnico no evaluado; no hay datos al respecto.
+- Licencia CC-BY-4.0: permite uso comercial, pero exige mantener la atribución "Phonon-2 by Fermion Research, derived from NVIDIA Parakeet TDT 0.6B v3 by NVIDIA, CC-BY-4.0" y conservar los ficheros `LICENSE-WEIGHTS-CC-BY-4.0.txt` y `NOTICE`.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión reciente y poco validada por la comunidad.
+- La decodificación greedy con batch 1 limita el throughput en servidor; no se documenta soporte de batching.
+- No se documentan funcionalidades como timestamps, puntuación automática, detección de idioma ni diarización.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/onlyTheOnionNews/phonon-2-onnx
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/onlyTheOnionNews/phonon-2-onnx
+- Modelo base Phonon-2: https://huggingface.co/FermionResearch/Phonon-2
+- Modelo base Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Proyecto CLAJ (implementación de referencia, `src/assistant/phonon/`): no se proporciona URL en la información disponible

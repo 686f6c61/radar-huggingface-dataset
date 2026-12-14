@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Outlook - webmail.apps.mil",
-      "url": "https://webmail.apps.mil/mail/?realm=army.mil",
-      "snippet": "Outlook - webmail.apps.mil ... Outlook"
-    },
-    {
-      "title": "MilitaryCAC's Army365 specific problems and solutions page",
-      "url": "https://militarycac.com/army365.htm",
-      "snippet": "Aug 12, 2026 · NOTE: The Army has chosen to make Email and Teams ONLY available via web browser on personally owned …"
-    },
-    {
-      "title": "email.army",
-      "url": "https://email.army/",
-      "snippet": "We would like to show you a description here but the site won’t allow us."
-    },
-    {
-      "title": "HRC Homepage",
-      "url": "https://www.hrc.army.mil/staff/army%20email%20login",
-      "snippet": "Visit go.mil/myauth to view the step-by-step account creation guide."
-    },
-    {
-      "title": "MilitaryCAC's Access your CAC enabled Outlook Web Access / Apps …",
-      "url": "https://www.militarycac.com/owa.htm",
-      "snippet": "Jun 20, 2011 · Between mid October 2019 and mid February 2020 everyone in the Army was migrated to PIV AUTH certificate for …"
-    }
-  ]
+  "sources": []
 }

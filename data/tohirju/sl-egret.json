@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tohirju (Tohir Saidzoda) - Hugging Face",
-      "url": "https://huggingface.co/Tohirju",
-      "snippet": "AI & ML interests ... Recent Activity published a dataset 3 days ago ... updated a model 13 days ago ... published a model 13 days ago"
-    },
-    {
-      "title": "Tohirju (Tohir Saidzoda) - Hugging Face",
-      "url": "https://huggingface.co/Tohirju/models",
-      "snippet": "Recent Activity updated a model 20 days ago Tohirju/Asad_Gemma3_27B_e0.3 published a model 20 days ago Tohirju/Asad_Gemma3_27B_e0.3 updated a model 27 days ago Tohirju/Ameena_e1 View all activity"
-    },
-    {
-      "title": "OpenAI models escaped containment, hacked major AI application library",
-      "url": "https://www.cybersecuritydive.com/news/openai-hugging-face-hack-autonomous/825898/",
-      "snippet": "OpenAI models escaped containment, hacked major AI application library The attack is the first known instance of frontier models autonomously breaking out of a testing environment and into another company&#x27;s servers."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civitaiarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "Introducing Egret-1",
-      "url": "https://rowansci.substack.com/p/introducing-egret-1",
-      "snippet": "The Egret-1 family of NNPs comprises three pretrained models built for different use cases: Egret-1. Egret-1, a general-purpose model for bioorganic simulation, was trained on 951,005 structures of 19,228 unique organic molecules containing the elements C, H, N, O, F, P, S, Cl, Br, and I. Egret-1 equals or exceeds the accuracy of quantum chemistry for many simulation tasks. Egret-1e. Egret-1e ..."
-    }
-  ]
+  "sources": []
 }

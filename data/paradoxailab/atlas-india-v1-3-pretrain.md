@@ -2,99 +2,88 @@
 
 ## Resumen
 
-Atlas v1.3 (pretrain) es un modelo de predicción de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar, Anupam Singh) dentro de su serie Paradox World Model, concretamente la entrega número 41 de la serie y el modelo 38 de los 56 publicados. Su tarea es la previsión de las próximas 24 horas de concentración de PM2.5 en estaciones de monitorización de calidad del aire de la India, a partir de los datos de las redes CPCB (Central Pollution Control Board). Es, por tanto, un modelo especializado en forecasting espacio-temporal medioambiental, no un modelo de lenguaje.
+Atlas India v1.3 pretrain es un modelo de predicción de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo número 38 de los 56 publicados (serie numerada del 01 al 59). Su tarea es predecir las próximas 24 horas de concentración de PM2.5 en estaciones de monitorización de la India, un problema de forecasting espacio-temporal con aplicaciones directas en salud pública y gestión de la calidad del aire.
 
-El modelo es extremadamente compacto: 967.632 parámetros, con un único fichero de pesos en formato PyTorch (`41_atlas_india_v1.3_pretrain.pt`, 3,9 MB) que incluye tanto el state dict como metadatos, configuración de entrenamiento y registros de resultados. Se distribuye bajo licencia Apache-2.0, lo que permite uso comercial y modificación sin restricciones adicionales relevantes.
+El modelo se ha entrenado sobre datos de estaciones CPCB de toda la India procedentes del dataset de Kaggle "Time Series Air Quality Data of India (2010-2023)", que cubre 14 redes y 263 estaciones; esta versión concreta excluye la red de Delhi, quedándose en 13 redes. Con 967.632 parámetros, es un modelo muy compacto orientado a despliegue ligero y a servir como etapa de pre-entrenamiento dentro de la familia Atlas, no como un modelo de lenguaje generalista.
 
-Esta versión corresponde a la etapa de pre-entrenamiento de v1.3, entrenada el 13 de noviembre de 2026 y publicada el 17 de noviembre de 2026. El dato de validación registrado es un error agrupado (pooled validation) de 8.507 sobre las 13 redes empleadas. Su relevancia radica en que aborda un problema de salud pública (contaminación atmosférica) con un modelo de menos de un millón de parámetros, desplegable en cualquier entorno, y con una metodología reproducible documentada en el repositorio GitHub del proyecto.
+Su relevancia radica en que aborda un caso de uso medioambiental crítico (predicción de contaminación atmosférica a corto plazo) con un modelo de menos de un millón de parámetros, licencia Apache-2.0 y pesos en PyTorch, lo que facilita su integración en sistemas de alerta temprana. Esta es la etapa de pre-entrenamiento de la versión v1.3; el resultado registrado en validación agrupada (pooled validation) sobre las 13 redes es de 8.507.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no especificada en la model card; el código está en el repositorio GitHub del proyecto) |
+| Arquitectura | no disponible (codigo en repositorio GitHub del autor; configuracion en `ck['cfg']`) |
 | Parametros totales | 967.632 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de series temporales; ventana de entrada no especificada) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; los datos son de la India) |
+| Longitud de contexto | no disponible (ventana de prediccion de 24 horas hacia adelante) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo numerico de series temporales, no linguistico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, state dict cargable con `torch.load`) |
+| Formato de pesos | PyTorch checkpoint `.pt` (state dict, 3.903.381 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo; únicamente indica que el código de arquitectura de esta versión está en el repositorio de GitHub `paradoxailab/paradox-world-model` y que la configuración de entrenamiento se almacena en el propio fichero de pesos bajo la clave `ck['cfg']`. Por tanto, la arquitectura exacta (transformer, red recurrente, modelo espacio-temporal, etc.) no está disponible en la información proporcionada.
+La model card no detalla la arquitectura interna; indica que el código de la arquitectura para esta versión está en el repositorio GitHub del proyecto (paradoxailab/paradox-world-model) y que la configuración de entrenamiento se almacena dentro del propio archivo de checkpoint en la clave `ck['cfg']`. El modelo pertenece a la familia Atlas, etiquetada como "paradox-world-model" y orientada a forecasting espacio-temporal.
 
-En cuanto a los datos, el modelo se entrena con las estaciones CPCB de toda la India, provenientes del dataset de Kaggle "Time Series Air Quality Data of India (2010-2023)". La model card presenta una discrepancia interna: la fila de datos menciona 14 redes / 263 estaciones, mientras que el título y el resultado indican 13 redes (excluyendo Delhi). El entrenamiento se realizó el 13 de noviembre de 2026 en el run de Kaggle `atlas-v13-s320`. No se documentan número de tokens, composición detallada del dataset, ni etapas de RLHF/DPO (no aplicables a este tipo de modelo). Esta versión es la etapa de pre-entrenamiento de v1.3, lo que sugiere que existirán etapas posteriores de ajuste.
+El entrenamiento se realizó el 13 de noviembre de 2026 (run de Kaggle "atlas-v13-s320") sobre datos de estaciones CPCB de la India: 13 redes (se excluye Delhi) procedentes del dataset de Kaggle "Time Series Air Quality Data of India (2010-2023)", que originalmente cubre 14 redes y 263 estaciones. Esta versión es la etapa de pre-entrenamiento de v1.3. El resultado registrado es una validación agrupada de 8.507 sobre las 13 redes. No se especifican el número de tokens, la composición exacta del dataset, ni si hubo técnicas de ajuste como RLHF o DPO (no aplicables a un modelo de forecasting numérico).
 
 ## Capacidades
 
-- Predicción de las próximas 24 horas de concentración de PM2.5 en estaciones de monitorización.
-- Modelado espacio-temporal sobre múltiples redes de sensores (13 redes en esta versión).
-- Carga y reproducción completa: el fichero de pesos incluye metadatos, configuración de entrenamiento y todos los resultados registrados.
-- Integración en pipelines de PyTorch mediante `hf_hub_download` y `torch.load`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento explícito.
+- Predicción de las próximas 24 horas de PM2.5 en estaciones de monitorización de la India.
+- Forecasting espacio-temporal sobre múltiples redes de estaciones (13 redes en esta versión).
+- Modelo numérico de series temporales, no un modelo de lenguaje: no genera texto, código ni mantiene conversaciones.
+- No dispone de tool calling, function calling ni capacidades de agente.
+- No dispone de capacidades multilingües ni de visión o audio.
+- Etapa de pre-entrenamiento: sirve como base para versiones posteriores de la familia (por ejemplo, Atlas-Delhi v1.3 o Atlas-India v1.0 como versiones previas de la serie).
 
 ## Casos de uso
 
-- Predicción operativa de calidad del aire: generar previsiones a 24 horas de PM2.5 por estación para alimentar paneles de alerta temprana en ciudades indias, aprovechando que el modelo cubre 13 redes de estaciones CPCB.
-- Sistemas de aviso sanitario: integrar las predicciones en plataformas de salud pública que activen recomendaciones (mascarillas, restricción de actividad al aire libre) cuando se prevean superaciones de umbrales de PM2.5.
-- Investigación en contaminación atmosférica: usar el modelo como línea base reproducible (pesos, configuración y resultados incluidos en el fichero) para comparar con modelos espacio-temporales de mayor tamaño.
-- Despliegue en entornos con recursos limitados: con menos de un millón de parámetros y un fichero de 3,9 MB, puede ejecutarse en CPU en dispositivos de borde o en servidores modestos sin GPU.
-- Planificación urbana y política ambiental: analizar patrones de dispersión de PM2.5 entre redes de estaciones para evaluar el impacto de medidas de reducción de emisiones.
-- Reproducibilidad y auditoría científica: al incluir los logs del run de Kaggle y todos los resultados registrados, sirve para replicar experimentos y auditar la metodología del proyecto Paradox World Model.
-- Educación y prototipado: ejemplo de forecasting espacio-temporal de bajo coste para cursos o proyectos que necesiten un modelo funcional sin infraestructura pesada.
+- Sistemas de alerta temprana de calidad del aire: el modelo predice las próximas 24 horas de PM2.5 en estaciones de 13 redes indias, permitiendo emitir avisos sanitarios con un día de antelación y activar protocolos de restricción de tráfico o actividad industrial.
+- Integración en cuadros de mando medioambientales: al ser un checkpoint de menos de 4 MB en PyTorch, puede cargarse en CPU y ejecutarse en servicios ligeros que alimenten paneles públicos de contaminación.
+- Investigación en forecasting espacio-temporal: sirve como línea base reproducible (con SHA-256 y resultados registrados) para comparar metodologías de predicción de PM2.5 en redes de estaciones.
+- Pre-entrenamiento y ajuste fino para redes específicas: al ser la etapa de pre-entrenamiento de v1.3, puede usarse como inicialización para modelos especializados por región, como la versión Atlas-Delhi v1.3 de la misma serie.
+- Planificación de salud pública: los datos de PM2.5 a 24 horas permiten a hospitales y autoridades anticipar picos de afecciones respiratorias y dimensionar recursos.
+- Validación de pipelines de datos CPCB: el modelo puede emplearse para detectar anomalías o caídas en las series de las estaciones comparando las predicciones con las observaciones reales.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta un resultado de validación, sin comparación con otros modelos:
-
-| Metrica | Valor |
-|---|---|
-| Pooled validation (13 redes) | 8.507 |
-
-No se especifica la unidad de esta métrica (podría ser RMSE, MAE u otra), ni se ofrecen resultados desagregados por red, por horizonte temporal ni comparaciones con alternativas. No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento registrado en la model card es el resultado de validación agrupada de 8.507 sobre las 13 redes, sin métrica explícita ni comparación con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 967.632 parámetros y pesos en punto flotante de 32 bits, el modelo ocupa aproximadamente 3,9 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requieren; cualquier GPU (incluidas GTX 1050, RTX 3060 o superiores) es más que suficiente. También es viable la inferencia en CPU.
-- Cabe en consumer GPU: sí, en cualquier GPU consumer e incluso en dispositivos de borde.
-- Opciones de despliegue: PyTorch nativo (carga directa del `.pt` con `torch.load`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dado el tamaño, la latencia sería del orden de milisegundos en hardware moderno.
+- VRAM estimada para inferencia: muy baja; con 967.632 parámetros en precisión completa (FP32) el checkpoint ocupa aproximadamente 3,9 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente, y la carga en CPU es viable.
+- Cabe en consumer GPU: sí, en cualquier GPU consumer actual y en equipos sin GPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`) y `huggingface_hub.hf_hub_download`, tal como indica la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo numérico de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia interna de la propia serie, la model card enlaza el modelo anterior (#40 Atlas-India v1.0) y el siguiente (#42 Atlas-Delhi v1.3), pero no se incluyen sus especificaciones ni resultados en esta información.
+| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Atlas India v1.3 pretrain | 967.632 | Predicción a 24 h | Validación agrupada 8.507 (13 redes) | Apache-2.0 | Hugging Face (paradoxailab) |
+| Atlas India v1.0 | no disponible | Predicción a 24 h (serie Atlas) | no disponible | Apache-2.0 (serie) | Hugging Face (PARADOXAIlabs) |
+| Atlas Delhi v1.3 | no disponible | Predicción a 24 h (red Delhi) | no disponible | Apache-2.0 (serie) | Hugging Face (PARADOXAIlabs) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Atlas-India v1.3 pretrain | 967.632 | no disponible | Apache-2.0 | Hugging Face |
-| Atlas-India v1.0 (#40) | no disponible | no disponible | no disponible | Hugging Face |
-| Atlas-Delhi v1.3 (#42) | no disponible | no disponible | no disponible | Hugging Face |
+No se dispone de datos de modelos comparables externos a la serie Atlas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura geográfica limitada a la India y a las estaciones CPCB; no se ha validado fuera de ese contexto.
-- Exclusión de Delhi: el modelo se entrena con 13 redes dejando Delhi fuera, por lo que no debe usarse para predecir esa región (existe un modelo específico, Atlas-Delhi v1.3).
-- Discrepancia en la documentación: la model card menciona 14 redes / 263 estaciones en la fila de datos pero 13 redes en el título y el resultado; conviene verificar la configuración real en `ck['cfg']`.
-- Métrica de validación (8.507) sin unidad ni desglose: no es posible interpretar su magnitud ni compararla con otros trabajos sin más contexto.
-- Es una etapa de pre-entrenamiento: no se garantiza que sea la versión final ni la de mejor rendimiento de la familia.
-- Riesgo de alucinación no aplicable en el sentido de los LLM, pero sí existe riesgo de predicciones erróneas fuera de la distribución de entrenamiento (nuevas estaciones, episodios extremos no vistos).
-- Sesgos potenciales derivados de la cobertura desigual de las redes de sensores y del periodo 2010-2023 del dataset.
-- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la información disponible.
-- No se incluyen los datos de entrenamiento; solo se documentan sus fuentes y términos en `DATA_SOURCES.md`.
+- Sesgos conocidos: el modelo se entrena solo con datos de estaciones CPCB de la India (13 redes, excluida Delhi en esta versión), por lo que su generalización fuera de ese ámbito geográfico y de esas redes no está garantizada.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de predicciones poco fiables fuera de la distribución de entrenamiento o ante datos de entrada anómalos.
+- Limitaciones de contexto o idioma: no es un modelo de lenguaje; no procesa texto ni idiomas. Su horizonte de predicción es de 24 horas y no se documenta una ventana de contexto de entrada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y conservación del aviso de licencia; se recomienda citar mediante el CITATION.cff del repositorio.
+- Caveats para producción: es una etapa de pre-entrenamiento, no un modelo final ajustado; la arquitectura no está documentada en la model card y depende del código del repositorio GitHub del autor. Los datos de entrenamiento no se incluyen en el repositorio. El resultado de validación (8.507) no especifica la métrica, lo que dificulta interpretarlo sin consultar el registro del proyecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paradoxailab/atlas-india-v1.3-pretrain
-- Repositorio GitHub del proyecto: https://github.com/paradoxailab/paradox-world-model
+- Hugging Face: https://huggingface.co/paradoxailab/atlas-india-v1.3-pretrain
+- Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
 - Registro de la versión Atlas: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
 - Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
 - Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior (#40 Atlas-India v1.0): https://huggingface.co/paradoxailab/atlas-india-v1.0
-- Modelo siguiente (#42 Atlas-Delhi v1.3): https://huggingface.co/paradoxailab/atlas-delhi-v1.3
-- Serie completa: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio del laboratorio: https://paradoxailab.com
+- Modelo anterior (Atlas-India v1.0): https://huggingface.co/PARADOXAIlabs/atlas-india-v1.0
+- Modelo siguiente (Atlas-Delhi v1.3): https://huggingface.co/PARADOXAIlabs/atlas-delhi-v1.3
+- Todos los modelos de la serie: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Sitio del autor: https://paradoxailab.com

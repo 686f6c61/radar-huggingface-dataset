@@ -2,107 +2,112 @@
 
 ## Resumen
 
-SargeDev/jev-distill-corpus, tambien descrito por su autor como Jev Distillation Corpus — Memory-Gate Judgments, no es un modelo de lenguaje sino un corpus de datos en formato JSONL disenado para destilar modelos compactos de juicio de relevancia y reranking. Contiene 148.160 filas unicas, cada una con una consulta (query), un pasaje candidato (text), juicios de un profesor de 32B parametros (campo jev, con relevancia graduada de 0 a 7, probabilidades por puntuacion y valor esperado) y etiquetas auxiliares (label_32b y label_binary). El objetivo declarado es entrenar cabezas de regresion sobre cross-encoders congelados o adaptadores LoRA sobre modelos instruct pequenos, para sustituir llamadas a APIs en la nube por inferencia local dentro de un pipeline de memoria de agentes (recall vectorial, reranker y puerta de juicio tipada).
+Jev-Gate Student B es un adaptador LoRA (r=16, alpha=32, aplicado sobre `q_proj` y `v_proj`) entrenado sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct`. Lo desarrolla SargeDev y su proposito es actuar como juez local de relevancia de memoria para agentes: dado un par consulta-pasaje, devuelve P(relevante) leyendo la probabilidad calibrada del token `yes` frente a `no` en los logits del ultimo token. No es un modelo generativo de proposito general, sino un componente de decision binaria dentro de una cascada de recuperacion.
 
-El problema que aborda es concreto: en arquitecturas de memoria de agentes, decidir si un recuerdo recuperado por similitud vectorial es realmente relevante exige un juicio costoso, tradicionalmente delegado a un modelo grande hospedado. Este corpus proporciona pares etiquetados con un profesor de 32B mas una API de juicio tipado, con una concordancia binaria del 91,0 por ciento y una correlacion de Pearson de r=0,897 sobre la ejecucion completa. Su relevancia actual depende de que esa calidad de etiquetado se reproduzca en modelos estudiantes de menor tamano y coste.
+El problema que resuelve es el coste de latencia y economico de consultar un modelo juez remoto (la API Jev 1.13) para cada candidato de memoria recuperado por busqueda vectorial. El adaptador se ha destilado a partir de juicios tipados de un modelo profesor de mayor tamano, con el objetivo de replicar sus decisiones en local a una fraccion del coste. Segun la model card, reproduce al profesor con un 86,4% de acuerdo binario y un 43x menos de latencia.
 
-El repositorio ocupa 0,2 GB y fue creado el 17-18 de septiembre de 2026. No declara licencia, idiomas ni pipeline, no incluye resultados de benchmarks y no aporta pesos, arquitectura ni configuracion de entrenamiento: es exclusivamente material de entrenamiento. La busqueda web realizada no ha devuelto ninguna fuente relacionada con el proyecto, por lo que toda la informacion procede de la model card del autor.
+Es relevante ahora porque los sistemas de agentes con memoria persistente necesitan filtrar candidatos recuperados de forma barata y con baja latencia. Un juez de 0,5B parametros con un adaptador de aproximadamente 1,1 millones de parametros puede ejecutarse en hardware de consumo (RTX 3060) y sustituir llamadas a API en la mayoria de los casos de la banda gris de decision. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamano es de 0,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (corpus de datos, no modelo neuronal) |
-| Parametros totales | no disponible (no es un modelo; el profesor de etiquetado es de 32B) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (mediana de consulta ~68 caracteres; mediana de pasaje ~850 caracteres) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no declarados; predominio de ingles con una proporcion multilingue pequena procedente de las fuentes (mlqa, tydi, xquad) |
-| Licencia | no disponible (no declarada en la model card) |
-| Formato de pesos | no aplica; formato del corpus JSONL, un registro por linea |
-| Numero de filas | 148.160 unicas |
-| Tamano del repositorio | 0,2 GB |
-| Campos por registro | query, text, jev (relevancia 0-7 con probabilidades e valor esperado), label_32b, label_binary, source, src_ds, worker |
-| Calidad del profesor | concordancia binaria 91,0 por ciento; Pearson r=0,897 |
-| Particiones | omitidas intencionadamente; cualquier corte aleatorio es valido (un corte 134,5k/2,8k/5,6k reprodujo r=0,897) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre q_proj y v_proj |
+| Parametros totales | 0,5B en el modelo base; adaptador LoRA de aproximadamente 1,1M parametros |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el prompt limita el pasaje a 600 caracteres) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; se menciona bf16 para el base y una direccion futura de merge a GGUF |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json + tokenizer) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir. El artefacto es un corpus de destilacion generado por el pipeline interno jev-gate el 17 de septiembre de 2026. El etiquetado combina dos profesores: un modelo de 32B que produce una puntuacion graduada y una API de juicio tipado (denominada Choice), de la que se derivan label_32b y la bandera de acuerdo binaria label_binary. La relevancia se almacena de forma graduada en el rango 0-7 junto con la distribucion de probabilidad por puntuacion y el valor esperado, lo que permite entrenar tanto una cabeza de regresion continua como un clasificador binario de puerta.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre las proyecciones `q_proj` y `v_proj` de `Qwen2.5-0.5B-Instruct`. La tarea se formula como clasificacion binaria mediante lectura de logits: se compara la probabilidad del token `yes` frente a `no` en la ultima posicion y se interpreta como P(relevante). El prompt de entrenamiento e inferencia tiene un formato fijo con tres campos: `Memory` (pasaje de hasta 600 caracteres), `Query` y una pregunta de relevancia que pide respuesta yes o no con confianza.
 
-La composicion del corpus mezcla conjuntos de preguntas y respuesta de dominios diversos: pubmedqa (biomedico), hotpot_qa (razonamiento multi-salto), mlqa, narrativeqa, lsat (razonamiento juridico), trivia_qa, mqa, sleepqa, tydi, pira, xquad y otros. La model card destaca que la pequena porcion multilingue resulta util como dato de robustez cross-lingual. El autor no documenta el numero total de tokens, la composicion exacta en porcentaje, ni procesos de RLHF o DPO, que no aplican a un corpus de este tipo. La innovacion tecnica relevante no esta en la arquitectura sino en el uso previsto: sustituir juicios remotos por inferencia local en la puerta de memoria, con evidencia de reproducibilidad del etiquetado mediante el corte de validacion citado.
+El entrenamiento consistio en una epoca de LoRA con tasa de aprendizaje 1e-4 sobre filas muestreadas del corpus `SargeDev/jev-distill-corpus`, que contiene juicios de relevancia graduados de 0 a 7 (puntuaciones de valor esperado) y etiquetas binarias destiladas de llamadas de juicio tipadas de un modelo profesor mayor (Jev 1.13). La model card indica que el entrenamiento uso 60.000 filas del corpus pre-produccion, mientras que el corpus original tiene 148.160 filas y existe una extension v2 de aproximadamente 155.000 filas con 7.000 juicios reales de la cascada en produccion. No se menciona RLHF ni DPO.
+
+La innovacion tecnica principal es el uso de destilacion de un juez de produccion hacia un adaptador pequeno con calibracion explicita de la banda gris: el modelo no decide todos los casos, sino solo aquellos en los que el cross-encoder previo devuelve puntuaciones dentro de un intervalo ambiguo. La card reporta que el modelo base sin adaptador apenas aporta senal (Pearson r = -0,005 en el test de 10k), lo que atribuye el rendimiento a la destilacion y no al tamano.
 
 ## Capacidades
 
-El artefacto habilita capacidades en los modelos que se entrenen con el, no en si mismo:
-
-- Entrenamiento de cabezas de regresion sobre cross-encoders congelados para puntuar relevancia de pasajes recuperados.
-- Ajuste fino mediante LoRA de modelos instruct pequenos para emitir juicios de relevancia tipados.
-- Clasificacion binaria de acuerdo o desacuerdo (label_binary) como puerta de admision o rechazo de un recuerdo.
-- Modelado de relevancia graduada de 0 a 7, con distribucion de probabilidad y valor esperado, apto para umbralizacion calibrada.
-- Razonamiento multi-salto sobre memoria almacenada, gracias a la inclusion de hotpot_qa en las fuentes.
-- Cobertura de dominios especializados: biomedico, juridico (lsat), narrativo y de conocimiento general.
-- Robustez multilingue limitada, procedente de las fuentes mlqa, tydi y xquad.
-- Trazabilidad del dato: cada fila incluye source, src_ds y worker, lo que permite analisis de procedencia y filtrado por origen.
-- No se documentan capacidades de vision, audio, tool calling, modo de pensamiento ni ejecucion agentica nativa.
+- Clasificacion binaria de relevancia memoria-consulta con salida de probabilidad calibrada.
+- Puntuacion de confianza continua derivada del softmax de los logits `yes`/`no`.
+- Funcionamiento como juez local en cascadas de recuperacion (vector recall, cross-encoder y juez).
+- Inferencia por lotes: la card reporta 23 ms con batch de 32 en una RTX 3060.
+- Integracion en pipelines de agentes con memoria persistente y gating de inyeccion de contexto.
+- Registro de decisiones para reentrenamiento: cada verdicto se registra con vector_score, local_score, student_score y veredicto en JSONL.
+- No dispone de generacion de texto libre, razonamiento multi-paso, tool calling, vision ni audio; su uso esta restringido a la tarea de juicio.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Destilacion de un reranker local para memoria de agentes: entrenar una cabeza de regresion sobre un cross-encoder congelado usando el campo jev, de modo que la puerta de memoria deje de depender de una API externa y pase a ejecutarse en la misma maquina.
-- Sustitucion de llamadas a la nube en produccion: el corpus permite aproximar el comportamiento de un profesor de 32B con un modelo estudiante pequeno, reduciendo coste por consulta y eliminando la dependencia de red en el camino critico.
-- Clasificador binario de admision de recuerdos: entrenar con label_binary una puerta que decida si un pasaje recuperado por similitud vectorial entra en el contexto del agente, reduciendo ruido en la ventana de contexto.
-- Ajuste de un modelo instruct compacto mediante LoRA: adaptar un modelo pequeno para que emita juicios tipados en lugar de puntuaciones crudas, integrandolo en el pipeline de memoria existente.
-- Calibracion de umbrales de relevancia: gracias a la distribucion de probabilidad y al valor esperado por fila, se puede ajustar el umbral de aceptacion segun la tasa de falsos positivos tolerada por la aplicacion.
-- Recuperacion sobre documentacion tecnica y narrativa: la mezcla de narrativeqa, hotpot_qa y trivia_qa permite evaluar el juicio de relevancia en consultas de varios saltos y pasajes largos (mediana de 850 caracteres).
-- Filtrado en dominios regulados: las fuentes pubmedqa y lsat permiten entrenar y evaluar juicios de relevancia en contextos biomedicos y juridicos, donde la precision del descarte importa mas que la exhaustividad.
-- Evaluacion de robustez cross-lingual: usando la porcion multilingue de mlqa, tydi y xquad para medir la degradacion del estudiante fuera del ingles antes de desplegarlo en un sistema multilingue.
-- Analisis de destilacion academico: comparar la fidelidad del estudiante frente al profesor de 32B en funcion del tamano del corte de entrenamiento, dado que el autor reporta que particiones aleatorias distintas reproducen la misma correlacion.
+- Filtrado de memoria en agentes conversacionales: tras la recuperacion vectorial de 25 candidatos, el adaptador puntua los casos ambiguos y decide que pasajes se inyectan en el contexto, reduciendo ruido y tokens consumidos.
+- Reduccion de coste de API en produccion: sustituye llamadas al juez remoto para la mayoria de candidatos, reservando la API del profesor para empates cercanos (score entre 0,45 y 0,55), con un coste estimado del 2% del volumen de llamadas.
+- Despliegue en hardware de consumo: al ejecutarse en una RTX 3060 con latencia de decenas de milisegundos, permite montar un juez local en estaciones de trabajo o entornos sin GPU de datacenter.
+- Sistemas de memoria a largo plazo en asistentes: decide si un recuerdo recuperado es relevante para la consulta actual antes de incorporarlo al prompt, evitando contaminacion de contexto por recuperaciones espurias.
+- Generacion de datos de entrenamiento: el registro JSONL de decisiones (vector_score, local_score, student_score, verdicto) alimenta la siguiente iteracion del corpus de reentrenamiento.
+- Evaluacion de calidad de recuperacion: sirve como juez de referencia barato para medir la precision de un pipeline de RAG o de memoria antes de desplegar cambios.
+- Referee hibrido en cascada: combinado con el cross-encoder y el profesor remoto, actua como segunda etapa de decision con senal de incertidumbre por desacuerdo entre jueces.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de ningun modelo estudiante entrenado con el corpus, ni comparaciones con rerankers de referencia.
+Resultados del conjunto de test retenido de 10.000 filas (20 de septiembre de 2026), con etiquetas oro del profesor de 32B reescaladas sobre 7 y prompt identico para los tres jueces:
 
-Las unicas metricas disponibles describen la calidad del etiquetado del profesor, no el rendimiento de un modelo:
+| Juez | MAE | Pearson r | Acuerdo binario @0,5 | MAE banda gris (n=1.669) | Latencia |
+|---|---|---|---|---|---|
+| Jev 1.13 (API, OpenRouter) | 0,187 | 0,787 | 84,4% | 0,205 | ~1.007 ms |
+| Student B (este adaptador, local) | 0,219 | 0,709 | 81,7% | 0,275 | 23 ms (batch-32, RTX 3060) |
+| Qwen2.5-0.5B-Instruct sin adaptador | 0,498 | -0,005 | 44,4% | 0,329 | 22 ms |
 
-| Metrica | Valor |
-|---|---|
-| Filas unicas | 148.160 |
-| Concordancia binaria profesor-juicio tipado | 91,0 por ciento |
-| Correlacion de Pearson (ejecucion completa) | r=0,897 |
-| Correlacion de Pearson (corte 134,5k/2,8k/5,6k) | r=0,897 |
-| Longitud mediana de consulta | ~68 caracteres |
-| Longitud mediana de pasaje | ~850 caracteres |
+Fidelidad de destilacion frente al propio profesor (Jev 1.13) en las 10.000 filas: 86,4% de acuerdo, Pearson r = 0,824, MAE 0,144. En los 1.364 casos de desacuerdo, el profesor acierta frente al oro el 60% de las veces.
+
+Evaluaciones en cortes pequenos anteriores:
+
+| Evaluacion | Student B | Qwen 0.5B sin adaptador | Student A |
+|---|---|---|---|
+| Test original (5.605) | 0,148 / 0,836 / 86,0% | 0,443 / -0,007 / 51,8% | 0,112 / 0,886 / 87,6% |
+| Retenido (n=60) | 0,187 / 0,791 / 90,0% | 0,536 / -0,067 / 38,3% | 0,273 / 0,445 / 60,0% |
+
+Formato de las celdas: MAE / Pearson r / acuerdo binario.
 
 ## Requisitos de hardware
 
-- El corpus en si no requiere hardware de inferencia: es un fichero JSONL de 0,2 GB que cabe en memoria en cualquier equipo de desarrollo.
-- Los requisitos reales dependen por completo del modelo estudiante que se elija, dato que no se especifica en la informacion disponible.
-- Para el escenario previsto de cabeza de regresion sobre cross-encoder congelado, el coste dominante es el forward pass del encoder; los modelos cross-encoder compactos de tipo BERT base suelen ajustarse en una unica GPU consumer, pero no se dispone de mediciones del autor para confirmarlo.
-- Para el escenario de LoRA sobre modelo instruct pequeno, el pico de memoria lo determina el modelo base y la longitud de secuencia; los pasajes de ~850 caracteres implican secuencias moderadas.
-- No se dispone de datos de latencia ni de throughput de ningun despliegue derivado.
-- Opciones de despliegue para el estudiante resultante: no especificadas por el autor; dependen del formato final del modelo entrenado.
+- VRAM estimada: aproximadamente 1 GB en bf16 para el modelo base de 0,5B; el adaptador anade unos pocos MB. La card menciona 3 GB en bf16 para un futuro estudiante sobre Qwen2.5-1.5B.
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM; la card reporta medidas en una RTX 3060.
+- Cabe en GPU consumer: si, incluida la RTX 3060 y modelos inferiores con VRAM suficiente.
+- Opciones de despliegue: biblioteca PEFT sobre transformers para cargar el adaptador; la card menciona como direccion futura el merge del LoRA en los pesos base y la conversion a GGUF para servir con llama.cpp en CPU.
+- Latencia: 23 ms con batch de 32 en RTX 3060; 22 ms para el modelo base sin adaptador. La card estima que un GGUF en CPU podria reducir el camino caliente a unos 50 ms.
+- Throughput: no disponible de forma explicita; se deduce de la latencia por lote.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros corpus de destilacion de juicios de relevancia para puertas de memoria de agentes, ni datos de rendimiento de alternativas como para establecer una comparacion con cifras. Cualquier tabla comparativa en esta ficha requeriria datos de benchmarks que no se han publicado. Se puede senalar, como unica referencia cualitativa, que los conjuntos de reranking habituales no suelen incluir una etiqueta de juicio tipado ni distribucion de probabilidad por puntuacion, pero no se dispone de cifras para contrastarlo.
+| Modelo | Parametros | Contexto | MAE (test 10k) | Acuerdo binario | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Jev 1.13 (API, OpenRouter) | no disponible (profesor de 32B segun la card) | no disponible | 0,187 | 84,4% | no disponible | API remota |
+| Student B (este adaptador) | 0,5B + LoRA ~1,1M | no disponible | 0,219 | 81,7% | Apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct sin adaptador | 0,5B | no disponible | 0,498 | 44,4% | Apache-2.0 | Hugging Face |
+| Student A | no disponible | no disponible | 0,148 (test original) | 86,0% (test original) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un corpus de datos, no un modelo: no genera texto, no razona por si mismo y no puede evaluarse con MMLU, HumanEval ni metricas equivalentes.
-- Licencia no declarada. Esto impide determinar si el uso comercial esta permitido; es un bloqueo potencial para cualquier despliegue en produccion hasta que el autor lo aclare por escrito.
-- Los conjuntos de origen (pubmedqa, hotpot_qa, lsat, narrativeqa, etc.) tienen sus propias licencias y condiciones, que la model card no reproduce ni verifica. La responsabilidad de comprobar la compatibilidad recae en quien reutilice el corpus.
-- Idiomas no declarados: aunque hay fuentes multilingues, se desconoce la proporcion real de cada idioma y el rendimiento fuera del ingles.
-- Riesgo de heredar los sesgos del profesor de 32B y de la API de juicio tipado, incluyendo sesgos de dominio y de estilo de redaccion de los pasajes de origen.
-- El 9,0 por ciento de desacuerdo binario entre profesores marca un techo aproximado de ruido en la etiqueta; conviene tratarlo como limite superior de fidelidad para el estudiante.
-- La ausencia de particiones oficiales implica que dos equipos pueden obtener resultados no comparables si eligen cortes distintos; el autor afirma que la correlacion se reproduce, pero solo cita un unico corte de validacion.
-- La procedencia por worker y src_ds permite analisis, pero no hay documentacion sobre el numero de anotadores, el proceso de control de calidad ni la tasa de acuerdo entre ellos.
-- No hay resultados publicados de ningun modelo entrenado con el corpus, por lo que su utilidad practica para reducir coste de inferencia frente a un profesor de 32B no esta cuantificada.
-- Cero descargas y cero likes en el momento de la consulta: no existe validacion independiente por parte de la comunidad.
-- La busqueda web no ha encontrado ninguna fuente, publicacion, repositorio ni demo asociada al proyecto, lo que limita la verificacion de las cifras declaradas.
+- El modelo solo realiza juicios binarios de relevancia; no genera texto ni razona de forma multi-paso. Usarlo fuera de esa tarea produce resultados sin sentido.
+- La banda gris es el punto debil: el MAE del estudiante en esa banda (0,275) es notablemente peor que el del profesor (0,205), y es precisamente donde se usa en produccion.
+- Existe una brecha de aproximadamente 3 puntos de acuerdo binario frente al profesor; en los desacuerdos, el profesor acierta frente al oro el 60% de las veces.
+- El modelo base sin adaptador no aporta senal (Pearson r = -0,005), lo que indica que el rendimiento depende por completo del adaptador y del corpus de destilacion.
+- El prompt esta limitado a pasajes de 600 caracteres; pasajes mas largos pueden degradar la calidad del juicio.
+- Idiomas soportados: no disponible; el corpus y el prompt estan en ingles, por lo que el comportamiento en castellano no esta documentado.
+- Riesgo de alucinacion en la etiqueta: el modelo puede asignar alta probabilidad de relevancia a pasajes que no lo son, especialmente fuera de la distribucion del corpus de entrenamiento.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia Apache-2.0, compatible con uso comercial, pero se heredan las condiciones del modelo base Qwen2.5-0.5B-Instruct.
+- El repositorio tiene 0 descargas y 0 likes, y el entrenamiento se hizo con 60.000 filas de un corpus pre-produccion, no con la version v2 de aproximadamente 155.000 filas.
+- El diseno de la cascada es fail-open: ante cualquier error en una etapa se conservan todos los candidatos, lo que puede degradar la calidad del contexto inyectado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SargeDev/jev-distill-corpus
-- Model card del autor: incluida en la pagina del repositorio anterior
-- Pipeline de generacion jev-gate: mencionado en la model card, sin enlace publico disponible
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada
+- Repositorio del adaptador: https://huggingface.co/SargeDev/jev-gate-student-b
+- Dataset de destilacion: https://huggingface.co/datasets/SargeDev/jev-distill-corpus
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Modelo base alternativo para futuras iteraciones: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Cross-encoder mencionado en la cascada: bge-reranker-base (no se proporciona enlace directo en la informacion disponible)
+- API del profesor: Jev 1.13 en OpenRouter (no se proporciona enlace directo en la informacion disponible)

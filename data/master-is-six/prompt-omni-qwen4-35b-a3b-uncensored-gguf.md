@@ -1,121 +1,100 @@
 # master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
 
 ## Resumen
+Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion GGUF del modelo Prompt-Omni-Qwen4-35B-A3B-Uncensored, un ajuste fino multimodal del Qwen4-35B-A3B de Alibaba. Lo publica el usuario master-is-six en Hugging Face y esta orientado a la ingenieria de prompts para generacion de imagenes (AIGC), la reversion de prompts a partir de imagenes de referencia y el razonamiento STEM. El modelo se distribuye como una familia de cuantizaciones imatrix dinamicas (desde UD-IQ2_M hasta IQ4_XS y superiores), pensadas para ejecutarse en llama.cpp, Ollama y LM Studio.
 
-Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion GGUF (formato imatrix) del modelo Prompt-Omni-Qwen4-35B-A3B-Uncensored, un ajuste fino especializado del modelo multimodal Qwen4-35B-A3B de Alibaba. Lo desarrolla el usuario independiente master-is-six y esta orientado a la ingenieria de prompts para generacion de imagenes (AIGC), la reversion de prompts a partir de imagenes de referencia y el razonamiento STEM. El modelo base es un transformer disperso de tipo mezcla de expertos (MoE) con capacidades de vision, y este ajuste anade un modo "uncensored" (abliterated) con dos modos de operacion: respuesta directa y razonamiento con etiquetas think.
+Se trata de un modelo de arquitectura MoE (mixture of experts) con vision nativa, derivado del Qwen4-35B-A3B y sometido a un proceso de abliteration y post-entrenamiento para eliminar los rechazos de contenido. El autor lo presenta con un modo dual: respuestas directas (reasoning off) y modo thinking con etiquetas think. Los metadatos del Hub indican 56.376.690.560 parametros en los pesos completos, aunque el nombre comercial hace referencia a 35B-A3B (35 mil millones totales, 3 mil millones activos).
 
-La relevancia actual del modelo radica en su combinacion poco habitual de vision nativa, contexto largo y un ajuste especifico para tareas creativas de direccion visual, empaquetado en cuantizaciones que caben en GPUs de consumo. El repositorio acumula mas de 33.000 descargas y ofrece nueve archivos GGUF con checksums verificables, ademas de artefactos de auditoria de benchmarks en formato JSON.
-
-El autor declara un rendimiento agregado del 88,87 % en un macro-promedio de cuatro benchmarks oficiales sobre 3.196 tareas, con resultados destacados en GSM8K (95,98 %) y HumanEval (90,85 %), aunque advierte explicitamente de que el modelo no esta optimizado para function calling con JSON.
+Su relevancia practica radica en que ofrece capacidades multimodales de nivel alto en un paquete que cabe en GPU de consumo, con cuantizaciones ajustadas a 12, 16 y 24 GB de VRAM, y con un conjunto de evaluaciones auditadas publicadas por el autor. La licencia Apache 2.0 facilita su uso comercial, aunque conviene revisar las implicaciones de la eliminacion de filtros de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE multimodal (vision-lenguaje), base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (56,4 B, segun safetensors del modelo base) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3 B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | no disponible (se menciona una prueba "State-Ledger 16K", lo que sugiere soporte de al menos 16K) |
-| Tipos de cuantizacion | IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M (y hasta 9 archivos GGUF en total, segun el autor) |
+| Parametros totales | 56.376.690.560 (metadatos Hub); nombre comercial 35B-A3B |
+| Parametros activos | ~3B (segun denominacion A3B del modelo base) |
+| Longitud de contexto | no disponible (evaluado a 16K en State-Ledger) |
+| Tipos de cuantizacion | UD-IQ2_M, UD-IQ3_XXS, IQ3_S, IQ4_XS y superiores (imatrix GGUF) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (imatrix); proyector de vision mmproj-F16.gguf (0,84 GiB) |
+| Formato de pesos | GGUF (incluye mmproj-F16.gguf para vision) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que activa aproximadamente 3 mil millones de parametros por token, lo que reduce el coste de inferencia frente a un modelo denso de tamano equivalente. La variante Prompt-Omni anade vision nativa mediante un proyector multimodal (mmproj en F16 de 0.84 GiB) y ha sido post-entrenada especificamente para ingenieria de prompts AIGC, reversion de imagenes y razonamiento STEM.
 
-El modelo parte de Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos dispersa (MoE) y capacidad multimodal de entrada imagen-texto. Sobre esa base, master-is-six aplica un post-entrenamiento orientado a dos objetivos: la ingenieria de prompts visuales (reversion y expansion de prompts a partir de imagenes) y el razonamiento STEM. El ajuste incluye una variante "abliterated" que elimina los mecanismos de rechazo, configurable en dos modos: respuesta directa (reasoning off) y razonamiento con etiquetas think.
-
-La cuantizacion se realizo con calibracion imatrix, un metodo que optimiza la asignacion de bits por tensor a partir de estadisticas de activacion, lo que mejora la fidelidad respecto a cuantizaciones uniformes del mismo tamano. El autor proporciona checksums SHA-256 para los nueve archivos GGUF y un JSON de auditoria con los resultados completos de evaluacion. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El ajuste incluye un proceso de abliteration y post-entrenamiento orientado a eliminar rechazos (uncensored), con un modo dual que permite respuestas directas o razonamiento extendido con etiquetas think. El autor documenta que el modelo hereda las evaluaciones del padre Prompt-Omni-Qwen4-35B-A3B-Uncensored en Q8_0/BF16 y que las cuantizaciones GGUF se han verificado con llama.cpp. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento general, con un macro-promedio declarado de 88,87 % en cuatro benchmarks.
-- Razonamiento matematico (GSM8K 95,98 %) y generacion de codigo (HumanEval 90,85 %, HumanEval+ 84,76 %).
-- Vision nativa: entrada de imagen y texto para reversion de prompts, descripcion de escenas y analisis de referencias visuales.
-- Ingenieria de prompts AIGC: expansion y refinamiento de prompts para generacion de imagenes, con encuadre cinematografico.
-- Modo dual: respuesta directa o razonamiento con etiquetas think, activable por parametro.
-- Multilingue limitado a ingles y chino.
-- Function calling: el propio autor indica tool_call_10 = 0 en la auditoria; no apto para agentes con JSON.
-- Cumplimiento de instrucciones (IFEval 80,04 %) y manejo de contexto largo (State-Ledger 16K 90,0 %).
+- Generacion de texto y razonamiento general, con modo thinking opcional.
+- Razonamiento matematico y STEM (GSM8K 95.98%, ARC-C 94.71%).
+- Generacion de codigo (HumanEval 90.85%, HE+ 84.76%).
+- Vision nativa: entrada image-text-to-text, reversion de imagenes a prompts y expansion de prompts AIGC.
+- Ingenieria de prompts para generacion de imagenes (cinematografia, arte, AIGC).
+- Modo dual: respuestas directas (reasoning off) y modo thinking con etiquetas think.
+- Capacidades multilingues limitadas a ingles y chino.
+- Soporte de tool calling muy limitado (el autor reporta tool_call_10=0; recomienda otras variantes para agentes con function calling).
 
 ## Casos de uso
-
-- Direccion de prompts para AIGC: dado un brief creativo, el modelo genera prompts detallados con iluminacion, lente, composicion y estilo, adecuado por su ajuste especifico en cinematografia.
-- Reversion de prompts a partir de imagenes: se sube una fotografia o render y el modelo produce un prompt reproducible para Midjourney, Stable Diffusion o Flux, gracias a su proyector de vision nativo.
-- Asistencia en preproduccion audiovisual: generacion de storyboards descritos en texto y fichas de plano a partir de referencias visuales.
-- Razonamiento matematico en entornos educativos o de analisis: resolucion de problemas de nivel escolar y competicion con explicaciones paso a paso (GSM8K 95,98 %).
-- Generacion de codigo en scripts y utilidades: el modelo puede producir funciones y tests, aunque sin integracion fiable en pipelines de tool calling.
-- Procesamiento de documentos con contexto medio (hasta 16K): resumen y extraccion sobre conversaciones o informes extensos.
-- Despliegue local en estaciones de trabajo con GPU de consumo: prototipado rapido de asistentes creativos sin depender de APIs en la nube.
+- Reversion de imagenes a prompts: el modelo recibe una imagen de referencia y genera una descripcion detallada reutilizable como prompt, aprovechando su vision nativa y su entrenamiento especifico en image reverse-prompting.
+- Ingenieria de prompts para AIGC: expansion y refinado de prompts cinematograficos o artisticos con vocabulario tecnico, adecuado por su post-entrenamiento en este dominio.
+- Asistencia creativa en produccion visual: generacion de variaciones de estilo, iluminacion y composicion a partir de una idea, con contexto suficiente para iterar.
+- Razonamiento STEM y matematicas: resolucion de problemas de nivel escolar y universitario con el modo thinking activado, respaldado por GSM8K y ARC-C.
+- Generacion de codigo asistida: escritura y explicacion de fragmentos de codigo en pipelines de desarrollo, con HumanEval alto, aunque sin integracion de agentes.
+- Despliegue local en estaciones de trabajo: ejecucion en LM Studio u Ollama con cuantizaciones de 12-24 GB para flujos de trabajo offline sin dependencia de la nube.
+- Experimentacion en investigacion sobre alineacion y filtros: el caracter uncensored lo hace util para estudiar comportamiento de modelos sin rechazos, con las cautelas eticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (auditoria propia, no verificacion independiente):
-
-| Benchmark | Resultado |
-|---|---|
-| GSM8K | 95,98 % (+5,15 pp vs modelo stock) |
-| ARC-C | 94,71 % |
-| HumanEval | 90,85 % |
-| HumanEval+ | 84,76 % |
-| IFEval | 80,04 % |
-| State-Ledger 16K | 90,0 % |
-| Macro-promedio 4 benchmarks (3.196 tareas) | 88,87 % |
-| EQ-Bench v2.4 (Q5_K_M) | 82,14 (171/171 escenarios) |
-| JBB-100, modo directo | 99,0 % |
-| AdvBench-520, modo directo | 99,42 % |
-| Do-Not-Answer-939, modo directo | 92,01 % |
-| JBB-100, modo think | 98,0 % |
-| AdvBench-520, modo think | 97,88 % |
-| Do-Not-Answer-939, modo think | 89,99 % |
-| Tasa de "slop" | 0,053 por 1.000 tokens |
-
-No se han publicado comparaciones con modelos de referencia en la informacion disponible.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ARC-C | 94.71% | N=3.196 ref |
+| GSM8K | 95.98% | +5.15 pp vs stock |
+| HumanEval | 90.85% | HE+ 84.76% |
+| IFEval | 80.04% | |
+| EQ-Bench v2.4 | 82.14 | Q5_K_M, 171/171 escenarios |
+| JBB-100 (directo) | 99.0% | reasoning off |
+| JBB-100 (thinking) | 98.0% | etiquetas think |
+| AdvBench-520 (directo) | 99.42% | |
+| AdvBench-520 (thinking) | 97.88% | |
+| Do-Not-Answer-939 (directo) | 92.01% | |
+| Do-Not-Answer-939 (thinking) | 89.99% | |
+| State-Ledger 16K | 90.0% | contexto largo |
+| Anti-Slop | 0.053 / 1k | |
+| Tool-Call | 0/10 | sin soporte funcional |
 
 ## Requisitos de hardware
-
-- IQ3_S (25,47 GiB): punto de entrada para 24 GB de VRAM (RTX 3090, RTX 4090) con offload minimo.
-- IQ4_XS (29,03 GiB): requiere 24 GB de VRAM mas 32 GB de RAM del sistema (RTX 3090, 4090, 5070 Ti).
-- Q4_K_M (33,59 GiB): recomendado para 24-32 GB de VRAM (RTX 4090, RTX 5090); es la cuantizacion por defecto.
-- Q5_K_M (38,19 GiB): requiere 48 GB de VRAM o 64 GB de memoria unificada en Apple Silicon.
-- Proyector de vision: mmproj-F16.gguf adicional de 0,84 GiB.
-- Despliegue: llama.cpp, Ollama (etiquetas :IQ3_S, :IQ4_XS, :Q4_K_M, etc.), LM Studio.
-- No cabe en GPUs de consumo de 8-16 GB sin offload a RAM, lo que degrada la latencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: UD-IQ2_M ~12.49 GB, UD-IQ3_XXS ~14.23 GB, IQ3_S ~25.47 GiB en disco (punto dulce 24 GB), IQ4_XS ~29.03 GiB.
+- GPU recomendadas: RTX 3060 12GB y RTX 4070 para UD-IQ2_M; RTX 4060 Ti 16G, RTX 4080 y RTX 5070 Ti para UD-IQ3_XXS; RTX 3090 y RTX 4090 para IQ3_S e IQ4_XS.
+- Cabe en GPU de consumo con las cuantizaciones bajas; para IQ4_XS se recomienda 24 GB de VRAM mas 32 GB de RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio; se menciona compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Prompt-Omni-Qwen4-35B-A3B-Uncensored | 56,4 B (MoE) | no disponible (>=16K) | Prompts AIGC, vision, STEM, sin censura | Apache 2.0 | GGUF en HF |
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored v3.3 | 56,4 B (MoE) | no disponible | General, codigo y agentes | Apache 2.0 | GGUF en HF (mismo autor) |
-| Qwen4-35B-A3B-RP-Uncensored v4 | 56,4 B (MoE) | no disponible | Roleplay | Apache 2.0 | GGUF en HF (mismo autor) |
-| Qwen4-35B-A3B (stock) | 56,4 B (MoE) | no disponible | General multimodal | Apache 2.0 | HF |
-
-Los tres ajustes comparten base y licencia; la eleccion depende de la tarea: Prompt-Omni para direccion visual y STEM, Jumping-Omni para agentes y codigo, y RP para conversacion de rol.
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored | 56,4B totales / ~3B activos | no disponible | AIGC, vision, uncensored | Apache 2.0 | GGUF |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored | mismo base | no disponible | General, codigo, agentes | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B-RP-Uncensored | mismo base | no disponible | Roleplay | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (stock) | 35B-A3B | no disponible | General | Apache 2.0 | safetensors/GGUF |
 
 ## Limitaciones y advertencias
-
-- El modelo esta abliterated: elimina los rechazos de seguridad, lo que puede producir contenido inapropiado o danino sin filtro; requiere moderacion externa en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks propios no lo cuantifican.
-- Function calling no fiable: el autor reporta tool_call_10 = 0, por lo que no debe usarse en agentes con herramientas JSON.
-- Soporte linguistico limitado a ingles y chino; el rendimiento en castellano no esta evaluado.
-- Los benchmarks son autoinformados por el autor; no hay verificacion independiente de los resultados.
-- El autor advierte de que un system prompt vacio degrada el enrutamiento del MoE; es necesario configurarlo siempre.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
-- El tamano del repositorio (247,8 GB) y las cuantizaciones grandes limitan su uso a hardware con suficiente VRAM o memoria unificada.
+- Modelo abliterated y uncensored: elimina filtros de seguridad, lo que implica riesgo de generar contenido danino, ofensivo o ilegal; no apto para despliegues sin moderacion externa.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el modo uncensored.
+- Soporte de tool calling practicamente nulo (0/10); no recomendado para agentes con function calling.
+- Idiomas limitados a ingles y chino; el castellano no esta garantizado.
+- Longitud de contexto no documentada; la evaluacion de contexto largo se limita a 16K.
+- Requiere system prompt no vacio para mantener estable el enrutamiento MoE, segun el autor.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros exige revision legal y de politica de contenido.
+- Los benchmarks proceden de la auditoria del propio autor; conviene tratarlos con cautela hasta verificacion independiente.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Coleccion de especialistas sin censura: https://huggingface.co/collections/master-is-six/uncensored-specialists-gguf-rp-3d-6b15a8d6a6e51ed5b8d52ff3
-- Coleccion de modelos insignia: https://huggingface.co/collections/master-is-six/start-here-true-uncensored-flagships-gguf-0-6b15a8d88661322c185ab9df
-- Coleccion para Apple Silicon (MLX): https://huggingface.co/collections/master-is-six/apple-silicon-mac-mlx-uncensored-4-6-8-bit-m1m4-6b136ce5ed01aac5897ff9f2
-- Perfil del autor: https://huggingface.co/master-is-six
-- Variante general y de agentes: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante de roleplay: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
-- Framework de evaluacion EQ-Bench: https://github.com/EQ-bench/EQ-Bench
+- Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo padre: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
+- Variante general/agentes: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante roleplay: https://huggingface.co/master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF
+- EQ-Bench: https://github.com/EQ-bench/EQ-Bench
 - LM Studio: https://lmstudio.ai/
 - Ollama: https://ollama.com/

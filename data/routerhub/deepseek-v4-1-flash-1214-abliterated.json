@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "routerhub/DeepSeek-V4.1-Flash-1214-abliterated",
+  "slug": "routerhub-deepseek-v4-1-flash-1214-abliterated",
+  "author": "routerhub",
+  "url": "https://huggingface.co/routerhub/DeepSeek-V4.1-Flash-1214-abliterated",
+  "created_at": "2026-12-14T13:00:50.000Z",
+  "updated_at": "2026-12-14T13:06:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "abliterated",
+    "uncensored",
+    "routerhub",
+    "deepseek-v4.1-flash-1214-abliterated",
+    "deepseek-v4.1-flash-1214-uncensored",
+    "text-generation",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Infrastructure for AI Agents — AI Gateway and Agent Sandbox | RouterHub",
+      "url": "https://www.routerhub.ai/",
+      "snippet": "RouterHub gives AI agents the world's leading models through one gateway, an isolated cloud sandbox to run the code they write …"
+    },
+    {
+      "title": "RouterHub.si: Abliterated Models and Low Cost AI APIs",
+      "url": "https://routerhub.si/",
+      "snippet": "Which APIs does RouterHub support? GPT and Codex models use the Responses API, Claude models use the Anthropic Messages …"
+    },
+    {
+      "title": "Connect Your Coding Agent or AI Assistant | RouterHub",
+      "url": "https://routerhub.si/agents",
+      "snippet": "Give your coding agent RouterHub's exact model IDs, API paths, local tool configuration and a read-only MCP endpoint. Works with …"
+    },
+    {
+      "title": "Models — Find the Right AI Model for Your Workload | RouterHub",
+      "url": "https://www.routerhub.ai/models",
+      "snippet": "Browse RouterHub's curated catalog of text, image, and video AI models. Compare pricing and API quick-start examples."
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "shreku/policyforge-nemotron-35-lightning-e1-sft",
+  "slug": "shreku-policyforge-nemotron-35-lightning-e1-sft",
+  "author": "shreku",
+  "url": "https://huggingface.co/shreku/policyforge-nemotron-35-lightning-e1-sft",
+  "created_at": "2026-12-14T07:53:58.000Z",
+  "updated_at": "2026-12-14T20:11:46.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "white-circle-halo-competition",
+    "halo-competition",
+    "halo",
+    "ft-nemotron",
+    "policyforge",
+    "lora",
+    "sft",
+    "mamba-2",
+    "policy-compilation",
+    "execution-verified",
+    "text-generation",
+    "en",
+    "dataset:shreku/policyforge-nemotron-e1-sft-clean",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 36599928,
+  "storage_human": "37 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Execution-Verified Policy Amendment Compilation",
+      "dataset": "PolicyForge dev (E1-SFT s303)",
+      "metric": "Family-Macro B1 (+2.49 pp vs Base 90.90%; 3-seed mean 94.06%)",
+      "value": 93.39
+    },
+    {
+      "task": "Real Federal Statutes Compilation",
+      "dataset": "Real Federal Statutes (17 eCFR + Catala)",
+      "metric": "Family-Macro B1 (+7.24 pp vs Base 72.59%, 100% executable)",
+      "value": 79.83
+    },
+    {
+      "task": "Complex Policy Amendment Compilation",
+      "dataset": "PolicyForge dev-hard (E1-SFT s303)",
+      "metric": "Family-Macro B1 (+7.03 pp vs Base 5.31%, caps 55->16, p<1e-12)",
+      "value": 12.34
+    },
+    {
+      "task": "General Capability Retention (B6 Macro & GSM8K)",
+      "dataset": "PolicyForge B6 (442 items: IFEval + GSM8K + MMLU-Pro)",
+      "metric": "B6 Macro (+22.80 pp vs Base 50.57%; GSM8K 23->135/200 = +56.00 pp)",
+      "value": 73.37
+    }
+  ],
+  "sources": []
+}

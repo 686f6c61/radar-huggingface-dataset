@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ai-mitra/intelligent-data-routing-engine",
+  "slug": "ai-mitra-intelligent-data-routing-engine",
+  "author": "ai-mitra",
+  "url": "https://huggingface.co/ai-mitra/intelligent-data-routing-engine",
+  "created_at": "2026-12-14T13:04:39.000Z",
+  "updated_at": "2026-12-14T13:04:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "idre-source-selector",
+    "data-routing",
+    "query-routing",
+    "rag",
+    "source-selection",
+    "experimental",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1189,
+  "parameters_human": "1189",
+  "storage_bytes": 9776,
+  "storage_human": "9776 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

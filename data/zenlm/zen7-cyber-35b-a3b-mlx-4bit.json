@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-cyber-35b-a3b-mlx-4bit",
   "created_at": "2026-12-13T00:44:14.000Z",
-  "updated_at": "2026-12-13T10:04:24.000Z",
+  "updated_at": "2026-12-13T21:53:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": 62310279827,
   "parameters_human": "62.31B",

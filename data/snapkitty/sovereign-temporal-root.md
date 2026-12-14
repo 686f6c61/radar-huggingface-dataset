@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Sovereign Temporal Root no es un modelo de inteligencia artificial, sino un protocolo criptográfico de cifrado simétrico con rotación temporal de claves y vinculación hardware. Desarrollado por Ahmad Ali Parr y publicado bajo el trust Bel Esprit D'Accord Irrevocable Trust, el repositorio en Hugging Face contiene la especificación y una demo en JavaScript que implementa el derivado de claves. El protocolo resuelve el problema de la coordinación segura en entornos disputados: cliente y servidor derivan la misma clave a partir de un identificador hardware, una sal fija y el epoch temporal actual, sin intercambio de claves ni handshake. Su relevancia radica en el "efecto puerto fantasma": las claves capturadas caducan automáticamente con cada epoch, haciendo inútiles las llaves robadas sin necesidad de revocación explícita. No se trata de un modelo con parámetros ni entrenamiento, por lo que las especificaciones habituales de modelos de lenguaje no aplican.
+Sovereign Temporal Root es un artefacto publicado en Hugging Face bajo el identificador `Snapkitty/sovereign-temporal-root` que, segun su model card, no contiene pesos de un modelo de lenguaje sino un protocolo criptografico de comunicacion. El autor declarado es Ahmad Ali Parr, vinculado al Bel Esprit D'Accord Irrevocable Trust, y el repositorio se presenta como una implementacion de un canal cifrado con clave derivada de hardware y de un epoch temporal, con cifrado ChaCha20 y KDF SHA-512.
 
-## Especificaciones técnicas
+El problema que dice resolver es la coordinacion de claves entre cliente y servidor: ambas partes derivan la misma clave de 256 bits a partir de un compuesto de identificadores de hardware (UUID de placa base, CPU ID y machine ID) y del epoch calculado como `floor(unix_time / window_seconds)`, sincronizado por NTP. No hay intercambio de claves, handshake ni certificados, y la rotacion por epoch invalida automaticamente las claves capturadas (efecto que el autor denomina "ghost port").
 
-Dado que el repositorio no contiene un modelo de IA, se indican las características del protocolo y se marcan como "no disponible" los campos que no corresponden.
+Es relevante ahora unicamente como objeto de evaluacion critica: el repositorio tiene cero descargas y cero likes, no declara pipeline, no declara idiomas y no contiene ningun modelo entrenado. La ficha se redacta con los datos disponibles y marca explicitamente como no disponible todo lo que la model card no especifica. No debe confundirse con un LLM ni evaluarse como tal.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Protocolo criptográfico simétrico (ChaCha20 + SHA-512) |
-| Parametros totales | no disponible (no es un modelo) |
-| Parametros activos | no disponible (no es un modelo) |
-| Longitud de contexto | no disponible (no es un modelo) |
-| Tipos de cuantizacion | no disponible (no es un modelo) |
-| Idiomas soportados | no disponible (no es un modelo) |
-| Licencia | BSL-1.1 y AGPL-3.0 (doble licencia) |
-| Formato de pesos | no disponible (no es un modelo) |
-
-El protocolo especifica: cifrado ChaCha20, KDF SHA-512 con salida de 256 bits, rotación de clave por epoch (por defecto 86400 segundos), vinculación a composite hardware (UUID de placa base, ID de CPU, ID de máquina), nonces ortogonales para TX/RX, y puerto 0.0.0.0:4433 sin SNI ni certificados.
+| Arquitectura | No es un modelo de lenguaje; protocolo criptografico (ChaCha20 + SHA-512) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | snapkitty-tri-license (AGPL-3.0 para uso open source; licencia comercial propietaria de pago para uso comercial) |
+| Formato de pesos | no disponible (el repositorio contiene un `index.html` autocontenido y codigo Python, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. Se trata de un protocolo determinista basado en funciones hash y cifrado simétrico. La clave se deriva mediante `SHA-512(salt || hardware_composite || epoch)` y se trunca a 32 bytes para ChaCha20. El epoch se calcula como `floor(time.time() / window_seconds)`, lo que permite que cliente y servidor sincronizados por NTP obtengan la misma clave sin intercambio previo. La innovación principal es la combinación de vinculación hardware y rotación temporal, que elimina la necesidad de coordinación y hace que las claves capturadas queden obsoletas al final de cada ventana temporal.
+No hay entrenamiento ni red neuronal. La "arquitectura" descrita es un esquema de derivacion de claves: `composite = MB_UUID | CPU_ID | MACHINE_ID`, `epoch = floor(time.time() / window_seconds)`, `digest = SHA-512(SOVEREIGN_SALT || composite || epoch)` y `key = digest[:32]` para ChaCha20 de 256 bits. Los nonces se separan por direccion (`nonce_tx = 0 || packet_counter`, `nonce_rx = 1 || packet_counter`) para evitar reutilizacion de nonce entre flujos.
+
+Los parametros operativos declarados son: rotacion de clave por epoch con ventana por defecto de 86400 segundos, escucha en `0.0.0.0:4433` sin SNI ni certificados, buffer de deriva opcional que acepta el epoch actual y el anterior, y sincronizacion exclusivamente por NTP. El repositorio incluye una demo web que ejecuta `crypto.subtle.digest('SHA-512')` en el navegador y un `index.html` sin dependencias ni paso de build.
 
 ## Capacidades
 
-- Cifrado simétrico de flujo con ChaCha20 (256 bits).
-- Derivación de claves determinista a partir de identificadores hardware y tiempo.
-- Rotación automática de claves por epoch (configurable, por defecto 86400 s).
-- Sin handshake, sin SNI, sin certificados: comunicación "sigilosa" en el puerto 4433.
-- Nonces ortogonales para tráfico TX y RX, evitando reutilización de nonce.
-- Soporte de buffer de deriva temporal (check de epoch actual y epoch-1).
-- Demo en navegador usando `crypto.subtle.digest('SHA-512')`, compatible con Python `hashlib.sha512`.
+- Derivacion determinista de claves de 256 bits a partir de hardware y tiempo, sin intercambio de material secreto.
+- Cifrado de flujo con ChaCha20 y nonces ortogonales para TX y RX.
+- Rotacion automatica de clave por epoch temporal.
+- Ausencia de handshake, SNI y certificados TLS en el canal descrito.
+- Demo en navegador con SHA-512 nativo (`crypto.subtle`).
+- No incluye generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Comunicación segura en entornos hostiles: el protocolo permite establecer un canal cifrado sin intercambio de claves, útil en redes con vigilancia o bloqueo de handshakes.
-- Túneles efímeros para operaciones de corta duración: al rotar la clave cada día, un canal abierto en un epoch no es comprometido si la clave se filtra después.
-- Autenticación de dispositivos específicos: al vincular la clave al hardware, solo la máquina autorizada puede derivar la clave correcta.
-- Respaldo de infraestructura crítica: si un servidor es comprometido, las claves capturadas caducan automáticamente, reduciendo la ventana de explotación.
-- Sincronización de datos entre máquinas propias: dos dispositivos con el mismo composite hardware y reloj NTP pueden comunicarse sin servidor central.
-- Pruebas de concepto educativas: la demo en el navegador permite verificar el derivado de claves sin instalar dependencias.
+- Evaluacion de seguridad de esquemas de clave derivada de hardware: util para analizar en un laboratorio como se comporta la derivacion ante cambios de placa, CPU o clonado de maquina.
+- Estudio de rotacion temporal de secretos: sirve como referencia didactica de ventanas de epoch y buffers de deriva en sistemas con relojes sincronizados por NTP.
+- Analisis de reutilizacion de nonce: el esquema de nonces ortogonales TX/RX es un caso concreto para revisar en auditorias de cifrado de flujo.
+- Prototipo de canal en entornos con conectividad intermitente: la ausencia de handshake simplifica el arranque, aunque requiere evaluar la dependencia de NTP.
+- Docencia sobre criptografia aplicada: la demo en `index.html` permite reproducir la derivacion SHA-512 en el navegador sin dependencias.
+- Revision de modelos de licenciamiento dual: el esquema AGPL-3.0 mas licencia comercial es un ejemplo practico para equipos que evaluan obligaciones de red.
+
+No se recomienda su uso en produccion sin una auditoria criptografica independiente; la model card no aporta analisis formal ni resultados de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al no ser un modelo de IA, no existen métricas como MMLU, HumanEval o GSM8K. El rendimiento del protocolo depende de la velocidad de SHA-512 y ChaCha20, que son operaciones rápidas en cualquier hardware moderno, pero no se proporcionan cifras concretas en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye latencias, throughput, resistencia a ataques ni comparaciones medidas.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni VRAM: es un protocolo que se ejecuta en CPU.
-- Memoria mínima: la implementación de referencia es un único `index.html` sin dependencias, ejecutable en cualquier navegador.
-- Compatible con cualquier sistema con soporte de WebCrypto (`crypto.subtle`) o Python con `hashlib` y `cryptography`.
-- Despliegue: el servidor escucha en `0.0.0.0:4433`; la demo se sirve con un simple servidor HTTP estático.
-- Latencia: despreciable en operaciones criptográficas; el cuello de botella sería la red.
+- VRAM: no aplica; no hay pesos ni inferencia de red neuronal.
+- GPU: no aplica.
+- Consumer GPU: no aplica.
+- Despliegue: servidor Python con el codigo del repositorio y demo estatica servida con `python -m http.server 8000` o abriendo `index.html` directamente.
+- Dependencia de hardware: la clave se ata al compuesto UUID de placa base, CPU ID y machine ID, por lo que el traslado de maquina o la virtualizacion pueden romper la derivacion.
+- Dependencia de red: sincronizacion NTP; la deriva de reloj entre extremos debe quedar dentro de la ventana de epoch o del buffer opcional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Al no ser un modelo de IA, se compara con otros protocolos de cifrado con rotación de claves o vinculación hardware:
-
-| Protocolo | Mecanismo | Coordinación | Rotación | Licencia |
+| Criterio | Sovereign Temporal Root | WireGuard | TLS 1.3 (con certificados) | SSH |
 |---|---|---|---|---|
-| Sovereign Temporal Root | ChaCha20 + SHA-512 + epoch | Ninguna (solo NTP) | Automática por epoch | BSL-1.1 / AGPL-3.0 |
-| TLS 1.3 | Cifrado autenticado + handshake | Requiere intercambio de claves | Por sesión | Estándar (IETF) |
-| WireGuard | ChaCha20 + Poly1305 | Intercambio de claves estáticas | Manual | GPL-2.0 |
-| Signal Protocol | Doble ratchet | Intercambio inicial | Por mensaje | GPL-3.0 |
+| Tipo | Protocolo de clave derivada de hardware y tiempo | VPN con intercambio de claves | Canal cifrado autenticado | Acceso remoto autenticado |
+| Intercambio de claves | Ninguno (derivacion por NTP) | Si (Curve25519) | Si (ECDHE) | Si (ECDHE) |
+| Rotacion de clave | Por epoch (86400 s por defecto) | Rekey periodico | Por sesion | Por sesion |
+| Dependencia de hardware | Si (UUID, CPU ID, machine ID) | No | No | No |
+| Certificados / SNI | No | No | Si | No |
+| Licencia | AGPL-3.0 + comercial | GPLv2 | Estandar abierto | Estandar abierto |
+| Madurez y auditoria | No disponible | Ampliamente auditado | Ampliamente auditado | Ampliamente auditado |
 
-La diferencia clave es que Sovereign Temporal Root elimina por completo el intercambio de claves, a costa de requerir sincronización temporal y vinculación hardware. No es comparable a modelos de lenguaje.
+La comparacion se ofrece solo como referencia de categoria; no hay datos medidos que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no tiene capacidades de generación de texto, razonamiento ni código.
-- La seguridad depende de la sincronización NTP: si el reloj se desvía, la derivación de clave falla.
-- El composite hardware puede variar entre máquinas idénticas o tras actualizaciones de firmware, lo que invalida la clave.
-- La licencia es dual (BSL-1.1 y AGPL-3.0), lo que puede imponer restricciones de uso comercial según la versión elegida.
-- El protocolo está marcado como "Patent Pending", lo que puede afectar su adopción en proyectos comerciales.
-- No hay auditoría externa publicada ni revisión por pares; su uso en producción requiere evaluación de seguridad adicional.
-- El "efecto puerto fantasma" no protege contra ataques en tiempo real dentro del mismo epoch: si un atacante captura la clave mientras está activa, puede leer el tráfico.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; cualquier evaluacion como LLM carece de sentido.
+- Cero descargas y cero likes; sin evidencia de uso, auditoria ni revision por terceros.
+- La seguridad depende de la sincronizacion NTP: un atacante con control del reloj o del epoch puede alinear o desalinear la derivacion.
+- El binding por hardware (UUID, CPU ID, machine ID) puede ser clonable en entornos virtualizados y dificulta la migracion y la recuperacion ante fallos.
+- La ausencia de handshake y de certificados elimina la autenticacion mutua explicita; el modelo de amenaza no esta formalizado en la model card.
+- No hay analisis criptografico publicado, pruebas de resistencia a ataques ni especificacion formal del protocolo.
+- La licencia es dual: AGPL-3.0 impone obligaciones de comparticion de codigo, incluidas las de uso en red; el uso comercial propietario requiere licencia de pago.
+- La model card menciona "patent pending" sin numero de solicitud ni jurisdiccion.
+- El repositorio declara autor, trust y EIN, pero no aporta verificacion independiente de identidad ni de la entidad.
+- No se declaran idiomas soportados ni pipeline; los metadatos de Hugging Face estan incompletos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sovereign-temporal-root
+- Hugging Face: https://huggingface.co/Snapkitty/sovereign-temporal-root
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-temporal-root
 - Demo en vivo: https://snapkittywest.github.io/sovereign-temporal-root/
-- Licencia BSL-1.1 y AGPL-3.0 (referenciadas en la model card)
-- Autor: Ahmad Ali Parr (sin enlace directo proporcionado)
+- Licencia: https://huggingface.co/Snapkitty/sovereign-temporal-root/blob/main/LICENSE
+- Contacto de licencia comercial: A.parr@belespritdaccord.uk

@@ -2,122 +2,111 @@
 
 ## Resumen
 
-SlackFish es un conjunto de evaluadores de posicion para ajedrez publicados en Hugging Face bajo el identificador `mathemagicianz/Slackfish`. No es un modelo de lenguaje: son transformadores pequenos que reciben una representacion de un tablero de ajedrez (64 tokens de casilla mas el estado de enroque y el turno) y predicen la evaluacion de Stockfish desde la perspectiva de las blancas, en centipeones. El motor SlackFish, alojado en GitHub, usa esas puntuaciones dentro de una busqueda alfa-beta con busqueda de quietud (quiescence search).
+SlackFish es un conjunto de evaluadores de posiciones de ajedrez basados en transformers pequeños, desarrollados por el usuario mathemagicianz para el motor de ajedrez ligero [SlackFish](https://github.com/leungt30/slackfish). En lugar de generar texto, estos modelos leen un tablero codificado como una secuencia de tokens (64 tokens de casilla más tokens de enroque y turno, o 64 tokens en la variante T3 que pliega esos dos en las casillas) y predicen la evaluación de Stockfish desde la perspectiva de las blancas. El motor utiliza esas puntuaciones dentro de una búsqueda alpha-beta con búsqueda de quietud.
 
-El repositorio agrupa varias variantes con dos tamanos principalmente: 3,25M y 6,41M de parametros. La mas fuerte, `SlackFishV-T2-W-Lichess-6.41M`, se entreno con 409,8M de posiciones procedentes del dataset Chess Evaluations de Kaggle y de la base de datos de evaluaciones de Lichess (profundidad >= 20) durante una epoca. Los bots de SlackFish descargan el modelo automaticamente desde este repositorio cuando se define `SLACKFISH_HF_REPO=mathemagicianz/slackfish`.
+El repositorio agrupa catorce variantes con tamaños que van de 3,25M a 16,0M de parámetros, todas ellas transformers con arquitecturas `ChessTransformerV2`/`V3` y sesgos de atención estáticos o de tipo smolgen (inspirados en Lc0). La variante más potente y predeterminada es `SlackFishV-T3-SG64-Muon-LichessGames3M-16.0M`, entrenada con 1,73B de posiciones de partidas de Lichess analizadas entre julio y septiembre de 2026 más la base de datos de evaluaciones.
 
-Su relevancia es practica: demuestra que una red de apenas 6,41M de parametros puede aproximar la evaluacion de un motor de referencia con un error absoluto medio de 114 centipeones en partidas y alcanzar unos 2255 ± 80 Elo en la escala `UCI_Elo` de Stockfish 19 a profundidad 3. Es un caso de estudio util sobre destilacion de evaluacion de motores en modelos diminutos que caben en cualquier GPU consumer o incluso en CPU.
+Su relevancia radica en que demuestra que un evaluador neuronal de ajedrez competitivo (en torno a 2300 Elo en el pool de bots de Lichess en blitz y bullet) cabe en menos de 0,5 GB de pesos y puede ejecutarse en GPU de consumo, integrándose en un motor de búsqueda clásico sin necesidad de grandes modelos de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (procesa 64 tokens de casilla mas estado de enroque y turno) |
-| Parametros totales | 6,41M (variantes T2) y 3,25M (variantes T1) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada fija de 64 tokens de casilla + enroque + turno) |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos completos en safetensors, sin versiones cuantizadas) |
-| Idiomas soportados | no aplica (el modelo opera sobre posiciones de ajedrez, no sobre texto) |
-| Licencia | no disponible (los datos de entrenamiento son MIT y CC0) |
-| Formato de pesos | safetensors (`model.safetensors`) acompanado de `config.json` con clase de modelo, tamano, escala de puntuacion y resumen de entrenamiento |
-
-Variantes publicadas en el repositorio:
-
-| Carpeta | Nombre de bot | Parametros | Datos de entrenamiento | Val MAE (partidas / aleatorias / tacticas, cp) |
-|---|---|---|---|---|
-| SlackFishV-T2-W-Lichess-6.41M | `t2-w-lichess-6.41m` (el mas fuerte) | 6,41M | 409,8M posiciones: Chess Evaluations de Kaggle + base de evaluaciones de Lichess (profundidad >= 20), 1 epoca | 114 / 155 / 293 |
-| SlackFishV-T2-W-All-6.41M | `t2-w-all-6.41m` | 6,41M | 16,3M posiciones con tacticas, 8 epocas | 142 / 171 / 356 |
-| SlackFishV-T2-W-6.41M | `t2-w-6.41m` | 6,41M | 13,7M posiciones, 8 epocas | 128 / 167 / 630 |
-| SlackFishV-T2-6.41M | `t2-6.41m` | 6,41M | 13,7M posiciones, objetivo en centipeones, 6 epocas | no disponible |
-| SlackFishV-T1-3.25M | `t1-3.25m` | 3,25M | 13,7M posiciones, objetivo en centipeones, 10 epocas | no disponible |
-| SlackFishV-T1-alpha | `t1-alpha` | 3,25M | 2M posiciones, 3 epocas | no disponible |
+| Arquitectura | Transformer (`ChessTransformerV2` / `ChessTransformerV3`), con sesgo de atención estático y, en variantes SG, sesgo smolgen dependiente de la posición |
+| Parametros totales | Entre 3,25M y 16,0M según variante (16,0M en la predeterminada `T3-SG64-Muon-LichessGames3M`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 o 66 tokens de tablero (64 casillas + enroque + turno; T3 pliega enroque y turno en los tokens de casilla) |
+| Tipos de cuantizacion | No disponible (pesos en `safetensors`; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (modelo de evaluación de ajedrez, no de lenguaje natural) |
+| Licencia | No disponible |
+| Formato de pesos | `safetensors` (solo pesos) + `config.json` con clase de modelo, tamaño, escala de puntuación y resumen de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer pequeno orientado a una tarea de regresion escalar. La entrada es una secuencia de 64 tokens, uno por casilla del tablero, mas informacion adicional de estado (derechos de enroque y lado al que le toca mover). La salida es una unica puntuacion en centipeones que aproxima la evaluacion de Stockfish desde el punto de vista de las blancas. El motor que lo consume no juega directamente con la salida de la red: realiza busqueda alfa-beta con busqueda de quietud sobre esas evaluaciones, de modo que la red actua como funcion de evaluacion y la busqueda aporta la tactica.
+Los modelos son transformers pequeños que procesan una secuencia de 64 o 66 tokens que representa el estado del tablero. La variante T2 usa 66 tokens (64 casillas más enroque y turno), mientras que la T3 pliega esos dos tokens adicionales dentro de los tokens de casilla, quedando en 64. Las configuraciones documentadas incluyen anchos de 384 con 8 cabezas de 48 (`T3-SG64-Muon`), 8 cabezas de 32 (`T2-H8`) o 16 cabezas de 16 (`T2-SB`). Algunas variantes incorporan un sesgo de atención estático y las etiquetadas como SG añaden un sesgo smolgen dependiente de la posición, estilo Lc0, con un coste de 1,9M de parámetros adicionales y una ralentización del 23% tanto en entrenamiento como en búsqueda con el evaluador CUDA-graph.
 
-Los detalles de entrenamiento disponibles en la model card son los de la tabla anterior. La variante mas fuerte (`t2-w-lichess-6.41m`) uso 409,8M de posiciones combinando el dataset Chess Evaluations de Kaggle (licencia MIT) y la base de datos de evaluaciones de Lichess (CC0), filtrando esta ultima a profundidad >= 20, y se entreno durante una sola epoca. Las variantes `-W-All` y `-W` usan volumenes mucho menores (16,3M y 13,7M de posiciones) con 8 epocas. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, atencion lineal o arquitecturas hibridas; para el rango de 3,25M a 6,41M de parametros, tampoco se detallan el numero de capas, dimensiones ocultas ni cabezas de atencion, mas alla de lo que contiene cada `config.json`.
+El entrenamiento usa datos de la base de datos de evaluaciones de Lichess (profundidad >= 20) y posiciones de partidas de Lichess analizadas, con volúmenes que van de 2M a 1,73B de posiciones según la variante. La variante principal se entrenó con el optimizador Muon y un calendario warmup-stable-decay (WSD), sin aumento por intercambio de colores porque el diseño es simétrico por construcción. La variante `T2-SB-WSD-Lichess` se entrenó con 4x RTX 4090, batch 2048, learning rate 1.2e-3 y 1 época. El objetivo de regresión es la evaluación en centipeones de Stockfish desde el punto de vista de las blancas.
 
 ## Capacidades
 
-- Evaluacion estatica de posiciones de ajedrez: asigna una puntuacion en centipeones a una posicion dada, imitando la evaluacion de Stockfish.
-- Integracion como funcion de evaluacion en busqueda alfa-beta con quiescence search dentro del motor SlackFish.
-- Descarga automatica por parte de los bots de SlackFish al detectar un modelo ausente, cuando se configura `SLACKFISH_HF_REPO=mathemagicianz/slackfish`.
-- Dos regimenes de entrenamiento distintos: variantes con objetivo en centipeones y variantes `-W` (destiladas de evaluaciones de Stockfish/Lichess), lo que permite elegir entre fidelidad al motor de referencia y otros compromisos.
-- Cobertura de posiciones tacticas: la variante `t2-w-all-6.41m` incluye tacticas en su dataset (16,3M posiciones), con MAE de 356 cp en el conjunto de tacticas.
-- Capacidad de juego indirecta: combinada con la busqueda del motor, la variante `t2-w-lichess-6.41m` alcanza unos 2255 ± 80 Elo en la escala `UCI_Elo` de Stockfish 19 a profundidad 3.
-- No dispone de generacion de texto, razonamiento simbolico general, tool calling, capacidades de agente, vision, audio ni soporte multilingue: su ambito es exclusivamente el ajedrez.
+- Evaluación de posiciones de ajedrez: predice la puntuación de Stockfish en centipeones a partir del estado del tablero.
+- Simetría de color: el diseño T3 es simétrico por construcción, lo que evita sesgos de color.
+- Integración con búsqueda: las puntuaciones se usan dentro de una búsqueda alpha-beta con búsqueda de quietud en el motor SlackFish.
+- Sesgo de atención posicional: variantes SG incorporan smolgen dependiente de la posición para mejorar la evaluación.
+- Soporte de descarga automática: los bots de SlackFish descargan el modelo desde este repositorio en el primer uso (configurable mediante `SLACKFISH_HF_REPO`).
+- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingüismo: es un evaluador numérico especializado.
 
 ## Casos de uso
 
-- Evaluacion de posiciones en analisis de partidas: dado un tablero (FEN o representacion interna), el modelo devuelve una puntuacion en centipeones que puede mostrarse en un analizador o interfaz web. Es adecuado porque reproduce la evaluacion de Stockfish con un MAE de 114 cp en posiciones de partida reales.
-- Motor de ajedrez ligero embebible: integrado en SlackFish con alfa-beta y quiescence search, sirve como oponente en aplicaciones de escritorio, moviles o web donde no cabe un motor de decenas de megas con red NNUE grande.
-- Generacion de etiquetas de evaluacion a gran escala: puede pre-evaluar lotes masivos de posiciones (por ejemplo, de partidas propias o de una base de datos) para filtrar posiciones interesantes antes de pasarlas a un analisis mas profundo con Stockfish. La variante de 6,41M de parametros procesa posiciones de forma muy barata.
-- Deteccion de errores y clasificacion de jugadas: comparando la evaluacion del modelo antes y despues de una jugada se puede obtener una perdida en centipeones y etiquetar errores, imprecisiones y blunders en informes de entrenamiento o en herramientas de ensenanza.
-- Ajuste de nivel de juego para principiantes: la escala `UCI_Elo` permite calibrar la fuerza del bot (por ejemplo, alrededor de 2255 Elo a profundidad 3) para crear oponentes de dificultad graduable en apps de aprendizaje.
-- Investigacion sobre destilacion de evaluadores de motor: el repositorio ofrece seis variantes con distinto tamano (3,25M y 6,41M), distinto dataset y distinto numero de epocas, lo que permite estudiar el efecto del volumen de datos y de la epoca de entrenamiento en el MAE.
-- Ordenacion de movimientos y poda en busqueda: usar la evaluacion de la red como heuristica barata para priorizar candidatos reduce el numero de nodos que hay que expandir en motores con presupuesto de tiempo limitado.
-- Analisis de posiciones tacticas frente a posicionales: los MAE diferenciados por conjunto (partidas, aleatorias, tacticas) permiten elegir la variante mas adecuada segun el tipo de posicion que vaya a analizar la aplicacion.
+- Motor de ajedrez para bots en Lichess: el modelo `t2-sb-wsd-lichessgames-6.97m` alcanzó unos 2300 Elo en el pool de bots en blitz (3+2) y bullet (1+1), con búsqueda alpha-beta a profundidad 4-5, pondering, libro de aperturas y tablebases de 7 piezas; es adecuado por su bajo coste computacional y su integración directa con el motor.
+- Análisis de partidas offline: evaluar posiciones extraídas de ficheros PGN para estimar quién está mejor en cada jugada, usando el modelo como evaluador estático con una ventana de 64-66 tokens.
+- Entrenamiento de jugadores y estudio de errores: comparar la evaluación del modelo con la de Stockfish para identificar jugadas donde el jugador humano se desvía de la línea óptima.
+- Investigación en evaluación neuronal de juegos: el repositorio documenta ablaciones controladas (smolgen, número de cabezas, número de tokens) con partidas de 256 juegos, útil como banco de pruebas reproducible para estudiar arquitecturas transformer en dominios discretos.
+- Despliegue en hardware de consumo: modelos de 3,25M a 16,0M de parámetros caben en cualquier GPU moderna e incluso en CPU, lo que permite ejecutar el motor en portátiles o sistemas embebidos.
+- Generación de datos sintéticos de evaluación: usar el modelo para etiquetar posiciones de forma rápida y barata en pipelines de entrenamiento de otros motores o de modelos de ajedrez.
+- Comparación de variantes en producción: el repositorio incluye variantes con distintos compromisos de precisión y velocidad (por ejemplo, `t2-sg-wsd` es un 23% más lento pero gana unos 96 Elo a profundidad 2), lo que permite elegir según el presupuesto de cómputo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible en el sentido habitual (MMLU, HumanEval, GSM8K u otros): el modelo no es un LLM. Los unicos datos de rendimiento disponibles son el error absoluto medio de validacion sobre tres conjuntos de posiciones y el resultado de enfrentamientos directos entre variantes.
+| Modelo | Parametros | Val MAE (evaluacion-db, cp) | Val MAE (partidas, cp) | Notas |
+|---|---|---|---|---|
+| `T3-SG64-Muon-LichessGames3M-16.0M` | 16,0M | 83,0 | 74,5 | Predeterminado y más fuerte |
+| `T3-SG64-Muon-LichessGames-16.0M` | 16,0M | 81,8 | 84,9 | Predeterminado anterior |
+| `T2-SG-WSD-LichessGames-8.87M` | 8,87M | 87,5 | 88,9 | Con smolgen |
+| `T2-H8-WSD-LichessGames-6.69M` | 6,69M | 95,3 | 94,7 | 8 cabezas de 32 |
+| `T2-SB-WSD-LichessGames-6.97M` | 6,97M | 95,0 | 94,6 | 828M posiciones |
+| `T2-SB-WSD-Lichess-6.97M` | 6,97M | 96,6 | no disponible | Solo base de evaluación |
+| `T2-SB-W-Lichess-6.97M` | 6,97M | 113 / 152 / 280 (juegos / aleatorio / táctica) | no disponible | Sesgo por cabeza 66x66 |
+| `T2-W-Lichess-6.41M` | 6,41M | 114 / 155 / 293 | no disponible | 409,8M posiciones |
+| `T3-W-Lichess-14.4M` | 14,4M | 114 / 156 / 288 | no disponible | Más débil que T2 según el autor |
+| `T2-W-All-6.41M` | 6,41M | 142 / 171 / 356 | no disponible | 16,3M posiciones con tácticas |
+| `T2-W-6.41M` | 6,41M | 128 / 167 / 630 | no disponible | 13,7M posiciones |
 
-| Variante | Val MAE partidas (cp) | Val MAE aleatorias (cp) | Val MAE tacticas (cp) |
-|---|---|---|---|
-| SlackFishV-T2-W-Lichess-6.41M | 114 | 155 | 293 |
-| SlackFishV-T2-W-All-6.41M | 142 | 171 | 356 |
-| SlackFishV-T2-W-6.41M | 128 | 167 | 630 |
-| SlackFishV-T2-6.41M | no disponible | no disponible | no disponible |
-| SlackFishV-T1-3.25M | no disponible | no disponible | no disponible |
-| SlackFishV-T1-alpha | no disponible | no disponible | no disponible |
+Resultados de enfrentamientos directos documentados:
 
-Enfrentamientos y fuerza de juego:
+- `t2-w-lichess-6.41m` frente a `t2-w-6.41m` (profundidad 2): 126/128; unos 2255 ± 80 Elo en la escala `UCI_Elo` de Stockfish 19 a profundidad 3 con 1 s por jugada.
+- `t2-sb-w-lichess-6.97m` frente a `t2-w-lichess-6.41m` (profundidad 2): 68/128 (+22 Elo).
+- `t2-sb-wsd-lichessgames-6.97m` frente a `t2-sb-w-lichess-6.97m` (profundidad 2): 218/256 (unos +303 Elo).
+- `t2-sb-wsd-lichessgames-6.97m` frente a `t2-sb-wsd-lichess-6.97m` (profundidad 2): 191/256 (+187 Elo).
+- Ablación smolgen (`t2-sg-wsd-lichessgames-8.87m` frente a `t2-sb-wsd-lichessgames-6.97m`): 162,5/256 a profundidad 2 (+96 Elo) y 160,5/256 a tiempo igual de 0,5 s por jugada (+90 Elo); mejora el MAE de validación de 94,75 a 88,2 cp.
+- Ablación 64 tokens frente a 66: 137,5/256 (+26 Elo) a profundidad 2 y 146,5/256 (+51 Elo) a tiempo igual.
+- Ablación 8 cabezas frente a 16: 138/256 (+27 Elo) a profundidad 2.
 
-| Metrica | Valor |
-|---|---|
-| `t2-w-lichess-6.41m` contra `t2-w-6.41m` (profundidad 2) | 126 victorias de 128 partidas |
-| Elo en escala `UCI_Elo` de Stockfish 19 (profundidad 3, Stockfish a 1 s por jugada) | 2255 ± 80 |
-
-La propia model card advierte que la escala `UCI_Elo` esta calibrada contra listas de rating de motores, no contra ratings humanos, por lo que no debe interpretarse como un Elo humano equivalente.
+En Lichess, como `slackfish-bot`, `t2-sb-wsd-lichessgames-6.97m` alcanzó 2302 en blitz y 2301 en bullet en su máximo (2302 blitz / 2296 bullet a fecha de 2026-10-16, tras 134 partidas blitz y 165 bullet), jugando contra bots de 1850-2400. Son ratings del pool de bots y no se traducen directamente a ratings humanos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB. Con 6,41M de parametros, los pesos en fp32 ocupan aproximadamente 25,6 MB y en fp16 unos 12,8 MB. El repositorio completo ocupa 0,1 GB e incluye las seis variantes.
-- GPU recomendadas: cualquiera. El modelo cabe holgadamente en GPUs consumer (GTX 1650, RTX 3060, RTX 4090) y en GPUs de centro de datos (A100, H100), aunque estas ultimas estan sobredimensionadas para esta carga.
-- Inferencia en CPU: plenamente viable dado el tamano. Es probable que la latencia por posicion en CPU sea del orden de milisegundos, aunque no se publican cifras concretas.
-- Opciones de despliegue: los pesos se consumen mediante el motor SlackFish (GitHub del proyecto), que carga `model.safetensors` y `config.json`. No se documentan integraciones oficiales con vLLM, llama.cpp, Ollama ni TGI, y ninguna de ellas es aplicable de forma directa porque el modelo no es un LLM.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
-- Escalado: al ser una funcion de evaluacion de coste muy bajo, el cuello de botella en produccion suele estar en la busqueda alfa-beta del motor, no en la red.
+- VRAM estimada: el repositorio completo ocupa 0,5 GB; un modelo individual de 3,25M a 16,0M de parámetros en `safetensors` ocupa del orden de decenas de MB, por lo que cabe en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU moderna; las variantes se entrenaron con 4x RTX 4090, pero la inferencia funciona en GPU de gama baja o incluso en CPU.
+- Cabe en GPU de consumo: sí, en todas las GPU convencionales (RTX 30/40, GTX 16xx, etc.), y también en CPU.
+- Opciones de despliegue: el repositorio está pensado para usarse desde el motor SlackFish (que descarga el modelo automáticamente vía `SLACKFISH_HF_REPO`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no se publican cifras absolutas; se indica que el sesgo smolgen ralentiza la búsqueda y el entrenamiento un 23% con el evaluador CUDA-graph de SlackFish.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye otros evaluadores de ajedrez comparables con datos verificables, por lo que la siguiente tabla solo recoge referencias generales del ecosistema de motores y marca como "no disponible" cualquier valor que no pueda confirmarse con la informacion disponible.
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SlackFish (`T3-SG64-Muon-LichessGames3M`) | 16,0M | 64 tokens de tablero | Val MAE 83,0 cp (evaluación-db), 74,5 cp (partidas) | No disponible | Hugging Face (mathemagicianz/Slackfish) |
+| SlackFish (`T2-SB-WSD-LichessGames`) | 6,97M | 66 tokens de tablero | Val MAE 95,0 cp; ~2300 Elo en pool de bots de Lichess | No disponible | Hugging Face (mismo repo) |
+| Lc0 (Leela Chess Zero) | Redes de millones de parámetros (no disponible el dato exacto en la información) | Entrada de tablero con planos | No disponible en la información | GPL (según proyecto Lc0; no confirmado en la información) | Disponible públicamente |
+| Stockfish (referencia clásica) | No aplica (motor alpha-beta) | No aplica | Escala `UCI_Elo` usada como referencia | GPLv3 (según proyecto Stockfish; no confirmado en la información) | Disponible públicamente |
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SlackFishV-T2-W-Lichess-6.41M | Transformer evaluador | 6,41M | no disponible | MAE 114/155/293 cp; ~2255 ± 80 UCI_Elo a profundidad 3 | no disponible | Hugging Face `mathemagicianz/Slackfish` |
-| SlackFishV-T1-3.25M | Transformer evaluador | 3,25M | no disponible | no disponible | no disponible | Hugging Face `mathemagicianz/Slackfish` |
-| Stockfish (red NNUE) | Red neuronal de evaluacion dentro del motor | no disponible | no aplica | referencia de fuerza maxima en ajedrez de CPU | GPL-3.0 (dato externo a la ficha) | Distribucion oficial del motor |
-| Leela Chess Zero | Red neuronal + MCTS | no disponible | no aplica | fuerza de referencia en ajedrez neuronal | GPL-3.0 (dato externo a la ficha) | Distribucion oficial del proyecto |
-
-La diferencia funcional clave es que SlackFish se publica como evaluador autonomo reutilizable en safetensors, mientras que las redes de Stockfish y Leela estan integradas en sus respectivos motores y no se distribuyen como modelos independientes para consumo directo.
+No se dispone de datos comparativos directos entre SlackFish y Lc0 o Stockfish en la información proporcionada, salvo la calibración de Elo frente a la escala `UCI_Elo` de Stockfish 19.
 
 ## Limitaciones y advertencias
 
-- Ambito exclusivamente ajedrecistico: el modelo no procesa texto ni ninguna otra modalidad, y no admite instrucciones en lenguaje natural.
-- Alucinacion en sentido estricto no aplica, pero si existe error de evaluacion: el MAE de 114 cp en posiciones de partida implica desviaciones de mas de un peon en muchos casos, y de 293 cp en posiciones tacticas con la variante Lichess.
-- Las variantes con MAE alto en tacticas (`t2-w-6.41m`, 630 cp) son claramente inadecuadas para analisis de posiciones con material colgando o secuencias forcadas; en esos casos la busqueda del motor debe compensar la debilidad de la red.
-- No hay informacion sobre sesgos, ya que no se trata de un modelo de lenguaje; el sesgo relevante seria el derivado de la distribucion de los datasets de entrenamiento (partidas y evaluaciones mayoritariamente de ciertos rangos y aperturas), que no se documenta.
-- La calibracion Elo usa la escala `UCI_Elo` de Stockfish 19, calibrada contra listas de rating de motores y no contra jugadores humanos; no debe presentarse como fuerza equivalente a un humano de ese rating.
-- Licencia del modelo no disponible: la model card no indica licencia de los pesos, por lo que no puede confirmarse la viabilidad de uso comercial sin consultar al autor. Los datos de entrenamiento si tienen licencias declaradas (MIT para Chess Evaluations de Kaggle y CC0 para la base de evaluaciones de Lichess).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las fechas de creacion y actualizacion son del 11 de octubre de 2026, lo que indica que es un artefacto reciente sin validacion externa por parte de la comunidad.
-- No hay resultados de benchmarks independientes ni evaluaciones de terceros sobre la calidad del modelo en condiciones de produccion.
-- Para la variante `t2-w-lichess-6.41m` se documento una sola epoca de entrenamiento sobre 409,8M de posiciones: no se detalla la receta completa (optimizador, learning rate, esquema de aumentado) en la informacion disponible.
+- Licencia no especificada: el repositorio no indica licencia, por lo que el uso comercial queda sin garantías legales hasta que el autor la defina.
+- Sesgo de datos: los modelos se entrenan con evaluaciones de Stockfish y partidas de Lichess, lo que puede introducir sesgos hacia el estilo de juego y el nivel de esos datos.
+- Riesgo de error en posiciones fuera de distribución: el MAE de validación varía entre 74,5 y 142 cp según la variante y el conjunto (juegos, aleatorio, táctica), con errores mayores en posiciones tácticas.
+- Limitación de contexto: la entrada está fija en 64 o 66 tokens de tablero; no hay información sobre el historial de la partida ni sobre reglas como repetición o 50 movimientos, que deben gestionarse en el motor.
+- Ratings de bots: los ~2300 Elo en Lichess corresponden al pool de bots y no son comparables con ratings humanos.
+- Rendimiento dependiente de la búsqueda: el modelo es un evaluador estático; su fuerza real depende de la búsqueda alpha-beta, la búsqueda de quietud, el libro de aperturas y las tablebases del motor.
+- Coste de smolgen: las variantes SG son un 23% más lentas en búsqueda y entrenamiento con el evaluador CUDA-graph.
+- Variante T3-W más débil: el propio autor indica que `t3-w-lichess-14.4m` es más débil que la variante T2 equivalente pese a tener más parámetros.
+- Sin cuantizaciones documentadas: no se ofrecen versiones cuantizadas ni formatos alternativos a `safetensors`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mathemagicianz/Slackfish
 - Repositorio del motor SlackFish: https://github.com/leungt30/slackfish
-- Dataset Chess Evaluations en Kaggle (MIT): https://www.kaggle.com/datasets/ronakbadhe/chess-evaluations
-- Base de datos de evaluaciones de Lichess (CC0): https://database.lichess.org/#evals
+- Bot en Lichess: https://lichess.org/@/slackfish-bot

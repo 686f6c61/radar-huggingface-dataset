@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ankitpokhrel/Kurakani-38M",
+  "slug": "ankitpokhrel-kurakani-38m",
+  "author": "ankitpokhrel",
+  "url": "https://huggingface.co/ankitpokhrel/Kurakani-38M",
+  "created_at": "2026-12-14T13:45:43.000Z",
+  "updated_at": "2026-12-14T13:46:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ne",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "romanized-nepali",
+    "nepali",
+    "from-scratch",
+    "llama-style",
+    "text-generation",
+    "ne",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 41562624,
+  "parameters_human": "41.6M",
+  "storage_bytes": 166259800,
+  "storage_human": "166 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

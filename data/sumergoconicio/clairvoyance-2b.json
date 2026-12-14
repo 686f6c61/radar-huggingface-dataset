@@ -5,7 +5,7 @@
   "author": "sumergoconicio",
   "url": "https://huggingface.co/sumergoconicio/Clairvoyance-2b",
   "created_at": "2026-12-08T08:42:18.000Z",
-  "updated_at": "2026-12-13T15:21:55.000Z",
+  "updated_at": "2026-12-13T22:27:15.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "any-to-any",
@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 2080,
+  "downloads_30d": 3636,
   "trending_score": 0,
   "parameters": 2033460032,
   "parameters_human": "2.03B",

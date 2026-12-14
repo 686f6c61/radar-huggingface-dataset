@@ -2,118 +2,99 @@
 
 ## Resumen
 
-DraftZero experiment #1 (`danbrooks/draftzero-fdn-exp1`) es un agente de aprendizaje por refuerzo entrenado por auto-juego para jugar con **cualquier** baraja del formato limited de Magic: The Gathering Foundations (FDN), en lugar de un agente especializado por baraja. Lo publica Daniel Brooks y se apoya en MageZero, el motor de entrenamiento con red neuronal y búsqueda MCTS inspirado en AlphaZero, más el motor de reglas XMage para ejecutar las partidas.
+DraftZero experiment #1 es un agente de aprendizaje por refuerzo entrenado mediante self-play para jugar cualquier mazo limited de Magic: The Gathering Foundations (FDN), en lugar de especializarse en un único mazo. Lo desarrolla Daniel Brooks (usuario `danbrooks` en Hugging Face) sobre el framework MageZero y el motor de reglas XMage, y se publica como baseline y como conjunto de oponentes preentrenados para quien entrene agentes de limited, no como un jugador fuerte.
 
-El agente es un transformer de 2 capas con `d_model` 512 y cabezas de política y valor que guían una búsqueda MCTS. Se entrenó durante 2.507 partidas repartidas en 34 generaciones sobre una única GPU RunPod L40S, con un coste aproximado de 34 horas y 28 dólares. En cada partida se sorteaban las dos barajas de un conjunto de 28.366 barajas de jugadores con win-rate igual o superior al 60%, derivadas de los datos públicos de 17lands.
+El modelo es una red transformer de 2 capas con dimensión `d_model` 512 que produce políticas de acción indexadas en un vocabulario específico (`FDN_SPG.tsv`). Se entrenó con 2.507 partidas repartidas en 34 generaciones durante unas 34 horas en una sola GPU RunPod L40S, con un coste aproximado de 28 dólares. Cada partida se juega con dos mazos extraídos al azar de un pool de 28.366 mazos de jugadores de alto rendimiento construidos a partir de datos públicos de 17lands.
 
-Su relevancia es acotada pero concreta: no es un jugador fuerte, sino una línea base reproducible y un conjunto de oponentes preentrenados para quien investigue agentes de limited. La red aporta una ventaja modesta sobre la búsqueda pura (55,8% en la evaluación final) y el entrenamiento se estancó hacia la generación 10. Además, todavía no se pueden jugar partidas de extremo a extremo con los checkpoints porque el build de XMage que emite el vocabulario de acciones no está publicado.
+Su relevancia es metodológica: demuestra que un único agente generalista puede añadir una ventaja modesta sobre búsqueda pura (55,8 % frente a raw search en la evaluación final, con intervalo de confianza del 95 % de 49–63 %) y libera todos los artefactos del experimento (checkpoints, mazos, partidas, métricas y dashboard) bajo licencia CC BY 4.0, lo que facilita reproducir y comparar futuros agentes de draft y limited.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de 2 capas con `d_model` 512 y cabezas de política y valor, integrado en búsqueda MCTS (estilo AlphaZero) mediante MageZero |
-| Parámetros totales | no disponible (la model card solo especifica 2 capas y `d_model` 512) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es una codificación de estado de partida de XMage) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (emite acciones sobre un vocabulario fijo; no procesa ni genera lenguaje natural) |
+| Arquitectura | Transformer de 2 capas, `d_model` 512 (MageZero) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (checkpoints en `.pt.gz`) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | PyTorch (`.pt`) comprimido con gzip (`.pt.gz`) en `checkpoints/` |
-| Tamaño del repositorio | 0,6 GB |
-| Pipeline declarado | reinforcement-learning |
-| Checkpoints incluidos | `gen33.pt.gz` (final), `gen10.pt.gz` (estancamiento), `gen0.pt.gz` (primer checkpoint entrenado, partiendo de 96 partidas de bootstrap con búsqueda heurística) |
-| Dataset de barajas | 31.516 barajas en formato XMage `.dck`; partición por draft de 28.366 de entrenamiento y 3.150 de evaluación |
-| Trazabilidad | `run/games.jsonl` (todas las partidas), `run/metrics.jsonl` (métricas por generación), `run/final_eval.json`, `run/deck_records.tsv`, `run/run.json`, dashboards y `report.md` |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-09-25 |
+| Formato de pesos | PyTorch (`.pt.gz`) |
 
 ## Arquitectura y entrenamiento
 
-El agente reutiliza la red de MageZero: un transformer de 2 capas con `d_model` 512 y dos cabezas de salida, una de política sobre el vocabulario de acciones y otra de valor. La política y el valor se emplean para guiar una búsqueda MCTS en lugar de jugar directamente la salida de la red, lo que permite comparar el agente contra la misma búsqueda sin red (*raw search*) como baseline interno. Cada checkpoint lleva su propio vocabulario de características y el vocabulario de acciones vive en un fichero separado, `assets/vocab/FDN_SPG.tsv`, referenciado por la variable `MZ_ACTION_VOCAB`.
+La red es el transformer de 2 capas de MageZero con `d_model` 512, que actúa como política sobre un vocabulario de acciones (`FDN_SPG.tsv`) emitido por una versión modificada de XMage. Cada checkpoint lleva su propio vocabulario de características y de acciones, por lo que para reproducir partidas se necesita MageZero 0.1.0 (v0.1.0-alpha más 7 commits del fork de Daniel Brooks), el vocabulario de acciones y la build generalista de XMage de la rama `exp1-fdn-generalist`.
 
-El entrenamiento es auto-juego puro: no hay RLHF ni DPO ni ningún ajuste con preferencias humanas. La generación 0 se inicializó con 96 partidas de bootstrap mediante búsqueda heurística y, a partir de ahí, se jugaron 2.507 partidas en 34 generaciones sobre una L40S (unas 34 horas, unos 28 dólares). El pool de barajas procede de los datos públicos de FDN Premier Draft de 17lands, filtrando solo jugadores en el tramo de win-rate ≥60%, y cada partida se disputa con dos barajas sorteadas al azar, de modo que el agente debe generalizar entre arquetipos en lugar de memorizar una lista concreta. No se documenta ninguna innovación de decodificación especulativa, atención lineal ni mecanismo similar: la aportación del experimento es el enfoque generalista *deck-agnostic* y la publicación íntegra de datos y partidas.
+El entrenamiento es self-play con búsqueda tipo Monte Carlo (MCTS) sobre 2.507 partidas en 34 generaciones, precedido por 96 partidas de arranque con búsqueda heurística que dieron lugar al checkpoint `gen0`. Cada partida empareja dos mazos muestreados al azar del pool de 28.366 mazos de entrenamiento (construidos a partir de 17lands FDN Premier Draft, jugadores con win-rate ≥60 %). La evaluación final se hizo contra raw search (misma búsqueda sin red) y contra el checkpoint `gen10`, donde el rendimiento se estancó.
 
 ## Capacidades
 
-- Jugar partidas completas de Magic: The Gathering en formato FDN limited con **cualquier** baraja del pool, no solo con una baraja fija.
-- Guiar búsqueda MCTS con estimaciones de política y valor, mejorando de forma modesta a la búsqueda pura.
-- Producir estimaciones de valor de carta comparables (con limitaciones) con las estadísticas humanas de 17lands.
-- Emitir acciones en un vocabulario fijo sobre el motor de reglas XMage, siempre que se disponga del build generalista de XMage.
-- Servir como oponente preentrenado y como línea base comparable para otros agentes de limited.
-- No dispone de *tool calling*, *function calling*, razonamiento multi-step en lenguaje natural, visión, audio ni generación de texto: es un agente de decisión sobre estados de juego, no un modelo de lenguaje.
+- Política de selección de acciones en partidas de Magic: The Gathering limited (formato FDN), tanto en draft como en juego.
+- Juego con mazos arbitrarios del pool FDN, no limitado a un mazo concreto.
+- Búsqueda guiada por red (MCTS con evaluación de red) frente a búsqueda pura.
+- Generación de estadísticas de valor de cartas a partir del self-play (aunque con baja concordancia con 17lands: Spearman ρ = 0,28 en comunes desde gen 10).
+- Reutilización como oponente preentrenado para entrenar otros agentes de limited.
+- No es un modelo de lenguaje: no hay generación de texto, código, tool calling, visión ni capacidades multilingües.
 
 ## Casos de uso
 
-- **Línea base para investigación en limited de MTG**: cualquier agente nuevo puede evaluarse contra `gen33.pt.gz` con las particiones y las parejas de evaluación ya publicadas, lo que evita reconstruir un oponente desde cero.
-- **Oponente preentrenado en bucles de auto-juego**: el propio autor lo describe como un conjunto de oponentes listos para entrenar agentes de limited, de modo que un pipeline nuevo no arranque contra búsqueda aleatoria o heurísticas triviales.
-- **Reproducción de AlphaZero en información imperfecta**: el repositorio incluye cada partida (`run/games.jsonl`), cada métrica por generación (`run/metrics.jsonl`) y la configuración de la ejecución, lo que permite auditar cómo evoluciona la fuerza a lo largo de 34 generaciones.
-- **Estudio de generalización frente a especialización**: al comparar este agente generalista con agentes entrenados por baraja se puede medir el coste real de no especializar, usando el mismo motor y el mismo pool de 28.366 barajas de entrenamiento y 3.150 de evaluación.
-- **Auditoría de estadísticas derivadas**: el desacuerdo entre el valor de carta aprendido y las cifras de 17lands (ρ de Spearman 0,28 en comunes) es un caso de estudio concreto sobre cuándo las estadísticas de auto-juego no deben usarse como referencia.
-- **Experimentación de RL con presupuesto reducido**: con 2.507 partidas, 34 horas y unos 28 dólares en una L40S, el experimento sirve como plantilla de coste para validar ideas antes de escalar.
-- **Construcción de conjuntos de datos de drafts**: las 31.516 barajas `.dck` con metadatos de colores y tramo de win-rate, junto con la partición por draft, son reutilizables para otros experimentos de drafting y construcción de mazos.
-- **Docencia y divulgación técnica**: los dashboards incluidos (`dashboards/index.html`) permiten mostrar el progreso del entrenamiento y la evolución del formato sin escribir código adicional.
+- Entrenamiento de agentes de limited: usar los checkpoints `gen0`, `gen10` y `gen33` como oponentes fijos en evaluaciones intermedias de nuevos agentes, aprovechando que llevan asociados el vocabulario y la build de XMage necesarios.
+- Investigación en self-play con MCTS: reproducir el bucle de entrenamiento con el harness `draft-zero` (MIT) y comparar curvas de rendimiento frente a raw search.
+- Estudio de valoración de cartas: analizar las estadísticas de valor producidas por el agente y contrastarlas con las de 17lands, sabiendo que la concordancia actual es baja (ρ = 0,28 en comunes).
+- Benchmark de generalización entre mazos: evaluar cómo se comporta un agente entrenado con un pool amplio frente a agentes especializados por mazo, usando los splits `decks.tsv` (28.366 train / 3.150 eval).
+- Análisis de partidas: explotar `run/games.jsonl` y `run/metrics.jsonl` para estudiar decisiones, colores y resultados por generación.
+- Desarrollo de motores y vocabularios: usar la build generalista de XMage y el vocabulario `FDN_SPG.tsv` como base para integrar nuevas acciones o formatos en pipelines de investigación.
+- Docencia y divulgación de RL aplicado a juegos de cartas: el repositorio incluye dashboard, informe y todos los datos, lo que permite reproducir el experimento de principio a fin.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (sin cifras adicionales en la información disponible):
-
-| Medición | Resultado | IC 95% |
-|---|---|---|
-| Entrenamiento | 2.507 partidas, 34 generaciones, una RunPod L40S, ~34 h, ~28 USD | no disponible |
-| Gen 33 vs búsqueda pura (misma búsqueda, sin red), evaluación final | 110/197 (55,8%) | 49–63% |
-| Gen 33 vs gen 10, evaluación final | 96/196 (49,0%) | 42–56% |
-| Todas las evaluaciones de hitos vs búsqueda pura, agrupadas | 137/238 (57,6%) | 51–64% |
-| Acuerdo de valor de carta con 17lands (ρ de Spearman, comunes, generaciones 10+) | 0,28 | no disponible |
-| Comportamiento cualitativo | El *premium removal* se juega en el 45–46% de los casos frente al 58% en 17lands | no disponible |
-
-No se han publicado otros resultados de benchmarks en la información disponible.
+| Medida | Resultado |
+|---|---|
+| Entrenamiento | 2.507 partidas en 34 generaciones, 1× RunPod L40S, ~34 h, ~28 USD |
+| Gen 33 vs raw search (evaluación final) | 110/197 (55,8 %, IC 95 % 49–63 %) |
+| Gen 33 vs gen 10 (evaluación final) | 96/196 (49,0 %, IC 95 % 42–56 %) |
+| Todas las evaluaciones de hitos vs raw search (agregado) | 137/238 (57,6 %, IC 95 % 51–64 %) |
+| Concordancia de valor de carta con 17lands (Spearman ρ, comunes, gen 10+) | 0,28 |
 
 ## Requisitos de hardware
 
-- **Entrenamiento documentado**: una única GPU RunPod L40S, ~34 horas y ~28 dólares para 2.507 partidas en 34 generaciones.
-- **VRAM de inferencia**: no publicada. La model card no ofrece cifras de memoria; el único componente neuronal descrito es un transformer de 2 capas con `d_model` 512, por lo que el checkpoint es de tamaño reducido, pero no se aporta ninguna medición de VRAM ni de latencia.
-- **GPU recomendadas**: no disponibles. La única GPU citada en el experimento es la L40S, y lo es en el contexto de entrenamiento, no de inferencia.
-- **Viabilidad en GPU de consumo**: no confirmada por el autor; no hay datos publicados al respecto.
-- **Opciones de despliegue**: no aplican vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje. El *runtime* real es MageZero 0.1.0 (`pip install "magezero @ git+https://github.com/danieljbrooks/MageZero@bcc76de"`) junto con XMage y el vocabulario de acciones `FDN_SPG.tsv`.
-- **Bloqueo de ejecución**: el build generalista de XMage que emite acciones en ese vocabulario aún no está publicado, de modo que los checkpoints pueden inspeccionarse pero no jugarse de extremo a extremo.
-- **Compatibilidad**: no se ha probado si los checkpoints cargan bajo MageZero v0.2.0, y nada de esto se ha ejecutado fuera del *harness* de entrenamiento.
+- Entrenamiento: una GPU RunPod L40S durante ~34 h para 2.507 partidas en 34 generaciones.
+- Inferencia: no se publican requisitos específicos; el checkpoint es una red de 2 capas con `d_model` 512 y el repositorio ocupa 0,6 GB, por lo que debería caber en GPU consumer, aunque no hay cifras oficiales de VRAM.
+- GPU recomendadas: no disponible; el autor solo documenta L40S para entrenamiento.
+- Despliegue: no hay integración con vLLM, llama.cpp, Ollama ni TGI; la inferencia se hace a través del harness `draft-zero` y de XMage con la build generalista.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se referencian en la información disponible otros modelos públicos comparables de la misma categoría. La comparación posible es con los baselines internos del propio experimento:
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DraftZero experiment #1 | Agente RL (transformer 2 capas, `d_model` 512) | No disponible | No disponible | 55,8 % vs raw search (IC 95 % 49–63 %) | CC BY 4.0 | Hugging Face + repos GitHub |
+| MageZero (base) | Framework de agentes RL para MTG | No disponible | No disponible | No disponible | No disponible | GitHub (WillWroble/MageZero) |
+| Agentes especializados por mazo | Agentes RL por mazo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Sistema | Tipo | Entrada | Rendimiento medido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DraftZero exp1 (gen 33) | Agente RL generalista para FDN limited | Estado de partida codificado por MageZero + vocabulario de acciones `FDN_SPG` | 55,8% (110/197) vs búsqueda pura | CC BY 4.0 | Pesos y datos en Hugging Face; ejecución bloqueada hasta publicar el fork de XMage |
-| Búsqueda pura (*raw search*) | Baseline interno sin red neuronal | El mismo estado, misma búsqueda | Referencia de comparación (0 por definición) | Parte del *harness* `draft-zero` (MIT) | Incluido en el repositorio `draft-zero` |
-| DraftZero gen 10 | Checkpoint intermedio | Igual | 49,0% (96/196) frente a gen 33, diferencia no significativa | CC BY 4.0 | Incluido en `checkpoints/gen10.pt.gz` |
-| MageZero (upstream) | Framework de entrenamiento con red y MCTS | Codificación propia | no disponible | no disponible en la información | GitHub de WillWroble |
+No se dispone de datos públicos comparables de otros agentes generalistas de limited de MTG en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es un jugador fuerte**: el propio autor lo declara explícitamente. La ventaja sobre la búsqueda pura es modesta (55,8%, con un intervalo de confianza que baja hasta el 49%).
-- **Entrenamiento estancado**: la comparación gen 33 contra gen 10 da un 49,0% con IC 95% de 42–56%, es decir, sin mejora demostrable desde la generación 10.
-- **No ejecutable de extremo a extremo**: falta el fork público de XMage que emite el vocabulario de acciones; hasta su publicación, los checkpoints solo pueden inspeccionarse.
-- **Compatibilidad sin verificar**: no se ha probado la carga bajo MageZero v0.2.0 ni la ejecución fuera del *harness* de entrenamiento.
-- **Estadísticas de auto-juego no fiables**: el acuerdo con 17lands es de ρ = 0,28 en cartas comunes, y el *premium removal* se juega en el 45–46% de los casos frente al 58% humano. No deben usarse como referencia de valor de carta.
-- **Sesgo de selección en los datos**: el pool solo contiene barajas de jugadores con win-rate ≥60% en FDN Premier Draft de 17lands, lo que sobrerrepresenta arquetipos y decisiones de jugadores fuertes y excluye el resto de la distribución.
-- **Cobertura limitada a un formato**: únicamente Foundations (FDN) limited; no hay evidencia de transferencia a otros formatos, a constructed ni a otras ediciones.
-- **Idioma y modalidad**: no es un modelo de lenguaje, no procesa texto libre, no soporta *tool calling* ni agentes multi-step fuera del bucle de juego.
-- **Licencia y atribución**: la release es CC BY 4.0 y los datos derivan de los conjuntos públicos de 17lands, también CC BY 4.0; cualquier uso debe acreditar a 17lands y a esta release. El *harness* `draft-zero` es MIT, pero la licencia de MageZero no se especifica en la información.
-- **Sin validación externa**: el repositorio se publicó con 0 descargas y 0 likes, sin revisión ni reproducción independiente.
+- El propio autor lo describe como baseline y conjunto de oponentes preentrenados, no como un jugador fuerte.
+- El entrenamiento se estancó alrededor de la generación 10: `gen33` frente a `gen10` da 49,0 %, sin mejora clara.
+- Las estadísticas de valor de cartas del self-play no son fiables: el removal premium se juega al 45–46 % frente al 58 % de 17lands, y la correlación Spearman con 17lands es de 0,28 en comunes.
+- Los intervalos de confianza son amplios (49–63 % en la evaluación final), por lo que la ventaja sobre raw search es modesta y con incertidumbre.
+- Dependencias frágiles: requiere MageZero 0.1.0 con 7 commits del fork, una build concreta de XMage (`exp1-fdn-generalist`, commit `5a32441c`) y el vocabulario `FDN_SPG.tsv`; no se ha probado end-to-end fuera del harness de entrenamiento ni la carga bajo MageZero v0.2.0.
+- Ámbito restringido al formato FDN limited y a un pool de mazos de jugadores con win-rate ≥60 %; no hay evidencia de generalización a otros formatos.
+- Licencia CC BY 4.0: uso comercial permitido con atribución a 17lands y a esta release; los datos de origen son de 17lands (también CC BY 4.0).
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: danbrooks/draftzero-fdn-exp1](https://huggingface.co/danbrooks/draftzero-fdn-exp1)
-- [Repositorio del harness draft-zero (MIT)](https://github.com/danieljbrooks/draft-zero)
-- [Tag exp1-fdn-generalist del harness](https://github.com/danieljbrooks/draft-zero/tree/exp1-fdn-generalist)
-- [Vocabulario de acciones FDN_SPG.tsv](https://github.com/danieljbrooks/draft-zero/blob/exp1-fdn-generalist/assets/vocab/FDN_SPG.tsv)
-- [Fork de MageZero usado en el experimento (commit bcc76de)](https://github.com/danieljbrooks/MageZero/tree/bcc76de)
-- [MageZero upstream, de Will Wroble](https://github.com/WillWroble/MageZero)
-- [Issue WillWroble/MageZero#3 (asesoramiento sobre cómputo y rendimiento)](https://github.com/WillWroble/MageZero/issues/3)
-- [17lands](https://www.17lands.com/)
-- [Conjuntos de datos públicos de 17lands](https://www.17lands.com/public_datasets)
-- [Licencia CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- [Proyecto XMage (motor de reglas)](https://github.com/magefree/mage)
-- [Perfil de chrismaghuhn](https://github.com/chrismaghuhn)
+- Hugging Face: https://huggingface.co/danbrooks/draftzero-fdn-exp1
+- MageZero (framework base): https://github.com/WillWroble/MageZero
+- Fork de MageZero usado: https://github.com/danieljbrooks/MageZero/tree/bcc76de
+- Harness de entrenamiento `draft-zero`: https://github.com/danieljbrooks/draft-zero/tree/exp1-fdn-generalist
+- Vocabulario de acciones `FDN_SPG.tsv`: https://github.com/danieljbrooks/draft-zero/blob/exp1-fdn-generalist/assets/vocab/FDN_SPG.tsv
+- Build generalista de XMage: https://github.com/danieljbrooks/mage/tree/exp1-fdn-generalist
+- XMage upstream: https://github.com/magefree/mage
+- 17lands: https://www.17lands.com/
+- Datasets públicos de 17lands: https://www.17lands.com/public_datasets
+- Issue de MageZero con consejos de rendimiento: https://github.com/WillWroble/MageZero/issues/3
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

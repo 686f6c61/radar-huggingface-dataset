@@ -1,0 +1,222 @@
+{
+  "schema": 2,
+  "id": "strangelab/BSRGAN-x2-stable-diffusion.cpp-GGUF",
+  "slug": "strangelab-bsrgan-x2-stable-diffusion-cpp-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/BSRGAN-x2-stable-diffusion.cpp-GGUF",
+  "created_at": "2026-12-14T20:10:52.000Z",
+  "updated_at": "2026-12-14T20:11:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "stable-diffusion.cpp",
+    "sd-cpp",
+    "super-resolution",
+    "image-upscaling",
+    "jpeg",
+    "image-restoration",
+    "esrgan",
+    "bsrgan",
+    "image-to-image",
+    "base_model:kadirnar/BSRGANx2",
+    "base_model:quantized:kadirnar/BSRGANx2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16661059,
+  "parameters_human": "16.7M",
+  "storage_bytes": 33402656,
+  "storage_human": "33 MB",
+  "context_length": null,
+  "base_model": "kadirnar/BSRGANx2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "F16 GGUF file size (MB)",
+      "value": 33.4
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Controlled inputs compared to original model (count)",
+      "value": 48
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Largest per-image mean absolute error against PyTorch (8-bit levels)",
+      "value": 0.0314
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Default tiling versus PyTorch on one 256 pixel butterfly input (mean absolute error in 8-bit levels)",
+      "value": 0.0829
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "BSRGAN x2 F16 on JPEG inputs, median PSNR (dB)",
+      "value": 26.93
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "BSRGAN x2 F16 on JPEG inputs, median SSIM (0 to 1)",
+      "value": 0.7423
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "BSRGAN x2 F16 on CLEAN inputs, median PSNR (dB)",
+      "value": 27.76
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "BSRGAN x2 F16 on CLEAN inputs, median SSIM (0 to 1)",
+      "value": 0.8114
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2xPSNR on JPEG inputs, median PSNR (dB)",
+      "value": 26.55
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2xPSNR on JPEG inputs, median SSIM (0 to 1)",
+      "value": 0.7255
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2xPSNR on CLEAN inputs, median PSNR (dB)",
+      "value": 30.12
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2xPSNR on CLEAN inputs, median SSIM (0 to 1)",
+      "value": 0.8958
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x-ESRGAN on JPEG inputs, median PSNR (dB)",
+      "value": 26.57
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x-ESRGAN on JPEG inputs, median SSIM (0 to 1)",
+      "value": 0.7197
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x-ESRGAN on CLEAN inputs, median PSNR (dB)",
+      "value": 30.02
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x-ESRGAN on CLEAN inputs, median SSIM (0 to 1)",
+      "value": 0.8788
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x StarSample V2 on JPEG inputs, median PSNR (dB)",
+      "value": 26.4
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x StarSample V2 on JPEG inputs, median SSIM (0 to 1)",
+      "value": 0.7159
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x StarSample V2 on CLEAN inputs, median PSNR (dB)",
+      "value": 28.96
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "2x StarSample V2 on CLEAN inputs, median SSIM (0 to 1)",
+      "value": 0.8565
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Lanczos on JPEG inputs, median PSNR (dB)",
+      "value": 27.01
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Lanczos on JPEG inputs, median SSIM (0 to 1)",
+      "value": 0.7233
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Lanczos on CLEAN inputs, median PSNR (dB)",
+      "value": 29.51
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Lanczos on CLEAN inputs, median SSIM (0 to 1)",
+      "value": 0.8676
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "FFmpeg deblock + Lanczos on JPEG inputs, median PSNR (dB)",
+      "value": 27.01
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "FFmpeg deblock + Lanczos on JPEG inputs, median SSIM (0 to 1)",
+      "value": 0.7222
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Compressed crops with higher SSIM than 2xPSNR (out of 24)",
+      "value": 19
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 24 center crops for each of two conditions, Apple M4 Metal, sd-cli master-1247-bb5af6a. Controlled reconstruction only. Separate butterfly test for tiling.",
+      "metric": "Clean crops with higher SSIM than 2xPSNR (out of 24)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

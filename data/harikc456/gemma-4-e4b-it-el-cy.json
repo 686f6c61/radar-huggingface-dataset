@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KBSD",
-      "url": "https://www.kbsd.hr/",
-      "snippet": "Potrebne informacije vezane za naručivanje pacijenata u bolnicu možete pronaći u nastavku"
-    },
-    {
-      "title": "Središnje naručivanje pacijenata – KBSD",
-      "url": "https://www.kbsd.hr/Sredisnje-narucivanje-pacijenata/",
-      "snippet": "Opća kirurška ambulanta, abdominalna ambulanta, vaskularna ambulanta, ambulanta za plastiku, kirurgija – sala za male zahvate, …"
-    },
-    {
-      "title": "Sestrinstvo – KBSD",
-      "url": "https://web.kbsd.hr/Sestrinstvo/",
-      "snippet": "MENTORI – MEDICINSKE SESTRE I TEHNIČARI U KB SVETI DUH 11. kongres HUMS-a Sestrinstvo trajno usavršavanje TRAJNO …"
-    },
-    {
-      "title": "Aplikacija za održavanje sadržaja imenika domene kbsd.hr",
-      "url": "https://casper.kbsd.hr/ldap/user/index.php",
-      "snippet": "Aplikacija za održavanje sadržaja imenika domene kbsd.hr | Pomoć| Odjava| Korisnička oznaka @kbsd.hr Zaporka"
-    },
-    {
-      "title": "HDAKI",
-      "url": "https://hdaki.kbsd.hr/godsa.html",
-      "snippet": "Mjesto održavanja S posebnim osjećajima održavamo godišnji sastanak hrvatskih alergologa u Cavtatu, gradu koji je sačuvao bogatu …"
-    }
-  ]
+  "sources": []
 }

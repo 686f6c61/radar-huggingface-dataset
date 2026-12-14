@@ -2,111 +2,93 @@
 
 ## Resumen
 
-Este repositorio contiene una exportación a ONNX del modelo **Mel-Band RoFormer Duality** de Aname, un sistema de separación de fuentes de audio especializado en aislar la pista vocal del acompañamiento instrumental. Lo publica el usuario `musetric` y está empaquetado específicamente para su runtime `packages/ai`, que ejecuta `onnxruntime-web` sobre **WebGPU** en el navegador, tanto en GPU de escritorio como de móvil. La licencia es Apache-2.0, la misma que la de los pesos originales de los que deriva.
+`musetric/aname-mel-band-roformer-duality-onnx` es una exportación a ONNX del modelo de separación de fuentes `Aname-Tommy/Mel-Band-Roformer_Duality`, un Mel-Band RoFormer orientado a separar voces e instrumental en pistas musicales. Lo publica el proyecto `musetric` para su runtime `packages/ai`, que ejecuta inferencia en el navegador mediante `onnxruntime-web` sobre WebGPU, tanto en GPU de escritorio como en GPU móvil.
 
-A diferencia de un checkpoint de PyTorch al uso, este grafo es solo el **núcleo de la red neuronal**: recibe una representación STFT ya calculada y devuelve máscaras complejas por bin de frecuencia. El cálculo de STFT, iSTFT, el troceado en fragmentos y el empaquetado complejo corren en el host (WGSL y FFT en el navegador), por lo que no es un sustituto directo del modelo original. Las tablas de agrupación y promediado de las bandas mel van incrustadas dentro del grafo ONNX.
+A diferencia de un checkpoint de PyTorch listo para usar, este repositorio contiene únicamente el núcleo de red neuronal: recibe una representación STFT precalculada por el host y devuelve máscaras complejas por bin de frecuencia. La STFT, la iSTFT, el troceado en ventanas y el empaquetado complejo se ejecutan en el host (WGSL y FFT en el navegador). El grafo incluye las tablas de gather y promedio de bandas mel, de modo que no hacen falta ficheros auxiliares de tablas.
 
-El modelo trabaja con una ventana de tiempo fija de T = 1100 tramas (unos 11 segundos a 44,1 kHz, estéreo), y los pesos están en fp16 con entradas y salidas en fp32. El repositorio ocupa aproximadamente 0,5 GB y se publicó según los metadatos el 25 de septiembre de 2026, con cero descargas y cero "likes" en el momento de la consulta.
+El repositorio pesa aproximadamente 0,5 GB y se distribuye bajo licencia Apache-2.0, la misma que los pesos originales. Según la model card, `musetric` ya no ejecuta este núcleo en producción: desde el PR `musetric/musetric#1141` utiliza un modelo destilado a partir de él, `musetric/mel-band-roformer-duality-kara2-student-onnx`. Este repositorio se mantiene para las builds que lo fijan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mel-Band RoFormer (transformer con atencion RoPE y descomposicion en bandas mel) |
-| Parametros totales | Aproximadamente 228 M (estimacion derivada del fichero de pesos fp16 de 456 MB; el autor no publica la cifra oficial) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Ventana de tiempo fija T = 1100 tramas (unos 11 s a 44,1 kHz); no es una ventana de contexto textual |
-| Tipos de cuantizacion | Pesos en fp16; entradas y salidas del grafo en fp32 |
-| Idiomas soportados | No disponible (modelo de audio; no procesa texto) |
+| Arquitectura | Mel-Band RoFormer (transformer con atención por bandas mel) |
+| Parametros totales | no disponible (pesos fp16 de 456.274.828 B en `.onnx.data`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana temporal fija T = 1100 frames (~11 s a 44,1 kHz, hop 441) |
+| Tipos de cuantizacion | fp16 en pesos, fp32 en entradas y salidas del grafo |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset `ai.onnx` 23, IR 10) con fichero externo `.onnx.data`; sin import de `com.microsoft` |
-| n_fft | 2048 |
-| Salto (hop) | 441 |
-| Frecuencia de muestreo | 44,1 kHz |
-| Canales | Estereo |
-| Bins de frecuencia | 1025 (2050 con la parte compleja) |
-| Cabezas de atencion | 8 |
-| Dimension del modelo | 384; capa intermedia de feed-forward de 1536 |
-| Forma del tensor de puntuaciones | [60, 8, T, T] en fp16 (unos 1110 MiB con T = 1100) |
-
-Ficheros del repositorio:
-
-| Fichero | Tamano | SHA256 |
-|---|---|---|
-| `duality_core_t1100.onnx` | 9.946.083 B | `2f420979a600426417b48264785364cbd62d2d81d70037f99c62baffb837d96b` |
-| `duality_core_t1100.onnx.data` | 456.274.828 B | `ba2a1daacde1608a57564c7bb24a3efe2f50388b2168143044019a6cbe3f21c6` |
+| Formato de pesos | ONNX (opset `ai.onnx` 23, IR 10), ficheros `duality_core_t1100.onnx` y `duality_core_t1100.onnx.data` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un **Mel-Band RoFormer**: un transformer que opera sobre una representacion tiempo-frecuencia descompuesta en bandas de escala mel, con embeddings rotatorios (RoPE) para codificar la posicion temporal. El grafo exportado expone una unica entrada `stft_repr` de tipo float32 y forma `[1, 2050, T, 2]` (lote, frecuencia por parte compleja, tiempo, componente real/imaginaria) y una unica salida `masks` de la misma forma, con las mascaras complejas por bin ya agregadas y promediadas desde las bandas mel. Las tablas de agrupacion y promediado mel estan incrustadas en el grafo, de modo que el host no necesita activos laterales `/tables/*`. Esta exportacion es solo de inferencia: no sirve para reentrenar ni para cargarse directamente desde PyTorch.
+El modelo es un Mel-Band RoFormer: un transformer que opera sobre una representación STFT y aplica atención sobre bandas mel, con una cabeza de máscaras que produce máscaras complejas por bin de frecuencia. La exportación ONNX conserva el transformer y la cabeza de máscaras, con las tablas de gather y promedio de bandas mel incrustadas en el grafo. La firma es `stft_repr` (float32, `[1, 2050, T, 2]`) como entrada y `masks` (float32, `[1, 2050, T, 2]`) como salida, con T = 1100.
 
-La model card detalla varias decisiones de ingenieria para que el grafo funcione en GPU moviles mediante `onnxruntime-web`. La atencion se divide a lo largo del eje de consultas en bloques de 64 filas, porque el tensor de puntuaciones escrito de una sola pieza (`[60, 8, T, T]` en fp16, unos 1110 MiB con esta ventana) excede el limite practico de binding de storage-buffer de una GPU movil (~256 MiB), que en ese caso devuelve ceros de forma silenciosa. Dividir las consultas es exacto, ya que softmax normaliza cada fila sobre el eje de claves completo. La RMSNorm usa la operacion fusionada `ai.onnx::RMSNormalization` en fp16 con `epsilon = 1e-9`, cuyo kernel de WebGPU acumula la suma de cuadrados en f32 dentro del shader; el valor de epsilon es deliberadamente mayor que el `1e-12` de una RMSNorm en fp32 para evitar `+inf` y posteriores `NaN`. Los bloques feed-forward se ejecutan por trozos de filas y la proyeccion qkv fusionada se despliega en tres proyecciones, lo que reduce el tiempo de dispatch y la memoria pico en GPU.
+La model card documenta varias decisiones de implementación relevantes para la estabilidad numérica en WebGPU. La atención se divide por el eje de consultas en bloques de 128 filas para reducir el tensor de scores por capa de `[60, 8, T, T]` a `[15, 8, 128, T]`, lo que baja el pico de 1110 MiB a 64,5 MiB en fp16 y evita el límite de 256 MiB de los storage buffers en móvil. Las RMSNorm usan el operador fusionado `ai.onnx::RMSNormalization` en fp16 con `epsilon = 1e-9`, acumulando la suma de cuadrados en f32 dentro del shader. El band split se ejecuta en fp32 porque las GPU Adreno leen los subnormales fp16 (por debajo de 6,1e-5) como cero, y entre el 12 y el 18 % de los valores de una STFT musical caen en ese rango; con el band split en fp32, la distancia respecto al proveedor CPU de onnxruntime pasa de 20-25 dB a 38-42 dB en Adreno 660 y 750.
 
-No hay informacion disponible en los materiales proporcionados sobre el numero de tokens de audio usados en el entrenamiento, la composicion del dataset ni sobre si hubo etapas de RLHF o DPO. La model card indica explicitamente que **la procedencia de los datos de entrenamiento de los pesos originales no esta documentada**. Si se conoce que el modelo original fue ajustado con fragmentos de 15 s, mientras que esta exportacion usa una ventana estatica de ~11 s.
+Los datos de entrenamiento de los pesos originales no están documentados en la model card. El modelo upstream se ajustó con fragmentos de 15 s, mientras que esta exportación usa una ventana estática de T = 1100 frames, redondeada a múltiplo de cuatro. No se detalla si hubo RLHF, DPO u otras fases de ajuste.
 
 ## Capacidades
 
-- Separacion de fuentes de audio: aislamiento de la pista vocal y del componente instrumental a partir de una mezcla musical estereo.
-- Procesamiento por mascaras espectrales: genera mascaras complejas por bin de frecuencia que el host aplica sobre la STFT y luego invierte mediante iSTFT.
-- Inferencia en navegador y en el borde: disenado para ejecutarse via `onnxruntime-web` sobre WebGPU, sin necesidad de servidor.
-- Compatibilidad con GPU moviles: incluye optimizaciones especificas (troceado de atencion y de feed-forward) para evitar los limites de binding de storage-buffers en dispositivos moviles.
-- Entrada y salida con forma estable: firma fija `[1, 2050, T, 2]`, lo que facilita integrarlo en pipelines con troceado propio.
-- No soporta: generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, function calling, agentes, multi-step reasoning ni capacidades multilingues. Es un modelo puramente audio-a-audio.
-- No dispone de modo "thinking", ni entrada/salida de audio crudo, ni conversion texto-voz o voz-texto.
+- Separación de voces e instrumental (source separation) a partir de una representación STFT precalculada.
+- Inferencia en cliente y en el borde mediante WebGPU con `onnxruntime-web`, en GPU de escritorio y móvil.
+- Salida de máscaras complejas por bin, ya agregadas y promediadas desde las bandas mel, listas para aplicarse sobre la STFT del host.
+- Ejecución sin ficheros auxiliares de tablas: las tablas de bandas mel están incrustadas en el grafo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de audio.
+- No es un checkpoint de PyTorch reutilizable en otros frameworks de entrenamiento; es una exportación solo de inferencia.
 
 ## Casos de uso
 
-- **Aplicacion web de karaoke**: el modelo puede separar la voz del acompañamiento directamente en el navegador del usuario mediante WebGPU, sin subir la cancion a un servidor, lo que reduce costes de infraestructura y mejora la privacidad.
-- **Edicion de audio en el navegador (DAW ligero)**: aislar stems de voces e instrumental para remezclar, silenciar o realzar pistas sobre la mezcla original en tiempo casi interactivo.
-- **Preprocesado de pipelines de reconocimiento de voz**: extraer la pista vocal antes de enviarla a un sistema ASR, mejorando la relacion senal-ruido en grabaciones musicales o con ruido de fondo.
-- **Generacion de stems para productores y DJs**: obtener pistas separadas (a capela y base instrumental) de forma local en el portatil, sin depender de servicios en la nube.
-- **Practica musical con pistas de acompanamiento**: eliminar la voz de una grabacion para generar una base sobre la que tocar o cantar, ejecutandose en el propio dispositivo.
-- **Procesamiento en el borde y en movil**: inferencia en GPU de telefonos (por ejemplo, Adreno 660) directamente en el navegador, util para aplicaciones de audio sin conexion.
-- **Creacion de datasets de audio**: generar pares voz/instrumental etiquetados para entrenar otros modelos de separacion o de reconocimiento musical.
-- **Aplicaciones sensibles a la privacidad**: todo el procesamiento permanece en el cliente, evitando que el audio del usuario salga del dispositivo.
+- Karaoke en el navegador: el host captura o carga una pista, calcula la STFT por ventanas de ~11 s, ejecuta el núcleo en WebGPU y aplica las máscaras para reconstruir la pista instrumental con iSTFT, todo sin subir el audio a un servidor.
+- Edición de audio en aplicaciones web: separar voces de una mezcla para aplicar procesado (compresión, reverb, corrección tonal) solo a la pista vocal dentro de un editor basado en navegador.
+- Muestreo y remezcla: extraer la pista vocal de un tema para construir bases de samples o remezclas, aprovechando que el modelo devuelve máscaras aplicables a la STFT original.
+- Procesado en el borde en dispositivos móviles: al estar empaquetado para WebGPU con bloques de atención de 128 filas y band split en fp32, es adecuado para GPUs Adreno y Mali donde un transformer completo no cabría en memoria.
+- Pipeline de audio en dos etapas: usar este núcleo como primera etapa de separación y encadenar después un modelo de transcripción o de análisis tonal sobre la pista vocal aislada.
+- Evaluación y benchmarking de separación en cliente: permite medir calidad (por ejemplo, SDR frente al proveedor CPU de onnxruntime) y latencia en distintos adaptadores WebGPU sin infraestructura de servidor.
+- Reproducción de builds fijadas: proyectos que necesitan una versión concreta del núcleo de separación pueden fijar este repositorio aunque `musetric` haya migrado al modelo estudiante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No se dispone de cifras de SDR, SIR ni SAR para ninguna de las pistas de evaluacion habituales (MUSDB18 ni similares), ni comparaciones cuantitativas con otros modelos de separacion en los materiales proporcionados.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye mediciones de fidelidad numérica del band split en fp32 frente al proveedor CPU de onnxruntime: 20-25 dB de distancia en Adreno 660 y 750 antes del cambio, y 38-42 dB después, frente a 38-42 dB en escritorio. No hay cifras de SDR, SIR ni SAR del modelo.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: los pesos ocupan unos 456 MB en fp16. El grafo esta disenado para mantener baja la memoria pico (la atencion troceada reduce el tensor de puntuaciones de ~1110 MiB a ~64,5 MiB, y un "island" en fp32 para la RMSNorm habria costado 387 MiB adicionales que se evitan). Como estimacion derivada, el consumo pico deberia situarse aproximadamente entre 0,6 y 1 GB, aunque no hay una cifra oficial publicada.
-- **GPU compatibles**: cualquier GPU con soporte de WebGPU. La model card cita explicitamente la Adreno 660 (GPU movil) como referencia de rendimiento; tambien son adecuadas GPU de escritorio y de portatil con WebGPU, como las series RTX, las GPU integradas modernas y los chips Apple de la familia M. No se mencionan A100 ni H100 porque el objetivo del modelo es la inferencia en cliente, no en servidor.
-- **Compatibilidad con GPU de consumo**: si, esta pensado para GPU de consumo y de movil; cabe en la mayoria de GPU integradas y discretas con WebGPU.
-- **Limite importante**: un binding de storage-buffer movil deja de funcionar por encima de 256 MiB independientemente del limite que declare el adaptador, por lo que la ejecucion depende de mantener los tensores pico por debajo de ese umbral.
-- **Opciones de despliegue**: `onnxruntime-web` con el execution provider de WebGPU (la libreria declarada es `onnxruntime`). El modelo no es un checkpoint de PyTorch, asi que no se puede cargar directamente en vLLM, TGI, llama.cpp u Ollama. El host debe implementar la STFT, la iSTFT, el troceado y el empaquetado complejo (codigo de `packages/ai` de `musetric`).
-- **Latencia y throughput**: la model card reporta que, sin trocear, un bloque feed-forward se ejecuta como un unico dispatch ininterrumpible de 546 ms en una Adreno 660, y que veinticuatro de esos mas otros veinticuatro de 361 ms suponen el 43 % de una ventana dentro de 48 de sus 1938 dispatches. No se proporciona la latencia total por ventana ni el throughput agregado.
+- VRAM estimada: los pesos ocupan 456.274.828 B (~435 MiB) en fp16; el grafo ONNX añade 7,3 MB. El pico de activaciones depende de la ventana y del troceado de atención; la model card cita 64,5 MiB para el tensor de scores por capa con el esquema de bloques de 128 filas, y 387 MiB si se usara un bloque RMSNorm en fp32.
+- GPU recomendadas: cualquier adaptador con soporte WebGPU; la model card menciona GPU de escritorio y GPU móviles (Adreno 660 y 750 como referencia de pruebas).
+- Cabe en GPU de consumo: sí, el tamaño de pesos (~435 MiB) es compatible con GPU de consumo con WebGPU; no se detallan modelos concretos como RTX 4090 o similares.
+- Opciones de despliegue: `onnxruntime-web` con proveedor WebGPU (uso previsto), y proveedor CPU de onnxruntime para comparación o respaldo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card indica que las mediciones de tiempos se hicieron sobre el núcleo vocal anterior (`musetric/vocal-separation-roformer-onnx`), con la misma forma de tensores, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Formato | Licencia | Notas |
+| Modelo | Tipo | Ventana | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `musetric/aname-mel-band-roformer-duality-onnx` (este) | Mel-Band RoFormer | ~228 M (estimado) | ONNX fp16 + `.onnx.data` | Apache-2.0 | Export de solo inferencia, optimizado para WebGPU; nucleo sin STFT/iSTFT |
-| `Aname-Tommy/Mel-Band-Roformer_Duality` | Mel-Band RoFormer | No disponible | Pesos PyTorch | Apache-2.0 | Modelo original del que deriva esta exportacion; ajustado con fragmentos de 15 s |
-| `musetric/vocal-separation-roformer-onnx` | RoFormer | No disponible | ONNX | No disponible | Modelo anterior de `musetric`, con el mismo transformer y una cabecera de mascara mas grande; las formas coinciden |
-| Demucs (htdemucs) | Arquitectura hibrida (convoluciones + transformer) | No disponible | Pesos PyTorch (y conversiones de la comunidad) | MIT (segun su publicacion habitual) | Alternativa ampliamente usada en separacion de fuentes; no comparable directamente en formato ni en despliegue WebGPU |
+| `musetric/aname-mel-band-roformer-duality-onnx` (este) | Mel-Band RoFormer, ONNX fp16, WebGPU | T = 1100 (~11 s) | Apache-2.0 | Hugging Face, ~0,5 GB | Núcleo de red; requiere host para STFT/iSTFT |
+| `Aname-Tommy/Mel-Band-Roformer_Duality` | Mel-Band RoFormer, pesos originales | Ajustado con fragmentos de 15 s | Apache-2.0 | Hugging Face | Modelo base del que deriva esta exportación |
+| `musetric/mel-band-roformer-duality-kara2-student-onnx` | Estudiante destilado, ONNX | no disponible | no disponible | Hugging Face | Sustituye a este núcleo en `musetric` desde el PR #1141 |
+| `musetric/vocal-separation-roformer-onnx` | RoFormer vocal, ONNX | Misma forma de tensores | no disponible | Hugging Face | Núcleo anterior; usado para medir tiempos de esta exportación |
 
-No se dispone de datos de rendimiento (SDR/SIR/SAR) para ninguno de estos modelos en la informacion proporcionada, por lo que la comparacion se limita a arquitectura, formato, licencia y disponibilidad.
+No se dispone de datos de parámetros ni de rendimiento de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Ventana de tiempo fija**: la exportacion funciona con una unica ventana estatica T = 1100 (unos 11 s), redondeada a un multiplo de cuatro. El modelo original se ajusto con fragmentos de 15 s, por lo que existe un desajuste entre el entrenamiento y la ventana de inferencia.
-- **No es autonomo**: no sirve para uso independiente. Requiere un host que calcule la STFT de entrada, aplique las mascaras por bin y ejecute la iSTFT; sin ese codigo (por ejemplo, `packages/ai` de `musetric`) el grafo no produce audio util.
-- **Solo inferencia**: no se puede usar en otros frameworks de entrenamiento ni como punto de partida para reentrenar.
-- **Procedencia de datos no documentada**: el autor indica que la procedencia de los datos de entrenamiento de los pesos originales es desconocida, lo que impide evaluar sesgos o cobertura del dataset musical.
-- **Riesgo de artefactos y alucinacion espectral**: como todo modelo de separacion de fuentes, puede introducir artefactos, sangrado entre pistas o mascaras imprecisas en pasajes con instrumentacion densa; no hay evaluacion publicada que cuantifique este riesgo.
-- **Dependencia de WebGPU**: la ejecucion esta ligada a `onnxruntime-web` y al execution provider de WebGPU; entornos sin soporte de WebGPU no podran ejecutarlo de la forma prevista.
-- **Limite practico de memoria en movil**: los bindings de storage-buffer en GPU moviles fallan por encima de 256 MiB y devuelven ceros silenciosamente, por lo que cualquier modificacion del grafo que aumente los tensores pico puede romper la salida sin error visible.
-- **Licencia**: Apache-2.0 permite uso comercial, pero se recomienda verificar la licencia y los terminos del modelo original (`Aname-Tommy/Mel-Band-Roformer_Duality`) antes de explotarlo en produccion.
-- **Adopcion nula constatada**: el repositorio muestra cero descargas y cero "likes", por lo que no hay senales de uso en produccion ni validacion por parte de terceros.
+- Ventana temporal fija de T = 1100 frames (~11 s), redondeada a múltiplo de cuatro; el modelo upstream se ajustó con fragmentos de 15 s, por lo que la ventana es más corta que la de entrenamiento.
+- No es un checkpoint de PyTorch utilizable directamente: sin un host que calcule la STFT, aplique las máscaras y ejecute la iSTFT, el modelo no produce audio.
+- La procedencia de los datos de entrenamiento de los pesos originales no está documentada, lo que dificulta evaluar sesgos y riesgos de derechos sobre el material de entrenamiento.
+- La exportación es solo de inferencia; no sirve para reentrenar ni para integrarse en otros frameworks de entrenamiento.
+- El band split en fp32 es necesario para evitar errores en GPU Adreno; ejecuciones en fp16 completo en esos adaptadores degradan la calidad de las máscaras entre 20 y 25 dB.
+- El uso de `epsilon = 1e-9` en las RMSNorm fp16 evita NaN en filas con valores muy pequeños (bordes de STFT con padding, tramas silenciosas, características de banda muerta); cambiar ese valor puede reintroducir inestabilidad numérica.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los pesos upstream y del material de entrenamiento no documentado.
+- El proyecto ya no usa este núcleo en producción; quien lo adopte debe asumir que no recibirá mejoras y que la alternativa activa es el modelo estudiante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/musetric/aname-mel-band-roformer-duality-onnx
-- Modelo base (pesos originales): https://huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality
-- Repositorio del runtime `musetric` (codigo del host, `packages/ai`): https://github.com/musetric/musetric
-- Modelo anterior de referencia de `musetric`: https://huggingface.co/musetric/vocal-separation-roformer-onnx
-- Referencia arXiv asociada en las etiquetas del modelo: https://arxiv.org/abs/2310.01809
+- Repositorio Hugging Face: https://huggingface.co/musetric/aname-mel-band-roformer-duality-onnx
+- Modelo base: https://huggingface.co/Aname-Tommy/Mel-Band-Roformer_Duality
+- Modelo estudiante sustituto: https://huggingface.co/musetric/mel-band-roformer-duality-kara2-student-onnx
+- Núcleo vocal anterior: https://huggingface.co/musetric/vocal-separation-roformer-onnx
+- Repositorio `musetric`: https://github.com/musetric/musetric
+- PR de migración al estudiante: https://github.com/musetric/musetric/pull/1141
+- Issue sobre precisión en Adreno: https://github.com/musetric/musetric/issues/971
+- Paper de referencia (arXiv:2310.01809): https://arxiv.org/abs/2310.01809

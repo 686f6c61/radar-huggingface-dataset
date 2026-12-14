@@ -5,7 +5,7 @@
   "author": "prasanna513",
   "url": "https://huggingface.co/prasanna513/gpt-oss-20b-expense-audit-grpo",
   "created_at": "2026-12-07T11:02:16.000Z",
-  "updated_at": "2026-12-13T04:31:55.000Z",
+  "updated_at": "2026-12-14T06:27:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

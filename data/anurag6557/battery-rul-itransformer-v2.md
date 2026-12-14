@@ -2,91 +2,92 @@
 
 ## Resumen
 
-`battery-rul-itransformer-v2` es un conjunto de pesos publicados por el usuario anurag6557 en Hugging Face para la predicción del estado de salud (SOH) y de la vida útil restante (RUL, *remaining useful life*) de celdas de batería. El modelo se apoya en una arquitectura iTransformer de un solo canal, adaptada a series temporales de degradación electroquímica, y combina cabezas de regresión cuantílica multi-horizonte con regresión cuantílica conformalizada (CQR) para producir intervalos de predicción con cobertura nominal del 90 %.
+iTransformer-v2 es un conjunto de pesos para predicción de estado de salud (SOH) y vida útil restante (RUL) de celdas de ion-litio, publicado por el usuario anurag6557 en Hugging Face bajo licencia MIT. No es un modelo de lenguaje: se trata de un modelo de series temporales basado en iTransformer (atención invertida sobre canales) que predice SOH a horizontes de 1, 10, 25, 50 y 100 ciclos y RUL hasta el 80 % de SOH, con intervalos de predicción calibrados mediante CQR (conformalized quantile regression) con cobertura objetivo del 90 %.
 
-El modelo se ha entrenado sobre celdas agrupadas de los conjuntos NASA, CALCE y Toyota/MIT-Stanford, reservando celdas de calibración que nunca se usaron en el entrenamiento. El repositorio incluye los pesos en PyTorch (`forecast.pt`, `rul.pt`), exportaciones ONNX con preprocesado y postprocesado integrados, y metadatos de despliegue (`deploy_meta.json`) con las correcciones CQR, estadísticos de detección de out-of-distribution y la traza de procedencia.
+El repositorio incluye dos variantes: un modelo de laboratorio (`itransformer_sc`) de un solo canal que requiere el historial de SOH y un log de capacidad, y modelos de campo por protocolo (NASA, CALCE y Toyota) que no requieren historial de SOH y usan características específicas de cada protocolo. Los pesos ocupan aproximadamente 1 MB, con un límite de 250 000 parámetros en la receta de entrenamiento, y se exportan a ONNX con el preprocesado y postprocesado integrados, lo que permite ejecución en navegador mediante ONNX Runtime Web.
 
-Es relevante para investigadores y desarrolladores que trabajan en mantenimiento predictivo de sistemas de almacenamiento de energía, ya que ofrece una vía reproducible (licencia MIT, exportación ONNX) para estimar RUL con incertidumbre cuantificada. No obstante, el propio autor lo declara como demostración de investigación: los intervalos solo se sostienen para celdas parecidas a las del entrenamiento, y la RUL para químicas o protocolos no vistos es poco fiable. El repositorio no contiene datos de benchmarks ni de idiomas, y el tamaño del repo es de 0.0 GB.
+Su relevancia es acotada: el propio autor lo destina a investigación y demostración, no a producción, y advierte de que cada modelo solo es válido para el protocolo con el que se entrenó.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | iTransformer de un solo canal (transformer sobre series temporales con atención invertida), con cabezas de regresión cuantílica multi-horizonte y CQR |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada: historial de SOH y resúmenes causales de SOH) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch y ONNX en precisión original) |
-| Idiomas soportados | no disponible (modelo numérico de series temporales, sin componente de lenguaje) |
+| Arquitectura | iTransformer (atención invertida sobre canales), variante de un solo canal (SC) en laboratorio y variantes de campo por protocolo |
+| Parametros totales | Aproximadamente 250 k como máximo (pesos de unos 1 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto de lenguaje; lookback de 32 o 64 ciclos en campo (NASA 64, CALCE 32, Toyota 128/32/32 según horizonte) |
+| Tipos de cuantizacion | No disponible (exportación a ONNX, sin cuantizaciones publicadas) |
+| Idiomas soportados | No aplica (modelo de series temporales; la model card no declara idiomas) |
 | Licencia | MIT |
 | Formato de pesos | PyTorch (`forecast.pt`, `rul.pt`) y ONNX (`forecast.onnx`, `rul.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una variante iTransformer de un solo canal: la entrada es el historial de SOH junto con resúmenes causales de SOH, y la salida se produce mediante cabezas de regresión cuantílica directa multi-horizonte para horizontes de 1, 10, 25, 50 y 100 ciclos (tarea `forecast`) y para el número de ciclos hasta el 80 % de SOH (tarea `rul`). La cuantificación de incertidumbre se realiza mediante regresión cuantílica conformalizada (CQR) con intervalos objetivo del 90 %, cuyas correcciones quedan registradas en `deploy_meta.json`.
+El modelo emplea iTransformer, una variante de transformer que aplica la atención sobre la dimensión de canales en lugar de sobre la dimensión temporal. La variante de laboratorio (`itransformer_sc`) toma como entrada el historial de SOH y resúmenes causales de SOH, normalizando la capacidad por la media de los primeros 5 ciclos. La salida son cabezas cuantílicas multi-horizonte directas (q = 0,05 a 0,95, pérdida pinball) para SOH en h = 1, 10, 25, 50 y 100, y para RUL hasta el 80 % de SOH. Los intervalos se obtienen mediante CQR con alpha = 0,1, calibrados sobre celdas no vistas en entrenamiento; la cobertura en el conjunto de calibración es de aproximadamente 0,9000 en todos los horizontes.
 
-El entrenamiento se realizó sobre celdas agrupadas de NASA, CALCE y Toyota/MIT-Stanford, con celdas de calibración excluidas del entrenamiento. La cobertura empírica en el conjunto de calibración tras aplicar CQR es de aproximadamente 0.9000 en todas las cabezas (por ejemplo, 0.9000378 para el horizonte de 1 ciclo en `forecast` y 0.9000733 para `rul`), lo que indica que la calibración conformal alcanza la cobertura nominal. No se especifican en la información disponible el número de tokens, la composición detallada del dataset, ni si hubo RLHF o DPO (procedimientos no aplicables a este tipo de modelo).
+Los modelos de campo se entrenan uno por protocolo (NASA con 3 celdas de entrenamiento y 1 reservada, CALCE con 3 y 1, Toyota con 41 y 83) porque las señales de campo son específicas de cada protocolo: las ventanas de voltaje difieren (NASA/CALCE 3,85-4,15 V; Toyota 3,50-3,58 V) y un desplazamiento de lote dentro de un mismo dataset ya rompe las señales. Se usa un ensamble cross-fit de submodelos de pliegues internos (3 para NASA, 3 para CALCE, 5 para Toyota) promediados y exportados como un único grafo ONNX por tarea. El guardia OOD se basa en la distancia del vector de canales escalado del último ciclo respecto a los ciclos de entrenamiento (percentil 99 de entrenamiento, covarianza diagonal o Ledoit-Wolf), con indicadores de canales ausentes e historiales más cortos que el lookback.
 
 ## Capacidades
 
-- Predicción de SOH multi-horizonte a 1, 10, 25, 50 y 100 ciclos.
-- Predicción de RUL: número de ciclos hasta alcanzar el 80 % de SOH.
-- Cuantificación de incertidumbre mediante intervalos conformales al 90 % (CQR).
-- Detección de out-of-distribution mediante estadísticos registrados en `deploy_meta.json`.
-- Exportación ONNX con preprocesado y postprocesado integrados para servir el modelo en producción.
-- Entrada numérica de series temporales; no dispone de capacidades de texto, visión, audio, tool calling ni agentes.
+- Predicción de SOH a horizontes de 1, 10, 25, 50 y 100 ciclos.
+- Predicción de RUL hasta el 80 % de SOH.
+- Estimación de incertidumbre mediante intervalos conformales CQR (alpha = 0,1, cobertura objetivo 0,90).
+- Detección de entradas fuera de distribución (OOD) mediante distancia al conjunto de entrenamiento, con indicadores de canales ausentes e historial insuficiente.
+- Ejecución en navegador con ONNX Runtime Web, con el paso CQR y la comprobación OOD portados a JavaScript y verificados frente a Python.
+- Dos modos de entrada: con historial de SOH (modelo de laboratorio) y sin historial de SOH (modelos de campo por protocolo).
+- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües.
 
 ## Casos de uso
 
-- Mantenimiento predictivo de flotas de baterías: estimar la RUL de cada celda a partir del historial de SOH y priorizar su sustitución antes de degradar por debajo del 80 % de SOH.
-- Planificación de garantías y contratos de servicio: usar los intervalos conformales al 90 % para acotar la vida útil esperada y dimensionar coberturas con incertidumbre explícita.
-- Gestión de energía en sistemas estacionarios: programar la reserva de capacidad y las ventanas de recarga en función de la SOH proyectada a 1, 10 y 25 ciclos.
-- Investigación en envejecimiento de celdas: comparar curvas de degradación entre químicas y protocolos, usando la cobertura conformal como criterio de validez de las predicciones.
-- Integración en pipelines de telemetría: servir `forecast.onnx` y `rul.onnx` con pre/postprocesado integrado para inferencia de baja latencia en entornos con PyTorch u ONNX Runtime.
-- Detección de celdas anómalas en producción: emplear los estadísticos OOD de `deploy_meta.json` para marcar celdas cuya distribución no se parece a la del entrenamiento y derivarlas a revisión manual.
-- Evaluación de modelos de RUL: usar las celdas de calibración excluidas del entrenamiento como referencia reproducible para comparar alternativas bajo la misma licencia MIT.
+- Investigación en degradación de baterías: el modelo permite estimar SOH y RUL sobre celdas cuyo ciclado se parezca a los protocolos NASA, CALCE o Toyota, y evaluar la fiabilidad de la estimación mediante la cobertura de los intervalos conformales.
+- Demostración interactiva en navegador: los grafos ONNX con preprocesado y postprocesado integrados, junto al paso CQR portado a JavaScript, permiten ejecutar la inferencia en cliente sin backend, como en el Space del autor.
+- Análisis comparativo de protocolos: los modelos de campo por protocolo sirven para estudiar cómo cambia el rendimiento bajo desplazamiento de protocolo, por ejemplo en Toyota test2, donde iTransformer obtiene 1,55 %SOH frente a al menos 2,19 %SOH de las alternativas.
+- Validación de pipelines de mantenimiento predictivo en laboratorio: el modelo de un solo canal solo necesita historial de SOH y un log de capacidad, lo que reduce los requisitos de instrumentación frente a variantes multicanal.
+- Detección de datos anómalos o incompletos: el guardia OOD y los indicadores de canales ausentes permiten marcar ciclos que no se parecen a los de entrenamiento antes de aceptar una predicción.
+- Docencia y prototipado de incertidumbre conformal: el repositorio incluye recetas, tablas de benchmarks y ADRs que documentan las decisiones de calibración y despliegue, útiles como ejemplo reproducible de CQR en series temporales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado es la cobertura empírica en el conjunto de calibración tras CQR:
-
-| Tarea | Horizonte | Cobertura observada (objetivo 0.90) |
-|---|---|---|
-| forecast | 1 | 0.9000378 |
-| forecast | 10 | 0.9000680 |
-| forecast | 25 | 0.9000476 |
-| forecast | 50 | 0.9000713 |
-| forecast | 100 | 0.9000758 |
-| rul | 0 | 0.9000733 |
-
-No se proporcionan métricas de error (MAE, RMSE, etc.) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona tablas generadas en `reports/tables/` y un veredicto sobre el ranking de modelos (LSTM con 2,25 frente a iTransformer con 2,33 en el ranking global), pero no se incluyen en la información proporcionada los valores completos de MMLU, HumanEval, GSM8K ni equivalentes, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repo es de 0.0 GB y no se especifica el número de parámetros, por lo que no puede estimarse con rigor.
-- GPU recomendadas: no disponible. Al tratarse de un transformer pequeño orientado a series temporales, es probable que quepa en GPU de consumo, pero la información proporcionada no lo confirma.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: PyTorch (`forecast.pt`, `rul.pt`) y ONNX Runtime (`forecast.onnx`, `rul.onnx` con pre/postprocesado integrado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: inferior a 1 MB para los pesos; el modelo cabe en CPU sin GPU dedicada.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para la inferencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso en navegador mediante ONNX Runtime Web.
+- Opciones de despliegue: PyTorch (`forecast.pt`, `rul.pt`), ONNX Runtime en Python y ONNX Runtime Web en navegador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye alternativas comparables de la misma categoría (predicción de RUL con iTransformer y CQR), ni datos de rendimiento que permitan una comparación objetiva.
+| Modelo | Parametros | Contexto / lookback | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| iTransformer-v2 (este modelo) | Hasta 250 k | 32-128 ciclos según protocolo | Ranking global 2,33; Toyota test2 SOH 1,55 %SOH | MIT | Hugging Face y GitHub |
+| LSTM (referencia del autor) | No disponible | No disponible | Ranking global 2,25; Toyota test2 SOH al menos 2,19 %SOH | No disponible | Referencia interna del repositorio |
+| Variante multicanal de iTransformer | No disponible | No disponible | Estadísticamente empatada con la variante SC en la mayoría de condiciones | No disponible | Referencia interna del repositorio |
 
 ## Limitaciones y advertencias
 
-- Uso previsto declarado como demostración de investigación; no está validado para producción crítica.
-- Los intervalos conformales solo se sostienen para celdas parecidas a las del entrenamiento.
-- La RUL para químicas o protocolos no vistos es poco fiable, según el propio autor.
-- Riesgo de alucinación no aplicable en el sentido de lenguaje, pero sí de extrapolación incorrecta fuera de distribución.
-- Sesgos conocidos: no disponibles; el modelo está entrenado sobre NASA, CALCE y Toyota/MIT-Stanford, por lo que puede estar sesgado hacia esas químicas y protocolos de ciclado.
-- Sin datos de idiomas ni de contexto de texto; es un modelo numérico de series temporales.
-- Licencia MIT: permite uso comercial, pero no se ofrece ninguna garantía de exactitud ni de idoneidad para un propósito concreto.
-- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado, lo que indica ausencia de validación comunitaria.
-- No se dispone de información sobre parámetros, contexto, cuantizaciones ni latencia, lo que dificulta el dimensionamiento de despliegues.
+- Uso previsto exclusivamente de investigación y demostración; el autor no lo respalda para producción.
+- Específico de protocolo: un modelo solo es válido para el protocolo con el que se entrenó; otras químicas, protocolos de carga o temperaturas no están soportados.
+- El guardia OOD es débil: marca aproximadamente el 6 % de los ciclos de Toyota test2 y no puede calibrarse en NASA con 3 celdas de entrenamiento (B0018 se marca casi siempre).
+- La transferencia zero-shot entre químicas falla, según el ADR-0012 citado en la model card.
+- Los intervalos conformales subcubren bajo desplazamiento de protocolo en Toyota test2.
+- El modelo de laboratorio requiere un log de capacidad, que no siempre está disponible en usuarios públicos.
+- No hay datos de sesgos, alucinación ni rendimiento multilingüe porque no es un modelo de lenguaje.
+- La licencia MIT permite uso comercial, pero el autor restringe el uso previsto a investigación y demostración.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anurag6557/battery-rul-itransformer-v2
-- Demo Space: https://huggingface.co/spaces/anurag6557/battery-rul-itransformer-v2
-- Repositorio de código, benchmark y limitaciones: https://github.com/anuragjha6557/battery-rul-transformers
+- Hugging Face: https://huggingface.co/anurag6557/battery-rul-itransformer-v2
+- Repositorio GitHub: https://github.com/anuragjha6557/battery-rul-transformers
+- Demo (Space): https://huggingface.co/spaces/anurag6557/battery-rul-itransformer-v2
+- ADR-0006 (límite de parámetros): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0006-equal-budget-tuning.md
+- ADR-0008 (hallazgos de baseline): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0008-baseline-findings.md
+- ADR-0011 (método de incertidumbre): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0011-uq-method.md
+- ADR-0012 (transferencia entre químicas): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0012-toyo (enlace truncado en la información proporcionada)
+- ADR-0014 (selección final de modelo): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0014-final-model-selection.md
+- ADR-0015 (despliegue): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0015-deployment.md
+- ADR-0018 (política de outliers e entradas de campo): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0018-outlier-policy-and-field-inputs.md
+- ADR-0021 (veredicto de iTransformer en campo): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0021-itransformer-field-verdict.md
+- ADR-0022 (despliegue en campo): https://github.com/anuragjha6557/battery-rul-transformers/blob/main/docs/decisions/0022-field-deployment.md

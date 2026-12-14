@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mistyeye2088/PinPoint-175M",
+  "slug": "mistyeye2088-pinpoint-175m",
+  "author": "mistyeye2088",
+  "url": "https://huggingface.co/mistyeye2088/PinPoint-175M",
+  "created_at": "2026-12-12T11:40:14.000Z",
+  "updated_at": "2026-12-14T12:11:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "gui-grounding",
+    "computer-use",
+    "cpu-inference",
+    "florence2",
+    "single-pass",
+    "en",
+    "zh",
+    "base_model:microsoft/Florence-2-base",
+    "base_model:quantized:microsoft/Florence-2-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 45548756827,
+  "storage_human": "45.5 GB",
+  "context_length": null,
+  "base_model": "microsoft/Florence-2-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

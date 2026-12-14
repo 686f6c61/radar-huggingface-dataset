@@ -2,100 +2,101 @@
 
 ## Resumen
 
-tinystories-arm 124M chat (SFT) es un modelo de lenguaje de tipo GPT entrenado desde cero por el desarrollador independiente aramkris, y publicado como versión conversacional del modelo base tinystories-arm 124m base. Se trata de un modelo de 124 millones de parámetros ajustado mediante supervisión (SFT) sobre 409.000 conversaciones del conjunto smol-smoltalk, con cálculo de pérdida únicamente sobre las palabras del asistente. El entrenamiento requirió 11.284 actualizaciones y 19 minutos en una GPU A100 de Google Colab, lo que da una idea de su escala deliberadamente mínima.
+`aramkris/tinystories-arm-124m-chat-sft` es la version de chat (instruida mediante SFT) del modelo base `aramkris/fineweb-edu-124m-base`, un GPT de 124 millones de parametros entrenado desde cero dentro del proyecto `tinystories-ARM-model`. Lo desarrolla el usuario de Hugging Face `aramkris` y esta pensado como experimento educativo y de investigacion sobre el ciclo completo de entrenamiento (preentrenamiento, SFT y, en un modelo hermano, DPO) en modelos de lenguaje de escala reducida.
 
-El modelo responde en un formato de texto plano `User: …` / `Assistant: …`, sin tokens especiales, y cierra sus respuestas con el token `<|endoftext|>`. No emplea plantillas de chat propietarias ni herramientas de tokenización adicionales: usa la codificación GPT-2 de tiktoken. Su relevancia es fundamentalmente educativa y experimental: sirve como banco de pruebas reproducible para estudiar el efecto del ajuste por instrucciones y del DPO en modelos muy pequeños, no como un asistente de producción.
+El modelo parte del base preentrenado sobre datos de tipo FineWeb-Edu y se ajusta con 409.000 conversaciones del dataset `smol-smoltalk`, calculando la perdida unicamente sobre las palabras del asistente. El resultado es un modelo que responde en un formato plano `User: ...` / `Assistant: ...` sin tokens especiales y que termina sus respuestas con `<|endoftext|>`. Su interes practico es limitado: sirve como referencia reproducible de un pipeline de SFT de bajo coste (11.284 actualizaciones, 19 minutos en una A100 de Colab), no como asistente de produccion.
 
-La model card es explícita sobre sus límites: el modelo "responde con la forma correcta pero con el conocimiento del modelo base: verosímil y a menudo erróneo en los hechos". La puntuación media en cinco benchmarks cae de 42,3 en el modelo base a 38,5 tras el SFT, lo que cuantifica el coste del ajuste por instrucciones en esta escala.
+La relevancia actual es metodologica: demuestra que un modelo de 124M puede aprender el formato de conversacion, aunque conserva el conocimiento del modelo base y produce respuestas plausibles pero a menudo incorrectas en terminos factuales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT (transformer decoder-only) entrenado desde cero |
-| Parámetros totales | 124M |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | GPT (transformer decoder-only), entrenado desde cero en `tinystories-ARM-model` |
+| Parametros totales | 124M (segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en PyTorch, `best_model_params.pt`) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), configuración en `model_config.json` |
+| Formato de pesos | PyTorch (`best_model_params.pt`) |
+| Tamano del repositorio | 0,5 GB |
+| Modelo base | `aramkris/fineweb-edu-124m-base` |
+| Datasets de SFT | `HuggingFaceTB/smol-smoltalk` (409K conversaciones) |
+| Datasets de preentrenamiento | `BaoMinhTran/mini-fineweb-edu`, `HuggingFaceTB/cosmopedia` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de estilo GPT con 124 millones de parámetros, entrenado desde cero dentro del proyecto tinystories-ARM-model. El ajuste supervisado (SFT) se realizó sobre 409.000 conversaciones del dataset HuggingFaceTB/smol-smoltalk, con la particularidad de que la función de pérdida se calcula solo sobre los tokens generados por el asistente, no sobre los del usuario. El proceso completo constó de 11.284 actualizaciones y se ejecutó en 19 minutos sobre una A100 de Colab.
+El modelo es un GPT decoder-only de 124 millones de parametros entrenado desde cero en el repositorio `a-ramakrishnan/tinystories-ARM-model`. El preentrenamiento del modelo base utiliza datos de `BaoMinhTran/mini-fineweb-edu` y `HuggingFaceTB/cosmopedia`, orientados a texto educativo y sintetico en ingles.
 
-El modelo base se entrenó con una mezcla de datasets que incluye BaoMinhTran/mini-fineweb-edu y HuggingFaceTB/cosmopedia, según los metadatos del repositorio. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO en esta variante (existe una variante DPO separada, tinystories-arm-124m-chat-dpo). Tampoco se detalla la innovación arquitectónica concreta que justifica el sufijo "ARM" del proyecto; la información disponible no permite confirmar si se trata de una variante de atención o de una convención de nombres del autor.
+El ajuste de instrucciones (SFT) se realiza sobre 409.000 conversaciones de `HuggingFaceTB/smol-smoltalk`, con la perdida calculada solo sobre los tokens del asistente. El entrenamiento completo de SFT requirio 11.284 actualizaciones y 19 minutos en una GPU A100 de Google Colab. El formato de conversacion es plano, sin tokens especiales: las rondas se escriben como `User: ...` y `Assistant: ...`, y la respuesta termina con el token `<|endoftext|>`. No se documenta el uso de RLHF ni DPO en este modelo; existe un modelo hermano con DPO adicional (`aramkris/fineweb-edu-124m-chat-dpo`).
 
 ## Capacidades
 
-- Generación de texto conversacional en formato `User: …` / `Assistant: …` sin tokens especiales.
-- Respuesta a preguntas simples en inglés, con cierre explícito mediante `<|endoftext|>`.
-- Capacidad de mantener un turno de conversación con estructura de diálogo aprendida por imitación.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- Multilingüismo limitado al inglés; no se declaran otros idiomas.
-- No dispone de modo thinking, visión, audio ni otras modalidades.
-- Conocimiento factual limitado al del modelo base, con alta tasa de error en hechos.
+- Generacion de texto en ingles en formato conversacional de un turno o multi-turno con el esquema `User:` / `Assistant:`.
+- Aprendizaje del formato de respuesta y de la longitud de respuesta tras el SFT.
+- Terminacion de respuestas mediante `<|endoftext|>` (en el 70 % de las respuestas evaluadas con decodificacion greedy).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigación educativa sobre ajuste por instrucciones: el modelo permite reproducir en minutos el pipeline completo de SFT sobre un corpus pequeño y medir el coste en rendimiento respecto al modelo base, gracias a su tamaño de 124M y a su entrenamiento en una sola A100.
-- Experimentación con formatos de chat sin tokens especiales: útil para estudiar cómo afecta el formato `User:` / `Assistant:` al comportamiento del modelo frente a plantillas con tokens dedicados.
-- Comparación SFT frente a DPO: junto con la variante DPO del mismo autor, permite analizar empíricamente la reducción de repeticiones (12,4% de 4-gramas repetidos en SFT frente a 6,5% en DPO) manteniendo un rendimiento similar en benchmarks.
-- Generación de texto creativo de dominio acotado: adecuado para prototipos de historias cortas o diálogos sintéticos donde la veracidad factual no es crítica y se prioriza la latencia y el coste mínimo.
-- Docencia y demostraciones de inferencia local: con 124M de parámetros y pesos en PyTorch, se puede cargar en CPU para clases o talleres sobre funcionamiento interno de un GPT.
-- Pruebas de infraestructura de despliegue: sirve como modelo de juguete para validar pipelines de carga, tokenización con tiktoken y evaluación antes de escalar a modelos mayores.
-- Estudio de alucinación en modelos pequeños: su comportamiento "verosímil pero a menudo erróneo" lo convierte en un caso controlado para medir la relación entre tamaño y fidelidad factual.
+- Experimentos academicos de SFT: el modelo sirve como caso de estudio reproducible de un pipeline completo de ajuste de instrucciones sobre un GPT de 124M, con hiperparametros y tiempos documentados.
+- Docencia sobre entrenamiento de LLM: permite mostrar en clase el efecto del SFT sobre un modelo base y comparar metricas (perdida en respuestas de referencia, repeticion de 4-gramas, tasa de terminacion).
+- Comparacion SFT frente a DPO: junto con el modelo hermano `fineweb-edu-124m-chat-dpo`, permite medir el impacto del DPO en la repeticion de n-gramas (12,4 % frente a 6,5 %) y en la tasa de finalizacion (70 % frente a 86 %).
+- Pruebas de infraestructura de inferencia: por su tamano reducido, es util para validar scripts de carga de modelos PyTorch, tokenizacion con `tiktoken` y generacion en CPU antes de pasar a modelos mayores.
+- Generacion de texto corto en ingles en entornos con recursos muy limitados: puede ejecutarse en CPU y en GPUs de gama baja, aunque la calidad factual es baja.
+- Evaluacion de riesgos de alucinacion: el propio autor lo propone como ejemplo de "respuestas con la forma correcta pero con el conocimiento del modelo base", util para estudiar alucinacion en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 100 preguntas reservadas con decodificación greedy:
+Datos publicados por el autor en la model card, medidos sobre 100 preguntas retenidas con decodificacion greedy:
 
-| Modelo | Pérdida en respuestas de referencia | 4-gramas repetidos | Respuestas que terminan | Media en benchmarks |
+| Modelo | Perdida en respuestas de referencia | 4-gramas repetidos | Respuestas que terminan | Media en cinco benchmarks |
 |---|---|---|---|---|
-| Este modelo (SFT) | 1,156 | 12,4% | 70% | 38,5 |
-| SFT + DPO | 1,196 | 6,5% | 86% | 38,4 |
-| Modelo base | no disponible | no disponible | no disponible | 42,3 |
+| Este modelo (SFT) | 1,156 | 12,4 % | 70 % | 38,5 |
+| SFT + DPO (`fineweb-edu-124m-chat-dpo`) | 1,196 | 6,5 % | 86 % | 38,4 |
+| Modelo base (`fineweb-edu-124m-base`) | no disponible | no disponible | no disponible | 42,3 |
 
-No se detalla en la información disponible qué cinco benchmarks componen la media ni los resultados individuales por benchmark (MMLU, HumanEval, GSM8K u otros).
+El autor indica que el ajuste de instrucciones cuesta aproximadamente 4 puntos en la media de los cinco benchmarks respecto al modelo base. No se detallan los nombres de esos cinco benchmarks ni los resultados individuales por tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa para 124M de parámetros; el repositorio ocupa 0,5 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el entrenamiento se realizó en una A100 de Colab, pero la inferencia no requiere hardware de datacenter.
-- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) y también en CPU, como demuestra el ejemplo de la model card que carga el modelo con `"cpu"`.
-- Opciones de despliegue: el proyecto oficial proporciona `infra.model_store` para descargar pesos e `inference.load_model` / `sft.answer` para inferencia en PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; el tiempo de entrenamiento de 19 minutos en A100 sugiere una inferencia muy rápida, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma explicita; con 124M de parametros en precision completa (FP32) los pesos ocupan aproximadamente 0,5 GB, y en FP16/bf16 aproximadamente 0,25 GB, mas el coste de activaciones y cache KV.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entreno el SFT en una A100 de Colab, pero la inferencia puede hacerse en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM; tambien en CPU.
+- Opciones de despliegue: el codigo de referencia del repositorio `a-ramakrishnan/tinystories-ARM-model` usa PyTorch puro con `tiktoken` (encoding `gpt2`) y carga de `best_model_params.pt`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ni versiones GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| tinystories-arm 124M chat (SFT) | 124M | no disponible | MIT | PyTorch | Ajustado sobre smol-smoltalk; media de 38,5 en cinco benchmarks |
-| tinystories-arm 124M chat (DPO) | 124M | no disponible | MIT | PyTorch | Misma base con DPO; menos repetición (6,5%) y más cierres correctos (86%) |
-| tinystories-arm 124M base | 124M | no disponible | MIT | PyTorch | Sin ajuste por instrucciones; media de 42,3 en los mismos benchmarks |
-
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|
+| `aramkris/tinystories-arm-124m-chat-sft` | 124M | no disponible | MIT | SFT sobre smol-smoltalk; media 38,5 en cinco benchmarks |
+| `aramkris/fineweb-edu-124m-chat-dpo` | 124M | no disponible | MIT | Version con DPO; menos repeticion (6,5 % de 4-gramas) y mas terminacion (86 %) |
+| `aramkris/fineweb-edu-124m-base` | 124M | no disponible | MIT | Modelo base sin SFT; media 42,3 en cinco benchmarks |
+| Alternativas de la misma categoria (p. ej. GPT-2 small o TinyStories) | no disponible | no disponible | no disponible | No se proporcionan datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Conocimiento factual muy limitado: el propio autor advierte que las respuestas son "verosímiles y a menudo erróneas en los hechos", heredadas del modelo base.
-- Alta tasa de repetición: el 12,4% de 4-gramas repetidos en la variante SFT indica tendencia a la redundancia.
-- Solo el 70% de las respuestas termina correctamente con `<|endoftext|>`; el 30% restante puede quedar truncado o sin cierre.
-- El ajuste por instrucciones degrada el rendimiento en benchmarks: de 42,3 a 38,5 de media, una pérdida de unos 4 puntos.
-- Idiomas: únicamente inglés; no se declara soporte multilingüe.
-- Longitud de contexto no documentada; no apto para tareas que requieran ventanas largas sin verificación previa.
-- Sin soporte documentado de tool calling, agentes ni modos de razonamiento extendido.
-- Licencia MIT: permite uso comercial, pero el modelo no es adecuado para producción por su fiabilidad factual y su tasa de truncamiento.
-- Formato de pesos exclusivamente PyTorch (`.pt`), sin versiones GGUF ni safetensors publicadas, lo que limita su integración en ecosistemas de inferencia estándar.
+- Alucinacion factual: el autor advierte explicitamente de que el modelo "responde con la forma correcta pero con el conocimiento del modelo base: plausible y a menudo incorrecto en hechos".
+- Repeticion: el 12,4 % de las respuestas contienen 4-gramas repetidos con decodificacion greedy.
+- Terminacion incompleta: solo el 70 % de las respuestas terminan correctamente con `<|endoftext|>`.
+- Idioma: entrenado y evaluado solo en ingles.
+- Formato rigido: requiere el esquema `User:` / `Assistant:` sin tokens especiales; no hay chat template estandar.
+- Contexto: la longitud de contexto no esta documentada, lo que dificulta planificar usos con conversaciones largas.
+- Licencia MIT: permite uso comercial, pero la calidad del modelo hace desaconsejable su uso en produccion sin validacion adicional.
+- Ecosistema: no hay pesos GGUF ni integracion con servidores de inferencia estandar; la carga requiere el codigo del repositorio del autor.
+- Datos de benchmarks: los resultados se limitan a cinco benchmarks no detallados y a 100 preguntas de evaluacion, por lo que la significacion estadistica es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aramkris/tinystories-arm-124m-chat-sft
-- Modelo base: https://huggingface.co/aramkris/tinystories-arm-124m-base
-- Variante DPO: https://huggingface.co/aramkris/tinystories-arm-124m-chat-dpo
-- Repositorio del proyecto: https://github.com/a-ramakrishnan/tinystories-ARM-model
-- Dataset mini-fineweb-edu: https://huggingface.co/datasets/BaoMinhTran/mini-fineweb-edu
-- Dataset cosmopedia: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia
-- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Modelo base: https://huggingface.co/aramkris/fineweb-edu-124m-base
+- Version con DPO: https://huggingface.co/aramkris/fineweb-edu-124m-chat-dpo
+- Repositorio de codigo: https://github.com/a-ramakrishnan/tinystories-ARM-model
+- Dataset de SFT: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset de preentrenamiento: https://huggingface.co/datasets/BaoMinhTran/mini-fineweb-edu
+- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia

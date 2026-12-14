@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,6 +49,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Original Pix2Text MFR on 32 frozen UniMER-Test crops. Native and browser tests.",
+      "metric": "Native M4 CPU warm median per crop (ms)",
+      "value": 92
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Original Pix2Text MFR on 32 frozen UniMER-Test crops. Native and browser tests.",
+      "metric": "Cache-aware OCR Buddy Chromium WASM median per crop (ms)",
+      "value": 365
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Original Pix2Text MFR on 32 frozen UniMER-Test crops. Native and browser tests.",
+      "metric": "LaTeX strings identical to stock (count out of 32)",
+      "value": 32
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Original Pix2Text MFR on 32 frozen UniMER-Test crops. Native and browser tests.",
+      "metric": "Denominator for latex strings identical to stock",
+      "value": 32
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Original Pix2Text MFR on 32 frozen UniMER-Test crops. Native and browser tests.",
+      "metric": "Stock native median (ms)",
+      "value": 186
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Original Pix2Text MFR on 32 frozen UniMER-Test crops. Native and browser tests.",
+      "metric": "Stock Chromium WASM median (ms)",
+      "value": 757
+    }
+  ],
   "sources": []
 }

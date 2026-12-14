@@ -2,50 +2,50 @@
 
 ## Resumen
 
-CAWM (acrónimo no expandido en la información disponible) es un modelo de mundo (*world model*) orientado a robótica, publicado en Hugging Face por el usuario `aabyaneh` bajo licencia MIT. El modelo incorpora capacidades táctiles (*tactile*) y utiliza un esquema de difusión, según los tags del repositorio. Está etiquetado con el pipeline `robotics`, lo que lo sitúa en la categoría de modelos diseñados para simular dinámicas del entorno físico y apoyar tareas de planificación o control robótico.
+CAWM (acrónimo de *Contact-Aware World Model*, según los tags del repositorio) es un modelo de mundo para robótica desarrollado por el usuario `aabyaneh` y publicado en Hugging Face bajo el pipeline `robotics`. El modelo combina modelado de mundo con señales táctiles, empleando una arquitectura de difusión para predecir la evolución de estados robóticos a partir de observaciones y contacto físico. Está orientado a tareas de manipulación donde la información táctil resulta crítica para anticipar el resultado de una acción.
 
-El repositorio tiene un tamaño de 74,2 GB, lo que sugiere pesos de gran magnitud, probablemente un modelo de difusión con un backbone de parámetros elevados o múltiples componentes (codificadores, decodificadores, módulos táctiles). La fecha de creación es el 5 de agosto de 2026 y la última actualización el 4 de noviembre de 2026.
+El repositorio ocupa 105,6 GB y se distribuye con acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga. La licencia es MIT, lo que permite uso comercial con atribución. No se dispone de información pública sobre arquitectura detallada, número de parámetros, longitud de contexto ni idiomas soportados en la información proporcionada.
 
-El acceso está restringido (*gated*): es necesario aceptar condiciones en Hugging Face para descargar los pesos. No se han publicado descargas ni *likes*, y no hay información pública sobre arquitectura detallada, número de parámetros, contexto o idiomas soportados.
+Su relevancia radica en la escasez de modelos de mundo táctiles abiertos para robótica: la mayoría de world models publicados se centran en vídeo o estado visual, mientras que CAWM incorpora explícitamente la modalidad táctil, un factor clave en tareas de agarre, inserción y manipulación de precisión.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como *world model* con difusión y componente táctil) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Modelo de mundo basado en difusión (según tags: `world-model`, `diffusion`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo robótico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (tamaño del repo: 74,2 GB) |
+| Formato de pesos | no disponible (tamaño del repo: 105,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna. Los tags del repositorio indican `world-model`, `tactile`, `diffusion` y `robotics`. Esto sugiere un modelo generativo basado en difusión que modela la dinámica del entorno (posiblemente estados futuros o trayectorias) e incorpora señales táctiles como modalidad adicional. No se especifica si el backbone es un transformer, un U-Net o una arquitectura híbrida, ni si hay módulos de atención lineal o decodificación especulativa.
+La información pública disponible indica únicamente que el modelo emplea una arquitectura de difusión orientada a la predicción de dinámicas robóticas con señal táctil (`tactile`, `robotics`, `world-model`). No se han publicado detalles sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o muestras vistas, ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-Tampoco se han publicado datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de datos táctiles frente a visuales o proprioceptivos), ni sobre si se aplicaron técnicas de RLHF, DPO o ajuste por preferencias. El tamaño del repositorio (74,2 GB) es el único indicador cuantitativo disponible y sugiere pesos en precisión alta (posiblemente fp32 o fp16) sin cuantizaciones publicadas.
+Tampoco se documenta si el modelo utiliza un transformer, un U-Net o una arquitectura híbrida como columna vertebral del proceso de difusión. El tamaño del repositorio (105,6 GB) sugiere pesos de gran volumen, posiblemente con múltiples checkpoints o artefactos auxiliares, pero no permite inferir el número de parámetros con fiabilidad.
 
 ## Capacidades
 
-- Modelado de dinámicas físicas para robótica: el tag `world-model` indica que el modelo aprende a predecir la evolución del entorno, útil para planificación y simulación.
-- Procesamiento de señales táctiles: el tag `tactile` sugiere que el modelo incorpora información de sensores de contacto, relevante para manipulación fina.
-- Generación mediante difusión: el tag `diffusion` apunta a un proceso generativo iterativo, típico en modelos de mundo que producen trayectorias o estados futuros.
-- Integración en pipelines de robótica: el pipeline declarado es `robotics`, lo que indica compatibilidad con flujos de trabajo de control y percepción.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (visión, audio, modo *thinking*): no disponible.
+- Predicción de dinámicas robóticas en entornos de manipulación.
+- Modelado de contacto táctil como modalidad de entrada o salida.
+- Generación de trayectorias o estados futuros mediante muestreo por difusión.
+- Integración potencial en pipelines de planificación basada en modelos (model-based planning).
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta capacidad multilingüe ni de generación de texto.
+- No se documenta modo de razonamiento explícito (etiquetas think) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Simulación de manipulación táctil: el modelo puede emplearse para predecir la respuesta de un objeto ante fuerzas de contacto, lo que permite entrenar políticas de agarre en simulación antes de transferirlas a un robot real. Su componente táctil lo hace adecuado para tareas donde la señal visual es insuficiente (por ejemplo, objetos ocluidos).
-- Planificación basada en modelo (*model-based planning*): al ser un *world model*, puede generar rollouts de estados futuros para evaluar acciones candidatas sin ejecutarlas en el robot físico, reduciendo el desgaste y el riesgo.
-- Aumento de datos para entrenamiento de políticas: las muestras generadas por difusión pueden ampliar datasets de robótica escasos, especialmente en escenarios de contacto que son difíciles de registrar a gran escala.
-- Control predictivo en entornos dinámicos: el modelo puede integrarse en bucles de control para anticipar la evolución del entorno y ajustar la acción con antelación, útil en tareas de ensamblaje o manipulación rápida.
-- Investigación en representaciones multimodalidad visión-tacto: sirve como banco de pruebas para estudiar cómo se fusionan señales táctiles y visuales en un modelo generativo, dado que combina ambos tags.
-- Prototipado en laboratorio con licencia permisiva: al ser MIT, un grupo de investigación puede modificarlo y redistribuirlo sin restricciones de uso comercial, lo que facilita su adopción en proyectos académicos y spin-offs.
+- Manipulación robótica con realimentación táctil: el modelo puede predecir el resultado de una acción de agarre considerando la señal de contacto, lo que permite al planificador descartar agarres inestables antes de ejecutarlos.
+- Inserción de precisión (peg-in-hole): al modelar la dinámica táctil, CAWM puede anticipar fuerzas de contacto anómalas y ajustar la trayectoria en consecuencia.
+- Planificación basada en modelos (MPC): el modelo actúa como simulador aprendido dentro de un bucle de control predictivo, reduciendo la necesidad de simuladores físicos exactos.
+- Aumento de datos para entrenamiento de políticas: generar rollouts sintéticos con contacto realista para entrenar políticas de manipulación por refuerzo.
+- Detección de fallos de agarre: comparar la predicción táctil del modelo con la observación real para identificar deslizamientos o pérdidas de contacto.
+- Investigación en world models multimodales: servir como base para experimentos que combinen visión, propiocepción y tacto en un único modelo generativo.
+- Simulación de entornos de contacto para evaluación de políticas antes del despliegue en hardware real.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +53,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. El tamaño del repositorio (74,2 GB) sugiere que los pesos completos en fp16 o fp32 requieren al menos 74 GB de memoria, lo que excede una única GPU consumer y apunta a GPUs de centro de datos (A100 80 GB, H100 80 GB) o a despliegue multi-GPU.
-- GPU recomendadas: no confirmadas por el autor. Por tamaño, se necesitarían A100 80 GB, H100 80 GB o configuraciones con múltiples RTX 4090 (24 GB cada una) si se aplican cuantizaciones, que no están publicadas.
-- ¿Cabe en GPU consumer?: no de forma directa con los pesos completos. Sería necesario cuantizar, pero no se ofrecen variantes GGUF, AWQ ni GPTQ en la información disponible.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; para difusión sería más habitual usar Diffusers, pero no se confirma).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (105,6 GB) sugiere que la inferencia en precisión completa requiere hardware de clase servidor (A100 80 GB, H100 80 GB o configuraciones multi-GPU), pero no se confirma.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el volumen del repositorio hace improbable que quepa en GPUs de consumo sin cuantización, y no se documentan formatos cuantizados.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de difusión robótica, el despliegue típico sería mediante scripts de PyTorch o Diffusers, pero no se especifica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (world models táctiles para robótica) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Categoría | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CAWM (aabyaneh) | World model táctil para robótica | no disponible | no disponible | MIT | Gated en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente para establecer una comparativa fiable con modelos de la misma categoría. Los world models táctiles abiertos son poco frecuentes y no se han identificado alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es *gated*; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede retrasar la evaluación.
-- Falta de documentación: no hay información pública sobre arquitectura, parámetros, contexto ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para producción.
-- Sin benchmarks: no se han publicado métricas que permitan comparar su rendimiento con alternativas, por lo que su calidad es desconocida.
-- Tamaño elevado: 74,2 GB de pesos implican requisitos de hardware considerables y costes de inferencia altos.
-- Riesgo de alucinación física: como modelo generativo de dinámicas, puede producir rollouts plausibles pero incorrectos, lo que en robótica real puede provocar acciones inseguras si se usa sin validación.
-- Sesgos: no disponibles; no se documenta la composición del dataset ni posibles sesgos en la distribución de tareas.
-- Idiomas: no se declaran idiomas soportados; si el modelo incluye instrucciones en lenguaje natural, no se especifica cuáles.
-- Licencia MIT: permisiva para uso comercial, pero al no haber documentación sobre patentes o dependencias de terceros, conviene verificar la procedencia de los datos de entrenamiento antes de un despliegue comercial.
-- Sin cuantizaciones publicadas: no hay variantes ligeras, lo que limita el despliegue en hardware modesto.
+- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad inmediata.
+- Ausencia de documentación técnica pública: no se detallan parámetros, dataset, arquitectura exacta ni procedimiento de entrenamiento, lo que dificulta evaluar su idoneidad antes de la descarga.
+- Tamaño del repositorio muy elevado (105,6 GB), con implicaciones de almacenamiento y ancho de banda.
+- Riesgo de alucinación en predicciones de dinámica: como todo modelo generativo, puede producir rollouts plausibles pero físicamente incorrectos, especialmente fuera de la distribución de entrenamiento.
+- Sesgos desconocidos: no se documenta la composición del dataset ni la diversidad de entornos, objetos o sensores táctiles cubiertos.
+- Sin benchmarks publicados: no es posible comparar su rendimiento con alternativas de forma objetiva.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated antes de desplegar en producción.
+- Modelo no lingüístico: no debe evaluarse con métricas de texto ni usarse para tareas de NLP.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aabyaneh/cawm
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

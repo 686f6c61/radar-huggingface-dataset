@@ -2,81 +2,108 @@
 
 ## Resumen
 
-Zoey es un sistema de Vector Symbolic Architecture (VSA) de tamaño fijo, no un transformer. Ha sido desarrollado por Dakuwon Moody en Saiyan Corp y se publica bajo licencia Apache 2.0. En lugar de utilizar matrices de atención y embeddings aprendidos, Zoey representa el lenguaje mediante hypervectores de 1000 trits y una memoria asociativa Hopfield. Su objetivo es ofrecer un modelo de lenguaje con un estado aprendido que no crece con el número de tokens procesados (O(1) en tamaño de archivo), lo que supone una alternativa experimental a las arquitecturas basadas en transformers.
+Zoey es un modelo experimental de generación de texto desarrollado por Dakuwon Moody en Saiyan Corp y publicado en Hugging Face bajo el identificador `YNSScarSaiyan/zoey`. A diferencia de los transformers convencionales, se presenta como un "organismo lingüístico contable de tamaño fijo" que aprende sin retropropagación (no-backprop) y cuyo estado aprendido completo cabe en un único fichero JSON que no crece con el entrenamiento. Combina técnicas de computación hiperdimensional (VSA), modelos de n-gramas, predicción por coincidencia parcial (PPM), compresión y destilación.
 
-El repositorio incluye checkpoints, un entrenador, un núcleo en Rust y copias de pesos de un profesor Qwen utilizados como fuente de destilación. Zoey no es un modelo drop-in de la librería `transformers`: no tiene capa de atención, ni tabla de embeddings entrenada, ni softmax para muestreo. Su ventana de procesamiento por defecto es de 2048 tokens del vocabulario GPT-2 BPE. El tamaño del repositorio es de 156.3 GB, aunque el checkpoint live es de aproximadamente 1.16 MB.
+El modelo se sirve mediante una librería personalizada (`library_name: custom`) y utiliza un checkpoint de tipo Map5/SEE con un reranker lineal y un "chooser" congelado basado en GPT2-medium en FP32. La model card documenta experimentos de "coaching autónomo acotado" donde un profesor externo (`Qwen/Qwen2.5-32B-Instruct`) supervisa ciclos de aprendizaje sobre el modelo estudiante, con actualizaciones incrementales de memoria y reranker.
+
+Es relevante como caso de estudio de arquitecturas alternativas a la retropropagación y de sistemas de memoria contable de tamaño fijo, aunque su estado es claramente experimental y no cuenta con benchmarks independientes publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vector Symbolic Architecture (VSA), no transformer |
-| Parametros totales | no disponible (no aplica: sistema VSA sin parametros entrenados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (ventana de procesamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (vocabulario GPT-2 BPE) |
+| Arquitectura | Sistema contable de n-gramas/PPM con memoria hiperdimensional (VSA), reranker lineal y chooser congelado GPT2-medium |
+| Parametros totales | No disponible (estado aprendido documentado de ~110 MB en el checkpoint experimental) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens nuevos de generación; ventana nativa del chooser de 1024 posiciones; SEE retiene prefijo causal completo hasta 8192 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (segun etiquetas); checkpoint principal en JSON (~1.16 MB) |
+| Formato de pesos | Safetensors (tag declarado) y fichero JSON de estado aprendido; librería custom |
 
 ## Arquitectura y entrenamiento
 
-Zoey es una maquina de hypervectores de 1000 trits. Cada trit puede ser 0, 1 o 2, con valores centrados en -1, 0 y +1. Las operaciones algebraicas incluyen el "crazy-bind" (tabla de Malbolge, no invertible), el "trit-add bind" (suma y resta modulo 3, que si forma un grupo), el "bundle" (mayoria trit a trit), la rotacion circular y el "STI fold" (rotacion, suma de trits centrados y clamp a trit). La similitud entre hypervectores se mide como fraccion de trits coincidentes, y el producto escalar define la energia Hopfield.
+Zoey no es un transformer en el sentido habitual. La model card describe un "organismo lingüístico contable de tamaño fijo" que aprende sin retropropagación mediante actualizaciones de conteo sobre una estructura Map5 y un reranker lineal con actualización AdaGrad. El sistema completo incluye una memoria SEE con límite de 8192 tokens de prefijo causal, un chooser congelado basado en GPT2-medium en FP32 con ventana nativa de 1024 posiciones y un reranker lineal. El estado aprendido se almacena en un fichero JSON de tamaño fijo que no crece con el entrenamiento.
 
-La memoria del sistema se compone de varios bloques: una memoria de items Hopfield con los codigos `encode_token(id)` para el vocabulario GPT-2 (50,257 tokens mas filas reservadas, 50,263 en total), un "swarm" de 32 programas pequenos (Malbolge, Brainfuck y ZoeyDSL) junto con un hypervector de superposicion, y el "map5" (esquema 5) que contiene tablas de conteos de unidades LCU y una memoria dispersa en manifold (SDM). Las direcciones del map5 se generan a partir de prefijos de `encode_token` y almacenan conteos de tokens, no hypervectores enlazados. El esquema 4 (`map_acc`) queda como legado y no se usa en la ruta de lenguaje cuando `MAP_SCHEMA >= 5`.
-
-El proceso de entrenamiento no es convencional: el estado aprendido es un checkpoint JSON que no crece con los tokens procesados. Se menciona una destilacion desde un profesor Qwen, pero no se detallan el numero de tokens, la composicion del dataset ni tecnicas como RLHF o DPO. La generacion no usa muestreo: es una lectura secuencial determinista que selecciona el token con mayor energia Hopfield, aplicando penalizaciones si la senal no es suficientemente nitida. La decodificacion Hopfield se implementa como un producto matriz-vector contra la memoria de items, con una ruta GPU en PyTorch/ROCm que se verifica contra el top-8 de Rust.
+El entrenamiento documentado se realiza mediante "coaching" supervisado por un profesor externo (`Qwen/Qwen2.5-32B-Instruct`, revisión `5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd`). En el experimento del 17 de octubre de 2026 se completaron dos ciclos coach → learner sin entrada de chat, con 1275 actualizaciones de memoria de tokens del asistente y 1026 actualizaciones del reranker. El checkpoint experimental final tiene 110 117 371 bytes (SHA256 `0e3ebbe4eec21d5ecb9386cc06297c9fd4473b20c6ca00cdd88e4078688f7716`) y parte de un ancestro recuperado de 110 116 650 bytes (paso 14 600, Map5 addr 7). La model card advierte explícitamente de que la supervisión del profesor no está garantizada como correcta y que las respuestas finales generadas por el profesor no deben atribuirse a la capacidad de razonamiento independiente de Zoey.
 
 ## Capacidades
 
-- Generacion de texto secuencial determinista, sin muestreo estocastico.
-- Memoria asociativa Hopfield para recuperacion de tokens a partir de hypervectores.
-- Procesamiento de ventanas de contexto de hasta 2048 tokens con pesos de recencia decreciente.
-- Incorporacion de sondas de n-gramas dentro de la ventana para generar atractores de siguiente token.
-- Uso de programas Malbolge, Brainfuck y ZoeyDSL como componentes del sistema.
-- Lectura de mapas de conteos (map5) con orden de prioridad k3, k2, k1, SDM y uni.
-- No soporta tool calling, ni vision, ni audio (no documentado).
-- Capacidades multilingues no disponibles.
+- Generación de texto autoregresiva mediante decodificación con chooser congelado y reranker lineal.
+- Aprendizaje incremental sin retropropagación: actualizaciones de memoria por conteo (Map5) y del reranker lineal (AdaGrad).
+- Memoria de conversación con prefijo causal completo hasta 8192 tokens (SEE) y ventana de generación de 2048 tokens nuevos.
+- Retención de conocimiento tipo "dieta" mediante sondas de next-token (64 sondas documentadas en la model card).
+- Capacidad de "coaching" supervisado: ciclos de aprendizaje con un profesor externo que aporta objetivos de aprendizaje.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (los checks documentados muestran 0/4 tareas de conversación/razonamiento completadas).
+- Capacidades multilingües: no disponible.
+- Modo thinking o visión/audio: no disponible.
 
 ## Casos de uso
 
-No se han documentado casos de uso concretos en la informacion disponible. Los siguientes son usos potenciales derivados de su arquitectura experimental:
-
-- Investigacion en representaciones hiperdimensionales: permite estudiar como las VSA pueden modelar lenguaje sin atencion ni embeddings aprendidos.
-- Prototipos neurosymbolic: combina memoria asociativa Hopfield con programas simbolicos (Malbolge, Brainfuck, ZoeyDSL) para explorar razonamiento hibrido.
-- Educacion en sistemas VSA: sirve como ejemplo de implementacion de hypercomputing y operaciones algebraicas sobre trits.
-- Experimentacion con memoria Hopfield: facilita la evaluacion de decodificacion asociativa y recuperacion de items en espacios de alta dimension.
-- Comparacion de arquitecturas no transformer: puede utilizarse en benchmarks academicos para contrastar el rendimiento de VSA frente a modelos basados en atencion.
-- Docencia sobre compresion de modelos: demuestra un estado aprendido de tamano fijo (O(1)) independientemente del volumen de tokens procesados.
+- Investigación en arquitecturas sin retropropagación: Zoey sirve como banco de pruebas para estudiar aprendizaje contable de tamaño fijo frente a transformers convencionales, con métricas de top-1 y bits por token sobre particiones bloqueadas.
+- Experimentos de destilación con profesor externo: el sistema de coaching con `Qwen/Qwen2.5-32B-Instruct` permite estudiar cómo un estudiante de memoria fija absorbe correcciones puntuales sin modificar los pesos del chooser.
+- Análisis de retención de conocimiento: las sondas de next-token (36/64 aciertos en el experimento documentado) permiten medir olvido catastrófico y ganancias puntuales tras cada ciclo de aprendizaje.
+- Prototipado de sistemas de memoria acotada: el estado JSON de ~110 MB y tamaño fijo resulta útil para estudiar despliegues con presupuesto de memoria estrictamente limitado.
+- Evaluación de mecanismos de corrección incremental: el sistema de IDs de corrección y checkpoint atómico documentado sirve para investigar entrenamiento sin duplicados en reintentos y pausas por cuota.
+- Reproducción de experimentos de linaje y trazabilidad: los hashes SHA256 y manifiestos de test documentados permiten reproducir y auditar cada paso del proceso de coaching.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye resultados del 11 de septiembre de 2026 sobre una partición bloqueada propia, evaluados en 23 552 posiciones con top-1 y bits por token. No son benchmarks estándar (MMLU, HumanEval, GSM8K) sino evaluaciones internas del propio almacén de datos del modelo.
+
+| Lector | Estado aprendido | Top-1 | Bits/token |
+|---|---:|---:|---:|
+| Zoey, lector en vivo (house + copy, calibrado) | 1,28 MB | 29,5% | 9,43 |
+| Zoey + High-Precision Chooser Head (rerank neuronal) | 1,38 MB + bolt-on | 37,8% (global) / 72,1% (shortlist) | — |
+| Zoey, mismo + tabla unigrama exacta | 1,38 MB | 29,5% | 8,50 |
+| Zoey, 4× house | 5,2 MB | 30,6% | 8,31 |
+| Transformer, d112 L4 (codebook congelado + sesgo de salida aprendido) | 1,37 MB | 25,3% | 9,53 |
+
+Resultados del experimento de coaching del 17 de octubre de 2026 (checks sin profesor, cuatro tareas reservadas de conversación/razonamiento y 64 sondas de retención de dieta antigua):
+
+| Check | Ancestro original recuperado | Candidato experimental final |
+|---|---:|---:|
+| Tareas completas de conversación/razonamiento cumplidas | 0/4 | 0/4 |
+| Coincidencias de retención next-token de dieta antigua | 36/64 | 36/64 |
+
+La model card indica que estos checks no demuestran mejor conversación ni razonamiento independiente y que no son un benchmark nuevo e independiente.
 
 ## Requisitos de hardware
 
-- El checkpoint principal es de aproximadamente 1.16 MB, por lo que la inferencia puede ejecutarse en CPU.
-- La memoria Hopfield requiere una matriz de 50,263 x 1000 trits, que puede almacenarse en RAM.
-- Existe una ruta GPU (PyTorch/ROCm) para acelerar el producto matriz-vector y el top-k de la decodificacion Hopfield.
-- No se han publicado datos de latencia ni de throughput.
-- No se especifica la VRAM minima necesaria, aunque al tratarse de un sistema VSA compacto la carga es reducida.
-- El repositorio completo ocupa 156.3 GB, pero el modelo operativo no requiere cargar todo ese contenido.
+- VRAM estimada para inferencia: no disponible de forma explícita. El estado aprendido documentado es de ~110 MB (JSON) más el chooser congelado GPT2-medium en FP32, lo que sugiere un consumo moderado, pero no se publican cifras de VRAM.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no confirmado; por el tamaño del estado y del chooser es plausible, pero no hay datos publicados.
+- Opciones de despliegue: librería custom (`library_name: custom`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio ocupa 168,5 GB, aunque el estado aprendido documentado es de ~110 MB; el desglose del resto del repositorio no está disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado modelos comparables en la informacion proporcionada, dado que Zoey es un sistema VSA no transformer.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zoey | No disponible (~110 MB estado aprendido) | 8192 (SEE) / 2048 generación | Top-1 29,5% en split propio; 0/4 en tareas de razonamiento | Apache 2.0 | Hugging Face (`YNSScarSaiyan/zoey`) |
+| Transformer d112 L4 (comparador interno) | 1,37 MB estado | No disponible | Top-1 25,3%; 9,53 bits/token | No disponible | Referencia interna de la model card |
+| GPT2-medium (chooser congelado) | ~355 M (estándar) | 1024 posiciones | No disponible como modelo independiente en esta ficha | No disponible en la información | Usado como componente congelado |
+| Qwen2.5-32B-Instruct (profesor externo) | 32 B | No disponible | No disponible en la información | No disponible en la información | Hugging Face (revisión citada) |
+
+No se dispone de comparativas con modelos de la misma categoría (organismos contables sin retropropagación) fuera de los comparadores internos documentados en la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo drop-in de la libreria `transformers`: no tiene atencion, ni embeddings aprendidos, ni softmax para generacion.
-- La ventana de contexto esta limitada a 2048 tokens del vocabulario GPT-2 BPE.
-- El valor `ppl=` registrado en el esquema 5 no es perplexidad GPT-2, sino una metrica derivada de conteos LCU que colapsa cerca de 2 cuando los conteos son bajos.
-- No se han evaluado sesgos ni riesgos de alucinacion.
-- El soporte de idiomas no esta documentado; el vocabulario GPT-2 BPE esta orientado principalmente a ingles.
-- No soporta tool calling ni capacidades multimodales.
-- Es un sistema experimental en desarrollo, con una arquitectura no estandar que puede dificultar su integracion en pipelines convencionales.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre entrenamiento y datos puede limitar su adopcion en produccion.
+- Estado experimental: la model card indica explícitamente que el modo de fondo continuo está deshabilitado y que el test no modificó el checkpoint de servicio ni los pesos del repositorio.
+- Razonamiento y conversación no demostrados: los checks documentados muestran 0/4 tareas de conversación/razonamiento completadas tanto en el ancestro como en el candidato experimental.
+- Supervisión del profesor no garantizada: la model card documenta errores en las explicaciones y horarios generados por el profesor externo; las respuestas del profesor no deben atribuirse a Zoey.
+- Riesgo de repetición: la respuesta de seguimiento de creencias agotó la ventana de 2048 tokens repitiendo el prompt.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no cuantificado; el sistema depende de memoria contable y reranker, sin evaluación estándar de alucinación.
+- Limitaciones de contexto e idioma: contexto de generación de 2048 tokens nuevos y ventana del chooser de 1024 posiciones; idiomas soportados no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero el estado experimental y la ausencia de benchmarks independientes desaconsejan su uso en producción.
+- Tamaño del repositorio: 168,5 GB, muy superior al estado aprendido documentado (~110 MB); el contenido adicional no está desglosado.
+- Trazabilidad: los hashes SHA256 y manifiestos de test están documentados, pero los checks no constituyen un benchmark independiente ni aíslan el efecto de las dos nuevas lecciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YNSScarSaiyan/zoey
+- Profesor externo citado: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct (revisión `5ede1c97bbab6ce5cda5812749b4c0bdf79b18dd`)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

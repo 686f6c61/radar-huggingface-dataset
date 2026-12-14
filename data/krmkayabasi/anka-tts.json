@@ -5,7 +5,7 @@
   "author": "krmkayabasi",
   "url": "https://huggingface.co/krmkayabasi/Anka-TTS",
   "created_at": "2026-09-11T18:50:55.000Z",
-  "updated_at": "2026-12-13T17:39:34.000Z",
+  "updated_at": "2026-12-13T18:56:48.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 2455,
+  "downloads_30d": 2880,
   "trending_score": 0,
   "parameters": 337620100,
   "parameters_human": "337.6M",

@@ -2,78 +2,87 @@
 
 ## Resumen
 
-El repositorio `Winnougan/la-famiglia-all-my-w3a8-w5a8-convrot-quants-for-Comfy` es una publicacion de cuantizaciones de pesos (no un modelo base entrenado desde cero) alojada en Hugging Face por el usuario Winnougan. Por la nomenclatura del identificador, el contenido corresponde a variantes cuantizadas W3A8 y W5A8 (pesos de 3 y 5 bits con activaciones de 8 bits) generadas mediante la tecnica de rotacion de convoluciones ("convrot"), empaquetadas para su uso con ComfyUI, el entorno de generacion de imagenes basado en nodos. El pipeline no esta declarado en la ficha de Hugging Face y la model card publicada se limita a la linea de licencia Apache 2.0, sin README tecnico.
+La Famiglia es una coleccion de text encoders cuantizados en formato unico para ComfyUI, publicada por el usuario Winnougan en Hugging Face. Los archivos derivan de modelos base de gran tamano (Qwen3.8-27B abliterated y Gemma 4 12B) y se han comprimido a 3 y 5 bits por peso (w3a8 y w5a8) mediante el layout ConvRot de comfy-kitchen, con activaciones de 8 bits. El objetivo es reducir el espacio en disco y el consumo de RAM de sistema para flujos de generacion de imagen en ComfyUI, a costa de una perdida de calidad que el autor califica de experimental.
 
-El modelo no aporta informacion sobre arquitectura, numero de parametros, longitud de contexto ni idiomas soportados. Dado el destino declarado (ComfyUI) y la tecnica de cuantizacion con rotacion de convoluciones, es plausible que se trate de artefactos derivados de un modelo de difusion o de un VAE/text encoder asociado a un flujo de generacion de imagen, pero esta hipotesis no queda confirmada por ninguna fuente del repositorio. No hay descargas ni likes registrados y el repositorio fue creado y actualizado en la misma marca temporal (2026-11-22T08:46:09Z), lo que sugiere una publicacion unica sin mantenimiento posterior.
-
-Su relevancia actual es limitada y muy nichada: sirve como ejemplo de empaquetado de cuantizaciones de bajo bit para ComfyUI, pero carece de documentacion, benchmarks y trazabilidad sobre el modelo de origen, por lo que no es recomendable como dependencia de produccion sin una validacion manual previa de los pesos.
+El repositorio ocupa 380 GB e incluye checkpoints en safetensors que se cargan como CLIP/text encoder en ComfyUI. No es un modelo entrenado desde cero ni un lanzamiento de laboratorio: es un empaquetado de cuantizacion derivado, con instrucciones de parcheo manual para registrar los formatos w3a8_int8 y w5a8_int8 en el nucleo de ComfyUI. Su relevancia es practica para usuarios de ComfyUI que necesitan encajar encoders de 12B y 27B en equipos con VRAM y RAM limitadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere modelo de difusion con convoluciones, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (modelos base Qwen3.8-27B y Gemma 4 12B; cuantizacion ConvRot) |
+| Parametros totales | 27B (Qwen3.8) y 12B (Gemma 4) segun archivo base |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W3A8 y W5A8 (pesos de 3 y 5 bits, activaciones de 8 bits) con rotacion de convoluciones ("convrot") |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (empaquetado para ComfyUI; no se especifica safetensors ni GGUF) |
+| Tipos de cuantizacion | w3a8 (3 bits pesos, 8 bits activaciones), w5a8 (5 bits pesos, 8 bits activaciones); grupo 16, ConvRot grupo 256; escala por grupo en FP8 y escala por canal en FP32 |
+| Idiomas soportados | en (segun model card) |
+| Licencia | apache-2.0 en metadatos; la model card indica "other / see-base-models" y que cada archivo sigue la licencia de su modelo base |
+| Formato de pesos | safetensors (single-file, layout AsymW4A8Int8Layout de comfy-kitchen) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo de origen ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO). El unico dato tecnico inferible es el esquema de cuantizacion: pesos de 3 y 5 bits con activaciones de 8 bits, aplicados junto a una transformacion de rotacion sobre las convoluciones. La rotacion de convoluciones es una tecnica de preprocesado de pesos que busca redistribuir los valores antes de cuantizar para reducir el error de redondeo en capas convolucionales; su aplicacion aqui sugiere que el modelo de origen contiene capas convolucionales relevantes, algo tipico de VAEs y de arquitecturas de difusion tipo U-Net.
+Los archivos no son modelos entrenados por el autor, sino derivados cuantizados de checkpoints existentes. El archivo principal de Qwen parte de huihui-ai/Huihui-Qwen3.8-27B-abliterated (un modelo abliterated, es decir, con las direcciones de rechazo eliminadas del espacio de activaciones). El archivo de Gemma 4 12B parte de un checkpoint Gemma 4 cuyo enlace exacto la model card deja pendiente de anadir.
 
-No se documenta si las cuantizaciones se generaron con herramientas como bitsandbytes, GPTQ, AWQ o un script propio, ni se indica el checkpoint de partida. Tampoco se detalla el procedimiento de calibracion, el tamano del conjunto de calibracion ni la metrica de error utilizada para validar las variantes W3A8 y W5A8. Sin esa informacion no es posible evaluar la fidelidad de la cuantizacion respecto al modelo original.
+La cuantizacion usa el layout AsymW4A8Int8Layout de comfy-kitchen a anchos de 3 y 5 bits. El ancho se infiere del tamano de fila empaquetado (3K/8 o 5K/8 bytes), por lo que el checkpoint no necesita metadatos adicionales. w3a8 emplea un codebook Lloyd-Max de 8 entradas; w5a8 usa niveles uniformes sin codebook. El grupo es de 16, el grupo ConvRot de 256, con escala por grupo en FP8 y escala por canal en FP32, y activaciones de 8 bits. No hay datos de entrenamiento, RLHF ni DPO asociados a estos archivos: son conversiones post-hoc.
 
 ## Capacidades
 
-- No se declaran capacidades funcionales en la model card; el repositorio contiene artefactos de cuantizacion, no una descripcion de comportamiento.
-- El destino declarado es ComfyUI, por lo que la capacidad esperada es la ejecucion de inferencia dentro de un grafo de nodos de ComfyUI, presumiblemente en tareas de generacion de imagen.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo thinking, vision ni audio.
-- La unica capacidad verificable es la de servir como pesos alternativos de menor precision (3 y 5 bits) para reducir requisitos de memoria en el entorno indicado.
+- Generacion de texto y descripciones (captioning) de imagenes dentro de flujos de ComfyUI, segun las pruebas informales del autor.
+- Funciona como text encoder / CLIP en ComfyUI mediante el nodo CLIPLoader.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (la model card declara solo en).
+- Capacidad especial: cuantizacion de pesos a 3 y 5 bits con activaciones de 8 bits para reducir disco y RAM de sistema.
 
 ## Casos de uso
 
-- Pruebas de reduccion de memoria en ComfyUI: cargar las variantes W3A8 o W5A8 en lugar de los pesos originales para medir si el grafo cabe en una GPU con menos VRAM, comparando la calidad de salida frente al checkpoint sin cuantizar.
-- Evaluacion de la tecnica "convrot": usar el repositorio como banco de pruebas para medir el impacto de la rotacion de convoluciones en el error de reconstruccion de capas convolucionales frente a cuantizaciones sin rotacion.
-- Prototipado de flujos de imagen en equipos de gama media: si el modelo de origen es un modelo de difusion, las variantes de 3 y 5 bits permiten experimentar en GPUs consumer con menos de 16 GB, aceptando una perdida de calidad que debe validarse manualmente.
-- Comparativa de esquemas de cuantizacion: servir de referencia para contrastar W3A8 frente a W5A8 en terminos de fidelidad visual y consumo de memoria dentro de un mismo pipeline de ComfyUI.
-- Archivado de artefactos de bajo bit: util para equipos que quieran conservar copias comprimidas de un checkpoint para distribucion interna, siempre que se verifique la integridad de los pesos.
-- Docencia y demostracion: ilustrar en un taller como se publican cuantizaciones para ComfyUI en Hugging Face y que metadatos minimos deberia incluir una model card (aqui ausentes, lo que sirve de contraejemplo).
+- Captioning de imagenes en ComfyUI: el autor probo el archivo Qwen3.8 27B w3a8 en una tarea de captioning nocturno y obtuvo salidas coherentes y conscientes de la imagen, con errores en detalles finos (logos, gestos, color de coche).
+- Upsampling de prompts: el archivo Qwen3.5 9B w3a8 (fine-tune de prompt-upsampler) genero descripciones que coincidian con la imagen y se detuvo por si solo.
+- Flujos de generacion de imagen con RAM limitada: el archivo de 27B se carga en aproximadamente 16 GB en ComfyUI, lo que permite usarlo en equipos con 32 GB o mas de RAM de sistema.
+- Reduccion de huella en disco en pipelines de ComfyUI: los w3a8 y w5a8 son mas pequenos que los w4a8 y w6a8 publicados, utiles cuando el almacenamiento es la restriccion.
+- Pruebas de calidad de cuantizacion: el autor pide resultados de perplejidad a quien los ejecute, por lo que el repositorio sirve como banco de pruebas para evaluar el impacto de 3 y 5 bits.
+- Integracion en workflows existentes de ComfyUI: basta con colocar el archivo en `ComfyUI/models/text_encoders/` y cargarlo con CLIPLoader tras aplicar el parche de registro de formatos.
+- Evaluacion comparativa de encoders en produccion de imagen: permite comparar Qwen3.8 27B y Gemma 4 12B en el mismo pipeline con distintos niveles de compresion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no hay numeros de perplejidad y que las pruebas realizadas son informales (comparacion visual de captions en una foto nocturna).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del modelo de origen, que no se identifica. Las variantes W3A8 y W5A8 reducen el peso de los pesos respecto a FP16, pero sin conocer el numero de parametros no puede calcularse una cifra concreta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; el empaquetado para ComfyUI sugiere que el objetivo es ejecucion en estaciones locales, pero no se especifica ninguna GPU concreta.
-- Opciones de despliegue: ComfyUI es el destino declarado. No consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor advierte que en GPUs pre-Blackwell ComfyUI puede desquantizar a BF16 en tiempo de ejecucion, por lo que la VRAM no se reduce necesariamente.
+- El archivo Qwen3.8-27B ocupa aproximadamente 16 GB al cargarse en ComfyUI.
+- RAM de sistema: se recomienda 32 GB o mas para el archivo de 27B, que consume mucha RAM al transmitir pesos.
+- GPU recomendadas: no disponible; las rutas fusionadas nativas dependen de la GPU y de la build de comfy-kitchen.
+- Cabe en GPU consumer: no disponible; depende de la desquantizacion a BF16.
+- Opciones de despliegue: ComfyUI con nodo CLIPLoader y comfy-kitchen con soporte de argumento `bits` en `AsymW4A8Int8Layout.quantize`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifica el modelo de origen ni se han publicado variantes comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa de parametros, contexto, rendimiento o licencia frente a alternativas.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| La Famiglia w3a8/w5a8 (este repo) | 27B / 12B base | no disponible | w3a8, w5a8 ConvRot | apache-2.0 en metadatos; base manda | Hugging Face, 380 GB repo |
+| w4a8 / w6a8 de comfy-kitchen | mismos bases | no disponible | w4a8, w6a8 | segun base | mencionados como alternativa mas segura |
+| int8_convrot | mismos bases | no disponible | int8 | segun base | mencionado como opcion recomendada si hay espacio |
+| Huihui-Qwen3.8-27B-abliterated | 27B | no disponible | BF16 original | Apache-2.0 segun model card | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documenta arquitectura, parametros, contexto, idiomas ni procedencia de los pesos, lo que impide auditar el artefacto.
-- Riesgo de degradacion por cuantizacion: W3A8 es una precision muy agresiva en pesos; sin datos de calibracion ni metricas de error, la fidelidad respecto al modelo original es desconocida.
-- Trazabilidad nula: no se indica el checkpoint de partida ni la herramienta de cuantizacion, por lo que no puede verificarse que los pesos correspondan al modelo que el nombre sugiere.
-- Licencia Apache 2.0 declarada, pero sin confirmar que el modelo de origen permita la redistribucion de derivados; conviene verificar la licencia del checkpoint original antes de uso comercial.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Sin garantias de mantenimiento: creado y actualizado en la misma marca temporal, sin historial posterior.
-- No apto como dependencia de produccion sin validacion manual previa de integridad, calidad de salida y compatibilidad con la version de ComfyUI en uso.
+- Calidad experimental: el autor no ha ejecutado evaluacion formal de perplejidad para los w3a8; recomienda w4a8 o int8_convrot si hay espacio.
+- Errores en detalles finos observados en Qwen3.8 27B w3a8: logos de valla mal leidos, gesto de paz confundido con senalar, color de coche incorrecto; no se ha determinado si es perdida por 3 bits o alucinacion ordinaria.
+- Requiere parche manual de ComfyUI (`comfy/ops.py` y `comfy/quant_ops.py`) para registrar w3a8_int8 y w5a8_int8; sin el, la carga falla con `KeyError: 'w3a8_int8'`. Un `git pull` puede entrar en conflicto con las ediciones locales.
+- En GPUs pre-Blackwell puede desquantizar a BF16 en runtime: ahorra disco y RAM de sistema, no necesariamente velocidad ni VRAM.
+- El archivo de 27B consume mucha RAM de sistema al transmitir pesos; se recomienda 32 GB o mas.
+- Licencias derivadas: cada archivo sigue la licencia de su modelo base; el enlace exacto del checkpoint Gemma 4 12B esta pendiente en la model card, por lo que conviene revisar los terminos de Gemma antes de reutilizar o redistribuir.
+- El modelo base Qwen es abliterated, lo que puede afectar a comportamientos de rechazo y seguridad.
+- Idiomas: la model card declara solo ingles.
+- Contexto: no disponible en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Winnougan/la-famiglia-all-my-w3a8-w5a8-convrot-quants-for-Comfy
-- ComfyUI (repositorio oficial): https://github.com/comfyanonymous/ComfyUI
-- No se han encontrado en la busqueda web papers, blogs, demos ni repositorios adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/Winnougan/la-famiglia-all-my-w3a8-w5a8-convrot-quants-for-Comfy
+- Modelo base Qwen: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- comfy-kitchen: https://github.com/Comfy-Org/comfy-kitchen
+- Starnodes en GitHub: https://github.com/Starnodes2024
+- Aksu en Civitai: https://civitai.red/user/Addictedd/models

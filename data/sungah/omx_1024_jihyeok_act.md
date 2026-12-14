@@ -2,112 +2,88 @@
 
 ## Resumen
 
-`Sungah/omx_1024_jihyeok_act` es un paquete de inferencia para robótica que contiene cinco checkpoints de una política ACT (Action Chunking with Transformers) entrenada con la librería LeRobot 0.6.1, junto con los scripts necesarios para ejecutarla directamente sobre un robot OMX desde un PC de campo, con o sin Docker. El modelo resuelve una tarea de manipulación muy concreta: señalar una caja y depositarla dentro de una cesta blanca («상자를 짚어서 흰 바구니 안에 넣는다»), aprendida por imitación a partir de un dataset propio de demostraciones teleoperadas.
+OMX 상자 → 흰 바구니 · ACT 실행 번들 es un paquete de politicas de robotica entrenado con el algoritmo ACT (Action Chunking Transformer) sobre el framework LeRobot. Lo desarrolla el usuario Sungah y resuelve una tarea manipulativa muy concreta: senalar una caja y depositarla dentro de una cesta blanca con un brazo robotico OMX. El repositorio no contiene un modelo de lenguaje, sino un conjunto de checkpoints de control motor junto con los scripts necesarios para ejecutar inferencia en el PC de campo conectado al robot.
 
-Técnicamente no es un modelo de lenguaje ni un modelo generativo de propósito general: es una política visuomotora que consume dos cámaras (vista superior y muñeca, 640×480) más el estado de 6 articulaciones a 30 fps, y emite secuencias de acciones (chunks) para el robot. No se especifican el número de parámetros ni el volumen total de tokens de entrenamiento; lo que sí se documenta es el régimen de entrenamiento: 674 pasos por epoch con batch 16, checkpoints a 5, 10, 15 y 20 epochs (hasta 13.484 pasos) y un ajuste fino adicional sobre 15 demostraciones.
+La relevancia es practica y acotada: demuestra el flujo completo de LeRobot 0.6.1 para entrenar desde cero una politica visomotora con dos camaras (vista superior y muneca) a 640x480 y 30 fps, a partir de entre 10 y 15 demostraciones teleoperadas. Incluye seis checkpoints con distintos regimenes de entrenamiento, incluido uno que anade la corriente del gripper como septima dimension de estado.
 
-Su interés ahora es doble: por un lado, ejemplifica el flujo completo de LeRobot desde la captura de demostraciones hasta el despliegue en hardware real; por otro, documenta de forma honesta sus propias carencias (no se evaluó con demostraciones no vistas y no se ha medido la tasa de éxito en el robot físico), algo poco habitual en repositorios de robótica. Es material útil para quien quiera reproducir un pipeline de imitation learning de bajo coste, no para quien busque un modelo listo para producción.
+El modelo es de escala reducida (repo de 1,3 GB, backbone ResNet18 preentrenado en ImageNet) y esta pensado para inferencia en CPU, con latencias de 0,6 a 1,0 segundos por prediccion en 8 nucleos. No se han publicado tasas de exito en robot real ni evaluaciones con demostraciones no vistas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers); encoder visual ResNet18 preentrenado en ImageNet y transformer de predicción de chunks de acciones |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; no es un modelo de lenguaje. Entrada por inferencia: 1 frame de 2 cámaras (640×480) + estado de 6 articulaciones; salida: chunk de acciones (50 pasos por defecto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de robótica, sin entrada ni salida de texto) |
+| Arquitectura | ACT (Action Chunking Transformer) sobre LeRobot 0.6.1; encoder visual ResNet18 preentrenado en ImageNet |
+| Parametros totales | no disponible (repo de 1,3 GB con seis checkpoints) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de observacion de 2 camaras 640x480 + estado de 6 o 7 dimensiones por paso, a 30 fps |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoints de LeRobot, 5 carpetas en `models/`) |
-| Version de libreria | LeRobot 0.6.1 (se menciona compatibilidad con 0.4–0.5 mediante `fix_model_config.py`) |
-| Hardware robotico | Robot OMX, 6 articulaciones + gripper, control a 30 fps |
-| Entradas | Cámara `top` (frontal/superior) y `wrist` (muñeca), 640×480, más estado articular |
-| Dataset de entrenamiento | `Sungah/omx_1024_test_jihyeok_success` (10 demostraciones iniciales; 15 en el ajuste fino) |
-| Tamano del repositorio | 1,1 GB (incluye 5 checkpoints, pesos de ResNet18 y scripts) |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT es una política de imitación basada en transformer que predice un chunk de acciones futuras en lugar de una sola acción por paso, lo que reduce el error de acumulación y suaviza la ejecución. En este caso, el encoder visual es un ResNet18 preentrenado en ImageNet y el resto del modelo se entrena desde cero (`처음부터 학습`), es decir, sin inicialización desde otro checkpoint ACT. El entrenamiento se hizo con LeRobot 0.6.1, batch de 16 y 674 pasos por epoch; los checkpoints publicados corresponden a 5, 10, 15 y 20 epochs (3.371, 6.742, 10.113 y 13.484 pasos respectivamente), más una variante `act_ep20_ft15` que parte de `act_ep20` y se reentrena 5 epochs adicionales sobre las 15 demostraciones completas, con 893 pasos por epoch y tasa de aprendizaje 1e-5 (total 4.466 pasos extra).
+ACT es un transformer que predice trozos de acciones (action chunks) a partir de observaciones visuales y de estado propioceptivo. En este caso la entrada combina dos flujos de camara (`top` y `wrist`, 640x480) con el estado articular de 6 articulaciones; la variante `act_grip_ep20` anade la corriente del gripper (`Present_Current` en mA) como septima dimension. El entrenamiento se hizo desde cero salvo el encoder ResNet18, con batch 16 y 674 pasos por epoch sobre 10 demostraciones iniciales, ampliadas despues a 15. El checkpoint `act_ep20_ft15` parte de `act_ep20` y se afina 5 epochs adicionales (893 pasos por epoch, lr 1e-5) con las 15 demostraciones; `act_grip_ep20` se entrena desde cero 20 epochs (17.865 pasos) con la entrada de corriente.
 
-El dato más relevante para interpretar los resultados es la escasez de datos: 10 demostraciones para el entrenamiento base y 15 para el ajuste fino, todas ellas usadas también en la evaluación (no hay split de validación con demostraciones nuevas). El autor advierte explícitamente del riesgo de sobreajuste creciente con el número de epochs y recomienda comparar checkpoints sobre el robot real. No se documenta uso de RLHF, DPO ni ninguna técnica de alineación, algo esperable en una política de imitación. Como innovación práctica, el paquete incluye *temporal ensembling* opcional (`act_ensemble.py`): se predice cada k pasos y se promedian las predicciones solapadas, con el compromiso declarado de mayor suavidad a costa de menor reactividad (requiere GPU para ser viable).
+Los checkpoints publicados son `act_ep05` (3.371 pasos), `act_ep10` (6.742), `act_ep15` (10.113), `act_ep20` (13.484), `act_ep20_ft15` (13.484 + 4.466) y `act_grip_ep20` (17.865). El paquete incorpora utilidades de despliegue: ejecucion con o sin Docker, script de rollout, ensamblado temporal k-step (`ENSEMBLE_K`/`ENSEMBLE_M`) para suavizar predicciones solapadas, un limite de seguridad `MAX_RELATIVE_TARGET` (10 unidades por paso por defecto) y deteccion automatica del tipo de robot (`omx_follower` para 6 dimensiones, `omx_follower_grip` para 7).
 
 ## Capacidades
 
-- Manipulación visomotora de tipo pick-and-place: señalar una caja y colocarla dentro de una cesta blanca, la única tarea entrenada.
-- Fusión de dos vistas de cámara (superior y muñeca) con estado articular de 6 grados de libertad para producir acciones continuas.
-- Predicción de chunks de acciones (50 pasos por defecto, configurable con `N_ACTION_STEPS`), con opción de reducir a ~10 pasos en GPU para mayor reactividad.
-- Ejecución con *temporal ensembling* configurable mediante `ENSEMBLE_K` y `ENSEMBLE_M` (por defecto desactivado).
-- Despliegue autónomo en el PC de campo: scripts `run.sh` (Docker) y `run_native.sh` (LeRobot instalado), con subcomandos `check`, `find-port`, `find-cameras`, `calibrate` y `rollout`.
-- Inferencia sin conexión a internet: los pesos de ResNet18 se incluyen en `weights/` y la imagen Docker fija LeRobot 0.6.1 con torch para CPU.
-- Limitador de seguridad `MAX_RELATIVE_TARGET` (por defecto 10) que acota el desplazamiento máximo por paso.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, ni entrada/salida de texto, visión general o audio.
+- Manipulacion visomotora de una tarea unica: senalar una caja y colocarla dentro de una cesta blanca.
+- Control a partir de dos camaras simultaneas (vista superior y muneca) y estado articular de 6 ejes.
+- Variante con realimentacion de corriente del gripper para mejorar el control de agarre.
+- Prediccion de secuencias de accion (action chunking) con ejecucion de N pasos por inferencia (`N_ACTION_STEPS`, 50 por defecto).
+- Ensamblado temporal opcional de predicciones solapadas para trayectorias mas suaves.
+- Inferencia en CPU o GPU (`DEVICE=cpu` o `cuda`) con scripts listos para el PC de campo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Replicación de un pipeline completo de imitation learning: sirve como referencia de principio a fin (captura de demostraciones con LeRobot, entrenamiento ACT con batch 16, empaquetado de checkpoints y despliegue en robot), útil para laboratorios que montan su primer flujo de aprendizaje por imitación.
-- Automatización de una celda de pick-and-place caja→cesta: el modelo ejecuta la tarea con dos cámaras y 6 articulaciones a 30 fps, adecuado para prototipos de logística interna donde la posición de la caja y la cesta es fija.
-- Estudio de eficiencia de datos en políticas visuomotoras: el repositorio ofrece una curva lista para analizar (5, 10, 15 y 20 epochs sobre 10 demostraciones) y permite medir empíricamente dónde aparece el sobreajuste con datasets pequeños.
-- Metodología de selección de checkpoints: el propio autor propone ejecutar 10 rollouts por checkpoint en la misma disposición física y registrar la tasa de éxito; el paquete facilita ese protocolo cambiando solo la variable `MODEL` en `config.env`.
-- Despliegue en hardware de bajo coste sin GPU: con `DEVICE=cpu` y `N_ACTION_STEPS=50`, un PC de 8 núcleos mantiene entre 0,6 y 1,0 s por predicción, suficiente para tareas de manipulación lentas en entornos educativos o de demostración.
-- Investigación sobre suavizado de trayectorias: permite comparar la política base frente a la variante con *temporal ensembling* (`ENSEMBLE_K`/`ENSEMBLE_M`) y cuantificar la pérdida de reactividad frente a la ganancia en estabilidad.
-- Ajuste fino sobre una tarea nueva: la receta de `act_ep20_ft15` (partir de un checkpoint entrenado y reentrenar 5 epochs con lr 1e-5 sobre el conjunto ampliado) sirve como plantilla para añadir demostraciones correctivas a un modelo ya entrenado.
+- Automatizacion de pick-and-place en laboratorio: el checkpoint `act_ep20_ft15` ejecuta la secuencia de senalar la caja y soltarla en la cesta con las dos camaras calibradas, adecuado para prototipos de manipulacion con pocas demostraciones.
+- Banco de pruebas de LeRobot: el bundle sirve para validar el pipeline completo (descarga, calibracion, busqueda de puerto y camaras, rollout) antes de escalar a tareas propias.
+- Comparacion de regimenes de entrenamiento: los seis checkpoints permiten medir en el mismo montaje si mas epochs o el afinado con 15 demostraciones mejoran la tasa de exito, tal como recomienda el autor.
+- Control de agarre con realimentacion de corriente: `act_grip_ep20` usa la corriente del gripper como senal adicional, util en objetos de rigidez variable donde la posicion articular sola no basta.
+- Despliegue en hardware de bajo coste: con inferencia en CPU (0,6-1,0 s por prediccion en 8 nucleos) el sistema funciona sin GPU dedicada, apropiado para estaciones de laboratorio o aulas.
+- Investigacion en imitacion con datos escasos: con 10-15 demostraciones y sobreajuste documentado, es un caso de estudio controlado sobre el efecto del numero de demos y de epochs.
+- Integracion en flujos Dockerizados: el `Dockerfile` incluido (lerobot 0.6.1, torch CPU) permite reproducir el entorno en maquinas limpias sin instalar dependencias manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se evaluó con demostraciones no vistas (`처음 보는 시연으로 평가하지 않았습니다`) y que la tasa de éxito en el robot físico aún no se ha medido (`실물 로봇 성공률도 아직 측정 전입니다`).
-
-Los únicos datos de rendimiento publicados son de latencia de inferencia:
-
-| Escenario | Valor documentado |
-|---|---|
-| Inferencia en CPU de 8 núcleos | 0,6–1,0 s por predicción |
-| `N_ACTION_STEPS` recomendado en CPU | 50 |
-| `N_ACTION_STEPS` recomendado en GPU | ~10 |
-| Bucles de entrenamiento | 674 pasos/epoch (10 demos); 893 pasos/epoch (15 demos) |
-| Checkpoints publicados | 5 (3.371 a 13.484 pasos, más 4.466 pasos de ajuste fino) |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que todas las demostraciones se usaron para entrenamiento, que no se evaluo con demostraciones no vistas y que la tasa de exito en robot real aun no se ha medido. Solo se documenta el rendimiento de inferencia: aproximadamente 0,6-1,0 segundos por prediccion en CPU de 8 nucleos, con recomendacion de `N_ACTION_STEPS=50` en CPU y de reducir a unos 10 pasos en GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada. El repositorio completo ocupa 1,1 GB e incluye cinco checkpoints más los pesos de ResNet18, por lo que cada checkpoint individual es una fracción de ese tamaño y cabe holgadamente en cualquier GPU consumer con varios GB libres.
-- GPU: no se especifican modelos concretos. Con `DEVICE=cuda` se habilita reducir `N_ACTION_STEPS` a ~10 y activar el *temporal ensembling*, que el autor marca como recomendado para GPU.
-- CPU: escenario por defecto (`DEVICE=cpu`). Con 8 núcleos se obtienen 0,6–1,0 s por predicción, lo que impone `N_ACTION_STEPS=50` para mantener un control aceptable.
-- Cabe en GPU consumer: sí, por el tamaño del repositorio; no se documenta una VRAM mínima verificada.
-- Opciones de despliegue: scripts propios sobre LeRobot (`run_native.sh`) o imagen Docker incluida (`run.sh build`, con torch para CPU). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a una política robótica.
-- Throughput: no disponible; el único dato es la latencia por predicción en CPU.
-- Requisitos adicionales: puerto serie del robot (`/dev/ttyACM0` por defecto, detectable con `find-port`), dos cámaras UVC (`/dev/video0` y `/dev/video2` por defecto) y calibración previa del robot.
+- VRAM estimada: no disponible; el autor disena el flujo para CPU y no publica requisitos de VRAM. Con un backbone ResNet18 y seis checkpoints de ~1,3 GB en total, la huella por checkpoint es reducida.
+- GPU recomendadas: no se especifican modelos concretos; se indica que con GPU NVIDIA se puede usar `DEVICE=cuda` y reducir `N_ACTION_STEPS` para ganar reactividad. El ensamblado temporal recomienda GPU.
+- GPU de consumo: no hay datos publicados sobre que tarjetas concretas lo ejecutan; el diseno prioriza CPU.
+- Opciones de despliegue: scripts propios `run.sh` (Docker) y `run_native.sh` (LeRobot instalado, version 0.6 o superior recomendada), mas `omx_rollout.py`, `infer.sh` y `fix_model_config.py` para compatibilidad con LeRobot 0.4-0.5.
+- Latencia y throughput: 0,6-1,0 s por prediccion en CPU de 8 nucleos; sin cifras de throughput en GPU.
+- Perifericos: puerto serie del robot (`/dev/ttyACM0` por defecto) y dos camaras USB (`/dev/video0` y `/dev/video2` por defecto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Sungah/omx_1024_jihyeok_act` | ACT especializado en una tarea OMX | no disponible | 2 cámaras 640×480 + 6 articulaciones, chunk de 50 acciones | Apache 2.0 | Hugging Face, repo de 1,1 GB con scripts |
-| ACT de referencia (LeRobot) | ACT genérico | no disponible | Configurable por dataset | Apache 2.0 (LeRobot) | Documentación y checkpoints en Hugging Face |
-| Diffusion Policy (LeRobot) | Política de difusión para imitación | no disponible | Configurable por dataset | Apache 2.0 (LeRobot) | Disponible en LeRobot |
-| Políticas VLA tipo SmolVLA / π0 | Visión-lenguaje-acción | no disponible | Instrucciones en lenguaje + observaciones visuales | según modelo | Disponibles en Hugging Face |
+| Sungah/omx_1024_jihyeok_act | no disponible | 2 camaras 640x480 + 6/7 dims de estado a 30 fps | Pick-and-place OMX con ACT | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Otros checkpoints ACT en LeRobot Hub | no disponible | variable segun dataset | Manipulacion diversa | variable | Publicos en el Hub de LeRobot |
+| Politicas de imitacion tipo Diffusion Policy | no disponible | variable | Manipulacion con difusion | variable | Repositorios de investigacion |
 
-Comparación cualitativa: frente a ACT genérico, este paquete no aporta un modelo más capaz, sino un caso concreto con datos, scripts y configuración cerrada para un robot OMX; su ventaja es la reproducibilidad del despliegue y su desventaja es el sobreajuste a una única tarea y disposición física. Frente a Diffusion Policy, ACT se caracteriza por un entrenamiento más rápido y menores requisitos de cómputo, a costa de menor capacidad para distribuciones de acciones multimodales. Frente a las políticas VLA, carece por completo de interfaz en lenguaje natural y de generalización a instrucciones nuevas: no acepta órdenes textuales, solo reproduce la tarea aprendida. No hay datos numéricos comparativos publicados en la información disponible.
+No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada; la comparacion se limita a categoria, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola tarea: solo reproduce «caja → cesta blanca» en la disposición, iluminación y ángulos de cámara del dataset. Cualquier cambio de posición de objetos, encuadre o iluminación degrada el comportamiento esperado.
-- Sin evaluación held-out: las 10 (o 15) demostraciones se usaron íntegramente para entrenamiento; no hay validación con demostraciones no vistas.
-- Tasa de éxito en robot real no medida: el autor lo declara explícitamente. Cualquier cifra de rendimiento aportada por terceros debe tratarse como no verificada.
-- Riesgo de sobreajuste documentado: con solo 10 demostraciones, más epochs no implica mejor política; el autor recomienda comparar checkpoints en hardware.
-- Sin datos sobre sesgos: no aplica el concepto habitual de sesgo lingüístico, pero sí existe un sesgo físico hacia la configuración espacial concreta del dataset.
-- Riesgo de alucinación en el sentido de acciones plausibles pero incorrectas: una política de imitación puede generar trayectorias fuera de distribución sin señal de incertidumbre; de ahí el limitador `MAX_RELATIVE_TARGET=10` y la recomendación de tener el robot junto a una persona lista para cortar la alimentación.
-- Dependencia fuerte de la calibración: los comandos `calibrate`, `find-port` y `find-cameras` son pasos obligatorios; una calibración incorrecta o un mapeo de cámaras invertido (`top`/`wrist`) invalida la inferencia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones, pero el modelo se distribuye sin garantías y el autor no ofrece ninguna validación de seguridad para entornos industriales reales.
-- Latencia alta en CPU (0,6–1,0 s por predicción) que limita la tarea a manipulaciones lentas; con `N_ACTION_STEPS=50` la reacción efectiva es aún más lenta.
-- Compatibilidad de versiones frágil: requiere LeRobot 0.6.x; para 0.4–0.5 hay un script de parcheo (`fix_model_config.py`) que no garantiza equivalencia de comportamiento.
-- Dependencia de hardware específico (robot OMX, dos cámaras UVC): no es portable a otros brazos sin reentrenar o al menos recalibrar y remapear observaciones.
-- Idiomas: no soporta entrada ni salida de texto, por lo que no hay soporte multilingüe que evaluar.
+- Modelo de tarea unica: solo esta entrenado para la secuencia caja-cesta blanca con el robot OMX; no generaliza a otras tareas ni objetos.
+- Sin evaluacion: no hay tasa de exito medida en robot real ni validacion con demostraciones no vistas, ya que todas se usaron en entrenamiento.
+- Sobreajuste probable: el autor advierte que con pocos datos, mas epochs puede empeorar el rendimiento; recomienda comparar checkpoints en el robot.
+- Sensibilidad al entorno: la posicion y angulo de camaras, la iluminacion y la colocacion de caja y cesta deben reproducir las condiciones de grabacion.
+- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de acciones erroneas o inseguras; se recomienda `MAX_RELATIVE_TARGET=10` y tener el corte de energia a mano.
+- Dependencia de version: requiere LeRobot 0.6.1 (0.6 o superior recomendado); hay un script de compatibilidad para 0.4-0.5, pero no se garantiza el resto de versiones.
+- Sin soporte multilingue ni de texto: no es un modelo de lenguaje y no debe usarse para tareas de NLP.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el usuario asume el riesgo en produccion.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion externa disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sungah/omx_1024_jihyeok_act
 - Dataset de entrenamiento: https://huggingface.co/datasets/Sungah/omx_1024_test_jihyeok_success
-- Documentación de ACT en LeRobot: https://huggingface.co/docs/lerobot/act
-- Repositorio de LeRobot (Hugging Face): https://github.com/huggingface/lerobot
-- Catálogo de modelos de Hugging Face: https://huggingface.co/models
+- LeRobot (framework): https://github.com/huggingface/lerobot

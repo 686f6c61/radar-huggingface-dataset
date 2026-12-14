@@ -5,7 +5,7 @@
   "author": "jamescaden",
   "url": "https://huggingface.co/jamescaden/Kestrel-Algorithms-Q5",
   "created_at": "2026-12-11T10:04:24.000Z",
-  "updated_at": "2026-12-13T01:28:45.000Z",
+  "updated_at": "2026-12-13T21:11:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

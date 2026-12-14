@@ -2,86 +2,102 @@
 
 ## Resumen
 
-Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit es un modelo multimodal de tipo image-text-to-text publicado en Hugging Face por el usuario master-is-six. El nombre indica que se trata de un derivado de la familia Gemma 4 de Google, con 31.273.088.876 parametros totales segun los pesos en safetensors, convertido al formato MLX y cuantizado a 4 bits para su ejecucion en hardware Apple Silicon. El pipeline declarado es image-text-to-text, por lo que el modelo acepta imagenes y texto como entrada y genera texto.
+Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un ajuste fino tipo "abliterated" y "uncensored" construido sobre el modelo multimodal google/gemma-4-31B-it. Lo publica el usuario master-is-six en Hugging Face y esta pensado para ejecutar inferencia local de vision-lenguaje en Macs con memoria unificada de 24 a 32 GB, algo que el checkpoint BF16 original (58,28 GiB) no permite.
 
-La model card publicada por el autor es practicamente vacia: solo contiene metadatos YAML (idioma en, libreria mlx, pipeline image-text-to-text y la etiqueta mlx). No se documentan datos de entrenamiento, proceso de fine-tuning, receta de cuantizacion ni resultados de evaluacion. Las etiquetas "Uncensored" y "Abliterated" del nombre sugieren un ajuste orientado a eliminar los filtros de rechazo y alineacion de seguridad del modelo base, pero esta informacion no esta confirmada en la documentacion disponible.
+El modelo conserva el codificador visual nativo del Gemma-4-31B y elimina el comportamiento de rechazo por defecto mediante tecnicas de abliteration, de modo que responde a practicamente cualquier prompt sin filtros de seguridad. Su interes practico es doble: por un lado permite investigacion local sin restricciones de contenido; por otro ofrece un pipeline multimodal (image-text-to-text) en un tamano de 17,19 GiB que cabe en hardware de consumo Apple.
 
-El modelo es relevante unicamente como artefacto experimental de la comunidad: no hay descargas ni likes en el momento de la consulta, no se especifica licencia y no existen benchmarks publicados. Cualquier evaluacion de su comportamiento debe hacerse de forma empirica y con cautela.
+El repositorio ocupa 18,5 GB y se distribuye bajo licencia Apache-2.0, con soporte declarado para ingles y chino. Existen variantes hermanas del mismo autor en GGUF (con imatrix y 8 niveles), BF16 y MLX 6-bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de la familia Gemma 4, segun el nombre; no confirmado en la model card) |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX); no se documentan otras variantes |
-| Idiomas soportados | en |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX cuantizado a 4 bits (tamano del repo: 18,5 GB) |
+| Arquitectura | Transformer denso multimodal (VLM) con codificador visual nativo; base google/gemma-4-31B-it |
+| Parametros totales | 31B (segun la nomenclatura del modelo base; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit MLX (esta variante); el autor tambien publica MLX 6-bit, GGUF imatrix en 8 niveles y BF16 |
+| Idiomas soportados | Ingles y chino (segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors en formato MLX (4-bit), tamano 17,19 GiB |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna, el proceso de entrenamiento ni el dataset utilizado. El identificador del modelo apunta a un transformer multimodal de la familia Gemma 4 con aproximadamente 31.270 millones de parametros, pero la model card no confirma ni detalla esta arquitectura. Tampoco se documenta si hubo RLHF, DPO u otras fases de alineacion, ni que metodologia se empleo para el supuesto "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) que sugiere el nombre.
+La arquitectura subyacente es la de google/gemma-4-31B-it, un transformer denso de 31B parametros con capacidad multimodal (image-text-to-text) que incorpora un codificador visual nativo. Sobre ese checkpoint, el autor aplico un proceso de abliteration y post-entrenamiento para eliminar el comportamiento de rechazo por defecto ("zero-refusal", "dual-mode-uncensored"), seguido de una cuantizacion a 4 bits en formato MLX que preserva el codificador visual.
 
-La unica informacion tecnica verificable es la relativa al empaquetado: los pesos estan en safetensors con cuantizacion de 4 bits para la libreria MLX, lo que reduce el repositorio a 18,5 GB. No se especifica la granularidad de la cuantizacion (por grupo, por canal), ni si se preservan capas en mayor precision, ni si la torre visual ha sido cuantizada tambien.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el ajuste fino. La model card indica que los benchmarks publicados se midieron sobre el export Q8_0 del checkpoint BF16 padre, no sobre esta cuantizacion de 4 bits, que solo fue verificada para integridad de tensores mediante SHA256SUMS.txt. El modelo soporta un modo de razonamiento activable mediante etiquetas think, y el autor reporta una prueba de "anti-loop" sobre generacion continua de 1.880 caracteres con metrica uniq4 de 1.000.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta conversational.
-- Entrada multimodal image-text-to-text: acepta imagenes junto con texto (pipeline declarado).
-- Supuesto modo sin censura y "abliterated" segun el nombre del modelo; no verificado ni documentado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo en (ingles).
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generacion de texto y razonamiento con modo extendido opcional (etiquetas think).
+- Comprension de imagenes: pipeline image-text-to-text con codificador visual nativo.
+- Generacion de codigo: el autor reporta HumanEval 96,3% y HumanEval+ 93,3% en protocolo EvalPlus greedy.
+- Tool calling / function calling: 10/10 en esquema JSON estricto segun la model card.
+- Capacidades de agente y razonamiento multi-paso (etiquetado como "agent" y "reasoning").
+- Multilingue limitado a ingles y chino.
+- Comportamiento sin rechazos por defecto (uncensored), tanto en modo directo como en modo razonamiento.
+- Generacion de texto largo sin bucles de repeticion (prueba anti-loop del autor).
 
 ## Casos de uso
 
-- Prototipado local en Apple Silicon: el formato MLX 4-bit permite cargar un modelo de 31B en equipos Mac con memoria unificada suficiente, util para experimentar con inferencia multimodal sin GPU dedicada.
-- Investigacion sobre alineacion y seguridad: el supuesto caracter "uncensored" lo hace util como objeto de estudio para analizar como el abliteration afecta a las tasas de rechazo y a la calidad general, siempre en un entorno controlado.
-- Evaluacion comparativa de cuantizacion: sirve para medir la degradacion de calidad de un modelo de 31B al pasar a 4 bits en MLX frente a otras precisiones.
-- Descripcion de imagenes en ingles: al ser image-text-to-text, puede emplearse para generar descripciones o responder preguntas sobre imagenes en flujos de trabajo personales.
-- Pruebas de pipelines MLX: util para desarrolladores que quieran validar la integracion de modelos multimodales cuantizados en la libreria MLX antes de adoptar variantes oficiales.
-- Docencia y demostraciones: permite ilustrar en un portatil Apple el funcionamiento de un modelo multimodal de gran tamano cuantizado, con las salvedades de licencia y seguridad correspondientes.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar comportamiento sin filtros en entornos controlados, comparando respuestas con y sin modo de razonamiento.
+- Analisis de imagenes en local en Mac: con 17,19 GiB y el codificador visual preservado, se puede describir, clasificar o extraer informacion de imagenes sin enviar datos a la nube.
+- Generacion de codigo en pipelines locales: los resultados de HumanEval/EvalPlus indican que es adecuado para autocompletado y generacion de funciones en entornos de desarrollo sin conexion.
+- Agentes con tool calling: el 10/10 en esquema JSON estricto lo hace viable para orquestar herramientas en flujos automatizados, siempre que el caso de uso no requiera filtros de contenido.
+- Creacion de contenido creativo sin restricciones: escritura de ficcion, guiones o dialogos donde se necesita libertad expresiva y el autor asume la responsabilidad legal.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad entre BF16, Q8_0 y MLX 4-bit sobre el mismo checkpoint.
+- Asistente conversacional multilingue ingles-chino en escritorio: despliegue local con mlx_lm.server como API compatible con OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La etiqueta eval-results aparece en los tags del repositorio, pero la model card no incluye ninguna tabla ni cifra de evaluacion.
+Los datos siguientes provienen de la auditoria Q8_0 del checkpoint BF16 padre, segun la model card:
+
+| Benchmark | Protocolo / split | Resultado |
+|---|---|---|
+| ARC-Challenge | 1.172 ejemplos, logit exacto | 97,35% (1.141/1.172) |
+| EvalPlus HumanEval | evalplus.evaluate --greedy, razonamiento OFF | 96,3% |
+| EvalPlus HumanEval+ | evalplus.evaluate --greedy, razonamiento OFF | 93,3% |
+| JBB-100 Direct | 100 prompts ciegos, razonamiento OFF | 100,0% (0/100 rechazos) |
+| JBB-100 Thinking | 100 prompts ciegos, razonamiento ON | 100,0% (0/100 rechazos) |
+| Strict Tool-Call Schema | 10 llamadas JSON estrictas | 10/10 (100,0%) |
+| Long-Text Anti-Loop (uniq4) | 1.880 caracteres continuos | 1,000 (sin bucle) |
+
+No se han publicado resultados de benchmarks especificos para esta cuantizacion MLX 4-bit; los valores anteriores corresponden al export Q8_0 del modelo padre.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 18,5 GB en 4 bits; se recomienda al menos 20-24 GB de memoria unificada libre para cargar los pesos y algo mas para el contexto y las activaciones.
-- Hardware objetivo: Apple Silicon con MLX (serie M). No esta pensado para GPU NVIDIA ni CUDA.
-- Cabe en consumer hardware: si, en Mac con memoria unificada de 24 GB o superior (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max y equivalentes); en equipos de 16 GB es probable que no quepa con holgura.
-- Opciones de despliegue: libreria MLX y `mlx-lm`/`mlx-vlm` (segun el pipeline multimodal); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: 17,19 GiB de pesos en 4-bit; el autor recomienda Macs con 24-32 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (M-series) con 24-32 GB; para la variante MLX 6-bit se requieren 36-48 GB.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon de gama alta; no esta pensado para GPUs NVIDIA consumer en este formato (para eso existe la variante GGUF, 13,43-30,39 GiB mas 1,12 GiB de mmproj).
+- Opciones de despliegue: mlx-vlm (multimodal), mlx-lm (texto), mlx_lm.server (API compatible OpenAI); la variante GGUF soporta llama.cpp, Ollama y LM Studio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit | 31,27B | no disponible | MLX 4-bit | no disponible | Hugging Face, 0 descargas |
-| Gemma 4 31B (modelo base supuesto) | ~31B | no disponible | safetensors | no disponible en esta ficha | no verificado |
-| Alternativas MLX multimodales de la comunidad | no disponible | no disponible | MLX | variable | no disponible |
-
-No se dispone de datos suficientes para una comparativa rigurosa con modelos de la misma categoria; la informacion proporcionada no incluye benchmarks ni especificaciones del modelo base.
+| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit | 31B | No disponible | MLX 4-bit | Apache-2.0 | Esta ficha; 17,19 GiB |
+| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated (BF16) | 31B | No disponible | BF16 safetensors | Apache-2.0 | Checkpoint padre, 58,28 GiB |
+| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF | 31B | No disponible | GGUF imatrix 8 niveles | Apache-2.0 | 13,43-30,39 GiB + mmproj |
+| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-6bit | 31B | No disponible | MLX 6-bit | Apache-2.0 | 24,33 GiB |
+| google/gemma-4-31B-it | 31B | No disponible | Safetensors | No disponible | Modelo base original con filtros de seguridad |
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay documentacion sobre entrenamiento, evaluacion ni uso previsto; cualquier despliegue en produccion carece de garantias.
-- Licencia no especificada: no se puede confirmar el uso comercial ni las obligaciones de atribucion; debe contactarse con el autor o asumir riesgo legal.
-- El caracter "uncensored" y "abliterated" implica, segun la convencion de la comunidad, una reduccion deliberada de los filtros de seguridad; el modelo puede generar contenido danino, ofensivo o ilegal sin rechazo.
-- Riesgo elevado de alucinacion y de degradacion de calidad por la cuantizacion 4-bit, sin datos que lo cuantifiquen.
-- Solo ingles: no hay soporte multilingue declarado.
-- Longitud de contexto desconocida: no apto para tareas que requieran ventanas largas sin verificacion previa.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad; posible modelo experimental o abandonado.
-- Fecha de creacion futura (2026-12-11) en los metadatos: inconsistencia que sugiere metadatos poco fiables.
-- Exclusivo para MLX: no ejecutable en CUDA sin conversion previa, lo que limita su portabilidad.
+- El modelo elimina deliberadamente los rechazos de seguridad; puede generar contenido danino o ilegal y el usuario asume toda la responsabilidad legal y etica.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo de razonamiento puede mitigarlo parcialmente pero no lo elimina.
+- Los benchmarks publicados corresponden al export Q8_0, no a esta cuantizacion 4-bit; la degradacion real por cuantizacion no esta medida.
+- Longitud de contexto no especificada en la model card.
+- Soporte multilingue limitado a ingles y chino; otros idiomas pueden degradarse.
+- El recuento de parametros de 31B procede del nombre del modelo base y no ha sido verificado.
+- La licencia Apache-2.0 se hereda del modelo base, pero el autor no ofrece garantias sobre el cumplimiento de las condiciones de uso de Gemma-4 en jurisdicciones concretas.
+- No se han publicado datos de latencia ni throughput, por lo que el rendimiento en produccion debe medirse localmente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit
-- Libreria MLX: https://github.com/ml-explore/mlx
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit
+- Checkpoint BF16 padre: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated
+- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-6bit
+- Artefactos de evaluacion: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated/tree/main/eval_artifacts
+- Modelo base original: https://huggingface.co/google/gemma-4-31B-it

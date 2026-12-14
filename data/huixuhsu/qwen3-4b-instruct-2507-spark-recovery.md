@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507-spark-recovery es un ajuste fino supervisado del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario huixuhsu para la competicion White Circle Halo. El modelo esta especializado en una tarea muy concreta: leer la descripcion de un trabajo de Apache Spark que ha fallado y devolver un objeto JSON con una configuracion de cinco parametros que haga que el trabajo se ejecute con exito dentro de un presupuesto de memoria de ejecutor, o bien una escalada cuando ninguna configuracion valida existe dentro de ese presupuesto.
+Qwen3-4B-Instruct-2507-spark-recovery es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario huixuhsu para la White Circle Halo Competition. El modelo está especializado en una tarea muy concreta: leer la descripción de un job de Apache Spark que ha fallado, junto con su configuración actual, el presupuesto de memoria de ejecutor y las métricas de la ejecución fallida, y devolver un objeto JSON con una nueva configuración de cinco parámetros que haga que el job tenga éxito dentro del presupuesto, o una señal de escalado cuando ninguna configuración válida puede lograrlo.
 
-Se trata de un transformer denso de 4.022.468.096 parametros (aproximadamente 4B), derivado del Qwen3-4B-Instruct-2507, con licencia Apache 2.0 y pesos en safetensors. El modelo solo declara soporte para ingles y su ventana de contexto practica en la evaluacion es de 2.048 tokens. Su relevancia radica en que demuestra como un modelo pequeno, ajustado con supervision sobre un dataset especifico de fallos de Spark, puede superar ampliamente a su modelo base en una tarea de configuracion tecnica: 0,775 frente a 0,293 de puntuacion media en el split principal.
+El modelo parte de la arquitectura Qwen3 del modelo base (transformer denso de 4.000 millones de parámetros, según el nombre del checkpoint) y hereda su ventana de contexto, aunque la tarea concreta opera con prompts cortos (la evaluación se hizo con contexto de 2.048 tokens). La relevancia de esta ficha no está en el modelo en sí, sino en el patrón que ilustra: un ajuste fino pequeño y muy dirigido que multiplica el rendimiento del modelo base en una tarea de dominio (de 0,293 a 0,775 de puntuación media en el split principal) y que supera a reglas hechas a mano en varios escenarios.
 
-El modelo no es un asistente generalista: es una herramienta de dominio especifico para la reparacion automatica de configuraciones de Spark, y su interes para desarrolladores e investigadores esta en el enfoque de ajuste fino sobre tareas de configuracion con salida estructurada y en la comparacion honesta contra reglas hechas a mano y busquedas en tabla que ofrece su model card.
+El modelo se distribuye con licencia Apache 2.0, en formato safetensors para transformers, y está pensado exclusivamente para inglés. No es un modelo de propósito general: es un componente de un sistema de recuperación automática de fallos en pipelines de Spark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens en la evaluacion (contexto nativo del modelo base no disponible en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer denso (familia Qwen3), ajuste fino supervisado sobre Qwen/Qwen3-4B-Instruct-2507 |
+| Parametros totales | 4.000 millones (según el nombre del checkpoint; recuento no verificado) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; la evaluación se realizó con contexto de 2.048 tokens |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en bfloat16; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4B parametros, y se ajusta mediante supervised fine-tuning con la herramienta Halo (repositorio whitecircle/halo) sobre el dataset huixuhsu/spark-failure-recovery. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card solo indica que el ajuste es supervisado y que el dataset contiene filas de entrenamiento con prompts completos.
+El modelo es un ajuste fino supervisado del checkpoint Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3 con 4.000 millones de parámetros. El entrenamiento se realizó con la herramienta Halo (repositorio whitecircle/halo, con el código de entrenamiento y evaluación en la rama `work` del repositorio huixu11/halo). No se documentan en la model card el número de tokens de entrenamiento, la composición exacta del dataset más allá del identificador huixuhsu/spark-failure-recovery, ni si hubo etapas de RLHF o DPO adicionales; el autor describe el proceso como SFT.
 
-La innovacion tecnica principal no esta en la arquitectura, sino en el diseno de la tarea: el modelo recibe un mensaje de sistema fijo con las restricciones y los valores permitidos de cinco parametros de Spark (spark.executor.memory, spark.sql.shuffle.partitions, spark.sql.adaptive.enabled, spark.sql.autoBroadcastJoinThreshold y spark.driver.maxResultSize), y un mensaje de usuario con la descripcion del trabajo, la configuracion actual, el presupuesto de memoria, el error y las metricas de ejecucion. Debe responder unicamente con un objeto JSON con los cinco parametros como cadenas, o con {"action": "escalate"} cuando ninguna configuracion dentro del presupuesto funcione. El entrenamiento se realizo con tres ejecuciones de una misma receta y se selecciono el checkpoint con mejor puntuacion en el draw 0 del split principal (0,762, 0,744 y 0,775).
+La innovación no está en la arquitectura, sino en la formulación de la tarea: el prompt tiene un mensaje de sistema fijo que define los cinco parámetros de Spark y sus valores permitidos (spark.executor.memory, spark.sql.shuffle.partitions, spark.sql.adaptive.enabled, spark.sql.autoBroadcastJoinThreshold y spark.driver.maxResultSize), y el modelo debe responder únicamente con un objeto JSON válido o con `{"action": "escalate"}`. El entrenamiento se hizo sobre escenarios generados a partir de cinco plantillas de jobs, y la evaluación separa un split principal (mismas plantillas con tamaños o formas de datos no vistos) de un split extra (una sexta plantilla nunca vista en entrenamiento). El checkpoint final se eligió entre tres ejecuciones de la misma receta según su puntuación en el draw 0 del split principal (0,762, 0,744 y 0,775).
 
 ## Capacidades
 
-- Generacion de configuraciones de Apache Spark en formato JSON estricto, con los cinco parametros y valores permitidos por el enunciado.
-- Deteccion de imposibilidad de reparacion dentro del presupuesto de memoria, respondiendo con una escalada en lugar de una configuracion invalida.
-- Razonamiento sobre errores y metricas de ejecucion de Spark para inferir la causa del fallo y ajustar los parametros en consecuencia.
-- Salida estructurada y parseable, adecuada para integracion en pipelines automatizados.
-- Capacidad conversacional limitada al formato de prompt definido (mensaje de sistema fijo y mensaje de usuario con campos concretos).
-- Soporte unicamente en ingles.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio segun la informacion disponible.
+- Generación de configuración de Apache Spark en formato JSON estricto, con valores restringidos a los permitidos por el prompt.
+- Diagnóstico implícito de fallos a partir de la clase de error, el resumen y las métricas de runtime de la ejecución fallida.
+- Decisión de escalado: responde `{"action": "escalate"}` cuando ninguna configuración dentro del presupuesto de memoria puede hacer que el job tenga éxito.
+- Cumplimiento del presupuesto de memoria de ejecutor (512m, 1g o 2g): en el split principal no produjo ninguna respuesta por encima del presupuesto, frente al 11-14 % del modelo base.
+- Generación de JSON válido: solo 2 respuestas inválidas de 2.250 puntuadas en el split principal.
+- Conversación de un solo turno con mensaje de sistema fijo; no se documentan capacidades de tool calling, agentes multi-paso, visión ni audio.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Reparacion automatica de trabajos de Spark en produccion: el modelo lee el error y las metricas de un fallo y devuelve una configuracion corregida en JSON, que un orquestador puede aplicar directamente antes de reintentar el trabajo, reduciendo la intervencion manual.
-- Integracion en plataformas de gestion de clusters: un servicio que recibe eventos de fallo de Spark puede invocar al modelo para obtener una configuracion valida dentro del presupuesto de memoria del cluster y aplicarla de forma automatica.
-- Asistente para ingenieros de datos: el modelo puede sugerir configuraciones corregidas a partir de la descripcion del trabajo y las metricas, sirviendo como primera linea de diagnostico en herramientas internas.
-- Automatizacion de reintentos con presupuesto de memoria: cuando un trabajo falla por memoria del ejecutor, el modelo propone una configuracion que respeta el limite de 512m, 1g o 2g, evitando reintentos ciegos que consumen recursos.
-- Escalado controlado de incidencias: cuando ninguna configuracion dentro del presupuesto puede resolver el fallo, el modelo responde con una escalada, lo que permite enrutar el caso a un ingeniero humano sin generar intentos invalidos.
-- Evaluacion y benchmarking de estrategias de configuracion: el modelo y su dataset asociado permiten comparar estrategias de reparacion (modelo, regla hecha a mano, regla ajustada, busqueda en tabla) sobre un conjunto de fallos reproducibles.
-- Generacion de datos sinteticos de fallos y reparaciones: el dataset y el formato de prompt pueden reutilizarse para entrenar o evaluar otros modelos en tareas de configuracion de Spark.
+- Recuperación automática de fallos en pipelines de Spark en producción: el modelo recibe el error y las métricas de una ejecución fallida y devuelve una configuración corregida que respeta el presupuesto de memoria del clúster, lo que permite reintentar el job sin intervención humana.
+- Tuning de parámetros en plataformas de orquestación (Airflow, Dagster, Databricks Jobs): integrado como paso previo al reintento, el modelo ajusta shuffle partitions, adaptive execution y broadcast join threshold según el fallo observado.
+- Asistente para ingenieros de datos: dado un job que falla por OOM o por shuffle excesivo, el modelo propone una configuración concreta y explicable en JSON, que el ingeniero puede revisar antes de aplicar.
+- Automatización de guardias (on-call): el modelo puede clasificar si un fallo es recuperable dentro del presupuesto (y proponer la configuración) o si requiere escalado a un humano, reduciendo el ruido de alertas.
+- Generación de configuraciones de referencia para tests de integración: los equipos pueden usar el modelo para producir configuraciones válidas para jobs de prueba con restricciones de memoria, sustituyendo tablas de configuración mantenidas a mano.
+- Evaluación comparativa de políticas de recuperación: al ser un modelo pequeño y determinista (decodificación greedy), sirve como baseline reproducible frente a reglas hechas a mano o reglas ajustadas sobre datos de entrenamiento en estudios de recuperación de fallos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta puntuaciones medias de 250 elementos sobre las semillas 0, 1 y 2, con el modelo servido por vLLM 0.32.0 en una L4 en bfloat16, contexto de 2.048 tokens y decodificacion greedy con un maximo de 512 tokens de respuesta. La puntuacion va de 0 a 1, donde 1 corresponde a la reparacion mas rapida registrada.
+La métrica es una puntuación de 0 a 1 donde 1 corresponde a la reparación más rápida registrada dentro del presupuesto; una ejecución fallida, una configuración por encima del presupuesto o una respuesta inválida puntúan 0; un escalado puntúa 1 solo si nada dentro del presupuesto tiene éxito. Cada número es la media de 250 ítems sobre las semillas 0, 1 y 2, con vLLM 0.32.0 en una L4, bfloat16, contexto de 2.048 tokens y decodificación greedy con un máximo de 512 tokens de respuesta.
 
-| Conjunto | Modelo base | Este modelo | Runbook manual | Mejor respuesta en tabla |
+| Split | Modelo base | Este modelo | Runbook manual | Mejor respuesta de la tabla |
 |---|---|---|---|---|
-| Split principal, draw 0 | 0,293129 | 0,775343 | 0,785517 | 0,940349 |
-| Split principal, draw 1 | 0,317652 | 0,784372 | 0,775472 | 0,941957 |
-| Split principal, draw 2 | 0,358448 | 0,764819 | 0,758290 | 0,935510 |
-| Split extra, draw 0 | 0,160572 | 0,611781 | 0,691808 | 0,882541 |
+| Principal, draw 0 | 0,293129 | 0,775343 | 0,785517 | 0,940349 |
+| Principal, draw 1 | 0,317652 | 0,784372 | 0,775472 | 0,941957 |
+| Principal, draw 2 | 0,358448 | 0,764819 | 0,758290 | 0,935510 |
+| Extra, draw 0 | 0,160572 | 0,611781 | 0,691808 | 0,882541 |
 
-Tras la subida, ambos modelos se volvieron a puntuar en el draw 0 del split principal: este modelo obtuvo 0,772256 (0,770902, 0,771795 y 0,774072 en las semillas 0, 1 y 2) y el modelo base 0,290867 (0,290019, 0,291255 y 0,291326). El modelo base respondio con una configuracion por encima del presupuesto en el 11-14% de los elementos del split principal, mientras que este modelo no lo hizo en ninguno y dio una respuesta invalida en 2 de las 2.250 respuestas puntuadas del split principal. Una regla ajustada sobre los elementos de entrenamiento obtuvo 0,754 en el split extra y 0,371 en el draw 0 del split principal.
+En una reevaluación posterior a la subida, con los pesos de este repositorio, el modelo obtuvo 0,772256 en el draw 0 del split principal (0,770902, 0,771795 y 0,774072 en las semillas 0, 1 y 2), frente a 0,290867 del modelo base. La diferencia entre ambas evaluaciones fue de 0,003 en la media de tres semillas para este modelo y de 0,002 para el base. Una regla ajustada sobre los ítems de entrenamiento obtuvo 0,754 en el split extra y 0,371 en el draw 0 del split principal. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo denso de 4B en bfloat16 se requiere aproximadamente 8 GB de pesos, y en cuantizaciones de 8 bits o 4 bits el requisito baja considerablemente, aunque la informacion proporcionada no detalla las cuantizaciones soportadas.
-- GPU recomendadas: la evaluacion se realizo en una NVIDIA L4 en bfloat16 con vLLM 0.32.0; tambien es adecuado para A100, H100 y RTX 4090 por su tamano de 4B.
-- Cabe en GPU de consumo: si, por su tamano de 4B es viable en GPUs de consumo con suficiente VRAM, aunque no se especifican modelos concretos ni cuantizaciones en la informacion disponible.
-- Opciones de despliegue: vLLM (usado en la evaluacion), transformers (libreria declarada) y text-generation-inference (tag endpoints_compatible); no se confirma soporte de llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; la evaluacion uso contexto de 2.048 tokens y un maximo de 512 tokens de respuesta con decodificacion greedy.
+- VRAM estimada para inferencia: no disponible de forma explícita en la model card; el tamaño del repo es de 8,1 GB, coherente con pesos en bfloat16 de un modelo de 4.000 millones de parámetros. En bfloat16 se necesitan aproximadamente 8 GB solo para pesos, más overhead de activaciones y KV cache.
+- GPU recomendadas: la evaluación oficial se ejecutó en una NVIDIA L4 con vLLM 0.32.0 en bfloat16. Una RTX 4090 (24 GB) o una A100/H100 son suficientes y holgadas para esta carga.
+- Consumer GPU: sí, cabe en GPUs de consumo con 12 GB o más en bfloat16; con cuantización a 8 bits o 4 bits cabría en GPUs de 8 GB o menos, aunque no se documentan versiones cuantizadas en el repositorio.
+- Opciones de despliegue: vLLM (usado en la evaluación oficial), transformers con safetensors, y previsiblemente TGI y llama.cpp/Ollama si se generan cuantizaciones, aunque estas últimas no están publicadas.
+- Latencia y throughput: no disponibles de forma numérica; la evaluación usó contexto de 2.048 tokens y un máximo de 512 tokens de respuesta con decodificación greedy, lo que sugiere respuestas cortas y latencia baja en una L4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Puntuacion en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507-spark-recovery | 4,02B | 2.048 tokens (evaluacion) | 0,775 (split principal) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4,02B | no disponible en la informacion | 0,293 (split principal) | Apache 2.0 | Hugging Face |
-| Runbook manual (regla escrita a mano) | no aplica | no aplica | 0,786 (draw 0 split principal); 0,692 (split extra) | no aplica | no aplica |
-| Regla ajustada sobre entrenamiento | no aplica | no aplica | 0,371 (draw 0 split principal); 0,754 (split extra) | no aplica | no aplica |
+| Qwen3-4B-Instruct-2507-spark-recovery | 4.000 M (no verificado) | no disponible (evaluado a 2.048) | 0,775 (split principal, draw 0) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4.000 M | no disponible | 0,293 (split principal, draw 0) | Apache 2.0 | Hugging Face |
+| Runbook manual (regla escrita a mano) | no aplica | no aplica | 0,786 (split principal, draw 0); 0,692 (split extra) | no aplica | descrito en la model card |
+| Regla ajustada sobre entrenamiento | no aplica | no aplica | 0,371 (split principal, draw 0); 0,754 (split extra) | no aplica | descrito en la model card |
 
-No se dispone de comparacion con otros modelos de la misma categoria (modelos especializados en configuracion de Spark) en la informacion proporcionada.
+No se dispone de comparación con otros modelos de la misma categoría (por ejemplo, otros ajustes finos de Qwen3-4B para tareas de configuración) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte para ingles; no se garantiza un comportamiento correcto en otros idiomas.
-- La tarea esta acotada a cinco parametros de Spark con valores discretos y a un presupuesto de memoria de ejecutor de 512m, 1g o 2g; fuera de ese espacio de configuracion el modelo no es aplicable.
-- El split principal comparte plantillas de trabajo con los datos de entrenamiento: cada prompt comparte descripcion del trabajo, configuracion y presupuesto con prompts de entrenamiento, y solo difieren el texto del error y las metricas. Esto limita la generalizacion a plantillas nuevas, como muestra el descenso a 0,612 en el split extra.
-- El modelo queda por debajo del runbook manual en el split extra (0,612 frente a 0,692) y muy por debajo de la mejor respuesta de la tabla en todos los conjuntos (0,940 en el draw 0 del split principal).
-- Riesgo de respuestas invalidas: se registraron 2 respuestas invalidas de 2.250 en el split principal, por lo que en produccion conviene validar el JSON de salida.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni restricciones adicionales de licencia para uso comercial; la licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribucion.
-- No se dispone de informacion sobre cuantizaciones soportadas, latencia ni throughput, lo que limita la planificacion de despliegues en produccion.
+- Especialización extrema: el modelo solo responde a la tarea de configuración de Spark definida en el mensaje de sistema fijo; fuera de ese formato no se ha evaluado su comportamiento.
+- Rendimiento inferior al runbook manual en el split extra (0,612 frente a 0,692), es decir, generaliza peor a plantillas de jobs nunca vistas.
+- Dependencia de la distribución de entrenamiento: el split principal comparte plantillas con los datos de entrenamiento, solo cambian tamaños o formas; el rendimiento en escenarios realmente nuevos puede ser menor.
+- Solo inglés: no se ha entrenado ni evaluado en otros idiomas.
+- Riesgo de alucinación en el JSON: aunque solo produjo 2 respuestas inválidas de 2.250 en el split principal, el modelo puede generar valores fuera del conjunto permitido en entradas atípicas; conviene validar la salida con un esquema JSON antes de aplicarla.
+- Sesgos: no se documentan análisis de sesgos; al ser un modelo de dominio técnico, el riesgo principal es la sobrerrepresentación de los patrones de las cinco plantillas de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- En producción, la decisión de escalado debe combinarse con comprobaciones externas: el modelo puede escalar cuando existe una configuración válida o viceversa en escenarios fuera de distribución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/huixuhsu/Qwen3-4B-Instruct-2507-spark-recovery
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de fallos y recuperacion: https://huggingface.co/datasets/huixuhsu/spark-failure-recovery
-- Writeup de la competicion (Space): https://huggingface.co/spaces/huixuhsu/spark-failure-recovery
-- Repositorio de la herramienta Halo: https://github.com/whitecircle/halo
+- Dataset de entrenamiento: https://huggingface.co/datasets/huixuhsu/spark-failure-recovery
+- Dataset de trayectorias del agente de codificación: https://huggingface.co/datasets/huixuhsu/spark-failure-recovery-trajectories
+- Writeup de la competición: https://huggingface.co/spaces/huixuhsu/spark-failure-recovery
+- Código de entrenamiento y evaluación (rama `work`): https://github.com/huixu11/halo/tree/work
+- Herramienta Halo: https://github.com/whitecircle/halo

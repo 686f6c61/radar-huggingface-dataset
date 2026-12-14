@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 581,
+  "downloads_30d": 582,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "stargateworks/Qwen4-35B-A3B-Q6_K-GGUF",
+  "renamed_at": "2026-12-14T17:17:39.573Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,104 +2,94 @@
 
 ## Resumen
 
-WebBrain LingLoop-2 8B A1.3B es un modelo de lenguaje de tipo mixture-of-experts (MoE) con arquitectura de transformer con bucles (looped transformer), desarrollado por webbrain-one como base para su agente de navegador de codigo abierto WebBrain. La version aqui descrita es la exportacion cuantizada a 4 bits en formato MLX, pensada para ejecucion local en Apple Silicon. El modelo deriva de los pesos base de inclusionAI/Ling-3.0-tiny, sobre los que webbrain-one ha aplicado un checkpoint de bucle con adaptador entrenado.
+WebBrain-LingLoop-2-8B-A1.3B-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo webbrain-one/WebBrain-LingLoop-2-8B-A1.3B, pensada para ejecutarse en Apple Silicon mediante mlx-lm. El modelo original es un transformer híbrido con mezcla de expertos (MoE) y una arquitectura "looped": 24 capas físicas, de las cuales las capas 4 a 19 se ejecutan dos veces, con 7.65B parámetros totales y aproximadamente 1.3B activos por token (128 expertos, top-8). Combina atención lineal KDA en 18 capas con MLA en 6 capas y una ventana de contexto declarada de 131072 posiciones.
 
-La innovacion principal es el bucle: 24 capas fisicas en las que las capas 4-19 se ejecutan dos veces con pesos compartidos, de modo que cada token atraviesa 40 pasadas de capa sobre 24 conjuntos de pesos. El modelo tiene 7.7B parametros totales con aproximadamente 1.3B activos, lo que lo situa en la categoria de MoE eficiente en computo. Incorpora atencion MLA (multi-head latent attention) y KDA (una variante de atencion lineal con estado recurrente), con estado separado para cada pasada del bucle.
+La relevancia de esta ficha radica en que el export MLX permite ejecutar en un Mac con Apple Silicon un modelo MoE grande con contexto largo y decodificación rápida (71.8 tok/s en un M4 Max), sin necesidad de GPUs dedicadas. La conversión se realizó leyendo los tensores bf16 del editor, cargándolos en un port MLX de la arquitectura y cuantizando en memoria a 4 bits con grupo de 64, sin pasar por GGUF intermedio. El repositorio incluye el código de arquitectura (`lingloop_mlx_model.py`), el tokenizador original y ficheros de validación con mediciones de memoria, velocidad y fidelidad numérica frente a una build bf16 no cuantizada.
 
-Esta exportacion concreta es relevante para desarrolladores que quieran ejecutar un MoE con contexto largo en un Mac sin GPU dedicada: ocupa 5.23 GB en disco y alcanza 71.8 tok/s de decodificacion con 7 GB de memoria pico en un M4 Max. La model card documenta verificaciones de fidelidad frente al bf16 sin cuantizar, incluyendo coincidencia de token top-1 en 34 de 36 posiciones.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle (looped transformer), atencion MLA y KDA |
-| Parametros totales | 7.7B |
-| Parametros activos | ~1.3B |
-| Longitud de contexto | 131072 posiciones (cap declarado; comportamiento mas alla no probado) |
-| Tipos de cuantizacion | 4-bit MLX affine, group size 64 (embeddings y cabeza de salida en bf16, adaptador en FP32) |
-| Idiomas soportados | No disponible oficialmente; la model card muestra ejemplos en ingles y turco |
-| Licencia | No disponible en los metadatos; el repo incluye aviso MIT de inclusionAI para los pesos base y aviso de MLX-LM para el runtime |
-| Formato de pesos | Safetensors MLX (cuantizacion directa desde bf16, sin GGUF intermedio) |
+| Arquitectura | Transformer híbrido MoE con capas "looped" (KDA linear attention + MLA); 24 capas físicas, capas 4-19 ejecutadas dos veces |
+| Parámetros totales | 7.65B (según model card; recuento sin verificar en la ficha de HF) |
+| Parámetros activos | ~1.3B por token (128 expertos, top-8) |
+| Longitud de contexto | 131072 posiciones (RoPE theta 6e6, `rope_interleave`); no ejercitada más allá de ~5k tokens |
+| Tipos de cuantización | 4-bit affine, group size 64 (excepciones en bf16/fp32: embeddings, lm_head, loop_adapter, norms, proyecciones MLA/KDA y convoluciones KDA) |
+| Idiomas soportados | No disponible (la model card muestra salidas en inglés y turco, con errores factuales en este último) |
+| Licencia | No disponible en la ficha de HF; el modelo base inclusionAI/Ling-3.0-tiny es MIT, MLX-LM es MIT |
+| Formato de pesos | safetensors MLX (6 shards, 5.23 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo consta de 24 capas fisicas. Las capas 4 a 19 se ejecutan dos veces partiendo de la misma salida del preludio, de forma que un token realiza 40 pasadas de capa a traves de 24 conjuntos de pesos. Cada pasada mantiene estado recurrente KDA y cache KV MLA independientes (40 slots de cache en total). Un adaptador entrenado lee las activaciones de la pasada 0 mediante una query de depth-attention en FP32 y condiciona las entradas de subcapa de la pasada 1. Esta es la version LingLoop-2, distinta del checkpoint anterior WebBrain-LingLoop-8B-A1.3B: los tensores muestreados difieren, por lo que su conversion MLX seria un modelo diferente.
+La arquitectura es un transformer híbrido con mezcla de expertos y un mecanismo de bucle sobre un bloque central. De las 24 capas físicas, las capas 0-3 actúan como preludio y se ejecutan una sola vez; las capas 4-19 se ejecutan dos veces partiendo de la misma salida del preludio. Cada par (pasada, capa) mantiene su propio estado recurrente/conv de KDA y su propia caché KV de MLA, lo que da 40 slots de caché en total (24 físicos + 16 de la segunda pasada). La atención se reparte entre KDA linear attention en 18 capas y MLA en 6 capas concretas (3, 7, 11, 15, 19 y 23).
 
-Los pesos base proceden de inclusionAI/Ling-3.0-tiny. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La innovacion tecnica documentada es el propio mecanismo de bucle con adaptador de paso cruzado y el mantenimiento de precision en las proyecciones sensibles al bucle (q/kv de baja dimension en MLA, convolucion y puertas de KDA) durante la cuantizacion. No se incluyen en esta exportacion el `mm_projector`, el `decision_head` ni el `span_head` del repo origen, que pertenecen a la pila de vision y del harness.
+En la segunda pasada, la entrada de cada subcapa se modifica mediante una compuerta de rango 64 que lee las activaciones de la primera pasada a través de una query de depth-attention en FP32. El export implementa esta semántica siguiendo la implementación PyTorch `LoopedBailingMoeV3` del editor y el grafo `bailingmoe3_loop` de su parche para llama.cpp. El código de arquitectura MLX está en `lingloop_mlx_model.py` y requiere `--trust-remote-code`. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con salida fluida en turco segun los ejemplos de la model card.
-- Razonamiento aritmetico basico y listados simples (multiplicacion, enumeracion de primos, capitales).
-- Generacion de codigo en casos sencillos (por ejemplo, una linea de Python para invertir una cadena).
-- Salida estructurada en JSON para extraccion de campos.
-- Recuperacion en contexto largo: la prueba de la model card encuentra una clave en un prompt de 4930 tokens.
-- Modo thinking configurable mediante el parametro de plantilla de chat (`enable_thinking`), con etiquetas think en la plantilla.
-- No incluye capacidades de vision en esta exportacion.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso para agentes en esta ficha.
+- Generación de texto conversacional con plantilla de chat (`chat_template.jinja`).
+- Razonamiento aritmético básico y listas secuenciales (en las muestras greedy: 17×23 = 391, primeros ocho primos correctos).
+- Generación de código simple (una línea de Python para invertir una cadena).
+- Salida estructurada en JSON cuando se solicita (muestra con claves `city` y `country`).
+- Recuperación de información en contexto largo: la model card reporta acierto recuperando una clave oculta en un prompt de 4930 tokens.
+- Capacidad multilingüe limitada: produce turco fluido pero con errores factuales; no hay evaluación sistemática por idioma.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito (la propia orden de ejemplo usa `enable_thinking: false` en la configuración de plantilla, pero no se describe el modo thinking).
+- La visión (torre de 27 bloques, `mm_projector.safetensors`, `decision_head`, `span_head`) no forma parte de este export de texto.
 
 ## Casos de uso
 
-- Procesamiento local de documentos largos en Mac: con 131072 posiciones de contexto declaradas y 7 GB de memoria pico, permite resumir o consultar textos extensos sin enviar datos a la nube.
-- Extraccion de datos estructurados: la model card demuestra salida JSON valida para pares ciudad-pais, util para pipelines de normalizacion de entidades en local.
-- Asistente de escritura y chat en ingles sobre Apple Silicon: la decodificacion a 71.8 tok/s en M4 Max ofrece interactividad suficiente para conversacion multi-turno.
-- Automatizacion de tareas de navegador en el ecosistema WebBrain: el modelo forma parte de la pila del agente de navegador de webbrain-one, aunque esta exportacion no incluye las cabezas de decision y span.
-- Prototipado de agentes con contexto largo: la recuperacion de claves en prompts de casi 5000 tokens lo hace apto para pruebas de memoria a medio plazo en local.
-- Educacion y demostraciones de arquitecturas MoE con bucle: sirve para estudiar el comportamiento de un transformer con pesos compartidos entre pasadas en hardware de consumo.
-- Generacion de fragmentos de codigo simples y snippets: util como autocompletado ligero en entornos de desarrollo sobre macOS.
+- Asistente local en Mac Apple Silicon: el modelo cabe en 7.00 GB de memoria pico en un M4 Max con 64 GB, con carga en frío de 1.1 s y 71.8 tok/s de decodificación, lo que permite uso interactivo sin GPU dedicada.
+- Procesamiento de documentos largos en local: la ventana declarada de 131072 posiciones y la recuperación verificada a ~5k tokens lo hacen apto para resúmenes y preguntas sobre contratos o informes, aunque la ventana completa no está ejercitada.
+- Generación de salidas JSON para integración con APIs: la muestra de la model card confirma que respeta instrucciones de formato estructurado, útil para pipelines de extracción de datos.
+- Prototipado de código en entornos de desarrollo en macOS: genera fragmentos cortos de Python y puede integrarse en scripts de autocompletado o generación de one-liners.
+- Evaluación de arquitecturas MoE con bucle y atención híbrida: el repositorio incluye `VALIDATION.json` y comparativas bf16 vs 4-bit (34/36 de acuerdo top-1, coseno mínimo top-20 de 0.998014), útil para investigadores que estudian cuantización y ports.
+- Experimentación con atención lineal KDA y MLA en MLX: el código `lingloop_mlx_model.py` sirve como referencia ejecutable de la semántica de bucle y de las compuertas de depth-attention.
+- Chat multilingüe exploratorio: aunque el turco presenta errores factuales, el modelo mantiene fluidez, por lo que puede usarse en demos de conversación no críticas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son mediciones de inferencia y verificaciones de fidelidad de la cuantizacion.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las mediciones disponibles son de rendimiento en Apple M4 Max (64 GB), MLX 0.32.5, MLX-LM 0.32.2, decodificación greedy:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Prefill (M4 Max, 64 GB, prompt de 761 tokens) | 2101 tok/s |
-| Decodificacion | 71.8 tok/s |
+| Prefill | 2101 tok/s (prompt de 761 tokens) |
+| Decode | 71.8 tok/s (presupuesto de 128 tokens) |
 | Memoria pico | 7.00 GB |
+| Carga en frío | 1.1 s |
 | Pesos en disco | 5.23 GB |
-| Coincidencia token top-1, bf16 vs 4-bit (36 posiciones) | 34/36 |
-| Cosine minimo de logits top-20 | 0.998014 |
-| Recarga de ficheros exportados vs conversion | 36/36 |
-| Recuperacion de clave en contexto largo (4930 tokens) | Encontrada |
+
+Comprobaciones numéricas frente a una build bf16 no cuantizada del mismo port:
+
+| Comprobación | Resultado |
+|---|---|
+| Acuerdo top-1 bf16 vs 4-bit | 34/36 |
+| Coseno mínimo top-20 logits | 0.998014 |
+| Export recargado vs ejecución que lo produjo | 36/36 (coseno mínimo 0.99977924) |
+| Prompt de 4930 tokens, recuperar clave oculta | True |
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 7.00 GB pico medidos en M4 Max con 64 GB.
-- Hardware validado: Apple M4 Max, 64 GB, macOS, MLX 0.32.5 y MLX-LM 0.32.2.
-- Cabe en GPU de consumo Apple Silicon con al menos 8 GB de memoria unificada, segun el pico medido; no se documentan pruebas en otras configuraciones.
-- No hay datos de despliegue en GPU NVIDIA ni en vLLM, TGI o llama.cpp; el formato es exclusivamente MLX.
-- Opciones de despliegue: `mlx_lm.generate` con `--trust-remote-code` (la arquitectura se distribuye como `lingloop_mlx_model.py` en el repo) o LingLoop Engine, que carga los pesos sin importar codigo del Hub.
-- Throughput medido: 2101 tok/s de prefill y 71.8 tok/s de decodificacion en greedy.
+- VRAM/memoria unificada estimada: 7.00 GB de pico medidos en inferencia con el export de 5.23 GB en disco.
+- GPU recomendadas: Apple Silicon (medido en M4 Max con 64 GB); no se reportan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo con al menos ~8 GB de memoria unificada en Apple Silicon; no hay datos para GPUs NVIDIA.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate`), con `mlx==0.32.5` y `mlx-lm==0.32.2`; requiere `--trust-remote-code`. No se proporcionan instrucciones para vLLM, llama.cpp, Ollama ni TGI (el autor menciona que no se usó GGUF intermedio).
+- Latencia y throughput: prefill 2101 tok/s y decode 71.8 tok/s en M4 Max; carga en frío de 1.1 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia |
-|---|---|---|---|---|---|
-| WebBrain LingLoop-2 8B A1.3B MLX 4-bit | 7.7B | ~1.3B | 131072 | MLX 4-bit | No disponible |
-| WebBrain-LingLoop-8B-A1.3B (checkpoint anterior) | No disponible | ~1.3B | No disponible | No disponible | No disponible |
-| inclusionAI/Ling-3.0-tiny (pesos base) | No disponible | No disponible | No disponible | Safetensors | MIT (aviso en el repo) |
-
-No se dispone de datos de rendimiento comparativo con modelos de la misma categoria en la informacion proporcionada.
+No disponible: la información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE de ~8B con bucle o híbridos KDA/MLA en MLX) ni resultados de benchmarks que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que un modelo de 1.3B activos comete errores factuales: en el ejemplo en turco confunde el distrito mas poblado de Estambul y describe MLX como un software de Windows.
-- Riesgo de alucinacion en definiciones y hechos, documentado en las pruebas de la model card.
-- La calidad multilingue es irregular: el turco es fluido pero factualmente poco fiable; no hay datos de otros idiomas.
-- El comportamiento mas alla de las 131072 posiciones de contexto no esta probado.
-- La licencia no figura en los metadatos de Hugging Face; antes de uso comercial hay que verificar los terminos del checkpoint de bucle y del modelo base.
-- Requiere `--trust-remote-code` al usar MLX-LM, lo que implica ejecutar codigo del repositorio; LingLoop Engine evita esta dependencia.
-- Esta exportacion no incluye capacidades de vision ni las cabezas de decision y span del repo origen.
-- Solo es compatible con el ecosistema MLX; no hay pesos GGUF ni soporte para GPUs NVIDIA.
-- El modelo tiene 0 descargas y 0 likes en el momento de redactar esta ficha, sin validacion externa de la comunidad.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: confirmado en las muestras de la model card; las respuestas en turco son fluidas pero factualmente incorrectas (por ejemplo, identifica Sultanahmet como el distrito más poblado de Estambul y describe MLX como software para Windows).
+- Limitaciones de contexto: la ventana de 131072 posiciones no se ha ejercitado más allá de ~5k tokens; el comportamiento a longitudes mayores es desconocido.
+- Limitaciones de idioma: no hay evaluación sistemática multilingüe; el turco muestra errores factuales.
+- Restricciones de licencia: la licencia del export no está indicada en la ficha de HF; el modelo base inclusionAI/Ling-3.0-tiny es MIT y MLX-LM es MIT, pero conviene verificar los términos del checkpoint y del adaptador de webbrain-one antes de uso comercial.
+- Caveats de producción: el port MLX no se ha comparado a nivel de tensores con la referencia PyTorch (no había kernels FLA KDA disponibles); la corrección del port se apoya en el código fuente de referencia y en el grafo de llama.cpp. Requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio. La visión no está incluida en este export. El recuento de parámetros de la ficha de HF está sin verificar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B-MLX-4bit
-- Modelo base del checkpoint: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B
+- Export MLX 4-bit: https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B-MLX-4bit
+- Modelo base (bf16): https://huggingface.co/webbrain-one/WebBrain-LingLoop-2-8B-A1.3B
 - Pesos base originales: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- LingLoop Engine: https://github.com/esokullu/lingloop-engine
-- WebBrain: https://webbrain.one/
-- Repositorio WebBrain en GitHub: https://github.com/webbrain-one/webbrain
-- MLX-LM: https://github.com/ml-explore/mlx-lm

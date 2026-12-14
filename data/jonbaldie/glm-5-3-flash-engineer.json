@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "jonbaldie/GLM-5.3-Flash-Engineer",
+  "slug": "jonbaldie-glm-5-3-flash-engineer",
+  "author": "jonbaldie",
+  "url": "https://huggingface.co/jonbaldie/GLM-5.3-Flash-Engineer",
+  "created_at": "2026-12-14T19:29:21.000Z",
+  "updated_at": "2026-12-14T19:29:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "weight-editing",
+    "safetensors",
+    "code",
+    "base_model:nvidia/GLM-5.3-Flash-NVFP4",
+    "base_model:finetune:nvidia/GLM-5.3-Flash-NVFP4",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "nvidia/GLM-5.3-Flash-NVFP4",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GLM-5.3-Flash: Frontier Intelligence, Flash Cost",
+      "url": "http://go/v1/AZDSGM3cdpuxayBD9AEQbvol8eYBfY-PFmUsIyR_gU_uP9_K-WcS6Sc7iGluDYaSUMGocw2xfpGjIPoDzN1Hhrq6QePADtYbAaspmBeBQp_aUPCCgVJLzxPkcmgtYyIExZ-zf-C3NQ7wSbIJGadsZnk2tH-mFuqp9QBFdyMx9pN5KkMHBNuboWiwTCEEJSfifwk",
+      "snippet": "GLM-5.3-Flash starts from a newly trained base model, with its architecture and training recipe redesigned around capability and efficiency."
+    }
+  ]
+}

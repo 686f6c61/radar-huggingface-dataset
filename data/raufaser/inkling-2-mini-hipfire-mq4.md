@@ -2,88 +2,114 @@
 
 ## Resumen
 
-Inkling-2-Mini-hipfire-MQ4 es una cuantización a 4 bits del checkpoint `thinkingmachines/Inkling-2-Mini`, publicada por el usuario Raufaser para el runtime hipfire, un motor de inferencia orientado a GPU AMD. El modelo base lo desarrolla Thinking Machines y emplea una arquitectura híbrida con atención local/global y capas MoE dispersas (8 de 128 expertos activados por token), con 24 capas de pesos que se ejecutan tres veces. El artefacto resultante ocupa 13,9 GB en un único fichero `.hfq` con 6.790 tensores.
+Inkling-2-Mini-hipfire-MQ4 es una cuantización del modelo base thinkingmachines/Inkling-2-Mini realizada por el usuario Raufaser, publicada bajo licencia Apache-2.0. El modelo base es un modelo de generación de texto de Thinking Machines, del que esta ficha solo puede describir lo que la model card del cuantizador documenta explícitamente. La relevancia de esta publicación no reside en el modelo base, sino en el formato de cuantización: emplea el motor de inferencia hipfire, diseñado específicamente para GPUs AMD con arquitectura RDNA, y formatos propietarios MQ (MagnumQuant) con rotación FWHT que no son compatibles con llama.cpp.
 
-La relevancia de esta publicación es acotada y muy específica: no es un modelo nuevo ni una mejora del modelo base, sino un contenedor en formato propietario de hipfire (MQ4G256V2, tipo de cuantización 44) que solo puede cargarse con compilaciones del runtime que incluyan soporte para la arquitectura Inkling-2. Ese soporte no está en ninguna release publicada: vive en el PR #1192 del repositorio de hipfire, todavía en borrador, y el trunk asigna a la arquitectura el id provisional 24.
+La model card publicada describe en detalle los distintos niveles de cuantización (MQ3, MQ5 y MQ6) en dos variantes de forma: -xts, que mantiene la atención densa en qt44 mediante la ruta rápida A8, y -bases, que mantiene el cuerpo completo a una sola anchura con atención densa en F16. Curiosamente, el repositorio se denomina MQ4 pero la model card indica que los ficheros MQ4, MQ4L y MQ3-base fueron eliminados tras la llegada de los niveles MQ3 a MQ6, y que el nivel MQ4 vive en el repositorio upstream hipfire-models/inkling2-mini. Esta discrepancia entre el nombre del repositorio y su contenido es un dato relevante para cualquier evaluador.
 
-Por tanto, el interés práctico se limita al *bring-up* del runtime: validar el cargador, el forward y la ruta de generación en hardware AMD. El propio autor advierte que llama.cpp no puede leer este fichero y que no hay métricas de calidad (KLD o perplejidad) publicadas. Los tensores de visión y el sidecar MTP del checkpoint original no se incluyen: este primer artefacto es solo texto.
+El tamaño del repositorio es de 202,5 GB, lo que refleja que contiene múltiples ficheros de pesos completos en distintos niveles de cuantización. Todos los ficheros requieren una compilación específica de hipfire desde una rama no fusionada (PR warpfront/hipfire#1258) y no funcionan con compilaciones estándar del motor, que los rechazan en la carga o los sirven mediante un fallback lento en F16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención local/global y capas MoE dispersas (8 de 128 expertos por token); 24 capas ejecutadas tres veces |
+| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 8 de 128 expertos por token) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MQ4G256V2 (qt 44), 4 bits, formato propietario de hipfire; sin imatrix |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la benchmark se midió con max-seq 8192) |
+| Tipos de cuantizacion | MQ3 (3 bits), MQ5 (5 bits), MQ6 (6 bits); formatos simétricos FWHT-rotated de 256 grupos con código medio cero y sidecars AWQ |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base, con Model Acceptable Use Policy adicional de Thinking Machines) |
-| Formato de pesos | `.hfq` (contenedor hipfire); no compatible con llama.cpp ni GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | .hfq (formato propietario de hipfire, no compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint de origen, `thinkingmachines/Inkling-2-Mini`, combina una pila de atención híbrida local/global con capas MoE dispersas en las que se activan 8 expertos de 128 por token. El autor describe el modelo como "24 capas de pesos ejecutadas tres veces", lo que sugiere un esquema de reutilización de bloques o *weight tying* entre pasadas, aunque no se detalla el mecanismo exacto ni el número de tokens de entrenamiento, la composición del dataset o si hubo RLHF/DPO. Tampoco se especifican innovaciones de decodificación como decodificación especulativa.
+La model card del cuantizador no describe la arquitectura del modelo base Inkling-2-Mini: no se especifica si es un transformer denso, un MoE, un modelo híbrido o un SSM, ni se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Toda la documentación técnica disponible se centra en el proceso de cuantización y en el motor de inferencia, no en el modelo original.
 
-La cuantización se realizó con `hipfire-quantize` en formato `mq4v2`. El proceso de ingesta dequantiza pesos estrictos NVFP4 (bloque 1x16 con formato E2M1, escala E4M3 y parámetros `amax` / `outer_scale_denominator`) y MXFP8 (bloque 1x32), separa los expertos enrutados, reagrupa las proyecciones gate/up y mantiene una lista fija de tensores en F16. No se empleó imatrix. El autor indica que los formatos MQ con rotación FWHT y MagnumQuant son trabajo original de hipfire, catalogado en `PRIOR-ART.md`.
+La innovación técnica documentada es el propio esquema de cuantización: formatos MQ simétricos con rotación FWHT (Fast Walsh-Hadamard Transform) agrupada en bloques de 256, código medio cero y sidecars AWQ. Se ofrecen dos variantes de forma por anchura: -xts, que mantiene la atención densa en qt44 a través de la ruta rápida A8 y coloca los expertos enrutados a la anchura del cuerpo, ofreciendo el prefill más rápido; y -bases, que mantiene el cuerpo completo a una sola anchura con atención densa en F16 y expertos rápidos, ofreciendo la mejor calidad a costa de un prefill más lento. La mención a "expertos enrutados" sugiere una arquitectura de mezcla de expertos (MoE) en el modelo base, aunque la model card no lo confirma explícitamente ni proporciona el número de parámetros totales o activos.
 
 ## Capacidades
 
-- Generación de texto: es la única modalidad incluida en este artefacto; los tensores de visión del checkpoint original se han omitido.
-- Razonamiento y matemáticas: presumiblemente heredados del modelo base, pero sin evaluación publicada que lo confirme.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el campo de idiomas del repo está vacío.
-- Modo *thinking* o cualquier capacidad especial: no disponible.
-- Carga en runtime: exclusivamente mediante una compilación de hipfire construida desde el PR #1192.
+- Generación de texto: el pipeline declarado es text-generation.
+- No se documentan en la información disponible capacidades de razonamiento, código, matemáticas, visión, audio ni modo de pensamiento.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponible; el campo de idiomas no está poblado en la ficha de Hugging Face.
+- Capacidad especial documentada: inferencia acelerada en GPUs AMD RDNA mediante el motor hipfire, con rutas rápidas específicas por anchura de cuantización.
 
 ## Casos de uso
 
-- Validación del cargador de arquitectura en hipfire: cargar el `.hfq` con un binario compilado desde el PR #1192 y comprobar que el *loader carrier* reconoce los 6.790 tensores y la arquitectura id 24, reportando fallos con el commit de build y el modelo de GPU.
-- Pruebas de paridad numérica del forward: ejecutar prompts cortos como el ejemplo del autor ("Explain how a retry queue prevents lost jobs") y comparar la salida con el checkpoint original en safetensors para detectar divergencias en las primitivas de atención, softcap o sigmoid-top-k.
-- Desarrollo de la ruta de generación: usar el modelo como banco de pruebas para depurar el pipeline de muestreo y decodificación de hipfire en GPU AMD antes de que la arquitectura llegue a una release estable.
-- Evaluación del cuantizador: verificar a nivel de tensor que la dequantización NVFP4/MXFP8 reproduce los pesos de origen, tal como se hizo durante el desarrollo del cuantizador.
-- Bring-up en hardware AMD: medir consumo de VRAM y estabilidad del runtime con 13,9 GB de pesos en GPUs de la familia Radeon o Instinct, un nicho donde las alternativas basadas en CUDA no aplican.
-- Reproducción del pipeline de cuantización: reconstruir el fichero desde los safetensors de origen con `hipfire-quantize --format mq4v2` para validar la cadena de herramientas o generar variantes Lloyd, que el autor anuncia como trabajo futuro.
+- Despliegue de inferencia en GPUs AMD RDNA: el caso de uso principal y mejor documentado es servir el modelo en hardware AMD (gfx1100, RX 7900 XTX) usando hipfire con la ruta rápida habilitada mediante la variable de entorno correspondiente a la anchura del fichero. Es adecuado porque los formatos MQ están diseñados específicamente para este motor y esta familia de GPUs.
+- Evaluación comparativa de calidad de cuantización: los ficheros permiten medir el impacto de distintas anchuras (MQ3, MQ5, MQ6) sobre la fidelidad respecto al modelo original mediante la métrica KLD WT2 documentada. Útil para investigadores que estudien el compromiso calidad/velocidad en cuantización de 3 a 6 bits.
+- Servicio de generación de texto con prefill rápido: la variante -xts ofrece el prefill más rápido de la familia (3588-3686 tok/s en la benchmark documentada), adecuada para cargas con prompts largos donde el tiempo hasta el primer token es crítico.
+- Servicio con prioridad de calidad: la variante mq6-bases ofrece el mejor KLD del conjunto (0,004981) con un decode de 60,2 tok/s, adecuada para aplicaciones donde la fidelidad al modelo original importa más que la velocidad.
+- Investigación en formatos de cuantización: los ficheros y el PR asociado sirven como material de referencia para estudiar formatos FWHT-rotated, sidecars AWQ y rutas de atención densa en F16 frente a A8.
+- Pruebas de integración en pipelines de inferencia AMD: útil para equipos que evalúen hipfire como alternativa a llama.cpp en hardware AMD, aunque con la advertencia de que requiere una compilación desde una rama no fusionada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no hay cifras de KLD ni de perplejidad, y que el evaluador estándar `eval_hipfire` no enruta todavía la arquitectura Inkling-2, por lo que no existe referencia comparable. Las pruebas existentes (oráculo en CPU para las primitivas de control, mix, convolución, relative-bias, SITU, sigmoid-top-k, softcap y atención) cubren la ingesta del cuantizador y operaciones individuales, no la calidad de generación extremo a extremo.
+La model card proporciona métricas de calidad (KLD WT2, 24 chunks de 2048, ruta de prefill, evaluador inkling_kld) y de velocidad (tok/s de prefill y decode en una RX 7900 XTX gfx1100 con prompt de 5302 tokens, especulación desactivada, max-seq 8192). No se aportan resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+
+Calidad:
+
+| Fichero | KLD WT2 | Nota |
+|---|---:|---|
+| inkling2-mini-mq6-bases.hfq | 0,004981 | mejor calidad del conjunto |
+| inkling2-mini-mq5-bases.hfq | 0,011171 | MQ5 uniforme |
+| inkling2-mini-mq6-xts.hfq | 0,017627 | frente a mq5-xts: delta -0,00308, IC [-0,00360, -0,00256], 24/24 chunks a favor |
+| inkling2-mini-mq5-xts.hfq | 0,020707 | prefill más rápido con calidad MQ5 |
+| mq4 D1 (referencia upstream) | 0,029148 | en hipfire-models/inkling2-mini, 14.442.113.024 B |
+| inkling2-mini-mq3-xts.hfq | 0,073698 | frente a mq3-base: delta -0,0450, IC [-0,0483, -0,0416], 24/24 chunks a favor |
+| mq3-base | 0,118663 | nivel superado, no publicado aquí |
+
+Velocidad:
+
+| Fichero | Prefill tok/s | Decode tok/s |
+|---|---:|---:|
+| mq4-base | 4269 | 67,1 (referencia) |
+| inkling2-mini-mq3-xts.hfq | 3686 | 68,9 |
+| inkling2-mini-mq5-xts.hfq | 3588 | 65,0 |
+| inkling2-mini-mq6-xts.hfq | 3610 | 60,4 |
+| inkling2-mini-mq5-bases.hfq | 3311 | 63,0 (prefill Δ -271, IC [-289,-259] frente a xts; decode Δ -1,4, IC [-1,95,-0,5]) |
+| inkling2-mini-mq6-bases.hfq | 3463 | 60,2 (prefill Δ -145, IC [-158,-113] frente a xts; decode Δ -0,1, IC [-3,6,+0,65], empate) |
+
+La model card advierte de que el lado mq5-xts tiene n=2, por lo que su intervalo de confianza es estrecho en cuanto a muestra. También indica que los ficheros code24 presentan bloques de logits no inicializados, por lo que no hay regla utilizable para code24 y todas las fijaciones KLD son WT2 hasta que se repita el profesor desde el código fuente con un corpus regenerado. La coherencia se comprobó con una batería de pruebas y cadenas de ejecución que se detienen 10/10, salida limpia, cero U+FFFD y renderizado nativo de × y ’.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 13,9 GB solo para los pesos en MQ4; hay que añadir KV cache y buffers del runtime, no cuantificados en la información disponible.
-- GPU recomendadas: el runtime hipfire está orientado a AMD; no se especifican modelos concretos (Radeon, Instinct) en la model card.
-- GPU de consumo: probablemente asequible en GPUs AMD con 16 GB o más de VRAM, aunque no hay confirmación del autor.
-- Opciones de despliegue: exclusivamente hipfire compilado desde el PR #1192. No es compatible con llama.cpp, vLLM, TGI, Ollama ni ningún runtime que espere GGUF o safetensors.
-- Latencia y throughput: no disponibles; la ruta de generación sigue en validación.
+- VRAM estimada: no disponible de forma explícita. Los tamaños de fichero en disco son 11,16 GB (MQ3-xts), 17,73 GB (MQ5-xts), 17,81 GB (MQ5-bases), 21,02 GB (MQ6-xts) y 21,18 GB (MQ6-bases), lo que da una orientación del orden de magnitud de memoria necesaria para los pesos.
+- GPU recomendadas: AMD RDNA; las mediciones se realizaron en una gfx1100 (RX 7900 XTX). La cobertura en gfx1201 y gfx1151 está condicionada a pruebas y no se reclama en la model card.
+- GPU de consumo: sí, al menos en la RX 7900 XTX según las mediciones documentadas.
+- Opciones de despliegue: exclusivamente hipfire, mediante una compilación desde la rama feat/inkling2-D1-mq4base del PR warpfront/hipfire#1258 (no fusionada). Las compilaciones estándar rechazan los ficheros en la carga o los sirven mediante el fallback lento en F16. llama.cpp no puede leerlos.
+- Variables de entorno necesarias para la ruta rápida: HIPFIRE_INKLING2_QT47_GROUPED=1 para MQ6, HIPFIRE_INKLING2_QT48_GROUPED=1 para MQ5 y HIPFIRE_INKLING2_QT49_GROUPED=1 para MQ3, en gfx1100 exacta y con ficheros simétricos. El decode requiere además la admisión atestiguada M1, que es la opción por defecto del producto en gfx1100 en esa rama.
+- Latencia y throughput: prefill entre 3311 y 4269 tok/s y decode entre 60,2 y 68,9 tok/s según fichero, medidos en gfx1100 con un prompt de 5302 tokens y especulación desactivada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-hipfire-MQ4 | no disponible (MoE 8/128) | no disponible | `.hfq` (hipfire) | Apache-2.0 | Solo con build del PR #1192 |
-| thinkingmachines/Inkling-2-Mini | no disponible (MoE 8/128) | no disponible | safetensors (NVFP4/MXFP8) | Apache-2.0 + AUP | Público en Hugging Face |
-| Alternativas de formato abierto (GGUF) | no disponible | no disponible | GGUF | variable | Amplia compatibilidad de runtimes |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card solo compara los distintos niveles de cuantización entre sí (MQ3, MQ5, MQ6 en variantes -xts y -bases) y con el nivel MQ4 de referencia alojado en el repositorio upstream hipfire-models/inkling2-mini.
 
-No se dispone de datos de rendimiento del modelo base ni de cuantizaciones comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Calidad (KLD WT2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini MQ6-bases | no disponible | no disponible | 0,004981 | Apache-2.0 | este repositorio |
+| Inkling-2-Mini MQ5-bases | no disponible | no disponible | 0,011171 | Apache-2.0 | este repositorio |
+| Inkling-2-Mini MQ4 (upstream) | no disponible | no disponible | 0,029148 | Apache-2.0 | hipfire-models/inkling2-mini |
+| Inkling-2-Mini MQ3-xts | no disponible | no disponible | 0,073698 | Apache-2.0 | este repositorio |
 
 ## Limitaciones y advertencias
 
-- Soporte de runtime inexistente en releases: el fichero solo carga con un binario compilado desde el PR #1192, en estado de borrador; una release estándar lo rechaza como arquitectura desconocida.
-- Sin métricas de calidad: no hay KLD, perplejidad ni evaluaciones de generación; el artefacto está pensado para *bring-up*, no para producción.
-- Ruta de generación en validación: el propio autor pide reportar fallos con commit, GPU y salida decodificada, lo que indica inestabilidad esperable.
-- Solo texto: los tensores de visión y el sidecar MTP no están incluidos.
-- Incompatibilidad total con llama.cpp y el ecosistema GGUF.
-- Idiomas no declarados: se desconoce el soporte multilingüe real.
-- Riesgo de alucinación y sesgos: no evaluados en este artefacto ni documentados para el modelo base en la información disponible.
-- Licencia: Apache-2.0 para los pesos, pero el modelo base añade una Model Acceptable Use Policy separada de Thinking Machines que condiciona el uso comercial; el autor no reclama derechos sobre los pesos.
-- Formato propietario: MQ4G256V2 depende de las herramientas de hipfire (MagnumQuant, rotación FWHT), lo que dificulta la portabilidad y la auditoría con herramientas estándar.
+- El repositorio se llama MQ4 pero no contiene ficheros MQ4: los ficheros MQ4, MQ4L y MQ3-base fueron eliminados y el nivel MQ4 vive en el repositorio upstream. Verificar el contenido real antes de descargar los 202,5 GB del repositorio.
+- Los ficheros no funcionan con llama.cpp ni con compilaciones estándar de hipfire; requieren una rama no fusionada (PR warpfront/hipfire#1258, feat/inkling2-D1-mq4base). Esto implica un riesgo de mantenimiento y de reproducibilidad a medio plazo.
+- La ruta rápida está limitada a gfx1100 exacta con ficheros simétricos; la cobertura en gfx1201 y gfx1151 no está reclamada.
+- El intervalo de confianza de mq5-xts se basa en n=2 y es poco fiable.
+- Los ficheros code24 presentan bloques de logits no inicializados, por lo que no hay regla de calidad utilizable para code24 y todas las fijaciones KLD son WT2.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
+- Licencia Apache-2.0 en los pesos derivados; el autor no reclama derechos sobre los pesos originales. MagnumQuant y los formatos MQ son trabajo original de hipfire, catalogado en PRIOR-ART.md.
+- El modelo base es de Thinking Machines; esta ficha no puede verificar sus capacidades, sesgos ni limitaciones porque la model card del cuantizador no las describe.
+- El tamaño del repositorio (202,5 GB) y la multiplicidad de ficheros hacen que la descarga completa sea costosa; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Raufaser/Inkling-2-Mini-hipfire-MQ4
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- PR de soporte de arquitectura en hipfire: https://github.com/warpfront/hipfire/pull/1192
-- Catálogo de técnicas originales de hipfire: https://github.com/warpfront/hipfire/blob/master/PRIOR-ART.md
-- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Repositorio upstream de cuantizaciones MQ4: https://huggingface.co/hipfire-models/inkling2-mini
+- PR de hipfire con cuantizador, runtime y recibos: https://github.com/warpfront/hipfire/pull/1258 (rama feat/inkling2-D1-mq4base)
+- Catálogo de trabajo previo de hipfire: https://github.com/warpfront/hipfire/blob/master/PRIOR-ART.md

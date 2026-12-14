@@ -2,115 +2,80 @@
 
 ## Resumen
 
-Dynamic Parking Demand Prediction Model es un modelo de regresion supervisada basado en XGBoost, publicado por el usuario bhavin273 en Hugging Face, que estima un factor de demanda de aparcamiento (en el rango 1,0-2,0) a partir de la localizacion, codificada como celda H3, y de variables temporales. No es un modelo de lenguaje ni una red neuronal: es un regresor de arboles con boosting disenado para alimentar sistemas de precios dinamicos en aparcamientos.
+El modelo `dynamic-parking-demand-model` es un regresor XGBoost publicado por el usuario bhavin273 en Hugging Face. Su proposito es predecir un factor de demanda de aparcamiento en un rango de 1,0 a 2,0 a partir de la localizacion (celdas H3) y de caracteristicas temporales, de modo que un sistema de precios dinamicos pueda ajustar las tarifas de estacionamiento segun la demanda prevista. No es un modelo de lenguaje ni una red neuronal: es un modelo de machine learning tabular clasico entrenado con XGBoost 2.0.0 sobre datos historicos de ocupacion de aparcamiento con granularidad horaria.
 
-El modelo consume 11 variables de entrada: siete temporales (hour_sin, hour_cos, Weekday, Month, Quarter, is_weekend, isHoliday), dos espaciales (h3_cell_enc, neighbor_availability) y dos de tendencia (day_number, trend_sq). Se entreno con un ano de datos horarios de ocupacion sobre multiples celdas H3 con resolucion de 5 km, usando un XGBRegressor de 600 arboles, learning_rate 0,05, max_depth 8, subsample 0,9 y colsample_bytree 0,8, con objetivo reg:squarederror.
+El modelo se distribuye como un archivo pickle que contiene el estimador, un codificador de etiquetas para las celdas H3 y la lista de caracteristicas esperadas. El repositorio ocupa aproximadamente 0,1 GB y se publica bajo licencia MIT. La model card describe un caso de uso orientado a ciudades inteligentes, optimizacion de ingresos para operadores de aparcamiento y prevision de disponibilidad.
 
-Su relevancia es operativa: el factor predicho se multiplica por el precio base (de 1,0x a 2,0x) para ajustar tarifas en tiempo real en un sistema de gestion de aparcamientos. El repositorio acumula 0 descargas y 0 likes en el momento de la consulta, no publica metricas de validacion (los campos de rendimiento de la model card siguen como plantillas sin rellenar) y el tamano declarado del repositorio es de 0,0 GB, por lo que debe considerarse un artefacto en fase temprana y no un componente listo para produccion.
+La relevancia de este modelo es limitada fuera de su nicho: se trata de un artefacto de un proyecto concreto, sin descargas ni valoraciones en el momento de la consulta, sin metricas de rendimiento publicadas y con dependencias de infraestructura (MongoDB) para su uso en produccion. Resulta util como ejemplo de pipeline de precios dinamicos basado en XGBoost, pero no como componente generico listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost (ensemble de arboles de decision con gradient boosting), clase XGBRegressor |
-| Parametros totales | no disponible (600 arboles con max_depth=8; el autor no publica recuento de nodos ni hojas) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (la entrada es un vector de 11 variables por celda H3 e instante horario) |
-| Tipos de cuantizacion | no aplicable (modelo de arboles serializado en pickle; no hay pesos float que cuantizar) |
-| Idiomas soportados | no disponible / no aplicable (no procesa texto) |
+| Arquitectura | XGBoost Regressor (arboles de decision potenciados por gradiente) |
+| Parametros totales | no disponible (no es una red neuronal; 600 arboles, profundidad maxima 8) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular; ventana temporal horaria) |
+| Tipos de cuantizacion | no disponible (no aplica a XGBoost en formato pickle) |
+| Idiomas soportados | no disponible (modelo numerico, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | pickle: `demand_prediction_model.pkl`, con las claves `model`, `encoder` y `features` |
-| Tarea | Regresion: prediccion de factor de demanda (rango declarado 1,0-2,0) |
-| Hiperparametros | n_estimators=600, learning_rate=0,05, max_depth=8, subsample=0,9, colsample_bytree=0,8, objective=reg:squarederror |
-| Framework | XGBoost 2.0.0, scikit-learn 1.3.0, Python 3.11 |
-| Resolucion espacial | celdas H3 de 5 km |
-| Granularidad temporal | horaria |
-| Variables de entrada | 11 (7 temporales, 2 espaciales, 2 de tendencia) |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | pickle (`.pkl`) con el estimador, el encoder y la lista de features |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de arboles con boosting de gradiente, no un transformer ni un modelo secuencial. La configuracion exacta publicada es `XGBRegressor(n_estimators=600, learning_rate=0.05, max_depth=8, subsample=0.9, colsample_bytree=0.8, objective="reg:squarederror")`, lo que da un ensemble de 600 arboles de profundidad maxima 8 con submuestreo de filas (0,9) y de columnas (0,8) por arbol. El preprocesado combina codificacion ciclica para la hora (hour_sin, hour_cos), codificacion por etiquetas para las variables categoricas y una codificacion de la celda H3 (`h3_cell_enc`). La model card no especifica como se construye esa codificacion de la celda ni si existe un mapeo estable entre H3 y entero.
+El modelo es un `XGBRegressor` con `n_estimators=600`, `learning_rate=0.05`, `max_depth=8`, `subsample=0.9`, `colsample_bytree=0.8` y objetivo `reg:squarederror`. Las caracteristicas de entrada se dividen en tres grupos: temporales (`hour_sin`, `hour_cos`, `Weekday`, `Month`, `Quarter`, `is_weekend`, `isHoliday`), espaciales (`h3_cell_enc`, `neighbor_availability`) y de tendencia (`day_number`, `trend_sq`). La codificacion ciclica de la hora y la inclusion de una tendencia cuadratica permiten capturar estacionalidad diaria y patrones no lineales a lo largo del tiempo.
 
-Los datos de entrenamiento son un ano de observaciones horarias de ocupacion de aparcamiento, distribuidas en multiples celdas H3 de 5 km de resolucion. La estrategia de validacion declarada es una particion temporal por celda H3, reservando las ultimas 24 horas de cada celda como conjunto de validacion, lo que evita fuga de informacion futura dentro de cada celda. No se menciona uso de RLHF, DPO ni tecnicas equivalentes (no aplicables a este tipo de modelo), ni se documenta el numero total de filas de entrenamiento, el numero de celdas H3 distintas ni el periodo concreto cubierto.
+El entrenamiento se realizo con datos horarios de ocupacion de aparcamiento correspondientes a un ano, con cobertura de varias celdas H3 a resolucion de 5 km. El preprocesado incluye codificacion por etiquetas para las variables categoricas y codificacion ciclica para el tiempo. La estrategia de validacion es un split temporal por celda H3, reservando las ultimas 24 horas como conjunto de validacion. El framework utilizado es scikit-learn 1.3.0 y XGBoost 2.0.0 sobre Python 3.11. No se documenta el numero exacto de filas de entrenamiento, la composicion del dataset ni si se aplico algun tipo de regularizacion adicional o ajuste de hiperparametros.
 
 ## Capacidades
 
-- Prediccion de un factor de demanda de aparcamiento continuo, acotado logicamente al rango 1,0-2,0, a partir de celda H3 y marca temporal.
-- Modelado de estacionalidad intradiaria mediante codificacion ciclica de la hora (hour_sin, hour_cos).
-- Modelado de estacionalidad semanal, mensual y trimestral (Weekday, Month, Quarter, is_weekend, isHoliday).
-- Incorporacion de informacion espacial de contexto: disponibilidad en celdas vecinas (`neighbor_availability`).
-- Modelado de tendencia a lo largo del tiempo con `day_number` y `trend_sq`, que permite capturar patrones no lineales de crecimiento o decrecimiento.
-- Inferencia sobre datos horarios; no admite granularidades distintas segun la model card.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni audio: no es un modelo de lenguaje.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa lenguaje natural).
-- No dispone de modo thinking ni de capacidades multimodales.
-- Integracion prevista via API HTTP (despliegue de ejemplo en Render) o carga directa del pickle en Python.
+- Prediccion de un factor de demanda de aparcamiento en el rango 1,0 a 2,0 para una celda H3 y una marca temporal dadas.
+- Manejo de estacionalidad horaria mediante codificacion ciclica (`hour_sin`, `hour_cos`).
+- Diferenciacion entre dias laborables, fines de semana y festivos (`is_weekend`, `isHoliday`).
+- Captura de tendencia temporal a medio plazo mediante `day_number` y `trend_sq`.
+- Uso de informacion de disponibilidad en celdas vecinas (`neighbor_availability`).
+- Inferencia por lotes o en tiempo real a traves de una API HTTP desplegada en Render (segun la model card).
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Tarificacion dinamica de aparcamientos: el factor predicho (1,0-2,0) se multiplica por el precio base de cada celda H3 y hora, de modo que las plazas se encarecen en franjas de alta demanda y se abaratan en franjas valle. Es el caso de uso declarado explicitamente por el autor.
-- Gestion de aparcamiento en ciudad inteligente: un operador municipal puede usar las predicciones horarias por celda para planificar inspeccion, refuerzo de personal o ajuste de aforos en zonas concretas.
-- Prevision de disponibilidad para aplicaciones de navegacion: la app puede mostrar al conductor una estimacion de presion de demanda por zona antes de desplazarse, usando la misma senal que alimenta el precio.
-- Optimizacion de ingresos para operadores privados: simulacion de escenarios de precio (por ejemplo, techo de 1,5x frente a 2,0x) usando el factor de demanda como variable de entrada en un modelo de ingresos.
-- Planificacion de capacidad a medio plazo: la componente de tendencia (`day_number`, `trend_sq`) permite analizar si la demanda de una celda crece de forma sostenida y justificar ampliaciones de plazas.
-- Ajuste de tarifas en eventos y festivos: los indicadores `isHoliday`, `is_weekend` y `Quarter` permiten que el sistema aplique reglas diferenciadas en periodos concretos sin reentrenar el modelo.
-- Analitica de series temporales de ocupacion: uso del modelo como referencia base para comparar politicas de precio aplicadas historicamente frente a la demanda observada.
+- Tarificacion dinamica de aparcamiento: el modelo predice el factor de demanda (1,0x a 2,0x) para una celda H3 y una hora concretas, y el sistema de gestion multiplica la tarifa base por ese factor. Es adecuado porque la salida esta disenada explicitamente como multiplicador de precio.
+- Gestion de aparcamiento en ciudades inteligentes: integrado en un panel de control que consulta la API `/predict` con la celda H3 y el timestamp actual para mostrar la presion de demanda por zona.
+- Optimizacion de ingresos para operadores: el operador puede simular escenarios de precio y estimar ingresos por celda y franja horaria usando las predicciones del modelo como entrada de un motor de optimizacion.
+- Prevision de disponibilidad: combinando el factor de demanda con la capacidad de plazas de cada celda se puede estimar la ocupacion esperada y anticipar saturacion.
+- Planificacion de refuerzos operativos: los picos de demanda previstos permiten asignar mas personal de vigilancia o mantenimiento en las zonas y horas con mayor factor.
+- Analisis de series temporales urbanas: el modelo sirve como baseline para estudios de movilidad al comparar la demanda predicha con la observada en nuevas zonas o periodos.
+- Prototipado de sistemas de precios: al ser un modelo ligero en pickle y con licencia MIT, es facil de integrar en prototipos academicos o pruebas de concepto de politicas de tarificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card mantiene los campos de rendimiento como plantillas sin rellenar:
-
-- Validation R²: "[Add your validation score after training]"
-- Test Set Performance: "[Add test metrics]"
-
-No existen datos verificables de R², MAE, RMSE ni comparaciones con lineas base (por ejemplo, media historica por celda). Cualquier cifra de rendimiento que se utilice para decidir su adopcion debera medirse internamente sobre datos propios.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye marcadores de posicion sin rellenar para la metrica R² de validacion y para las metricas del conjunto de test, por lo que no existen datos numericos de rendimiento verificables.
 
 ## Requisitos de hardware
 
-- VRAM: no aplicable. El modelo es un ensemble de 600 arboles de profundidad 8 y se ejecuta en CPU. No requiere GPU.
-- GPU recomendadas: ninguna. El entrenamiento y la inferencia pueden realizarse en CPU.
-- Compatibilidad con GPU de consumo: no procede; el cuello de botella es la recuperacion de variables, no el calculo del modelo.
-- Memoria RAM: no disponible. No se publica el numero de nodos ni el tamano del fichero pickle (el repositorio declara 0,0 GB, lo que sugiere que el binario podria no estar subido).
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de lenguaje). El despliegue previsto es una API HTTP (el autor menciona Render) que carga el pickle con `pickle.load` y `hf_hub_download`.
-- Dependencia de infraestructura: en produccion, la model card indica que se requiere una conexion a MongoDB para recuperar las variables de entrada antes de cada prediccion.
-- Latencia y throughput: no disponibles. No se publican mediciones; en un ensemble de este tamano la inferencia por instancia suele ser de orden de milisegundos en CPU, pero no hay dato confirmado por el autor.
-- Coste operativo: no disponible.
+- VRAM estimada para inferencia: no aplica; XGBoost con 600 arboles y profundidad 8 se ejecuta en CPU con consumo de memoria del orden de cientos de MB.
+- GPU recomendadas: no es necesaria GPU; el modelo funciona en CPU. Cualquier GPU con soporte de XGBoost (por ejemplo, A100, H100, RTX 4090) podria acelerar la inferencia por lotes, pero no se documenta ningun requisito.
+- Cabe en cualquier GPU consumer y en equipos sin GPU; el repositorio ocupa aproximadamente 0,1 GB.
+- Opciones de despliegue: carga directa con `pickle` y `huggingface_hub`; API HTTP propia (la model card menciona un despliegue en Render con endpoint `/predict`); integracion en servicios Python con scikit-learn y XGBoost 2.0.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles. La model card indica que en produccion se requiere una conexion a MongoDB para recuperar caracteristicas, lo que anade latencia de red no cuantificada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas (LightGBM, ARIMA, Prophet u otros regresores aplicados a demanda de aparcamiento), por lo que no es posible construir una comparativa con cifras verificables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| bhavin273/dynamic-parking-demand-model | 600 arboles, max_depth=8 | vector de 11 variables | no disponible | MIT | Hugging Face, 0 descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de prediccion de demanda de aparcamiento con XGBoost publicados en Hugging Face. Como referencia generica de la categoria, cualquier regresor de gradient boosting (LightGBM, CatBoost) o un modelo de series temporales (Prophet, LSTM) podria cubrir la misma tarea, pero no hay datos de rendimiento de este modelo que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sin metricas publicadas: no hay R², MAE, RMSE ni validacion cruzada documentada, por lo que no puede evaluarse su calidad predictiva antes de desplegarlo.
-- Dependencia de MongoDB: la model card indica que en produccion el modelo necesita recuperar las variables desde una base de datos MongoDB; sin ese componente, la prediccion no puede completarse.
-- Cobertura espacial cerrada: solo es valido para celdas H3 presentes en los datos de entrenamiento. Celdas nuevas no tienen representacion aprendida.
-- Granularidad fija: asume observaciones horarias; no se documenta comportamiento con intervalos de 15 minutos u otros.
-- Escasa generalizacion geografica: el propio autor advierte que puede no generalizar a regiones con patrones de aparcamiento significativamente distintos.
-- Dependencia de historico: requiere datos historicos de la zona para producir predicciones utiles.
-- Riesgo de sesgo y equidad: la model card reconoce la posibilidad de disparidades de precio que afecten de forma desigual a determinados grupos demograficos; se recomienda monitorizacion y la existencia de topes tarifarios.
-- Transparencia hacia el usuario final: la tarificacion dinamica debe comunicarse de forma clara para no degradar la confianza.
-- Riesgo de seguridad en la deserializacion: el artefacto se distribuye como pickle, formato que permite ejecucion de codigo arbitrario; solo debe cargarse desde fuentes de confianza.
-- Metadatos incompletos: la model card contiene marcadores de plantilla sin sustituir (`your-username`, `Your Name`, `https://your-app.onrender.com/predict`), lo que impide verificar la procedencia exacta del artefacto.
-- Paquete posiblemente vacio: el repositorio declara 0,0 GB, por lo que no esta confirmado que el fichero `demand_prediction_model.pkl` este disponible para descarga.
-- Adopcion nula verificable: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, con obligacion de conservar el aviso de copyright y la licencia. La licencia cubre el artefacto publicado, no los datos de entrenamiento, cuyo origen y derechos no se detallan.
+- Requiere una conexion a MongoDB para recuperar caracteristicas en produccion, lo que introduce una dependencia de infraestructura no incluida en el repositorio.
+- Limitado a las celdas H3 presentes en los datos de entrenamiento; no generaliza a celdas no vistas.
+- Asume granularidad horaria; no esta disenado para resoluciones temporales mas finas.
+- Puede no generalizar a regiones con patrones de aparcamiento significativamente distintos a los del conjunto de entrenamiento.
+- Requiere datos historicos para generar predicciones precisas; no funciona en regimen de arranque en frio.
+- Sin metricas de rendimiento publicadas (R² de validacion y test sin rellenar), por lo que no es posible evaluar su calidad predictiva antes de desplegarlo.
+- Riesgo de sesgo en los precios: la propia model card advierte de que el modelo debe monitorizarse para evitar disparidades de precio que afecten de forma injusta a determinados colectivos.
+- La model card recomienda comunicar de forma transparente la tarificacion dinamica a los usuarios finales y considerar topes de precio para mantener la accesibilidad.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones relevantes, pero el autor no ofrece garantias ni soporte.
+- El repositorio no tiene descargas ni valoraciones y la model card contiene marcadores de posicion sin completar (nombre de usuario, metricas, autor de la citacion), lo que sugiere un proyecto en estado inicial o de demostracion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bhavin273/dynamic-parking-demand-model
-- Model card (README del repositorio): incluida en la pagina anterior
-- Repositorio GitHub: mencionado en la model card como canal de contacto para incidencias, pero sin URL proporcionada (no disponible)
-- Endpoint de ejemplo en Render: `https://your-app.onrender.com/predict` (marcador de plantilla, no es una URL operativa)
-- Paper o publicacion tecnica: no disponible
-- Demo publica: no disponible
-- Nota sobre la busqueda web: los resultados de busqueda proporcionados no contienen enlaces relevantes al modelo (unicamente una referencia a WhatsApp Web), por lo que no se han podido anadir referencias adicionales verificadas.
+- Hugging Face: https://huggingface.co/bhavin273/dynamic-parking-demand-model

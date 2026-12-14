@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Ministral 3 8B Instruct 2512 MLX es una compilación no oficial, realizada por moonbox-dev, del modelo Ministral 3 8B Instruct 2512 de Mistral AI, adaptada para su ejecución en Apple Silicon mediante la librería MLX y el runtime mlx-vlm. El modelo base es un transformer de 8.000 millones de parámetros con capacidad de visión (pipeline image-text-to-text), ajustado por instrucciones y publicado originalmente por Mistral AI bajo licencia Apache 2.0. Esta compilación no añade ni modifica capacidades: su valor está en ofrecer pesos ya cuantizados y empaquetados como un modelo mlx-vlm completo (pesos, `config.json`, tokenizer, chat template y ajustes de procesador) listo para cargar en Macs con chip Apple Silicon.
+Ministral 3 8B Instruct 2512 MLX es una compilación cuantizada en formato MLX del modelo Ministral 3 8B Instruct 2512 de Mistral AI, orientada a la ejecución local en Macs con Apple Silicon. El modelo base es un modelo multimodal de tipo image-text-to-text con 8.000 millones de parámetros aproximados (según la nomenclatura del nombre), entrenado para instrucciones y con soporte de visión. Esta compilación la mantiene el usuario moonbox-dev y no es una publicación oficial de Mistral AI.
 
-El repositorio incluye dos builds de precisión, 8 bits y 6 bits, cada uno distribuido en cuatro ficheros safetensors con sus índices y ficheros de configuración correspondientes. El autor documenta métricas de fidelidad frente al modelo original en bf16: para 8 bits, divergencia KL de 0,0007 nats (p95 0,0018), acuerdo top-1 del 98,0 % y perplejidad 15,37 frente a 15,38; para 6 bits, KL de 0,0033 nats (p95 0,0087), acuerdo top-1 del 95,7 % y perplejidad 15,40. El repositorio ocupa 24,2 GB en total y se publicó el 22 de noviembre de 2026.
+El repositorio ofrece dos builds cuantizados, en 8 bits y 6 bits, cada uno como una carpeta completa y autónoma para la librería mlx-vlm: pesos en safetensors, `config.json`, tokenizador de Mistral, plantilla de chat y configuración de procesador. La cuantización en 8 bits reduce el modelo a unos 9,9 GB de pesos (frente a los ~16 GB del bf16 original) con una divergencia medida muy baja respecto al original (KL de 0,0007 nats y 98,0 % de acuerdo en top-1). La cuantización en 6 bits ocupa unos 7,75 GB con KL de 0,0033 nats y 95,7 % de acuerdo en top-1.
 
-La relevancia de esta ficha es práctica: permite a desarrolladores e investigadores que trabajan en macOS evaluar un modelo multimodal de 8B de Mistral AI sin depender de CUDA ni de GPUs dedicadas, con cuantizaciones verificadas numéricamente contra el original. Conviene subrayar que no es una release oficial de Mistral AI y que las capacidades, idiomas y comportamiento del modelo son los del base, no los de esta compilación.
+Su relevancia radica en que permite ejecutar un modelo de 8B con visión y modo instruct en portátiles y equipos de sobremesa Apple Silicon sin depender de la nube, con una pérdida de calidad cuantificada y documentada por el autor de la compilación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos del base no disponibles en la información proporcionada |
-| Parámetros totales | 8B (según denominación del modelo base) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 8B (segun nomenclatura del modelo; cifra exacta no disponible) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 8 bits y 6 bits (builds MLX); el base se publica en BF16 |
+| Tipos de cuantizacion | 8 bits y 6 bits (builds MLX); el modelo base esta en bf16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX), en 4 shards por build; incluye `config.json`, tokenizer, chat template y `processor_config.json` |
-| Librería / runtime | MLX, mlx-vlm |
-| Plataforma objetivo | Apple Silicon (macOS) |
-| Tamaño del repositorio | 24,2 GB |
-| Modelo base | mistralai/Ministral-3-8B-Instruct-2512 (BF16) |
+| Formato de pesos | Safetensors (formato MLX, sharded en 4 ficheros por build) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ministral 3 8B Instruct 2512, un transformer de 8.000 millones de parámetros ajustado por instrucciones y con soporte de visión, según indica el pipeline `image-text-to-text` y la etiqueta `vision` del repositorio. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens, ni si se emplearon técnicas de RLHF, DPO u otras etapas de alineación; tampoco se especifican innovaciones internas como atención lineal o decodificación especulativa. Cualquier afirmación sobre estos puntos requeriría consultar la model card oficial de Mistral AI, que no forma parte de los datos disponibles.
+La información disponible no detalla la arquitectura interna del modelo base más allá de que se trata de un modelo multimodal de tipo image-text-to-text, con capacidad de visión, publicado por Mistral AI bajo la familia Ministral 3. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La contribución técnica de esta compilación es la cuantización y el empaquetado para MLX. El autor publica dos builds con métricas de fidelidad medibles frente al original en bf16: el build de 8 bits mantiene un acuerdo top-1 del 98,0 % con una divergencia KL de 0,0007 nats y una perplejidad prácticamente idéntica (15,37 frente a 15,38); el build de 6 bits baja al 95,7 % de acuerdo top-1 con KL de 0,0033 nats y perplejidad 15,40. Cada build es un modelo mlx-vlm completo y autónomo, con tokenizer de Mistral, chat template y ajustes de procesador incluidos, lo que simplifica la carga sin pasos de conversión adicionales.
+La compilación MLX sí documenta el proceso de cuantización: se generan dos builds (8 bits y 6 bits) y se mide la divergencia respecto al modelo bf16 original mediante KL divergence, acuerdo top-1 y perplejidad. Para 8 bits: KL 0,0007 nats (p95 0,0018), acuerdo top-1 del 98,0 %, perplejidad 15,37 frente a 15,38 del original. Para 6 bits: KL 0,0033 nats (p95 0,0087), acuerdo top-1 del 95,7 %, perplejidad 15,40 frente a 15,38. Cada build incluye pesos, configuración, tokenizador, plantilla de chat y ajustes de procesador para mlx-vlm.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo instructivo, heredados del ajuste por instrucciones del modelo base.
-- Comprensión de imágenes y respuesta en texto (image-text-to-text), con procesador y configuración multimodal incluidos en el paquete.
-- Conversación multi-turno mediante la chat template de Mistral incluida en cada build.
-- Ejecución nativa en Apple Silicon a través de MLX y mlx-vlm.
-- Soporte de tool calling / function calling: no confirmado en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, audio u otras capacidades especiales: no disponibles.
+- Generación de texto e instrucciones en modo chat (modelo Instruct).
+- Comprensión de imágenes y texto (pipeline image-text-to-text), con soporte de visión.
+- Procesamiento multimodal: entrada de imagen junto con texto.
+- Ejecución local en Apple Silicon mediante la librería mlx-vlm.
+- Plantilla de chat incluida para conversaciones multi-turno.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Otras capacidades especiales (modo thinking, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado multimodal en Mac: cargar el build de 8 bits con mlx-vlm para experimentar con entrada de imagen y salida de texto directamente en un Mac con Apple Silicon, sin GPU dedicada ni entorno CUDA.
-- Evaluación comparativa de cuantizaciones: usar los dos builds (8 y 6 bits) para medir en el propio dominio de aplicación la degradación real frente a bf16, partiendo de las métricas publicadas (98,0 % y 95,7 % de acuerdo top-1) como referencia.
-- Asistentes locales de escritorio: integrar el modelo en una aplicación macOS que procese capturas de pantalla o documentos escaneados y devuelva descripciones o respuestas en lenguaje natural, aprovechando que los pesos residen en local.
-- Investigación en eficiencia de inferencia: emplear el par de builds como caso de estudio reproducible de cuantización MLX con métricas de KL y perplejidad documentadas por el autor.
-- Desarrollo offline con requisitos de privacidad: desplegar el modelo en estaciones de trabajo Mac donde los datos no pueden salir del equipo, al no requerir servicios en la nube.
-- Docencia y formación: demostrar pipelines image-text-to-text en hardware de consumo Apple, con un repositorio de 24,2 GB que incluye todo lo necesario para la carga.
-- Pruebas de viabilidad antes de migrar a producción: validar prompts, chat template y comportamiento del modelo base en MLX antes de invertir en infraestructura con GPUs NVIDIA.
+- Asistente multimodal local en Mac: el modelo puede recibir una imagen y una pregunta en texto y responder en local gracias a la build MLX para mlx-vlm, sin enviar datos a servicios externos.
+- Clasificación y descripción de imágenes en flujos de trabajo personales o de pequeña empresa: con 8B de parámetros y cuantización de 8 bits cabe en un Mac con 16 GB de memoria unificada, lo que permite procesar lotes de imágenes por la noche sin coste de API.
+- Prototipado de aplicaciones de visión por computador: los desarrolladores pueden integrar el modelo en scripts Python con mlx-vlm para validar ideas de producto (por ejemplo, extracción de información de capturas o documentos) antes de pasar a modelos mayores.
+- Análisis de documentos escaneados o capturas de pantalla: el pipeline image-text-to-text permite formular preguntas sobre el contenido visual de un documento y obtener respuestas en texto.
+- Automatización de tareas de accesibilidad: generación de descripciones alternativas para imágenes en un catálogo o blog, ejecutándose en local en un equipo Apple Silicon.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de divergencia (KL, acuerdo top-1, perplejidad) para 8 y 6 bits, lo que permite a investigadores medir el impacto de la cuantización en tareas concretas antes de elegir un build.
+- Uso educativo y de investigación: al estar bajo licencia Apache 2.0 y ejecutarse en hardware de consumo, es adecuado para experimentos académicos con modelos multimodales sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí documenta métricas de fidelidad de la cuantización frente al modelo original en bf16:
+No se han publicado resultados de benchmarks en la información disponible. El autor de la compilación sí publica métricas de fidelidad de la cuantización respecto al modelo bf16 original:
 
-| Build | Divergencia KL (nats) | KL p95 (nats) | Acuerdo top-1 | Perplejidad (build vs bf16) |
+| Build | KL (nats) | KL p95 | Acuerdo top-1 | Perplejidad (build vs original) |
 |---|---|---|---|---|
 | 8 bits | 0,0007 | 0,0018 | 98,0 % | 15,37 vs 15,38 |
 | 6 bits | 0,0033 | 0,0087 | 95,7 % | 15,40 vs 15,38 |
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon (MLX no se ejecuta en CUDA ni en CPU x86 con este paquete).
-- VRAM/memoria unificada estimada: el build de 8 bits suma aproximadamente 9,9 GB en pesos (3,05 + 2,66 + 2,61 + 1,56 GB); el de 6 bits, aproximadamente 7,75 GB (2,53 + 2,03 + 2,00 + 1,19 GB). A ello hay que añadir la memoria del runtime, el tokenizer, el procesador de visión y la caché KV, por lo que conviene disponer de margen adicional sobre esas cifras.
-- Macs recomendados: equipos con 16 GB de memoria unificada o más para el build de 6 bits; 24 GB o más para el de 8 bits con contexto amplio. No se dispone de datos para confirmar el comportamiento en configuraciones de 8 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables; estos pesos MLX no están pensados para CUDA.
-- Opciones de despliegue: mlx-vlm (runtime de referencia del paquete). vLLM, llama.cpp, Ollama y TGI no están indicados en la información proporcionada para estos pesos.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada para inferencia: ~9,9 GB de pesos en la build de 8 bits y ~7,75 GB en la de 6 bits, más overhead de contexto y KV cache.
+- Hardware objetivo: Macs con Apple Silicon (serie M). El repositorio está etiquetado con `apple-silicon`.
+- Cabe en equipos de consumo Apple Silicon con 16 GB o más de memoria unificada; con 6 bits es más holgado en configuraciones de 16 GB.
+- No está pensado para GPUs NVIDIA/AMD: la librería mlx-vlm es específica de Apple Silicon.
+- Opciones de despliegue: mlx-vlm (librería indicada en la model card). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para esta build.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Visión | Licencia | Formato / plataforma |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ministral 3 8B Instruct 2512 MLX (esta ficha) | 8B | No disponible | Sí | Apache 2.0 | Safetensors MLX, Apple Silicon |
-| mistralai/Ministral-3-8B-Instruct-2512 (BF16) | 8B | No disponible | Sí | Apache 2.0 | Safetensors BF16, GPU/CPU |
-| Otras compilaciones MLX de modelos 8B de Mistral | No disponible | No disponible | No disponible | No disponible | Safetensors MLX, Apple Silicon |
+| Ministral 3 8B Instruct 2512 MLX (esta ficha) | 8B | No disponible | Si | Apache 2.0 | Hugging Face, formato MLX para Apple Silicon |
+| Ministral 3 8B Instruct 2512 (bf16 original) | 8B | No disponible | Si | Apache 2.0 | Hugging Face, pesos bf16 |
+| Otras alternativas de 8B multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación relevante es con el modelo base en BF16: misma arquitectura y capacidades, pero mayor huella de memoria y sin empaquetado específico para MLX. No se dispone de información sobre alternativas comparables de otros autores en la misma categoría para establecer una comparativa más amplia.
+La comparativa se limita al modelo base y a su versión cuantizada, ya que la información proporcionada no incluye datos de modelos competidores.
 
 ## Limitaciones y advertencias
 
-- Compilación no oficial: no es una release de Mistral AI; el autor lo indica expresamente. Para producción, conviene validar contra el modelo base oficial.
-- Idiomas soportados no documentados en esta ficha: no se puede garantizar cobertura lingüística concreta sin consultar la model card de Mistral AI.
-- Longitud de contexto no disponible: no se puede planificar el dimensionamiento de la caché KV ni el truncado de prompts sin ese dato.
-- Riesgo de alucinación: inherente a los modelos de lenguaje ajustados por instrucciones; no hay datos específicos de mitigación en la información proporcionada.
-- Sesgos: no documentados en la información disponible.
-- Degradación por cuantización: el build de 6 bits pierde un 4,3 % de acuerdo top-1 frente a bf16 (95,7 % frente a 98,0 %); para tareas sensibles a la fidelidad, el build de 8 bits es la opción con menor divergencia (KL 0,0007 nats).
-- Restricción de plataforma: los pesos MLX solo se ejecutan en Apple Silicon; no son portables a CUDA sin reconversión.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribución y cumplirse los términos de la licencia del modelo base y de los componentes incluidos (tokenizer, chat template).
-- Tool calling y comportamiento agéntico no confirmados: no se deben asumir en un pipeline de producción sin pruebas previas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni evidencia de uso en producción.
+- La compilación no es una publicación oficial de Mistral AI; el mantenimiento y la validez de los builds dependen de moonbox-dev.
+- Solo funciona en Apple Silicon con la librería mlx-vlm; no es portable a GPUs NVIDIA/AMD sin reconversión.
+- La cuantización introduce pérdida de calidad medible: en 6 bits el acuerdo top-1 baja al 95,7 % y la KL sube a 0,0033 nats; en tareas sensibles puede ser preferible la build de 8 bits o el bf16 original.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 8B; no se han publicado evaluaciones específicas de fiabilidad en la información disponible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de las condiciones de la licencia; conviene revisar también la licencia del modelo base.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y poco validada por la comunidad.
+- En producción conviene verificar el hash sha256 de cada fichero (documentado en la model card) para garantizar la integridad de los pesos.
 
 ## Enlaces
 
-- Repositorio MLX: https://huggingface.co/moonbox-dev/Ministral-3-8B-Instruct-2512-MLX
-- Modelo base (BF16): https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Referencia del modelo base en la model card: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512
-- Runtime mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Paper referenciado en los tags (arXiv:2601.08584): https://arxiv.org/abs/2601.08584
+- Repositorio Hugging Face: https://huggingface.co/moonbox-dev/Ministral-3-8B-Instruct-2512-MLX
+- Modelo base en Hugging Face: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Paper referenciado en los tags (arxiv:2601.08584): no disponible como enlace directo en la información proporcionada

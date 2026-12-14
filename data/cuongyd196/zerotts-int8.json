@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "cuongyd196/ZeroTTS-int8",
+  "slug": "cuongyd196-zerotts-int8",
+  "author": "cuongyd196",
+  "url": "https://huggingface.co/cuongyd196/ZeroTTS-int8",
+  "created_at": "2026-12-14T17:14:34.000Z",
+  "updated_at": "2026-12-14T17:14:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "onnx",
+    "int8",
+    "vietnamese",
+    "text-to-speech",
+    "vi",
+    "base_model:zeroweight-ai/ZeroTTS",
+    "base_model:quantized:zeroweight-ai/ZeroTTS",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 308865951,
+  "storage_human": "309 MB",
+  "context_length": null,
+  "base_model": "zeroweight-ai/ZeroTTS",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

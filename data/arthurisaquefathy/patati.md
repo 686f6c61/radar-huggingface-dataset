@@ -2,11 +2,9 @@
 
 ## Resumen
 
-Patati es un repositorio de modelo publicado en Hugging Face por el usuario arthurisaquefathy bajo la identificacion `arthurisaquefathy/patati`. La informacion publica disponible es practicamente inexistente: la model card unicamente contiene la declaracion de licencia `openrail` y no incluye descripcion, arquitectura, datos de entrenamiento ni ejemplos de uso. El repositorio ocupa 0.0 GB, lo que indica que no se han subido pesos ni ficheros de modelo.
+Patati es un modelo publicado en Hugging Face por el usuario arthurisaquefathy bajo licencia OpenRAIL. El repositorio ocupa 0,6 GB, lo que sugiere un modelo de pequeno a medio tamano, aunque no se especifica ni la arquitectura ni el numero de parametros. La model card disponible se limita a la declaracion de licencia, sin informacion tecnica adicional.
 
-No se ha declarado pipeline de inferencia, no se han especificado idiomas soportados y no se han registrado descargas desde su creacion. Estas senales, junto con el tamano nulo del repositorio, apuntan a un espacio reservado o a un proyecto en fase embrionaria mas que a un modelo desplegable.
-
-Dado que no existe informacion tecnica verificable, esta ficha se limita a documentar los metadatos disponibles y a marcar explicitamente como "no disponible" todos aquellos campos que no pueden confirmarse. No debe interpretarse como una evaluacion de capacidades del modelo.
+El modelo no cuenta con descargas ni documentacion tecnica publicada, y no se indica su proposito, dominio de aplicacion ni capacidades. Su relevancia actual es limitada: se trata de un artefacto sin validacion publica, sin benchmarks y sin especificaciones verificables. Cualquier evaluacion practica requiere descargar el repositorio e inspeccionar los pesos directamente.
 
 ## Especificaciones tecnicas
 
@@ -19,46 +17,61 @@ Dado que no existe informacion tecnica verificable, esta ficha se limita a docum
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | openrail |
-| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB y no contiene ficheros de pesos) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe arquitectura alguna (transformer, MoE, SSM o hibrida) ni menciona volumen de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo MoE, un SSM o una arquitectura hibrida, ni detalla el numero de capas, dimensiones de atencion o mecanismos de normalizacion empleados.
 
-El repositorio no contiene ficheros de pesos ni configuraciones asociadas, por lo que no es posible inferir la arquitectura a partir de los artefactos publicados.
+Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. El unico dato estructural disponible es el tamano del repositorio (0,6 GB), que permite estimar de forma muy aproximada un modelo de entre 300 y 600 millones de parametros en precision de 16 bits, pero esta estimacion no esta confirmada por el autor.
 
 ## Capacidades
 
-No disponible. No se ha publicado ninguna descripcion de capacidades (generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes, capacidades multilingues o modos especiales como thinking). La ausencia de pesos y de pipeline declarado impide confirmar cualquier funcionalidad.
+No se han documentado capacidades especificas del modelo. La informacion disponible no permite confirmar ninguna de las siguientes:
+
+- Generacion de texto, razonamiento, codigo o matematicas
+- Soporte de tool calling o function calling
+- Capacidades de agente o razonamiento multi-paso
+- Soporte multilingue
+- Modo de razonamiento extendido (etiquetas think)
+- Capacidades de vision, audio o multimodalidad
 
 ## Casos de uso
 
-No disponible. Con la informacion publicada no es posible definir casos de uso concretos y realistas sin caer en especulacion. No se conocen el tamano, el contexto, los idiomas ni las capacidades del modelo, y el repositorio no contiene artefactos ejecutables. Cualquier escenario de aplicacion que se redactase aqui seria inventado.
+Dado que no existe documentacion tecnica ni benchmarks, no es posible recomendar casos de uso concretos con base en evidencia. A modo de advertencia, cualquier aplicacion practica requeriria:
+
+- Inspeccion previa del repositorio para identificar el formato de pesos y la arquitectura real
+- Evaluacion manual de la calidad de generacion antes de considerar su uso
+- Verificacion de la licencia OpenRAIL y de sus restricciones de uso derivadas
+- Pruebas de seguridad y sesgo en el dominio de aplicacion previsto
+
+No se recomienda su integracion en produccion sin una evaluacion exhaustiva propia, dado que no hay evidencia publica de su rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni modelos de referencia con los que comparar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al no conocerse el numero de parametros ni los formatos de pesos, no es posible estimar VRAM, GPU recomendadas, compatibilidad con GPUs de consumo ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI). Tampoco hay datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,6 GB) sugiere que, en caso de ser un modelo de pesos completos en 16 bits, cabria en GPUs de consumo con 8 GB de VRAM o menos, pero no esta confirmado
+- GPU recomendadas: no disponible
+- Encaje en GPU de consumo: probable segun el tamano del repositorio, sin confirmar
+- Opciones de despliegue: no disponible; dependeria del formato de pesos, que no se especifica
+- Latencia y throughput estimados: no disponible
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre Patati (parametros, contexto, rendimiento, licencia efectiva en la practica) como para establecer una comparacion rigurosa con alternativas de su categoria.
+No disponible. No hay informacion suficiente sobre parametros, contexto o rendimiento para establecer una comparativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, sin descripcion, arquitectura ni instrucciones de uso.
-- Repositorio vacio: 0.0 GB de tamano implica que no hay pesos, tokenizador ni ficheros de configuracion descargables.
-- Sin pipeline declarado: no se puede saber que tarea soporta el modelo ni como invocarlo.
-- Idiomas no especificados: se desconoce si soporta castellano u otras lenguas.
-- Cero descargas registradas: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Licencia openrail: aunque permite uso comercial segun los terminos habituales de OpenRAIL, al no existir artefactos publicados la licencia no tiene aplicacion practica sobre ningun peso descargable.
-- Riesgo de confusion: el nombre del repositorio no aporta informacion sobre su contenido, lo que dificulta su evaluacion o reutilizacion.
-- Cualquier integracion en produccion es inviable en el estado actual del repositorio.
+- Ausencia total de documentacion tecnica: no se conocen arquitectura, parametros, contexto ni datos de entrenamiento
+- Sin benchmarks publicados, por lo que no hay evidencia de calidad de generacion
+- Sin datos sobre sesgos, riesgo de alucinacion o limitaciones idiomaticas
+- La licencia OpenRAIL impone restricciones de uso derivadas de su clausula de uso responsable; conviene revisar el texto completo antes de cualquier uso comercial
+- Cero descargas y un unico like en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad
+- No se recomienda su uso en produccion sin una evaluacion independiente
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/arthurisaquefathy/patati
-- No se han encontrado enlaces relevantes adicionales (papers, blogs, repositorios o demos) en la busqueda web realizada. Los resultados devueltos no guardan relacion con el modelo.

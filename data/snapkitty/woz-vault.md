@@ -2,58 +2,79 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/woz-vault` no contiene un modelo de inteligencia artificial, sino la descripción de un dispositivo de hardware denominado "WOZ VAULT", aparentemente un módulo de seguridad física para custodia de claves criptográficas. Según la model card, se trata de un "Hardware Key Vault" que almacena un par de claves Ed25519 generadas en una ceremonia de sellado, con registro de acceso de tipo WORM (write-once, read-many) y capacidad de borrado remoto. No se proporciona ningún artefacto de modelo, pesos, arquitectura ni pipeline de inferencia.
+WOZ Vault es un repositorio alojado en Hugging Face bajo el identificador `Snapkitty/woz-vault` que, segun su model card, no contiene un modelo de aprendizaje automatico sino una infraestructura de gestion de claves criptograficas sobre hardware. El autor lo describe como una "hardware key vault" (boveda de claves por hardware) para infraestructura soberana, con pares de claves Ed25519 sellados durante una ceremonia, un registro de accesos WORM (write once, read many, es decir, solo anadible) y capacidad de borrado remoto. El proyecto se atribuye a Ahmad Ali Parr bajo la licencia Sovereign Source License v1.0 y se distribuye con codigo fuente en GitHub.
 
-Dado que la ficha solicitada está pensada para modelos de IA, la siguiente información se limita a reflejar que este repositorio no es un modelo y que los datos técnicos habituales no están disponibles. No se debe interpretar como un modelo de lenguaje, visión u otro tipo de IA.
+La relevancia de esta ficha es principalmente aclaratoria: el artefacto aparece indexado en Hugging Face con etiquetas propias de un modelo (`cryptography`, `python`, `snapkitty`), pero no se documenta ninguna arquitectura neuronal, ningun conjunto de pesos, ningun tokenizador ni ningun proceso de entrenamiento. No hay pipeline declarado, no hay idiomas soportados y el contador de descargas y de "likes" es cero en el momento de la consulta. Cualquier evaluacion como modelo de lenguaje carece de base tecnica en la informacion disponible.
+
+Por tanto, esta ficha se limita a describir lo que el autor declara (un componente de seguridad criptografica) y marca de forma explicita como "no disponible" todos los parametros propios de un modelo de IA. Se recomienda a desarrolladores e investigadores no tratar este repositorio como un modelo desplegable y verificar directamente el codigo del repositorio de GitHub antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Sovereign Source License v1.0 (según model card) |
-| Formato de pesos | no disponible (no hay pesos) |
+| Arquitectura | No disponible (no se describe arquitectura de red neuronal; el autor lo presenta como una boveda de claves por hardware) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Sovereign Source License v1.0 (etiquetada como `license: other` en Hugging Face) |
+| Formato de pesos | No disponible (no se declaran safetensors, GGUF ni ningun otro formato de pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no describe ningún modelo de aprendizaje automático. La model card menciona un dispositivo físico con claves Ed25519, un log WORM y capacidades de borrado remoto, pero no hay arquitectura de red neuronal, datos de entrenamiento ni proceso de optimización. No se puede hablar de transformer, MoE, SSM ni ninguna otra arquitectura de IA.
+No se ha publicado informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card describe un componente de seguridad: un par de claves Ed25519 "soberano" sellado en ceremonia, un registro de accesos WORM de solo anadicion y una capacidad de borrado remoto sellado. El sello se representa con la secuencia de simbolos "Ω↺Ψ↺Δ↺Λ↺Σ↺Φ↺α".
+
+Tampoco se documentan innovaciones tecnicas propias de modelos generativos (atencion lineal, decodificacion especulativa, mezcla de expertos, SSM hibridos). El unico elemento criptografico concreto mencionado es el uso de firmas Ed25519, un esquema de firma digital sobre curva Edwards25519 ampliamente estandarizado. No hay evidencia en la informacion proporcionada de que exista un proceso de entrenamiento asociado al repositorio.
 
 ## Capacidades
 
-- No es un modelo de IA. No genera texto, código, imágenes ni realiza razonamiento.
-- No soporta tool calling, agentes ni multi-step reasoning.
-- No tiene capacidades multilingües ni de visión.
-- La model card describe funciones de hardware: custodia de claves Ed25519, registro de acceso inmutable y borrado remoto, pero esto no es una capacidad de IA.
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas, vision o audio.
+- No se declara soporte de tool calling ni de function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso.
+- No se declaran capacidades multilingues; el campo de idiomas figura como no disponible.
+- La unica funcionalidad descrita es la gestion de claves Ed25519, el registro WORM de accesos y el borrado remoto, presentados como caracteristicas de seguridad de una boveda de claves.
 
 ## Casos de uso
 
-No aplica. Al no ser un modelo de IA, no existen casos de uso de generación, clasificación, extracción o procesamiento de lenguaje. Si el repositorio representa un producto de hardware, sus aplicaciones serían de gestión de claves criptográficas, pero no son casos de uso de un modelo de IA y no se dispone de documentación técnica suficiente para detallarlos.
+- Gestion de claves de firma para infraestructura propia: el componente declararia pares Ed25519 sellados en ceremonia, utilizables para firmar artefactos o autenticar servicios, segun la descripcion del autor.
+- Auditoria de accesos: el registro WORM de solo anadicion permitiria reconstruir quien accedio a las claves y cuando, sin posibilidad de reescritura segun la model card.
+- Respuesta ante compromiso: la capacidad de borrado remoto sellado se presenta como mecanismo de revocacion ante perdida o robo del hardware.
+- Custodia de material criptografico en entornos aislados: el enfasis en acceso "solo soberano" sugiere un despliegue en infraestructura controlada por el operador, no en servicios gestionados de terceros.
+- Verificacion de integridad en pipelines de publicacion: las firmas Ed25519 podrian emplearse para validar artefactos antes de su despliegue, si el repositorio de GitHub confirma esa funcionalidad.
+- Evaluacion de proveedores de seguridad: util para equipos que comparan soluciones de custodia de claves, siempre que se audite el codigo fuente y la licencia antes de adoptarlo.
+
+En todos los casos, estos usos se derivan unicamente de las afirmaciones de la model card; no hay documentacion tecnica, pruebas ni benchmarks que los respalden en la informacion disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existe ningún modelo que evaluar.
+No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y tampoco metricas de rendimiento criptografico (latencia de firma, throughput de verificacion, coste del registro WORM).
 
 ## Requisitos de hardware
 
-No aplica. No hay modelo que ejecutar. No se requiere VRAM, GPU ni infraestructura de inferencia. El repositorio no proporciona información sobre despliegue de software.
+- VRAM estimada para inferencia: no aplica; no se declaran pesos ni modelo neuronal.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el artefacto no es un modelo servible por estos motores.
+- Latencia y throughput: no disponibles.
+- El unico requisito implicito es hardware capaz de custodiar claves y ejecutar el codigo del repositorio de GitHub, cuyo detalle no se especifica en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe categoría de modelos de IA comparable, ya que este repositorio no contiene un modelo.
+No disponible. No se conocen modelos comparables en la informacion proporcionada, y el artefacto no encaja en la categoria de modelo de lenguaje. Como referencia de categoria funcional (custodia de claves), podrian citarse soluciones como HSM comerciales o gestores de secretos open source, pero no se aportan datos de comparacion verificables en esta ficha.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA. Cualquier intento de usarlo como tal carece de sentido.
-- La model card incluye una licencia "Sovereign Source License v1.0" y una atribución a "Ahmad Ali Parr", pero no se especifican los términos exactos ni si permite uso comercial.
-- No hay información sobre sesgos, alucinaciones o limitaciones de contexto porque no hay modelo.
-- Se recomienda no confundir este repositorio con un modelo de lenguaje o de otro tipo; su contenido es puramente descriptivo de un supuesto dispositivo de hardware.
+- El repositorio no contiene, segun la informacion disponible, un modelo de IA: no hay pesos, tokenizador, arquitectura ni evaluaciones. No debe tratarse como un modelo desplegable.
+- La licencia Sovereign Source License v1.0 es una licencia personalizada; deben revisarse sus terminos completos antes de cualquier uso comercial, ya que la etiqueta `license: other` de Hugging Face no aclara los permisos.
+- La model card incluye una imagen remota alojada en un dominio de terceros (`sovereign-analytics.snapkittywest.workers.dev`), lo que implica una peticion de red externa al visualizar la pagina; conviene tenerlo en cuenta en entornos con politicas estrictas de privacidad.
+- No hay evidencia de auditoria de seguridad independiente del codigo criptografico; afirmaciones como "no unauthorized extraction" o "remote wipe" no estan respaldadas por documentacion tecnica en la informacion disponible.
+- El contador de descargas y de "likes" es cero, y no hay pipeline ni idiomas declarados: la madurez y el mantenimiento del proyecto no pueden evaluarse con los datos disponibles.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de contexto porque el artefacto no es un modelo generativo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/woz-vault
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos, demos) en la búsqueda web.
+- Codigo fuente en GitHub: https://github.com/SNAPKITTYWEST/woz-vault
+- Texto completo de la licencia: https://huggingface.co/Snapkitty/woz-vault/blob/main/LICENSE
+- Imagen de canario referenciada en la model card: https://sovereign-analytics.snapkittywest.workers.dev/canary/woz-vault

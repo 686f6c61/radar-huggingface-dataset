@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "andyx10/simplestories-trigger-organisms · Hugging Face",
-      "url": "https://huggingface.co/andyx10/simplestories-trigger-organisms",
-      "snippet": "Toy model organisms with hidden conditional behaviours (\"backdoors\") trained into the SimpleStories models. Most are LoRAs, plus some full fine-tunes. Every organism is a pair of trigger (something in the story opening, for example the character name \"John\") and a behaviour (for example, the story turns into a pirate story)."
-    },
-    {
-      "title": "The SimpleStories Project - Hugging Face",
-      "url": "https://huggingface.co/SimpleStories/models",
-      "snippet": "Synthetic Data, Distillation, Tiny Models AI & ML interests Synthetic Data, Distillation, Tiny Models Team members 5"
-    }
-  ]
+  "sources": []
 }

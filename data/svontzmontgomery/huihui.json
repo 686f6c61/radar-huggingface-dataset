@@ -20,8 +20,8 @@
     "dataset:google/multimodal-knowledge-agent",
     "dataset:HuggingFaceFW/fineweb",
     "arxiv:1910.09700",
-    "base_model:DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF",
-    "base_model:finetune:DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF",
+    "base_model:DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-V2.0-50x-GSQ-RCO-GGUF",
+    "base_model:finetune:DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-V2.0-50x-GSQ-RCO-GGUF",
     "license:mit",
     "region:us"
   ],

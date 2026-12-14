@@ -2,93 +2,98 @@
 
 ## Resumen
 
-PaleVision es la implementación oficial del trabajo "Paleoinspired Vision: From Exploring Colour Vision Evolution to Inspiring Camera Design", aceptado en NeurIPS 2026. No se trata de un modelo de lenguaje, sino de un conjunto de modelos de visión por computador para segmentación semántica, detección y conteo sobre imágenes hiperespectrales. El autor del repositorio en Hugging Face es lyj-flower y el trabajo está firmado por Yijie Lu, Zhimin Zong, Junjie Zhang, Shenghan Su, Zeyun Zhao, Ziteng Cui, Yan Pu, Jing Lu, Daisuke Kojima, Lin Gu y Ruogu Fang.
+PaleVision es un modelo de investigacion para segmentacion semantica sobre imagenes hiperespectrales, desarrollado por el autor lyj-flower (repositorio de pesos en Hugging Face) y vinculado al trabajo "Paleoinspired Vision: From Exploring Colour Vision Evolution to Inspiring Camera Design", aceptado en NeurIPS 2026. El modelo propone una capa de percepcion visual evolutiva aprendible (EVPL, *evolutionary visual perception layer*) que modela las respuestas espectrales de las opsinas y actua como filtro previo a un encoder de segmentacion (MiT, PVT-v2, Twins-SVT) con cabeza SegFormer.
 
-La propuesta técnica central es modelar las respuestas espectrales de las opsinas (los fotorreceptores de la visión animal) mediante capas evolutivas de percepción visual aprendibles (EVPL, *Evolutionary Visual Perception Layers*). Estas capas se combinan con encoders de visión estándar (MiT-B0/B3, Twins-SVT-Small, PVT-v2-B2) y una cabeza SegFormer para producir predicciones sobre cubos hiperespectrales de 31 bandas almacenados en HDF5 con forma `[31, H, W]`.
+El problema que resuelve es el procesamiento de cubos hiperespectrales (por ejemplo, 31 bandas en el dataset Mars MSL) para tareas de segmentacion, deteccion y conteo, sustituyendo filtros espectrales fijos por respuestas de opsina aprendidas de forma diferenciable. Es relevante porque permite estudiar que longitudes de onda resultan informativas para cada tarea y transferir el diseno a sensores de camara, ademas de ofrecer checkpoints publicados con mIoU y AP medidos en cinco conjuntos de datos hiperespectrales.
 
-El modelo es relevante en el contexto de investigación en visión hiperespectral y diseño de sensores: explora cómo la evolución de la visión cromática en animales puede inspirar arquitecturas de cámara y modelos de percepción. El repositorio tiene 0,4 GB y contiene pesos preentrenados para varios conjuntos de datos (MODID, MHSI, LIB-HSI, MinnApple, Mars), aunque no se proporciona información sobre arquitectura de lenguaje, parámetros totales ni longitud de contexto, al no ser un modelo de ese tipo.
+El repositorio ocupa 0,4 GB, usa PyTorch 2.6.0 con CUDA 12.6 y licencia MIT. No es un modelo de lenguaje: no tiene ventana de contexto textual ni capacidades generativas, sino que opera sobre tensores de imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN/Transformer híbrido para visión: encoder (MiT-B0/B3, Twins-SVT-Small, PVT-v2-B2) + EVPL (opsin spectral layers) + cabeza SegFormer |
+| Arquitectura | Capa EVPL (opsin) + encoder de vision (MiT-B0 a MiT-B3, PVT-v2-B2, Twins-SVT-Small) + cabeza SegFormer |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de imagen hiperespectral `[31, H, W]`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `.pth` (PyTorch state_dict); checkpoints de segmentación con claves `backbone`, `head`, `evpl` |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada hiperespectral de 31 bandas, H x W configurable) |
+| Tipos de cuantizacion | no disponible (solo pesos PyTorch `.pth` en precision de entrenamiento) |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | MIT |
+| Formato de pesos | `.pth` (checkpoints de PyTorch; diccionarios con `backbone`, `head`, `evpl` para segmentacion, y `state_dict` unico para deteccion y conteo) |
 
 ## Arquitectura y entrenamiento
 
-PaleVision combina un encoder de visión estándar (MiT-B0, MiT-B3, Twins-SVT-Small o PVT-v2-B2) con capas EVPL que modelan respuestas espectrales de opsinas de forma aprendible. La cabeza de segmentación es de tipo SegFormer. El modelo opera sobre cubos hiperespectrales de 31 bandas (archivos HDF5 con dataset `cube` de forma `[31, H, W]`) y produce mapas de segmentación semántica; también hay variantes para detección y conteo (MinnApple).
+La arquitectura consta de tres piezas: una capa EVPL que proyecta el cubo hiperespectral (por ejemplo, 31 canales en Mars MSL, con una proyeccion 2-a-3 en el caso LIB-HSI) a un numero reducido de respuestas tipo opsina; un backbone de segmentacion (MiT-B0, MiT-B3, PVT-v2-B2 o Twins-SVT-Small segun el experimento); y una cabeza de segmentacion estilo SegFormer. En las variantes de deteccion y conteo (MinnApple) la EVPL se combina con cabezas especificas y puede estar fija, entrenable o en modo *free*.
 
-El entrenamiento se realiza con `torchrun`, soporta múltiples GPUs y configuraciones por YAML (`configs/mars.yaml`, `configs/modid.yaml`). Los pesos liberados contienen únicamente parámetros de módulo (sin estado del optimizador, contadores de época ni hiperparámetros de entrenamiento). No se especifica en la información disponible el número de tokens, composición del dataset ni si hubo RLHF/DPO (no aplica al ser un modelo de visión). Los modos de opsina incluyen `free` (FreeConv) y `evolve` (opsin evolve), y hay un modo de proyección 2-a-3 para LIB-HSI con 3 opsinas.
+El entrenamiento se realiza sobre cinco conjuntos hiperespectrales: MODID, MHSI, LIB-HSI, MinnApple y Mars MSL. No se documenta en la informacion disponible el numero de tokens o muestras, la composicion exacta de los datasets ni si se empleo RLHF/DPO (no aplica a este tipo de modelo). La innovacion tecnica destacable es la EVPL aprendible: las longitudes de onda pico de las opsinas se optimizan de forma diferenciable junto con la red, lo que permite inspeccionar que bandas espectrales aprende a usar el modelo. Los checkpoints liberados contienen solo parametros de modulo (sin estado del optimizador ni contadores de epoca) y la semilla por defecto es 42.
 
 ## Capacidades
 
-- Segmentación semántica sobre imágenes hiperespectrales de 31 bandas.
-- Detección de objetos (variante MinnApple detection, con opsin fijo).
-- Conteo de objetos (variante MinnApple counting, con opsin entrenable).
-- Modelado espectral de opsinas mediante capas EVPL aprendibles.
-- Intercambio de encoder (*encoder swap*) sobre MODID o MHSI con distintos backbones (por ejemplo, `twins_svt_small`).
-- Soporte de entrenamiento multi-GPU con `torchrun` y configuraciones YAML.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No se documentan capacidades multilingües, de audio ni de visión general (solo hiperespectral).
+- Segmentacion semantica sobre imagenes hiperespectrales (MODID, MHSI, LIB-HSI, MinnApple).
+- Deteccion de objetos en imagenes hiperespectrales (MinnApple, AP@50 0.3105).
+- Conteo de instancias (MinnApple, MAE 2.446).
+- Modelado de respuestas espectrales de opsinas mediante EVPL, con modos de opsina fija, entrenable o libre (*free*).
+- Inspeccion de longitudes de onda pico aprendidas para analisis cientifico.
+- Intercambio de encoder (*encoder swap*) sobre MODID y MHSI para comparar backbones.
+- Experimentos de filtrado espectral en el conjunto Mars MSL (checkpoint `mars_spectral.pth`, epoca 1000).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo de vision puro.
 
 ## Casos de uso
 
-- Segmentación de imágenes hiperespectrales de Marte: usar `mars_spectral.pth` y `mars_exp.py` con el dataset en `datasets/Mars/MSL/{train,test}/{img,hsi,label}` para generar mapas de segmentación semántica sobre cubos de 31 bandas.
-- Investigación en visión cromática evolutiva: emplear las capas EVPL con `opsin_mode free` o `evolve` para estudiar cómo distintas respuestas espectrales de opsinas afectan al rendimiento de percepción, comparando configuraciones en MODID o MHSI.
-- Diseño de sensores y cámaras: usar los pesos y configuraciones como banco de pruebas para evaluar qué combinaciones de respuestas espectrales (opsinas) resultan más útiles para tareas de segmentación, informando el diseño de filtros espectrales.
-- Detección y conteo de frutos en agricultura (MinnApple): emplear `minneapple_detection.pth` (AP@50 0.3105) y `minneapple_counting.pth` (MAE 2.446) para localizar y contar manzanas en imágenes, con posible integración en pipelines de monitorización de cultivos.
-- Segmentación en escenas submarinas o de gran profundidad (MHSI): usar `mhsi_pvt_v2_b2_free.pth` (mIoU 0.5727) para segmentar imágenes hiperespectrales en entornos con condiciones espectrales adversas.
-- Evaluación comparativa de backbones: usar `encoder_swap_exp.py` para cambiar entre MiT, Twins-SVT y PVT-v2 y medir el impacto en mIoU sobre MODID o MHSI, facilitando estudios de ablación reproducibles.
-- Reproducción de resultados de NeurIPS: ejecutar los entry points (`modid_exp.py`, `mhsi_exp.py`, `lib_hsi_exp_v2.py`, `minneapple_exp.py`) con los checkpoints publicados para replicar las puntuaciones reportadas.
+- Segmentacion de cubos hiperespectrales en teledeteccion: usar los checkpoints de MODID o MHSI con encoder Twins-SVT-Small o PVT-v2-B2 para clasificar pixeles por material o cobertura, aprovechando la EVPL para reducir 31 bandas a pocas respuestas de opsina.
+- Deteccion y conteo en agricultura de precision: los checkpoints de MinnApple permiten localizar y contar manzanas en imagenes hiperespectrales, con MAE 2.446 en conteo, integrables en pipelines de estimacion de cosecha.
+- Diseno de sensores de camara: extraer las longitudes de onda pico de la EVPL entrenada para decidir que filtros espectrales fisicos implementar en un sensor de bajo coste.
+- Analisis espectral planetario: el checkpoint de Mars MSL (epoca 1000) sirve para estudiar que bandas resultan discriminativas en datos marcianos antes de construir un segmentador completo.
+- Reproduccion de investigacion: los scripts `modid_exp.py`, `mhsi_exp.py`, `lib_hsi_exp_v2.py`, `minneapple_exp.py` y `encoder_swap_exp.py` permiten reproducir los resultados del paper con semilla 42.
+- Comparativa de backbones: `encoder_swap_exp.py` con `--opsin_mode free` permite evaluar MiT, PVT-v2 y Twins-SVT bajo la misma capa EVPL en MODID o MHSI.
+- Prototipado en CPU: la carga de checkpoints en CPU no requiere GPU, lo que facilita la inspeccion de pesos y la extraccion de parametros de opsina en entornos sin acelerador.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de datos | Configuración | Métrica | Resultado |
-|---|---|---|---|
-| MODID | Twins-SVT-Small, FreeConv | mIoU | 0.6006 |
-| MHSI | PVT-v2-B2, FreeConv | mIoU | 0.5727 |
-| LIB-HSI | MiT-B3, 3-opsin EVPL con proyección 2-a-3 | mIoU | 0.3407 |
-| MinnApple (segmentación) | opsin evolve | mIoU | 0.4845 |
-| MinnApple (detección) | opsin fijo | AP@50 | 0.3105 |
-| MinnApple (conteo) | opsin entrenable | MAE | 2.446 |
-| Mars | EVPL espectral, época 1000 | modelo espectral | no disponible |
+Resultados reportados por el autor para los pesos liberados:
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en estos benchmarks, más allá de las puntuaciones propias reportadas en la model card.
+| Checkpoint | Conjunto | Configuracion | Metrica | Valor |
+|---|---|---|---|---|
+| `modid_twins_svt_small_free.pth` | MODID | Twins-SVT-Small, FreeConv | mIoU | 0.6006 |
+| `mhsi_pvt_v2_b2_free.pth` | MHSI | PVT-v2-B2, FreeConv | mIoU | 0.5727 |
+| `lib_hsi.pth` | LIB-HSI | MiT-B3, EVPL de 3 opsinas con proyeccion 2-a-3 | mIoU | 0.3407 |
+| `minneapple.pth` | MinnApple | Segmentacion, opsin evolve | mIoU | 0.4845 |
+| `minneapple_detection.pth` | MinnApple | Deteccion, opsin fija | AP@50 | 0.3105 |
+| `minneapple_counting.pth` | MinnApple | Conteo, opsin entrenable | MAE | 2.446 |
+| `mars_spectral.pth` | Mars MSL | EVPL espectral, epoca 1000 | sin mIoU reportado | no disponible |
+
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en estos mismos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,4 GB y los encoders son de tamaño pequeño (MiT-B0/B3, Twins-SVT-Small, PVT-v2-B2), por lo que es probable que quepa en GPUs de consumo, aunque no se confirma.
-- GPU recomendadas: no disponible; el entrenamiento documentado usa `torchrun` con 1 o 2 GPUs y `nproc_per_node`.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: PyTorch con `torchrun`; se requiere una build de CUDA de PyTorch compatible con el driver y, si es necesario, `mmcv` para la combinación de torch/CUDA. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor indica que el entrenamiento se ejecuto en una GPU NVIDIA con memoria suficiente para MiT-B0 hasta Twins-SVT-Small a las resoluciones de `configs/`.
+- GPU recomendadas: NVIDIA con CUDA 12.6 y PyTorch 2.6.0; no se especifica modelo concreto (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el tamano del repo (0,4 GB) sugiere que la inferencia es viable en GPU de gama media, pero no hay dato oficial.
+- Carga en CPU: soportada para los checkpoints, sin necesidad de GPU.
+- Opciones de despliegue: scripts PyTorch con `torchrun` (`mars_exp.py`, `modid_exp.py`, `mhsi_exp.py`, `lib_hsi_exp_v2.py`, `minneapple_exp.py`, `encoder_swap_exp.py`, `minneapple_det_count_exp.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de segmentación hiperespectral ni con alternativas de la misma categoría (por ejemplo, redes SegFormer estándar sin EVPL u otros modelos de segmentación hiperespectral). Las únicas referencias comparativas internas son las distintas configuraciones de encoder y modo de opsina del propio PaleVision.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia interna, los propios checkpoints de PaleVision difieren entre si por backbone y conjunto: Twins-SVT-Small alcanza mIoU 0.6006 en MODID, PVT-v2-B2 alcanza 0.5727 en MHSI y MiT-B3 alcanza 0.3407 en LIB-HSI, lo que refleja la dificultad del conjunto mas que una comparativa entre arquitecturas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; cualquier uso en esos escenarios es inadecuado.
-- Requiere imágenes hiperespectrales de 31 bandas en formato HDF5 con dataset `cube` de forma `[31, H, W]`; no funciona con imágenes RGB convencionales sin adaptación.
-- Los pesos liberados contienen solo parámetros de módulo; no incluyen estado del optimizador ni hiperparámetros, lo que limita la reanudación exacta del entrenamiento.
-- La licencia no está especificada, por lo que el uso comercial queda sin garantías legales hasta que el autor la declare.
-- Los datasets no se distribuyen con el repositorio (`datasets/` no incluido); es necesario obtenerlos por separado.
-- El rendimiento en LIB-HSI es bajo (mIoU 0.3407) en comparación con otros conjuntos, lo que sugiere limitaciones en escenas con condiciones espectrales específicas.
-- Riesgo de sobreajuste a los dominios evaluados (MODID, MHSI, LIB-HSI, MinnApple, Mars); no se documenta generalización a otros sensores o resoluciones.
-- No se documentan sesgos ni evaluaciones de robustez fuera de los benchmarks reportados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Los checkpoints estan ligados a los conjuntos de datos y al numero de clases usados en entrenamiento; no generalizan a otras taxonomias sin reentrenar.
+- No es un sistema medico ni de navegacion de proposito general; el autor lo restringe a reproduccion de experimentos e inspeccion de opsinas.
+- El archivo de Marte (`mars_spectral.pth`) es la EVPL espectral de la epoca 1000 y no reporta mIoU de segmentacion.
+- El checkpoint de LIB-HSI se ensamblo a partir del mejor backbone, cabeza y EVPL guardados por separado en la mejor ejecucion finalizada, no de un unico estado de entrenamiento.
+- Los conjuntos de datos no se redistribuyen; es necesario descargarlos y colocarlos en `datasets/` con el layout del README.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no aplica (modelo discriminativo, no generativo).
+- Restricciones de licencia: MIT permite uso comercial, pero la utilidad practica esta limitada por el dominio hiperespectral y los datos de entrenamiento.
+- Requiere instalar `mmcv` con una build de PyTorch compatible con CUDA 12.6 y el driver local; el wheel por defecto puede fallar.
+- El repositorio de Hugging Face registra 0 descargas y 0 likes en el momento de la consulta, y el ID del autor (`lyj-flower`) difiere del repositorio de pesos enlazado (`smilelab/PaleVision`), lo que conviene verificar antes de usar los archivos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lyj-flower/PaleVision
-- Sitio del proyecto: https://luyijie-research.github.io/PaleVision/
-- Código: https://github.com/luyijie-research/PaleVision
-- Pesos: https://huggingface.co/lyj-flower/PaleVision
+- Pesos en Hugging Face: https://huggingface.co/smilelab/PaleVision
+- Paper (arXiv): https://arxiv.org/abs/2412.19439
+- Web del proyecto: https://luyijie-research.github.io/PaleVision/
+- Codigo: https://github.com/luyijie-research/PaleVision

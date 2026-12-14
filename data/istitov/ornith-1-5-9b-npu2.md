@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Ornith-1.5-9B-NPU2 es una conversión no oficial de los pesos de ornith-ai/Ornith-1.5-9B al formato Q4NX de FastFlowLM, empaquetada por el usuario istitov para ejecutarse exclusivamente sobre las NPU AMD XDNA 2 (familia Ryzen AI 300 y posteriores) mediante el runtime FastFlowLM. No entrena nada: solo recuantiza y reempaqueta los pesos originales de un modelo denso de 9B con arquitectura Qwen3.5-9B, cuyo layout de tensores coincide con el del modelo estándar Qwen3.5-9B que FastFlowLM ya soporta de fábrica.
+Ornith-1.5-9B-NPU2 es una conversión no oficial, realizada por el usuario istitov, del modelo denso Ornith-1.5-9B de ornith-ai al formato Q4NX de FastFlowLM para su ejecución en las NPU AMD XDNA 2 presentes en los procesadores Ryzen AI 300 y posteriores. No se trata de un modelo nuevo ni de un fine-tune: el repositorio únicamente recuantiza y reempaqueta los pesos originales para que encajen en los kernels precompilados que FastFlowLM distribuye para la arquitectura Qwen3.5-9B, cuyo layout de tensores coincide con el del modelo base.
 
-El modelo base, desarrollado por ornith-ai, se presenta como una evolución de Ornith-1.0 (construido sobre Qwen3.5 y Gemma 4 con pretraining continuado, mid-training y post-training) orientada a tareas de código y flujos agénticos. Esta conversión concreta permite ejecutar ese fine-tune en local sobre hardware AMD con NPU, algo que el catálogo oficial de FastFlowLM no cubre, ya que solo distribuye modelos estándar.
+El modelo subyacente es un transformer denso de 9.000 millones de parámetros con capacidad multimodal de entrada (texto e imagen), construido sobre la arquitectura Qwen3.5 y descrito por ornith-ai como el resultado de preentrenamiento continuado, mid-training y post-entrenamiento sobre Qwen3.5 y Gemma 4. La familia está orientada a tareas de código y flujos agénticos. Su relevancia práctica estriba en que permite ejecutar localmente, sobre el silicio NPU de un portátil, un modelo de 9B que de otro modo requeriría una GPU dedicada, con un consumo de memoria de aproximadamente 7,6 GB y una velocidad de decodificación de unos 9,5 tokens por segundo.
 
-La relevancia de esta ficha es doble: por un lado documenta una ruta práctica para llevar un modelo de 9B multimodal a una NPU de portátil con unas cifras de rendimiento medidas (9,5–9,6 tokens/s en decodificación y unos 420 tokens/s en prefill sobre un Ryzen AI 9 HX 370); por otro, deja claro que no es un GGUF y que no funciona en Transformers, llama.cpp ni Ollama, lo que restringe mucho su público objetivo.
+La conversión es de tipo comunitario y no está afiliada a ornith-ai, Qwen, AMD ni al proyecto FastFlowLM. No es un archivo GGUF y no carga en Transformers, llama.cpp ni Ollama; su único runtime es FastFlowLM 1.0.15 o superior sobre Linux con una NPU XDNA 2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con arquitectura Qwen3.5-9B (layout de tensores compatible con los kernels estándar de FastFlowLM) |
-| Parametros totales | 9B (según el nombre del modelo base) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens probados; por defecto en el registro 32.768; contextos mayores no testeados |
-| Tipos de cuantizacion | Q4NX (cuantización propia de FastFlowLM, ~4 bits) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso, arquitectura Qwen3.5-9B (layout de tensores compatible con los kernels stock de FastFlowLM) |
+| Parametros totales | 9B (aproximadamente 9.000 millones) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens probados; no se probaron contextos mayores (por defecto en el registro, 32.768) |
+| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | MIT |
-| Formato de pesos | Q4NX (formato propietario de FastFlowLM; no es GGUF ni safetensors) |
-| Tamano de descarga | 8,2 GB |
-| Memoria en ejecución | ~7,6 GB (huella de registro de FastFlowLM para el modelo estándar) |
+| Formato de pesos | Q4NX (no GGUF, no safetensors; no cargable en Transformers, llama.cpp ni Ollama) |
 | Runtime | FastFlowLM 1.0.15 o superior, Linux, NPU AMD XDNA 2 |
-| Hardware objetivo | AMD Ryzen AI 300 series y posteriores (probado en Ryzen AI 9 HX 370) |
-| Modalidad | image-text-to-text (texto e imágenes) |
+| Tamano de descarga | 8,2 GB |
+| Memoria en ejecucion | Aproximadamente 7,6 GB |
+| Modalidad | Entrada texto e imagen; salida texto (pipeline image-text-to-text) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer denso de 9B parámetros con la arquitectura Qwen3.5-9B. Esta conversión no modifica ni reentrena pesos: solo recuantiza a Q4NX y reempaqueta los tensores para que encajen con los kernels estándar de FastFlowLM para la familia Qwen3.5-9B (`--family qwen3.5`, `--xclbin-folder Qwen3.5-9B-NPU2`). Según la model card, el bloque MTP (multi-token prediction) del modelo fuente se descartó porque los kernels de FastFlowLM para esta familia no lo utilizan.
+El modelo base Ornith-1.5-9B es un transformer denso de 9B parámetros con la arquitectura Qwen3.5-9B, según indica el autor de la conversión, que señala que el layout de tensores coincide con el del modelo stock Qwen3.5-9B de FastFlowLM. Según ornith-ai, la familia Ornith se desarrolló sobre Qwen3.5 y Gemma 4 mediante preentrenamiento continuado, mid-training y post-entrenamiento, y Ornith-1.5 extiende el bucle de auto-mejora del modelo anterior. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso concreto de RLHF o DPO.
 
-Sobre el entrenamiento del modelo original, la información disponible es la que traslada la propia model card: ornith-ai describe Ornith-1.0 como un modelo desarrollado sobre Qwen3.5 y Gemma 4 mediante pretraining continuado, mid-training y post-training, y Ornith-1.5 como una extensión de su bucle de auto-mejora. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card de la conversión remite a la ficha de ornith-ai para capacidades, benchmarks y consejos de prompting.
+La conversión de istitov no entrena nada: recuantiza los pesos a Q4NX y los reempaqueta para que se ejecuten contra los kernels precompilados de la familia Qwen3.5-9B de FastFlowLM. Se eliminó el bloque MTP (multi-token prediction) del modelo fuente, ya que los kernels de FastFlowLM para esta familia no lo utilizan. La plantilla de chat empleada es la propia de FastFlowLM para la familia, copiada sin cambios, y difiere de la del GGUF de ornith-ai en el tratamiento del razonamiento de turnos anteriores: la de ornith-ai lo conserva en el historial de conversación y la de FastFlowLM lo omite. El registro de FastFlowLM marca el modelo como modelo con razonamiento (thinking) desactivable.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat propia de FastFlowLM para esta familia (copiada sin cambios, distinta de la del GGUF de ornith-ai en el tratamiento del razonamiento de turnos anteriores).
-- Razonamiento con modo thinking: el registro de FastFlowLM marca el modelo como thinking model con posibilidad de desactivar el razonamiento. En las pruebas con los ajustes por defecto las respuestas llegaron sin bloque de razonamiento y el thinking no se examinó.
-- Entrada multimodal de texto e imágenes (pipeline image-text-to-text).
-- Capacidades de código y trabajo agéntico, según el enfoque declarado de la familia Ornith.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni agentes multi-paso más allá de la orientación general de la familia hacia tareas agénticas.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional multi-turno con contexto de hasta 8.192 tokens probados.
+- Entrada de imágenes junto con texto (pipeline image-text-to-text).
+- Razonamiento explícito desactivable: el registro de FastFlowLM lo marca como modelo con etiquetas think y permite desactivar el bloque de razonamiento; en las pruebas con los ajustes por defecto las respuestas llegaron sin bloque de razonamiento.
+- Orientación a código y trabajo agéntico, según la descripción de ornith-ai de la familia Ornith.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: la familia está orientada a trabajo agéntico según ornith-ai, pero no se detallan mecanismos concretos en la información disponible.
 
 ## Casos de uso
 
-- Asistente de código en portátil con NPU: ejecutar el modelo en local sobre un Ryzen AI 300 para autocompletado, explicación y refactorización de código sin conexión a la nube, aprovechando la orientación de la familia Ornith hacia tareas de programación y su licencia MIT.
-- Automatización agéntica de tareas de desarrollo: usar el modelo como planificador local en flujos de varios pasos (lectura de repositorio, propuesta de parches, verificación) en entornos donde no se permite enviar código a servicios externos.
-- Procesamiento de documentación con imágenes: al aceptar entradas image-text-to-text, puede extraer y resumir información de capturas, diagramas o documentación escaneada en un portátil con NPU.
-- Atención al cliente en local para pymes: desplegar un asistente conversacional con 8.192 tokens de contexto probados sobre hardware de escritorio AMD, manteniendo los datos en la máquina.
-- Prototipado y evaluación de fine-tunes en NPU: servir como referencia para desarrolladores que quieran medir cómo se comporta un fine-tune de Qwen3.5-9B en la NPU antes de invertir en infraestructura GPU.
-- Laboratorio docente y de investigación: estudiar el comportamiento de modelos de 9B cuantizados a 4 bits en aceleradores NPU, con métricas de prefill y decodificación reproducibles en un portátil.
-- Inferencia de bajo consumo en entornos sin GPU: escenarios de despliegue en los que la GPU dedicada no está disponible y la NPU integrada ofrece un consumo mucho menor a costa de menor throughput.
+- Asistencia de código en local sobre portátil: el modelo puede emplearse como asistente de programación dentro del propio equipo, sin GPU dedicada ni conexión a la nube, aprovechando la NPU XDNA 2 y los aproximadamente 7,6 GB de memoria; encaja en flujos de trabajo donde la confidencialidad del código impide enviarlo a servicios externos.
+- Automatización agéntica de tareas de desarrollo: dado el enfoque de la familia en trabajo agéntico y su resultado reportado en SWE-bench Verified, puede integrarse en bucles de resolución de incidencias sobre repositorios, con la salvedad de que la conversión no ha sido evaluada en ese escenario.
+- Procesamiento de documentación con imágenes: al aceptar entrada de texto e imagen, sirve para extraer y resumir información de capturas, diagramas o documentación escaneada en un portátil Ryzen AI.
+- Servicio de inferencia local mediante `flm serve`: FastFlowLM puede exponer el modelo como endpoint local (con el nombre `ornith-1.5-9b-npu2:local`), lo que permite conectarlo a herramientas internas de chat o a pipelines de automatización que consuman una API compatible.
+- Prototipado y evaluación de fine-tunes en NPU: el repositorio demuestra el procedimiento para llevar un fine-tune de la familia Qwen3.5 a la NPU mediante conversión a Q4NX y registro contra los kernels stock, útil para equipos que quieran validar sus propios modelos en hardware Ryzen AI.
+- Asistente conversacional de escritorio con contexto moderado: con 8.192 tokens de contexto probados y decodificación de 9,5 tokens por segundo, es viable para diálogos multi-turno y resúmenes de documentos de extensión media en una aplicación de escritorio.
 
 ## Benchmarks y rendimiento
 
-La model card de la conversión cita una cifra reportada por ornith-ai para el modelo original, medida antes de la conversión, con contextos largos y sus propios ajustes de muestreo:
+Los únicos datos disponibles son los reportados por ornith-ai para el modelo base antes de la conversión, medidos en contextos largos y con sus propios ajustes de muestreo. No se han publicado resultados de benchmarks del modelo convertido en la información disponible.
 
 | Benchmark | Ornith-1.5-9B | Qwen3.5-9B |
 |---|---|---|
 | SWE-bench Verified | 70,6 | 53,2 |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks para esta conversión concreta. Las cifras de rendimiento del runtime medido en Ryzen AI 9 HX 370 son:
+Rendimiento de la conversión en NPU (Ryzen AI 9 HX 370, FastFlowLM 1.0.15):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Decodificación | 9,5–9,6 tokens/s en respuestas de 60 tokens o más; 7,4 tokens/s en una respuesta de 6 tokens |
-| Prefill | ~420 tokens/s en un prompt de 2.358 tokens |
-| Tiempo hasta el primer token | ~1 s en prompts de unos 30 tokens |
+| Decodificacion | 9,5–9,6 tokens/s en respuestas de 60 tokens o mas; 7,4 tokens/s en una respuesta de seis tokens |
+| Prefill | Aproximadamente 420 tokens/s en un prompt de 2.358 tokens |
+| Tiempo hasta el primer token | Aproximadamente 1 s en prompts de unos 30 tokens |
 | Carga del modelo | 2–3 s desde SSD interno |
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 series o posterior. Probado en Ryzen AI 9 HX 370.
-- Memoria: ~7,6 GB de huella en ejecución; descarga de 8,2 GB.
-- No cabe en GPU consumer al uso: no se ejecuta en CUDA, llama.cpp ni Ollama, por lo que las RTX 4090, A100 o H100 no son plataformas válidas para este artefacto.
-- Runtime: FastFlowLM 1.0.15 o superior sobre Linux (Windows no probado). No funciona en Transformers, llama.cpp ni Ollama.
-- Despliegue: `flm run` o `flm serve` con `--model-dir`, `--family qwen3.5`, `--xclbin-folder Qwen3.5-9B-NPU2` y `--ctx-len 8192`; alternativa con la herramienta comunitaria `flm-add` 0.2.0 para instalaciones registradas.
-- Throughput medido: ~9,5 tokens/s de decodificación y ~420 tokens/s de prefill en el hardware de referencia; la latencia al primer token ronda 1 s en prompts cortos.
+- NPU AMD XDNA 2 obligatoria: procesadores Ryzen AI 300 y posteriores. El modelo no funciona en GPU ni CPU convencionales.
+- Memoria: aproximadamente 7,6 GB de huella en ejecución; descarga de 8,2 GB.
+- No cabe en GPU de consumo porque no se ejecuta en GPU: el runtime es exclusivamente FastFlowLM sobre NPU.
+- Sistema operativo: Linux; Windows no fue probado según el autor de la conversión.
+- Runtime: FastFlowLM 1.0.15 o superior. Alternativa para versiones anteriores o instalaciones registradas: la herramienta comunitaria `flm-add` 0.2.0 (no probada de extremo a extremo para este repositorio).
+- Despliegue: `flm run` para ejecución directa y `flm serve` para exponerlo como servicio local. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los indicados en la sección de benchmarks (9,5 tokens/s de decodificación, 420 tokens/s de prefill en el hardware de referencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-NPU2 (esta conversión) | 9B denso | 8.192 probados / 32.768 por defecto | Q4NX, NPU AMD XDNA 2 vía FastFlowLM | MIT | Conversión comunitaria; SWE-bench Verified 70,6 según ornith-ai |
-| ornith-ai/Ornith-1.5-9B (original) | 9B denso | no disponible en esta información | Pesos originales (GGUF entre otros) | MIT | Modelo fuente; ejecutable en plataformas estándar |
-| Qwen3.5-9B (modelo estándar de FastFlowLM) | 9B denso | 32.768 por defecto en el registro | Q4NX, NPU AMD XDNA 2 | no disponible en esta información | SWE-bench Verified 53,2 según ornith-ai; kernels idénticos a esta conversión |
+| Ornith-1.5-9B-NPU2 (esta conversion) | 9B denso | 8.192 probados (32.768 por defecto en registro) | SWE-bench Verified 70,6 (reportado por ornith-ai para el base) | MIT | Hugging Face; solo NPU XDNA 2 con FastFlowLM en Linux |
+| Ornith-1.5-9B (original de ornith-ai) | 9B denso | No disponible en la informacion proporcionada | SWE-bench Verified 70,6 | MIT | Hugging Face; formatos originales del autor |
+| Qwen3.5-9B (stock de FastFlowLM) | 9B denso | Hasta 32.768 por defecto en el registro de FastFlowLM | SWE-bench Verified 53,2 | No disponible en la informacion proporcionada | Incluido en el catalogo de FastFlowLM para NPU |
+
+La comparación con modelos de otras familias y mismo tamaño no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está afiliada ni respaldada por ornith-ai, Qwen, AMD ni el proyecto FastFlowLM.
-- Solo funciona en NPU AMD XDNA 2 con FastFlowLM; no carga en Transformers, llama.cpp ni Ollama, y no es un GGUF.
-- La plantilla de chat es la de FastFlowLM, no la del GGUF de ornith-ai: difieren en si el razonamiento de turnos anteriores se conserva en el historial (ornith-ai lo mantiene, FastFlowLM lo omite), lo que puede alterar el comportamiento en conversaciones largas.
-- El bloque MTP del modelo fuente se eliminó, por lo que no hay decodificación multi-token especulativa.
-- Contextos superiores a 8.192 tokens no se probaron; el rendimiento y la estabilidad más allá de esa longitud son desconocidos.
-- El thinking no se examinó en las pruebas; con los ajustes por defecto las respuestas llegaron sin bloque de razonamiento.
-- La ruta de instalación con `flm-add` no se probó de extremo a extremo para este repositorio, y su configuración de variables de entorno puede romper la carga de los modelos estándar de FastFlowLM si no se enlazan también sus kernels.
-- Windows no fue probado; solo Linux.
-- No se dispone de información sobre sesgos, tasas de alucinación ni cobertura idiomática.
-- Licencia MIT permite uso comercial, pero las cifras de benchmark citadas son del modelo original y fueron medidas antes de la conversión, con otros ajustes de muestreo.
+- Conversión no oficial: no está afiliada ni respaldada por ornith-ai, Qwen, AMD ni FastFlowLM; la calidad de la cuantización Q4NX no ha sido evaluada de forma independiente.
+- Compatibilidad restringida: solo funciona en NPU AMD XDNA 2 (Ryzen AI 300 o posterior) con FastFlowLM 1.0.15 o superior en Linux; no carga en Transformers, llama.cpp, Ollama ni vLLM.
+- Contexto limitado en la práctica: las pruebas se hicieron con 8.192 tokens y no se verificaron contextos mayores, aunque el registro indique 32.768 por defecto.
+- Razonamiento no examinado: las pruebas usaron los ajustes por defecto, con respuestas sin bloque de razonamiento; el comportamiento del modo thinking no fue analizado.
+- Plantilla de chat distinta de la del modelo original: la de FastFlowLM omite el razonamiento de turnos anteriores del historial, lo que puede alterar el comportamiento en conversaciones largas respecto al modelo de ornith-ai.
+- Bloque MTP eliminado: la conversión no incluye la predicción multi-token del modelo fuente.
+- Riesgo de alucinación y sesgos: no se dispone de información específica en la documentación proporcionada; aplican los riesgos habituales de un modelo de 9B cuantizado a 4 bits.
+- Idiomas soportados no documentados: no se puede confirmar el rendimiento en castellano ni en otros idiomas distintos del inglés.
+- Instalación mediante `flm-add` con fricción: requiere exportar variables de entorno y enlazar manualmente los kernels stock, ya que de lo contrario los modelos propios de FastFlowLM dejan de cargar; esta ruta no fue probada de extremo a extremo.
+- La lista de modelos copiada por `flm-add` no se actualiza cuando FastFlowLM cambia (la model card se interrumpe en este punto).
+- Licencia MIT: permite uso comercial, pero al ser una conversión comunitaria conviene verificar la licencia y condiciones del modelo base en su repositorio original.
 
 ## Enlaces
 
 - Repositorio de la conversión: https://huggingface.co/istitov/Ornith-1.5-9B-NPU2
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- FastFlowLM: https://github.com/ROCm/FastFlowLM
-- Herramienta flm-add: https://pypi.org/project/flm-add/
+- Proyecto FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Herramienta comunitaria flm-add: https://pypi.org/project/flm-add/

@@ -5,11 +5,11 @@
   "author": "istupakov",
   "url": "https://huggingface.co/istupakov/gigaam-multilingual-large-ctc-onnx",
   "created_at": "2026-07-14T22:14:33.000Z",
-  "updated_at": "2026-12-12T01:04:06.000Z",
+  "updated_at": "2026-12-13T10:41:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "ru",
     "en",
@@ -18,11 +18,11 @@
     "uz"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "gigaam-multilingual-ctc",
     "automatic-speech-recognition",
     "asr",
-    "onnx-asr",
     "ru",
     "en",
     "kk",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 614,
+  "downloads_30d": 618,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

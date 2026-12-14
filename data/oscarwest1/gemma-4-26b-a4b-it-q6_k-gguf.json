@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "stargateworks/gemma-4-26B-A4B-it-Q6_K-GGUF",
+  "renamed_at": "2026-12-14T17:17:42.472Z",
   "benchmarks": [],
   "sources": []
 }

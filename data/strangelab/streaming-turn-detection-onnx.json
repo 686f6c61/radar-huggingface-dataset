@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 131,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -53,6 +53,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — p99turn 2.0.0 on Apple silicon. Fresh Python environments and score agreement with PyTorch.",
+      "metric": "ONNX environment installed size (KiB)",
+      "value": 202792
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — p99turn 2.0.0 on Apple silicon. Fresh Python environments and score agreement with PyTorch.",
+      "metric": "PyTorch environment installed size (KiB)",
+      "value": 748232
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — p99turn 2.0.0 on Apple silicon. Fresh Python environments and score agreement with PyTorch.",
+      "metric": "Threshold decisions matching PyTorch (count out of 46752)",
+      "value": 46752
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — p99turn 2.0.0 on Apple silicon. Fresh Python environments and score agreement with PyTorch.",
+      "metric": "Denominator for threshold decisions matching pytorch",
+      "value": 46752
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — p99turn 2.0.0 on Apple silicon. Fresh Python environments and score agreement with PyTorch.",
+      "metric": "Maximum absolute score difference",
+      "value": 0.0001171
+    }
+  ],
   "sources": []
 }

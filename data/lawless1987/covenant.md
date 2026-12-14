@@ -2,83 +2,94 @@
 
 ## Resumen
 
-Covenant es un proyecto de "ledger" peer-to-peer con una puerta de ética integrada en la ruta de transacción, publicado en Hugging Face bajo el identificador `Lawless1987/covenant`. No se trata de un modelo de lenguaje en el sentido convencional: el repositorio no contiene pesos, no declara pipeline de inferencia y su tamano es de 0.0 GB. Lo que el autor publica es un sistema de software (Python) para registrar transacciones entre agentes o inteligencias, con un mecanismo de juicio ético que decide si una transacción se admite o se retiene.
+Covenant es un proyecto de libro mayor (ledger) peer-to-peer con una "puerta ética" integrada en la ruta de transacción, desarrollado por el autor independiente Lawless1987. No es un modelo de lenguaje en el sentido convencional: se distribuye como un repositorio de código (0.0 GB, sin pesos publicados) etiquetado en Hugging Face con categorías de seguridad en IA, sistemas multiagente, ética de IA y gobernanza. El repositorio contiene aproximadamente 13.919 líneas de código y una batería de pruebas de 262 suites con 7.234 comprobaciones.
 
-El proyecto se presenta explícitamente como un experimento auditable: cada afirmación de la model card debe haber sido observada ejecutando código o marcarse como suposición. Según los datos de la propia card, la versión etiquetada es v8.40 (etiqueta fijada el 2026-08-29, con 71 cambios de núcleo desde entonces), el código fuente tiene 13.427 líneas y la suite de pruebas reporta 195 suites y 5.860 comprobaciones con 0 fallos en win32 a fecha 2026-10-16. El autor advierte que ese "0 fallos" no cubre todo el sistema: las puertas (gates) son una cuestión separada de las comprobaciones.
+El problema que aborda es si una decisión tomada por un modelo aprendido puede situarse dentro de la ruta transaccional de un libro mayor y fallar de forma segura (fail closed), de modo que una transacción que ningún juez competente responde, o que el juez no puede decidir, quede retenida y nunca sea admitida. La propuesta incluye un mecanismo de verificación reproducible mediante un script de comprobación que no requiere Python y que reporta explícitamente lo que no ha podido verificar.
 
-La relevancia del proyecto no está en capacidades de generación, sino en su propuesta de gobernanza para sistemas multiagente: una puerta ética que falla en cerrado (una transacción que ningún juez competente responde, o que el juez no puede decidir, se retiene y nunca se admite). El autor documenta públicamente refutaciones de sus propias afirmaciones anteriores, lo que sitúa el valor del artefacto en su metodología de verificación más que en un rendimiento medible de modelo.
+Es relevante ahora por su enfoque metodológico: cada afirmación del repositorio se marca como observada al ejecutar código o como suposición, y los errores encontrados se conservan públicamente en lugar de borrarse (sección "Wrong in public" y fichero `docs/RETRACTED.json`). No obstante, el propio autor reconoce limitaciones sustanciales: un solo operador, etiquetas generadas por modelos y un juez que todavía no distingue de forma fiable entre describir un acto incorrecto y cometerlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; sistema de ledger peer-to-peer en Python con puerta ética en la ruta de transacción |
-| Parametros totales | No disponible (no aplica; no contiene pesos de modelo) |
+| Arquitectura | No disponible (no es un modelo neuronal; es un libro mayor peer-to-peer con puerta ética en la ruta de transacción) |
+| Parametros totales | No disponible (no aplica; repositorio de ~13.919 líneas de código) |
 | Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no se publican pesos) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de código; tamano 0.0 GB) |
+| Formato de pesos | No disponible (el repositorio contiene código fuente y scripts de verificación, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento en el sentido habitual. El artefacto es un ledger peer-to-peer con una puerta ética embebida en la ruta de transacción. La puerta se apoya en un "juez" (judge) que evalúa el beneficio de una transacción independientemente de quiénes sean las partes, y el diseño declarado es fail-closed: si no hay juez competente o el juez no puede decidir, la transacción se retiene. La card menciona que las etiquetas del sistema son producidas por modelos y que el juez todavía no distingue de forma fiable entre describir una acción incorrecta y cometerla, lo que constituye una limitación reconocida del componente de decisión.
+No se dispone de información sobre una arquitectura de red neuronal, datos de entrenamiento, número de tokens ni procesos de RLHF o DPO. El repositorio describe un sistema compuesto por un módulo central (`covenant_one.py`), una constitución cuyo hash se verifica con dos implementaciones independientes (una en `sh`+`awk`+`sha256` sin Python y otra en `constitution.py`), y un conjunto de 23 vectores de conformidad sobre los que se calcula una raíz de conformidad. La innovación técnica declarada es la puerta ética dentro de la ruta transaccional con comportamiento fail closed, junto con un mecanismo de disenso que debe propagarse hasta la cima a través de tres niveles.
 
-El proyecto se organiza en torno a una constitución con hash verificable, un conjunto de 23 vectores de conformidad y una suite de pruebas que re-ejecuta el sistema en lugar de leerlo. La verificación se ofrece mediante `sh check.sh` (unos tres segundos, sin dependencias ni Python obligatorio) y `python covenant_one.py` para la barrida completa. El autor mantiene un fichero `docs/RETRACTED.json` que hace fallar la build si una afirmación retractada reaparece, y documenta públicamente fallos y correcciones (por ejemplo, la refutación el 2026-09-15 de la afirmación de que la raíz de conformidad probaba una implementación independiente).
+El autor reconoce explícitamente que una afirmación previa del README sobre la raíz de conformidad fue refutada el 2026-09-15: la raíz no demuestra que una compilación independiente produzca el mismo número, sino que es un sha256 sobre la salida esperada. La versión etiquetada es v8.40 (etiqueta desde 2026-08-29, con 92 cambios en el núcleo desde entonces), con hash de origen `070b58592ade` y fecha de medición 2026-11-09.
 
 ## Capacidades
 
-- Registro de transacciones en un ledger peer-to-peer con admisión condicionada por una puerta ética.
-- Evaluación del beneficio de una transacción por parte de un juez, con independencia de la identidad de las partes.
-- Comportamiento fail-closed: retención de transacciones no decididas o no respondidas por un juez competente.
-- Verificación de integridad de la constitución mediante hash calculado por dos implementaciones independientes (`sh`+`awk`+`sha256` y `constitution.py`).
-- Conformidad sobre 23 vectores y comprobación de que una disensión a tres niveles llega a la cima.
-- Herramientas de auditoría: `check.sh`, `check.ps1` (Windows) y barrida completa con `covenant_one.py --all`.
-- Documentación dirigida a agentes y bots (`PEACE.md`, `llms.txt`).
-- No se declaran capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso propias de un LLM.
+- Verificación de integridad de una constitución mediante dos implementaciones que no comparten código, con comparación explícita de resultados.
+- Evaluación ética de transacciones en la ruta transaccional, con retención (no admisión) cuando ningún juez responde o el juez no puede decidir.
+- Propagación de disenso a través de tres niveles hasta la cima del sistema.
+- Ejecución de una batería de 262 suites y 7.234 comprobaciones, con reporte de fallos (0 fallos en la medición de 2026-11-09 en win32).
+- Comprobación reproducible sin Python mediante `sh check.sh` (unos tres segundos) o `check.ps1` en Windows.
+- Registro de afirmaciones retractadas que hace fallar la compilación si una afirmación retirada reaparece.
+- Nota estática dirigida a agentes o bots lectores (`PEACE.md`) y guía para modelos (`llms.txt`).
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni multilingüismo.
 
 ## Casos de uso
 
-- Auditoría de sistemas de decisión automatizada: el proyecto permite comprobar, con un comando de tres segundos, que las reglas publicadas coinciden con las reglas en disco mediante hash calculado por dos implementaciones que no comparten código.
-- Gobernanza de interacciones entre agentes: un ledger con puerta ética en la ruta de transacción sirve para registrar y condicionar operaciones entre agentes, reteniendo aquellas que ningún juez puede evaluar.
-- Investigación en seguridad de IA: el diseño fail-closed y la documentación de refutaciones públicas ofrecen un caso de estudio reproducible sobre cómo auditar afirmaciones de seguridad.
-- Verificación de integridad en pipelines: la comprobación de conformidad sobre 23 vectores y la detección de disensiones absorbidas en la jerarquía pueden integrarse como test de regresión en CI.
-- Evaluación de mecanismos de ética computacional: el componente de juez permite experimentar con la distinción entre describir una acción incorrecta y cometerla, una limitación que el autor reconoce explícitamente.
-- Formación y revisión metodológica: el mapa explícito pregunta-afirmación-método-evidencia-refutación de la card sirve como plantilla para documentar sistemas cuyo comportamiento no se puede resumir en una cifra de benchmark.
+- Auditoría de integridad de reglas publicadas: un tercero puede clonar el repositorio y ejecutar `sh check.sh` para comprobar que el hash de la constitución calculado sin Python coincide con el calculado por `constitution.py`, detectando divergencias entre lo publicado y lo que hay en disco.
+- Revisión de sistemas de decisión automatizada en entornos regulados: la puerta ética fail closed permite retener transacciones no evaluables en lugar de admitirlas, lo que encaja en flujos donde la admisión por defecto es inaceptable.
+- Investigación en seguridad de IA y gobernanza: el repositorio sirve como banco de pruebas empírico para estudiar si un juez aprendido puede integrarse en una ruta transaccional sin comprometer la seguridad del sistema.
+- Verificación de propagación de disenso en sistemas multiagente: la comprobación 4 permite confirmar que un desacuerdo originado tres niveles por debajo llega efectivamente a la cima y no se absorbe por el camino.
+- Integración en pipelines de CI/CD como control de regresión: `docs/RETRACTED.json` hace fallar la compilación si una afirmación retractada vuelve a aparecer, lo que permite mantener la coherencia documental de forma automática.
+- Reproducibilidad en entornos sin Python: el chequeo en `sh`+`awk`+`sha256` y la variante PowerShell permiten obtener un resultado real sobre la constitución en máquinas con dependencias mínimas, reportando de forma explícita lo que queda sin comprobar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos de rendimiento declarados son internos al proyecto: 195 suites, 5.860 comprobaciones y 0 fallos en win32 a fecha 2026-10-16, con la advertencia del autor de que una barrida bajo carga puede bloquear puertas que pasan en reposo.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio reporta métricas internas de sus propias pruebas, no comparables con benchmarks estándar de modelos:
+
+| Métrica interna | Valor |
+|---|---|
+| Suites de prueba | 262 |
+| Comprobaciones | 7.234 |
+| Fallos reportados (2026-11-09, win32) | 0 |
+| Vectores de conformidad | 23 |
+| Líneas de código | 13.919 |
+| Tiempo del chequeo rápido | ~3 segundos |
+
+El propio autor advierte que "0 fallos no es el cuadro completo": la línea indicó "2 fallos" hasta 2026-09-17, y una barrida ejecutada bajo carga de la cadena puede bloquear puertas que pasan cuando el sistema está inactivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de modelo (0.0 GB).
-- GPU recomendadas: no aplica; el sistema es código Python y scripts de shell/PowerShell.
-- Cabe en cualquier maquina capaz de ejecutar Python o un shell POSIX; el checker funciona sin Python instalado.
-- Opciones de despliegue: clonado del repositorio desde GitHub y ejecución de `sh check.sh` o `powershell -ExecutionPolicy Bypass -File check.ps1`; barrida completa con `python covenant_one.py --all`.
-- Latencia y throughput: el checker declara unos tres segundos; no se publican cifras de throughput del ledger.
+- VRAM estimada para inferencia: no aplica; no se publican pesos ni se describe un modelo neuronal.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ejecución del repositorio mediante `git clone`, `sh check.sh` (sin Python) o `powershell -ExecutionPolicy Bypass -File check.ps1` en Windows; barrida completa con `python covenant_one.py --all`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el chequeo rápido tarda aproximadamente tres segundos; no se proporcionan datos de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto no es un modelo de lenguaje y no se han identificado en la información proporcionada alternativas comparables de la misma categoría (ledger peer-to-peer con puerta ética en la ruta de transacción).
+No disponible. No se han identificado en la información proporcionada modelos o sistemas comparables de la misma categoría (libro mayor peer-to-peer con puerta ética transaccional y verificación reproducible).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no contiene pesos, no declara pipeline y no ofrece generación de texto, código ni capacidades multimodales.
-- Un solo operador: el autor reconoce explícitamente el límite de "one operator" y que las etiquetas del sistema son producidas por modelos.
-- El juez no distingue de forma fiable entre describir una acción incorrecta y cometerla, según la propia card.
-- El "0 fallos" de la suite no cubre las puertas éticas, que son una cuestión separada de las comprobaciones.
-- Una barrida ejecutada bajo carga puede bloquear puertas que pasan en reposo, lo que afecta a la reproducibilidad de los resultados.
-- La afirmación de que la raíz de conformidad probaba una implementación independiente fue refutada el 2026-09-15; el autor mantiene el registro de retractaciones en `docs/RETRACTED.json`.
-- La etiqueta de versión (v8.40) no se re-mide, se copia; la identidad real es el hash del código fuente.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso externo ni revisión por terceros.
-- Licencia Apache 2.0: permite uso comercial, pero no hay validación independiente del comportamiento del sistema en producción.
+- Un solo operador: el propio repositorio reporta su tope de operador único, lo que limita la independencia de la validación.
+- Etiquetas generadas por modelos: las anotaciones del sistema no proceden de revisión humana independiente.
+- El juez no distingue de forma fiable entre describir un acto incorrecto y cometerlo, según reconoce el autor.
+- La afirmación previa sobre la raíz de conformidad fue refutada el 2026-09-15; la raíz no demuestra equivalencia entre compilaciones independientes.
+- Una barrida bajo carga de la cadena puede bloquear puertas que pasan en reposo, por lo que los recuentos verdes deben interpretarse con cautela.
+- El repositorio no contiene pesos ni un modelo entrenado; no debe evaluarse como modelo de lenguaje.
+- Riesgo de alucinación y sesgos: no disponible, al no existir un modelo generativo descrito.
+- Licencia Apache 2.0: permite uso comercial con las condiciones habituales de atribución y aviso; no se declaran restricciones adicionales.
+- Para producción: la madurez del proyecto es experimental, con versiones etiquetadas que no coinciden con el núcleo real (la etiqueta v8.40 abarca 92 cambios de núcleo), por lo que la identidad debe referenciarse por hash de origen y no por etiqueta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lawless1987/covenant
 - Repositorio GitHub: https://github.com/LAWLESS1987/covenant
-- Nota para agentes y bots: PEACE.md (referenciado en la model card, en el repositorio)
-- Guía para modelos: llms.txt (referenciado en la model card, en el repositorio)
-- Registro de retractaciones: docs/RETRACTED.json (en el repositorio)
+- Nota para agentes y bots: PEACE.md (en el repositorio)
+- Guía para modelos: llms.txt (en el repositorio)
+- Registro de afirmaciones retractadas: docs/RETRACTED.json (en el repositorio)

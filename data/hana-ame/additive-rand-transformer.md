@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`additive-rand-transformer` es un modelo transformer en miniatura desarrollado por Hana-ame con fines de investigación en interpretabilidad mecanicista. Con un vocabulario de solo 16 tokens y un máximo de 926.464 parámetros, está entrenado exclusivamente en expresiones aritméticas de suma y resta generadas dinámicamente. No es un modelo de propósito general: su objetivo es servir como sonda para responder preguntas mecanísticas, como si un modelo pequeño realmente calcula o memoriza patrones, o si el chain-of-thought (CoT) constituye razonamiento genuino o simplemente una copia de su propio borrador.
+Additive-Rand-Transformer es un proyecto de investigacion publicado en Hugging Face por el usuario Hana-ame que no consiste en un modelo de lenguaje de proposito general, sino en un kit de herramientas ("toolkit") para entrenar, sondear, evaluar y cuantizar transformadores autorregresivos compactos denominados TinyGPT. El modelo se entrena sobre tareas de suma y resta de varios digitos generadas dinamicamente, con secuencias delimitadas por STX/ETX y cadenas de resolucion de acarreo. El rango de parametros de las configuraciones exploradas va de aproximadamente 62K a 1,9M, lo que lo situa en la categoria de modelos juguete para investigacion educativa y de mecanismos internos.
 
-El modelo implementa un transformer pequeño con tres variantes de atención (causal, lineal y DSA, una atención dispersa top-k), y soporta opcionalmente Mixture-of-Experts (MoE) y LoRA. Todo el entrenamiento se ejecuta en CPU (12 núcleos), con una reproducción completa en unos 100 segundos para la configuración más pequeña. La relevancia actual radica en que ofrece evidencia empírica concreta sobre los límites del CoT y la generalización en modelos pequeños, con implicaciones directas para el diseño de arquitecturas eficientes y métodos de entrenamiento como RL.
+La relevancia del artefacto es metodologica: incluye un generador de datos dinamico, una matriz de barrido de mas de 200 configuraciones (profundidad 1-10, anchura 32-512, pasos de entrenamiento hasta 1024K, tasas de dropout), cuantizacion post-entrenamiento INT8 dinamica e INT4 simulada, y pipelines de aprendizaje por refuerzo con self-play y GRPO con seguimiento de novedad y memoria. Todo ello bajo licencia MIT y con un cuaderno de Google Colab para ejecucion en CPU o GPU gratuita.
 
-La licencia es MIT, lo que permite uso comercial y modificación sin restricciones, aunque el modelo está pensado exclusivamente como herramienta de investigación y no como sistema listo para producción.
+El repositorio ocupa 0,4 GB y no registra descargas ni likes en el momento de la consulta. No se trata de un modelo para produccion ni de un asistente conversacional: es un entorno reproducible para estudiar capacidades aritmeticas, generalizacion de longitud y efectos de la cuantizacion en redes muy pequenas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer pequeño (TinyGPT) con atención causal, lineal o DSA (sparse attention top-k); soporta MoE y LoRA |
-| Parametros totales | Hasta 926.464 (checkpoint L4·D128); versión mínima L2·D64 con 166.656 |
-| Parametros activos | No aplica (no es MoE en los checkpoints publicados; el soporte MoE existe pero no se publica un checkpoint MoE) |
-| Longitud de contexto | No disponible (el generador usa max_new=80 tokens; no se especifica la ventana máxima) |
-| Tipos de cuantizacion | No disponible (los pesos se publican en formato .pt de PyTorch, sin cuantización) |
-| Idiomas soportados | No disponible (el vocabulario es numérico, no procesa lenguaje natural) |
+| Arquitectura | Transformer decoder-only (TinyGPT) con atencion causal estandar, atencion dispersa dinamica (DSA), sesgos posicionales relativos ALiBi, Mixture of Experts (MoE) y LoRA configurables |
+| Parametros totales | Aproximadamente 62K a 1,9M segun configuracion |
+| Parametros activos | No disponible (el soporte MoE es configurable, sin cifras publicadas) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 dinamica de PyTorch e INT4 simulada |
+| Idiomas soportados | No disponible (vocabulario ASCII-128, token id igual a valor de byte) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch .pt (7 checkpoints, 34 MB en total) |
+| Formato de pesos | Checkpoints PyTorch (`.pt`, cargados con `torch.load`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer pequeño con capas configurables (L2 o L4) y dimensión de modelo (D64 o D128). La innovación principal es la atención dispersa DSA (Dynamic Sparse Attention), que selecciona top-k tokens relevantes en lugar de atender a toda la secuencia; en los experimentos, DSA supera claramente a la atención causal y lineal en tareas de suma con el mismo presupuesto de parámetros. El entrenamiento combina SFT sobre expresiones aritméticas generadas dinámicamente (con y sin CoT en formato de suma vertical) y aprendizaje por refuerzo (REINFORCE y GRPO) con recompensas estructuradas.
+El modelo es un transformer autorregresivo decoder-only con vocabulario ASCII-128 completo, donde cada token corresponde a un byte. La configuracion es parametrizable en profundidad (1 a 10 capas) y anchura de canales (32 a 512), e incorpora variantes de atencion: atencion causal estandar, atencion dispersa dinamica (DSA), sesgos posicionales relativos ALiBi, mezcla de expertos (MoE) y adaptacion de bajo rango (LoRA). El checkpoint destacado en la model card se denomina `rope_l4_d128_bias05_final_chain_neg_s40000.pt`, lo que sugiere 4 capas, dimension 128, un sesgo de 0,5 y 40.000 pasos de entrenamiento sobre datos con cadenas y resultados negativos.
 
-El dataset se genera en tiempo real, lo que evita el sobreajuste a ejemplos fijos. Se aplican sesgos de dificultad (por ejemplo, bias 0.5 hacia operandos de 4 dígitos) y muestreo disperso para controlar la distribución de longitudes. El entrenamiento se realiza en CPU con torch>=2.0; la configuración más pequeña (L2·D64) tarda unos 100 segundos en completar 4000 pasos. Los experimentos incluyen microajuste con LoRA (r=8) y MoE, así como RL con autogeneración de problemas (self-play).
-
-Un hallazgo central es que el modelo actúa como un "lector de borradores": escribe correctamente las columnas de la suma vertical, pero la lectura final del resultado es frágil y depende estrictamente de las longitudes vistas en entrenamiento. La interpretación mecanicista se apoya en experimentos de intervención (H1: modificar columnas, operandos o acarreos) que muestran tasas de éxito del 88,7 %, 0 % y 12 % respectivamente, evidenciando que la respuesta final no se recalcula a partir de los operandos sino que se lee de las columnas generadas.
+Los datos se generan dinamicamente: expresiones planas `a op b = c` y cadenas de resolucion de acarreo `a op b = a1 op b1 = ... = c`, resolviendo un acarreo o prestamo por paso desde el digito menos significativo. La resta no intercambia operandos, de modo que aparecen resultados negativos (`a-b=-k`). Se incluyen contraejemplos generados con `gen_negative` y un verificador de reglas para mezclar ejemplos positivos y negativos. El entrenamiento se complementa con pipelines de aprendizaje por refuerzo: self-play y Group Relative Policy Optimization (GRPO) con seguimiento de novedad y memoria. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO fuera de los pipelines de RL mencionados.
 
 ## Capacidades
 
-- Aritmética básica: suma y resta de números de 1 a 4 dígitos, con precisión del 100 % en add1-3 y sub1-4 cuando se usa CoT (checkpoint L4·D128 con bias 0.5).
-- Generación de CoT en formato de suma vertical: el modelo produce columnas intermedias (ej. "3+6+0=9 0") antes de emitir el resultado final.
-- Aprendizaje por refuerzo: los checkpoints entrenados con GRPO mejoran la precisión en add4 de 27 % a 32 % sin retroceso en resta; REINFORCE conservador añade +5 puntos porcentuales en add4.
-- Atención dispersa DSA: en la configuración L2·D64, DSA alcanza un 60 % de precisión en add2 frente al 10 % de la atención causal, con el mismo número de parámetros.
-- LoRA como método de microajuste: preserva las habilidades previas (88/78/82 % en add1-3) mientras añade capacidad para add4 (35 %), evitando el olvido catastrófico que sufre el ajuste completo.
-- No soporta tool calling, agentes, visión, audio ni procesamiento de lenguaje natural.
+- Generacion autorregresiva de expresiones aritmeticas de suma y resta con operandos de 1 a 4 o mas digitos.
+- Resolucion paso a paso mediante cadenas de acarreo y prestamo, con resultados negativos en la resta.
+- Delimitacion de secuencias con STX (0x02) y ETX (0x03) y extraccion de respuestas conforme a reglas documentadas.
+- Soporte de atencion causal estandar, atencion dispersa dinamica, ALiBi, MoE y LoRA como opciones de arquitectura.
+- Cuantizacion post-entrenamiento INT8 dinamica e INT4 simulada para medir compresion y latencia.
+- Entrenamiento por refuerzo con self-play y GRPO.
+- Interfaz de inferencia interactiva (REPL) mediante script de shell y API de Python.
+- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el modelo permite estudiar cómo se representan internamente las operaciones aritméticas, qué información se almacena en cada capa y cómo el CoT se convierte en un artefacto de lectura en lugar de un proceso de razonamiento. Es útil para validar técnicas de intervención y análisis de atribución.
-- Evaluación de arquitecturas de atención eficientes: DSA puede compararse con atención causal y lineal en un entorno controlado y reproducible, proporcionando datos sobre el trade-off entre dispersión y rendimiento en tareas secuenciales.
-- Estudio de los límites del chain-of-thought: al entrenar con y sin CoT, el modelo demuestra que la forma de los datos (CoT vs. plano) es más determinante que la capacidad del modelo para aprender aritmética de varios dígitos. Esto sirve para diseñar experimentos sobre cuándo el CoT ayuda y cuándo es un espejismo.
-- Benchmark de métodos de aprendizaje por refuerzo: los scripts de REINFORCE y GRPO incluidos permiten comparar algoritmos de RL en un entorno de bajo coste computacional, con métricas claras de precisión y estabilidad.
-- Prueba de técnicas de microajuste sin olvido: LoRA se evalúa frente al ajuste completo en un escenario de cambio de distribución de datos, mostrando cómo preservar habilidades previas mientras se incorporan nuevas. Útil para estudiar la plasticidad en modelos pequeños.
-- Reproducción de experimentos de generalización: el modelo no extrapola a longitudes no vistas (5-7 dígitos dan 0 % de precisión), lo que lo convierte en un caso de estudio para investigar los mecanismos de generalización posicional y la dependencia de la longitud en transformers.
+- Investigacion educativa sobre mecanismos aritmeticos: permite entrenar modelos de 62K a 1,9M de parametros y analizar como emergen las estrategias de acarreo con profundidades y anchuras controladas.
+- Estudio de generalizacion de longitud: el generador dinamico permite entrenar con operandos de 1 a 4 digitos y evaluar la extrapolacion a longitudes mayores sin reentrenar.
+- Analisis de cuantizacion en modelos diminutos: los pipelines INT8 e INT4 permiten medir la perdida de precision aritmetica y la ganancia de latencia en un rango de tamanos donde el efecto es observable.
+- Experimentos de aprendizaje por refuerzo: los pipelines de self-play y GRPO con seguimiento de novedad sirven para estudiar la exploracion en tareas con verificador objetivo y recompensa determinista.
+- Docencia y practicas de PyTorch: el cuaderno de Colab y la instalacion local permiten ejecutar el ciclo completo de entrenamiento, evaluacion y cuantizacion en CPU o GPU gratuita.
+- Pruebas de arquitecturas alternativas: la conmutacion entre atencion causal, DSA, ALiBi, MoE y LoRA facilita comparaciones controladas de coste y precision en un mismo entorno reproducible.
+- Verificacion de pipelines de datos sinteticos: el generador con contraejemplos y verificador de reglas sirve como banco de pruebas para validar la calidad de datasets aritmeticos antes de escalar.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados se refieren a tareas aritméticas específicas y comparaciones entre variantes del propio modelo. No hay benchmarks estándar como MMLU o HumanEval porque el modelo no está diseñado para lenguaje natural.
-
-| Configuracion | add1-3 | add4 | sub1-4 | Notas |
-|---|---|---|---|---|
-| L4·D128 causal, CoT, bias 0.5 | 100 % | No reportado | 100 % | Checkpoint principal de mecanismos |
-| L4·D128 causal, CoT, sin bias | 100 % | 27 % | 100 % | Baseline para RL |
-| L4·D128 causal, CoT + GRPO 150 pasos | 100 % | 32 % | 100 % | Mejora sin retroceso |
-| L4·D128 causal, CoT + REINFORCE conservador | 100 % | 32 % | ~100 % | +5 pp en add4, ligero retroceso en sub |
-| L2·D64 DSA (top-8) | 60 % (add2) | No reportado | No reportado | Mejor variante de atención |
-| L2·D64 causal | 10 % (add2) | No reportado | No reportado | Baseline de atención |
-| Sin CoT (cualquier tamaño) | 0 % (multidígito) | 0 % | 0 % | La forma de datos es decisiva |
-
-Además, el modelo nunca generaliza a longitudes superiores a las entrenadas: probado con 5-7 dígitos, la precisión es del 0 %. En el ejemplo ilustrativo de 9999+8888, el modelo escribe correctamente las cinco columnas de acarreo pero produce una respuesta final errónea (18 en lugar de 18887), evidenciando la fragilidad del mecanismo de lectura.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mas de 200 configuraciones y libros de Excel con matrices de experimentos (`EXPERIMENTS_ALL.xlsx`), pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni de exactitud aritmetica en el material proporcionado.
 
 ## Requisitos de hardware
 
-- Inferencia: funciona en CPU sin GPU. El checkpoint más grande (926K parámetros) se ejecuta en cualquier CPU moderna; la generación de una secuencia de 80 tokens tarda milisegundos.
-- Entrenamiento: en un CPU de 12 núcleos, la configuración L2·D64 completa (4000 pasos) tarda unos 100 segundos. El entrenamiento de L4·D128 requiere más tiempo pero sigue siendo viable en CPU.
-- Memoria: los pesos ocupan menos de 1 MB por checkpoint (34 MB en total para los 7 checkpoints). La VRAM no es relevante.
-- GPUs recomendadas: no necesarias. Si se desea acelerar, cualquier GPU con >=2 GB de VRAM funcionaría, pero no hay soporte explícito para CUDA en los scripts.
-- Opciones de despliegue: los scripts de Python (`train.py`, `evaluate.py`, `explore_h1.py`) son la forma principal de uso. No se proporcionan integraciones con vLLM, llama.cpp u Ollama, dado el tamaño mínimo del modelo y su naturaleza de investigación.
+- VRAM estimada para inferencia: inferior a 1 GB en todas las configuraciones, dado el rango de 62K a 1,9M de parametros; el checkpoint se carga en CPU con `map_location="cpu"`.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en GPU de Colab. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es sobrada.
+- Cabe en cualquier GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: inferencia directa con PyTorch mediante la API de Python o el script `use_model.sh`; cuantizacion dinamica con PyTorch (`quantize.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el repositorio incluye un benchmark de cuantizacion INT8, pero no se publican cifras en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables en el mismo nicho (tiny transformers para interpretabilidad aritmética con CoT y RL). Los modelos de propósito general de tamaño similar (por ejemplo, GPT-2 pequeño con ~124M parámetros) no son comparables porque no se entrenan en aritmética simbólica ni publican análisis mecanísticos detallados. La comparativa más relevante es interna: DSA vs. causal vs. lineal, y GRPO vs. REINFORCE, ya documentada en los benchmarks. Por tanto, la comparativa externa se considera no disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Additive-Rand-Transformer (TinyGPT) | 62K-1,9M | No disponible | Aritmetica sintetica de suma y resta | MIT | Hugging Face, 0 descargas |
+| GPT-2 small | 124M | 1024 tokens | Lenguaje general | MIT | Ampliamente disponible |
+| TinyStories-1M | Aproximadamente 1M | No disponible | Generacion de cuentos infantiles | MIT | Hugging Face |
+| Modelos aritmeticos tipo seq2seq (por ejemplo, NALU) | Variable | No disponible | Aritmetica y extrapolacion | Variable | Repositorios de investigacion |
+
+La comparacion directa con modelos de lenguaje de proposito general no es significativa: el artefacto es un entorno de investigacion para una tarea cerrada y verificable. Frente a GPT-2 small o TinyStories-1M, el solapamiento se limita al orden de magnitud de parametros en el extremo inferior; frente a arquitecturas aritmeticas especializadas como NALU, la diferencia esta en el enfoque (transformer autorregresivo con cadenas de acarreo frente a capas con sesgo multiplicativo). No se dispone de datos de rendimiento comparables.
 
 ## Limitaciones y advertencias
 
-- No extrapola a longitudes no vistas: entrenado con operandos de 1-4 dígitos, la precisión cae al 0 % con 5-7 dígitos. No es adecuado para aritmética general.
-- Alucinación en la lectura final: aunque el CoT escrito es correcto, la respuesta final puede ser errónea (ejemplo de 9999+8888 produce 18 en lugar de 18887). Esto limita su uso como sistema fiable.
-- Vocabulario numérico exclusivo: no procesa lenguaje natural, por lo que no sirve para tareas de texto, código o conversación.
-- Sin capacidades de tool calling, agentes o razonamiento multi-paso más allá de la suma vertical.
-- Riesgo de sobreajuste a la distribución de entrenamiento: el sesgo de dificultad y el muestreo disperso pueden hacer que el modelo dependa de características específicas de los datos generados.
-- El self-play RL naive provoca colusión (genera solo problemas de 1 dígito) y la corrección con anclaje de dificultad lleva a colapso de modo (1/60 expresiones únicas). Estos comportamientos deben tenerse en cuenta al usar los scripts de RL.
-- Licencia MIT permite uso comercial, pero el modelo no está diseñado para producción; su valor es exclusivamente investigador.
+- No es un modelo de lenguaje general: el vocabulario ASCII-128 y el entrenamiento sobre aritmetica sintetica limitan su uso a esa tarea y a experimentacion.
+- Riesgo de alucinacion aritmetica: al ser un modelo autorregresivo diminuto, puede generar cadenas de acarreo incorrectas o resultados invalidos; se recomienda validar con el verificador de reglas incluido.
+- Sesgos conocidos: no documentados; el dataset es sintetico y generado por reglas, sin corpus natural, por lo que los sesgos sociales tipicos no aplican, pero si posibles sesgos de distribucion en la generacion de operandos.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta especificada y no hay soporte multilingue en el sentido convencional.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; no se documentan restricciones adicionales.
+- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, no incluye cifras de benchmarks y su model card contiene referencias a rutas locales de la maquina del autor (`/mnt/d/WorkPlace/my_rl_project/venv/bin/python`), lo que indica un artefacto de desarrollo personal sin proceso de publicacion formal.
+- El checkpoint se carga con `torch.load(..., weights_only=False)`, lo que implica ejecutar pickle; conviene auditar el origen de los ficheros antes de cargarlos en entornos no confiables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hana-ame/additive-rand-transformer
-- Perfil del autor: https://huggingface.co/Hana-ame
-- El repositorio incluye los informes de investigación en `additive_rand_transformer/` (RESEARCH.md, EXPLORE.md, SWEEP.md, SCAN.md, COT.md, COT_VS_PLAIN.md, SPARSE_RL.md, IMPROVE.md, SELFPLAY.md, REWARD.md, RESULTS.md, PARAMS.md, README.md). No se han encontrado papers externos ni demos adicionales.
+- Cuaderno de Colab: https://colab.research.google.com/github/Hana-ame/agent/blob/hf-submodule/Colab_Run_Additive_Transformer.ipynb
+- Repositorio de GitHub referenciado: https://github.com/Hana-ame/agent
+- Documentacion de formato (docs/FORMAT.md): https://huggingface.co/Hana-ame/additive-rand-transformer/blob/main/docs/FORMAT.md
+- Documentacion de experimentos (docs/EXPERIMENTS.md): https://huggingface.co/Hana-ame/additive-rand-transformer/blob/main/docs/EXPERIMENTS.md
+- PyTorch: https://pytorch.org/

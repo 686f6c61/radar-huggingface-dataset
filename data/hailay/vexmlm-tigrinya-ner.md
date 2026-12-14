@@ -2,82 +2,94 @@
 
 ## Resumen
 
-VEXMLM-Tigrinya-NER es un modelo de reconocimiento de entidades nombradas (NER) para el tigriña, una lengua etíope escrita en alfabeto ge'ez, desarrollado por Hailay Kidu Teklehaymanot y colaboradores. Se trata de un fine-tuning del modelo Hailay/VEXMLM, que a su vez es una extensión de XLM-R con un vocabulario ampliado con 30.000 subpalabras ge'ez, diseñado para mejorar el rendimiento en lenguas africanas de escritura ge'ez como el amhárico y el tigriña. El modelo resuelve el problema de la falta de recursos de PLN para lenguas de bajo recurso, ofreciendo una herramienta de etiquetado de entidades con 11 clases en formato BIO (PER, ORG, LOC, DATE, MISC).
+VEXMLM-Tigrinya-NER es un modelo de reconocimiento de entidades nombradas (NER) para tigriña, obtenido por ajuste fino del modelo base Hailay/VEXMLM, una variante de XLM-R con vocabulario extendido para lenguas de escritura ge'ez. Lo desarrolla Hailay Kidu Teklehaymanot y colaboradores, y resuelve la tarea de etiquetado de entidades (persona, organización, localización, fecha y miscelánea) en una lengua africana de bajos recursos para la que los modelos multilingües genéricos rinden de forma deficitaria.
 
-El modelo se publica con cinco checkpoints independientes (semillas 42 a 46), cada uno fine-tuneado con la misma configuración, y el rendimiento reportado es la media ± desviación estándar sobre las cinco ejecuciones. Los resultados en el split de test del dataset Tigrinya NER alcanzan una Entity-F1 de 72.82 ± 0.79, una Macro-F1 de 82.19 ± 0.69 y una precisión del 95.15 %. Está disponible bajo licencia Apache 2.0 y su implementación oficial está en el repositorio GitHub del proyecto VEXMLM.
+El modelo se publica como cinco checkpoints independientes, uno por semilla (42 a 46), y las métricas oficiales corresponden a la media y desviación típica de esas cinco ejecuciones sobre el split de test: Entity-F1 de 72,82 ± 0,79, Macro-F1 de 82,19 ± 0,69 y precisión de 95,15 ± 0,05. Es relevante ahora porque acompaña a un artículo aceptado en el workshop LM4UC de IJCAI 2026 sobre expansión de vocabulario para lenguas africanas, e incluye código de reproducción completa.
 
-## Especificaciones técnicas
+Arquitectónicamente es un `XLMRobertaForTokenClassification` con un vocabulario de 280.002 subpalabras (30.000 tokens ge'ez añadidos al SentencePiece original) y una longitud máxima de secuencia de 256 tokens durante el ajuste fino. La licencia es Apache 2.0.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `XLMRobertaForTokenClassification` (fine-tune de XLM-R con vocabulario extendido) |
-| Parametros totales | No disponible (basado en XLM-R base, no especificado en la model card) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 256 (máximo de secuencia usado en entrenamiento; el modelo base XLM-R soporta 512) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Tigriña (ti); el modelo base cubre también amhárico |
+| Arquitectura | Transformer encoder (XLM-RoBERTa) para token classification, `XLMRobertaForTokenClassification` |
+| Parametros totales | no disponible (heredados de XLM-R base con vocabulario ampliado a 280.002) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima usada en ajuste fino; la del encoder base no se especifica) |
+| Tipos de cuantizacion | no disponible (repo en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | tigriña (ti) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (según los tags del repositorio) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Hailay/VEXMLM`, un XLM-R cuyo vocabulario SentencePiece se amplió de 250.000 a 280.002 subwords mediante la fusión de 30.000 tokens ge'ez, seguido de un pretraining continuado con MLM. Sobre esta base se fine-tunea un clasificador de token para NER, con una cabeza de clasificación sobre las 11 etiquetas BIO. El fine-tuning se realizó con una configuración única: longitud máxima de secuencia 256, batch size 32, 4 épocas, learning rate 2e-5 con decaimiento lineal y 10 % de warmup, weight decay 0.01, clipping de gradiente 1.0, optimizador AdamW y precisión bf16. Se entrenaron todos los parámetros del modelo en una única GPU NVIDIA A100.
+El modelo es un encoder XLM-RoBERTa con la cabeza de clasificación token a token estándar de Hugging Face, inicializado desde Hailay/VEXMLM. Ese modelo base parte de XLM-R y amplía el vocabulario a 280.002 subpalabras mediante la fusión de 30.000 tokens ge'ez en el modelo SentencePiece, seguido de preentrenamiento MLM continuado. La cabeza produce 11 etiquetas en formato BIO que cubren PER, ORG, LOC, DATE y MISC.
 
-El entrenamiento se diseñó para ser bit-reproducible, usando `enable_full_determinism`, `CUBLAS_WORKSPACE_CONFIG=:4096:8` y `dataloader_num_workers=0`. Se publican cinco checkpoints (semillas 42-46) y el rendimiento reportado es la media sobre las cinco ejecuciones independientes. El dataset de entrenamiento proviene principalmente de dominios religiosos y de noticias, lo que condiciona la distribución de las entidades.
+El ajuste fino se realizó con una única configuración (hash `ce27cc194946`) sobre el dataset Tigrinya NER, con longitud máxima de 256, batch de 32, 4 épocas, tasa de aprendizaje 2e-5 con decaimiento lineal y 10 % de warmup, weight decay 0,01, clipping de gradiente 1,0, optimizador AdamW y precisión bf16, entrenando todos los parámetros en una A100 de 40 GB. Las ejecuciones son reproducibles bit a bit mediante `enable_full_determinism`, `CUBLAS_WORKSPACE_CONFIG=:4096:8` y `dataloader_num_workers=0`. No se realizó búsqueda de hiperparámetros y las comparativas del artículo son de una sola semilla.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en tigriña: personas (PER), organizaciones (ORG), lugares (LOC), fechas (DATE) y miscelánea (MISC), en formato BIO.
-- Etiquetado de secuencias a nivel de token (token classification) con la librería Transformers de Hugging Face.
-- Soporte para entrada de texto arbitrario en tigriña, con predicción de spans de entidades.
-- Reproducibilidad completa: se proporcionan cinco semillas y scripts de evaluación para regenerar las métricas.
-- Compatible con el pipeline `token-classification` de Hugging Face y con despliegue mediante endpoints compatibles.
+- Reconocimiento de entidades nombradas en tigriña con 11 etiquetas BIO (PER, ORG, LOC, DATE, MISC y sus variantes B-/I-).
+- Etiquetado a nivel de token sobre texto tokenizado por palabras (`is_split_into_words=True`).
+- Manejo de texto en escritura ge'ez gracias al vocabulario extendido del modelo base.
+- Inferencia por lotes con la API estándar de transformers (`AutoTokenizer`, `AutoModelForTokenClassification`).
+- Selección de checkpoint por semilla mediante el argumento `subfolder`, útil para análisis de varianza.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un clasificador de tokens.
 
 ## Casos de uso
 
-- **Extracción de entidades en textos periodísticos**: el modelo puede procesar artículos de noticias en tigriña para extraer personas, organizaciones y lugares, facilitando la construcción de bases de datos de conocimiento o sistemas de recomendación de noticias.
-- **Análisis de documentos históricos y religiosos**: dado que el corpus de entrenamiento incluye textos religiosos, el modelo es adecuado para digitalizar y anotar manuscritos ge'ez, identificando referencias a personajes, lugares y fechas.
-- **Sistemas de atención al cliente en tigriña**: integrado en un pipeline de procesamiento de lenguaje natural, puede extraer entidades de consultas de usuarios (nombres de productos, ubicaciones, fechas) para enrutar solicitudes o alimentar bases de conocimiento.
-- **Investigación en lingüística computacional**: sirve como herramienta de anotación automática para crear corpus NER en tigriña, reduciendo el esfuerzo manual de etiquetado.
-- **Monitoreo de redes sociales**: permite detectar menciones de organizaciones, personas o lugares en publicaciones en tigriña, útil para análisis de opinión o seguimiento de eventos.
-- **Sistemas de búsqueda semántica**: al extraer entidades de documentos, se puede indexar contenido por entidades para mejorar la recuperación de información en motores de búsqueda específicos de la lengua.
+- Extracción de entidades en noticias en tigriña: el modelo identifica personas, organizaciones y localizaciones en artículos periodísticos, adecuado por su entrenamiento específico en el dominio de NER sobre texto general.
+- Construcción de bases de conocimiento: poblar grafos de entidades y relaciones a partir de corpus en tigriña, usando las etiquetas PER/ORG/LOC como nodos iniciales.
+- Anonimización y seudonimización de documentos: detectar nombres de persona y organizaciones antes de publicar corpus o informes, con la precisión de 95,15 del benchmark como referencia orientativa.
+- Indexación y búsqueda semántica: enriquecer índices documentales con metadatos de entidades para mejorar la recuperación en archivos en tigriña.
+- Análisis de discurso y monitorización de medios: seguimiento de menciones de actores políticos y organizaciones a lo largo del tiempo en colecciones de texto.
+- Investigación lingüística de bajos recursos: servir como línea base reproducible (cinco semillas publicadas) para estudios comparativos de NER en lenguas ge'ez.
+- Procesamiento de documentos históricos o administrativos digitalizados: extracción de fechas y localizaciones en texto plano tras OCR, con la advertencia de que el rendimiento fuera del dominio del dataset no está caracterizado.
 
 ## Benchmarks y rendimiento
 
-El modelo reporta resultados sobre el split de test del dataset Tigrinya NER, evaluado con cinco semillas independientes (42-46). Los valores son media ± desviación estándar:
+Evaluación sobre el split de test del dataset Tigrinya NER, media ± desviación típica de cinco semillas (42 a 46), una sola configuración, A100-PCIE-40GB.
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Entity-F1 | 72.82 ± 0.79 |
-| Macro-F1 | 82.19 ± 0.69 |
-| Accuracy | 95.15 ± 0.05 |
+| Entity-F1 | 72,82 ± 0,79 |
+| Macro-F1 | 82,19 ± 0,69 |
+| Accuracy | 95,15 ± 0,05 |
 
-No se han publicado comparaciones con otros modelos en la información disponible. La model card indica que las comparaciones de línea base en el paper son de una sola semilla, mientras que estos resultados provienen de la evaluación de cinco semillas.
+No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al ser un modelo basado en XLM-R base (aproximadamente 278M de parámetros, aunque no confirmado), la inferencia en bf16 requiere alrededor de 600 MB de VRAM para el modelo, más memoria para activaciones. Con secuencias de 256 tokens, cabe en GPUs con 2 GB de VRAM o más.
-- **GPUs recomendadas**: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia; para fine-tuning se usó una NVIDIA A100 (40 GB), pero entrenamientos más pequeños pueden caber en GPUs de 16 GB.
-- **Compatibilidad con GPUs de consumo**: sí, modelos de esta escala se ejecutan en RTX 3060, RTX 4060, etc.
-- **Opciones de despliegue**: compatible con Hugging Face Transformers, puede servirse con vLLM, TGI o llama.cpp (si se convierte a GGUF). También es compatible con endpoints de Hugging Face.
-- **Latencia y throughput**: no se han publicado datos específicos, pero en una GPU moderna la inferencia por secuencia de 256 tokens es del orden de milisegundos.
+- VRAM estimada para inferencia: el repo ocupa 6,0 GB e incluye cinco checkpoints; un solo checkpoint en fp32 ronda los 1,1-1,2 GB. En fp16/bf16, aproximadamente 0,6 GB de pesos más activaciones para secuencias de hasta 256 tokens.
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM es suficiente para inferencia en precisión reducida; el ajuste fino se validó en una NVIDIA A100 de 40 GB con batch 32.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers con PyTorch, pipeline `token-classification` de Hugging Face, TorchServe o endpoints compatibles (el repo está marcado como `endpoints_compatible`). Para CPU, exportación a ONNX recomendable; no hay variantes GGUF publicadas para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa con otros modelos NER para tigriña en la documentación proporcionada. El modelo es, hasta donde se conoce, uno de los primeros NER específicos para tigriña basado en XLM-R extendido. Se podría comparar con modelos multilingües como XLM-R base o mBERT aplicados a NER en tigriña, pero no se han publicado dichas comparaciones.
+| Modelo | Parametros | Contexto | NER en tigriña | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VEXMLM-Tigrinya-NER | no disponible (XLM-R ampliado, vocab 280.002) | 256 en ajuste fino | Entity-F1 72,82 ± 0,79 (5 semillas) | Apache 2.0 | Hugging Face, 5 checkpoints |
+| XLM-RoBERTa base (NER multilingüe) | ~278 M | 512 | no disponible en la información | MIT | Hugging Face |
+| Modelos NER multilingües genéricos (p. ej. variantes de mBERT) | ~178 M | 512 | no disponible en la información | según variante | Hugging Face |
+
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; el artículo reporta comparativas de una sola semilla que no se detallan aquí.
 
 ## Limitaciones y advertencias
 
-- **Idioma y dominio**: el modelo está fine-tuneado únicamente para tigriña y solo para la tarea NER. Su rendimiento en otros idiomas, dominios o esquemas de etiquetado no está caracterizado.
-- **Cobertura del modelo base**: el base VEXMLM solo cubre amhárico y tigriña; otras lenguas de escritura ge'ez no se incluyeron en el pretraining.
-- **Sesgos de dominio**: los corpus de entrenamiento provienen mayoritariamente de textos religiosos y noticias, por lo que el modelo puede reflejar las distribuciones y sesgos de estos dominios.
-- **Configuración única**: no se realizó búsqueda de hiperparámetros; las comparaciones de línea base en el paper son de una sola semilla, lo que limita la generalización de las conclusiones.
-- **Uso interactivo**: las predicciones sobre texto arbitrario son demostraciones y no reproducen necesariamente las métricas del benchmark.
-- **Licencia**: Apache 2.0, permite uso comercial con atribución, pero se recomienda revisar los términos del modelo base (XLM-R, también Apache 2.0).
+- Ajustado exclusivamente para tigriña y para el esquema de 11 etiquetas del dataset Tigrinya NER; el rendimiento en otros idiomas, dominios o esquemas de etiquetas no está caracterizado.
+- El modelo base cubre amharico y tigriña; otras lenguas de escritura ge'ez no formaron parte del preentrenamiento.
+- El texto de preentrenamiento es de origen no documentado y licencia desconocida, e incluye traducciones religiosas junto a prosa web general; el modelo puede reflejar esos sesgos y distribuciones.
+- Estudio de una sola configuración sin búsqueda de hiperparámetros; las comparativas del artículo son de una sola semilla, por lo que la robustez frente a cambios de configuración no está medida.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos en la detección de entidades; la puntuación de 72,82 de Entity-F1 implica un margen de error apreciable en producción.
+- Las predicciones sobre texto arbitrario del usuario son demostrativas y no reproducen la métrica del benchmark, que proviene del split de test.
+- La licencia Apache 2.0 se hereda de xlm-roberta-base; conviene verificar la procedencia del corpus de preentrenamiento antes de un uso comercial sensible.
+- Longitud máxima de 256 tokens en el ajuste fino: documentos más largos requieren fragmentación y pueden perder entidades en los límites de los segmentos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Hailay/VEXMLM-Tigrinya-NER)
-- [Modelo base VEXMLM](https://huggingface.co/Hailay/VEXMLM)
-- [Repositorio oficial en GitHub](https://github.com/hailaykidu/VEXMLM)
-- Paper: "Expanding the Lexicon of Ge'ez Based African Languages: A Comparative Study of Amharic and Tigrinya" (aceptado en LM4UC Workshop, IJCAI 2026) — no se proporciona enlace directo.
+- Modelo en Hugging Face: https://huggingface.co/Hailay/VEXMLM-Tigrinya-NER
+- Modelo base: https://huggingface.co/Hailay/VEXMLM
+- Repositorio oficial con código de ajuste fino y evaluación: https://github.com/hailaykidu/VEXMLM
+- Artículo: Teklehaymanot, Hailay Kidu; Yadeta, Debela Desalegn; Nejdl, Wolfgang. "Vocabulary Expansion for Low-Resource African Languages: A Case Study in Amharic and Tigrinya". LM4UC Workshop, IJCAI 2026.

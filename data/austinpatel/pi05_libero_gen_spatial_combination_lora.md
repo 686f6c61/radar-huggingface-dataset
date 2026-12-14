@@ -2,106 +2,91 @@
 
 ## Resumen
 
-`pi05_libero_gen_spatial_combination_lora` es un checkpoint de ajuste fino mediante LoRA del modelo base `physical-intelligence/pi05_base`, publicado por el usuario austinpatel dentro del ecosistema openpi. Se trata de un modelo de robotica de tipo vision-language-action (VLA), heredado de la familia pi0.5 de Physical Intelligence, orientado a la ejecucion de tareas de manipulacion a partir de instrucciones en lenguaje natural y observaciones visuales. El checkpoint se ha entrenado especificamente para el conjunto de tareas LIBERO-Gen Spatial Combination y se libera junto al trabajo Behavior Prompting.
+`pi05_libero_gen_spatial_combination_lora` es un checkpoint de ajuste fino mediante LoRA del modelo de robotica `pi05_base` de Physical Intelligence, entrenado para la tarea LIBERO-Gen Spatial Combination dentro del proyecto Behavior Prompting. Lo publica el usuario austinpatel y se distribuye como checkpoint nativo de openpi en formato Orbax, no como pesos de un modelo de lenguaje convencional.
 
-El repositorio contiene un checkpoint crudo en formato Orbax (con las carpetas `params/`, `train_state/`, `assets/` y `_CHECKPOINT_METADATA`), correspondiente al paso de entrenamiento 99999 de la configuracion `pi05_libero_gen_spatial_combination_lora` (experimento `pi05_libero_gen_spatial_combination_lora_seed0_v1`). No es, por tanto, un modelo autocontenido listo para transformers, sino un artefacto pensado para cargarse desde un fork concreto de openpi y evaluarse con el pipeline de LIBERO descrito en la documentacion de Behavior Prompting.
+El modelo resuelve el problema de control robotico guiado por instrucciones y ejemplos en contexto: dado un prompt de comportamiento y una observacion del entorno, predice acciones de manipulacion. Su relevancia radica en que demuestra que un ajuste LoRA de bajo coste sobre la base pi0.5 puede especializarse en una combinacion espacial concreta del benchmark LIBERO-Gen manteniendo la licencia permisiva de openpi.
 
-Su relevancia actual es acotada y muy especializada: sirve como punto de partida reproducible para investigacion en imitacion robotica con ajuste eficiente (LoRA) sobre un modelo VLA grande, y para reproducir los resultados de LIBERO-Gen Spatial Combination. No hay datos publicados sobre numero de parametros, longitud de contexto ni licencia en la informacion disponible.
+El repositorio ocupa 9.6 GB e incluye `params/`, `train_state/`, `assets/` y metadatos de un unico paso de entrenamiento (step 99999). No es un modelo de proposito general: es un artefacto de investigacion para reproducir los experimentos del paper asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) derivada de pi0.5; detalles concretos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio distribuye pesos crudos en formato Orbax) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | Orbax (checkpoint crudo de openpi); incluye `params/`, `train_state/`, `assets/` |
-| Modelo base | physical-intelligence/pi05_base |
-| Metodo de ajuste | LoRA sobre el modelo base |
-| Paso de entrenamiento | 99999 |
-| Configuracion de entrenamiento | pi05_libero_gen_spatial_combination_lora |
-| Dataset de entrenamiento | austinpatel/libero_gen_spatial_combination_train_openpi |
-| Tamano del repositorio | 9,6 GB |
-| Libreria | openpi |
-| Tarea (pipeline) | robotics |
+| Arquitectura | Modelo de politica robotica pi0.5 (base PaliGemma) con adaptadores LoRA; arquitectura exacta no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (sujeta ademas a los Gemma Terms of Use) |
+| Formato de pesos | Orbax (checkpoint nativo de openpi) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un ajuste fino con LoRA sobre `pi05_base`, el modelo base de la familia pi0.5 de Physical Intelligence. pi0.5 pertenece a la categoria de modelos vision-language-action, que combinan un backbone de tipo transformer con entradas visuales y textuales para producir acciones motoras. No obstante, la model card no detalla el numero de capas, la dimension oculta, el mecanismo de atencion, la existencia de mezcla de expertos ni el numero total de parametros, por lo que esos extremos quedan como no disponibles.
+El checkpoint es un ajuste LoRA sobre `physical-intelligence/pi05_base`, un modelo de politica para manipulacion robotica construido sobre PaliGemma. La model card no detalla la arquitectura interna ni el numero de parametros del backbone; solo indica que se trata de un checkpoint de openpi con estructura de directorio de paso de entrenamiento (`params/`, `train_state/`, `assets/`, `_CHECKPOINT_METADATA`).
 
-En cuanto al entrenamiento, la unica informacion publicada es que el checkpoint corresponde al paso 99999 de la configuracion `pi05_libero_gen_spatial_combination_lora` (experimento `pi05_libero_gen_spatial_combination_lora_seed0_v1`), entrenado sobre el dataset `austinpatel/libero_gen_spatial_combination_train_openpi` y vinculado a la tarea LIBERO-Gen Spatial Combination. No se especifican el numero de tokens o trayectorias, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o decodificacion especulativa. La innovacion destacable desde el punto de vista practico es el uso de LoRA para adaptar un modelo VLA grande a una tarea concreta con un coste de ajuste reducido, mas el enfoque de Behavior Prompting del trabajo asociado.
+El entrenamiento se realizo con la configuracion `pi05_libero_gen_spatial_combination_lora` de un fork de openpi, experimento `pi05_libero_gen_spatial_combination_lora_seed0_v1`, hasta el step 99999, sobre el dataset `austinpatel/libero_gen_spatial_combination_train_openpi`. No se especifican el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El metodo de ajuste es LoRA, lo que reduce el coste de entrenamiento frente a un fine-tuning completo.
 
 ## Capacidades
 
-- Generacion de acciones motoras para robotica de manipulacion a partir de instrucciones en lenguaje natural y observaciones visuales (modelo vision-language-action).
-- Ejecucion de tareas del benchmark LIBERO-Gen Spatial Combination, que implican razonamiento espacial sobre la disposicion de objetos.
-- Ajuste fino eficiente con LoRA, lo que permite especializar el modelo base sin reentrenar todos los pesos.
-- Integracion con el stack openpi para servir el modelo y evaluarlo en entornos LIBERO.
-- Soporte de reanudacion de entrenamiento mediante el estado incluido en `train_state/`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (el modelo opera como politica de accion, no como agente de proposito general).
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales adicionales (modo thinking, vision, audio): la vision es parte inherente del pipeline VLA; el resto no disponible.
+- Generacion de acciones de manipulacion robotica condicionadas por instrucciones en lenguaje natural y observaciones del entorno.
+- Behavior prompting: uso de ejemplos de comportamiento en contexto para guiar la politica.
+- Especializacion en la tarea LIBERO-Gen Spatial Combination del benchmark LIBERO.
+- Integracion con el ecosistema openpi para servir y evaluar el checkpoint.
+- Capacidades de vision derivadas del backbone PaliGemma (no detalladas en la model card).
+- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por imitacion para robotica: el checkpoint permite reproducir y comparar resultados sobre LIBERO-Gen Spatial Combination sin partir del modelo base, ya que incluye el estado exacto del paso 99999.
-- Evaluacion de ajuste fino con LoRA en modelos VLA: sirve para medir cuanto rendimiento se gana al adaptar `pi05_base` a una tarea concreta con un coste de entrenamiento reducido.
-- Reproducibilidad de experimentos con Behavior Prompting: al estar publicado junto al trabajo y con un nombre de experimento y semilla explicitos, facilita replicar resultados y comparar variantes.
-- Desarrollo de politicas de manipulacion para tareas de disposicion espacial: el ajuste esta orientado especificamente a organizar objetos segun relaciones espaciales, un escenario comun en entornos de laboratorio y almacen.
-- Base para nuevos ajustes: al ser un checkpoint intermedio con LoRA, puede utilizarse como punto de partida para afinar aun mas sobre tareas relacionadas del mismo dominio LIBERO.
-- Docencia y formacion en robotica: permite ilustrar el ciclo completo de descarga de checkpoint, servido y evaluacion con openpi y LIBERO, con instrucciones concretas en la documentacion asociada.
-- Integracion en pipelines de simulacion: puede servirse desde un fork de openpi y conectarse a un simulador LIBERO para ejecutar evaluaciones automatizadas por lotes.
+- Evaluacion reproducible en LIBERO-Gen: cargar el checkpoint en el fork `liberogen` de openpi y ejecutar la evaluacion de la tarea Spatial Combination siguiendo `docs/libero_openpi.md`, para comparar resultados con la linea base pi05_base.
+- Investigacion en behavior prompting: usar el modelo como referencia para estudiar como los ejemplos en contexto modifican el comportamiento de una politica de manipulacion entrenada con LoRA.
+- Punto de partida para nuevos ajustes LoRA: reutilizar `params/` como inicializacion en experimentos de especializacion sobre otras combinaciones del benchmark, aprovechando el bajo coste de LoRA.
+- Reanudacion de entrenamiento: el directorio `train_state/` permite continuar el entrenamiento desde el step 99999 en el fork de openpi.
+- Validacion de pipelines de robotica: integrar el checkpoint en un entorno de simulacion para probar el flujo completo de observacion, inferencia y ejecucion de acciones antes de pasar a hardware real.
+- Reproduccion de resultados del paper: servir el modelo con openpi y ejecutar los scripts del repositorio `real-stanford/behavior_prompting` para verificar las cifras publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de exito en LIBERO, tasas de exito por tarea, ni comparaciones numericas con otros checkpoints.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 9,6 GB, pero incluye `train_state/`, `assets/` y otros artefactos ademas de los pesos de inferencia; la model card indica que `train_state/` solo es necesario para reanudar entrenamiento y puede excluirse con `--exclude "train_state/*"` durante la descarga.
-- VRAM estimada para inferencia: no disponible. No se publica el numero de parametros ni la precision de los pesos, por lo que no es posible dar una cifra fiable.
-- GPU recomendadas: no disponible en la informacion proporcionada; en general los modelos VLA de esta familia requieren GPU con memoria dedicada, pero no se especifica modelo concreto.
-- Compatibilidad con GPU de consumo: no disponible. Depende del numero de parametros y de la cuantizacion, datos que no se facilitan.
-- Opciones de despliegue: el modelo esta pensado para servirse mediante openpi (fork con rama `liberogen`) y evaluarse con el pipeline LIBERO de Behavior Prompting. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI; al ser un checkpoint Orbax de accion robotica, su despliegue no sigue el flujo habitual de un LLM.
-- Latencia y throughput estimados: no disponible.
+- El repositorio ocupa 9.6 GB; el espacio en disco necesario para descargar el checkpoint completo es de al menos 10 GB.
+- Para inferencia puede excluirse `train_state/` con `--exclude "train_state/*"`, reduciendo el tamano descargado.
+- VRAM estimada para inferencia: no disponible (depende del backbone pi05_base y del tipo de cuantizacion, no especificados).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: openpi (formato Orbax); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi05_libero_gen_spatial_combination_lora | Este modelo | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| physical-intelligence/pi05_base | Modelo base sin ajuste LoRA | no disponible | no disponible | no disponible | Hugging Face (referenciado como base_model) |
-| Otros checkpoints `pi05_libero_*` de austinpatel | Variantes de ajuste LoRA sobre el mismo base para otras tareas LIBERO | no disponible | no disponible | no disponible | Hugging Face |
+| pi05_libero_gen_spatial_combination_lora | no disponible | no disponible | LIBERO-Gen Spatial Combination | Apache-2.0 + Gemma Terms | Hugging Face (austinpatel) |
+| pi05_base (Physical Intelligence) | no disponible | no disponible | Politica robotica general | no disponible | Hugging Face (physical-intelligence) |
+| Otros checkpoints LoRA de Behavior Prompting | no disponible | no disponible | Otras combinaciones LIBERO-Gen | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada, por lo que la comparativa se limita a la relacion estructural entre ellas.
+La comparativa se limita al modelo base y a los checkpoints del mismo proyecto; no se dispone de datos de rendimiento ni de especificaciones numericas para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: al no declararse licencia, no puede asumirse uso comercial permitido; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Modelo altamente especializado: esta ajustado exclusivamente para LIBERO-Gen Spatial Combination, por lo que su rendimiento fuera de esa distribucion de tareas es incierto.
-- Formato de checkpoint crudo: no es un modelo cargable directamente con transformers ni con herramientas estandar de LLM; requiere el fork de openpi y su rama `liberogen`.
-- Repositorio de 9,6 GB con estado de entrenamiento incluido: la descarga completa es costosa y `train_state/` es innecesario para inferencia, por lo que conviene excluirlo.
-- Sin datos de benchmarks: no hay evidencia publicada de tasa de exito ni comparaciones, lo que dificulta justificar su adopcion frente a alternativas.
-- Cero descargas y cero likes: no hay senales de validacion por parte de la comunidad ni informes de uso independientes.
-- Riesgo de alucinacion o de politicas incorrectas: no hay informacion sobre el comportamiento del modelo ante entradas fuera de distribucion ni sobre seguridad en entornos fisicos.
-- Idiomas soportados no declarados: no puede asumirse un rendimiento multilingue en las instrucciones de tarea.
-- Sesgos conocidos: no disponibles; los sesgos potenciales del modelo base y del dataset de entrenamiento no se documentan en la model card.
-- Entorno de ejecucion exigente: la evaluacion requiere simulador LIBERO y el stack openpi, lo que anade dependencias y complejidad de reproducibilidad.
-- Los resultados de la busqueda web realizada no contienen informacion relevante sobre este modelo (los enlaces devueltos tratan sobre la bandera de Mauricio y no guardan relacion alguna con el modelo).
+- Es un checkpoint especializado en una unica tarea del benchmark LIBERO-Gen; no es un modelo de proposito general y su uso fuera de ese dominio no esta validado.
+- No hay informacion sobre sesgos, tasas de alucinacion ni robustez fuera de distribucion.
+- El formato Orbax requiere el fork `liberogen` de openpi y una configuracion de entrenamiento concreta; no es directamente compatible con herramientas de inferencia estandar de LLM.
+- La licencia Apache-2.0 se complementa con los Gemma Terms of Use por derivar de PaliGemma; es necesario revisar ambas para uso comercial.
+- El repositorio incluye `train_state/`, innecesario para inferencia y responsable de parte del tamano de 9.6 GB.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/austinpatel/pi05_libero_gen_spatial_combination_lora
+- Hugging Face: https://huggingface.co/austinpatel/pi05_libero_gen_spatial_combination_lora
+- Paper: https://huggingface.co/papers/2606.30457
+- Codigo: https://github.com/real-stanford/behavior_prompting
+- Documentacion de evaluacion: https://github.com/real-stanford/behavior_prompting/blob/main/docs/libero_openpi.md
+- Fork de openpi: https://github.com/austinapatel/openpi
+- openpi original: https://github.com/Physical-Intelligence/openpi
+- Dataset: https://huggingface.co/datasets/austinpatel/libero_gen_spatial_combination_train_openpi
 - Modelo base: https://huggingface.co/physical-intelligence/pi05_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/austinpatel/libero_gen_spatial_combination_train_openpi
-- Repositorio Behavior Prompting: https://github.com/real-stanford/behavior_prompting
-- Documentacion LIBERO + openpi: https://github.com/real-stanford/behavior_prompting/blob/main/docs/libero_openpi.md
-- Repositorio openpi de Physical Intelligence: https://github.com/Physical-Intelligence/openpi
-- Fork de openpi utilizado: https://github.com/austinapatel/openpi (rama `liberogen`)
-
-Nota: la busqueda web no devolvio ningun enlace relacionado con el modelo; los resultados obtenidos eran irrelevantes y no se han incluido.

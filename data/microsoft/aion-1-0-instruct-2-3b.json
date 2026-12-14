@@ -5,7 +5,7 @@
   "author": "microsoft",
   "url": "https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B",
   "created_at": "2026-11-18T17:05:50.000Z",
-  "updated_at": "2026-12-03T15:14:54.000Z",
+  "updated_at": "2026-12-14T14:13:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 174,
-  "downloads_30d": 13475,
+  "downloads_30d": 14135,
   "trending_score": 11,
   "parameters": 2288831488,
   "parameters_human": "2.29B",

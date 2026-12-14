@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "Vigaa2023/cleanclaim-code-support",
+  "slug": "vigaa2023-cleanclaim-code-support",
+  "author": "Vigaa2023",
+  "url": "https://huggingface.co/Vigaa2023/cleanclaim-code-support",
+  "created_at": "2026-12-14T13:00:21.000Z",
+  "updated_at": "2026-12-14T13:00:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "medical-coding",
+    "icd-10-cm",
+    "clinical-nlp",
+    "healthcare",
+    "revenue-cycle",
+    "text-classification",
+    "en",
+    "base_model:microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+    "base_model:finetune:microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109483778,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437958648,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Descargar y usar el Traductor de Google",
+      "url": "https://support.google.com/translate/answer/6350850?hl=es&co=GENIE.Platform%3DDesktop",
+      "snippet": "En la página del Traductor de Google puedes traducir texto, audio y sitios web en más de 200 idiomas. Esta página puede incluir …"
+    },
+    {
+      "title": "Hear live speech to speech translations with live translate - Google Help",
+      "url": "https://support.google.com/translate/answer/6142474?hl=en&co=GENIE.Platform%3DAndroid",
+      "snippet": "Open the Translate app . If you'd like to use live translate with headphones on your Android phone or tablet, connect your …"
+    }
+  ]
+}

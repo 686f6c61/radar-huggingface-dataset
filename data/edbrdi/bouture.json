@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "edbrdi/bouture",
+  "slug": "edbrdi-bouture",
+  "author": "edbrdi",
+  "url": "https://huggingface.co/edbrdi/bouture",
+  "created_at": "2026-12-14T20:43:57.000Z",
+  "updated_at": "2026-12-14T20:44:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "alkove",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "alkove",
+    "text-to-speech",
+    "tts",
+    "voice-cloning",
+    "on-device",
+    "webassembly",
+    "fr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3774585,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "European Patent Bulletin 2022/45 - EPO",
+      "url": "https://www.epo.org/bulletin/downloads/2022/bulletin2245.pdf",
+      "snippet": "09.11.2022 ... ... AI-. GUILLE DE PRESSE À BALLES CARRÉES. (71) Agco Corporation, 4205 ... BOUTURE DE CANNABIS. (71) ROCKWOOL A/S, Hovedgaden 584, 2640."
+    }
+  ]
+}

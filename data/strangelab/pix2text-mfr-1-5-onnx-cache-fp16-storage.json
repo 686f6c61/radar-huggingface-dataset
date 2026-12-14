@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 101,
+  "downloads_30d": 113,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,6 +54,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Pix2Text 1.1.7 on M4 CPU. Four PDF pages compared with cached FP32.",
+      "metric": "Model files (MB)",
+      "value": 76.22
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Pix2Text 1.1.7 on M4 CPU. Four PDF pages compared with cached FP32.",
+      "metric": "Formula strings matching cached FP32 (count out of 94)",
+      "value": 94
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Pix2Text 1.1.7 on M4 CPU. Four PDF pages compared with cached FP32.",
+      "metric": "Denominator for formula strings matching cached fp32",
+      "value": 94
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Pix2Text 1.1.7 on M4 CPU. Four PDF pages compared with cached FP32.",
+      "metric": "Median warm processing per page (s)",
+      "value": 9.26
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Pix2Text 1.1.7 on M4 CPU. Four PDF pages compared with cached FP32.",
+      "metric": "Cached FP32 model files (MB)",
+      "value": 119.83
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Pix2Text 1.1.7 on M4 CPU. Four PDF pages compared with cached FP32.",
+      "metric": "Cached FP32 median warm processing per page (s)",
+      "value": 9.49
+    }
+  ],
   "sources": []
 }

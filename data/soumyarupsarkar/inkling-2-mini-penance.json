@@ -5,7 +5,7 @@
   "author": "soumyarupsarkar",
   "url": "https://huggingface.co/soumyarupsarkar/Inkling-2-Mini-Penance",
   "created_at": "2026-12-11T04:10:07.000Z",
-  "updated_at": "2026-12-11T04:20:37.000Z",
+  "updated_at": "2026-12-14T03:15:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",

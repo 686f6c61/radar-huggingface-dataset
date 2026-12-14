@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "leon6523/angrybert-nusabert-base-smsa",
+  "slug": "leon6523-angrybert-nusabert-base-smsa",
+  "author": "leon6523",
+  "url": "https://huggingface.co/leon6523/angrybert-nusabert-base-smsa",
+  "created_at": "2026-12-12T14:33:45.000Z",
+  "updated_at": "2026-12-14T12:57:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 43,
+  "trending_score": 0,
+  "parameters": 110644227,
+  "parameters_human": "110.6M",
+  "storage_bytes": 2655602664,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

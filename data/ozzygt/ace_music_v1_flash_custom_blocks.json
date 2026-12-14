@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "OzzyGT/ace_music_v1_flash_custom_blocks",
+  "slug": "ozzygt-ace_music_v1_flash_custom_blocks",
+  "author": "OzzyGT",
+  "url": "https://huggingface.co/OzzyGT/ace_music_v1_flash_custom_blocks",
+  "created_at": "2026-12-14T17:50:11.000Z",
+  "updated_at": "2026-12-14T17:51:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-audio",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "ace-music",
+    "music",
+    "text-to-audio",
+    "modular-diffusers",
+    "en",
+    "base_model:ACE-Music/ACE-Music-V1-Flash",
+    "base_model:finetune:ACE-Music/ACE-Music-V1-Flash",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "ACE-Music/ACE-Music-V1-Flash",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

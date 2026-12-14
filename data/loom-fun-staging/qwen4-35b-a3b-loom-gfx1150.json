@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "loom-fun-staging/Qwen4-35B-A3B-Loom-gfx1150",
+  "slug": "loom-fun-staging-qwen4-35b-a3b-loom-gfx1150",
+  "author": "loom-fun-staging",
+  "url": "https://huggingface.co/loom-fun-staging/Qwen4-35B-A3B-Loom-gfx1150",
+  "created_at": "2026-12-14T20:55:01.000Z",
+  "updated_at": "2026-12-14T20:55:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "loom",
+    "loom-serve",
+    "gguf",
+    "gfx1150",
+    "speculative-decoding",
+    "mtp",
+    "base_model:loom-fun/Qwen4-35B-A3B-GGUF",
+    "base_model:finetune:loom-fun/Qwen4-35B-A3B-GGUF",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "loom-fun/Qwen4-35B-A3B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+    },
+    {
+      "title": "Qwen4-35B-A3B (UD-IQ4_XS) on GTX 1080 8 GB + i7-4770K + 32 ...",
+      "url": "https://www.reddit.com/r/LowEndLocalAI/comments/1yfsh71/qwen435ba3b_udiq4_xs_on_gtx_1080_8_gb_i74770k_32/",
+      "snippet": "vor 7 Tagen ... Best AI models for low-end hardware. Clear search ... AMD Loom Fun: Optimizing the humble Qwen3.5-4B Q4_K_M on Ryzen AI 375 (890M / gfx1150)."
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
+    },
+    {
+      "title": "Vêtements Homme · Loom",
+      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
+      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    }
+  ]
+}

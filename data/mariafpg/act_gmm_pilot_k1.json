@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "MariaFPG/act_gmm_pilot_k1",
+  "slug": "mariafpg-act_gmm_pilot_k1",
+  "author": "MariaFPG",
+  "url": "https://huggingface.co/MariaFPG/act_gmm_pilot_k1",
+  "created_at": "2026-12-14T15:20:34.000Z",
+  "updated_at": "2026-12-14T15:21:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "act",
+    "gmm",
+    "bimanual",
+    "trossen_ai_stationary",
+    "dataset:MariaFPG/place_the_cubes_in_the_drawers_v5c",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 284817616,
+  "storage_human": "285 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microsoft Copilot | Sign in",
+      "url": "https://copilot.com/?msockid=1e2ed471e1c36bff0f2bcc5ee0aa6a98",
+      "snippet": "Use Microsoft Copilot across work and life in a single experience, available on the web, desktop, and mobile. Whether you're using …Read more"
+    },
+    {
+      "title": "Copilot | AI chat for work",
+      "url": "https://copilot.cloud.microsoft/",
+      "snippet": "Copilot brings work and life into one app, but your conversation history doesn't mix. Your work chats stay with your work account and …Read more"
+    },
+    {
+      "title": "Microsoft Copilot | Se connecter",
+      "url": "https://copilot.com/fr-fr/?msockid=1e2ed471e1c36bff0f2bcc5ee0aa6a98",
+      "snippet": "Microsoft Copilot est une IA conçue pour vous aider à accomplir vos tâches. Créez, trouvez des idées, apprenez et résolvez des …Read more"
+    },
+    {
+      "title": "Microsoft Copilot",
+      "url": "https://copilot.microsoft.com/?setlang=fr&msockid=1e2ed471e1c36bff0f2bcc5ee0aa6a98",
+      "snippet": "Microsoft Copilot is AI built to help you get things done. Create, brainstorm, learn, and solve problems with AI chat that works across …Read more"
+    },
+    {
+      "title": "Microsoft 365 - Sign into Copilot",
+      "url": "https://m365.cloud.microsoft/?omkt=en-001&source=post_page---------------------------",
+      "snippet": "Microsoft Copilot brings personal and work experiences into one simpler place while keeping them separate. Work stays work, and …Read more"
+    }
+  ]
+}

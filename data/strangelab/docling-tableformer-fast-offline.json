@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 87,
+  "downloads_30d": 98,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,6 +47,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 Fast bundle with embedded text. Installation and coverage only.",
+      "metric": "Fast bundle (MB)",
+      "value": 317.12
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 Fast bundle with embedded text. Installation and coverage only.",
+      "metric": "Stock cache download (MB)",
+      "value": 530
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.154.0 Fast bundle with embedded text. Installation and coverage only.",
+      "metric": "Annual report and US budget pages exercised (count)",
+      "value": 34
+    }
+  ],
   "sources": []
 }

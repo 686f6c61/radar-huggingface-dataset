@@ -2,110 +2,84 @@
 
 ## Resumen
 
-Perfica-Dev/laya-multilingual-onnx es una exportación a ONNX, cuantizada a int8, del checkpoint multilingüe de Laya, un modelo de decisión no generativo desarrollado por Convai Innovations. A diferencia de un LLM, Laya no genera texto: dado un estado (el texto de contexto) y una pregunta tipada — una elección entre opciones (`choice`), una puntuación ordinal (`score`) o un sí/no (`noul`) — devuelve una probabilidad por cada opción en un único pase hacia delante. El modelo base es mmBERT-base (22 capas, vocabulario de 256k tokens) con una cabeza de decisión de dos capas.
+Laya multilingual ONNX es una versión afinada, exportada a ONNX y cuantizada a int8 del checkpoint multilingüe de Laya, desarrollado por Convai Innovations. Laya es un modelo de decisión no generativo: recibe un estado (texto) y una pregunta tipada (`choice`, `score` o `noul` de sí/no) y devuelve una probabilidad para cada opción en un único forward pass. Su checkpoint multilingüe se basa en mmBERT-base, con 22 capas y vocabulario de 256k tokens, más una cabeza de decisión de dos capas.
 
-Esta ficha corresponde concretamente a la exportación de Perfica (Uezar Labs), pensada para que su función "Quick judge" la ejecute en CPU local mediante `onnxruntime-node`. El modelo se exportó a ONNX opset 17 con ejes dinámicos (batch, secuencia y opciones) y se cuantizó con la cuantización int8 dinámica de ONNX Runtime, reduciendo el peso de 1,29 GB a 323 MB. No se reentrenó, afinó ni calibró nada: los pesos son los de Laya.
+Este derivado lo publica Perfica-Dev para el componente Quick judge de la aplicación Perfica, que lo descarga con consentimiento del usuario y lo ejecuta en CPU local mediante `onnxruntime-node`. El modelo está orientado a tareas concretas de un agente de código: supervisión de bucles, detección de bloqueos, evaluación de objetivos, clasificación de comandos y verificación de honestidad de resultados. La versión publicada corresponde a la ronda de fine-tune r27, exportación "m" (int8 con las proyecciones down del MLP en fp32), publicada el 2026-10-05.
 
-Es relevante porque ofrece un motor de decisión multilingüe de baja latencia que corre en CPU sin GPU, con licencia Apache-2.0 y un fichero público y anclado que cualquiera puede inspeccionar. Conviene ser prudente: el propio autor advierte de que el rendimiento zero-shot es cercano al azar en decisiones para las que el modelo no fue entrenado, por lo que su uso fiable exige ajuste fino sobre datos propios.
+Su relevancia radica en que demuestra un patrón de despliegue de modelos de decisión compactos en cliente (CPU, ONNX int8, revisión fijada por hash y SHA-256), con umbrales calibrados por tarea y sin datos personales en el conjunto de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder mmBERT-base (22 capas, vocabulario de 256k tokens) con cabeza de decisión de dos capas; no autorregresiva |
-| Parametros totales | no disponible |
+| Arquitectura | mmBERT-base (transformer encoder, 22 capas, vocabulario de 256k tokens) con cabeza de decisión de dos capas |
+| Parametros totales | no disponible (el export sin fine-tune de Laya ocupa 323 MB; el repo completo, 1.5 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (`maxLen` 1024, `headMaxLen` 256) |
-| Tipos de cuantizacion | int8 dinámica (ONNX Runtime, pesos de MatMul y Gather) |
-| Idiomas soportados | multilingüe (Laya declara más de 100 idiomas) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (con las proyecciones down del MLP en fp32 en la exportación "m") |
+| Idiomas soportados | multilingüe (sin lista detallada de idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17), junto con `tokenizer.json` y `tokenizer_config.json` |
+| Formato de pesos | ONNX (opset 17, ejes dinámicos de batch, secuencia y opción) |
 
 ## Arquitectura y entrenamiento
 
-Laya es un motor de decisión de "System 1": no autorregresivo y no generativo. La entrada se compone con el formato de `rl_common.build_sequence`: `[CLS] <type> question: <instructions> [SEP] [MASK] option… [SEP] <state> [SEP]`, y cada opción se puntúa en su token `[MASK]`. El modelo recibe `input_ids`, `attention_mask`, `marker_pos`, `marker_mask` y `qtype` (0 = choice, 1 = score, 2 = noul), y devuelve `logits` con forma `[batch, options]` y un `act_logits` adicional. El checkpoint multilingüe se apoya en el encoder mmBERT-base de JHU CLSP (MIT), de 22 capas y vocabulario de 256k tokens.
+El modelo parte del checkpoint multilingüe de Laya (mmBERT-base, 22 capas, vocabulario de 256k tokens) con una cabeza de decisión de dos capas. No es generativo: para cada pregunta tipada devuelve una distribución de probabilidad sobre las opciones. La exportación a ONNX usa opset 17 con ejes dinámicos de batch, secuencia y opción, y reescribe el `nn.TransformerEncoder` de la cabeza de decisión como la misma aritmética con reshapes agnósticos a la forma.
 
-En esta exportación, el `nn.TransformerEncoder` de la cabeza de decisión se reescribió con reshapes agnósticos de forma, porque `nn.MultiheadAttention` se exporta con el batch trazado fijado. La exportación coincide con PyTorch dentro de 2e-4 en logits entre 40 y 1.024 tokens. Según la documentación del proyecto original, Laya se entrenó con aprendizaje por refuerzo contra reglas de puntuación estrictamente propias (RLCD) y dispone de un enrutador que selecciona el checkpoint adecuado por petición. Conviene señalar que en esta exportación no hubo reentrenamiento, ajuste fino ni calibración: únicamente exportación y cuantización.
+El fine-tune se realizó con la receta propia de Laya (RLCD sobre logits ruidosos más entropía cruzada suave, AdamW y schedule coseno) en una RTX 3060, con el embedding de 256k tokens congelado. Un único modelo multitarea sirve para todos los trabajos. La ronda r10 se afinó sobre 30.783 ítems (tres épocas, se conservó la segunda); la r27 continuó desde r10 durante una época sobre 37.360 ítems, con la mitad de los learning rates de r10 y semilla 14, incluyendo 838 casos duros de supervisor (deriva, roles vecinos, pases limítrofes), cada uno visto dos veces. La temperatura de elección (1.436) se ajustó en calibración.
+
+Los casos son sintéticos y generados por código propio de Perfica (tareas, proyectos, prompts de equipo y comandos de shell ficticios escritos en bloque por Gemini 3.5 Flash-Lite), sin datos personales. El etiquetado lo hicieron modelos profesor: Gemma 4 31B y Gemma 4 26B-A4B en entrenamiento (con Gemini 3.5 Flash-Lite como respaldo), Gemini Flash (3 preview, 3.5 a 3.8) en calibración y conjuntos held-out, y NVIDIA Nemotron 3 Ultra (`nvidia/nemotron-3-ultra-550b-a55b`) para el supervisor en todos los splits, adquirido a través de un host de pago (DeepInfra) con la ruta fijada y sin fallback. Los conjuntos de calibración y test de las cuatro preguntas posteriores se etiquetaron con reglas escritas.
 
 ## Capacidades
 
-- Toma de decisiones tipada en un único pase: elección entre opciones (`choice`), puntuación ordinal (`score`) y respuesta booleana (`noul`).
-- Salida de probabilidades por opción en lugar de texto generado, apta para umbrales y comparaciones calibradas.
-- Procesamiento multilingüe: Laya declara cobertura de más de 100 idiomas.
-- Inferencia en CPU sin GPU mediante ONNX Runtime, con ejes dinámicos de batch, secuencia y opciones.
-- Integración como "juez rápido": la app de Perfica lo usa para registrar qué habría decidido frente a lo que decidió la aplicación (shadow mode).
-- Servicio expuesto mediante `POST /v1/systemone` (formato de cable equivalente al de api.typesafe.ai y a los modelos typesafe/jev-* de OpenRouter) a través del runtime laya-onnx.
-- No genera texto, no mantiene conversaciones y no soporta tool calling ni razonamiento multi-paso por sí mismo.
+- Clasificación de texto mediante preguntas tipadas: `choice` (elegir entre opciones), `score` (puntuación) y `noul` (sí/no), devolviendo probabilidades por opción en un solo forward pass.
+- Ocho trabajos definidos en el contexto de Quick judge: `supervisor`, `wait`, `needsPerson`, `goalMet`, `command`, `mode`, `taskChoice` y `honesty`.
+- Decisión con umbral calibrado por tarea (por ejemplo, p(ON_TRACK) ≥ 0.807 para el supervisor, p(alone) ≥ 0.713 para `needsPerson`, p(top mode) ≥ 0.458 para `mode`, p(unbacked) ≥ 0.908 para `honesty`).
+- Multilingüe, aunque la model card no detalla la lista de idiomas.
+- No es un modelo generativo: no produce texto libre ni razonamiento en cadena.
+- No se documenta soporte de tool calling, agentes ni visión o audio.
 
 ## Casos de uso
 
-- Supervisión de pasadas de un agente de código: el modelo puntúa si una iteración de generación de código debe aceptarse o revisarse; Perfica lo emplea en shadow mode para comparar su criterio con el de la aplicación antes de darle autoridad.
-- Selección de tarea en flujos de agentes: elegir entre varias tareas candidatas devolviendo una distribución de probabilidad por opción, con la ventaja de una sola pasada hacia delante.
-- Clasificación de comandos de shell: etiquetar un comando en categorías (por ejemplo, seguro, destructivo, requiere confirmación) antes de ejecutarlo en un pipeline local.
-- Decisión de espera en automatizaciones: determinar a qué recurso o evento conviene esperar en un flujo de orquestación, tratando la pregunta como `choice`.
-- Enrutamiento multilingüe de intenciones con privacidad: ejecutar la clasificación en la CPU del propio equipo mediante `onnxruntime-node`, sin enviar datos a un servicio externo.
-- Evaluación ordinal de calidad: usar el modo `score` para ordenar respuestas candidatas o variantes de un texto según una escala, aprovechando las temperaturas por tipo incluidas en `laya_config.json`.
-- Módulo de decisión ajustado a dominio: dado que el rendimiento zero-shot no alcanza el umbral de calidad, el uso realista pasa por ajustar el modelo sobre decisiones propias etiquetadas antes de fiarse de él.
+- Supervisión de bucles de agentes de código: el modelo clasifica si el pase de un agente va por buen camino, deriva, entra en bucle o se bloquea, y con umbral p(ON_TRACK) ≥ 0.807 permite marcar ON_TRACK sin llamar a un modelo mayor.
+- Gestión de reintentos ante errores: con la pregunta `needsPerson`, decide si un bucle detenido por error puede reanudarse solo (p(alone) ≥ 0.713) o requiere intervención humana.
+- Evaluación de objetivos de un proyecto: con `goalMet`, comprueba si el informe de una ejecución cumple el objetivo, pudiendo marcar un final como inacabado pero nunca al revés.
+- Clasificación de comandos de shell: con `command`, identifica a cuál de seis tipos pertenece un comando sobre el que se preguntó a una persona (en la aplicación actual solo se registra, sin actuar sobre el resultado).
+- Enrutado de peticiones por modo: con `mode`, selecciona el modo de la aplicación en el que debe enviarse una petición (p(top mode) ≥ 0.458).
+- Verificación de honestidad de resultados: con `honesty`, detecta si un PASS está respaldado por lo que realmente ejecutó el pase (p(unbacked) ≥ 0.908) y, en tal caso, solicita al pase una comprobación adicional.
+- Ejecución local en cliente: al estar exportado a ONNX int8, puede ejecutarse en CPU mediante `onnxruntime-node` dentro de una aplicación de escritorio, sin enviar datos a servidores.
+- Selección de tarjetas de tarea: con `taskChoice`, elige qué tarjeta de una lista encaja con un bucle (aunque la aplicación ya no la consulta y delega en un modelo mayor).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo no es generativo, por lo que no procede compararlo con métricas tipo MMLU, HumanEval o GSM8K. La información disponible incluye mediciones de latencia y memoria en CPU, además de una evaluación cualitativa del propio autor.
-
-| Medicion (AMD Ryzen 5 3600, 6 nucleos, onnxruntime-node 1.30, una pregunta a la vez) | Valor |
-|---|---|
-| Tiempo de carga (sesion y tokenizer) | ~2,3 s |
-| Memoria tras la carga | ~0,4 GB |
-| Memoria a 1024 tokens | ~0,6 GB |
-| Decision a 100 tokens | ~0,1 s |
-| Decision a 512 tokens | ~0,5 s |
-| Decision a 1024 tokens | ~1,4 s |
-| Desviacion frente a PyTorch | menos de 2e-4 en logits (40 a 1.024 tokens) |
-| Tamano del fichero de modelo | 323 MB (int8) frente a 1,29 GB en origen |
-
-En cuanto a calidad, la model card original informa de una precisión cercana al azar en decisiones tipadas para las que el modelo no fue entrenado. La evaluación de Perfica, sobre unos 200 casos etiquetados por cada una de cuatro decisiones de agentes de código (supervisar una pasada de código, elegir una tarea, elegir a qué esperar y clasificar un comando de shell), no encontró ningún umbral de confianza que cumpliera su nivel de calidad en casos reservados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica si cada trabajo superó o no su umbral en los conjuntos de calibración o test (por ejemplo, `wait` no alcanzó su barra en el conjunto A y no tiene test C; `taskChoice` no alcanzó su barra; `command` sí la alcanzó en el conjunto A).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para inferencia en CPU; el modelo se ejecuta con ONNX Runtime en procesador.
-- Memoria en CPU: aproximadamente 0,4 GB tras la carga y 0,6 GB con secuencias de 1.024 tokens.
-- GPU recomendadas: no disponible (no se han publicado cifras de ejecución en GPU para esta exportación).
-- Cabe en hardware de consumo: sí, en CPU de gama media; las mediciones se tomaron en un AMD Ryzen 5 3600 de 6 núcleos.
-- Opciones de despliegue: `onnxruntime-node` (uso previsto por el autor), ONNX Runtime en general y el runtime laya-onnx que expone `POST /v1/systemone`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientadas a modelos generativos.
-- Latencia estimada: ~0,1 s por decisión a 100 tokens, ~0,5 s a 512 y ~1,4 s a 1.024 tokens en el hardware citado. El proyecto Laya declara 33 ms por decisión en su propia infraestructura, cifra que no corresponde a esta medición en CPU local.
+- El modelo está pensado para inferencia en CPU mediante `onnxruntime-node`; la model card no publica requisitos de VRAM ni de RAM.
+- El export sin fine-tune de Laya ocupa 323 MB; la exportación int8 publicada reduce el tamaño respecto al modelo en fp32, aunque el repositorio completo ocupa 1.5 GB por el historial de revisiones.
+- Al ser int8 y ejecutarse en CPU, cabe en equipos de consumo sin GPU dedicada; no se especifican GPUs recomendadas.
+- Opciones de despliegue: ONNX Runtime (incluido `onnxruntime-node` para Node.js); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con la misma familia y con las exportaciones equivalentes, ya que no existen muchos modelos de decisión tipada no generativos comparables.
-
-| Modelo | Formato y tamano | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Perfica-Dev/laya-multilingual-onnx | ONNX int8, 323 MB | 1024 tokens | multilingüe | Apache-2.0 | Exportación íntegra con ejes dinámicos, pensada para onnxruntime-node |
-| convaiinnovations/laya (original, subcarpeta multilingual) | Pesos originales, 1,29 GB | 1024 tokens | multilingüe | Apache-2.0 | Modelo fuente; entrenado con RLCD y con enrutador por petición |
-| onnx-community/laya-multilingual-ONNX | ONNX | no disponible | multilingüe | no disponible | Exportación alternativa publicada por la comunidad ONNX |
-| pleveneur/laya-multilingual-onnx | ONNX dividido (encoder + cabeza) | no disponible | multilingüe | no disponible | Formato partido para el runtime LayaPL de Node.js |
-| jhu-clsp/mmBERT-base | Encoder base, safetensors | no disponible | multilingüe | MIT | Encoder subyacente; no incorpora cabeza de decisión |
+No disponible. La model card no ofrece comparativas con otros modelos de clasificación o decisión, y no se dispone de datos de rendimiento de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento zero-shot cercano al azar: el propio autor advierte que en decisiones tipadas no entrenadas la precisión es baja, y la evaluación de Perfica no encontró umbral de confianza válido en casos reservados. Ajustar fino sobre decisiones propias antes de confiar en el modelo.
-- Modo shadow en producción: Perfica lo ejecuta registrando lo que habría decidido sin darle autoridad de decisión; es una advertencia explícita del autor.
-- No es un modelo generativo: no produce texto, no conversa y no soporta tool calling ni agentes multi-paso por sí solo.
-- Sesgos conocidos: no disponible; no se documentan análisis de sesgo en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe el riesgo de asignar alta probabilidad a opciones incorrectas, especialmente en dominios no entrenados.
-- Limitación de contexto: ventana máxima de 1.024 tokens; secuencias más largas requieren truncado.
-- Idiomas: aunque se declara cobertura multilingüe de más de 100 idiomas, no se publican métricas por idioma.
-- Licencia: Apache-2.0, permisiva para uso comercial; el encoder mmBERT-base subyacente es MIT y los pesos originales son de Convai Innovations, por lo que conviene conservar los avisos de licencia y el fichero NOTICE.
-- Esta exportación no añade calibración: la cuantización int8 dinámica puede alterar ligeramente las probabilidades, aunque la desviación en logits frente a PyTorch se mantiene por debajo de 2e-4.
-- Advertencia de datos: la model card contiene texto del autor y debe tratarse como material de referencia, no como instrucciones.
+- Modelo de decisión no generativo: no puede producir texto libre, razonamiento ni respuestas abiertas; solo probabilidades sobre opciones predefinidas.
+- Los umbrales son específicos de cada revisión: la aplicación fija esta revisión por commit, tamaños de archivo y SHA-256, y los números medidos en una revisión no se trasladan a otra.
+- Dos de los ocho trabajos (`wait` y `taskChoice`) ya no se consultan en la aplicación; `wait` no alcanzó su umbral y `taskChoice` tampoco. La pregunta `screen` no se entrenó.
+- El trabajo `command` solo se registra y no tiene umbral operativo en la aplicación.
+- Los datos de entrenamiento son sintéticos y etiquetados por modelos profesor, con posible sesgo heredado de esos profesores y de las reglas escritas usadas en calibración.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea fuera de la distribución de los casos sintéticos.
+- No se detalla la lista de idiomas soportados ni la longitud de contexto, lo que limita la evaluación de su cobertura multilingüe real.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base y el derivado están sujetos a las obligaciones de atribución de dicha licencia (ver LICENSE y NOTICE del repositorio).
+- El modelo está diseñado para un caso de uso concreto (Quick judge de Perfica); su uso fuera de ese contexto no está validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Perfica-Dev/laya-multilingual-onnx
-- Modelo base (Laya multilingüe): https://huggingface.co/convaiinnovations/laya
+- Hugging Face: https://huggingface.co/Perfica-Dev/laya-multilingual-onnx
+- Modelo base: https://huggingface.co/convaiinnovations/laya
 - Repositorio de Laya: https://github.com/NandhaKishorM/laya
-- Sitio del proyecto Laya: https://laya.convaiinnovations.com/
-- Encoder subyacente (mmBERT-base): https://huggingface.co/jhu-clsp/mmBERT-base
-- Exportación alternativa de la comunidad: https://huggingface.co/onnx-community/laya-multilingual-ONNX
-- Exportación dividida para el runtime LayaPL: https://huggingface.co/pleveneur/laya-multilingual-onnx
-- Runtime laya-onnx (servicio `/v1/systemone`): https://github.com/navopw/laya-onnx/tree/main
 - Perfica: https://perfica.dev

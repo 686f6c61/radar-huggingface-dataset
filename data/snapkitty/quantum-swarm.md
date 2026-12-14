@@ -2,11 +2,11 @@
 
 ## Resumen
 
-quantum-swarm es un modelo publicado en Hugging Face por el usuario Snapkitty el 14 de julio de 2026, con una actualización posterior el 1 de septiembre de 2026. La model card no contiene información técnica alguna: el README se limita a la frase "Content coming soon" (contenido próximamente), por lo que no se dispone de datos sobre arquitectura, parámetros, entrenamiento o capacidades.
+Quantum-swarm es un repositorio publicado en Hugging Face por el usuario Snapkitty bajo la etiqueta de licencia AGPL-3.0 y la librería `custom`. A fecha de la informacion disponible, la model card del autor se limita a la frase "Content coming soon", por lo que no existe documentacion tecnica publicada sobre la arquitectura, el tamano, los datos de entrenamiento ni las capacidades del supuesto modelo. Los tags asociados (`sovereign-compute`, `snapkitty`, `research`, `python`) apuntan a un proyecto de investigacion mas que a un modelo de lenguaje con pesos distribuidos.
 
-El modelo está etiquetado con los tags "custom", "sovereign-compute" y "license:other", lo que sugiere que se trata de un proyecto experimental o de investigación con una licencia no estándar. La librería asociada es "custom", lo que indica que no utiliza los formatos habituales de Transformers o similar. El modelo registra 0 descargas y 1 like, lo que confirma que se trata de una publicación muy reciente y sin adopción conocida.
+El repositorio no registra descargas y cuenta con un unico "like", lo que sugiere que no ha sido validado por la comunidad ni dispone de artefactos de inferencia listos para usar. No se ha publicado ningun dato verificable sobre parametros, contexto, tokenizador, formato de pesos o rendimiento en benchmarks.
 
-La relevancia de esta ficha es principalmente documental: sirve para dejar constancia de que, a fecha de su publicación, no existe información verificable sobre este modelo. Los resultados de búsqueda web revelan la existencia de proyectos con nombres similares en GitHub, pero no hay evidencia de que estén relacionados con esta publicación de Hugging Face.
+La relevancia actual del proyecto es, por tanto, muy limitada desde el punto de vista de la evaluacion tecnica: no hay evidencia de que existan pesos descargables ni de que el modelo pueda ejecutarse. Esta ficha documenta exclusivamente lo que consta en la informacion disponible y marca como "no disponible" todo aquello que el autor no ha especificado.
 
 ## Especificaciones tecnicas
 
@@ -18,57 +18,75 @@ La relevancia de esta ficha es principalmente documental: sirve para dejar const
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (denominada "sovereign-source-license-v2" en los resultados de busqueda) |
-| Formato de pesos | no disponible (libreria custom) |
+| Licencia | AGPL-3.0 (con opcion de licencia comercial propietaria por parte de Snapkitty Collective LLC) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna informacion sobre la arquitectura del modelo. La model card no contiene detalles sobre el tipo de red (transformer, MoE, SSM u otra), el numero de parametros, la longitud de contexto ni el proceso de entrenamiento. No se dispone de datos sobre el dataset utilizado, el numero de tokens de entrenamiento ni si se aplicaron tecnicas como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un sistema hibrido, ni tampoco hace referencia a ninguna innovacion tecnica concreta.
 
-Los resultados de busqueda web mencionan terminos como "Quantum Agent Swarm Engine", "Multiplicity Theory", "Phi-weighted routing" y "born-collapse", pero estos provienen de fragmentos de paginas indexadas y no de la model card oficial. No hay forma de verificar si estos terminos describen realmente el modelo o si son contenido generado por el autor sin relacion tecnica verificable. Se recomienda tratar cualquier afirmacion sobre arquitectura como no confirmada.
+Tampoco existen datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, el uso de RLHF o DPO, ni sobre procesos de alineacion. El tag `python` y la libreria `custom` podrian indicar que el repositorio contiene codigo de investigacion en lugar de pesos de un modelo entrenado, pero esta interpretacion no puede confirmarse con la informacion disponible.
 
 ## Capacidades
 
-No se dispone de informacion verificable sobre las capacidades del modelo. La model card no documenta ninguna funcionalidad especifica. No se puede confirmar si el modelo es capaz de:
-
-- Generacion de texto o razonamiento
-- Generacion de codigo o soporte de tool calling
-- Capacidades de agente o razonamiento multi-paso
-- Soporte multilingue
-- Cualquier capacidad especial (vision, audio, thinking mode, etc.)
-
-Cualquier afirmacion sobre capacidades basada en los resultados de busqueda web (como la mencion a "Quantum Agent Swarm Engine") debe considerarse especulativa hasta que el autor publique documentacion tecnica.
+- No se ha documentado ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte para agentes ni para razonamiento multi-paso.
+- No se especifican capacidades multilingues ni idiomas cubiertos.
+- No se menciona ningun modo especial (thinking mode, vision, audio u otros).
+- La unica informacion funcional disponible es la referencia a un posible uso comercial mediante licencia propietaria.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos para este modelo por falta de informacion tecnica. No se conoce su arquitectura, sus capacidades, su rendimiento ni su licencia de uso. Intentar desplegar este modelo en un entorno de produccion seria una decision sin fundamento tecnico.
+No es posible enumerar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. Los unicos escenarios que la documentacion permite inferir son los siguientes, y todos ellos con caracter especulativo:
 
-Se recomienda a los desarrolladores interesados que esperen a que el autor publique la documentacion tecnica prometida en la model card ("Content coming soon") antes de considerar cualquier integracion.
+- Evaluacion de la licencia AGPL-3.0: un equipo juridico podria analizar el repositorio para entender las obligaciones de comparticion de codigo y de red que impone la AGPL-3.0 antes de integrar cualquier componente en un producto.
+- Negociacion de licencia comercial: una empresa interesada en evitar las obligaciones de la AGPL-3.0 podria contactar con Snapkitty Collective LLC a traves del correo indicado en la model card.
+- Estudio de proyectos de investigacion emergentes: un investigador podria monitorizar el repositorio para comprobar si el autor publica documentacion o pesos en el futuro.
+- Auditoria de trazabilidad de repositorios: un equipo de gobernanza de IA podria usar este caso como ejemplo de repositorio sin model card sustantiva y sin artefactos verificables.
+- Analisis de licencias duales: el repositorio sirve como muestra de un patron de licenciamiento dual (AGPL-3.0 mas licencia comercial) frecuente en proyectos open source de caracter comercial.
+- Docencia sobre evaluacion de modelos: el caso puede utilizarse para ilustrar como distinguir un repositorio de investigacion de un modelo desplegable.
+
+No se puede afirmar que el modelo sirva para atencion al cliente, generacion de codigo, analisis documental ni ninguna otra tarea de inferencia, porque no hay evidencia de que existan pesos ni de que el sistema funcione.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existe ninguna tabla de evaluacion (MMLU, HumanEval, GSM8K, etc.) en la model card ni en los resultados de busqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se pueden estimar requisitos de hardware para este modelo. Al no conocer el numero de parametros, la arquitectura ni el formato de pesos, es imposible calcular la VRAM necesaria, recomendar GPUs o sugerir opciones de despliegue.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; la libreria declarada es `custom`, sin integracion conocida con estos frameworks.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede comparar este modelo con alternativas de la misma categoria porque no se conocen sus especificaciones basicas. No existe informacion sobre su tamano, rendimiento o licencia que permita establecer una comparacion significativa.
+No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto, la licencia de uso practico y la disponibilidad de pesos del modelo. A modo de referencia estructural, se incluye una tabla con los campos que habitualmente se comparan, marcando todos los datos del modelo evaluado como no disponibles.
+
+| Modelo | Parametros | Contexto | Licencia | Pesos disponibles |
+|---|---|---|---|---|
+| Snapkitty/quantum-swarm | no disponible | no disponible | AGPL-3.0 + comercial | no disponible |
+| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
+| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: el README solo indica "Content coming soon", por lo que cualquier uso del modelo se realiza sin documentacion de soporte.
-- La licencia "other" (posiblemente "sovereign-source-license-v2" segun los resultados de busqueda) no es una licencia estandar de codigo abierto. Es imprescindible revisar los terminos exactos antes de cualquier uso, especialmente comercial.
-- El modelo tiene 0 descargas y 1 like, lo que indica que no ha sido probado por la comunidad. No hay evidencia de que funcione correctamente ni de que los pesos sean utilizables.
-- La libreria "custom" sugiere que el modelo no es compatible con el ecosistema estandar de Hugging Face (Transformers, safetensors, GGUF, etc.), lo que complicaria cualquier intento de despliegue.
-- Los resultados de busqueda web mencionan proyectos con nombres similares en GitHub, pero no hay evidencia de que esten relacionados con esta publicacion. Existe riesgo de confusion con otros proyectos no afiliados.
-- No se puede descartar que el modelo sea un experimento, un placeholder o un proyecto abandonado. Se recomienda precaucion extrema antes de invertir tiempo en su evaluacion.
+- Ausencia total de documentacion tecnica: la model card contiene unicamente "Content coming soon", lo que impide evaluar sesgos, alucinacion o limitaciones de contexto.
+- Sin evidencia de pesos publicados: no consta que el repositorio incluya safetensors, GGUF ni ningun otro artefacto de inferencia.
+- Sin validacion comunitaria: cero descargas y un solo "like" en el momento de la consulta.
+- Riesgo de licencia: la AGPL-3.0 impone obligaciones de comparticion de codigo, incluida la clausula de uso en red, que pueden afectar a servicios SaaS. El uso comercial propietario requiere una licencia separada de pago.
+- Ambiguedad sobre la naturaleza del proyecto: los tags `research` y `python` sugieren codigo de investigacion, no un modelo entrenado, pero no puede confirmarse.
+- Fecha de creacion y actualizacion: el repositorio figura creado el 14 de julio de 2026 y actualizado el 7 de octubre de 2026, sin que se haya publicado contenido sustantivo en ese intervalo.
+- No apto para produccion: sin benchmarks, sin especificaciones y sin pesos verificables, no debe considerarse para ningun despliegue real.
+- Posible riesgo de suplantacion o proyecto abandonado: el dominio de contacto indicado en la model card no coincide con un dominio corporativo convencional, lo que conviene verificar antes de cualquier tramite comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Snapkitty/quantum-swarm
-- Busqueda de modelos de Snapkitty en Hugging Face: https://huggingface.co/models?other=snapkitty
-- Repositorio GitHub "josephjilovec/quantum-swarm" (posiblemente no relacionado): https://github.com/josephjilovec/quantum-swarm
-- Repositorio GitHub "BEL-ESPRIT-D-ACCORD-TRUST-HOLDINGS/snapkitty-research-labs" (posiblemente no relacionado): https://github.com/BEL-ESPRIT-D-ACCORD-TRUST-HOLDINGS/snapkitty-research-labs
+- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/quantum-swarm
+- Contacto para licencia comercial: mailto:A.parr@belespritdaccord.uk
+- Texto de la licencia AGPL-3.0: no se ha proporcionado un enlace directo en la informacion disponible, aunque la model card referencia un fichero LICENSE en el propio repositorio.
+- Paper, blog, repositorio de codigo o demo: no disponible.

@@ -2,105 +2,127 @@
 
 ## Resumen
 
-Ternzip 9B es un paquete de compresión sin pérdidas del checkpoint cuantizado Ternary Bonsai 2 9B de Prism ML, distribuido por Optimatech Labs. No se trata de un modelo nuevo ni de un reentrenamiento: es un contenedor propietario (`.trits`) que reduce el GGUF original de 1.997.486.976 bytes a 1.834.157.871 bytes, un ahorro del 8,18%, y permite restaurarlo byte a byte, incluidos los 427 tensores, los bits de escala originales, el tokenizador, los metadatos y el padding.
+Ternzip 9B es un archivo de compresion sin perdidas (lossless) que empaqueta el modelo cuantizado Ternary Bonsai 2 9B de Prism ML, un transformer de 9.000 millones de parametros en precision ternaria (1,58 bits) derivado de la familia Qwen 3.5. Lo desarrolla Optimatech Labs LLC y no es un modelo nuevo: es un contenedor propietario (formato `.trits`) junto con un cargador que reconstruye bit a bit el GGUF original `Ternary-Bonsai-2-9B-PTQ1_0.gguf` de 1.997.486.976 bytes, incluidos los 427 tensores, los bits de escala, el tokenizador, los metadatos y el relleno.
 
-El modelo subyacente es Ternary Bonsai 2 9B, un transformer derivado de Qwen3.5-9B y cuantizado a 1,58 bits (ternario: valores −1, 0 y +1) mediante post-training quantization. Ternzip añade una capa de compresión específica para este formato y un runtime Metal propio para Apple Silicon que permite inferencia directa desde el archivo comprimido, sin necesidad de restaurar el GGUF a disco.
+El archivo ocupa 1.834.157.871 bytes, un 8,18 % menos que el GGUF denso de Prism (163.329.105 bytes ahorrados), y se restaura con un unico comando. El interes practico esta en el cargador para Apple Silicon: la version v0.3.1 reduce el arranque en caliente de 17,51 s a 11,27 s y el pico de memoria del proceso de 5,372 GB a 2,876 GB, con una velocidad de generacion de 58,83 tokens/s en modo de espera y 61,08 tokens/s con `--fast`, siempre con salidas identicas a la referencia de Prism.
 
-Su relevancia es práctica: demuestra que un modelo de ~9B en formato ternario cabe en 1,8 GB y se ejecuta a unos 60 tokens/s en un Apple M4 Pro, con una velocidad medida superior a las tres variantes de packing oficiales de Prism (PTQ1_0, PQ2_0 y Q2_0) y con streams de tokens idénticos a los del control Q2_0 en las 24 comprobaciones realizadas.
+La relevancia ahora es de nicho pero concreta: permite ejecutar un modelo de 9B en un presupuesto de 2 GB de memoria en Macs con Apple Silicon y Metal, algo que los GGUF convencionales no consiguen sin sacrificar exactitud. No obstante, el proyecto tiene 0 descargas y 0 likes en Hugging Face, no esta auditado por terceros y el CLI de macOS no lleva notarizacion de Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-9B, pesos ternarios (1,58 bits) |
-| Parametros totales | ~9B (modelo base Ternary Bonsai 2 9B); pesos contados en el runtime: 1.999.911.846 bytes |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Ternaria PTQ1_0 (1,58 bits) como formato de referencia; packings oficiales de Prism PTQ1_0, PQ2_0 y Q2_0 |
-| Idiomas soportados | no disponible (los benchmarks citan prompts en ingles) |
+| Arquitectura | Transformer denso (modelo base Qwen 3.5 segun tags), cuantizacion ternaria 1,58 bits (PTQ1_0) |
+| Parametros totales | 9B (segun nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria 1,58 bits (PTQ1_0); el paquete es lossless sobre esa cuantizacion |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (restaurado byte a byte) y formato propietario Ternzip `.trits` |
-| Tamano del repositorio | 1,8 GB (archivo `.trits` de 1.834.157.871 bytes) |
-| Modelo base | prism-ml/Ternary-Bonsai-2-9B-gguf |
-| Pipeline | text-generation |
+| Formato de pesos | Contenedor propietario `.trits`; restaurable a GGUF (`Ternary-Bonsai-2-9B-PTQ1_0.gguf`) |
+
+Datos adicionales del paquete: tamano del repo 1,8 GB; archivo `ternzip-9b.trits` de 1.834.157.871 bytes; SHA-256 del archivo `47f52b0d8e0ec4d38f61d61e7100ec3b17fec6dbe2fe58a7904fa4a57c07a66b`; SHA-256 del GGUF restaurado `3561df7ac7d26a71ffa991ac2db740b10841c3a350aa2676ccd3ff5d428b4e8b`; CLI precompilado para macOS arm64 de 29,61 MB.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Ternary Bonsai 2 9B, desarrollado por Prism ML a partir de Qwen3.5-9B (copyright 2026 Alibaba Cloud) y cuantizado a pesos ternarios de 1,58 bits mediante PTQ. Ternzip no modifica los pesos ni el entrenamiento: opera exclusivamente sobre la representación del checkpoint. El codificador usa la fila, la columna y la escala de bloque de cada peso para predecir las frecuencias de −1, 0 y +1; determinadas matrices emplean además recuentos de ceros dentro de bloques o coincidencias de fila con signo entre capas. El codificador de escalas predice las palabras originales de 16 bits y almacena la información suficiente para recuperar cada bit.
+El modelo subyacente es Ternary Bonsai 2 9B, un transformer denso de 9B parametros con pesos ternarios (valores en {-1, 0, +1} con factores de escala) que reducen el peso en disco a unos 2 GB frente a los ~18 GB de un modelo de 9B en FP16. Los tags indican que deriva de Qwen 3.5 y que fue cuantizado por Prism ML mediante PTQ (post-training quantization) al formato PTQ1_0. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card de Prism, no a este repositorio.
 
-La innovación técnica está en el runtime: al cargar, el backend Metal construye una mezcla de trits densos y slots de dos bits, mantiene las filas del embedding de entrada respaldadas por el archivo y aplica una rotación empaquetada sin pérdidas. La convolución de cuatro taps entre canales se ejecuta durante la decodificación ordinaria de un solo token. El launcher descarga una vez el backend arm64 Metal emparejado por versión (2.552.087 bytes) y verifica su SHA-256. No se han publicado datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO para el modelo base en la información disponible.
+La innovacion de Ternzip no esta en el modelo sino en el empaquetado y el cargador. El formato `.trits` aplica compresion sin perdidas sobre el GGUF ternario y el loader descomprime por bloques acotados directamente en los buffers finales de Metal, evitando materializar el GGUF completo en memoria. El resultado es una reduccion del 46,5 % en el pico de memoria de arranque y un 35,6 % menos de tiempo de arranque en caliente. El modo `--fast` usa aproximadamente un nucleo completo de CPU durante la generacion (98,9 %) frente al 7,9 % del modo de espera por defecto, a cambio de 2,25 tokens/s adicionales.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato ternario, con pesos idénticos al checkpoint oficial de Prism.
-- Razonamiento aritmético básico verificable (la model card cita como ejemplo "What is 17 × 6?").
-- Restauración sin pérdidas del GGUF original: 427 tensores, escalas, tokenizador, metadatos y padding.
-- Inferencia directa desde el archivo comprimido en Apple Silicon mediante el loader propietario.
-- Verificación de integridad mediante SHA-256 tanto del archivo `.trits` como del GGUF restaurado.
-- Soporte de proyector de visión y decodificación especulativa como archivos opcionales distribuidos por Prism (no incluidos en el paquete).
-- Tool calling, function calling, agentes y capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto en ingles: las pruebas del autor usan ocho prompts en ingles y 256 tokens por chat.
+- Razonamiento y generacion de codigo: heredados del modelo base Qwen 3.5, aunque no hay evaluaciones publicadas en este repositorio.
+- Salida determinista verificable: cada ID generado, token siguiente y decision de parada coincide con la referencia de Prism Q2_0 (24/24 chats).
+- Ejecucion local en Apple Silicon con Metal, sin conexion a red una vez descargados el CLI y el archivo.
+- Restauracion exacta a GGUF: reconstruye los 427 tensores, bits de escala, tokenizador, metadatos y relleno, verificable contra el SHA-256 publicado por Prism.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito; no disponible.
 
 ## Casos de uso
 
-- Despliegue en portátiles Apple Silicon: el paquete de 1,8 GB más el loader permiten ejecutar un modelo de ~9B en un M4 Pro a unos 60 tokens/s, útil para asistentes locales sin GPU dedicada.
-- Distribución de modelos con ancho de banda limitado: el ahorro del 8,18% frente al GGUF oficial y del 24,11% frente a PQ2_0 reduce el coste de transferencia en pipelines de despliegue masivo.
-- Archivado y versionado de checkpoints: la restauración byte a byte con SHA-256 verificable permite almacenar y auditar el modelo sin riesgo de corrupción.
-- Investigación sobre compresión de pesos ternarios: el codificador basado en escala de bloque y recuentos de ceros sirve como referencia para estudiar la entropía residual de formatos de 1,58 bits.
-- Pruebas de equivalencia de runtimes: los 24/24 streams coincidentes con Q2_0 permiten validar implementaciones Metal alternativas contra el runtime de Prism.
-- Evaluación comparativa de packings: el benchmark incluido (PTQ1_0, PQ2_0, Q2_0 y Ternzip) facilita decidir qué formato usar según prioridad de tamaño, velocidad de carga o throughput.
-- Integración en flujos de CI que verifiquen artefactos de modelo: `./ternzip verify` comprueba la integridad sin escribir el GGUF en disco.
+- Ejecucion local de un 9B en Macs con poco margen de memoria: el paquete cabe en un presupuesto de 2 GB para pesos, embeddings, cache y reserva del decodificador (1.999.911.846 bytes medidos, con 88.154 bytes libres), lo que permite cargar el modelo en equipos donde un GGUF de 2 GB mas el overhead del runtime no cabria.
+- Prototipado offline en Apple Silicon: el CLI precompilado de 29,61 MB incluye Python, los codecs y el backend Metal, y funciona sin red tras la descarga, adecuado para entornos air-gapped o de campo.
+- Distribucion con ancho de banda limitado: el 8,18 % de ahorro (163 MB) reduce el coste de descarga y almacenamiento en espejos internos o despliegues masivos en flotas de Macs.
+- Verificacion de integridad en pipelines de MLOps: la restauracion produce un GGUF con SHA-256 conocido, lo que permite comprobar la cadena de custodia del modelo antes de servirlo.
+- Inferencia en modo bateria: el modo de espera por defecto consume el 7,9 % de un nucleo de CPU durante la generacion, frente al 98,9 % de `--fast`, util en portatiles sin conexion a corriente.
+- Comparacion reproducible de cuantizaciones: al restaurar exactamente el PTQ1_0 de Prism, sirve como referencia para validar que otras herramientas de compresion o cuantizacion no alteran las salidas.
+- Generacion de texto en ingles de uso general (resumenes, redaccion, chat) con 58-61 tokens/s en un M4 Pro de 48 GB, suficiente para uso interactivo.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un Apple M4 Pro, un stream greedy, ocho prompts en inglés repetidos en tres procesos frescos por configuración, hasta 256 tokens de salida, sin thinking ni especulación:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son de rendimiento del cargador y de velocidad de generacion, medidos por el autor en un M4 Pro de 48 GB con macOS 26.5:
 
-| Configuracion | Descarga (bytes) | Tokens/s (mediana) | Carga en caliente (mediana) | Bytes de pesos contados | Coincidencias vs Q2_0 |
-|---|---:|---:|---:|---:|---:|
-| Prism PTQ1_0 | 1.997.486.976 | 50,42 | 1,29 s | 2.053.638.719 | 24/24 |
-| Prism PQ2_0 (por defecto en Mac) | 2.416.851.840 | 55,16 | 1,52 s | 2.473.006.204 | 24/24 |
-| Prism Q2_0 | 2.556.640.128 | 55,09 | 1,53 s | 2.612.781.385 | referencia |
-| Ternzip v0.3.0 | 1.834.157.871 | 60,12 | 17,85 s | 1.999.911.846 | 24/24 |
+| Metrica | v0.3.0 | v0.3.1 |
+|---|---:|---:|
+| Arranque en caliente (mediana) | 17,51 s | 11,27 s |
+| Pico de memoria del proceso al arrancar | 5,372 GB | 2,876 GB |
+| Tokens/s en modo espera | no disponible | 58,83 |
+| Tokens/s con `--fast` | no disponible | 61,08 |
+| Chats con 60+ tokens/s (espera) | no disponible | 6/24 |
+| Chats con 60+ tokens/s (`--fast`) | no disponible | 23/24 |
+| Coincidencia exacta con Prism | no disponible | 24/24 |
 
-Comprobación adicional con el loader empaquetado en tres arranques: 59,94 tokens/s y 24/24 streams coincidentes. La tasa mediana de Ternzip está un 9,0% por encima de PQ2_0 y un 9,1% por encima de Q2_0. El ahorro de tamaño es del 24,11% frente a PQ2_0 y del 28,26% frente a Q2_0. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa de formatos en una sesion v0.3.0 con los mismos prompts:
+
+| Formato | Tamano de descarga (bytes) | Tokens/s (mediana) |
+|---|---:|---:|
+| Prism PTQ1_0 | 1.997.486.976 | 50,42 |
+| Prism PQ2_0 (por defecto en Mac) | 2.416.851.840 | 55,16 |
+| Prism Q2_0 | 2.556.640.128 | 55,09 |
+| Ternzip v0.3.0 | 1.834.157.871 | 60,12 |
+
+En una comparacion anterior independiente, Ternzip v0.3.0 midio 59,33 tokens/s frente a 53,09 de Prism Q2_0.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: 1,8 GB para el archivo `.trits`; 2,00 GB adicionales si se restaura el GGUF a disco (1.997.486.976 bytes).
-- GPU recomendadas: Apple Silicon con backend Metal arm64 (medido en M4 Pro). Para otras GPU no hay datos en la información disponible.
-- Consumer GPU: el tamaño de pesos (~2 GB) encaja en GPU de consumo con 4 GB o más de VRAM, pero solo el runtime Metal de Ternzip está documentado; los packings de Prism se ejecutan mediante su fork y Q2_0 también en llama.cpp b11556 o posterior.
-- Opciones de despliegue: loader Ternzip v0.3.0 (restauración e inferencia directa), fork de Prism para los packings PTQ1_0/PQ2_0/Q2_0, llama.cpp b11556+ para Q2_0.
-- Latencia y throughput: ~60 tokens/s en M4 Pro con decodificación de un solo token; carga en caliente de 17,85 s (frente a 1,29–1,53 s de los packings de Prism), coste atribuido al descomprimido en el arranque.
-- Requisitos de software del loader: CPython 3.14 y Rust estable instalados.
+- Presupuesto de memoria del modelo: 2 GB para pesos, embeddings, cache y reserva del decodificador; medido 1.999.911.846 bytes, con 88.154 bytes de margen.
+- Pico de memoria del proceso al arrancar: 2,876 GB en v0.3.1 (incluye otras asignaciones del proceso).
+- GPU: requiere Apple Silicon con Metal para el chat directo. Probado en un unico M4 Pro de 48 GB con macOS 26.5.
+- Macs de 8 GB: no probadas; la configuracion minima de RAM no esta establecida.
+- GPU NVIDIA/AMD: no soportadas por el cargador de chat; la restauracion a GGUF si es independiente de plataforma y permitiria usar llama.cpp, Ollama o vLLM sobre el GGUF restaurado (no documentado por el autor).
+- Espacio en disco: 2,00 GB adicionales para el GGUF restaurado, mas el archivo `.trits` de 1,83 GB.
+- Rendimiento: 58,83 tokens/s en modo espera y 61,08 tokens/s con `--fast`; 23 de 24 chats superan 60 tokens/s en modo rapido.
+- Toolchain para compilar desde fuente: CPython 3.14 y Rust estable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano descarga | Tokens/s (M4 Pro) | Licencia |
-|---|---|---:|---:|---:|---|
-| Ternzip 9B | ~9B ternario | `.trits` + loader propio | 1,83 GB | 60,12 | Apache 2.0 |
-| Prism Ternary Bonsai 2 9B PTQ1_0 | ~9B ternario | GGUF | 2,00 GB | 50,42 | Apache 2.0 |
-| Prism Ternary Bonsai 2 9B PQ2_0 | ~9B (2 bits) | GGUF | 2,42 GB | 55,16 | Apache 2.0 |
-| Prism Ternary Bonsai 2 9B Q2_0 | ~9B (2 bits) | GGUF | 2,56 GB | 55,09 | Apache 2.0 |
+| Modelo | Parametros | Cuantizacion | Tamano en disco | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Ternzip 9B (este) | 9B | Ternaria 1,58 bits, lossless | 1,83 GB | No disponible | Apache 2.0 | Cargador solo Apple Silicon; 58-61 tokens/s en M4 Pro |
+| Prism Ternary Bonsai 2 9B (PTQ1_0) | 9B | Ternaria 1,58 bits | 2,00 GB | No disponible | Apache 2.0 | Referencia original; 50,42 tokens/s en la misma sesion |
+| Prism Ternary Bonsai 2 9B (PQ2_0) | 9B | Ternaria, empaquetado PQ2_0 | 2,42 GB | No disponible | Apache 2.0 | Formato por defecto en Mac; 55,16 tokens/s |
+| Prism Ternary Bonsai 2 9B (Q2_0) | 9B | Q2_0 | 2,56 GB | No disponible | Apache 2.0 | 55,09 tokens/s |
 
-La comparación relevante es exclusivamente entre packings del mismo modelo, ya que Ternzip no introduce pesos distintos. Frente a alternativas de otros autores (por ejemplo modelos de ~9B en 4 bits), no hay datos de rendimiento o calidad en la información proporcionada.
+No se dispone de comparativas con modelos de 9B en FP16 o INT4 (por ejemplo, variantes de Qwen a 9B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Recompresión no oficial: Optimatech Labs modifica la distribución del archivo de Prism ML; no es un modelo validado por el autor original.
-- Dependencia de un loader propietario: la inferencia directa requiere el runtime Ternzip v0.3.0 y, para este archivo, un backend Metal arm64 descargado aparte; no hay soporte documentado para CUDA, ROCm ni otras plataformas.
-- Arranque lento: la carga en caliente medida es de 17,85 s frente a ~1,3–1,5 s de los packings de Prism, por el descomprimido en el inicio.
-- Incompatibilidad de versión: loaders anteriores a v0.3.0 esperan 1.860.057.576 bytes (archivo v0.2.0) y fallarán con este paquete.
-- Riesgo de alucinación: inherente al modelo base; no se han publicado evaluaciones de calidad o seguridad en la información disponible.
-- Idiomas: no se declaran idiomas soportados; los benchmarks usan exclusivamente prompts en inglés.
-- Contexto: la longitud de contexto del modelo base no está disponible en la información proporcionada.
-- Licencia: Apache 2.0 permite uso comercial, pero persisten las atribuciones a Prism ML (Bonsai) y Alibaba Cloud (Qwen3.5-9B), recogidas en `NOTICE.txt` y `QWEN-LICENSE.txt`.
-- Integridad: la restauración debe verificarse contra los SHA-256 publicados; cualquier discrepancia implica un archivo corrupto o un loader incorrecto.
+- El proyecto tiene 0 descargas y 0 likes en Hugging Face y fue creado y actualizado en noviembre de 2026; no hay auditoria externa ni revision por pares de las afirmaciones de rendimiento.
+- El chat directo solo funciona en Apple Silicon con Metal; no hay soporte documentado para CUDA, ROCm ni CPU generica.
+- El CLI de macOS usa firma ad hoc y no esta notarizado por Apple; requiere desactivar la advertencia de desarrollador no identificado y verificar el SHA-256 antes de ejecutarlo.
+- Las mediciones se hicieron en un unico M4 Pro de 48 GB; no se ha establecido la configuracion minima de RAM y los Macs de 8 GB no se han probado.
+- La duracion de bateria en modo espera no se ha medido.
+- El modelo base es ternario (1,58 bits), lo que implica una perdida de calidad frente a pesos FP16 no cuantificada en este repositorio; no hay benchmarks de calidad publicados.
+- Los idiomas soportados no estan documentados; las pruebas del autor son solo en ingles.
+- La longitud de contexto no esta documentada; el presupuesto de 2 GB no incluye el overhead de contextos largos.
+- Riesgo de alucinacion y sesgos del modelo base Qwen 3.5: no evaluados en este repositorio.
+- Licencia Apache 2.0 en el paquete, heredada del modelo base; conviene verificar las condiciones de la model card de Prism ML antes de uso comercial.
+- El formato `.trits` es propietario: sin el cargador de Ternzip no se puede leer el archivo, lo que introduce dependencia de un unico proveedor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/optimatechlabs/ternzip-9b
-- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf
-- GGUF oficial (revisión fijada): https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/blob/82265ccc78ddaac4700286a35e9badcc32376dd9/Ternary-Bonsai-2-9B-PTQ1_0.gguf
-- Manifiesto SHA-256 de Prism: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/blob/82265ccc78ddaac4700286a35e9badcc32376dd9/SHA256SUMS
-- Guía de packing de Prism: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf#choosing-a-packing
-- Repositorio del loader (v0.3.0): https://github.com/Optimatech-Labs-LLC/ternzip/tree/v0.3.0
-- Datos de benchmark: https://github.com/Optimatech-Labs-LLC/ternzip/blob/v0.3.0/benchmark-9b.json
+- Repositorio en Hugging Face: https://huggingface.co/optimatechlabs/ternzip-9b
+- Archivo del modelo: https://huggingface.co/optimatechlabs/ternzip-9b/resolve/main/ternzip-9b.trits?download=true
+- Checksums del archivo: https://huggingface.co/optimatechlabs/ternzip-9b/blob/main/SHA256SUMS
+- Modelo base en Hugging Face: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf
+- Guia de empaquetado de Prism: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf#choosing-a-packing
+- Checksums de Prism: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf/blob/82265ccc78ddaac4700286a35e9badcc32376dd9/SHA256SUMS
+- Release v0.3.1 en GitHub: https://github.com/Optimatech-Labs-LLC/ternzip/releases/tag/v0.3.1
+- Codigo del cargador v0.3.1: https://github.com/Optimatech-Labs-LLC/ternzip/tree/v0.3.1
+- Instalacion desde fuente: https://github.com/Optimatech-Labs-LLC/ternzip/tree/v0.3.1#restore-ternary-bonsai-2-9b
+- Mediciones de arranque: https://github.com/Optimatech-Labs-LLC/ternzip/blob/v0.3.1/9B-STARTUP.md
+- Benchmarks por chat: https://github.com/Optimatech-Labs-LLC/ternzip/blob/v0.3.1/benchmark-9b-wait.json
+- Benchmarks v0.3.0: https://github.com/Optimatech-Labs-LLC/ternzip/blob/v0.3.0/benchmark-9b.json
+- CLI para macOS arm64: https://github.com/Optimatech-Labs-LLC/ternzip/releases/download/v0.3.1/ternzip-macos-arm64-v0.3.1.tar.gz
+- Checksums del release: https://github.com/Optimatech-Labs-LLC/ternzip/releases/download/v0.3.1/SHA256SUMS-v0.3.1.txt
+- Instrucciones de Apple para abrir apps no notarizadas: https://support.apple.com/en-us/102445

@@ -2,124 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini-WARMIND-FLARE es un paquete de inferencia precompilado y firmado para servir el modelo `jcartu/Inkling-2-Mini-WARMIND`, una variante "abliterated" (con las direcciones de rechazo suprimidas) de `thinkingmachines/Inkling-2-Mini`. Lo publica JMNI-Labs como artefacto listo para ejecutar sobre el motor NVIDIA Flare (hyperflare-inference), orientado especificamente a un unico nodo DGX Spark con GPU GB10 (arquitectura SM121, 121 GiB de memoria unificada). El paquete no es un modelo nuevo en sentido estricto: es una distribucion empaquetada con pesos cuantizados, kernels parcheados y una configuracion de despliegue afinada para hardware Blackwell de escritorio.
+Inkling 2 Mini WARMIND FLARE es un paquete de inferencia precompilado por JMNI-Labs que sirve el modelo `jcartu/Inkling-2-Mini-WARMIND`, una variante ORTH4C con preservación de abstención derivada del modelo multimodal `thinkingmachines/Inkling-2-Mini`. El paquete no es un modelo nuevo en sentido estricto: es un artefacto de despliegue optimizado con el runtime Flare (hyperflare-inference de NVIDIA) que combina el modelo objetivo con un drafter de difusión por bloques de cinco capas, `incoai/Inkling-2-Mini-DFlash2`, para decodificación especulativa de siete tokens por ronda.
 
-La relevancia tecnica esta en la combinacion de optimizaciones: cuantizacion NVFP4 en las proyecciones Q, Gate, O y las 24 capas MoE (W4A16), MXFP8 en la LM head y el cuerpo DSpark, BF16 exacto en K, V y las proyecciones Rel+Sink, y decodificacion especulativa con 7 borradores DSpark y verificacion adaptativa. Todo ello mantiene una calidad practicamente identica al baseline BF16 en las pruebas publicadas (GSM8K 97,00 % frente a 96,50 %) mientras reduce los pesos a 16,2 GiB y permite una cache KV de 85,5 GiB, equivalente a 4.313.088 tokens.
+La arquitectura subyacente es un transformer con bucles (looped transformer) de tipo MoE: 24 capas físicas que se despliegan como 48 capas lógicas, con capacidades de visión y uso de herramientas TML. El paquete FLARE incluye dos ramas de hardware: `gb202-tp1` para una única RTX 5090 (32 GiB, SM120) y `gb10-tp1` para una DGX Spark (GB10, SM121, 121 GiB). Ambas preservan la precisión del checkpoint original (BF16 en `lm_head`, MXFP8 en las capas L20-23 y expertos NVFP4) y aplican caché KV en formato NVFP4 `4o6k`.
 
-El modelo base es un transformer con mezcla de expertos (MoE) y estructura "looped" (reutilizacion de capas), con capacidades multimodales de entrada imagen-texto y contexto declarado de hasta 1M tokens en esta configuracion. La licencia Apache-2.0 cubre pesos base, pesos abliterated y el motor Flare, lo que facilita su uso comercial, aunque el paquete esta fuertemente acoplado a hardware GB10/DGX Spark.
+La relevancia actual reside en que demuestra inferencia de un MoE multimodal con contexto declarado de 1M tokens sobre hardware de consumo (RTX 5090), con throughput agregado medido de hasta 1.528,8 tok/s a concurrencia 16 y una tasa de acierto de 188/200 en GSM8K emparejado. El repositorio ocupa 20,2 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas "looped" (segun etiquetas del autor); vision integrada; decodificacion especulativa DSpark de 7 borradores |
+| Arquitectura | Transformer con bucles (looped transformer) MoE, 24 capas fisicas a 48 logicas, con vision y tool use TML |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE de 24 capas, sin cifra publicada) |
-| Longitud de contexto | 1M tokens (configuracion `gb10-tp1`); cache KV de 4.313.088 tokens |
-| Tipos de cuantizacion | NVFP4 (Q+Gate, O, 24 capas MoE, W4A16 con `a4_prefill`); MXFP8 (LM head y cuerpo DSpark); BF16 exacto (K, V, Rel+Sink); FP8 nativo (KV objetivo) |
+| Parametros activos | no disponible (MoE, sin desglose publicado) |
+| Longitud de contexto | 1M tokens (declarado); validado con passkey hasta 855K |
+| Tipos de cuantizacion | MXFP8 (capas L20-23), NVFP4 (expertos), NVFP4 `4o6k` para KV cache, `--online-mxfp8`, BF16 en `lm_head` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Paquete Flare propietario sobre rama `gb10-tp1`; pesos cuantizados NVFP4/MXFP8/BF16; sin GGUF ni safetensors estandar publicados en la informacion disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Paquete Flare (ramas `gb202-tp1` y `gb10-tp1`); pesos base derivados de safetensors del modelo original |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer con mezcla de expertos y estructura "looped", con soporte de entrada imagen-texto. La variante WARMIND aplica una abliteration "orth4c" que preserva la abstencion: modifica unicamente las 20 proyecciones BF16 `layers.{4..23}.attn.wo_ud.weight`, manteniendo intactos todos los expertos, la torre de vision y los pesos DSpark de 3 capas y 7 borradores. Segun el autor, esta intervencion elimina rechazos falsos en prompts benignos manteniendo la abstencion honesta ante preguntas factuales sin respuesta.
+El modelo objetivo es una variante ORTH4C de `thinkingmachines/Inkling-2-Mini` (commit `f6a35774`), un transformer con bucles en el que 24 capas fisicas se ejecutan como 48 capas logicas, con mezcla de expertos (MoE) y capacidades multimodales (image-text-to-text). La variante WARMIND anade preservacion de abstención, es decir, el modelo mantiene la capacidad de no responder cuando no dispone de información suficiente. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-El paquete FLARE anade una capa de optimizacion de inferencia: cuantizacion NVFP4 en las proyecciones de atencion y MoE con activaciones de 4 bits en prefill (`a4_prefill` de copia unica), MXFP8 en la LM head y el cuerpo DSpark, BF16 exacto en K, V y Rel+Sink, y una verificacion con anillo rotado de 10 entradas de copia cero. Incluye un parche a FlashInfer (`patches/flashinfer-b12x-situ-mxfp8-a4prefill.patch`, commit fijado `1d76585b`, referencia `flashinfer-ai/flashinfer#9821`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El paquete FLARE incorpora innovaciones de inferencia destacables: decodificación especulativa con un drafter de difusión por bloques de cinco capas (DFlash2) que propone siete tokens por ronda; kernels `b12x.moe.situ_moe` con escalas CSF inline sin pérdida; atención relativa 4D-TMA para SM120; Split-K QKV en Tensor Cores para decodificación; `VecResidualMixKernel`; commit de verificación por lotes; y poda de cubins. En la rama `gb10-tp1` se anaden convoluciones causales de decodificación fusionadas con compuertas de bucle y verificación estocástica fusionada en Triton.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento ("thinking") segun los tags y las pruebas de esfuerzo variable (`default-effort`, `zero-effort`).
-- Procesamiento de imagenes: pipeline `image-text-to-text`, soporte de hasta 4 imagenes concurrentes y vision entre fragmentos (cross-chunk vision).
-- Razonamiento matematico: GSM8K con 97,00 % en la configuracion cuantizada.
-- Razonamiento sobre contexto largo: prueba LAVD con prompt de 48K caracteres, 10/10 exactas.
-- Decodificacion especulativa integrada (DSpark, 7 borradores) con verificacion adaptativa (`--mtp-adaptive-verification`, alpha configurable).
-- Abliteration con abstencion preservada: responde a prompts de educacion en seguridad y creativos benignos sin rechazos falsos, manteniendo abstencion ante consultas factuales sin respuesta.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; las pruebas registran `0` CJK en la medicion de coding peak, pero no se declaran idiomas soportados.
+- Generación de texto y razonamiento multi-paso, con modo de razonamiento en streaming (etiquetas think).
+- Generación de código: validado en pruebas de coding peak y en el conjunto `code2` de abbench.
+- Matemáticas: 188/200 en GSM8K emparejado y 30/30 en MATH20/HARD10 en verificación exacta greedy.
+- Visión: pipeline image-text-to-text, suite de visión con 5/5 PASS.
+- Uso de herramientas (tool calling) mediante el sistema TML, con prueba de tool use superada.
+- Recuperación de contexto largo: needle-in-a-haystack 24/24 PASS hasta 855K tokens.
+- Concurrencia aislada: 8/8 PASS en aislamiento de sesiones concurrentes a C=8, sin fugas.
+- Multilingüe: no disponible (no se documentan idiomas soportados).
 
 ## Casos de uso
 
-- Despliegue local de razonamiento multimodal en un unico DGX Spark: el paquete arranca en 16 s con 16,2 GiB de pesos y 85,5 GiB de cache KV, lo que permite servir un modelo de contexto largo y vision en hardware de escritorio Blackwell sin infraestructura de centro de datos.
-- Analisis de documentos extensos: con 1M de contexto y 4,31M de tokens KV disponibles, se pueden procesar informes, expedientes o bases de codigo completas en una sola sesion; la prueba LAVD de 48K caracteres con 10/10 exactas respalda el rendimiento en contexto largo.
-- Asistencia de programacion interactiva: el modo `--coding-peak` alcanza una mediana de 74,5 tok/s (maximo 78,8) con C1, adecuado para autocompletado y generacion de codigo en un IDE o pipeline de CI/CD local.
-- Servicio de chat multiusuario en estacion de trabajo: el throughput agregado llega a 368,1 tok/s con C32 a 8K de contexto y 357,5 tok/s a 32K, lo que permite atender decenas de conversaciones concurrentes en un solo nodo.
-- Procesamiento por lotes de imagenes y texto: con 4 imagenes concurrentes y prefill de 4.096 tokens por fragmento, es viable clasificar, describir o extraer informacion de lotes de capturas, facturas o diagramas.
-- Investigacion sobre abliteration y seguridad: la variante WARMIND permite estudiar el comportamiento de rechazo y abstencion en modelos abliterated manteniendo el resto de pesos identicos al stock, util para evaluaciones de alineamiento reproducibles.
-- Evaluacion de tecnicas de cuantizacion y decodificacion especulativa: el paquete expone configuraciones NVFP4, MXFP8, BF16 y DSpark con metricas de latencia y calidad, lo que sirve como banco de pruebas para comparar esquemas de compresion en Blackwell.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens y mantiene abstención cuando no dispone de información, lo que reduce respuestas inventadas en dominios regulados.
+- Generación de código en producción: soporta tool calling y ha demostrado 451,1 tok/s en `realwork` coding a C=1, adecuado para integrarse en pipelines de CI/CD y asistentes de IDE.
+- Análisis de documentos largos con visión: al ser image-text-to-text y soportar 855K tokens de contexto validado, puede procesar informes escaneados, contratos o expedientes completos en una sola pasada.
+- Razonamiento matemático verificado: con 94% en GSM8K y 100% en MATH20/HARD10, es apto para tutores automáticos o validación de cálculos en flujos financieros.
+- Despliegue en estación de trabajo con GPU de consumo: la rama `gb202-tp1` cabe en una RTX 5090 de 32 GiB con 18,6 GiB de pesos (21,02 GiB cargados) y 9,77 GiB para KV, lo que permite prototipado local sin clúster.
+- Servicio de inferencia de alta concurrencia: con 1.528,8 tok/s a C=16 y contexto 0, es adecuado para backends de chat o generación masiva en una sola GPU.
+- Procesamiento por lotes en DGX Spark: la rama `gb10-tp1` soporta 5.171.200 tokens KV y capacidad especulativa de 256, útil para cargas batch de documentos largos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un unico ASUS GX10 / DGX Spark (GB10, techo de GPU 0-2350 MHz), con `--mtp-draft-tokens 7 --mtp-adaptive-verification --mtp-adaptive-verification-alpha 0.85`, temperatura 1, celdas de 20 s y maximo 2048 tokens de salida:
+Throughput agregado de decodificación (tok/s, LIL Bench 0.8.0, RTX 5090 32 GiB):
 
-| Metrica | Resultado (`gb10-tp1`) |
-|---|---|
-| Arranque / pesos / cache KV | 16 s / 16,2 GiB / 85,5 GiB (4.313.088 tokens KV) |
-| Decodificacion simple C1 / C4 / C16 | 49,7 / 100,1 / 186,1 tok/s |
-| Prefill en frio 8K / 32K | 4.848 / 4.537 tok/s |
-| Coding peak (`cc1`, 5/5 ejecuciones) | mediana 74,5; media 73,7; maximo 78,8 tok/s |
-| Prefill de cliente 8K / 32K / 128K | 4.062 / 4.258 / 3.181 tok/s |
-| Adaptativo alpha=0,50 (C1 / C4 / C16) | 64,2 / 104,4 / 227,7 tok/s |
-| Adaptativo alpha=0,85 (C1 / C4 / C16) | 63,1 / 104,7 / 227,2 tok/s |
+| Contexto \ Concurrencia | C=1 | C=4 | C=8 | C=16 |
+|---|---:|---:|---:|---:|
+| 0 | 254,4 | 690,4 | 1.058,8 | 1.528,8 |
+| 8k | 267,6 | 692,1 | 1.042,9 | 1.562,4 |
+| 32k | 254,6 | 645,9 | 1.003,7 | 1.354,0 |
 
-Throughput agregado de decodificacion (tok/s, alpha=0,85):
+Coding peak (5 ejecuciones secuenciales C=1): mediana 484,3 tok/s, media 482,1, máximo 530,8, mínimo 421,1, 0 ejecuciones CJK.
 
-| Contexto | C1 | C2 | C4 | C8 | C16 | C32 |
-|---|---:|---:|---:|---:|---:|---:|
-| 8K | 52,7 | 72,0 | 113,9 | 169,2 | 258,8 | 368,1 |
-| 32K | 50,2 | 68,8 | 111,2 | 159,4 | 239,1 | 357,5 |
+Prefill (Scout Requests):
 
-Precision y cualificacion frente al baseline BF16 exacto:
+| Contexto | Tokens | TTFT (s) | Prefill cliente (tok/s) |
+|---|---:|---:|---:|
+| 8k | 8.191 | 0,50 | 16.328 (warm 23.513) |
+| 32k | 32.291 | 1,51 | 21.417 (warm 22.978) |
+| 64k | 64.433 | 3,16 | 20.389 |
 
-| Prueba | Resultado |
-|---|---|
-| GSM8K pareado (200 items, temp=0, C=16) | 97,00 % (194/200) frente a 96,50 % (193/200) del stock; +0,50 pp, 1 frente a 2 fallos, McNemar exacto p=1,0, 0 ilegibles, 0 truncamientos |
-| LAVD de contexto largo (prompt de 48K caracteres, 10 ejecuciones, C=10) | 10/10 exactas (100,0 %), 0 fallos, 0 truncamientos |
-| `tests/server/test_inkling2.py` | 13/14 superadas; el fallo `test_four_images_and_four_concurrent_image_requests[default-effort]` alcanzo el limite de 1024 tokens por razonamiento mas largo; `[zero-effort]` y vision entre fragmentos superadas |
-
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
+Calidad: GSM8K emparejado 188/200 (94,0%) a t=0,0, C=16, seed 42, con 2.078,8 tok/s agregados y +0,5 pp frente al control FP8 KV (187/200, McNemar p=1,0); MATH20/HARD10 30/30 (100%); needle-in-a-haystack 24/24 PASS hasta 855K; aislamiento cross-talk 8/8 PASS; suite Flare Server y Vision 5/5 PASS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,2 GiB de pesos mas 85,5 GiB de cache KV en la configuracion `C32` (cap=256); el total encaja en los 121 GiB de memoria unificada del GB10.
-- GPU recomendada: NVIDIA GB10 (DGX Spark, SM121); el paquete esta construido y firmado para esa plataforma.
-- Cabe en GPU de consumo: no en el sentido habitual; requiere el nodo DGX Spark o hardware Blackwell con memoria unificada equivalente. No se documenta soporte para RTX 4090, A100 ni H100.
-- Opciones de despliegue: motor NVIDIA Flare (hyperflare-inference) mediante `flare run`; FlashInfer con el parche `b12x` fijado al commit `1d76585b`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: arranque de 16 s; decodificacion de 49,7 tok/s en C1 y hasta 368,1 tok/s agregados en C32 a 8K; prefill de cliente entre 3.181 y 4.258 tok/s segun contexto.
-- Requisito de firma: el paquete esta firmado con una clave de desarrollo local (huella `8767df4d...`); la primera ejecucion exige `--publisher-keys publisher.json --dangerously-approve-key 8767df4db5b3620838e06e8f41bbb23924ce58bd57d2d24337f4b7715c7f751d --dangerously-accept-publisher local-development`.
+- VRAM estimada: 18,6 GiB de pesos (21,02 GiB cargados) más 9,77 GiB para 917.504 tokens KV en la rama `gb202-tp1`; en `gb10-tp1` se dispone de 121 GiB y 5.171.200 tokens KV.
+- GPU recomendadas: NVIDIA RTX 5090 (GB202, SM120, 32 GiB) para `gb202-tp1`; NVIDIA DGX Spark (GB10, SM121, 121 GiB) para `gb10-tp1`.
+- Cabe en GPU de consumo: sí, en una RTX 5090 con 32 GiB; arranque en frío de 5,09 s.
+- Opciones de despliegue: runtime Flare (`flare run JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE --revision gb202-tp1`), servidor en el puerto 8000 con `max_concurrency=16`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 0,50 s a 8k, 1,51 s a 32k y 3,16 s a 64k; decodificación de 254,4 a 1.528,8 tok/s según concurrencia y contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-WARMIND-FLARE (`gb10-tp1`) | no disponible (MoE, 24 capas) | 1M | Apache-2.0 | Paquete Flare para GB10/DGX Spark | NVFP4 + MXFP8, DSpark 7 borradores, abliterated |
-| Inkling-2-Mini-FLARE (stock) | no disponible | 1M (misma configuracion) | Apache-2.0 | Paquete Flare para GB10 | Version sin abliterar del mismo empaquetado |
-| Inkling-2-Mini-WARMIND-FLARE-gb202 | no disponible | no disponible | Apache-2.0 | Paquete Flare para GB202 | Referencia del autor para GPU GB202 |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Apache-2.0 | Pesos originales en Hugging Face | Modelo base sin cuantizar ni empaquetar |
+| Inkling-2-Mini-WARMIND-FLARE (este) | no disponible (24→48 capas MoE) | 1M | GSM8K 94,0%; 1.528,8 tok/s C=16 | Apache 2.0 | Paquete Flare, 2 ramas de hardware |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| jcartu/Inkling-2-Mini-WARMIND (objetivo) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| incoai/Inkling-2-Mini-DFlash2 (drafter) | no disponible (5 capas) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de benchmarks ni especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- La abliteration modifica 20 proyecciones de atencion y puede alterar el comportamiento de seguridad del modelo original; el autor afirma preservar la abstencion, pero no se aportan evaluaciones independientes de seguridad.
-- Riesgo de alucinacion: no se han publicado estudios especificos; el modelo base es de tipo generativo y el empaquetado no incluye salvaguardas adicionales.
-- Idiomas soportados no declarados; no hay garantia de calidad fuera de los idiomas del entrenamiento original.
-- El paquete esta acoplado a hardware GB10 (DGX Spark) y al motor Flare con FlashInfer parcheado; no es portable a otras GPUs ni a motores de inferencia estandar.
-- La firma usa una clave de desarrollo local y requiere aceptar explicitamente flags `--dangerously-*` en el primer arranque; no se ofrece una cadena de confianza de produccion.
-- El fallo en una de las pruebas de servidor (limite de 1024 tokens con razonamiento mas largo en `default-effort`) sugiere que solicitudes con esfuerzo de razonamiento alto pueden exceder presupuestos de salida ajustados.
-- La licencia Apache-2.0 permite uso comercial, pero el cumplimiento debe verificar el aviso `NOTICE` y las condiciones de los pesos base de Thinking Machines.
-- No se documentan parametros totales ni activos, lo que dificulta estimar costes fuera del hardware de referencia.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: mitigado parcialmente por la variante ORTH4C con preservación de abstención, pero no eliminado; el modelo puede generar contenido incorrecto en dominios fuera de su distribución.
+- Limitaciones de contexto: el contexto declarado es de 1M tokens, pero la validación de passkey solo llega a 855K; el rendimiento más allá de ese umbral no está verificado.
+- Idiomas: no se documentan los idiomas soportados, lo que impide garantizar calidad multilingüe.
+- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, no indicada en la información disponible.
+- Dependencia de hardware específico: el paquete solo incluye ramas para SM120 (RTX 5090) y SM121 (DGX Spark); no es portable a otras GPU sin recompilación.
+- Firma de producción: el primer arranque headless requiere aceptar explícitamente la clave del publicador `JMNI-Labs` con `--dangerously-accept-publisher` y `--dangerously-approve-key`.
+- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación comunitaria independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE
-- Rama ejecutable `gb10-tp1`: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE/tree/gb10-tp1
-- Modelo base abliterated: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND
+- Hugging Face: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE
+- Modelo base objetivo: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paquete stock equivalente: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-FLARE
-- Paquete de referencia GB202: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND-FLARE-gb202
-- Motor NVIDIA Flare: https://github.com/NVIDIA/hyperflare-inference
-- Parche FlashInfer `b12x`: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE/blob/main/patches/flashinfer-b12x-situ-mxfp8-a4prefill.patch
-- Pull request de referencia FlashInfer: https://github.com/flashinfer-ai/flashinfer/pull/9821
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Drafter especulativo: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -5,7 +5,7 @@
   "author": "soumyarupsarkar",
   "url": "https://huggingface.co/soumyarupsarkar/Inkling-2-Mini-Derisked-Penance",
   "created_at": "2026-12-02T05:47:03.000Z",
-  "updated_at": "2026-12-09T03:36:38.000Z",
+  "updated_at": "2026-12-14T05:24:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 90,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",

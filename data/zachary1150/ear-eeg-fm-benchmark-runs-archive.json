@@ -38,31 +38,5 @@
   "renamed_to": "Zachary1150/ear-eeg-fm-benchmark-dev-archive",
   "renamed_at": "2026-12-07T06:15:32.746Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Zachary1150/ear-eeg-fm-benchmark-model · Hugging Face",
-      "url": "https://huggingface.co/Zachary1150/ear-eeg-fm-benchmark-model",
-      "snippet": "ear-eeg-fm-benchmark-model like 0 Model card Files Files and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Zachary1150/ear-eeg-fm-benchmark-runs-archive · Hugging Face",
-      "url": "https://huggingface.co/Zachary1150/ear-eeg-fm-benchmark-runs-archive",
-      "snippet": "Run outputs (checkpoints, metrics, predictions, configs, logs) of the Ear-EEG foundation-model benchmark that are no longer in active use: data-efficiency and label-budget runs, personalization runs, early pilots, smoke tests and legacy run layouts. They were copied here from the training clusters ..."
-    },
-    {
-      "title": "GitHub - xw1216/EEG-FM-Bench",
-      "url": "https://github.com/xw1216/EEG-FM-Bench",
-      "snippet": "EEG-FM-Bench addresses a critical gap in neuroscience AI research: the lack of standardized evaluation frameworks for EEG foundation models. As these models rapidly proliferate, inconsistent evaluation methods have made fair comparisons nearly impossible, hindering scientific progress."
-    },
-    {
-      "title": "[2508.17742] EEG-FM-Bench: A Comprehensive Benchmark for the Systematic ...",
-      "url": "https://arxiv.org/abs/2508.17742",
-      "snippet": "Current evaluations rely on inconsistent protocols that render cross-model comparisons unreliable, while a lack of diagnostic analyses obscures the internal mechanisms driving transfer efficiency and scaling behaviors. To address this, we introduce &#92;textbf {EEG-FM-Bench}, a unified system for the standardized evaluation of EEG-FMs."
-    },
-    {
-      "title": "EEG-FM-Bench: A Comprehensive Benchmark for the Systematic Evaluation ...",
-      "url": "https://arxiv.org/html/2508.17742v2",
-      "snippet": "Current evaluations rely on inconsistent protocols that render cross-model comparisons unreliable, while a lack of diagnostic analyses obscures the internal mechanisms driving transfer efficiency and scaling behaviors. To address this, we introduce EEG-FM-Bench, a unified system for the standardized evaluation of EEG-FMs."
-    }
-  ]
+  "sources": []
 }

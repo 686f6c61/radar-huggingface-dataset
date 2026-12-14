@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "PiotrSty/HIP-BEAT-v6-256k",
+  "slug": "piotrsty-hip-beat-v6-256k",
+  "author": "PiotrSty",
+  "url": "https://huggingface.co/PiotrSty/HIP-BEAT-v6-256k",
+  "created_at": "2026-12-14T16:18:18.000Z",
+  "updated_at": "2026-12-14T16:18:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PiotrSty/gollem-v6-250m-sae-res-v6 · Hugging Face",
+      "url": "https://huggingface.co/PiotrSty/gollem-v6-250m-sae-res-v6",
+      "snippet": "TopK SAEs on the post-block residual stream of SlayerLab/GoLLeM-v6-250M, one per layer, 20 layers. d_in 960 -> d_sae 7680 (8x), …Read more"
+    },
+    {
+      "title": "Model Beats — LLM rankings, benchmarks & hardware fit",
+      "url": "http://modelbeats.com/",
+      "snippet": "Oct 26, 2026 · The state of language models: rankings, releases and benchmark movement across every major LLM."
+    },
+    {
+      "title": "Model Explorer · Model Beats",
+      "url": "https://modelbeats.com/models",
+      "snippet": "Filters open models whose Q4 quant fits in VRAM/unified memory. Filter every tracked LLM by openness, size, capabilities and your …Read more"
+    },
+    {
+      "title": "PiotrSty (Piotr Styla) - Hugging Face",
+      "url": "https://huggingface.co/PiotrSty",
+      "snippet": "PiotrSty/saos-polish-court-judgments ... PiotrSty/wolne-lektury-polish-literature-corpus ... PiotrSty/nimoz-museum-objects-corpus ...Read more"
+    }
+  ]
+}

@@ -2,49 +2,55 @@
 
 ## Resumen
 
-Qwen3.5-0.8B COVAS:NEXT Action Router (GGUF) es un modelo derivado de Qwen3.5-0.8B, publicado por el usuario lucaelin, que ha sido ajustado finamente para funcionar como enrutador de acciones ("action router") dentro del ecosistema COVAS:NEXT. No es un modelo de propósito general: su tarea es decidir, a partir de una entrada conversacional, qué acción tipada debe ejecutarse, expresada mediante un DSL tipado ("Typed-DSL"). El paquete se distribuye como pesos GGUF cuantizados en Q4_K_M acompañados de una cabeza MLP congelada de 32 unidades y activación tanh, que actúa como decisor de prefill.
+`lucaelin/qwen35-0.8b-action-router-gguf` es un repositorio de pesos cuantizados en formato GGUF y adaptadores LoRA en F16 construidos sobre el modelo base Qwen3.5-0.8B. Lo publica el usuario lucaelin y está orientado a un caso de uso muy concreto: servir como enrutador de acciones (*action router*) para el plugin `COVAS-Labs/plugin-local-actions`, un componente de la plataforma COVAS:NEXT. El repositorio no contiene un modelo nuevo entrenado desde cero, sino un conjunto de adaptadores LoRA especializados que se cargan dinámicamente sobre una única copia en memoria del modelo base cuantizado en `Q4_K_M`.
 
-El modelo base Qwen3.5-0.8B pertenece a la familia Qwen3.5, de la que no se dispone de ficha técnica en la información proporcionada. El artefacto publicado tiene 772.845.888 parámetros totales según los datos de safetensors, lo que lo sitúa en la gama sub-1B, adecuada para despliegue en entornos con recursos limitados y para inferencia de baja latencia en pipelines de agentes.
+La propuesta técnica es relevante porque demuestra un patrón de despliegue eficiente: un modelo base de 0,8B parámetros en cuantización 4 bits actúa como sustrato compartido para cuatro adaptadores LoRA F16 de rango 16, cada uno especializado en una tarea distinta (enrutado de tool calls, respuestas habladas en diez idiomas, QA cerrado sobre contexto comprimido y reacciones a eventos). Todo ello se gestiona mediante `llama_set_adapters_lora` de llama.cpp, lo que permite alternar comportamientos sin recargar los pesos base.
 
-La relevancia de esta ficha es acotada: se trata de un componente especializado de un plugin concreto (COVAS-Labs/plugin-local-actions), no de un modelo generalista. Su interés para desarrolladores radica en el patrón de diseño (modelo pequeño + cabeza de decisión congelada + DSL tipado) y en la disponibilidad de pesos GGUF listos para llama.cpp, con licencia Apache 2.0.
+El repositorio ocupa 2,4 GB e incluye la release activa v0.7.0 junto con artefactos históricos de versiones anteriores (V3.1, V4, R1, R2). La licencia declarada es Apache 2.0. No se dispone de información sobre el pipeline, los idiomas soportados ni los parámetros verificados del modelo base más allá de lo que indica su nombre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-0.8B) con cabeza MLP de decisión de prefill (32 unidades, tanh) |
-| Parametros totales | 772.845.888 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (modelo base Qwen3.5-0.8B); adaptadores LoRA sobre el base |
+| Parametros totales | 0,8B en el modelo base (según el nombre del repositorio; no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base en Q4_K_M; adaptadores LoRA en F16 |
+| Idiomas soportados | No disponible en los metadatos; el adaptador de respuestas habladas declara 10 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (model-q4_k_m.gguf); head.json y freeze.json como artefactos auxiliares |
+| Formato de pesos | GGUF (base y adaptadores) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Qwen3.5-0.8B más allá de su tamaño (sub-1B). El artefacto publicado combina dos piezas: por un lado, los pesos del modelo ajustado para enrutamiento de acciones en formato GGUF Q4_K_M, generados con llama.cpp en la versión de build b12823; por otro, una cabeza MLP congelada de 32 unidades con activación tanh que decide el prefill, junto con unos parámetros de puerta normalizados por K también congelados (freeze.json). El ajuste fino se orienta a producir salidas en un DSL tipado que el plugin local-actions pueda interpretar como acciones ejecutables.
+El modelo base es Qwen3.5-0.8B, un transformer de 0,8B parámetros del que este repositorio solo distribuye la versión cuantizada en `Q4_K_M`. Sobre ese base se han entrenado cuatro adaptadores LoRA de rango 16 y precisión F16, cada uno con su propia configuración de entrenamiento documentada en la model card:
 
-No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones de decodificación (especulativa, atención lineal, etc.). La innovación principal, tal como se describe, es el propio esquema de enrutamiento: un modelo pequeño genera una decisión estructurada y una cabeza MLP congelada controla el prefill, lo que sugiere un diseño de dos etapas pensado para latencia baja y comportamiento determinista en la selección de acciones.
+- `router-adapter-v5-f16.gguf`: adaptador V5 para tool calling con DSL tipado y triaje de 4 vías, entrenado con configuración `v5-r16-b8-w14` en la época 1.
+- `qwen35-toolresponse-r3-epoch-1-f16.gguf`: adaptador de respuestas habladas de tool calls en 10 idiomas, configuración `r3-r16-lr6e5`, época 1.
+- `qwen35-context-qa-r1-epoch-2-f16.gguf`: adaptador de QA cerrado sobre contexto comprimido para RAG, configuración `r1-r16-lr6e5`, época 2.
+- `qwen35-event-reactions-r1-epoch-2-f16.gguf`: adaptador de reacciones a eventos en personaje, configuración `r1-r16-lr6e5`, época 2.
+
+La innovación técnica principal no está en el entrenamiento sino en el mecanismo de despliegue: los cuatro adaptadores comparten una única instancia del modelo base en memoria mediante `llama_set_adapters_lora`, lo que reduce el consumo de VRAM frente a cargar cuatro modelos independientes. No se documentan en la información disponible el número de tokens de entrenamiento, la composición de los datasets ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Enrutamiento de acciones: dado un turno de entrada, el modelo produce una acción en un DSL tipado que el plugin COVAS:NEXT puede ejecutar.
-- Decisión de prefill: la cabeza MLP de 32 unidades con tanh selecciona o condiciona el prefill de la generación.
-- Integración con llama.cpp: los pesos GGUF están preparados para el runtime de llama.cpp (build b12823).
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible indica que puede servirse a través de endpoints compatibles.
-- Carácter conversacional: la etiqueta conversational sugiere uso en diálogo, aunque la función principal es el enrutamiento.
-- Generación de texto general, razonamiento, código, matemáticas, visión, tool calling genérico, agentes multi-paso y capacidades multilingües: no disponible en la información proporcionada.
+- Enrutado de acciones y tool calling mediante un DSL tipado, con capacidad de triaje de 4 vías (adaptador `router-adapter-v5`).
+- Generación de respuestas habladas para resultados de tool calls en 10 idiomas (adaptador `toolresponse-r3`).
+- QA cerrado sobre contexto comprimido, orientado a pipelines de RAG (adaptador `context-qa-r1`).
+- Generación de reacciones a eventos en personaje, pensada para agentes conversacionales con estado (adaptador `event-reactions-r1`).
+- Carga dinámica de adaptadores LoRA sobre un único modelo base en memoria mediante llama.cpp.
+- Compatibilidad con endpoints en formato compatible con la API de OpenAI (etiqueta `endpoints_compatible`).
+- Capacidad conversacional básica heredada del modelo base Qwen3.5-0.8B.
 
 ## Casos de uso
 
-- Automatización de acciones en asistentes locales: el modelo decide qué acción tipada ejecutar a partir de la petición del usuario, integrándose en el plugin local-actions para disparar comandos del sistema, consultas o flujos predefinidos.
-- Enrutamiento en pipelines de agentes: como primera etapa de un sistema mayor, clasifica la intención y delega en herramientas o subagentes, reduciendo el coste frente a usar un modelo grande para la decisión.
-- Despliegue en hardware modesto: al ser un modelo sub-1B cuantizado a Q4_K_M, puede ejecutarse en CPU o en GPU de gama baja, lo que permite incluirlo en aplicaciones de escritorio o dispositivos periféricos.
-- Prototipado de DSL tipados: sirve como referencia para equipos que quieran construir enrutadores con salidas estructuradas y validación estricta de tipos.
-- Filtrado y clasificación de intenciones en conversaciones multi-turno: el componente conversacional permite mantener contexto de diálogo para decidir la siguiente acción.
-- Investigación sobre cabezas de decisión congeladas: el par de artefactos (modelo + head.json + freeze.json) permite estudiar cómo una cabeza MLP pequeña condiciona el prefill de un LLM pequeño.
-- Integración en CI/CD de plugins: al estar versionado con hashes sha256 de cada fichero, se puede verificar la integridad de los artefactos en pipelines de despliegue.
+- Enrutado de acciones en asistentes locales: el adaptador `router-adapter-v5` interpreta la intención del usuario y la traduce a llamadas de herramienta en un DSL tipado, con triaje de 4 vías para decidir si la petición requiere herramienta, respuesta directa, aclaración o rechazo. Es adecuado porque el modelo base de 0,8B en Q4_K_M cabe en cualquier GPU de consumo y el adaptador se carga solo cuando se necesita enrutar.
+- Respuestas habladas multilingües tras tool calls: el adaptador `toolresponse-r3` convierte el resultado estructurado de una herramienta en una respuesta natural en 10 idiomas, evitando exponer JSON crudo al usuario final. Se integra en el mismo proceso llama.cpp que el enrutador compartiendo el base.
+- QA cerrado sobre documentos comprimidos en RAG: el adaptador `context-qa-r1` responde preguntas cerradas usando únicamente el contexto comprimido proporcionado, lo que reduce alucinaciones en pipelines de recuperación aumentada con presupuestos de contexto ajustados.
+- Agentes conversacionales con reacciones a eventos: el adaptador `event-reactions-r1` genera respuestas en personaje ante eventos del sistema, útil en asistentes con estado o videojuegos donde el agente debe reaccionar de forma coherente a cambios del entorno.
+- Despliegue en hardware de consumo para plugins locales: al combinar un base Q4_K_M de 0,8B con adaptadores F16 de rango 16, el conjunto cabe en GPUs de 4-8 GB de VRAM, lo que permite ejecutar el plugin `plugin-local-actions` en estaciones de trabajo sin GPU dedicada de datacenter.
+- Servicio compatible con API de OpenAI en local: la etiqueta `endpoints_compatible` permite exponer el modelo a través de un servidor llama.cpp con formato OpenAI, integrándolo en aplicaciones existentes sin cambiar el cliente.
+- Evaluación de adaptadores LoRA en producción: el repositorio conserva artefactos históricos (V3.1, V4, R1, R2) junto a la release v0.7.0, lo que facilita comparar versiones de adaptadores sobre el mismo base para reproducibilidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +58,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,1 GB en total; los pesos Q4_K_M de un modelo de 772 millones de parámetros ocupan aproximadamente 0,5 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores son más que suficientes. También puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp (build b12823 o compatible), y por extensión Ollama u otros frontends basados en llama.cpp; vLLM y TGI no están documentados para este artefacto.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el base Qwen3.5-0.8B en Q4_K_M ocupa del orden de 0,5-0,7 GB; cada adaptador LoRA F16 de rango 16 añade decenas de MB. El repositorio completo ocupa 2,4 GB en disco por incluir artefactos históricos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para el base más un adaptador activo; no se requieren A100 ni H100.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp (requerido para `llama_set_adapters_lora`), servidores compatibles con endpoints OpenAI sobre llama.cpp; no se documenta soporte en vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B Action Router (este) | 772.845.888 | no disponible | Apache 2.0 | GGUF Q4_K_M | Especializado en enrutamiento de acciones con cabeza MLP congelada |
-| Qwen3.5-0.8B (base) | ~0.8B | no disponible | no disponible | no disponible | Modelo generalista del que deriva; sin datos técnicos en la información disponible |
-| Alternativas de enrutamiento sub-1B | no disponible | no disponible | no disponible | no disponible | No se dispone de comparables documentados en la información proporcionada |
+| `lucaelin/qwen35-0.8b-action-router-gguf` | 0,8B base + 4 LoRA | No disponible | Apache 2.0 | GGUF | Enrutador de acciones con adaptadores LoRA intercambiables |
+| Qwen3.5-0.8B (base oficial) | 0,8B | No disponible | Apache 2.0 | Safetensors / GGUF | Modelo base sin adaptadores; no incluye enrutado de tool calls especializado |
+| Modelos de tool calling de 1-3B (familia Qwen, Llama) | 1-3B | Variable | Variable | GGUF / Safetensors | Mayor tamaño y VRAM; no ofrecen el patrón de adaptadores LoRA compartidos para tareas específicas |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada, por lo que la comparativa se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está ajustado para el DSL y el ecosistema de COVAS:NEXT; su uso fuera de ese contexto no está validado y probablemente degrade su comportamiento.
-- Dependencia de artefactos auxiliares: la cabeza MLP (head.json) y los parámetros de puerta (freeze.json) son necesarios para el funcionamiento previsto; usar solo el GGUF puede no reproducir el comportamiento del sistema completo.
-- Idiomas no documentados: no se especifican los idiomas soportados, por lo que no se puede garantizar calidad multilingüe.
-- Contexto no documentado: se desconoce la longitud de contexto efectiva, lo que limita el diseño de conversaciones largas.
-- Riesgo de alucinación: al ser un modelo pequeño ajustado para producir salidas estructuradas, puede generar acciones inválidas o mal formadas; se recomienda validación estricta del DSL antes de ejecutar acciones.
-- Sesgos: no se documentan evaluaciones de sesgo; al derivar de un modelo base no caracterizado en esta ficha, no se puede descartar su presencia.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B y del plugin local-actions, que no se detallan aquí.
-- Madurez: el repositorio tiene 283 descargas y 0 likes, con creación y actualización en diciembre de 2026; es un artefacto reciente y con poca validación comunitaria.
-- Verificación de integridad: los hashes sha256 publicados deben comprobarse antes de desplegar en producción.
+- El tamaño de parámetros indicado (0,8B) proviene del nombre del repositorio y no está verificado; no debe inferirse VRAM a partir de él sin comprobación.
+- No se documentan los idiomas soportados por el base; solo el adaptador `toolresponse-r3` declara 10 idiomas, y no se enumeran cuáles.
+- No se dispone de longitud de contexto declarada, lo que impide garantizar el comportamiento en conversaciones largas o contextos RAG extensos.
+- El adaptador `context-qa-r1` está diseñado para QA cerrado sobre contexto comprimido; su uso fuera de ese régimen puede aumentar el riesgo de alucinación.
+- La carga de adaptadores requiere llama.cpp con soporte de `llama_set_adapters_lora`; otros runtimes (vLLM, TGI, Ollama) no están documentados y pueden no funcionar.
+- El repositorio mezcla la release activa v0.7.0 con artefactos históricos (V3.1, V4, R1, R2); es necesario seleccionar explícitamente los ficheros de la release activa y verificar sus SHA-256.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- No hay información sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lucaelin/qwen35-0.8b-action-router-gguf
-- Plugin COVAS:NEXT local-actions: https://github.com/COVAS-Labs/plugin-local-actions
-- llama.cpp: no disponible en la información proporcionada (se menciona el build b12823)
-- Paper, blog o demo: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/lucaelin/qwen35-0.8b-action-router-gguf
+- Plugin objetivo: https://github.com/COVAS-Labs/plugin-local-actions
+- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.

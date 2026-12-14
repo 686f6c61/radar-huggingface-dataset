@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Lento-1.0-GGUF",
+  "slug": "mradermacher-lento-1-0-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Lento-1.0-GGUF",
+  "created_at": "2026-12-14T13:45:33.000Z",
+  "updated_at": "2026-12-14T13:45:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 460730096,
+  "parameters_human": "460.7M",
+  "storage_bytes": 1556854976,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

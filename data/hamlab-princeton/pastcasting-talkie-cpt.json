@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "hamlab-princeton/pastcasting-talkie-cpt · Hugging Face",
-      "url": "https://huggingface.co/hamlab-princeton/pastcasting-talkie-cpt",
-      "snippet": "CPT weights use FP32 sharded safetensors. These use the Talkie architecture and accompanying custom loader; the repository root is a collection, not a single AutoModelForCausalLM.from_pretrained target."
-    },
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/",
-      "snippet": "We couldn&#x27;t load your remembered accounts. You can still log in below"
-    },
-    {
-      "title": "hamlab-princeton/pastcasting-talkie-cpt at main - Hugging Face",
-      "url": "https://huggingface.co/hamlab-princeton/pastcasting-talkie-cpt/tree/main/base/talkie-1930",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Talkie 1930 Model Shows Emergent Misalignment (Study) - explainx.ai",
-      "url": "https://www.explainx.ai/blog/talkie-1930-model-emergent-misalignment-subliminal-learning-personas-pre-internet-2026",
-      "snippet": "Researchers ran emergent misalignment and subliminal learning on Talkie, a 13B model trained only on pre-1931 text. What worked and what was fragile."
-    },
-    {
-      "title": "Talkie | Free AI Character Chat",
-      "url": "https://www.talkie-ai.com/",
-      "snippet": "Join Talkie and chat with AI characters for free! Create personalized connections, have conversations that feel real, and discover your perfect AI friends. Create Your Super Intelligent World with Talkie!"
-    }
-  ]
+  "sources": []
 }

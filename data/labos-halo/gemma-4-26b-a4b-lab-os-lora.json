@@ -5,7 +5,7 @@
   "author": "labos-halo",
   "url": "https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-lora",
   "created_at": "2026-12-09T16:18:47.000Z",
-  "updated_at": "2026-12-13T06:29:36.000Z",
+  "updated_at": "2026-12-14T06:27:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "text-generation",
     "en",
     "base_model:google/gemma-4-26B-A4B-it",
-    "base_model:finetune:google/gemma-4-26B-A4B-it",
+    "base_model:adapter:google/gemma-4-26B-A4B-it",
     "license:apache-2.0",
     "region:us"
   ],

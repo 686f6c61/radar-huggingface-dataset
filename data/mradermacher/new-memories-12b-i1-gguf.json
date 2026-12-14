@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/New-Memories-12B-i1-GGUF",
+  "slug": "mradermacher-new-memories-12b-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/New-Memories-12B-i1-GGUF",
+  "created_at": "2026-12-14T14:35:32.000Z",
+  "updated_at": "2026-12-14T14:35:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3526200,
+  "parameters_human": "3.5M",
+  "storage_bytes": 14184800,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

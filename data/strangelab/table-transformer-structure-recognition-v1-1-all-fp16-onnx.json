@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 84,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,12 +45,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "NFT Loyalty Programs: The Future of Customer Engagement",
-      "url": "https://www.linkedin.com/pulse/nft-loyalty-programs-future-customer-engagement-whizcrow-avglf",
-      "snippet": "Jul 8, 2025 · Traditional loyalty programs are losing their charm. Points expire, rewards are forgettable, and the emotional …"
+      "task": null,
+      "dataset": "Strange Lab test — 37 ICDAR digital table crops. Same PDF text and postprocessor.",
+      "metric": "ONNX graph (MB)",
+      "value": 58.3
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 37 ICDAR digital table crops. Same PDF text and postprocessor.",
+      "metric": "Annotated numeric cells placed at correct coordinates (count out of 2020)",
+      "value": 1827
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 37 ICDAR digital table crops. Same PDF text and postprocessor.",
+      "metric": "Denominator for annotated numeric cells placed at correct coordinates",
+      "value": 2020
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 37 ICDAR digital table crops. Same PDF text and postprocessor.",
+      "metric": "Median CPU inference on 24-document extension (ms)",
+      "value": 144
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 37 ICDAR digital table crops. Same PDF text and postprocessor.",
+      "metric": "Reference ONNX graph (MB)",
+      "value": 115.9
     }
-  ]
+  ],
+  "sources": []
 }

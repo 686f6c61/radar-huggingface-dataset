@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "massivetexts/ocsai-1-bge-small",
+  "slug": "massivetexts-ocsai-1-bge-small",
+  "author": "massivetexts",
+  "url": "https://huggingface.co/massivetexts/ocsai-1-bge-small",
+  "created_at": "2026-12-14T20:53:20.000Z",
+  "updated_at": "2026-12-14T20:53:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "ocsai-regressor",
+    "creativity-scoring",
+    "regression",
+    "text-classification",
+    "en",
+    "base_model:BAAI/bge-small-en-v1.5",
+    "base_model:quantized:BAAI/bge-small-en-v1.5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 166995679,
+  "storage_human": "167 MB",
+  "context_length": null,
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

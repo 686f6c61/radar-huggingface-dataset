@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Créer un compte Google - Ordinateur - Aide Compte Google",
-      "url": "https://support.google.com/accounts/answer/27441?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Important : Lorsque vous créez un compte Google pour votre entreprise, vous pouvez activer la personnalisation pour les …"
-    },
-    {
-      "title": "Se connecter à Gmail - Ordinateur - Aide Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Se connecter à Gmail Conseil : Si vous vous connectez à un ordinateur public, pensez à vous déconnecter avant de quitter …"
-    },
-    {
-      "title": "Télécharger et installer Google Chrome",
-      "url": "https://support.google.com/chrome/answer/95346?hl=fr&co=GENIE.Platform%3DDesktop",
-      "snippet": "Vous pouvez télécharger et installer sans frais le navigateur Web Chrome, puis l'utiliser pour naviguer sur le Web. Vérifier la …"
-    },
-    {
-      "title": "Se connecter à Google Ads",
-      "url": "https://support.google.com/google-ads/answer/1722062?hl=fr",
-      "snippet": "Conseils de connexion à Google Ads Étant donné que votre compte Google donne accès à la plupart des produits Google, nous …"
-    },
-    {
-      "title": "Définir Google comme moteur de recherche par défaut",
-      "url": "https://support.google.com/websearch/answer/464?hl=fr",
-      "snippet": "Pour obtenir des résultats de Google chaque fois que vous effectuez une recherche, vous pouvez en faire votre moteur de recherche …"
-    }
-  ]
+  "sources": []
 }

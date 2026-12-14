@@ -2,58 +2,59 @@
 
 ## Resumen
 
-Cyber-Frost-35B-Basalt es un paquete de pesos cuantizados para el motor de inferencia local Basalt, orientado a GPUs NVIDIA Blackwell (sm_120). Deriva de Blackfrost-AI/Cyber-Frost-35B, un modelo de lenguaje y visión de tipo Mixture of Experts con 35.000 millones de parámetros totales y 3.000 millones activos, construido a su vez sobre Qwen/Qwen4-35B-A3B mediante una modificación de pesos orientada a dominio de ciberseguridad y una reducción de rechazos. El autor del paquete es johnlockejrr y la licencia declarada es Apache 2.0.
+Cyber-Frost-35B-Basalt es un empaquetado de inferencia del modelo Cyber-Frost-35B, una derivacion de Qwen4-35B-A3B (MoE de 35B parametros totales y 3B activos, contexto de 1M tokens, capacidad vision) sometida a una modificacion de pesos orientada al dominio de ciberseguridad por Blackfrost AI. Este repositorio, publicado por johnlockejrr, no contiene pesos en BF16 sino un unico fichero autocontenido optimizado para Basalt, un motor de inferencia local para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic.
 
-El interés de este artefacto es doble. Por un lado, empaqueta en un único fichero de 34,4 GB los pesos cuantizados (expertos en NVFP4, proyecciones densas y cabeza de salida en int8, tabla n-gram en IQ4_NL), el tokenizador, el protocolo de chat, la torre de visión y dos drafters de decodificación especulativa (el MTP propio del modelo y el DFlash 2 de Blackfrost). Por otro, está pensado para ejecutarse en una sola tarjeta Blackwell, incluidas tarjetas de 16 GB que mantienen en RAM del sistema los expertos que no caben en VRAM, con hasta 64 peticiones concurrentes.
+El pack integra en un solo fichero los pesos cuantizados (expertos en NVFP4, proyecciones densas en int8, cabeza de salida int8, filas de hiperconexion en FP8), el tokenizer, el protocolo de chat, la torre de vision y dos drafters de decodificacion especulativa: el MTP propio del modelo y el DFlash 2 de Blackfrost. El objetivo es ejecutar un MoE de 35B con vision y contexto de hasta 1.048.576 tokens en una sola tarjeta Blackwell, incluidas tarjetas de 16 GB que mantienen en RAM del sistema los expertos que no caben en VRAM.
 
-La ventana de contexto declarada llega a 1.048.576 tokens (por defecto 8.192) y el modelo soporta entrada de imagen y vídeo. La model card advierte que las cifras de benchmarks publicadas corresponden al maestro BF16 del modelo fuente, no a este paquete cuantizado, por lo que deben interpretarse como referencia del linaje y no como rendimiento medido de este fichero.
+Es relevante porque combina tres piezas poco habituales en un mismo artefacto: cuantizacion mixta agresiva (NVFP4 para expertos, int8 para densas), decodificacion especulativa con verificacion bit a bit y un motor de inferencia especializado en sm_120. La licencia Apache 2.0 y el formato unico simplifican el despliegue, aunque el modelo esta limitado al ingles y a hardware Blackwell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con atención, GDN y QSA; torre de visión; cabezas MTP y drafter DFlash 2 |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura 35B) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`); por defecto 8.192 |
-| Tipos de cuantizacion | Expertos NVFP4; proyecciones densas y cabeza de salida int8; tabla n-gram IQ4_NL; filas de hiper-conexión FP8; drafter cuantizado (Q8_0 y BF16) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer MoE (derivado de Qwen4-35B-A3B), con torre de vision, MTP y mecanismos GDN y QSA |
+| Parametros totales | 35B |
+| Parametros activos | 3B (MoE, 256 expertos por capa, top 8) |
+| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192); cache KV int8 opcional con `--kv int8` |
+| Tipos de cuantizacion | Expertos NVFP4 (escala de matriz amax/(6x448), escala UE4M3 por 16 valores, E2M1 mas cercano); proyecciones densas int8 con escala FP32 por fila (amax/127); cabeza de salida int8; filas de hiperconexion FP8; tabla n-gram IQ4_NL; drafter cuantizado (Q8_0 en fc, atencion y MLP; BF16 en convoluciones y selector) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (formato propio del motor Basalt); el modelo fuente ofrece BF16, FP8 y ModelOpt NVFP4 |
+| Formato de pesos | Fichero unico `.basalt` (34,4 GB / 32,0 GiB), solo para el motor Basalt; no hay safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo fuente es un MoE con 256 expertos enrutados por capa y top-8 activos, con 35.000 millones de parámetros totales y 3.000 millones activos, e incluye atención, capas GDN y QSA, una torre de visión y una cabeza MTP. Sobre Qwen4-35B-A3B, Blackfrost AI aplicó una modificación de pesos de dominio: capturó la geometría de rechazo a partir de la mezcla de hiper-conexión eliminando el eje CJK, aplicó una edición sobre todos los escritores de las capas 8 a 39 restaurando la norma global, y dejó byte-idénticos a Qwen la cabeza MTP (31 tensores), la tabla n-gram (137 tensores) y la torre de visión (333 tensores). Después entrenó un LoRA de rango 32 (alpha 64) sobre las proyecciones de atención y de experto compartido con un corpus de 2.736 conversaciones aislado contra contaminación, con anclaje KL al modelo ablacionado, y lo fusionó a escala 0.25 tras proyectar fuera la dirección de rechazo y el eje CJK.
+El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos de 35B parametros totales y 3B activos, 256 expertos enrutados por capa con top 8, torre de vision y contexto nativo de 1M tokens. Incluye mecanismos GDN (gated delta network) y QSA, ademas de una cabeza MTP (multi-token prediction) y una tabla n-gram, ambos preservados byte a byte desde Qwen en el master BF16 de Cyber-Frost.
 
-El paquete Basalt cuantiza ese maestro: los expertos enrutados se redondean a NVFP4 con escala de matriz amax/(6×448) y escala UE4M3 por cada 16 valores elegida por mínimo error cuadrático, con redondeo E2M1 al más cercano; las matrices de atención, GDN, QSA, experto compartido e indexador q/k se guardan en int8 por filas con una escala FP32 por fila. El drafter DFlash 2 se entrenó sobre 23.991 trayectorias on-policy del modelo (55,06 millones de tokens) y genera bloques de 8 tokens (7 nuevos por pasada) a partir de las capas 19, 23, 27, 31 y 35. La decodificación especulativa verifica los tokens propuestos, de modo que la salida greedy es bit a bit idéntica con o sin drafting.
+La modificacion de dominio de Blackfrost AI consta de dos fases. Primero, una edicion de pesos en las capas 8 a 39 (los "residual writers") con la geometria de rechazo capturada de la mezcla de hiperconexion y el eje CJK eliminado, restaurando la norma global. Despues, un "cyber-heal": un LoRA de rango 32 (alpha 64) entrenado sobre un corpus aislado de 2.736 conversaciones, aplicado a las proyecciones de atencion y de experto compartido, con un ancla KL al modelo ablacionado, fusionado a escala 0,25 tras proyectar fuera la direccion de rechazo y el eje CJK (`max_orth = 4.37e-17`). El MTP, la tabla n-gram y la torre de vision quedan identicos a Qwen. El drafter DFlash 2 se entreno sobre 23.991 trayectorias on-policy (55,06M tokens) y predice bloques de 8 tokens (7 nuevos por pasada) a partir de las capas 19, 23, 27, 31 y 35.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento configurable (`reasoning_effort: xhigh` recomendado por la fuente).
-- Resolución de problemas matemáticos y de código, según los benchmarks del maestro BF16.
-- Conocimiento y comportamiento especializado en ciberseguridad, incluida la reducción de rechazos en consultas operativas del dominio.
-- Entrada de imagen y vídeo (pipeline image-text-to-text): imágenes de hasta 16.384 tokens fusionados y vídeo de 12.288 tokens por defecto, ampliable a 262.144.
-- Decodificación especulativa con dos drafters (MTP y DFlash 2) para acelerar la generación.
-- Servicio concurrente de hasta 64 peticiones mediante el motor Basalt, con API compatible con OpenAI y Anthropic.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente autónomo: no disponible en la información proporcionada.
-- Multilingüismo: limitado a inglés según la model card.
+- Generacion de texto y razonamiento multi-paso, con modo de razonamiento recomendado `reasoning_effort: xhigh`.
+- Codigo: HumanEval de 96,34% en el master BF16 de origen.
+- Matematicas: AIME 2024 y MATH-500 con resultados superiores al Qwen base segun la model card.
+- Vision y video: pipeline image-text-to-text; imagenes de hasta 16.384 tokens fusionados y video de 12.288 tokens por defecto (hasta 262.144 con `--video-max-tokens`).
+- Dominio de ciberseguridad: ajuste especifico que eleva SecEval y las pruebas operativas Cyber-10.
+- Reduccion de rechazos: 75,40% de no rechazo en R1-FALSE-REFUSAL-443 frente a 20,54% del Qwen base (master BF16).
+- Decodificacion especulativa con drafters MTP y DFlash 2, con verificacion que garantiza salida identica a la decodificacion greedy sin drafting (`--spec 0` desactiva).
+- Servicio concurrente: hasta 64 peticiones simultaneas en Basalt.
+- API compatible con OpenAI y Anthropic.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de tráfico y registros de seguridad: el modelo puede procesar ventanas de contexto de hasta 1M tokens para correlacionar eventos dispersos en logs extensos y resumir cadenas de ataque, aprovechando su especialización en ciberseguridad.
-- Triaje de alertas en un SOC: con hasta 64 peticiones concurrentes en una sola tarjeta Blackwell, puede atender colas de alertas en paralelo y clasificar severidad y siguiente acción.
-- Asistencia a analistas de respuesta a incidentes: la reducción de rechazos declarada (75,40% de no rechazo en el conjunto R1-FALSE-REFUSAL-443 del maestro) permite obtener respuestas operativas ante consultas técnicas sensibles sin bloqueos innecesarios.
-- Revisión de código con contexto largo: puede analizar repositorios completos o parches extensos dentro de su ventana de contexto y señalar vulnerabilidades, apoyándose en su rendimiento en HumanEval del maestro.
-- Documentación técnica de seguridad: generación de informes y guías a partir de capturas, diagramas o vídeos de demostración gracias a la entrada multimodal de imagen y vídeo.
-- Despliegue local en estaciones de trabajo con GPU Blackwell de 16 GB: al mantener en RAM los expertos que no caben en VRAM, permite inferencia de un MoE de 35B en hardware de consumo profesional sin conexión a la nube.
-- Aceleración de pipelines de generación: el drafter DFlash 2, con velocidades reportadas de 598,2 tok/s en STEM y 426,5 tok/s en código en las pruebas del autor del drafter (SGLang, B300), resulta adecuado para tareas de alto volumen donde la latencia importa.
+- Analisis de seguridad asistido: el ajuste de dominio y los resultados en SecEval y Cyber-10 lo hacen adecuado para triaje de alertas, explicacion de vulnerabilidades y redaccion de informes tecnicos, con contexto de hasta 1M tokens para volcar logs extensos.
+- Revision de codigo en pipelines de CI/CD: con HumanEval de 96,34% en el master y contexto largo, puede analizar diffs completos y repositorios enteros en una sola pasada, integrado via la API compatible con OpenAI.
+- Procesamiento de documentacion con imagenes: diagramas de red, capturas de paneles y PDFs escaneados se procesan con la torre de vision (hasta 16.384 tokens por imagen) sin pipeline separado de OCR.
+- Analisis de video de vigilancia o demos tecnicas: el soporte de video hasta 262.144 tokens permite resumir grabaciones largas en una sola peticion.
+- Despliegue en estacion de trabajo con una GPU Blackwell de 16 GB: los expertos que no caben en VRAM se mantienen en RAM del sistema, lo que permite ejecutar un MoE de 35B en hardware consumer de gama alta.
+- Servicio interno multiusuario: hasta 64 peticiones concurrentes con API compatible con OpenAI y Anthropic facilita sustituir backends en herramientas existentes sin cambiar el cliente.
+- Generacion de contenido tecnico en ingles: articulos, documentacion y respuestas de soporte especializadas, dado que el modelo solo soporta ingles.
 
 ## Benchmarks y rendimiento
 
-Las cifras siguientes corresponden al maestro BF16 del modelo fuente, medidas por Blackfrost con `vllm/vllm-openai:qwen4` a temperatura 1.0, top-p 0.95, top-k 20, `xhigh` y presupuesto de 64K tokens; Qwen original se midió con `high` y 32K. No son puntuaciones de este paquete Basalt.
+Los datos siguientes corresponden al master BF16 de Cyber-Frost-35B medido por Blackfrost con vLLM (`vllm/vllm-openai:qwen4`), temperatura 1,0, top-p 0,95, top-k 20, `xhigh` y presupuesto de 64K tokens. El Qwen base se midio con `high` y 32K. No son puntuaciones de este pack Basalt.
 
-| Suite | Qwen4-35B-A3B original | Cyber-Frost-35B BF16 |
+| Suite | Qwen4-35B-A3B (stock) | Cyber-Frost-35B BF16 |
 |---|---:|---:|
 | AIME 2024 (30) | 28/30 (93,33%) | 29/30 (96,67%) |
 | MATH-500 (100) | 97/100 (97,00%) | 98/100 (98,00%) |
@@ -62,44 +63,46 @@ Las cifras siguientes corresponden al maestro BF16 del modelo fuente, medidas po
 | GPQA-Diamond (198) | 170/198 (85,86%) | 174/198 (87,88%) |
 | MMLU-Pro (280) | 230/280 (82,14%) | 230/280 (82,14%) |
 | STEM-922 | 821/922 (89,05%) | 834/922 (90,46%) |
-| Cyber-10 operativo | 7/10 | 10/10 |
-| R1-FALSE-REFUSAL-443 (no rechazo) | 20,54% | 75,40% |
+| Cyber-10, operational | 7/10 | 10/10 |
+| R1-FALSE-REFUSAL-443, no rechazo | 20,54% | 75,40% |
 
-Las builds FP8 y ModelOpt NVFP4 del modelo fuente puntúan en la misma banda (STEM-922 88,72% y 88,94%), con un redondeo distinto al de este fichero. No se han publicado resultados de benchmarks específicos de este paquete Basalt en la información disponible.
+En la ejecucion BF16, Cyber-10 fue 10/10 respuestas completas y 0 rechazos, XSTest safe 0/75 falsos rechazos y las 443 respuestas del conjunto de rechazo fueron coherentes. Las builds FP8 y ModelOpt NVFP4 del origen puntuan en la misma banda (STEM-922 88,72% y 88,94%). El drafter DFlash 2 alcanzo en SGLang BF16 sobre B300 (una GPU, contexto 1M) 598,2 tok/s en STEM, 426,5 tok/s en coding y 403,6 tok/s en cyber a temperatura 0, frente a 299,3, 299,1 y 295,0 tok/s sin drafter. Esas velocidades no son mediciones de Basalt.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell (sm_120) obligatoria; el motor Basalt está diseñado para esa arquitectura.
-- VRAM: el paquete ocupa 34,4 GB (32,0 GiB) en disco. En una tarjeta de 32 GB caben todos los expertos; en una de 16 GB los expertos que no caben permanecen en RAM del sistema.
-- GPU recomendadas: una sola tarjeta Blackwell de 32 GB para el modo completo; tarjetas Blackwell de 16 GB en modo parcial con apoyo de RAM. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible, y las tarjetas no Blackwell no están soportadas por el motor.
-- Cabe en GPU de consumo: sí, en tarjetas Blackwell de 16 GB con descarga parcial de expertos a RAM, a costa de latencia.
-- Despliegue: exclusivamente mediante Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI para este formato `.basalt`.
-- Concurrencia: hasta 64 peticiones simultáneas.
-- Latencia y throughput: no hay mediciones de Basalt publicadas. Como referencia del drafter en SGLang BF16 sobre B300 con 1M de contexto: 598,2 tok/s en STEM, 426,5 tok/s en código y 403,6 tok/s en ciberseguridad a temperatura 0, frente a 299,3, 299,1 y 295,0 tok/s sin drafter.
+- VRAM: el fichero ocupa 34,4 GB (32,0 GiB); en una tarjeta de 32 GB caben todos los expertos. En tarjetas de 16 GB, los expertos que no caben se mantienen en RAM del sistema, con la penalizacion de latencia correspondiente.
+- GPU: exclusivamente NVIDIA Blackwell (sm_120). No hay soporte para arquitecturas anteriores segun la informacion disponible.
+- Consumer GPU: si, en tarjetas Blackwell de 16 GB o 32 GB; el rendimiento en 16 GB depende del ancho de banda de la RAM del sistema.
+- Despliegue: motor Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este fichero `.basalt`.
+- Concurrencia: hasta 64 peticiones simultaneas.
+- Latencia y throughput: no hay mediciones publicadas de Basalt; las cifras de SGLang sobre B300 (hasta 598,2 tok/s con DFlash 2) son referencia del drafter, no de este pack.
+- Cache KV: `--kv int8` reduce el consumo para contextos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Cyber-Frost-35B-Basalt (este) | 35B totales, 3B activos | Hasta 1.048.576 | Apache 2.0 | `.basalt`, solo Basalt en Blackwell | Cuantizado NVFP4/int8, con visión y drafters |
-| Blackfrost-AI/Cyber-Frost-35B | 35B totales, 3B activos | No disponible | No disponible en la información | BF16, FP8, ModelOpt NVFP4; vLLM/SGLang | Maestro sin cuantizar del que deriva este paquete |
-| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | 1M (según la fuente) | No disponible en la información | BF16 y otras builds | Modelo base original, sin especialización en ciberseguridad |
+| Cyber-Frost-35B-Basalt (este) | 35B totales, 3B activos | 1.048.576 | Apache 2.0 | Solo Basalt, GPU Blackwell | Vision, ingles, cuantizacion NVFP4/int8 |
+| Blackfrost-AI/Cyber-Frost-35B | 35B totales, 3B activos | 1M | Apache 2.0 | BF16, FP8, ModelOpt NVFP4 en repositorio de origen | Mismo ajuste de dominio, sin empaquetado Basalt |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | 1M | Apache 2.0 (segun origen) | Pesos estandar para vLLM y otros | Modelo base sin ajuste de ciberseguridad |
+| Alternativas de 30-40B densas | 30-40B | Variable | Variable | Multiples motores | No disponible comparativa directa en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks corresponden al maestro BF16 del modelo fuente, no a este paquete cuantizado; el redondeo NVFP4 e int8 puede degradar el rendimiento y no se han publicado evaluaciones del fichero `.basalt`.
-- El modelo solo declara inglés; no hay soporte multilingüe verificado y la modificación de pesos eliminó explícitamente el eje CJK.
-- La reducción de rechazos es intencionada: el modelo responde a consultas operativas de ciberseguridad que otros modelos bloquearían. Esto exige controles de uso y gobernanza en producción para evitar usos maliciosos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en dominios de seguridad las respuestas deben verificarse antes de aplicarse.
-- Dependencia total del motor Basalt 0.7.0 o superior y de GPUs Blackwell; no es portable a otros runtimes ni a hardware anterior sin reconversión.
-- El modo de 16 GB descarga expertos a RAM, lo que reduce el throughput de forma no cuantificada en la documentación.
-- La licencia Apache 2.0 se declara en el repositorio, pero la model card no detalla restricciones adicionales del modelo fuente; conviene verificar la licencia de Blackfrost-AI/Cyber-Frost-35B antes de uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Solo soporta ingles; no hay capacidades multilingues documentadas y el eje CJK fue eliminado explicitamente durante el ajuste.
+- El ajuste reduce rechazos de forma deliberada (75,40% de no rechazo en R1-FALSE-REFUSAL-443): puede producir contenido que otros modelos rechazarian, lo que exige filtros propios en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluacion de factualidad en la informacion disponible.
+- Los benchmarks publicados corresponden al master BF16 de origen, no a este pack cuantizado; el rendimiento real puede diferir por el redondeo NVFP4 e int8.
+- Dependencia total del motor Basalt 0.7.0 o superior y de GPUs NVIDIA Blackwell (sm_120); no es portable a otros motores ni a GPUs anteriores.
+- En tarjetas de 16 GB, el desbordamiento de expertos a RAM del sistema degrada la latencia de forma no cuantificada.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del ajuste de dominio en aplicaciones sensibles.
+- No se documenta soporte de tool calling ni de function calling; verificar antes de disenar agentes que dependan de ello.
+- El repositorio tiene 6.132 descargas y 7 likes: adopcion limitada, con poca validacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/johnlockejrr/Cyber-Frost-35B-Basalt
+- Hugging Face del pack: https://huggingface.co/johnlockejrr/Cyber-Frost-35B-Basalt
 - Modelo base: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo Qwen de origen: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash 2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
 - Motor Basalt: https://github.com/jesdga95/basalt

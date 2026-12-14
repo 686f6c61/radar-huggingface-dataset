@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TableFree es un ajuste fino del modelo Qwen4-35B-A3B publicado por el usuario independiente gr0010. Se trata de una variante en la que se ha eliminado quirúrgicamente la tabla de búsqueda N-gram PLE de capa 2 (unos 20.500 millones de parametros, 41 GB en BF16) que el modelo base utiliza para recuperacion lexica. El objetivo es reducir drasticamente el peso en disco y el consumo de RAM de CPU sin sacrificar las capacidades de razonamiento, matematicas, codigo y vision del modelo original.
+Qwen4-35B-A3B-TableFree es un ajuste post-entrenamiento del modelo MoE multimodal Qwen/Qwen4-35B-A3B en el que se ha eliminado quirúrgicamente la tabla N-gram PLE de capa 2 (20.500 millones de parámetros, unos 41 GB en BF16) y se ha destilado su conocimiento en el backbone mediante un proceso de destilación quirúrgica en dos etapas. Lo publica gr0010 (WolleAI) bajo licencia Apache 2.0, con pesos en safetensors y pipeline image-text-to-text, manteniendo intactos el codificador visual (333 tensores ViT) y el módulo MTP.
 
-El modelo conserva la arquitectura MoE del Qwen4-35B-A3B (36.321.774.192 parametros totales segun los pesos en safetensors), los 333 tensores del codificador visual ViT y el modulo de decodificacion especulativa MTP de diciembre. La destilacion quirurgica en dos etapas permite absorber la informacion de la tabla en el backbone, manteniendo una perplejidad de 4,76 frente a los 4,6 del modelo original y evitando el colapso (PPL 30,8) que se produce al eliminar la tabla sin mas.
-
-La relevancia actual del proyecto reside en su enfoque de eficiencia: reduce el checkpoint BF16 de 112,81 GB a 71,81 GB, baja el consumo de RAM de CPU de 39,1 GiB a 0,97 GiB y acelera la decodificacion MTP-2 un 47% en la misma GPU. Ademas, se distribuye una cuantizacion GGUF Q3_K_XL de 15,52 GB que cabe en GPUs de 16 GB y Macs de 24 GB o mas, con una recuperacion de calidad cercana al original en tareas de razonamiento y vision.
+El objetivo es reducir drásticamente el peso en disco y el consumo de RAM de CPU asociado a la tabla PLE: el checkpoint BF16 pasa de 112,81 GB a 71,81 GB y la RAM PLE de 39,1 GiB a 0,97 GiB, con una ganancia de velocidad del 47 % en decodificación MTP-2 sobre la misma GPU. El repositorio ocupa 72,7 GB y declara 36.321.774.192 parámetros totales en los metadatos del Hub. Es relevante porque permite ejecutar y ajustar un MoE multimodal de esta escala en una sola GPU sin el lastre de memoria de la tabla, a costa de perder precisión en trivia de nombres propios en modo closed-book.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision (ViT) y decodificacion especulativa MTP |
-| Parametros totales | 36.321.774.192 |
-| Parametros activos | no disponible (el nombre A3B sugiere 3B activos, sin confirmar en la informacion) |
-| Longitud de contexto | no disponible (las evaluaciones usan ventanas de 32K y 64K) |
-| Tipos de cuantizacion | BF16, GGUF Q3_K_XL, Q4_K_XL, Q8_K_XL, mmproj-BF16 |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con tabla PLE N-gram de capa 2 eliminada, vision encoder ViT y modulo MTP |
+| Parametros totales | 36.321.774.192 (metadatos del Hub); ~20.5B correspondian a la tabla PLE eliminada |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (las evaluaciones se realizaron con tope de 65.536 tokens) |
+| Tipos de cuantizacion | BF16 en el repo principal; GGUF Q3_K_XL, Q4_K_XL y Q8_K_XL en el repo companion wolledotai/Qwen4-35B-A3B-TableFree-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF |
+| Formato de pesos | safetensors (repo principal); GGUF (repo companion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) que incorpora un codificador visual ViT de 333 tensores y un modulo MTP (multi-token prediction) para decodificacion especulativa. La innovacion principal del modelo base es una tabla de busqueda N-gram PLE en la capa 2 que actua como memoria lexica externa de 20.500 millones de parametros, almacenada en CPU y consultada durante la inferencia.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) y capacidad multimodal (image-text-to-text), que en su version original incluye una tabla PLE (per-layer embedding) N-gram de capa 2 de 20.500 millones de parametros. Esa tabla, de unos 41 GB en BF16, se elimina configurando `text_config.ple_layer_ids = []`. La eliminacion directa sin ajuste colapsa el modelo (perplejidad de 4,6 a 30,8), por lo que el autor aplica una destilacion quirurgica en dos etapas que absorbe la informacion de la tabla en el backbone sin alterar el modulo de vision (333 tensores ViT) ni el modulo MTP de la version del 7 de diciembre, alcanzando una perplejidad de 4,76.
 
-El ajuste TableFree aplica una destilacion quirurgica en dos etapas para integrar la informacion de la tabla en el backbone sin alterar la vision ni el MTP. Segun el autor, la eliminacion directa de la tabla provoca un colapso de perplejidad de 4,6 a 30,8; tras la destilacion, el modelo alcanza una perplejidad de 4,76. La cuantizacion GGUF no es un PTQ estandar: Q4_K_XL y Q3_K_XL se generan mediante QAD progresivo con profesor intacto y optimizacion quirurgica de tensores, sin tensores de 2 bits, con perplejidades de 4,82 y 4,92 respectivamente. No se detallan el numero de tokens de entrenamiento ni la composicion del dataset.
+El resultado es 100 % compatible como reemplazo directo con vLLM, transformers y llama.cpp estandar. Las cuantizaciones GGUF del repo companion no son PTQ convencional: Q4_K_XL y Q3_K_XL se generan desde este checkpoint mediante QAD progresivo con profesor intacto y optimizacion quirurgica de tensores, sin tensores de 2 bits (perplejidad 4,82 en Q4 y 4,92 en Q3). El proyecto completo, incluidos cuantizaciones y benchmarks, se realizo con menos de 150 USD de computo en RunPod.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento configurable (`--reasoning-effort high`).
-- Razonamiento matematico de competicion (AIME 2025) y cientifico de nivel doctorado (GPQA-Diamond).
-- Generacion de codigo, con soporte para flujos agénticos y tool grounding segun el autor.
-- Vision multimodal: entrada image-text-to-text, con evaluacion especifica en ChartQA (comprension de graficos).
-- Decodificacion especulativa MTP-2 para acelerar la generacion.
-- Compatibilidad drop-in con vLLM, transformers y llama.cpp.
-- Capacidades multilingues: no disponible en la informacion.
-- Tool calling / function calling: no confirmado explicitamente en la informacion.
+- Generacion de texto y razonamiento en modo de esfuerzo alto (`--reasoning-effort high` en llama.cpp), con evaluaciones de referencia en AIME 2025 y GPQA-Diamond.
+- Capacidad multimodal image-text-to-text: comprension de graficos y documentos visuales (ChartQA).
+- Razonamiento matematico competitivo (AIME 2025) y resolucion de problemas de nivel posgrado (GPQA-Diamond).
+- Codigo y trabajo agentico con herramientas (tool-grounded agentic work), segun la model card.
+- Decodificacion especulativa mediante el modulo MTP (multi-token prediction) conservado del modelo base, con hasta 2 tokens especulativos (MTP-2).
+- Compatibilidad directa con vLLM, transformers y llama.cpp sin cambios en el codigo de inferencia.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matematico en produccion: el modelo mantiene un 90,0% en AIME 2025 con la cuantizacion Q3_K_XL, por lo que puede emplearse en tutores automaticos o verificadores de problemas que requieran cadenas de razonamiento largas con contexto de hasta 64K tokens.
-- Analisis de graficos y documentos visuales: con un 93-94% en ChartQA, es adecuado para pipelines de extraccion de datos de informes financieros, dashboards o articulos cientificos con figuras.
-- Asistencia cientifica y QA experto: el 86,4% en GPQA-Diamond en la version cuantizada permite usarlo como asistente de preguntas tecnicas de nivel avanzado en dominios como fisica, quimica o biologia.
-- Despliegue en hardware de consumo: la version Q3_K_XL de 15,52 GB cabe en GPUs de 16 GB y Macs de 24 GB, lo que habilita asistentes locales de codigo y razonamiento sin depender de la nube.
-- Fine-tuning y RL sobre una base limpia: el checkpoint BF16 TableFree, con 0,97 GiB de RAM de CPU, sirve como base de un solo GPU para entrenamiento posterior sin el coste de memoria de la tabla PLE.
-- Inferencia de alto throughput en servidores: la aceleracion del 47% en MTP-2 (161,7 frente a 110,1 tok/s) y los 232-274 tok/s en una RTX 4090 con Q3_K_XL lo hacen viable para servicios de generacion con requisitos de latencia ajustados.
-- Agentes con acceso a herramientas: el autor indica que las tareas agénticas con grounding en herramientas se mantienen casi sin perdida, lo que permite integrarlo en flujos de automatizacion que consultan APIs o bases de datos.
+- Analisis de graficos y documentos visuales: el modelo mantiene el 93,0 % en ChartQA (100 % de recuperacion respecto al stock), por lo que puede extraer datos de graficos de barras, lineas y tablas en pipelines de informes financieros o cientificos.
+- Razonamiento matematico en produccion: con un 90,0 % en AIME 2025 en la cuantizacion Q3_K_XL, es adecuado para tutoria matematica o verificacion de soluciones en entornos con recursos limitados.
+- Asistentes agenticos con herramientas: el modelo conserva el rendimiento en tareas agenticas con herramientas, lo que permite integrarlo en flujos multi-paso que consultan APIs o bases de datos para compensar la perdida de trivia closed-book.
+- Fine-tuning y RL en una sola GPU: el BF16 TableFree es un base limpio de 71,81 GB con 0,97 GiB de RAM PLE, apto para ajuste fino o RL sobre una GPU unica de gran memoria (A100/H100 de 80 GB) sin el overhead de 39,1 GiB de RAM de CPU.
+- Despliegue en GPU de 16 GB y Mac de 24 GB o mas: la cuantizacion Q3_K_XL ocupa 15,52 GB en un solo archivo (13,69 GiB de VRAM) y alcanza 232 tok/s de mediana y 274 tok/s de pico en una RTX 4090, lo que permite servir el modelo en estaciones de trabajo consumer.
+- Evaluacion de QA sobre conocimiento general: en escenarios donde las respuestas se pueden fundamentar con recuperacion (RAG) en lugar de conocimiento cerrado, el modelo mantiene un rendimiento cercano al stock en razonamiento, matematicas, codigo y vision.
+- Procesamiento de documentos con vision en servidores sin GPU de gran memoria: al reducir la RAM de CPU en un 97,5 % (o 99 % en Q3), se puede desplegar en nodos con memoria de sistema limitada donde el modelo stock no cabria.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Stock Qwen4 BF16 | TableFree BF16 | TableFree Q3_K_XL |
+| Metrica | Stock Qwen4 BF16 (+41 GB PLE) | TableFree BF16 | TableFree Q3_K_XL |
 |---|---:|---:|---:|
-| Disco total | 112,81 GB | 71,81 GB | 15,52 GB |
-| RAM de CPU para PLE | 39,1 GiB | 0,97 GiB | 0,40 GiB |
-| Velocidad MTP-2 (misma GPU) | 110,1 tok/s | 161,7 tok/s | 201,1 tok/s |
-| ChartQA Vision (100) | 93,0% | 93,0% | 94,0% |
-| AIME 2025 (30, high, 64K) | 93,3% | no disponible (76,7% a 32K) | 90,0% |
-| GPQA-Diamond | 86,9% (oficial) | no disponible (74,0% a 32K) | 86,4% |
-| TriviaQA | 80,2% | 57,3% | no disponible |
+| Disco total | 112,81 GB | 71,81 GB (-41 GB) | 15,52 GB (7,3x menor) |
+| RAM PLE en CPU | 39,1 GiB | 0,97 GiB (-97,5 %) | 0,40 GiB (-99,0 %) |
+| Velocidad MTP-2 misma GPU | 110,1 tok/s (1,00x) | 161,7 tok/s (+47 %) | 201,1 tok/s (1,83x) |
+| ChartQA Vision (100) | 93,0 % (93/100) | 93,0 % (100 % rec.) | 94,0 % (101 % rec.) |
+| AIME 2025 (30, high, 64K) | 93,3 % (28/30) | 76,7 % a 32K | 90,0 % (27/30) |
+| GPQA-Diamond | 86,9 % (oficial) | 74,0 % a 32K | 86,4 % (159/184) |
+| TriviaQA | 80,2 % | 57,3 % | no disponible |
 
-Las evaluaciones comparativas se realizaron con llama.cpp (`9aeaa88`), `--reasoning-effort high`, limite de 65.536 tokens, semilla 101. En la evaluacion BF16 de 488 items a 32K con vLLM, TableFree retuvo un 81,8% frente al 86,8% del stock en 296 items no triviales, con un 4,9% menos de tokens generados.
+Las evaluaciones comparativas se midieron con llama.cpp stock (commit 9aeaa88), `--reasoning-effort high`, tope de 65.536 tokens y seed=101. En la evaluacion BF16 emparejada de 488 items a 32K con vLLM, TableFree BF16 retuvo un 81,8 % frente al 86,8 % del stock en 296 items no triviales, con un 4,9 % menos de tokens. En la cuantizacion Q3_K_XL se reporta un 98,75 % de recuperacion emparejada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,69 GiB para Q3_K_XL; el checkpoint BF16 completo ocupa 72,67 GB en disco.
-- GPU recomendadas: RTX 4090 para Q3_K_XL (232 tok/s de mediana, 274 de pico); A100 o H100 para BF16 en produccion.
-- Cabe en GPU de consumo: si, la version Q3_K_XL entra en GPUs de 16 GB y en Macs de 24 GB o mas.
-- Opciones de despliegue: vLLM, transformers, llama.cpp, y presumiblemente Ollama a traves de GGUF (no confirmado explicitamente).
-- Latencia y throughput: 161,7 tok/s en BF16 con MTP-2 y 201,1 tok/s con Q3_K_XL en la misma GPU de referencia; el autor reporta hasta 274 tok/s de pico en RTX 4090.
+- VRAM estimada: BF16 requiere aproximadamente 72,7 GB de pesos; Q3_K_XL requiere 13,69 GiB de VRAM (archivo de 15,52 GB); Q4_K_XL y Q8_K_XL no tienen cifra de VRAM publicada.
+- GPU recomendadas: BF16 en A100 u H100 de 80 GB para una sola GPU; Q3_K_XL en RTX 4090 (24 GB) con 232 tok/s de mediana y 274 tok/s de pico.
+- Cabe en GPU consumer: si, la cuantizacion Q3_K_XL cabe en GPUs de 16 GB y en Macs de 24 GB o mas.
+- Opciones de despliegue: vLLM, transformers y llama.cpp (compatibilidad 100 % con los tres); el repo companion incluye `mmproj-BF16` para el codificador visual en llama.cpp.
+- Latencia y throughput: 161,7 tok/s en BF16 TableFree frente a 110,1 tok/s del stock con MTP-2 en la misma GPU; 201,1 tok/s en Q3_K_XL con llama.cpp (1,83x respecto al stock).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (stock) | 36,3B (+ tabla PLE de 20,5B) | no disponible | Apache 2.0 | Hugging Face | Referencia original; 112,81 GB BF16, 39,1 GiB de RAM de CPU |
-| Qwen4-35B-A3B-TableFree | 36,3B | no disponible | Apache 2.0 | Hugging Face | 71,81 GB BF16; 0,97 GiB de RAM; +47% en MTP-2 |
-| TableFree Q3_K_XL (GGUF) | 36,3B | no disponible | Apache 2.0 | Hugging Face | 15,52 GB; 2,0x menor que Unsloth UD-Q3_K_XL; 98,75% de recuperacion |
-| Unsloth UD-Q3_K_XL (Qwen4) | no disponible | no disponible | Apache 2.0 | Hugging Face | Referencia de cuantizacion citada por el autor; el doble de tamano que la Q3_K_XL de TableFree |
+| Qwen4-35B-A3B (stock) | ~36B en pesos mas tabla PLE de 20,5B | no disponible | AIME 2025 93,3 %, GPQA-D 86,9 %, ChartQA 93,0 %, TriviaQA 80,2 % | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-TableFree (BF16) | 36.321.774.192 | no disponible | ChartQA 93,0 %, AIME 2025 76,7 % a 32K, GPQA-D 74,0 % a 32K | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-TableFree Q3_K_XL | no disponible (cuantizado de 35B-A3B) | no disponible | AIME 2025 90,0 %, GPQA-D 86,4 %, ChartQA 94,0 % | Apache 2.0 | Hugging Face (wolledotai) |
+| Unsloth UD-Q3_K_XL (stock Qwen4) | no disponible | no disponible | referencia de tamano: TableFree Q3 es 2,0x menor | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La eliminacion de la tabla PLE degrada el conocimiento de trivia de nombres propios en modo closed-book: TriviaQA cae del 80,2% al 57,3%.
-- En la evaluacion BF16 a 32K, el rendimiento cae respecto al stock (81,8% frente a 86,8% en items no triviales), por lo que el modelo no es totalmente equivalente en todas las tareas.
-- El checkpoint es una version temprana ("early checkpoint") de un proyecto mayor (Wolle-One) y puede recibir cambios sustanciales.
-- No se dispone de informacion sobre sesgos, composicion del dataset de destilacion ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte formal.
-- Los idiomas soportados no estan documentados; la mayor parte de las evaluaciones publicadas son en ingles.
-- El modo de razonamiento y el modulo MTP requieren configuracion especifica (`--reasoning-effort high`, limites de contexto) para reproducir los resultados reportados.
-- El autor menciona que las capacidades agénticas con herramientas se mantienen, pero no se aportan benchmarks especificos de tool calling.
+- La eliminacion de la tabla PLE degrada el conocimiento cerrado de nombres propios: TriviaQA cae de 80,2 % a 57,3 % en BF16, por lo que no es adecuado para tareas de trivia o QA factual sin recuperacion externa.
+- En evaluaciones BF16 a 32K, AIME 2025 baja a 76,7 % y GPQA-D a 74,0 %, frente al 93,3 % y 86,9 % del stock; las cifras altas de AIME (90,0 %) y GPQA-D (86,4 %) corresponden a la cuantizacion Q3_K_XL con tope de 64K.
+- La perplejidad aumenta ligeramente respecto al stock (4,76 frente a 4,6 en BF16; 4,82 y 4,92 en Q4 y Q3), lo que indica una pequena perdida de modelado de lenguaje.
+- Las cuantizaciones Q3_K_XL y Q4_K_XL son QAD personalizado, no PTQ estandar; conviene validar el comportamiento en el dominio concreto antes de produccion.
+- No se dispone de informacion sobre idiomas soportados ni sobre sesgos conocidos del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen4-35B-A3B y conviene revisar las condiciones del modelo base.
+- El repositorio tiene 133 descargas y 10 likes en el momento de la consulta; es un ajuste comunitario con validacion limitada fuera de los benchmarks publicados por el autor.
+- Riesgo de alucinacion: no se han publicado tasas especificas de alucinacion en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gr0010/Qwen4-35B-A3B-TableFree
-- Cuantizaciones GGUF: https://huggingface.co/gr0010/Qwen4-35B-A3B-TableFree-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Proyecto Wolle: https://wolle.ai
-- Perfil del autor: https://gr.bio
-- Hilo de demos en X: https://x.com/grdotbio
-- Apoyo al proyecto: https://ko-fi.com/grdotbio
+- GGUF companion (15,5 GB): https://huggingface.co/wolledotai/Qwen4-35B-A3B-TableFree-GGUF
+- WolleAI: https://wolle.ai
+- Hilo en X: https://x.com/grdotbio/status/2131421996013490547
+- gr.bio: https://gr.bio
+- Equipo Qwen en Hugging Face: https://huggingface.co/Qwen

@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tohirju/sl-larch3 · Hugging Face",
-      "url": "https://huggingface.co/Tohirju/sl-larch3",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "Plover 3D models - Sketchfab",
-      "url": "https://sketchfab.com/tags/plover",
-      "snippet": "Plover 3D models ready to view and download for free."
-    },
-    {
-      "title": "Tohirju/sl-niobium · Hugging Face",
-      "url": "https://huggingface.co/Tohirju/sl-niobium",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Fast3D - Create 3D Models with AI in Seconds",
-      "url": "https://fast3d.io/",
-      "snippet": "Fast3D is the leading AI-powered 3D model generator. Create high-quality 3D models from text or images in seconds."
-    }
-  ]
+  "sources": []
 }

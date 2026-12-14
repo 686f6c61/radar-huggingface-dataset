@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Guzellikodak-berturk es un modelo de clasificación de texto publicado en Hugging Face por el usuario iamdeniz bajo el identificador `iamdeniz/guzellikodak-berturk`. Por el nombre y la arquitectura se trata de un ajuste fino (fine-tuning) de BERTurk, la variante de BERT entrenada específicamente para turco por el equipo de DBMDZ, aplicada presumiblemente a una tarea de clasificación relacionada con "guzellik odak" (foco en belleza o estética en turco). El modelo cuenta con 110.624.265 parámetros, un tamaño coherente con los aproximadamente 110 millones de parámetros de BERT-base.
+GüzellikOdak-berturk es un modelo de clasificación de texto multietiqueta especializado en el análisis de aspectos (aspect-based classification) de reseñas de productos de cosmética y cuidado personal escritas en turco. Lo desarrolla el usuario iamdeniz como proyecto de curso (CIF425) y se construye mediante fine-tuning completo del modelo base dbmdz/bert-base-turkish-cased, un BERT en variante cased entrenado específicamente para turco.
 
-El modelo se distribuye en formato safetensors con un tamaño de repositorio de 0,4 GB y está etiquetado para la librería transformers con el pipeline de text-classification. La model card es la plantilla automática generada por Hugging Face y no contiene información sustantiva sobre datos de entrenamiento, hiperparámetros, evaluación o uso previsto; todos los campos aparecen como "[More Information Needed]".
+El modelo resuelve un problema concreto de procesamiento de lenguaje natural aplicado al comercio electrónico: extraer de forma estructurada qué aspectos menciona una reseña (color, duración, olor, textura, efecto sobre piel o cabello, autenticidad, relación calidad-precio, envío y embalaje, u opinión general). A diferencia de un clasificador de sentimiento binario, devuelve un vector de nueve probabilidades independientes mediante nueve salidas sigmoideas, de modo que una misma reseña puede recibir varias etiquetas simultáneamente.
 
-Su relevancia es limitada en el momento de publicación: registra cero descargas y cero likes, y no se ha publicado información sobre licencia, idiomas soportados ni resultados de evaluación. Debe tratarse, por tanto, como un experimento de ajuste fino de autor individual sin documentación verificable, útil únicamente como referencia para quien necesite un clasificador de texto en turco y esté dispuesto a validarlo por su cuenta.
+Con 110,6 millones de parámetros y un tamaño de repositorio de 0,4 GB, es un modelo compacto y ligero, adecuado para inferencia en CPU o GPU de consumo. Su relevancia radica en la especialización vertical: un modelo multilingüe genérico no captura matices léxicos del turco coloquial en reseñas de belleza, mientras que este fine-tuning alcanza un Micro F1 de 0,885 en su conjunto de test. La licencia es CC BY-NC 4.0, por lo que su uso comercial queda restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder), ajustado desde BERTurk presumiblemente |
+| Arquitectura | Transformer encoder BERT (bert-base-turkish-cased) |
 | Parametros totales | 110.624.265 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (BERTurk base suele usar 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | no disponible (por el nombre, presumiblemente turco) |
-| Licencia | no disponible |
+| Longitud de contexto | 96 tokens (max_length de entrenamiento e inferencia) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion dinamica via PyTorch, no documentada por el autor) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | CC BY-NC 4.0 |
 | Formato de pesos | safetensors |
+| Tarea | Clasificacion de texto multietiqueta (9 etiquetas) |
+| Etiquetas | color_shade, longevity, scent, texture, skin_hair_effect, authenticity, price_value, delivery_packaging, general |
+| Funcion de perdida | BCE con pos_weight (9 salidas sigmoideas) |
+| Umbrales | thresholds.json, uno por etiqueta, ajustados en validacion |
 | Tamano del repositorio | 0,4 GB |
-| Pipeline | text-classification |
-| Libreria | transformers |
-| Etiquetas | transformers, safetensors, bert, text-classification, arxiv:1910.09700, text-embeddings-inference, endpoints_compatible, region:us |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo BERT con 110,6 millones de parámetros, lo que corresponde al tamano de BERT-base (12 capas, 768 dimensiones ocultas, 12 cabezas de atencion, aproximadamente 110 millones de parametros). El tag `arxiv:1910.09700` hace referencia al paper original de BERT (Devlin et al., 2018), y el tag `bert` confirma la familia arquitectonica. El nombre "berturk" sugiere que el punto de partida es BERTurk, el modelo BERT entrenado por DBMDZ sobre un corpus turco extenso, aunque la model card no lo confirma explicitamente.
+La arquitectura es un transformer encoder tipo BERT en su variante base, con 12 capas, atención multi-cabeza estándar y tokenizador WordPiece con distinción de mayúsculas (cased), heredado de dbmdz/bert-base-turkish-cased. Sobre la cabeza del encoder se añade una capa de clasificación con nueve salidas lineales independientes, activadas mediante sigmoide en inferencia. El entrenamiento usa entropía cruzada binaria (BCE) con ponderación positiva (pos_weight) para compensar el desequilibrio entre etiquetas, ya que aspectos como authenticity o delivery_packaging aparecen con mucha menor frecuencia que general o skin_hair_effect.
 
-No hay informacion disponible sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, la existencia de RLHF/DPO (poco probable en un modelo encoder de clasificacion) ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card automatica no incluye hiperparametros, regimen de entrenamiento ni detalles del procedimiento. Tampoco se documenta la tarea concreta de clasificacion ni el conjunto de etiquetas de salida.
+El conjunto de datos son 1.795 reseñas de cosmética etiquetadas manualmente a partir del dataset Trendyol Turkish Product Reviews (CC BY-NC 4.0), divididas por producto para evitar fuga de información: 1.290 para entrenamiento, 313 para validación y 192 para test. La división por producto es una decisión metodológica relevante, porque garantiza que el test contenga productos no vistos durante el entrenamiento. Los hiperparámetros son learning rate 3e-5, batch de 16, longitud máxima de 96 tokens, early stopping y semilla 42; el entrenamiento completo tarda 3,9 minutos en una Colab T4. No se documenta uso de RLHF, DPO ni decodificación especulativa, al tratarse de una tarea discriminativa y no generativa.
 
 ## Capacidades
 
-- Clasificacion de texto: el pipeline declarado es `text-classification`, por lo que el modelo emite etiquetas y puntuaciones de confianza para una entrada de texto.
-- Procesamiento de lenguaje natural en turco: por el nombre y el origen (BERTurk), se espera competencia en turco, aunque no esta documentado.
-- Extraccion de representaciones: al ser un encoder BERT, puede emplearse para generar embeddings de frases o tokens, si bien no esta validado para ello.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- No se ha documentado capacidad multilingue; el tag de idiomas esta vacio.
-- No se ha documentado generacion de texto: es un modelo encoder de clasificacion, no un modelo generativo.
+- Clasificación multietiqueta de reseñas de cosmética y cuidado personal en turco, con nueve aspectos independientes.
+- Detección simultánea de varios aspectos en una misma reseña (por ejemplo, olor y duración a la vez).
+- Etiqueta general excluyente: general solo se activa cuando no hay ningún aspecto específico, y nunca se combina con otra etiqueta.
+- Umbrales de decisión por etiqueta, ajustados en validación, lo que permite calibrar la sensibilidad de cada aspecto de forma individual.
+- Manejo de reseñas cortas (hasta ~35 palabras, límite impuesto por la web de origen de los datos).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador puro.
+- No tiene capacidades multimodales (visión, audio) ni modo thinking.
+- Multilingüismo limitado al turco; no se ha evaluado en otros idiomas.
 
 ## Casos de uso
 
-- Moderacion de contenido en turco: el modelo podria clasificar textos de entrada (comentarios, resenas, mensajes) en categorias definidas durante el ajuste fino, siempre que se conozcan las etiquetas de salida y se valide su comportamiento.
-- Analisis de sentimiento en resenas de productos de belleza: dado el nombre "guzellik odak" (foco en belleza), es plausible que el ajuste fino se oriente a clasificar opiniones sobre productos cosmeticos o esteticos en turco.
-- Etiquetado de resenas en plataformas de e-commerce turcas: integrado en un pipeline de transformers para asignar categorias a resenas de usuarios y alimentar sistemas de recomendacion o analitica.
-- Filtrado previo en pipelines de datos: uso como clasificador ligero (110 M de parametros) para descartar o enrutar documentos antes de pasarlos a modelos mayores.
-- Investigacion academica sobre NLP en turco: util como punto de partida para comparativas o para reajuste fino sobre tareas especificas, dado su tamano reducido y su formato estandar de transformers.
-- Prototipado rapido con Hugging Face Inference Endpoints: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de inferencia gestionada de Hugging Face sin configuracion adicional.
-- Extraccion de caracteristicas para clasificadores downstream: las representaciones del encoder pueden alimentar modelos clasicos (regresion logistica, SVM) en tareas de NLP turco.
+- Análisis de opiniones en marketplaces de cosmética: procesar en lote las reseñas de una plataforma de comercio electrónico turca y agregar por aspecto (por ejemplo, porcentaje de reseñas que mencionan longevity negativamente) para alimentar dashboards de producto.
+- Monitorización de la experiencia logística: usar la etiqueta delivery_packaging para detectar automáticamente quejas sobre envíos rotos, productos equivocados o embalaje deficiente y enrutarlas a operaciones.
+- Detección de falsificaciones: la etiqueta authenticity permite aislar reseñas que discuten si el producto es original o falso, un caso de uso crítico en categorías de alta gama donde la reventa es frecuente.
+- Priorización de atención al cliente: clasificar tickets o mensajes de usuarios según el aspecto afectado (color, textura, precio) para asignarlos al equipo adecuado sin lectura manual.
+- Investigación de mercado y estudios de producto: extraer distribuciones de aspectos por marca o categoría y comparar qué dimensiones generan más fricción (por ejemplo, scent en perfumería frente a texture en maquillaje).
+- Enriquecimiento de datasets para entrenamiento: usar las predicciones como etiquetas débiles para preanotar grandes volúmenes de reseñas y reducir el coste de anotación manual en futuros fine-tunings.
+- Filtrado de reseñas para moderación: identificar reseñas que solo contienen una opinión general (etiqueta general) y separarlas de las que aportan información específica de aspecto, útil para destacar reseñas informativas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Conjunto de test | Micro F1 | Macro F1 | Exact match |
+|---|---|---|---|
+| Trendyol test (productos no vistos) | 0,885 | 0,838 | 0,812 |
+| Gratis (externo, otra tienda, 249 reseñas) | 0,851 | 0,844 | 0,651 |
+
+El autor no publica comparaciones con otros modelos en la información disponible. El descenso de exact match en el conjunto externo Gratis (0,651 frente a 0,812) indica una caída notable de la coincidencia exacta del conjunto completo de etiquetas al cambiar de tienda, aunque el Micro F1 y el Macro F1 se mantienen razonablemente estables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, aproximadamente 0,45 GB para los pesos (110 M de parametros x 4 bytes); en fp16, unos 0,22 GB; con cuantizacion int8, alrededor de 0,11 GB. El cuello de botella sera el batch y la longitud de secuencia, no el modelo.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con batches grandes. Para produccion de alto throughput, una T4, L4 o A10 es adecuada; A100/H100 solo tendrian sentido para servir muchas replicas o batches muy grandes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia de baja latencia.
-- Opciones de despliegue: transformers (Python), Hugging Face Inference Endpoints (tag `endpoints_compatible`), Text Embeddings Inference (tag `text-embeddings-inference`), ONNX Runtime, y en general cualquier runtime compatible con BERT. No se ha documentado soporte especifico de vLLM, llama.cpp u Ollama (este ultimo orientado a modelos generativos).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Para un BERT-base en una GPU moderna, se espera un throughput del orden de miles de secuencias por segundo con batches adecuados, pero es una estimacion generica no confirmada para este modelo.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos (110,6 M de parámetros × 4 bytes), más activaciones; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- Cabe en GPU de consumo: GTX 1650, RTX 3050, RTX 4060, RTX 4090, así como en CPU para inferencia en lote con throughput moderado.
+- GPU recomendadas para producción de alto volumen: T4, L4, A10G o A100 si se procesan millones de reseñas; para volúmenes pequeños, CPU es suficiente.
+- Opciones de despliegue: transformers con PyTorch, Text Embeddings Inference (el tag text-embeddings-inference está presente en el repo), endpoints compatibles de Hugging Face, y exportación a ONNX para servir con ONNX Runtime.
+- Latencia y throughput: no disponibles de forma oficial; el autor solo reporta 3,9 minutos de entrenamiento en una Colab T4, no cifras de inferencia.
+- Longitud máxima de entrada de 96 tokens: el truncamiento debe aplicarse en el pipeline de preprocesado para evitar errores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| iamdeniz/guzellikodak-berturk | 110,6 M | no disponible | no disponible (presumiblemente turco) | no disponible | Hugging Face, 0 descargas |
-| BERTurk (DBMDZ) | ~110 M | 512 tokens | Turco | MIT | Hugging Face, ampliamente usado |
-| BERT-base multilingual (Google) | ~178 M | 512 tokens | 104 idiomas | Apache 2.0 | Hugging Face, muy usado |
-| XLM-RoBERTa base | ~278 M | 512 tokens | 100 idiomas | MIT | Hugging Face, muy usado |
+| iamdeniz/guzellikodak-berturk | 110,6 M | 96 tokens | Clasificacion multietiqueta de aspectos en turco | CC BY-NC 4.0 | Hugging Face |
+| dbmdz/bert-base-turkish-cased | ~110 M | 512 tokens | Modelo base turco (sin fine-tuning de tarea) | MIT | Hugging Face |
+| Modelos de sentimiento turco genericos (p. ej. fine-tunings de BERTurk para polaridad) | ~110 M | 512 tokens | Clasificacion binaria o multiclase de sentimiento | variable | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano, ya que no hay datos de rendimiento del modelo evaluado. BERTurk es el referente natural para turco y probablemente el punto de partida del ajuste fino; BERT-base multilingual y XLM-RoBERTa base son alternativas multilingues con licencias permisivas y documentacion completa. El modelo evaluado no ofrece informacion verificable que permita establecer una comparacion de rendimiento.
+La comparación directa con alternativas de clasificación de aspectos en turco no está disponible en la información proporcionada. Frente al modelo base, la diferencia clave es la especialización: el base no resuelve la tarea sin fine-tuning, y este modelo añade etiquetas de aspecto específicas del dominio cosmética. Frente a clasificadores de sentimiento genéricos, la ventaja es la granularidad (nueve aspectos frente a una única polaridad), a costa de un contexto mucho menor (96 frente a 512 tokens) y de una licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla automatica y no describe la tarea, las etiquetas, los datos ni el procedimiento de entrenamiento.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Idiomas no declarados: aunque el nombre sugiere turco, no hay confirmacion oficial; el uso en otros idiomas no esta validado.
-- Sin evaluacion publicada: no hay benchmarks, matrices de confusion ni metricas que permitan estimar la calidad del clasificador.
-- Riesgo de sesgos y alucinacion: al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos de dominio, genero, etnia o ideologia. En clasificacion, el riesgo equivalente es la asignacion erronea de etiquetas con alta confianza.
-- Cero adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan issues, correcciones o validaciones por parte de la comunidad.
-- Fecha de creacion futura (2026-12-09): el repositorio muestra una fecha de creacion posterior a la actual, lo que puede indicar un error de metadatos o un artefacto de la plataforma; conviene verificar la integridad del repositorio antes de usarlo.
-- Longitud de contexto no confirmada: si hereda la configuracion estandar de BERT, el limite sera de 512 tokens, insuficiente para documentos largos sin truncado o segmentacion.
-- No apto para generacion: es un encoder de clasificacion; no debe emplearse para tareas generativas.
+- Etiquetado realizado por una sola persona: no hay medida de acuerdo interanotador, por lo que la calidad de las etiquetas de referencia no está validada de forma independiente.
+- Rendimiento más débil en texture dentro de reseñas de maquillaje, y en la detección de tamaño o cantidad como price_value.
+- Las reseñas de entrenamiento fueron truncadas a ~35 palabras por la web de origen, lo que limita la cobertura de reseñas largas.
+- La etiqueta authenticity no aparece en el conjunto de test externo (Gratis), por lo que su generalización fuera de Trendyol no está evaluada.
+- Contexto máximo de 96 tokens: reseñas más largas se truncan y pueden perder aspectos mencionados al final.
+- Solo turco; no hay evidencia de funcionamiento en otros idiomas.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial. Cualquier despliegue en producción con fines comerciales requiere autorización expresa del autor.
+- Es un proyecto de curso (CIF425) sin afiliación con Trendyol ni con Gratis; no hay garantía de mantenimiento ni soporte.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, especialmente en etiquetas poco frecuentes.
+- El modelo puede heredar sesgos presentes en las reseñas de Trendyol, que no representan necesariamente a toda la población turca.
+- Solo 24 descargas y 1 like en el momento de la consulta: ecosistema de validación muy reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iamdeniz/guzellikodak-berturk
-- Paper de BERT (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- BERTurk (DBMDZ), probable modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Documentacion de transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
+- Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
+- Dataset de origen (Trendyol Turkish Product Reviews): no disponible enlace directo en la información proporcionada
+- Repositorio de código o paper: no disponible

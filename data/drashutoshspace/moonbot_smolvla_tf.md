@@ -2,97 +2,101 @@
 
 ## Resumen
 
-moonbot_smolvla_tf es un ajuste fino (fine-tune) completo del modelo base [lerobot/smolvla_base](https://huggingface.co/lerobot/smolvla_base), un modelo de vision-lenguaje-accion (VLA) compacto orientado a robotica de bajo coste. Lo publica el usuario drashutoshspace dentro del flujo de trabajo LeRobot y esta especializado en una tarea concreta de manipulacion: apilar tres bloques ("three blocks stack"). El modelo combina un codificador de vision, un componente de lenguaje-visual (VLM) y una cabeza de accion, y en este caso se ha entrenado con señal de fuerza/par (force/torque) integrada en su contrato de despliegue.
+`moonbot_smolvla_tf` es un modelo de política robótica basado en SmolVLA, desarrollado por el usuario `drashutoshspace` mediante un ajuste fino completo de `lerobot/smolvla_base` (con backbone SmolVLM2-500M). Resuelve una tarea concreta de manipulación robótica: apilar tres bloques con un brazo MoonBot de 7 grados de libertad, incorporando por primera vez en este benchmark interno información de fuerza y par (force/torque) en el estado de observación.
 
-La relevancia de esta ficha es que forma parte de una comparativa controlada de seis ejecuciones entre pi0, SmolVLA y ACT, con y sin fuerza/par. El modelo parte de los pesos de SmolVLA, que la propia Hugging Face describe como un VLA asequible pensado para "democratizar" el acceso a este tipo de modelos, y que requiere ajuste fino sobre datos propios para un rendimiento optimo en un montaje especifico (la documentacion de LeRobot recomienda grabar del orden de 50 episodios de la tarea como punto de partida).
+El modelo forma parte de una comparativa controlada de seis políticas (pi0, SmolVLA y ACT, con y sin fuerza/par) entrenadas con idénticos hiperparámetros (batch size 16, 20.000 pasos, semilla 1000). Su relevancia radica en evaluar si la señal de fuerza/par mejora el rendimiento en tareas de ensamblaje que requieren contacto físico preciso, un problema clave en robótica de manipulación.
 
-El modelo se distribuye como un conjunto de checkpoints autocontenidos (pesos, pre/post-procesadores, tokenizador, scripts de despliegue y prueba offline) bajo licencia Apache-2.0. El contrato de despliegue define un estado de 21 dimensiones (8 de lectura articular + 7 de posicion de la punta + 6 de fuerza/par en el efector final), 3 camaras de entrada y una accion de 8 dimensiones.
+Con 450 millones de parámetros (393M entrenables) y una ventana de acción de 50 pasos, el modelo es lo bastante ligero para investigación en robótica de escritorio, aunque su licencia Apache 2.0 y su pipeline de robótica lo sitúan en un nicho muy específico: investigadores y desarrolladores que trabajan con LeRobot y el brazo MoonBot.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) basada en SmolVLA, derivada de lerobot/smolvla_base |
-| Parametros totales | no disponible (modelo base SmolVLA de tamano compacto; cifra exacta no confirmada en la informacion proporcionada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | SmolVLA (backbone SmolVLM2-500M, vision-language-action) |
+| Parametros totales | 450M (393M entrenables) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye como fine-tune en precision de entrenamiento) |
-| Idiomas soportados | no disponible (recibe instrucciones en lenguaje natural; idiomas heredados del modelo base) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LeRobot); checkpoints autocontenidos con pesos, pre/post-procesadores y tokenizador PaliGemma |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | no disponible (el modelo acepta instrucciones en lenguaje natural; el idioma de entrenamiento no se especifica) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura SmolVLA: un VLA que adapta un modelo de vision-lenguaje preentrenado a control robotico, en lugar de entrenar una politica desde cero. Este fine-tune concreto es un ajuste fino completo en el que el codificador de vision y el componente VLM son entrenables (misma configuracion que en las ejecuciones comparativas con pi0). Las camaras del montaje se renombran a camera1, camera2 y camera3 (originalmente front, eef y right).
+El modelo parte de `lerobot/smolvla_base`, una política vision-language-action (VLA) con backbone SmolVLM2-500M. Se realizó un ajuste fino completo en el que tanto el codificador visual como el modelo de lenguaje son entrenables, siguiendo la configuración de los experimentos con pi0. Las cámaras se renombraron (`front` a `camera1`, `eef` a `camera2`, `right` a `camera3`).
 
-El entrenamiento se realizo sobre el dataset [gdiazsrl/three_blocks_stack_sep22](https://huggingface.co/datasets/gdiazsrl/three_blocks_stack_sep22), con un tamano de lote de 16, 20.000 pasos, semilla 1000 (valor por defecto), optimizador y planificador propios del preset de LeRobot y sin particion de validacion (igual que en las ejecuciones de pi0). Se generan checkpoints en los pasos 5.000, 10.000, 15.000 y 20.000, coincidentes con la ejecucion gemela sin fuerza/par. La innovacion destacable no esta en la arquitectura base, sino en la incorporacion de señal de fuerza/par (6 dimensiones) dentro del estado de observacion, lo que conecta el modelo con el control de fuerza durante la manipulacion.
+La entrada consta de un estado de 21 dimensiones: `joint_read` (8: 7 articulaciones más pinza), `tip_pos` (7: pose del efector final) y `F_ee` (6: fuerza/par). Se alimenta con tres cámaras RGB y una instrucción en lenguaje natural (9 instrucciones distintas en el dataset). La salida es una acción de 8 dimensiones (7 posiciones de articulación más pinza), ejecutándose los 50 pasos del chunk de acción completos.
+
+El entrenamiento se realizó sobre el dataset `gdiazsrl/three_blocks_stack_sep22` (296 episodios, 519.684 fotogramas a 30 Hz) durante 20.000 pasos con batch size 16 (aproximadamente 0,62 épocas), optimizador AdamW con lr 1e-4, programación coseno con 1.000 pasos de calentamiento, semilla 1000 y una GPU NVIDIA RTX PRO 6000 Blackwell (96 GB) en 2,8 horas. La pérdida final de entrenamiento fue 0,030. El framework empleado fue LeRobot 0.6.1.
 
 ## Capacidades
 
-- Generacion de acciones de control robotico a partir de observaciones visuales y de estado (8 dimensiones de accion).
-- Percepcion visual multi-camara: 3 camaras de entrada simultaneas.
-- Integracion de fuerza/par en el estado de entrada (F_ee, 6 dimensiones), permitiendo politicas sensibles al contacto.
-- Ejecucion de tareas de manipulacion guiadas por instrucciones en lenguaje natural (condicionamiento por tarea, herencia de SmolVLA).
-- Apilado de tres bloques ("three blocks stack") como tarea objetivo del ajuste fino.
-- Soporte de tool calling / function calling: no aplica (modelo de robotica, no un LLM conversacional).
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidades declaradas (politica de control, no agente de texto).
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: contrato de despliegue robotico completo (21-dim de estado, 3 camaras, 8-dim de accion).
+- Generación de acciones robóticas de 8 dimensiones (7 articulaciones más pinza) condicionadas a observaciones visuales, estado del robot e instrucción en lenguaje natural.
+- Comprensión de instrucciones en lenguaje natural (9 instrucciones de entrenamiento para la tarea de apilar bloques).
+- Procesamiento multimodal: tres cámaras RGB más estado proprioceptivo de 21 dimensiones, incluyendo fuerza/par del efector final.
+- Ejecución de chunks de acción de 50 pasos consecutivos.
+- Integración con el ecosistema LeRobot (versión 0.6.1) y su contrato de despliegue (`rosetta_contract.yaml`).
+- No soporta tool calling, agentes multi-paso ni capacidades de visión/audio de propósito general fuera de la política robótica.
 
 ## Casos de uso
 
-- Manipulacion robotica con control de fuerza: la inclusion de fuerza/par en el estado permite tareas de apilado o ensamblaje donde el contacto debe regularse; el modelo emite acciones de 8 dimensiones ajustadas a esa señal.
-- Apilado de bloques en entornos de investigacion: caso de uso directo del ajuste fino, util como referencia reproducible en laboratorio de robotica.
-- Comparativas de algoritmos VLA: sirve como una de las seis ejecuciones controladas (pi0 / SmolVLA / ACT, con y sin fuerza/par) sobre el mismo dataset, lote, pasos y semilla, para evaluar el efecto de la señal de fuerza.
-- Investigacion en VLA asequible: al derivar de SmolVLA, es adecuado para estudiar politicas VLA con recursos limitados y hardware de bajo coste.
-- Validacion de politicas offline: cada checkpoint incluye test_offline.py, lo que permite reproducir la inferencia sin el robot antes del despliegue fisico.
-- Despliegue sobre montaje propio con el flujo LeRobot: los checkpoints son autocontenidos (prepare_deploy.py, DEPLOY.md, contrato rosetta de la ejecucion), lo que simplifica llevar la politica al robot real.
-- Punto de partida para ajuste fino posterior: al ser un modelo de tarea especifica, puede reutilizarse el contrato y los pre/post-procesadores para adaptaciones a variantes de la tarea.
+- Apilado de bloques con brazo MoonBot de 7 DOF: el modelo ejecuta la política entrenada para apilar tres bloques usando las tres cámaras y la señal de fuerza/par, siendo adecuado porque fue entrenado específicamente sobre ese dataset y esa tarea.
+- Investigación sobre el efecto de la señal de fuerza/par en políticas VLA: al existir el gemelo `moonbot_smolvla_no_tf` con idénticos hiperparámetros, permite comparar directamente con y sin fuerza/par en condiciones controladas.
+- Benchmarking de políticas robóticas en LeRobot: sirve como punto de referencia frente a pi0 y ACT dentro de la comparativa de seis políticas del autor.
+- Desarrollo de pipelines de manipulación con contacto físico: la inclusión de `F_ee` (6 dimensiones) permite estudiar tareas de ensamblaje donde la retroalimentación de fuerza es crítica.
+- Prototipado en robótica de escritorio: con 450M de parámetros y pesos safetensors, es viable para experimentación en laboratorio con una sola GPU.
+- Reproducción de experimentos de ajuste fino VLA: los checkpoints intermedios (5000, 10000, 15000, 20000) y las curvas de W&B permiten analizar la evolución del entrenamiento y reproducir el ajuste.
+- Evaluación de despliegue con contrato `rosetta_contract.yaml`: útil para equipos que integran políticas LeRobot en robots reales siguiendo el flujo de `DEPLOY.md`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe las ejecuciones comparativas (pi0 / SmolVLA / ACT, con y sin fuerza/par) y enlaza curvas de entrenamiento en Weights & Biases, pero no incluye tablas de metricas de evaluacion ni resultados cuantitativos de exito en la tarea.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la pérdida final de entrenamiento (0,030), que el propio autor advierte que no es comparable entre algoritmos. Las curvas de entrenamiento están disponibles en W&B (run `rn1je6y9`), pero no se proporcionan métricas de éxito en la tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un VLA de tamano compacto (herencia de SmolVLA), es esperable que quepa en GPUs de consumo, pero no hay cifras confirmadas en la informacion proporcionada.
-- GPU recomendadas: no especificadas por el autor. Por el perfil del modelo (VLA compacto) es plausible su uso en GPUs de gama consumer, aunque no se confirma.
-- Cabe en GPU consumer: probablemente si, dado el caracter compacto del modelo base, pero no confirmado en la informacion disponible.
-- Opciones de despliegue: flujo LeRobot; checkpoints autocontenidos con prepare_deploy.py y DEPLOY.md. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no aplicable o no disponible (modelo de robotica, no LLM de texto).
+- VRAM estimada para inferencia: no disponible explícitamente; con 450M de parámetros en safetensors (repo de 5,2 GB, incluyendo checkpoints), la inferencia en precisión completa requeriría aproximadamente 2-3 GB de VRAM, aunque no se confirma en la documentación.
+- GPU de entrenamiento utilizada: 1x NVIDIA RTX PRO 6000 Blackwell (96 GB), 2,8 horas para 20.000 pasos.
+- GPU recomendadas para inferencia: no disponibles; por tamaño, cabría en GPUs de consumo como RTX 4090 o superiores, aunque no se documenta.
+- Opciones de despliegue: LeRobot 0.6.1 siguiendo `DEPLOY.md` y `rosetta_contract.yaml` del checkpoint. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Nota de despliegue: en la primera carga el modelo descarga `HuggingFaceTB/SmolVLM2-500M-Video-Instruct` (config y tokenizer) del Hub, por lo que requiere internet una vez o una caché de HF precargada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto de comparacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Fuerza/par | Licencia | Repositorio |
 |---|---|---|---|---|
-| moonbot_smolvla_tf | VLA (SmolVLA fine-tune, con fuerza/par) | Una de seis ejecuciones comparativas; mismo dataset, lote 16, 20.000 pasos y semilla | Apache-2.0 | Hugging Face (drashutoshspace) |
-| moonbot_smolvla_no_tf | VLA (SmolVLA fine-tune, sin fuerza/par) | Ejecucion gemela del mismo ajuste sin señal de fuerza | Apache-2.0 | Hugging Face (drashutoshspace) |
-| moonbot_pi0_three_blocks_stack | VLA (pi0 fine-tune) | Ejecucion de pi0 con el mismo dataset, lote, pasos y semilla | Apache-2.0 | Hugging Face (drashutoshspace) |
-| ACT | Politica de imitacion | Algoritmo comparado en el conjunto de seis ejecuciones | no disponible | no disponible en esta informacion |
+| moonbot_smolvla_tf | 450M (393M entrenables) | Sí | Apache 2.0 | drashutoshspace/moonbot_smolvla_tf |
+| moonbot_smolvla_no_tf | 450M (393M entrenables) | No | Apache 2.0 | drashutoshspace/moonbot_smolvla_no_tf |
+| moonbot_pi0_three_blocks_stack | no disponible | Sí | no disponible | drashutoshspace/moonbot_pi0_three_blocks_stack |
+| moonbot_act_tf | no disponible | Sí | no disponible | drashutoshspace/moonbot_act_tf |
 
-Comparativa de parametros, contexto y rendimiento entre estas alternativas: no disponible en la informacion proporcionada.
+Todos los modelos de la comparativa se entrenaron con batch size 16, 20.000 pasos, semilla 1000 y sin conjunto de validación. La diferencia entre las variantes con y sin fuerza/par es únicamente la eliminación de las 6 dimensiones `F_ee` del estado. No se dispone de métricas de rendimiento comparativas publicadas.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea especifica: esta ajustado para "three blocks stack"; su rendimiento fuera de esa tarea o montaje no esta garantizado.
-- Sesgos: la informacion proporcionada no documenta analisis de sesgos; al entrenar sobre un dataset concreto, hereda las condiciones y posibles sesgos de ese dataset.
-- Riesgo de alucinacion: en el contexto de un VLA, el riesgo se traduce en acciones erroneas o inseguras ante situaciones fuera de distribucion; no hay evaluacion publicada al respecto.
-- Restricciones de contexto o idioma: no se especifica longitud de contexto ni idiomas soportados; las instrucciones de tarea dependen del modelo base.
-- Ausencia de particion de validacion: la ejecucion se entreno sin split de validacion, lo que limita la estimacion de generalizacion sobre datos no vistos.
-- Dependencia del contrato de despliegue: el modelo espera un estado de 21 dimensiones (8+7+6), 3 camaras y produce acciones de 8 dimensiones; desviarse de ese contrato invalida su uso.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base (SmolVLA) y del dataset utilizado.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion reciente sin validacion externa conocida.
-- Caveat de tokenizador: la model card menciona un tokenizador PaliGemma incluido en los checkpoints, dato a verificar frente al backbone real del modelo base.
+- El modelo está entrenado para una única tarea (apilar tres bloques) y un único robot (MoonBot de 7 DOF); no generaliza a otras tareas ni morfologías sin reentrenamiento.
+- La model card advierte que `config.json` lista `observation.state` con forma `[6]` (heredado de `smolvla_base`); es solo metadato, y el modelo fue entrenado y normaliza el estado completo de 21 dimensiones (con padding a 32).
+- No está listo para uso offline: la primera carga requiere acceso al Hub de Hugging Face para obtener la configuración y el tokenizer de SmolVLM2-500M.
+- La pérdida de entrenamiento (0,030) no es comparable entre algoritmos, según el propio autor.
+- No se han publicado métricas de éxito en la tarea ni benchmarks, por lo que el rendimiento real en el robot no está cuantificado en la información disponible.
+- El idioma de las instrucciones de entrenamiento no se especifica; solo se indica que hay 9 instrucciones en el dataset.
+- El repositorio ocupa 5,2 GB debido a los múltiples checkpoints, lo que puede ser un inconveniente para despliegue en entornos con almacenamiento limitado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo depende de `lerobot/smolvla_base` y `HuggingFaceTB/SmolVLM2-500M-Video-Instruct`, cuyas licencias deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/drashutoshspace/moonbot_smolvla_tf
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
 - Dataset de entrenamiento: https://huggingface.co/datasets/gdiazsrl/three_blocks_stack_sep22
-- Ejecucion comparativa con pi0: https://huggingface.co/drashutoshspace/moonbot_pi0_three_blocks_stack
-- Ejecucion gemela sin fuerza/par: https://huggingface.co/drashutoshspace/moonbot_smolvla_no_tf
-- Curvas de entrenamiento (Weights & Biases): https://wandb.ai/drmishra-space/lerobot/runs/rn1je6y9
-- Paper de SmolVLA: https://arxiv.org/abs/2506.01844
-- Documentacion de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/smolvla
-- Blog de Hugging Face sobre SmolVLA: https://github.com/huggingface/blog/blob/main/smolvla.md
-- Modelo relacionado moonbot_pi0_v2: https://huggingface.co/drashutoshspace/moonbot_pi0_v2
+- Contraparte sin fuerza/par: https://huggingface.co/drashutoshspace/moonbot_smolvla_no_tf
+- Run de W&B (SmolVLA con F/T): https://wandb.ai/drmishra-space/lerobot/runs/rn1je6y9
+- Run de W&B (SmolVLA sin F/T): https://wandb.ai/drmishra-space/lerobot/runs/9i3olvax
+- Modelo pi0 con F/T: https://huggingface.co/drashutoshspace/moonbot_pi0_three_blocks_stack
+- Modelo pi0 sin F/T: https://huggingface.co/drashutoshspace/moonbot_pi0_no_tf
+- Modelo ACT con F/T: https://huggingface.co/drashutoshspace/moonbot_act_tf
+- Modelo ACT sin F/T: https://huggingface.co/drashutoshspace/moonbot_act_no_tf
+- Run de W&B (pi0 con F/T): https://wandb.ai/drmishra-space/lerobot/runs/bkbszs91
+- Run de W&B (pi0 sin F/T): https://wandb.ai/drmishra-space/lerobot/runs/ahb0i6l9
+- Run de W&B (ACT con F/T): https://wandb.ai/drmishra-space/lerobot/runs/uw4alfzk
+- Run de W&B (ACT sin F/T): https://wandb.ai/drmishra-space/lerobot/runs/a7hpuoto
+- Backbone VLM: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct

@@ -1,85 +1,101 @@
 # lensetek/lensetek-edge-loop-3b
 
 ## Resumen
-Lensetek-Edge-Loop-3B es un modelo de lenguaje pequeño (SLM) de 3.000 millones de parámetros publicado por lensetek como fine-tuning del Qwen2.5-3B-Instruct de Alibaba. Está diseñado específicamente para computación en el borde (edge computing) en entornos industriales aislados (air-gapped), automatización industrial y escenarios de resiliencia offline, donde no hay conectividad a internet ni acceso a servicios en la nube. El modelo se distribuye con pesos completos en precisión de 16 bits (BF16/Safetensors) y licencia Apache-2.0, lo que permite uso comercial sin restricciones.
 
-La propuesta diferencial del modelo gira en torno a cinco dimensiones de ingeniería: recuperación multi-turno de errores mediante auto-corrección, abstención calibrada con el objetivo declarado de minimizar alucinaciones (penalización asimétrica vía GRPO/RLVR), modos de esfuerzo computacional adaptativos (`[EFFORT:LOW]` y `[EFFORT:HIGH]`), calibración consciente de cuantización para que la versión 4-bit no degrade las capacidades de tool calling, y contexto regional/industrial indonesio. El entrenamiento se organizó en seis clústeres curriculares con un total declarado de 3.000 trayectorias.
+Lensetek-Edge-Loop-3B es un modelo de lenguaje especializado de 3.000 millones de parámetros desarrollado por lensetek, afinado a partir de Qwen/Qwen2.5-3B-Instruct y orientado a computación en el borde (edge computing) industrial, automatización y escenarios de resiliencia offline en entornos aislados (air-gapped). Se distribuye bajo licencia Apache 2.0 con pesos en safetensors (BF16) y una variante cuantizada GGUF Q4_K_M de aproximadamente 1,93 GB.
 
-Es relevante ahora porque aborda un nicho poco cubierto: modelos pequeños, desplegables en hardware modesto, con comportamiento agéntico fiable (JSON válido en llamadas a herramientas) y abstención ante falta de contexto, orientados a operación industrial y supervivencia en campo. La longitud de contexto heredada del modelo base no se detalla en la información disponible.
+El modelo se presenta como un SLM con "System-2 Agentic Compute Loop", es decir, un bucle de razonamiento adaptativo con dos modos de esfuerzo declarados en el prompt (`[EFFORT:LOW]` y `[EFFORT:HIGH]`), recuperación de errores multi-turno en llamadas a herramientas y abstención calibrada para reducir alucinaciones en dominios cerrados. Su entrenamiento combina GRPO/RLVR con trayectorias de fallo planificadas y penalizaciones asimétricas.
+
+Es relevante porque propone un enfoque poco habitual: un modelo pequeño y cuantizable que prioriza fiabilidad operativa (tool calling determinista, abstención explícita) sobre capacidades generalistas, pensado para desplegarse en CPU, mini-PC o SBC con menos de 2,5 GB de RAM. No obstante, el repositorio de pesos BF16 aparece marcado como "en cola de subida" en la propia model card, por lo que la disponibilidad efectiva de los pesos completos es dudosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tuning de Qwen2.5-3B-Instruct), con "looped agentic reasoning" |
-| Parametros totales | 3.000 millones (heredados de Qwen2.5-3B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos base); GGUF Q4_K_M y AWQ mencionados para la versión cuantizada |
-| Idiomas soportados | inglés (en), indonesio (id), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en repositorio separado |
+| Arquitectura | Transformer decoder-only (`Qwen2ForCausalLM`), con bucle de cómputo agéntico y modo de esfuerzo adaptativo |
+| Parametros totales | 3B (heredados de Qwen2.5-3B-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (safetensors), Q4_K_M (GGUF); la model card menciona AWQ como objetivo de calibración |
+| Idiomas soportados | Inglés (en), indonesio (id), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16) y GGUF (Q4_K_M, ~1,93 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de la arquitectura transformer decoder-only de Qwen2.5-3B-Instruct y se especializa mediante post-entrenamiento sobre un currículo estructurado en seis clústeres con aproximadamente 3.000 trayectorias: tool calling determinista (~500, 17%), recuperación multi-turno de errores (~1.000, 33%), abstención calibrada (~500, 17%), bucles de esfuerzo ajustable (~400, 13%), supervivencia offline e IoT (~350, 12%) y contexto regional/bilingüe (~250, 8%). El 35% del dataset contiene trayectorias de fallo planificadas para entrenar la auto-corrección ante códigos de error, fallos de sintaxis en herramientas o búsquedas RAG sin resultados.
 
-La innovación técnica declarada incluye el uso de GRPO/RLVR con recompensas asimétricas: abstenerse cuando falta contexto recibe +0.8, mientras que alucinar fuera de contexto se penaliza con -2.0. También se menciona una calibración consciente de cuantización durante el post-entrenamiento para preservar fidelidad en tool calling tras cuantizar a 4 bits, y modos de esfuerzo con etiquetas explícitas (`[EFFORT:LOW]` para respuestas directas en menos de 25 tokens y latencia inferior a 320 ms; `[EFFORT:HIGH]` con scratchpad `<think>` de 150-250 tokens). No se especifica el número total de tokens de entrenamiento ni la composición completa del dataset.
+El modelo parte de los pesos de Qwen2.5-3B-Instruct, un transformer decoder-only estándar compatible con GGUF, sobre el que se aplica un ajuste fino con GRPO/RLVR (reinforcement learning con recompensas verificables). La model card describe un "System-2 Agentic Compute Loop" con dos niveles de esfuerzo: `[EFFORT:LOW]` para ejecución directa de herramientas en menos de 25 tokens y latencia inferior a 320 ms, y `[EFFORT:HIGH]` para razonamiento profundo con un espacio de borrador interno (etiquetas think) limitado a 150-250 tokens.
+
+El conjunto de entrenamiento incluye un 35 % de trayectorias de fallo planificadas para enseñar al modelo a interpretar códigos de error y reformular llamadas a herramientas en turnos posteriores. Además, se aplican penalizaciones asimétricas: abstenerse cuando falta contexto recibe recompensa positiva (+0,8) y alucinar fuera del contexto se penaliza con -2,0. La model card afirma que el modelo está calibrado para que la cuantización posterior a 4 bits no degrade la precisión en tool calling, aunque no se detallan el número total de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
-- Generación de texto y razonamiento agéntico multi-paso con bucles internos de auto-corrección.
-- Tool calling / function calling con esquemas estrictos: `rag_search`, `read_sensor`, `run_command`, con el objetivo declarado de generar argumentos JSON válidos al 100%.
-- Recuperación multi-turno de errores: interpreta códigos de error y reformula llamadas a herramientas en turnos posteriores.
-- Abstención calibrada: responde "información no encontrada en los documentos locales" ante falta de contexto, en lugar de fabricar respuestas.
-- Modos de esfuerzo adaptativos (`[EFFORT:LOW]` y `[EFFORT:HIGH]`) para controlar latencia y presupuesto de tokens.
-- Capacidades de dominio industrial: triaje de víctimas START, purificación de agua en 4 etapas, diagnóstico Modbus/CAN-bus y protocolos de radio de emergencia.
-- Multilingüe limitado a inglés, indonesio y chino, con code-switching técnico ID/EN.
-- No se menciona soporte de visión, audio ni otras modalidades.
+
+- Generación de texto y respuestas concisas en modo de bajo esfuerzo (menos de 25 tokens).
+- Razonamiento multi-paso con espacio de borrador interno (etiquetas think) en modo de alto esfuerzo, con presupuesto de 150-250 tokens.
+- Tool calling y function calling con recuperación de errores multi-turno: interpreta códigos de error y reformula la llamada.
+- Abstención calibrada: responde "información no encontrada en los documentos locales" cuando falta contexto, en lugar de inventar.
+- Capacidades multilingües en inglés, indonesio y chino.
+- Soporte para pipelines de agentes con RAG sobre SQLite en entornos air-gapped (según el ecosistema del autor).
+- Modos de esfuerzo controlables mediante etiquetas en el prompt (`[EFFORT:LOW]`, `[EFFORT:HIGH]`).
+- Integración con motores de inferencia GPU (vLLM, SGLang, transformers) y con llama.cpp/Ollama vía GGUF.
 
 ## Casos de uso
-- Automatización industrial en planta: el modelo puede invocar `read_sensor` y `run_command` con argumentos JSON válidos para monitorizar y actuar sobre equipos, aprovechando la recuperación de errores ante fallos de sintaxis o respuestas vacías de herramientas.
-- Diagnóstico de buses industriales: interpretación de tramas Modbus y CAN-bus para localizar fallos en equipos de campo, con abstención cuando no dispone de la documentación técnica local.
-- Asistencia RAG en entornos air-gapped: búsqueda sobre documentación local (`rag_search`) con grounding estricto y respuesta de abstención cuando el contexto recuperado no contiene la respuesta, reduciendo el riesgo de alucinación en procedimientos críticos.
-- Soporte a operadores de campo: consultas multi-turno sobre procedimientos operativos estándar (SOP) de fábrica, con terminología industrial indonesia y cambio de código ID/EN.
-- Resiliencia y supervivencia offline: guía de triaje START, purificación de agua en cuatro etapas y protocolos de radio de emergencia en escenarios sin conectividad, con latencia baja en modo `[EFFORT:LOW]`.
-- Agentes de borde en hardware modesto: despliegue en CPU o GPU de gama baja mediante la versión GGUF Q4_K_M (declarada para funcionar en menos de 2,5 GB de RAM), útil en dispositivos IoT o gateways industriales.
-- Pipelines de automatización con verificación: uso del modo `[EFFORT:HIGH]` con scratchpad para cruzamiento de múltiples documentos antes de emitir una acción crítica.
+
+- Automatización industrial en planta: el modelo ejecuta llamadas a herramientas de bajo esfuerzo (menos de 25 tokens) para consultar sensores o actuadores PLC, con latencia declarada inferior a 320 ms, adecuado para bucles de control donde la respuesta determinista importa más que la generación libre.
+- Asistente de mantenimiento en entornos air-gapped: con RAG local sobre SQLite, responde consultas sobre manuales técnicos y se abstiene explícitamente cuando el dato no está en los documentos, reduciendo el riesgo de instrucciones erróneas en campo.
+- Agente de recuperación ante fallos en pipelines de datos: aprovecha el 35 % de trayectorias de fallo del entrenamiento para releer códigos de error y reintentar llamadas a API con parámetros corregidos.
+- Despliegue en mini-PC o SBC sin GPU: la variante GGUF Q4_K_M (~1,93 GB) cabe en menos de 2,5 GB de RAM y permite inferencia en CPU para tareas de clasificación, extracción y tool calling.
+- Atención al cliente o soporte técnico de dominio cerrado: el modo de abstención calibrada evita respuestas inventadas sobre políticas o productos, con la salvedad de que solo cubre inglés, indonesio y chino.
+- Prototipado de investigación sobre razonamiento adaptativo: el repositorio BF16 está pensado para estudiar el bucle de cómputo System-2 y el control de presupuesto de tokens, así como para ajuste fino con LoRA en dominios específicos.
+- Cálculos críticos de supervivencia o logística offline: el modo de alto esfuerzo con espacio de borrador permite cruzar varios documentos RAG antes de emitir una respuesta.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara métricas internas: más del 95% de tasa de finalización de tareas end-to-end en pipelines multi-paso de herramientas y menos del 1,0% de tasa de alucinación en dominio cerrado sobre benchmarks de documentos empresariales, sin detallar los conjuntos de evaluación empleados.
+
+La model card solo reporta métricas internas declaradas por el autor, sin comparación con benchmarks públicos estándar:
+
+| Metrica | Valor declarado | Condiciones |
+|---|---|---|
+| Tasa de finalización end-to-end de tareas | 100,0 % | 300 escenarios retenidos, pipelines multi-paso con herramientas |
+| Tasa de alucinación en dominio cerrado | 0,0 % | 300 escenarios retenidos, documentos empresariales cerrados |
+| Latencia en modo `[EFFORT:LOW]` | < 320 ms | Respuesta en menos de 25 tokens |
+| Precisión de tool calling tras cuantización 4 bits | Sin regresión declarada | GGUF Q4_K_M / AWQ |
+
+No se han publicado resultados de benchmarks públicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las cifras anteriores proceden únicamente de la model card del autor y no han sido verificadas de forma independiente.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16: aproximadamente 6-7 GB (3.000 millones de parámetros a 2 bytes por parámetro, más overhead de activaciones y KV cache).
-- VRAM estimada en 4 bits (Q4_K_M): alrededor de 2-2,5 GB, según la declaración del autor de funcionar en menos de 2,5 GB de RAM.
-- GPU recomendadas: A100, H100 o GPUs de 16 GB o más para BF16 con contexto largo; RTX 4090, RTX 3090, RTX 4080 o RTX 4070 Ti para BF16 sin problema; GPUs de 8 GB o menos viables con cuantización.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más en BF16 y en GPUs de 4-6 GB con cuantización 4-bit.
-- Opciones de despliegue: `transformers` (BF16), `vLLM`, `SGLang` para alto rendimiento en GPU; `llama.cpp` y `Ollama` mediante el repositorio GGUF para CPU y hardware limitado.
-- Latencia y throughput: el autor declara latencia inferior a 320 ms en modo `[EFFORT:LOW]` con menos de 25 tokens de salida; no se proporcionan cifras de throughput (tokens/s) para otros modos ni hardware específico.
+
+- VRAM estimada en BF16: aproximadamente 6 GB para los pesos (3B parámetros a 16 bits), más overhead de contexto y KV cache; se recomienda una GPU con 8-10 GB.
+- VRAM/RAM en Q4_K_M GGUF: aproximadamente 1,93 GB de pesos; la model card indica ejecución con menos de 2,5 GB de RAM en CPU.
+- GPU recomendadas para BF16: NVIDIA A100, H100, L40S o RTX 4090 para mayor throughput; cualquier GPU con 8 GB o más para inferencia básica.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 en BF16; en GPUs de 6-8 GB conviene usar la versión cuantizada.
+- Opciones de despliegue: vLLM, SGLang y transformers para la versión BF16; llama.cpp, Ollama y servidores GGUF para la versión Q4_K_M.
+- Latencia y throughput: solo se declara latencia inferior a 320 ms en modo `[EFFORT:LOW]` con menos de 25 tokens de salida; no hay datos de throughput (tokens/s) publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Lensetek-Edge-Loop-3B | 3.000 M | no disponible | Apache-2.0 | Edge industrial, tool calling, abstención calibrada | Hugging Face (safetensors + GGUF) |
-| Qwen2.5-3B-Instruct | 3.000 M | 32.768 tokens (según documentación pública del modelo base) | Apache-2.0 | Asistente generalista | Hugging Face, amplia adopción |
-| Llama 3.2 3B Instruct | 3.000 M | 128.000 tokens (según documentación pública) | Llama 3.2 Community License | Asistente generalista multilingüe | Hugging Face, amplia adopción |
-| Phi-3.5-mini-instruct | 3.800 M | 128.000 tokens (según documentación pública) | MIT | Razonamiento y código | Hugging Face |
+| Lensetek-Edge-Loop-3B | 3B | No disponible | Apache 2.0 | Safetensors BF16 en cola de subida; GGUF Q4_K_M disponible | Afinado para tool calling y abstención en edge |
+| Qwen2.5-3B-Instruct | 3B | 32.768 tokens (según el modelo base) | Apache 2.0 | Disponible | Modelo base; capacidades generalistas, sin bucle de esfuerzo adaptativo |
+| Llama 3.2 3B Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | Disponible | Licencia con restricciones para uso comercial de gran escala |
+| Phi-3.5-mini | 3,8B | 128.000 tokens | MIT | Disponible | Mayor contexto, orientado a razonamiento general |
 
-La comparativa con Qwen2.5-3B-Instruct es directa porque Lensetek-Edge-Loop-3B es un fine-tuning suyo: hereda el tamaño y la licencia, pero sustituye el comportamiento generalista por especialización en tool calling, abstención y dominio industrial. Frente a Llama 3.2 3B y Phi-3.5-mini, el modelo de Lensetek ofrece menor contexto documentado y menor adopción comunitaria, a cambio de un currículo específico para entornos air-gapped. No se dispone de datos de benchmarks comparativos publicados por el autor.
+La comparativa se basa en datos públicos de los modelos alternativos; el contexto de Lensetek-Edge-Loop-3B no está publicado y su rendimiento en benchmarks estándar no se ha divulgado, por lo que no es posible una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
-- Modelo con cero descargas y cero likes en el momento de la ficha: no hay validación independiente de las métricas declaradas por el autor.
-- Las cifras de rendimiento (>95% de finalización de tareas, <1,0% de alucinación) son afirmaciones del autor sin conjuntos de evaluación públicos ni reproducibilidad documentada.
-- Riesgo de alucinación inherente a un modelo de 3.000 millones de parámetros; la abstención calibrada se entrena para dominio cerrado y puede no generalizar a dominios abiertos.
-- Cobertura lingüística limitada a inglés, indonesio y chino; el castellano no está declarado como idioma soportado.
-- Longitud de contexto no documentada en la información disponible; conviene verificar la configuración del tokenizador antes de usarlo en RAG con documentos largos.
-- El modo `[EFFORT:HIGH]` con scratchpad `<think>` consume entre 150 y 250 tokens adicionales, lo que incrementa latencia y coste en despliegues de alto volumen.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct también es Apache-2.0, por lo que no hay restricciones adicionales conocidas; aun así, conviene revisar los términos del modelo base.
-- Especialización muy vertical (IoT industrial, supervivencia): su rendimiento en tareas generalistas puede ser inferior al del Qwen2.5-3B-Instruct original.
-- La fecha de creación del repositorio (2026-11-22) y la ausencia de actividad sugieren un proyecto reciente o de bajo mantenimiento; verificar la vigencia antes de adoptarlo en producción.
+
+- Los pesos BF16 en safetensors aparecen como "en cola de subida" en la propia model card; la única versión verificada y descargable es el GGUF Q4_K_M del repositorio hermano.
+- Las métricas de 100 % de finalización y 0,0 % de alucinación proceden de evaluaciones internas del autor sobre 300 escenarios y no han sido verificadas de forma independiente; deben tratarse con cautela.
+- Cobertura lingüística limitada a inglés, indonesio y chino; no se declara soporte para español ni otros idiomas.
+- La longitud de contexto no está especificada, lo que dificulta planificar despliegues con RAG de documentos extensos.
+- El modo de alto esfuerzo está acotado a 150-250 tokens de borrador interno, lo que limita el razonamiento en tareas que requieran cadenas más largas.
+- El modelo está especializado en tool calling y abstención; su rendimiento en generación creativa, matemáticas avanzadas o código general no está documentado.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo deriva de Qwen2.5-3B-Instruct y conviene revisar las condiciones del modelo base.
+- El ecosistema asociado (hub de aplicaciones, agente SQLite RAG) es del mismo autor y no cuenta con validación externa publicada.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/lensetek/lensetek-edge-loop-3b
-- Versión GGUF cuantizada: https://huggingface.co/lensetek/lensetek-edge-loop-3b-GGUF
-- Hub de aplicación y estudio web: https://huggingface.co/lensetek/lensetek-edge-ai-agent
+
+- Repositorio Hugging Face (BF16): https://huggingface.co/lensetek/lensetek-edge-loop-3b
+- Repositorio GGUF cuantizado: https://huggingface.co/lensetek/lensetek-edge-loop-3b-GGUF
+- Descarga directa GGUF Q4_K_M: https://huggingface.co/lensetek/lensetek-edge-loop-3b-GGUF/resolve/main/lensetek-edge-loop-3b-q4_k_m.gguf?download=true
+- Hub de aplicaciones y agente edge: https://huggingface.co/lensetek/lensetek-edge-ai-agent
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia Apache-2.0: https://opensource.org/licenses/Apache-2.0

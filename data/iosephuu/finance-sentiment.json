@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "iosephuu/finance-sentiment",
+  "slug": "iosephuu-finance-sentiment",
+  "author": "iosephuu",
+  "url": "https://huggingface.co/iosephuu/finance-sentiment",
+  "created_at": "2026-12-14T18:54:18.000Z",
+  "updated_at": "2026-12-14T19:04:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "finance",
+    "sentiment-analysis",
+    "financial-phrasebank",
+    "text-classification",
+    "en",
+    "base_model:FacebookAI/roberta-large",
+    "base_model:finetune:FacebookAI/roberta-large",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 355362819,
+  "parameters_human": "355.4M",
+  "storage_bytes": 1421499516,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Financial Sentiment Analysis",
+      "dataset": "Financial PhraseBank (AllAgree)",
+      "metric": "Macro F1",
+      "value": 0.9825
+    },
+    {
+      "task": "Financial Sentiment Analysis",
+      "dataset": "Financial PhraseBank (AllAgree)",
+      "metric": "Accuracy",
+      "value": 0.985
+    },
+    {
+      "task": "Financial Sentiment Analysis",
+      "dataset": "Financial PhraseBank (AllAgree)",
+      "metric": "Bearish F1",
+      "value": 0.9787
+    },
+    {
+      "task": "Financial Sentiment Analysis",
+      "dataset": "Financial PhraseBank (AllAgree)",
+      "metric": "Bullish F1",
+      "value": 0.9809
+    },
+    {
+      "task": "Financial Sentiment Analysis",
+      "dataset": "Financial PhraseBank (AllAgree)",
+      "metric": "Neutral F1",
+      "value": 0.9881
+    }
+  ],
+  "sources": []
+}

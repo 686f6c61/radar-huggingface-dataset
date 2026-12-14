@@ -1,0 +1,125 @@
+{
+  "schema": 2,
+  "id": "laiking/Cloxodon-9B",
+  "slug": "laiking-cloxodon-9b",
+  "author": "laiking",
+  "url": "https://huggingface.co/laiking/Cloxodon-9B",
+  "created_at": "2026-12-14T13:56:36.000Z",
+  "updated_at": "2026-12-14T14:13:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "genomics",
+    "dna",
+    "biology",
+    "decision-model",
+    "system-one",
+    "calibrated",
+    "qwen3_5",
+    "onejev",
+    "6-mer",
+    "variant-effect-prediction",
+    "knowledge-distillation",
+    "conversational",
+    "en",
+    "dataset:HuggingFaceBio/FineDNA",
+    "dataset:wanglab/variant_effect_coding",
+    "dataset:wanglab/variant_effect_non_snv",
+    "dataset:HuggingFaceBio/genomeqa",
+    "dataset:HuggingFaceBio/clinvar-vep",
+    "dataset:GenerTeam/variant-effect-prediction",
+    "dataset:GenerTeam/sequence-recovery",
+    "base_model:baselabs/elephant-1",
+    "base_model:finetune:baselabs/elephant-1",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8998892032,
+  "parameters_human": "9.00B",
+  "storage_bytes": 18018357575,
+  "storage_human": "18.0 GB",
+  "context_length": null,
+  "base_model": "baselabs/elephant-1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "BioReason Coding (Adapted System One)",
+      "metric": "Balanced Accuracy",
+      "value": 58.44
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "BioReason Coding (Adapted System One)",
+      "metric": "AUROC",
+      "value": 0.6158
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "BioReason Non-SNV (Adapted System One)",
+      "metric": "Balanced Accuracy",
+      "value": 75.72
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "BioReason Non-SNV (Adapted System One)",
+      "metric": "AUROC",
+      "value": 0.8296
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "GenomeQA (6 Subtasks, Adapted System One)",
+      "metric": "Subtask Macro Accuracy",
+      "value": 54.23
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "NextBase-Choice (+1 Base Selection)",
+      "metric": "Accuracy",
+      "value": 35.5
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "FrontierVEP (8,192 bp ClinVar SNV)",
+      "metric": "Accuracy",
+      "value": 55.5
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "FrontierVEP (8,192 bp ClinVar SNV)",
+      "metric": "AUROC",
+      "value": 0.612
+    },
+    {
+      "task": "Genomic Variant Effect & DNA Understanding",
+      "dataset": "5-Benchmark Average (6,091 rows)",
+      "metric": "Mean Primary Score",
+      "value": 55.88
+    }
+  ],
+  "sources": []
+}

@@ -2,116 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-hu-FP8 es un ajuste fino en húngaro del modelo Qwen4-35B-A3B-FP8 de Alibaba Qwen, desarrollado por un equipo independiente (k3dani) y publicado como artefacto de investigación. El objetivo es mejorar la generación de texto en húngaro (magyar) sin degradar las capacidades del modelo base en chat, razonamiento y llamada a herramientas. No es un lanzamiento oficial de Qwen y no cuenta con su respaldo.
+Qwen4-35B-A3B-hu-FP8 (v2) es un fine-tune no oficial en húngaro del modelo Qwen/Qwen4-35B-A3B-FP8, desarrollado por un equipo independiente bajo el usuario k3dani. El modelo parte de un checkpoint FP8 de arquitectura MoE (35B parámetros totales, 3B activos) y le añade una LoRA en húngaro de rango 64 fusionada sobre 310 módulos BF16, junto con un parche multilingüe del `lm_head` de LPFchan que elimina la aparición de caracteres chinos en respuestas no chinas.
 
-Técnicamente es un modelo de arquitectura MoE (mezcla de expertos) con 56.823.261.843 parámetros totales según los tensores safetensors, de los cuales 35B corresponden a la designación nominal y 3B a los parámetros activos por token (nomenclatura A3B). Incorpora un módulo de atención híbrido con Gated DeltaNet, visión (pipeline image-text-to-text) y un módulo MTP (multi-token prediction) para decodificación especulativa. El checkpoint se distribuye en FP8 con el layout original del modelo base.
+La relevancia del modelo radica en que aborda un problema concreto y bien documentado: los modelos Qwen tienden a filtrar tokens en chino en contextos no chinos, y su rendimiento en húngaro suele ser inferior al de modelos más grandes. Esta versión v2 incorpora 2.112 ejemplos de chat en húngaro filtrados con un juez LLM ciego (solo se conservan respuestas con puntuación 4-5 sobre 5, sin errores de contenido y con verificación factual limpia), lo que según los autores sitúa la calidad de redacción en húngaro al nivel de Qwen3.6-35B-A3B en sus pruebas ciegas (3,10 frente a 3,07) con la mitad de errores de contenido.
 
-El ajuste combina un LoRA en húngaro de rango 64 fusionado sobre los módulos BF16 (atención, Gated DeltaNet y experto compartido) con una corrección multilingüe del `lm_head` de LPFchan que elimina la aparición de caracteres chinos en respuestas no chinas. Según la model card, la perplejidad en húngaro mejora de 1,044 a 0,846 bits por carácter en Wikipedia húngara, y desaparecen por completo los caracteres chinos en las pruebas de escritura y en 3.088 respuestas legales y RAG.
+El modelo está pensado como artefacto de investigación y se distribuye con licencia Apache-2.0. La LoRA por separado está disponible en otro repositorio para su uso con `--enable-lora` en vLLM o para otras cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (Gated DeltaNet) y módulo MTP; visión integrada |
-| Parametros totales | 56.823.261.843 (según safetensors) |
-| Parametros activos | 3B (designación A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (checkpoint distribuido en FP8); LoRA entrenado y fusionado sobre módulos BF16 |
+| Arquitectura | MoE (Qwen4 MoE) con Gated DeltaNet y módulo MTP; vision encoder incluido |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (según nombre del modelo; recuento no verificado) |
+| Longitud de contexto | no disponible (longitud máxima de entrenamiento: 6.144 tokens) |
+| Tipos de cuantizacion | FP8 (checkpoint base y expertos enrutados); LoRA entrenada en BF16 |
 | Idiomas soportados | húngaro (hu), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); adaptador PEFT LoRA en `adapter/` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (33 shards, 75,2 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B-FP8 es un transformer de mezcla de expertos con atención híbrida que combina capas de atención estándar con Gated DeltaNet (una variante de atención lineal con estado recurrente). Incluye un experto compartido además de los expertos enrutados, un módulo de visión para entrada image-text-to-text y un módulo MTP que permite decodificación especulativa. El ajuste fino no modifica los expertos enrutados (permanecen en FP8 idénticos al base), ni los embeddings, ni el módulo MTP, ni los pesos de visión: solo cambian 7 de los 33 shards del checkpoint.
+El modelo es un fine-tune del checkpoint FP8 `Qwen/Qwen4-35B-A3B-FP8` (revisión `4d35041`), de arquitectura MoE con 35B parámetros totales y 3B activos. La adaptación húngara consiste en una LoRA de rango 64 con α=128 aplicada sobre 310 módulos BF16: atención `q/k/v/o`, proyecciones del Gated DeltaNet (`in_proj_qkv/z/a/b` y `out_proj`) y `gate/up/down` del experto compartido. La LoRA se fusiona como W + (α/r)·BA en esos tensores BF16, de modo que 7 de los 33 shards cambian. Los expertos enrutados (en FP8), los embeddings, la tabla n-gram, el módulo MTP y los pesos de visión son idénticos byte a byte al modelo base. Sobre `lm_head.weight` se fusiona a escala 1.0 el parche multilingüe v3.0 de LPFchan (Apache-2.0), que evita la fuga de tokens chinos; el módulo MTP no tiene `lm_head` propio, por lo que los draft tokens usan también la cabeza corregida.
 
-El entrenamiento consistió en un LoRA de rango 64 y α 128 sobre 310 módulos BF16 (atención q/k/v/o, Gated DeltaNet in_proj_qkv/z/a/b y out_proj, y gate/up/down del experto compartido), con 84,7 M de parámetros entrenables. Se usaron 22.124 ejemplos (~21,8 M de tokens) durante 1 época, con tasa de aprendizaje 1e-4, longitud máxima 6.144 tokens, acumulación de gradiente 16 y dropout LoRA 0,05, sobre una única NVIDIA GB10 (DGX Spark). Los datos combinan texto corrido húngaro (legislación pública, Wikipedia y web), ejemplos de chat húngaro (cartas, explicaciones, resúmenes, reescritura, escritura libre, con turnos del asistente generados por un modelo mayor de la familia Qwen) y ejemplos de llamada a herramientas generados a partir de código con empresas ficticias. No se usaron datos de clientes ni de usuarios. El `lm_head` se corrigió fusionando el LoRA multilingüe v3.0 de LPFchan a escala 1.0.
+El entrenamiento se realizó directamente sobre el checkpoint FP8 con los expertos enrutados congelados en FP8, en una NVIDIA GB10 (DGX Spark). Se usaron 22.976 filas, 17,9 millones de tokens, 1 época (1.436 pasos), learning rate 1e-4, longitud máxima 6.144 tokens, acumulación de gradiente 16, dropout de LoRA 0,05 y 84,7 millones de parámetros entrenables. Los datos combinan: (1) texto húngaro de legislación pública, Wikipedia y web, con la pérdida en los primeros 1.024 tokens de cada extracto; (2) 2.112 ejemplos nuevos de chat en húngaro (cartas, explicaciones, resúmenes, reescritura, preguntas sobre un documento y escritura libre), con la pérdida solo en el turno final del asistente, respuestas generadas por un modelo de la familia Qwen mayor y filtradas mediante juez LLM ciego; en 862 ejemplos el objetivo de entrenamiento incluye también el razonamiento del modelo base para el mismo prompt; (3) ejemplos de tool calling en húngaro generados por código con empresas ficticias. No se usaron datos de clientes ni de usuarios. La parte redistribuible del dataset se publica como `k3dani/hu-qwen4-lora-open-subset`; los ejemplos de chat no se redistribuyen por la licencia de las respuestas.
 
 ## Capacidades
 
-- Generación de texto en húngaro e inglés con mejora sustancial en húngaro respecto al base (1,044 → 0,846 bits por carácter en Wikipedia húngara).
-- Razonamiento y chat multi-turno, con modo thinking activable (las evaluaciones se ejecutan con thinking on salvo indicación contraria).
-- Llamada a herramientas (tool calling / function calling): en la puerta de herramientas interna acierta la herramienta correcta en 80/84 casos y la decisión correcta de no usar herramienta en 24/24.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a los pesos de visión heredados del base.
-- Extracción de información clave de facturas húngaras (95,75 sobre 100 en la prueba interna de 50 × 3).
-- Decodificación especulativa mediante el módulo MTP, que reutiliza el `lm_head` corregido.
-- Escritura creativa y profesional en húngaro (cartas, resúmenes, reescritura, redacción libre).
-- Capacidades multilingües limitadas a húngaro e inglés; el `lm_head` corregido evita la fuga de caracteres chinos en respuestas no chinas.
+- Generación de texto en húngaro e inglés, con especial atención a la calidad de redacción en húngaro (según los autores, al nivel de Qwen3.6-35B-A3B en pruebas ciegas).
+- Razonamiento con modo thinking (etiquetas think), activado por defecto en las evaluaciones.
+- Comprensión de imagen y texto (pipeline `image-text-to-text`; los pesos de visión son los del modelo base).
+- Tool calling / function calling en húngaro, con ejemplos de entrenamiento generados por código.
+- Preguntas sobre documentos suministrados (document QA) y resúmenes.
+- Escritura de cartas, explicaciones, reescritura y escritura libre.
+- Capacidades multilingües limitadas a húngaro e inglés; el parche de `lm_head` evita la fuga de caracteres chinos en respuestas no chinas.
+- Compatible con endpoints y con vLLM (`endpoints_compatible` en los tags).
 
 ## Casos de uso
 
-- Atención al cliente en húngaro: el modelo gestiona conversaciones multi-turno con llamada a herramientas para consultar pedidos o estados de cuenta, y la prueba interna de escenarios de chat de negocio sube de 12/19 (base) a 17/19. Es adecuado porque el ajuste mejora el registro formal húngaro y mantiene la fiabilidad de tool calling del base.
-- Extracción de datos de facturas y documentos administrativos húngaros: con 95,75 de precisión en la prueba interna de facturas, puede integrarse en pipelines de digitalización contable para extraer importes, fechas y proveedores.
-- Generación de borradores legales y administrativos en húngaro: la perplejidad en texto jurídico y de negocio baja de 0,890 a 0,680 bits por carácter, lo que se traduce en una redacción más fluida y con menos errores de concordancia (aunque persisten 23 errores de artículo `a`/`az` en 300 tareas).
-- Asistente de redacción y reescritura para equipos de marketing o comunicación en húngaro: el modelo produce textos libres, resúmenes y reescrituras con una puntuación de 2,50 sobre 5 en la prueba ciega de escritura, frente a 2,00 del base.
-- RAG sobre normativa húngara: cuando se le proporciona la sección legal relevante, el error baja al 0,4 % (thinking off) y 1,5 % (thinking on), lo que lo hace útil como generador de respuestas ancladas en documentos recuperados.
-- Automatización de flujos con agentes: el soporte de tool calling y el módulo MTP permiten construir agentes multi-paso que consultan APIs internas, con la ventaja de que el `lm_head` corregido evita respuestas contaminadas con caracteres chinos en producción.
-- Procesamiento de documentos con imagen: al conservar los pesos de visión del base, puede usarse para tareas image-text-to-text como descripción de capturas o extracción de texto de imágenes en contexto húngaro.
+- Atención al cliente en húngaro: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 6.144 tokens de entrenamiento y tool calling en húngaro, adecuado para agentes de soporte que consultan sistemas internos mediante function calling.
+- Generación de documentos administrativos en húngaro: redacción de cartas, explicaciones y resúmenes con calidad de redacción evaluada por los autores al nivel de Qwen3.6-35B-A3B, útil para herramientas de productividad en oficinas públicas o empresas húngaras.
+- Document QA en húngaro: el modelo responde preguntas sobre un documento suministrado, capacidad entrenada explícitamente en v2; adecuado para asistentes de lectura de contratos o informes.
+- Tool calling en producción: los ejemplos de entrenamiento con empresas ficticias permiten integrar el modelo en pipelines que invocan APIs externas en húngaro, con la ventaja de que el parche de `lm_head` reduce la fuga de tokens chinos que rompería parsers.
+- Investigación sobre mitigación de contaminación lingüística: el repositorio documenta un protocolo de memorización con 1.293 sondas y un aviso de contaminación en el eval `hu-knowledge-hallucination`, lo que lo convierte en un caso de estudio reproducible para equipos que evalúan fine-tunes.
+- Evaluación comparativa de fine-tunes en lenguas de baja recursos: al publicar la LoRA por separado (`k3dani/Qwen4-35B-A3B-hu-LoRA`) y el subconjunto abierto del dataset, permite reproducir el entrenamiento y comparar con v1 (tag `v1`).
+- Asistente multimodal en húngaro: al conservar los pesos de visión del base, puede usarse para descripción de imágenes o extracción de información de facturas (el autor menciona extracción de facturas con temperatura 0 en sus evaluaciones).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (vLLM, FP8, una GB10, thinking on salvo indicación, temperatura 0,6, top_p 0,95, top_k 20):
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona pruebas ciegas propias (puntuación 3,10 frente a 3,07 de Qwen3.6-35B-A3B en redacción húngara, con la mitad de errores de contenido en 300 tareas) y un protocolo de memorización con 1.293 sondas cuyos resultados se resumen a continuación, pero no incluye tablas de MMLU, HumanEval, GSM8K ni similares.
 
-| Metrica | Qwen4-35B-A3B-FP8 (base) | Este modelo | Qwen3.6-35B-A3B-FP8 |
-|---|---|---|---|
-| Bits por carácter, Wikipedia húngara (menor es mejor) | 1,044 | 0,846 | 0,801 |
-| Bits por carácter, texto jurídico y de negocio húngaro | 0,890 | 0,680 | 0,706 |
-| Bits por carácter, inglés | 0,704 | 0,662 | 0,655 |
-| Respuestas con caracteres chinos, 24 tareas de escritura húngara | 3 | 0 | 0 |
-| Respuestas con caracteres chinos, 300 tareas de escritura húngara | – | 0 | 1 |
-| Respuestas con caracteres chinos, 3.088 respuestas legales y RAG | 175 (5,7 %) | 0 | – |
-| Errores de artículo (`a`/`az`), 300 tareas de escritura húngara | – | 23 | 10 |
-| Escenarios de chat de negocio, interno (19) | 12/19 | 17/19 | 15/19 |
-| Puerta de herramientas, interno: herramienta correcta / sin herramienta correcto | 80/84, 23/24 | 80/84, 24/24 | – |
-| Extracción de información clave, facturas húngaras, interno (50 × 3) | 93,75 | 95,75 | 96,0 |
-| Prueba ciega de escritura húngara, 24 tareas, escala 1–5, un evaluador | 2,00 | 2,50 | 3,12–3,29 |
-| … de las cuales respuestas con error de contenido | 23/24 | 17/24 | 15–16/24 |
-| `hu-knowledge-hallucination`, leyes de control, libro cerrado, sin thinking: incorrectas | 55,3 % | 72,7 % | – |
-| Igual, con thinking: incorrectas | 28,7 % | 18,0 % | – |
-| Mismas preguntas legales con la sección relevante proporcionada: incorrectas, thinking off / on | 0,7 % / 1,9 % | 0,4 % / 1,5 % | – |
+Resultados del control de memorización (64 tokens de prefijo, 128 tokens generados de forma greedy):
 
-Comprobación de memorización antes del lanzamiento (1.293 sondas, prefijos de 64 tokens, generación greedy de 128 tokens):
-
-| Grupo de sondas | Sondas | Tokens coincidentes de media, base → este modelo | Continuaciones con ≥ 50 tokens coincidentes | Coincidencia más larga, base / este modelo |
+| Grupo de sondas | Sondas | Tokens coincidentes medios (base / v1 / v2) | Continuaciones con ≥ 50 tokens coincidentes | Coincidencia más larga (base / v1 / v2) |
 |---|---:|---|---:|---|
-| Texto web en los datos de entrenamiento | 553 | 2,1 → 2,3 | 0 | 34 / 34 |
-| Legislación en los datos de entrenamiento | 163 | 2,4 → 4,5 | 0 | 16 / 34 |
-| Texto web fuera de los datos (control) | 577 | 2,7 → 2,7 | 0 | 49 / 49 |
+| Texto web en datos de entrenamiento | 553 | 2,1 / 2,3 / 2,3 | 0 | 34 / 34 / 34 |
+| Legislación en datos de entrenamiento | 163 | 2,4 / 4,5 / 4,0 | 0 | 16 / 34 / 17 |
+| Texto web fuera de entrenamiento (control) | 577 | 2,7 / 2,7 / 2,7 | 0 | 49 / 49 / 49 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 60,5 GB en FP8; se necesita al menos esa cantidad más overhead de activaciones y KV cache. Para contexto largo conviene reservar 80 GB o más.
-- GPU recomendadas: NVIDIA H100 (80 GB), A100 (80 GB) o GB10 (DGX Spark, usada por los autores para entrenar y evaluar). Una RTX 4090 (24 GB) no puede cargar el checkpoint FP8 completo sin offloading o cuantización adicional.
-- Cabe en GPU de consumo solo con cuantizaciones más agresivas (por ejemplo, GGUF de 4 bits), no disponibles en el repo; el checkpoint distribuido en FP8 no cabe en 24 GB.
-- Opciones de despliegue: vLLM (usado en las evaluaciones), transformers con safetensors, y el adaptador PEFT en `adapter/` para fusionar sobre el base con otra cuantización. No se documentan despliegues con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; el módulo MTP habilita decodificación especulativa que puede reducir la latencia, pero no se publican cifras.
+- El repositorio ocupa 75,2 GB en safetensors FP8 (33 shards). El tamaño de pesos y la VRAM no deben inferirse del recuento de parámetros sin verificar.
+- El entrenamiento se realizó en una NVIDIA GB10 (DGX Spark) con los expertos enrutados congelados en FP8, lo que indica que el fine-tune cabe en un dispositivo de gama DGX Spark.
+- Para inferencia en FP8 se recomienda GPU con soporte FP8 nativo (H100, GB10); no se dispone de datos de VRAM exacta para otras configuraciones.
+- Opciones de despliegue: vLLM (el autor usa vLLM en FP8 para todas las evaluaciones; la LoRA separada admite `--enable-lora`), transformers (`revision="v1"` para la versión anterior), y vLLM `--revision v1`.
+- No se dispone de datos de latencia ni throughput estimados en la información proporcionada.
+- No se indica si cabe en GPU de consumo (RTX 4090, etc.); no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en húngaro | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **Qwen4-35B-A3B-hu-FP8 (este)** | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, FP8 | Ajuste húngaro no oficial; mejor perplejidad en húngaro que el base |
-| Qwen4-35B-A3B-FP8 (base) | 56,8B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, FP8 | Modelo oficial de Qwen; peor húngaro (1,044 bits/carácter) y fuga de caracteres chinos |
-| Qwen3.6-35B-A3B-FP8 | 35B nominales / 3B activos | no disponible | Apache 2.0 | Hugging Face, FP8 | Referencia de producción de los autores; mejor escritura húngara (3,12–3,29 vs 2,50) pero peor en texto jurídico (0,706 vs 0,680) y en chat de negocio (15/19 vs 17/19) |
+| Qwen4-35B-A3B-hu-FP8 (v2) | 35B totales / 3B activos | no disponible (entrenamiento a 6.144) | 3,10 en prueba ciega propia; mitad de errores de contenido que v1 | Apache-2.0 | Hugging Face (k3dani) |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B / 3B | no disponible | Filtra caracteres chinos en respuestas no chinas; peor húngaro que v2 según el autor | Apache-2.0 | Hugging Face (Qwen) |
+| Qwen3.6-35B-A3B | no disponible | no disponible | 3,07 en la misma prueba ciega; referencia de producción del autor | no disponible | no disponible |
+| Qwen4-35B-A3B-hu-FP8 (v1) | 35B / 3B | no disponible | Eliminó caracteres chinos pero peor húngaro que Qwen3.6 | Apache-2.0 | Hugging Face, tag `v1` |
 
 ## Limitaciones y advertencias
 
-- Modelo no oficial: no es un lanzamiento de Qwen ni cuenta con su respaldo; el autor lo etiqueta como artefacto de investigación.
-- Calidad de escritura húngara inferior a Qwen3.6-35B-A3B en la prueba ciega (2,50 frente a 3,12–3,29 sobre 5), con 17 de 24 respuestas con algún error de contenido.
-- Errores gramaticales persistentes en húngaro: 23 errores de artículo `a`/`az` en 300 tareas, frente a 10 del modelo de referencia.
-- Riesgo de alucinación jurídica: en libro cerrado y sin thinking el porcentaje de respuestas incorrectas sube al 72,7 % (frente al 55,3 % del base); solo con thinking baja al 18,0 %. No debe usarse para asesoramiento legal sin fuentes.
-- Contaminación de datos: el texto completo de las ocho leyes húngaras usadas en la evaluación `hu-knowledge-hallucination` estaba en los datos de entrenamiento, por lo que los resultados en esa prueba no miden conocimiento legal real.
-- Idiomas limitados a húngaro e inglés; no se documenta soporte para otras lenguas.
-- Longitud de contexto no disponible en la información proporcionada; conviene verificarla antes de desplegar en producción con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al derivar de un modelo base de Qwen conviene revisar los términos del modelo original y la licencia del LoRA `lm_head` de LPFchan (también Apache 2.0).
-- Los conjuntos de evaluación internos (chat, puerta de herramientas, facturas) no son publicables, por lo que no pueden reproducirse de forma independiente.
-- El adaptador en `adapter/` no incluye la corrección del `lm_head`; usarlo sin esa corrección puede reintroducir caracteres chinos en respuestas no chinas.
+- Modelo no oficial: no es un lanzamiento de Qwen ni está respaldado por el equipo Qwen.
+- Punto débil declarado por el autor: la reescritura (parafraseo) en húngaro.
+- No debe usarse para hechos jurídicos sin fuente: el autor lo advierte explícitamente.
+- Contaminación documentada: el texto completo de las ocho leyes húngaras usadas en el eval `hu-knowledge-hallucination` estaba en los datos de entrenamiento, por lo que los resultados en el conjunto principal de ese eval no miden conocimiento jurídico; solo las 50 preguntas de control provienen de leyes no vistas.
+- Los ejemplos de chat del dataset no se redistribuyen por la licencia de las respuestas generadas por un modelo de la familia Qwen; solo se publica el subconjunto abierto (legislación, Wikipedia y tool calling).
+- Riesgo de alucinación: el autor recomienda no usar el modelo para hechos jurídicos sin fuente; no hay evaluación de alucinación más allá del eval mencionado.
+- Idiomas limitados a húngaro e inglés; no se garantiza comportamiento en otras lenguas.
+- El parche de `lm_head` reduce pero no necesariamente elimina por completo la fuga de tokens chinos; el autor lo describe como que "detiene" los tokens chinos sueltos.
+- La longitud de contexto del modelo base no está indicada en la información disponible; el entrenamiento usó 6.144 tokens como máximo.
+- El recuento de parámetros (35B totales / 3B activos) procede del nombre del modelo y no está verificado; no debe usarse para inferir tamaño de pesos ni VRAM.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y la LoRA de LPFchan tienen sus propias condiciones que deben respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- LoRA multilingüe del `lm_head` (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Dataset abierto del subconjunto de entrenamiento: https://huggingface.co/datasets/k3dani/hu-qwen4-lora-open-subset
-- Evaluación de alucinación legal: https://github.com/k3net/docai-evals/tree/master/evals/hu-knowledge-hallucination
-- Paper referenciado (arXiv:2503.21500): https://arxiv.org/abs/2503.21500
+- LoRA separada: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-LoRA
+- Parche multilingüe de `lm_head` (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Dataset abierto: https://huggingface.co/datasets/k3dani/hu-qwen4-lora-open-subset
+- Eval de alucinación jurídica en húngaro: https://github.com/k3net/docai-evals/tree/master/evals/hu-knowledge-hallucination
+- Artículo referenciado en los tags: arxiv:2503.21500

@@ -2,133 +2,114 @@
 
 ## Resumen
 
-Clearline-VAD es un detector de actividad de voz (VAD) en streaming publicado por Scicom-intl (Scicom MSC Bhd) como sustituto directo de `silero.VAD` en LiveKit Agents. El modelo tiene 55 000 parámetros, se distribuye como grafo ONNX y se ejecuta exclusivamente en CPU: recibe audio a 16 kHz y emite una probabilidad de voz cada 16 ms, tanto en banda ancha como en audio telefónico.
+Clearline-VAD es un detector de actividad de voz (VAD) desarrollado por Scicom-intl, diseñado específicamente como alternativa directa a `silero.VAD` dentro de agentes construidos con LiveKit. El modelo resuelve el problema de segmentar habla frente a silencio y ruido en tiempo real, ejecutándose íntegramente en un único hilo de CPU mediante onnxruntime y numpy, sin dependencia de PyTorch ni de GPU. Esto lo hace especialmente adecuado para despliegues de telefonía y agentes de voz donde el coste por llamada y la latencia importan.
 
-El problema que aborda es el coste de CPU y la latencia del VAD dentro de agentes de voz en tiempo real. Según la model card, el modelo consume 61 µs por trama de 32 ms en un núcleo, frente a los 101 µs de Silero v6, y baja el consumo del plugin por stream a 0,47 % de un núcleo (16 kHz, 8 streams) frente a 1,19 %. En detección de turnos con la máquina de estados de LiveKit reporta 0,857 de turnos detectados con un onset mediano de 239 ms, frente a 0,801 / 247 ms de Silero v6.
+La arquitectura es una red neuronal pequeña exportada a ONNX que procesa audio a 16 kHz y emite una probabilidad de voz cada 16 ms (ventana de 256 muestras) o cada 32 ms (ventana de 512 muestras). Se distribuyen dos variantes principales: una "release" de 55.000 parámetros, orientada a maximizar turnos detectados y finalizaciones a tiempo en reuniones, y una "distilled" de 127.000 parámetros, orientada a entornos ruidosos y telefonía. El repositorio ocupa aproximadamente 0,1 GB e incluye el plugin de LiveKit en el directorio `clearline/`.
 
-Es relevante para pipelines de telefonía y voz conversacional porque incluye una variante destilada con el mismo grafo y coste de CPU, y porque la evaluación cubre 40 idiomas de FLEURS con ruido DEMAND y escenas urbanas TUT, de 30 a −5 dB de SNR y a través de una ruta telefónica con cinco códecs. El repo es de octubre de 2026, con 0 descargas, 0 likes y licencia no disponible, lo que supone una adopción y un marco legal todavía sin verificar.
+Su relevancia actual radica en que ofrece una mejora medible frente a Silero v6 en consumo de CPU (60 µs frente a 103 µs por cada 32 ms de audio en un núcleo Xeon) y en métricas de detección de turnos dentro de la máquina de estados de LiveKit, manteniendo una precisión de frame ROC-AUC comparable o superior en la mayoría de los conjuntos de prueba. La licencia no está declarada en la información disponible, lo que supone un caveat importante para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (grafo ONNX de streaming para detección de voz; el autor no documenta la topología interna) |
-| Parámetros totales | 55 000 (55k) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; procesamiento en streaming con tramas de 16 ms |
-| Tipos de cuantización | No disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Multilingüe; 40 idiomas evaluados con FLEURS (alemán, inglés, francés, español, neerlandés, hausa, italiano, mandarín, malayo, portugués, suajili, polaco, yoruba, bengalí, georgiano, japonés, tailandés, tamil, cantonés, ruso, coreano, ucraniano, javanés, telugu, birmano, turco, jemer, urdu, mongol, persa, árabe, griego, hebreo, indonesio, hindi, amárico, vietnamita, lao, zulú y filipino) |
-| Licencia | No disponible |
-| Formato de pesos | ONNX |
-| Frecuencia de muestreo | 16 kHz |
-| Resolución temporal | 1 probabilidad cada 16 ms |
-| Variantes | Clearline-VAD y Clearline-VAD destilado (mismo grafo y mismo coste de CPU) |
+| Arquitectura | Red neuronal pequena exportada a ONNX (detalle de capas no disponible) |
+| Parametros totales | 55.000 (release) / 127.000 (distilled) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (procesamiento por ventanas de 256 o 512 muestras; actualizacion cada 16 o 32 ms) |
+| Tipos de cuantizacion | no disponible (se distribuyen ficheros ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | multilingue (deteccion de voz independiente del idioma) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX (`clearline_vad.onnx`, `clearline_vad_distilled.onnx`, variantes `*_256.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la topología interna de la red: la información disponible solo indica que es un modelo de 55 000 parámetros exportado a ONNX, pensado para inferencia en CPU en modo streaming, con una decisión cada 16 ms sobre audio de 16 kHz. No hay datos sobre número de capas, tipo de atención ni mecanismo de agregación temporal.
+El modelo es una red neuronal de muy bajo parametraje (55k y 127k) exportada a formato ONNX para inferencia en CPU con onnxruntime. Procesa audio a 16 kHz y produce una probabilidad de voz por ventana de 256 muestras (16 ms) o 512 muestras (32 ms), segun la variante cargada. El plugin de LiveKit incluido remuestrea internamente audio de 8, 24, 32 y 48 kHz, de modo que el modelo siempre opera a su tasa nativa. No se detalla en la model card la topologia exacta (capas, tipo de bloque, atencion o convolucion), por lo que ese dato queda como no disponible.
 
-Sí se documenta el corpus de entrenamiento en términos de horas simuladas por idioma: alemán 421 h, inglés 404 h, francés 214 h, español 200 h, neerlandés 91 h, hausa 88 h, italiano 71 h, mandarín 54 h, malayo 49 h, portugués 40 h, suajili 32 h, polaco 29 h, yoruba 27 h, bengalí 27 h, georgiano 21 h, japonés 21 h, tailandés 14 h, tamil 8 h, cantonés 7 h, ruso 7 h, coreano 6 h, ucraniano 4 h, javanés 4 h, telugu 4 h, birmano 4 h, turco 4 h, jemer 3 h, urdu 3 h, mongol 3 h, persa 2 h, árabe 2 h, griego 1 h, y el resto (hebreo, indonesio, hindi, amárico, vietnamita, lao, zulú, filipino) por debajo de 1 h. El pool se aumenta con ruido de dos familias: DEMAND (hogares, oficinas, lugares públicos, transporte) y escenas urbanas TUT (aeropuertos, metro, calles, centros comerciales), con SNR de 30 a −5 dB y una ruta telefónica simulada con cinco códecs.
-
-La variante destilada mantiene el mismo grafo y coste de CPU, y mejora la ROC-AUC media (0,923 frente a 0,921) y los falsos disparos por hora sin sets telefónicos privados (18,9 frente a 27,5), a costa de un onset mediano más tardío en LiveKit (296 ms frente a 239 ms). La evaluación de turnos se hizo replicando cada turno con la máquina de estados propia de LiveKit sobre 10 conjuntos de test, con el umbral elegido en cuatro conjuntos de desarrollo (AMI dev y VoxConverse dev, banda ancha y teléfono); Silero v6 se evalúa en su mejor punto sobre esos mismos cuatro conjuntos (umbral 0,70). No se menciona RLHF ni DPO, algo esperable en un modelo discriminativo de este tamaño.
+Ambas variantes se entrenaron sobre audio que previamente ha pasado por un filtro de ruido, lo que refleja el flujo real de un agente LiveKit (filtro antes del VAD). La seleccion de hiperparametros y umbrales se hizo exclusivamente sobre conjuntos de desarrollo (AMI dev y VoxConverse dev, en banda ancha y a traves de codec telefonico), y ningun corpus de test se incluyo en entrenamiento. No se documentan en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un VAD, en cualquier caso). La innovacion principal es la eficiencia: inferencia en un solo hilo de CPU con coste de 60 µs por 32 ms de audio, y reutilizacion de una misma inferencia para dos streams del mismo VAD sobre el mismo audio.
 
 ## Capacidades
 
-- Detección de actividad de voz a nivel de trama, con salida de probabilidad cada 16 ms.
-- Funcionamiento en streaming con estado, adecuado para audio continuo sin ventanas solapadas de gran tamaño.
-- Sustituto directo de `silero.VAD` en LiveKit Agents, con el mismo contrato de plugin.
-- Audio de banda ancha (16 kHz) y audio telefónico, incluida la ruta a través de cinco códecs.
-- Multilingüe: evaluación en 40 idiomas, con cobertura desigual según las horas de entrenamiento.
-- Inferencia solo en CPU, sin requisito de GPU ni de aceleradores.
-- Variante destilada orientada a reducir falsos disparos manteniendo el coste de CPU.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente por sí mismo: es un componente acústico dentro de un pipeline mayor.
-- No dispone de visión, audio multimodal ni modo de razonamiento.
+- Deteccion de actividad de voz en tiempo real con probabilidad por frame cada 16 ms o 32 ms.
+- Funcionamiento en un unico hilo de CPU con onnxruntime y numpy, sin PyTorch ni GPU.
+- Compatibilidad directa como sustituto de `silero.VAD` en agentes LiveKit (`VAD.load()`).
+- Remuestreo interno de audio a 8, 24, 32 y 48 kHz dentro del plugin.
+- Soporte de audio de banda ancha y telefonico (wideband y telephone).
+- Umbral de activacion configurable (0,825 por defecto; 0,875 con `window=256`) y suavizado configurable via `smoothing_alpha` (0,35 por defecto).
+- Variante destilada optimizada para salas ruidosas, telefonia y segmentacion offline.
+- Modo `legacy_stream=True` para usar el bucle de stream propio de LiveKit sobre el mismo modelo.
+- Integracion alternativa via STT-API (`ClearlineVAD.load(variant="distilled")`) y uso con ONNX en crudo sin LiveKit.
+- Capacidad multilingue por diseno (la deteccion de voz no depende del idioma).
 
 ## Casos de uso
 
-- **Detección de turno en agentes de voz sobre LiveKit**: el modelo se instala como plugin VAD y alimenta la máquina de estados de turnos; con 0,857 de turnos detectados y 239 ms de onset mediano, es adecuado para asistentes conversacionales de baja latencia sin consumir GPU.
-- **Atención al cliente telefónica**: al estar entrenado con ruta telefónica y cinco códecs, puede segmentar llamadas de 8 kHz y marcar inicio y fin de habla antes de enviar el audio a un ASR, reduciendo el coste de transcripción al no procesar silencio.
-- **Barge-in en asistentes de voz**: la resolución de 16 ms permite detectar que el usuario empieza a hablar mientras el sistema responde y cortar la síntesis; los 61 µs por trama dejan margen para ejecutarlo en el mismo núcleo que el resto del agente.
-- **Pre-segmentación para transcripción con Whisper u otros ASR**: usar el VAD como filtro previo para cortar audio en segmentos con voz, con la ventaja de que el modelo ocupa 55 000 parámetros y puede convivir con el ASR en la misma máquina.
-- **Despliegue en edge o dispositivos sin GPU**: al ejecutarse en ONNX Runtime sobre CPU, cabe en pasarelas telefónicas, Raspberry Pi o contenedores pequeños; 8 streams a 16 kHz consumen 0,47 % de un núcleo.
-- **Grabación y actas de reuniones**: la evaluación sobre AMI dev en telefonía (0,947 de onsets, 0,857 de finales) lo hace utilizable para trocear reuniones y descartar silencios antes de la diarización.
-- **Ahorro de ancho de banda en transmisión de voz**: al clasificar voz frente a ruido en tiempo real, puede actuar como puerta que detiene el envío de paquetes en silencio en aplicaciones de voz sobre IP.
-- **Limpieza de corpus de audio**: filtrar horas de grabaciones multilingües para quedarse solo con fragmentos con habla, con la advertencia de que el rendimiento cae en idiomas con menos de una hora de entrenamiento.
+- Agentes de voz en LiveKit: sustitucion directa de `silero.VAD` en `AgentSession` con `VAD.load()`, reduciendo el consumo de CPU del VAD del 4,3% al 1,6% de un nucleo por llamada.
+- Telefonia y centros de llamadas: el modelo maneja audio telefonico y codecs de telefonia con ROC-AUC de frame de 0,924 a 0,939 en FLEURS a traves de cinco codecs, lo que lo hace adecuado para deteccion de turno en llamadas.
+- Segmentacion offline de reuniones y retransmisiones: la variante release detecta mas turnos que Silero v6 en 7 de 10 conjuntos y finaliza turnos a tiempo en el 75,7% de los casos.
+- Salas ruidosas y entornos con ruido de fondo: la variante distilled reduce falsos disparos a 21,4 por hora en 10 conjuntos (frente a 29,6 de Silero v6) y a 14,3 sin los conjuntos telefonicos privados.
+- Despliegue en servidores sin GPU: al ejecutarse en un solo hilo de CPU con 0,56% de un nucleo por stream a 16 kHz y 8 streams, permite escalar muchos streams concurrentes por maquina.
+- Integracion en pipelines de STT: como etapa previa de deteccion de voz para APIs de reconocimiento de voz, usando `ClearlineVAD.load(variant="distilled")` desde STT-API.
+- Segmentacion de audio para entrenamiento o anotacion: la variante distilled ofrece el mejor ranking de frames en 11 de 13 conjuntos de prueba, util para preprocesar corpus.
+- Agentes embebidos o de borde: al no requerir torch ni GPU, encaja en entornos con recursos limitados donde el coste por stream es critico.
 
 ## Benchmarks y rendimiento
 
-Comparativa principal publicada en la model card (LiveKit reproduce cada turno con su propia máquina de estados; umbrales elegidos en cuatro conjuntos de desarrollo):
+| Metrica | Silero v6 | Clearline-VAD | Clearline-VAD distilled |
+|---|---:|---:|---:|
+| ROC-AUC de frame medio, 13 conjuntos | 0,912 | 0,920 (mejor en 8) | 0,921 (mejor en 10) |
+| LiveKit: turnos detectados / onset mediano | 0,801 / 247 ms | 0,835 / 261 ms | 0,801 / 465 ms |
+| LiveKit: turnos finalizados a tiempo | 0,718 | 0,757 | 0,728 |
+| LiveKit: falsos disparos por hora, 10 conjuntos | 29,6 | 35,1 | 21,4 |
+| LiveKit: falsos disparos por hora, sin telefonia privada | 28,1 | 23,6 | 14,3 |
+| Telefonia, ROC-AUC de frame: FLEURS con 5 codecs | 0,936 | 0,924 | 0,939 |
+| Telefonia, ROC-AUC de frame: dev sets por telefono | 0,963 | 0,961 | 0,966 |
+| Telefonia, LiveKit en AMI dev: onsets / ends / falsos por hora | 0,877 / 0,750 / 17,4 | 0,944 / 0,866 / 34,3 | 0,929 / 0,825 / 22,7 |
 
-| Métrica | Silero v6 | Clearline-VAD | Clearline-VAD destilado |
-|---|---|---|---|
-| CPU por trama de 32 ms, un núcleo | 101 µs | 61 µs | mismo grafo |
-| CPU del plugin por stream, 16 kHz, 8 streams (% de un núcleo) | 1,19 % | 0,47 % | mismo grafo |
-| CPU del plugin por stream, 48 kHz, 8 streams (% de un núcleo) | 1,57 % | 1,03 % | mismo grafo |
-| ROC-AUC media por trama, 13 conjuntos de test | 0,912 | 0,921 (mejor en 8) | 0,923 (mejor en 9) |
-| LiveKit: turnos detectados / onset mediano | 0,801 / 247 ms | 0,857 / 239 ms | 0,841 / 296 ms |
-| LiveKit: finales de turno a tiempo | 0,718 | 0,775 | 0,733 |
-| LiveKit: falsos disparos por hora, 10 conjuntos | 29,6 | 38,0 | 29,2 |
-| LiveKit: falsos disparos por hora, sin los conjuntos telefónicos privados | 28,1 | 27,5 | 18,9 |
-| Teléfono: ROC-AUC por trama, FLEURS a través de 5 códecs | 0,936 | 0,923 | 0,933 |
-| Teléfono: ROC-AUC por trama, conjuntos de desarrollo | 0,963 | 0,960 | 0,964 |
-| Teléfono: LiveKit en AMI dev (onsets / finales / falsos por hora) | 0,877 / 0,750 / 17,4 | 0,947 / 0,857 / 32,4 | 0,914 / 0,772 / 28,1 |
+| Coste CPU (un nucleo Xeon, menor es mejor) | Silero v6 | Clearline-VAD | Clearline-VAD distilled |
+|---|---:|---:|---:|
+| CPU del modelo por 32 ms | 103 µs | 60 µs | 83 µs |
+| CPU del plugin por stream, 16 kHz, 8 streams (% de nucleo) | 1,36% | 0,56% | 0,68% |
+| CPU del plugin por stream, 48 kHz, 8 streams | 1,54% | 0,63% | 0,74% |
+| Dos streams VAD de una llamada a 24 kHz, CPU por 32 ms | 887 µs | 197 µs | 245 µs |
+| Dentro de un agente LiveKit: parte del VAD por llamada (% de nucleo) | 4,3% | 1,6% | 2,1% |
 
-Resultados agregados en FLEURS (40 idiomas, condiciones agrupadas):
-
-| Condición de ruido | Silero v6 | Clearline-VAD | Clearline-VAD destilado |
-|---|---|---|---|
-| DEMAND, 40 idiomas agrupados | 0,926 | 0,920 | 0,926 |
-| TUT, 40 idiomas agrupados | 0,940 | 0,941 | 0,944 |
-
-Número de idiomas (de 40) en los que Clearline supera a Silero v6, por condición de SNR:
-
-| Variante | Ruido | 30 dB | 10 dB | 5 dB | 0 dB | −5 dB | Teléfono | Agrupado |
-|---|---|---|---|---|---|---|---|---|
-| Clearline-VAD | DEMAND | 33 | 15 | 14 | 11 | 13 | 10 | 12 |
-| Clearline-VAD | TUT | 35 | 21 | 16 | 18 | 24 | 15 | 21 |
-| Destilado | DEMAND | 34 | 21 | 17 | 9 | 11 | 19 | 19 |
-
-La tabla de la variante destilada en TUT aparece truncada en la información disponible, por lo que no se reproduce. Ejemplos por idioma con diferencias notables: en inglés gana Silero (DEMAND 0,943 frente a 0,932; TUT 0,951 frente a 0,939); en alemán gana Clearline (DEMAND 0,974 frente a 0,961; TUT 0,979 frente a 0,960); en filipino, con 0 h de entrenamiento, Clearline cae a 0,695 en DEMAND frente a 0,734 de Silero.
+Notas: los umbrales se eligieron solo sobre conjuntos de desarrollo (AMI dev y VoxConverse dev). Silero v6 se evalua en su mejor punto sobre esos mismos conjuntos (umbral 0,70). El onset mediano de la variante distilled esta dominado por CHiME-6 (fiestas de cena): captura el 6% de turnos con 2,7 s de retraso; sobre los otros nueve conjuntos el onset es de 220 ms, similar a Silero.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo no usa GPU. El repositorio ocupa 0,0 GB según Hugging Face (cifra redondeada) y el modelo declara 55 000 parámetros.
-- GPU recomendadas: ninguna. Cualquier CPU x86-64 o ARM con ONNX Runtime es suficiente; no se han publicado cifras para CUDA, ROCm ni Metal.
-- Cabe en cualquier GPU consumer, pero no la necesita; también cabe en dispositivos embebidos y en el mismo proceso que el agente de voz.
-- Coste medido: 61 µs por trama de 32 ms en un núcleo, aproximadamente 525 veces más rápido que tiempo real por núcleo en esa métrica.
-- Throughput del plugin: 8 streams a 16 kHz consumen 0,47 % de un núcleo; 8 streams a 48 kHz, 1,03 %.
-- Opciones de despliegue: ONNX Runtime con CPUExecutionProvider, el plugin de LiveKit Agents como sustituto de `silero.VAD`, o integración directa en servicios propios en Python/C++. vLLM, llama.cpp, Ollama y TGI no aplican porque no es un modelo generativo.
-- Latencia: la decisión del modelo llega cada 16 ms; el onset mediano de 239 ms medido en LiveKit incluye la lógica de turnos y el umbral, no solo la inferencia.
+- VRAM: no requiere GPU; inferencia en CPU con onnxruntime y numpy.
+- CPU: un unico hilo es suficiente; 60 µs por 32 ms de audio (release) y 83 µs (distilled) en un nucleo Xeon.
+- GPU recomendadas: no aplica. El modelo esta disenado para CPU.
+- Cabe en GPU consumer: irrelevante, no usa GPU.
+- Opciones de despliegue: plugin de LiveKit incluido en `clearline/`, STT-API (`ClearlineVAD.load`), o ONNX en crudo con onnxruntime.
+- Latencia y throughput: actualizacion cada 16 ms o 32 ms segun ventana; 0,56% de un nucleo por stream a 16 kHz con 8 streams (release); 1,6% de un nucleo por llamada dentro de un agente LiveKit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | CPU por 32 ms (1 núcleo) | ROC-AUC media (13 sets) | Turnos detectados (LiveKit) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Clearline-VAD | 55 000 | 61 µs | 0,921 | 0,857 | No disponible | Hugging Face, ONNX |
-| Clearline-VAD destilado | 55 000 (mismo grafo) | 61 µs | 0,923 | 0,841 | No disponible | Hugging Face, ONNX |
-| Silero v6 | No disponible en la información consultada | 101 µs | 0,912 | 0,801 | No disponible en la información consultada | Referencia habitual en LiveKit Agents |
-| WebRTC VAD | No disponible | No disponible | No disponible | No disponible | No disponible | No evaluado en esta model card |
-| TEN-VAD | No disponible | No disponible | No disponible | No disponible | No disponible | No evaluado en esta model card |
+| Modelo | Parametros | Contexto / ventana | ROC-AUC frame (13 sets) | Turnos detectados (LiveKit) | CPU por 32 ms | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| Clearline-VAD (release) | 55k | 256 o 512 muestras | 0,920 | 0,835 | 60 µs | no disponible |
+| Clearline-VAD distilled | 127k | 256 o 512 muestras | 0,921 | 0,801 | 83 µs | no disponible |
+| Silero v6 | no disponible | no disponible | 0,912 | 0,801 | 103 µs | no disponible |
 
-La model card solo compara contra Silero v6; no hay datos de otros VAD en la información proporcionada.
+La comparativa se limita a Silero v6, unico modelo frente al que el autor publica resultados. No se dispone de datos de otros VAD comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia no disponible**: sin términos publicados no se puede asumir uso comercial; conviene contactar con el autor antes de integrarlo en producción.
-- **Madurez y validación externa**: 0 descargas, 0 likes, repositorio creado en octubre de 2026 y actualizado un día después; no hay evaluaciones independientes que confirmen las cifras del autor.
-- **Resultados peores que Silero en varios idiomas**: inglés (DEMAND 0,932 frente a 0,943), coreano, vietnamita, indonesio, javanés, filipino, persa, malayo, telugu, entre otros; la ventaja depende del idioma y de la condición de ruido.
-- **Más falsos positivos en el agregado de 10 conjuntos**: 38,0 por hora frente a 29,6 de Silero; la ventaja solo aparece al excluir los conjuntos telefónicos privados (27,5 frente a 28,1) o al usar la variante destilada (18,9).
-- **Peor comportamiento telefónico en FLEURS con códecs**: 0,923 frente a 0,936 de Silero, aunque la diferencia se invierte en los conjuntos de desarrollo (0,960 frente a 0,963).
-- **Idiomas con pocos datos**: por debajo de una hora de entrenamiento el rendimiento cae de forma clara (filipino 0,695 en DEMAND, frente a 0,972 en TUT); no se debe asumir cobertura uniforme en los 40 idiomas.
-- **Sesgos**: no se documenta ninguna evaluación de sesgos por acento, edad, género o tipo de micrófono; el entrenamiento es sintético y basado en un pool simulado, lo que puede no reflejar dominios reales.
-- **Riesgo de alucinación**: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos (marcar ruido como voz) y falsos negativos (perder habla en SNR muy baja), con impacto directo en la facturación de minutos o en el corte de turnos.
-- **Dependencia de umbral**: todas las métricas de LiveKit dependen del punto de operación elegido en cuatro conjuntos de desarrollo; el umbral óptimo en producción puede diferir.
-- **Alcance limitado**: es un componente acústico, no un modelo de lenguaje; no resuelve semántica, solapamientos de hablantes ni diarización.
+- Licencia no declarada: no se puede confirmar el uso comercial sin consultar al autor; caveat critico para produccion.
+- El umbral por defecto (0,825) difiere del de Silero (0,5); usar 0,5 con este modelo duplica los falsos disparos en los conjuntos de desarrollo.
+- La variante release genera mas falsos disparos por hora que Silero v6 en los dos conjuntos telefonicos privados (35,1 frente a 29,6 en global).
+- La variante distilled tiene un onset mediano muy alto en CHiME-6 (2,7 s de retraso, solo 6% de turnos capturados), lo que la hace inadecuada para reuniones lejanas ruidosas.
+- El modelo solo detecta voz; no transcribe, no identifica hablantes ni procesa contenido semantico.
+- No se documentan sesgos especificos, pero al ser multilingue y entrenado sobre corpus concretos (AMI, VoxConverse, FLEURS, CHiME-6) puede tener sesgos hacia esos dominios y acentos.
+- Riesgo de alucinacion no aplica (no genera texto), pero si de falsos positivos y negativos en la deteccion.
+- Depende de onnxruntime y numpy; no hay soporte documentado para otros runtimes.
+- El repositorio es pequeno (0,1 GB) y tiene 0 descargas en el momento de la consulta, lo que sugiere poca validacion externa.
+- La model card indica que el paper esta pendiente de publicacion (preprint), por lo que las cifras no han pasado revision por pares.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Clearline-VAD
-- Otro modelo del mismo autor (VAD semántico con Whisper): https://huggingface.co/Scicom-intl/semantic-vad-eot-whisper-small
-- Ficha del autor en SAVRN: https://savrn.com/model-publishers/scicom-intl
-- Registro de un modelo relacionado en free2aitools: https://free2aitools.com/model/scicom-intl/semantic-vad-eot-whisper-base
-- Clearline AI (sitio encontrado en la búsqueda; por el contenido parece una empresa de análisis de líneas eléctricas y no está confirmado que corresponda a este autor): https://www.clearlineai.com/
+- Hugging Face: https://huggingface.co/Scicom-intl/Clearline-VAD
+- Filtro de ruido CPU: https://huggingface.co/Scicom-intl/Clearline-NC-CPU
+- Filtro de ruido GPU: https://huggingface.co/Scicom-intl/Clearline-NC-GPU
+- Coleccion Clearline: https://huggingface.co/collections/Scicom-intl/clearline-6ae3f6e7cbdc1a74fc801725
+- Plugin LiveKit en STT-API: https://github.com/Scicom-AI-Enterprise-Organization/STT-API/tree/main/stt_api/livekit_plugin/clearline

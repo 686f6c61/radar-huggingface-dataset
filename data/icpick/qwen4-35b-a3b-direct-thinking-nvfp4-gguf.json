@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 3318,
+  "downloads_30d": 5117,
   "trending_score": 0,
   "parameters": 56376752001,
   "parameters_human": "56.38B",
@@ -69,9 +69,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/mapfiles/home3.html",
-      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
+      "title": "Walmart near me - Google Maps",
+      "url": "https://maps.google.com/maps/search/walmart+near+me",
+      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
+    },
+    {
+      "title": "--- license: apache-2.0 library_name: gguf quantized_by: IcPick",
+      "url": "http://go/v1/Ae_sx6yqHSqaayAFYAGEjSOamQd4-peXonGNebT7geoJPitMymgLoyBddLcgzPj2cFyvQsm7fiPoryOhsYQ5jnv3n7aKVrv5sJOd4nBkTP0m0wn9oDsEmjEK9QewHhYkKuSyxlOqeankCPsWcLuPlZVbzZGHpBpDuzdxQOG3AexNeTlSa01w0OrbB4_xXRBmalyrSJGtCvP_o_fim7SBSb3AzAZgWz_WHQgW-5GjZV_RKDZOrGDjeLZ2WAfcHKQ6BiEqjPPN7QYGdTyDSwmQgm_rfNJNgbe9Ng6EJa0C",
+      "snippet": "--- license: apache-2.0 library_name: gguf quantized_by: IcPick base_model_relation: quantized base_model: - Qwen/Qwen4-35B-A3B - RadixArk/Qwen4-35B-A3B-NVFP4 -…"
     }
   ]
 }

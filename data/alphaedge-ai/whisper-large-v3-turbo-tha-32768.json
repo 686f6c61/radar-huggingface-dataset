@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "alphaedge-ai/whisper-large-v3-turbo-tha-32768",
+  "slug": "alphaedge-ai-whisper-large-v3-turbo-tha-32768",
+  "author": "alphaedge-ai",
+  "url": "https://huggingface.co/alphaedge-ai/whisper-large-v3-turbo-tha-32768",
+  "created_at": "2026-06-01T12:36:57.000Z",
+  "updated_at": "2026-12-14T18:02:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "trimmed",
+    "th",
+    "dataset:lbourdois/fineweb-2-trimming",
+    "arxiv:2212.04356",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:quantized:openai/whisper-large-v3-turbo",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:eu"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 784432640,
+  "parameters_human": "784.4M",
+  "storage_bytes": 1568933928,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

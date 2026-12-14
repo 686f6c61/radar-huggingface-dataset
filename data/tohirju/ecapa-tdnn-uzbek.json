@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tohirju/ecapa-tdnn-kazakh · Hugging Face",
-      "url": "https://huggingface.co/Tohirju/ecapa-tdnn-kazakh",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Tohirju/uzbek-tts-diarized · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/Tohirju/uzbek-tts-diarized",
-      "snippet": "uz TTS diarization + voice-cloning reference bank (PUBLIC + gated=manual) Diarized speaker labels + per-speaker enrollment reference bank for uz TTS / voice cloning, derived from the uz ASR corpora. ECAPA-clustered (16 kHz)."
-    },
-    {
-      "title": "GitHub - TaoRuijie/ECAPA-TDNN: Unofficial reimplementation of ECAPA ...",
-      "url": "https://github.com/TaoRuijie/ECAPA-TDNN",
-      "snippet": "This repository contains my unofficial reimplementation of the standard ECAPA-TDNN, which is the speaker recognition in VoxCeleb2 dataset. This repository is modified based on voxceleb_trainer."
-    },
-    {
-      "title": "GitHub - LKLQQ/ecapa_tdnn",
-      "url": "https://github.com/LKLQQ/ecapa_tdnn",
-      "snippet": "ECAPA-TDNN is introduced in 2020，achieves best results in voxceleb1 evaluation trials. Comparing to vanilla tdnn，ECAPA-TDNN appends SE-block + Res2Block + Attentive Stat Pooling. By increasing the channels and enlarge the model size, the performance improve a lot. paper：Brecht Desplanques, Jenthe Thienpondt, Kris Demuynck. Interspeech 2020."
-    },
-    {
-      "title": "[2005.07143] ECAPA-TDNN: Emphasized Channel Attention, Propagation and ...",
-      "url": "https://arxiv.org/abs/2005.07143",
-      "snippet": "Abstract page for arXiv paper 2005.07143: ECAPA-TDNN: Emphasized Channel Attention, Propagation and Aggregation in TDNN Based Speaker Verification"
-    }
-  ]
+  "sources": []
 }

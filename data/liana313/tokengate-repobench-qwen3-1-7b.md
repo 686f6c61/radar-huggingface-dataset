@@ -2,95 +2,92 @@
 
 ## Resumen
 
-TokenGate RepoBench-P para Qwen3-1.7B es un artefacto de investigación publicado por el usuario `liana313` que no contiene un modelo completo, sino dos componentes acoplados: una puerta (*gate*) aprendida de poda de tokens en la caché KV y un adaptador LoRA asociado, ambos entrenados sobre el modelo base Qwen/Qwen3-1.7B. El objetivo es reducir el coste de memoria y de atención en inferencia con contextos largos, descartando entradas de la caché KV que la puerta considera poco relevantes, sin reentrenar el modelo completo.
+TokenGate RepoBench-P gate for Qwen3-1.7B es un adaptador LoRA acompañado de una compuerta (*gate*) de poda de tokens en la KV-cache, entrenado de extremo a extremo sobre la tarea RepoBench-P de autocompletado de codigo entre ficheros. Lo desarrolla el usuario liana313 y se apoya en el modelo base Qwen/Qwen3-1.7B, un transformer denso de 1.700 millones de parametros con 32 capas. El objetivo es reducir el coste de atencion en contextos largos descartando tokens de la KV-cache mediante una compuerta aprendida, en lugar de aplicar heuristicas fijas.
 
-El checkpoint corresponde al paso 6000 de una receta denominada "iso converged" y fue, según la model card, el seleccionado en los benchmarks del artículo arXiv:2610.26754 por maximizar la precisión de test con contexto completo sobre el conjunto de evaluación de RepoBench-P. El adaptador LoRA tiene rango 16 y alpha 32, aplicado a las proyecciones q y v de todas las capas, y se entrenó junto con la puerta de forma extremo a extremo sobre la tarea de autocompletado de código entre ficheros (par `longbench_repobench_p` de LongBench).
+El checkpoint corresponde al paso 6000 de un recetario de entrenamiento "iso" convergido, seleccionado por ser el que obtuvo la mayor precision de test con contexto completo retenido entre los pasos guardados. El repositorio pesa 0,2 GB e incluye dos ficheros emparejados por nombre: `gate_step6000.pt` (compuerta, capa 1) y `lora_step6000.pt` (adaptador LoRA de rango 16 con alpha 32 sobre las proyecciones q y v de todas las capas). La relevancia actual reside en que la poda de KV-cache es una de las palancas principales para servir modelos con ventanas de contexto largas sin multiplicar la memoria de inferencia.
 
-Es relevante ahora porque ataca uno de los cuellos de botella prácticos de los modelos de 1-2B en producción: el coste de la caché KV cuando se quieren usar ventanas de contexto largas en GPU de consumo. Con 0 descargas y 0 likes en el momento de redactar esta ficha, se trata de un lanzamiento muy reciente y sin validación independiente por parte de la comunidad.
+La licencia es Apache 2.0 y el pipeline declarado es text-generation. El modelo esta pensado para cargarse con la libreria TokenGate, no con `transformers` estandar, ya que la compuerta forma parte del grafo de inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Qwen/Qwen3-1.7B); el repositorio aporta una puerta de poda de caché KV más un adaptador LoRA |
-| Parámetros totales | 1,7 B en el modelo base (según su identificador); el repositorio solo contiene la puerta y el LoRA (0,2 GB en total) |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible en la información proporcionada; viene determinada por el modelo base Qwen/Qwen3-1.7B |
-| Tipos de cuantización | No disponible; no se publican pesos cuantizados (solo checkpoints `.pt` de puerta y LoRA) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (verificar también los términos del modelo base) |
-| Formato de pesos | PyTorch `.pt` (`gate_step6000.pt` + `lora_step6000.pt`); sin safetensors ni GGUF |
-| Librería de carga | TokenGate (`tokengate.load_model`) |
-| Tag de pipeline | text-generation |
-| Conjunto de entrenamiento | RepoBench-P (par `longbench_repobench_p` de LongBench), paso 6000 |
-| Fecha de publicación | 2026-10-20 |
+| Arquitectura | Transformer denso (Qwen3) con compuerta aprendida de poda de KV-cache y adaptador LoRA |
+| Parametros totales | 1.700 millones (modelo base Qwen/Qwen3-1.7B); parametros del adaptador LoRA no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-1.7B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoints PyTorch (`.pt`) para compuerta y LoRA; no se distribuyen pesos en safetensors ni GGUF |
+| Modelo base | Qwen/Qwen3-1.7B |
+| Configuracion LoRA | rango 16, alpha 32, proyecciones q y v en todas las capas |
+| Capa de compuerta | gate layer 1 |
+| Paso de entrenamiento | 6000 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye pesos completos: sobre el transformer decoder-only de Qwen3-1.7B se injerta un adaptador LoRA de rango 16 y alpha 32 en las proyecciones de query y value de todas las capas, más una "puerta" (gate layer 1) que decide qué tokens de la caché KV se conservan durante la generación. Puerta y adaptador se entrenan de forma conjunta y extremo a extremo, de modo que el LoRA aprende a operar sobre la representación ya podada y la puerta aprende a preservar los tokens que el LoRA necesita. Es, por tanto, una solución de *token pruning* aprendida, no una heurística de ventana deslizante ni una cuantización de la caché.
+El modelo parte de Qwen3-1.7B, un transformer denso con atencion por cabezas y proyecciones q/v sobre las que se inserta un adaptador LoRA de rango 16 y alpha 32. Sobre esa base se anade una compuerta aprendida de poda de tokens en la KV-cache, situada en la capa 1, que decide que entradas de la cache se conservan durante la generacion. La compuerta y el adaptador se entrenan conjuntamente de extremo a extremo, de modo que la poda no es una heuristica post-hoc sino parte del objetivo de entrenamiento.
 
-El entrenamiento se realizó sobre RepoBench-P, un benchmark de autocompletado de código que exige recuperar información de otros ficheros del repositorio, lo que fuerza al modelo a trabajar con contextos largos y dependencias dispersas. La model card indica que se usó una "receta iso convergida" y que el paso 6000 fue el checkpoint con mayor precisión de test con contexto completo entre los pasos guardados; no se especifican el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de RLHF o DPO (no disponible).
+El entrenamiento se realizo sobre RepoBench-P, en la variante `longbench_repobench_p` emparejada con LongBench, una tarea de autocompletado de codigo que requiere cruzar informacion entre ficheros de un repositorio. El recetario se denomina "iso converged" y el checkpoint publicado es el paso 6000, elegido por maximizar la precision de test con contexto completo retenido entre los pasos guardados. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El repositorio incluye una linea base SFT sin compuerta (mismo recetario y mismos benchmarks) para aislar el efecto de la poda.
 
 ## Capacidades
 
-- Generación de texto y autocompletado de código, heredados del modelo base Qwen3-1.7B.
-- Completado de código entre ficheros: la puerta está entrenada específicamente para conservar el contexto relevante cuando la información necesaria está en otro fichero del repositorio.
-- Poda de caché KV en tiempo de inferencia: reduce el número de entradas de caché atendidas, lo que rebaja el coste de atención y la memoria ocupada en contextos largos.
-- Funcionamiento con contexto completo: el checkpoint se seleccionó por su precisión con contexto íntegro, es decir, no depende de truncar la entrada.
-- Adaptación eficiente: al ser un LoRA, se puede cargar y descargar sobre el modelo base sin duplicar los 1,7 B de pesos.
-- Soporte de *tool calling* / *function calling*: no documentado en la información proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no documentadas en la información proporcionada.
-- Vision, audio, modo *thinking* explícito o soporte multilingüe declarado: no disponible.
+- Generacion de texto y autocompletado de codigo en escenarios de repositorio con dependencias entre ficheros (RepoBench-P).
+- Poda aprendida de tokens en la KV-cache para reducir el coste de atencion en contextos largos.
+- Integracion con el modelo base Qwen3-1.7B, que aporta sus capacidades generales de generacion y razonamiento.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (heredado del modelo base, no verificado en este adaptador).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada; el adaptador se limita a la poda de KV-cache y al ajuste LoRA.
 
 ## Casos de uso
 
-- Autocompletado de código entre ficheros en IDE: el adaptador se entrenó sobre RepoBench-P, de modo que puede recibir el fichero en edición junto con fragmentos de otros módulos del repositorio y completar llamadas, firmas e importaciones coherentes con el resto del proyecto.
-- Servidor de inferencia con presupuesto de memoria ajustado: al podar entradas de la caché KV, se puede atender un contexto más largo en la misma GPU, lo que permite desplegar el modelo de 1,7 B en tarjetas de 8-12 GB sin recurrir a truncar la entrada.
-- RAG sobre documentación o repositorios: en lugar de recortar los fragmentos recuperados antes de enviarlos al modelo, la puerta descarta tokens poco informativos en la caché y mantiene los relevantes, lo que abarata consultas con muchos documentos concatenados.
-- Reproducción de los resultados del artículo: el repositorio contiene exactamente el checkpoint empleado en los benchmarks de arXiv:2610.26754, por lo que sirve para replicar las cifras del paper con la librería TokenGate.
-- Base para adaptación a un dominio propio: se puede reutilizar la puerta y entrenar un LoRA nuevo sobre un corpus interno (por ejemplo, código de una empresa) manteniendo el mecanismo de poda.
-- Revisión de código en CI/CD: con contexto largo y bajo coste de memoria, el modelo puede analizar un diff junto con los ficheros afectados y emitir comentarios automáticos en un runner con GPU modesta.
-- Experimentación académica en eficiencia de inferencia: sirve como punto de partida para comparar estrategias de poda de caché KV frente a atención completa con el mismo modelo base.
+- Autocompletado de codigo entre ficheros en IDE: el adaptador se entrena especificamente en RepoBench-P, por lo que puede sugerir lineas que dependen de definiciones ubicadas en otros ficheros del repositorio, manteniendo el contexto relevante en la KV-cache gracias a la compuerta.
+- Servicio de inferencia con contexto largo en GPU de gama media: la poda de tokens reduce la memoria ocupada por la KV-cache, permitiendo servir ventanas largas en tarjetas con menos VRAM que las necesarias para el modelo base sin poda.
+- Evaluacion de tecnicas de eficiencia en investigacion: el par compuerta + LoRA y su linea base SFT permiten medir de forma aislada el impacto de la poda aprendida frente a la inferencia con contexto completo.
+- Pipeline de revision de codigo asistida: el modelo puede procesar varios ficheros de un repositorio en una misma ventana y generar sugerencias o parches, con coste de atencion reducido al descartar tokens poco relevantes.
+- Generacion aumentada por recuperacion (RAG) sobre documentacion tecnica: la poda de KV-cache ayuda a manejar muchos fragmentos recuperados en el prompt sin que el coste de atencion crezca linealmente con el numero de tokens.
+- Despliegue en entornos con presupuesto de memoria ajustado: al ser un adaptador de 0,2 GB sobre un modelo de 1.7B, puede combinarse con cuantizacion del modelo base para ejecutarse en GPUs de consumo, siempre que la libreria TokenGate soporte el formato resultante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que el paso 6000 fue el checkpoint con mayor precisión de test con contexto completo entre los pasos guardados, pero no se aportan cifras concretas de RepoBench-P, LongBench ni de otras evaluaciones, ni comparaciones numéricas con el modelo base sin poda.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el paso 6000 fue seleccionado por obtener la mayor precision de test con contexto completo retenido en RepoBench-P, pero no incluye cifras numericas ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- Pesos del modelo base en fp16: aproximadamente 3,4 GB (1,7 B de parámetros). En int8, alrededor de 1,7 GB; en int4, en torno a 0,9 GB (estimaciones a partir del recuento de parámetros; no hay cuantizaciones publicadas).
-- Componentes del repositorio: 0,2 GB en total (puerta más adaptador LoRA), cargables junto al modelo base.
-- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o más para el modelo base en fp16; la presión real proviene de la caché KV, que es precisamente lo que la puerta reduce.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB para desarrollo; A100/H100 solo tendrían sentido en despliegues con muchas peticiones concurrentes o contextos muy largos.
-- Opciones de despliegue: la vía prevista es la librería TokenGate (`load_model`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ni la existencia de pesos GGUF; integrarlo en esos motores requeriría portar el mecanismo de poda.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, un modelo denso de 1.7B en FP16 requiere aproximadamente 3,4 GB solo para pesos, mas la KV-cache, que es precisamente lo que la compuerta reduce.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano del modelo base, cabria en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090 en FP16, y en GPUs de datacenter como A100 o H100 para lotes mayores.
+- Cabe en consumer GPU: previsiblemente si, en tarjetas con 8 GB o mas en FP16, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: la model card indica cargar con la libreria TokenGate (`from tokengate import load_model`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` de la compuerta y el LoRA no es directamente compatible con esos motores.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Mecanismo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| liana313/tokengate-repobench-qwen3-1.7b | 1,7 B (base) + puerta y LoRA | No disponible (el del modelo base) | Poda aprendida de caché KV + LoRA q/v | Apache 2.0 | Hugging Face, requiere librería TokenGate |
-| Qwen/Qwen3-1.7B (modelo base, sin poda) | 1,7 B | No disponible en esta información | Atención completa, sin poda | Apache 2.0 | Hugging Face, transformers |
-| Adaptador LoRA convencional sobre Qwen3-1.7B | 1,7 B + LoRA | El del modelo base | Fine-tuning sin modificar la caché KV | Según autor | Amplia |
-| Otros métodos de poda de caché KV para modelos de ~1-2 B | No disponible | No disponible | HIO, SnapKV y similares | No disponible | No disponible |
+| TokenGate RepoBench-P gate for Qwen3-1.7B | 1.7B base + LoRA r16 | no disponible | Poda aprendida de KV-cache + LoRA sobre Qwen3-1.7B | Apache 2.0 | Hugging Face (liana313) |
+| Qwen/Qwen3-1.7B | 1.7B | no disponible | Transformer denso sin poda | Apache 2.0 | Hugging Face (Qwen) |
+| TokenGate SFT baseline (liana313/tokengate-sftbase-repobench-qwen3-1.7b) | 1.7B base + LoRA r16 | no disponible | SFT sin compuerta de poda, mismo recetario | Apache 2.0 | Hugging Face (liana313) |
 
-La comparación relevante es contra el modelo base sin poda: este checkpoint debería ofrecer menor memoria y coste de atención a cambio de una posible pérdida de precisión cuando los tokens descartados sean necesarios. No se dispone de cifras que cuantifiquen ese intercambio.
+La comparativa directa mas relevante es con la linea base SFT del mismo autor, que aisla el efecto de la compuerta, y con el modelo base Qwen3-1.7B sin ajuste. No se dispone de datos de rendimiento para comparar numericamente.
 
 ## Limitaciones y advertencias
 
-- El adaptador LoRA solo cubre las proyecciones q y v; no se modifican las proyecciones de salida ni las capas MLP, por lo que la ganancia de calidad respecto al modelo base está acotada.
-- Entrenado exclusivamente sobre RepoBench-P: el dominio es autocompletado de código con dependencias entre ficheros. El comportamiento en otros dominios (texto general, matemáticas, conversación) no está documentado y podría degradarse, especialmente si la puerta descarta tokens relevantes para esas tareas.
-- Riesgo de poda agresiva: si la puerta elimina entradas de caché necesarias, el modelo puede producir código o texto incoherente sin señales evidentes de error; no se publican métricas de ese modo de fallo.
-- Modelo base pequeño (1,7 B): capacidad limitada de razonamiento y de conocimiento factual, con propensión a la alucinación en tareas abiertas.
-- Idiomas soportados no declarados; el entrenamiento sobre código sugiere un sesgo hacia inglés y lenguajes de programación mayoritarios.
-- Licencia Apache 2.0 en el repositorio, pero conviene verificar los términos del modelo base Qwen3-1.7B antes de un uso comercial, así como las licencias del dataset RepoBench-P.
-- Dependencia de una librería específica (TokenGate) y de un repositorio de GitHub externo; sin soporte en motores de inferencia estándar, el coste de integración en producción es alto.
-- Artefacto sin tracción: 0 descargas y 0 likes en el momento de la ficha, sin validación independiente ni informes de terceros.
-- No se publican pesos fusionados ni cuantizaciones, lo que impide usarlo directamente con transformers, llama.cpp u Ollama.
+- El adaptador esta entrenado exclusivamente en RepoBench-P (autocompletado de codigo entre ficheros); su comportamiento fuera de esa tarea no esta verificado y puede degradarse respecto al modelo base.
+- La compuerta de poda puede descartar tokens que resulten relevantes en dominios distintos al de entrenamiento, introduciendo errores dificiles de detectar.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada; es una limitacion general de los modelos de lenguaje de 1.7B.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Limitaciones de contexto o idioma: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-1.7B tiene su propia licencia que debe respetarse al redistribuir o desplegar.
+- Requiere la libreria TokenGate para cargar la compuerta y el LoRA; no es un checkpoint autonomo y no funciona con `transformers` estandar ni con motores de inferencia habituales sin adaptacion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del checkpoint.
+- El checkpoint corresponde al paso 6000 de un recetario concreto; no se documentan hiperparametros completos ni semillas, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/liana313/tokengate-repobench-qwen3-1.7b
-- Artículo: https://arxiv.org/abs/2610.26754
-- Repositorio de la librería TokenGate: https://github.com/tokengate-models/TokenGate
+- Hugging Face: https://huggingface.co/liana313/tokengate-repobench-qwen3-1.7b
+- Linea base SFT: https://huggingface.co/liana313/tokengate-sftbase-repobench-qwen3-1.7b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Libreria TokenGate: https://github.com/token-gate-llms/TokenGate
+- Paper: https://arxiv.org/abs/2610.26754

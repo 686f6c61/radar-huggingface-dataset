@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 136,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": 543529218,
   "parameters_human": "543.5M",
@@ -54,6 +54,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling on Apple silicon. Retention on 16 held-out OmniDocBench pages and a separate rotated-header survey.",
+      "metric": "Download reduction vs IBM MLX (%)",
+      "value": 39.1
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling on Apple silicon. Retention on 16 held-out OmniDocBench pages and a separate rotated-header survey.",
+      "metric": "Numeric cells retained among cells stock placed correctly (count out of 666)",
+      "value": 666
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling on Apple silicon. Retention on 16 held-out OmniDocBench pages and a separate rotated-header survey.",
+      "metric": "Denominator for numeric cells retained among cells stock placed correctly",
+      "value": 666
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling on Apple silicon. Retention on 16 held-out OmniDocBench pages and a separate rotated-header survey.",
+      "metric": "Columns returned on separate survey (count)",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling on Apple silicon. Retention on 16 held-out OmniDocBench pages and a separate rotated-header survey.",
+      "metric": "Stock columns on same survey (count)",
+      "value": 39
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling on Apple silicon. Retention on 16 held-out OmniDocBench pages and a separate rotated-header survey.",
+      "metric": "Weight download (MB)",
+      "value": 662.4
+    }
+  ],
   "sources": []
 }

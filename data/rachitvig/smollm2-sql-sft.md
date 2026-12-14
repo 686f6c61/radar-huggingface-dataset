@@ -2,90 +2,95 @@
 
 ## Resumen
 
-SmolLM2-SQL-SFT es un adaptador LoRA (PEFT) publicado por el usuario Rachitvig sobre el modelo base HuggingFaceTB/SmolLM2-135M, un transformer decoder-only de 135 millones de parámetros desarrollado por Hugging Face. El nombre del repositorio sugiere un ajuste fino orientado a la generación de consultas SQL, aunque la model card no documenta explícitamente el dataset, el procedimiento ni los objetivos de entrenamiento.
+SmolLM2-SQL-SFT es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base SmolLM2-135M de Hugging Face, desarrollado por Rachit Vig. Su proposito concreto es la generacion de consultas SQL a partir de un esquema de base de datos y una pregunta en lenguaje natural, es decir, la tarea conocida como Text-to-SQL. No se trata de un modelo preentrenado desde cero, sino de un experimento de ajuste eficiente de parametros (PEFT) sobre un modelo muy pequeno.
 
-El artefacto es un adaptador, no un modelo completo: requiere cargar el modelo base SmolLM2-135M y aplicar los pesos LoRA con la librería PEFT. El repositorio tiene un tamaño de 0,0 GB, lo que es coherente con un adaptador de bajo rango sobre un modelo de 135M de parámetros. La relevancia práctica es limitada por la ausencia de documentación, benchmarks y licencia declarada.
+El modelo base, SmolLM2-135M, es un transformer decoder-only de 135 millones de parametros entrenado por Hugging Face. El adaptador se entrena durante 2 epocas sobre el dataset tjaffri/NSText2SQL-generate con LoRA, actualizando solo un subconjunto reducido de pesos. El resultado es un artefacto ligero (tamano del repositorio de 0.0 GB, ya que solo contiene los pesos del adaptador) que requiere cargar el modelo base por separado para su uso.
 
-SmolLM2-135M pertenece a la familia SmolLM2 de Hugging Face, diseñada para ejecutarse en dispositivos con recursos muy limitados (CPU, móvil, edge). Este adaptador concreto no aporta información verificable sobre calidad, idiomas o condiciones de uso, por lo que debe evaluarse con cautela antes de cualquier despliegue.
+La relevancia de esta ficha es acotada: se trata de un proyecto experimental con cero descargas y cero likes en el momento de la consulta, sin licencia declarada de forma explicita y con una evaluacion limitada a 100 ejemplos. Resulta util como referencia para quien quiera replicar un pipeline de SFT con LoRA para Text-to-SQL sobre modelos pequenos, pero no como solucion de produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base SmolLM2-135M) con adaptador LoRA |
-| Parámetros totales | 135M en el modelo base; número de parámetros del adaptador no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base SmolLM2-135M soporta 8192 tokens según su documentación oficial, no verificable aquí) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (SmolLM2-135M) con adaptador LoRA |
+| Parametros totales | 135M (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; consultar model card de SmolLM2-135M) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponible (el modelo base es predominantemente ingles) |
+| Licencia | no disponible de forma explicita; el autor indica que el adaptador sigue los terminos del modelo base |
+| Formato de pesos | safetensors (adaptador LoRA, cargado con PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre SmolLM2-135M, un transformer decoder-only con atención causal estándar. El repositorio usa la librería PEFT (versión 0.21.2 según la model card) y la técnica LoRA, que congela los pesos del modelo base e introduce matrices de bajo rango entrenables en determinadas capas. No se especifica el rango, el alpha, las capas objetivo ni el número de parámetros entrenables del adaptador.
+El adaptador se aplica sobre SmolLM2-135M, un transformer decoder-only autorregresivo. El entrenamiento consiste en SFT con LoRA, lo que implica congelar los pesos del modelo base e insertar matrices de baja dimension que se actualizan durante el ajuste. Se entrenaron 2 epocas sobre el dataset tjaffri/NSText2SQL-generate usando Hugging Face Transformers y PEFT. La perdida de entrenamiento registrada es 0.2225 y la de validacion 0.214262.
 
-La model card no documenta el dataset de entrenamiento, el número de tokens, la composición de los datos, la existencia de RLHF/DPO ni los hiperparámetros (learning rate, batch size, épocas). Tampoco se indica la infraestructura de cómputo ni el procedimiento de preprocesado. Toda la sección de entrenamiento de la model card está marcada como "[More Information Needed]". El único dato técnico verificable es la referencia a la librería PEFT y el modelo base.
+No se especifica en la informacion disponible el rango de LoRA, el alpha, la tasa de aprendizaje, el tamano de batch ni el numero de tokens de entrenamiento. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El autor menciona como trabajo futuro el uso de aprendizaje por refuerzo con GRPO y funciones de recompensa mejoradas, lo que confirma que la version actual es unicamente SFT supervisado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva heredada del modelo base SmolLM2-135M.
-- Ajuste fino orientado a SQL según el nombre del repositorio, sin documentación que lo confirme ni ejemplos de uso.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan modos especiales (thinking mode, visión, audio).
-- El tamaño del modelo base (135M) limita severamente el razonamiento complejo y la fidelidad en tareas de código.
+- Generacion de consultas SQL a partir de un esquema DDL y una pregunta en lenguaje natural.
+- Comprension de esquemas con tablas, columnas y tipos de datos basicos (el ejemplo de la model card usa una tabla con columnas INTEGER y TEXT).
+- Generacion de texto autorregresiva limitada al dominio Text-to-SQL para el que fue ajustado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue; el modelo base esta orientado al ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Experimentación académica con LoRA: el adaptador sirve como ejemplo de ajuste fino de bajo rango sobre un modelo pequeño, útil para estudiar el impacto de LoRA en tareas de dominio específico.
-- Prototipado de generación de SQL en entornos de recursos limitados: si el ajuste funciona, podría generar consultas sencillas en CPU o dispositivos edge, aunque no hay evidencia publicada de ello.
-- Docencia sobre PEFT: permite ilustrar el flujo de carga de un adaptador con `PeftModel.from_pretrained` junto al modelo base.
-- Pruebas de integración en pipelines de transformers: válido para verificar compatibilidad de versiones de PEFT y transformers en CI.
-- Evaluación comparativa de adaptadores: puede usarse como baseline negativo o de referencia en estudios sobre calidad de ajustes finos no documentados.
-- Generación de texto genérica de baja latencia: el modelo base de 135M es adecuado para tareas triviales de completado en local, aunque el adaptador SQL podría degradar el rendimiento general.
-
-En ningún caso se recomienda su uso en producción sin una evaluación previa propia, dada la falta de documentación.
+- Prototipado rapido de interfaces Text-to-SQL: el adaptador permite experimentar con la traduccion de preguntas a SQL en entornos de desarrollo con recursos muy limitados, cargando el modelo base de 135M en CPU o en una GPU consumer pequena.
+- Educacion y demostraciones de PEFT: sirve como ejemplo reproducible de como ajustar un modelo pequeno con LoRA para una tarea concreta, util en cursos y talleres sobre fine-tuning.
+- Generacion de borradores de consultas en herramientas internas: un analista puede escribir una pregunta en lenguaje natural y obtener un borrador de SQL que luego revisa manualmente antes de ejecutarlo.
+- Evaluacion de pipelines de datos sinteticos: el modelo puede generar consultas de prueba sobre esquemas de ejemplo para validar parsers o linters SQL en un pipeline de CI.
+- Asistente de exploracion de bases de datos de baja criticidad: en entornos de staging con esquemas simples, puede sugerir consultas de lectura sobre tablas pequenas, siempre con validacion humana previa.
+- Base para experimentos de RL posterior: dado que el autor planea GRPO y evaluacion basada en ejecucion, este adaptador puede servir como punto de partida para quienes quieran continuar esa linea de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Exact-Match Accuracy | 37% (37/100) | Sobre un conjunto de evaluacion de 100 ejemplos registrado por el autor |
+| Training loss | 0.2225 | SFT, 2 epocas |
+| Validation loss | 0.214262 | SFT, 2 epocas |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, Spider, BIRD) en la informacion disponible. El autor advierte que la exactitud exact-match no captura consultas semanticamente equivalentes y que los resultados corresponden al experimento de SFT, sin garantia sobre datasets no vistos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 135M en fp16 ocupa aproximadamente 270 MB; en int8 unos 135 MB; en int4 unos 70 MB. El adaptador LoRA añade una cantidad marginal no cuantificada.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; el modelo cabe holgadamente en GPUs integradas y en CPU.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers + PEFT para cargar el adaptador; llama.cpp u Ollama requerirían fusionar el adaptador con el modelo base y convertirlo a GGUF, paso no documentado por el autor.
-- Latencia y throughput: no disponibles. Por el tamaño del modelo base, se espera latencia de milisegundos en GPU y decenas de milisegundos por token en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el modelo base de 135M en fp16 ocupa aproximadamente 270 MB de pesos; en fp32, unos 540 MB. El adaptador LoRA anade una cantidad marginal. La VRAM total con overhead de runtime suele quedar por debajo de 1-2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien funciona en CPU para inferencia puntual.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: Transformers con PEFT (metodo documentado por el autor), llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, y vLLM o TGI si se fusionan los pesos y se sirve el modelo completo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rachitvig/SmolLM2-SQL-SFT | 135M (base) + LoRA | no disponible | no disponible | Hugging Face, 0 descargas | Adaptador sin documentar |
-| HuggingFaceTB/SmolLM2-135M | 135M | 8192 (según documentación oficial del modelo base) | Apache 2.0 (según documentación oficial del modelo base) | Hugging Face, ampliamente usado | Modelo base oficial, documentado |
-| SmolLM2-360M | 360M | 8192 (según documentación oficial) | Apache 2.0 (según documentación oficial) | Hugging Face | Mayor capacidad con coste aún bajo |
-| Modelos SQL especializados de mayor tamaño (p. ej. familias de 1B-7B) | 1B-7B | variable | variable | Hugging Face | Mayor calidad esperada en SQL, mayor coste |
+| SmolLM2-SQL-SFT | 135M (base) + LoRA | no disponible | Text-to-SQL via SFT + LoRA | no disponible (hereda del base) | Hugging Face, 0 descargas |
+| SmolLM2-135M (base) | 135M | no disponible en esta ficha | Modelo de lenguaje general | Apache 2.0 (segun su model card) | Hugging Face |
+| CodeLlama-7B | 7B | no disponible en esta ficha | Generacion de codigo y SQL | Llama 2 Community License | Hugging Face |
+| Qwen2.5-Coder-1.5B | 1.5B | no disponible en esta ficha | Codigo y SQL | Apache 2.0 | Hugging Face |
 
-Los datos del modelo base y de SmolLM2-360M provienen de la documentación oficial de Hugging Face y no de la información proporcionada en esta ficha; se incluyen como referencia contextual.
+La comparativa es orientativa: los modelos de mayor tamano ofrecen previsiblemente mejor calidad en Text-to-SQL, pero requieren mas VRAM. SmolLM2-SQL-SFT destaca solo por su huella minima y su caracter experimental, no por rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card está prácticamente vacía: no hay información sobre datos, entrenamiento, evaluación ni uso previsto.
-- Licencia no declarada: no se puede asumir uso comercial permitido. El modelo base SmolLM2-135M es Apache 2.0 según su documentación oficial, pero el adaptador no especifica licencia propia.
-- Riesgo elevado de alucinación y de SQL sintácticamente inválido: el modelo base de 135M tiene capacidad limitada para tareas de código.
-- Sin benchmarks ni ejemplos: imposible estimar la calidad real del ajuste SQL.
-- Idiomas no declarados: no se garantiza soporte de castellano ni de otros idiomas.
-- Contexto no documentado en esta ficha; el modelo base soporta 8192 tokens según su documentación oficial, pero el adaptador no lo confirma.
-- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad.
-- No apto para producción sin evaluación propia y sin aclaración de licencia.
+- El modelo base es muy pequeno (135M parametros), lo que limita la calidad y robustez de las consultas generadas.
+- El SQL generado puede contener errores de sintaxis o de semantica; el autor recomienda validarlo antes de ejecutarlo.
+- La evaluacion se limita a 100 ejemplos con exact-match, metrica que no captura equivalencia semantica entre consultas.
+- El rendimiento puede variar mucho segun el esquema de base de datos y la complejidad de la consulta.
+- No hay licencia declarada de forma explicita para el adaptador; el autor remite a los terminos del modelo base, lo que introduce incertidumbre para uso comercial.
+- No se documentan sesgos conocidos, pero el modelo base puede arrastrar sesgos de sus datos de preentrenamiento.
+- Riesgo de alucinacion presente: puede inventar tablas o columnas no presentes en el esquema proporcionado.
+- El modelo esta orientado al ingles; el soporte de otros idiomas no esta documentado.
+- Proyecto experimental con cero descargas y cero likes: no hay evidencia de uso en produccion ni de validacion por terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rachitvig/SmolLM2-SQL-SFT
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact
-- Librería PEFT: https://github.com/huggingface/peft
+- Modelo en Hugging Face: https://huggingface.co/Rachitvig/SmolLM2-SQL-SFT
+- Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
+- Dataset de entrenamiento: https://huggingface.co/datasets/tjaffri/NSText2SQL-generate
+- Libreria PEFT: https://github.com/huggingface/peft
+- Libreria Transformers: https://github.com/huggingface/transformers

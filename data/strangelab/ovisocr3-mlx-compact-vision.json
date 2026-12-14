@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
@@ -51,6 +51,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Compact model weight file (MB)",
+      "value": 533.8
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Reference four-bit weight file (MB)",
+      "value": 625.2
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Full repository download including tokenizer and vocabulary (MB)",
+      "value": 560.7
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Table continuations found (count out of 11)",
+      "value": 11
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Table continuations tested (count)",
+      "value": 11
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Continuations with both checked samples in the correct rows (count out of 11)",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Other page pairs incorrectly joined (count out of 6)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 17 adjacent page pairs from six PDFs on Apple silicon. Both MLX models had the same table scores.",
+      "metric": "Other page pairs tested (count)",
+      "value": 6
+    }
+  ],
   "sources": []
 }

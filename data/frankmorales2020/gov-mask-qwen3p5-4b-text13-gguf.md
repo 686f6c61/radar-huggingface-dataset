@@ -2,100 +2,99 @@
 
 ## Resumen
 
-gov-mask-qwen3p5-4b-text13-gguf es una distribucion en formato GGUF de los checkpoints del metodo gov_mask, un experimento de aprendizaje continuo sobre el modelo base Qwen/Qwen3.5-4B. El autor, frankmorales2020, entrena un flujo de 13 tareas de clasificacion de texto aplicando adaptadores LoRA de rango r por tarea sobre una base congelada compartida, de modo que el olvido catastrofico es cero por construccion: cada tarea dispone de su propio adaptador y las anteriores nunca se modifican.
+gov_mask es un conjunto de adaptadores y modelos GGUF publicados por frankmorales2020 sobre el modelo base Qwen/Qwen3.5-4B, entrenado mediante aprendizaje continuo sobre una secuencia de 13 tareas de clasificación de texto. El objetivo del trabajo es demostrar que es posible aprender tareas nuevas de forma secuencial sin sufrir olvido catastrófico (catastrophic forgetting), manteniendo el rendimiento en las tareas anteriores intacto por construcción. El método se apoya en que cada cambio de tarea se representa como un LoRA de rango exacto, de modo que un único base GGUF compartido más un adaptador por tarea reproduce el checkpoint certificado.
 
-El paquete incluye la base cuantizada en F16, Q8_0 y Q4_K_M, un adaptador LoRA en float32 por cada una de las 13 tareas y las cabezas lineales de clasificacion en `heads.pt`. La evaluacion reportada por el autor con llama-cpp-python 0.3.38 sobre CUDA muestra una precision media por tarea de 87,27 con F16, 87,23 con Q8_0 y 87,13 con Q4_K_M, frente a 87,25 del checkpoint certificado, con diferencias absolutas maximas de 0,40, 0,60 y 0,90 puntos respectivamente.
+El repositorio incluye los pesos base en tres cuantizaciones (F16, Q8_0 y Q4_K_M), los adaptadores LoRA en float32 para cada una de las 13 tareas y las cabezas lineales de clasificación en formato PyTorch. La evaluación reportada compara las precisiones por tarea obtenidas en llama.cpp frente al checkpoint certificado, con diferencias medias inferiores a 0,15 puntos porcentuales.
 
-Es relevante porque demuestra que un esquema de adaptadores por tarea puede reproducirse en llama.cpp con perdida de precision marginal, lo que abre la puerta a desplegar clasificadores multi-tarea sobre una unica base cuantizada. El alcance es deliberadamente limitado: solo admite despliegue con identificador de tarea (task-ID), no dispone de enrutador sin tarea y no es un modelo generativo de proposito general.
+Es relevante ahora porque ofrece una receta reproducible y verificable de aprendizaje continuo con identidad de tarea, empaquetada en GGUF para su ejecución en llama.cpp, lo que facilita desplegar clasificadores especializados sin reentrenar el modelo base ni degradar tareas previas. El alcance está limitado explícitamente al despliegue con identificador de tarea conocido (task-ID), no al enrutado sin tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), con adaptadores LoRA de rango r por tarea y cabezas lineales de clasificacion |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el ejemplo de uso fija `n_ctx=256` y el entrenamiento usa 128 tokens como maximo |
-| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (base); adaptadores en float32 |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-4B) con adaptadores LoRA por tarea |
+| Parametros totales | no disponible (el recuento no esta verificado y no debe inferirse del tamano del repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens en la configuracion de uso recomendada (entrada de 128 tokens maximo) |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (base); adaptadores LoRA en float32 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en la model card; se remite a la licencia de Qwen/Qwen3.5-4B |
-| Formato de pesos | GGUF (base y adaptadores), `heads.pt` en PyTorch |
+| Licencia | no disponible (los pesos base derivan de Qwen/Qwen3.5-4B; consultar su licencia) |
+| Formato de pesos | GGUF (base y adaptadores), heads.pt (PyTorch) para las cabezas lineales |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de 4.326 millones de parametros. Sobre esa base congelada, el metodo gov_mask entrena un flujo de 13 tareas de clasificacion de texto de forma secuencial, asignando a cada tarea un cambio exacto de rango r que se materializa como un adaptador LoRA independiente. La base compartida no se modifica entre tareas, por lo que el olvido catastrofico es nulo por construccion: las tareas anteriores conservan intactos sus adaptadores.
+El modelo parte de Qwen/Qwen3.5-4B como base congelada y aprende 13 tareas de clasificación de texto de forma secuencial. La innovación central es que el cambio introducido por cada tarea (las unidades propiedad de las tareas 0..t) se modela como un LoRA de rango r exacto, lo que permite reconstruir el checkpoint completo combinando un base GGUF compartido con un adaptador por tarea. El olvido es cero por construcción, ya que cada tarea dispone de su propio adaptador y las tareas anteriores nunca se modifican.
 
-La clasificacion final no la realiza una cabeza generativa, sino 13 cabezas lineales almacenadas en `heads.pt`. Cada cabeza recibe un vector de 5120 dimensiones construido concatenando la media de los embeddings finales por token y el embedding del ultimo token (2 x 2560), y produce los logits de clase de la tarea correspondiente. El entrenamiento usa secuencias de como maximo 128 tokens sin tokens especiales. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO.
-
-La innovacion tecnica principal es la separacion limpia entre base cuantizada y adaptadores por tarea, junto con la verificacion de que la cuantizacion Q4_K_M degrada la precision media solo 0,12 puntos frente al checkpoint certificado. El autor advierte de un detalle de implementacion: con `embedding=True`, llama-cpp-python 0.3.38 reserva una ranura de estado recurrente por posicion de batch para Qwen3.5 (unos 13 GB adicionales), lo que se evita forzando `llama_max_parallel_sequences` a 1 antes de instanciar `Llama`.
+La clasificación final no la realiza una cabeza integrada en el modelo, sino capas lineales independientes almacenadas en `heads.pt`, aplicadas en Python sobre las embeddings finales por token. La entrada a cada cabeza es la concatenación de la media sobre tokens y el último token de las embeddings finales (2 x 2560 dimensiones). El entrenamiento se realizó sobre una secuencia de 13 tareas de clasificación de texto; no se especifican en la información disponible el número de tokens, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de texto multi-tarea: 13 tareas de clasificacion entrenadas de forma secuencial, cada una con su adaptador y su cabeza lineal.
-- Despliegue con identificador de tarea: el usuario selecciona explicitamente el adaptador de la tarea deseada; no existe enrutamiento automatico.
-- Inferencia en llama.cpp: la base GGUF y los adaptadores LoRA en float32 se cargan con llama-cpp-python.
-- Extraccion de embeddings finales por token sobre los que se aplican las cabezas en Python.
-- Cuantizacion flexible: la misma base sirve en F16, Q8_0 y Q4_K_M con perdida de precision documentada.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, vision ni audio segun la informacion disponible.
-- No se documentan capacidades multilingues ni modo de razonamiento explicito.
+- Clasificación de texto en 13 tareas especializadas mediante adaptadores LoRA independientes, cada una con su propia cabeza lineal.
+- Aprendizaje continuo sin olvido catastrófico: las tareas previas mantienen su precisión al añadir tareas nuevas.
+- Extracción de embeddings por token (pooling desactivado) para alimentar las cabezas de clasificación.
+- Ejecución en llama.cpp mediante llama-cpp-python con soporte CUDA.
+- Reconstrucción exacta del checkpoint certificado combinando base GGUF y adaptador de tarea.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de clasificación, no un asistente generativo.
+- No dispone de enrutado sin tarea (task-free); requiere conocer el identificador de tarea en el momento de la inferencia.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Clasificacion de documentos administrativos: con el adaptador de la tarea correspondiente, el modelo asigna etiquetas a textos de hasta 128 tokens usando la base Q4_K_M, lo que permite procesar lotes en una GPU de consumo.
-- Moderacion de contenido por categorias: cada tarea del flujo puede corresponder a una taxonomia distinta (toxicidad, spam, tematica) y desplegarse con su adaptador sin reentrenar la base.
-- Enrutamiento de tickets de soporte: la cabeza lineal de la tarea de clasificacion asigna cada ticket a una cola concreta a partir de los embeddings finales, con latencia baja al operar sobre secuencias cortas.
-- Etiquetado de datos a escala: la base Q8_0 con adaptadores float32 reproduce practicamente la precision del checkpoint certificado, lo que la hace adecuada para preetiquetar corpus antes de revision humana.
-- Investigacion en aprendizaje continuo: el paquete permite reproducir el experimento de 13 tareas y verificar la ausencia de olvido catastrofico comparando adaptadores por tarea.
-- Validacion de cuantizacion: sirve como caso de estudio para medir la degradacion de precision entre F16, Q8_0 y Q4_K_M en un flujo multi-tarea concreto.
-- Despliegue en entornos con VRAM limitada: la base Q4_K_M mas un unico adaptador reduce el footprint frente a mantener 13 modelos completos.
+- Clasificación de documentos administrativos: con el adaptador de la tarea correspondiente y la cabeza lineal, se clasifican textos de hasta 128 tokens en las categorías definidas durante el entrenamiento, aprovechando que la precisión por tarea ronda el 87-92 % en el conjunto de prueba.
+- Moderación de contenido en pipelines de producción: cada tarea puede corresponder a una política de moderación distinta y desplegarse como adaptador independiente sobre un único base GGUF, reduciendo el coste de almacenamiento frente a mantener 13 modelos completos.
+- Etiquetado de grandes volúmenes de datos: la cuantización Q4_K_M permite ejecutar la inferencia en GPU de consumo, lo que abarata el preetiquetado masivo de corpus para posterior revisión humana.
+- Aprendizaje continuo en entornos regulados: al garantizar olvido cero por construcción, es adecuado para escenarios donde se exige demostrar que la incorporación de nuevas categorías no degrada las anteriores, con certificación reproducible en el repositorio original.
+- Investigación en olvido catastrófico: sirve como referencia empírica para comparar métodos de aprendizaje continuo, ya que incluye manifiestos, resultados de evaluación y diferencias respecto al checkpoint certificado por semilla.
+- Clasificación de bajo contexto: tareas como análisis de sentimiento en frases cortas, detección de intención en consultas breves o clasificación de titulares, donde 128 tokens de entrada son suficientes.
+- Despliegue en infraestructura limitada: la combinación de base cuantizada y adaptadores float32 permite servir múltiples clasificadores con una sola carga del modelo base en memoria.
 
 ## Benchmarks y rendimiento
 
-Precision por tarea (media sobre 13 tareas, conjunto de test) reportada por el autor con llama-cpp-python 0.3.38 sobre CUDA y adaptadores en float32:
+Precisión por tarea (media sobre 13 tareas, conjunto de prueba) de los modelos GGUF frente al checkpoint certificado:
 
-| Seed | Base | Precision GGUF | Precision checkpoint | Diferencia media | Diferencia absoluta maxima | Ultima tarea |
+| Semilla | Base | GGUF ACC | Checkpoint ACC | Diferencia media | Diferencia abs. maxima | Ultima tarea |
 |---|---|---|---|---|---|---|
 | 125 | F16 | 87,27 | 87,25 | +0,02 | 0,40 | 92,40 |
 | 125 | Q8_0 | 87,23 | 87,25 | -0,02 | 0,60 | 92,50 |
 | 125 | Q4_K_M | 87,13 | 87,25 | -0,12 | 0,90 | 92,10 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Medido con llama-cpp-python 0.3.38 (llama.cpp, CUDA) y adaptadores en float32. Las diferencias de aproximadamente 0,1 puntos por tarea se atribuyen al redondeo en F16 y a la cuantización del base en Q8_0 y Q4_K_M. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la base Q4_K_M de un modelo de 4.326 millones de parametros ocupa del orden de 2,5 a 3 GB; Q8_0 alrededor de 4,5 a 5 GB; F16 en torno a 8,5 a 9 GB. Los adaptadores float32 anaden una cantidad marginal por tarea.
-- Advertencia de memoria: con `embedding=True`, llama-cpp-python 0.3.38 reserva unos 13 GB extra para estados recurrentes de Qwen3.5; debe forzarse `llama_max_parallel_sequences` a 1 antes de crear la instancia.
-- GPU recomendadas: cualquier GPU con al menos 8 GB para Q4_K_M; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas segun la cuantizacion.
-- Cabe en GPU de consumo: si, en Q4_K_M y Q8_0 con GPUs de 8 GB o mas, siempre que se aplique la correccion de memoria indicada.
-- Opciones de despliegue: llama.cpp y llama-cpp-python; no se documenta soporte en vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma verificada; el tamaño del repo es de 18,1 GB e incluye base, adaptadores y cabezas, pero no debe inferirse el consumo de VRAM a partir de él.
+- GPU recomendadas: no disponibles de forma específica; la evaluación se realizó con CUDA en llama.cpp, por lo que se requiere una GPU compatible con CUDA.
+- GPU de consumo: la cuantización Q4_K_M está pensada para reducir requisitos, pero no se confirma en la información disponible qué modelos concretos (RTX 4090, etc.) son suficientes.
+- Opciones de despliegue: llama-cpp-python 0.3.38 con llama.cpp y CUDA; carga del base GGUF más el adaptador de tarea con `lora_path` y `embedding=True`.
+- Advertencia de memoria: con `embedding=True`, llama-cpp-python 0.3.38 reserva un slot de estado recurrente por posición de batch para Qwen3.5 (unos 13 GB extra); se recomienda fijar `llama_cpp.llama_cpp.llama_max_parallel_sequences = lambda: 1` antes de crear la instancia `Llama`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| gov-mask-qwen3p5-4b-text13-gguf | 4.326 millones | no disponible (uso con 128 tokens) | Clasificacion multi-tarea con adaptadores LoRA por tarea | no disponible | GGUF + heads.pt |
-| Qwen/Qwen3.5-4B (base) | 4.326 millones | no disponible | Modelo generativo de proposito general | licencia de Qwen | safetensors y derivados |
-| frankmorales2020/gov-mask-tf5-qwen3p5-4b-text13 | 4.326 millones | no disponible | Checkpoint certificado con enrutador sin tarea | no disponible | safetensors |
+| gov_mask (Qwen3.5-4B, text13) | no disponible | 256 tokens (uso) | Clasificacion con adaptadores LoRA por tarea | no disponible | GGUF + heads.pt |
+| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | Modelo generativo generalista | consultar licencia del base | safetensors, GGUF |
+| Alternativas de clasificacion con aprendizaje continuo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con alternativas de la misma categoria (clasificadores multi-tarea con adaptadores) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks comparables con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite despliegue con identificador de tarea: no hay enrutador sin tarea; el modelo gov_mask_tf5 requiere caracteristicas de capas intermedias congeladas y salidas de bloque de todos los modelos de tarea, y no funciona en llama.cpp.
-- Las cabezas de clasificacion son capas lineales aplicadas en Python sobre los embeddings por token, no forman parte del grafo GGUF.
-- Longitud de entrada muy corta: el entrenamiento usa como maximo 128 tokens sin tokens especiales; entradas mas largas pueden degradar la precision.
-- Dependencia de la version de llama-cpp-python: el comportamiento descrito se verifico con 0.3.38 y puede cambiar en versiones posteriores.
-- Riesgo de alucinacion no aplicable en sentido estricto al ser un clasificador, pero si existe riesgo de etiquetado erroneo en dominios alejados de los datos de entrenamiento.
-- Sesgos conocidos: no documentados en la informacion disponible; heredables de Qwen/Qwen3.5-4B y del corpus de las 13 tareas.
-- Licencia no declarada en la model card: el autor remite a la licencia de Qwen/Qwen3.5-4B, por lo que el uso comercial queda sujeto a verificar esa licencia.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
+- El alcance es exclusivamente task-ID: es necesario conocer el identificador de tarea para seleccionar el adaptador y la cabeza correctos; no existe enrutado sin tarea.
+- El enrutador sin tarea (gov_mask_tf5) no funciona en llama.cpp porque requiere features congeladas de capas intermedias y las salidas de bloque de todos los modelos de tarea.
+- La clasificación se realiza en Python con las cabezas de `heads.pt`, no dentro del grafo de llama.cpp; esto añade dependencia de PyTorch y trabajo adicional en el pipeline.
+- La entrada debe usar los mismos token ids que en entrenamiento, sin tokens especiales, con un máximo de 128 tokens.
+- La licencia no está disponible en la información; los pesos base derivan de Qwen/Qwen3.5-4B, por lo que deben respetarse los términos de ese modelo para uso comercial.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea fuera de la distribución de entrenamiento.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento multilingüe.
+- Las precisiones reportadas corresponden a una única semilla (125) en la tabla principal; los resultados por semilla deben consultarse en `results_gguf_eval.json`.
+- El recuento de parámetros no está verificado y no debe usarse para estimar tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/frankmorales2020/gov-mask-qwen3p5-4b-text13-gguf
-- Checkpoints originales y certificacion: https://huggingface.co/frankmorales2020/gov-mask-tf5-qwen3p5-4b-text13
+- Checkpoints originales y certificación: https://huggingface.co/frankmorales2020/gov-mask-tf5-qwen3p5-4b-text13
+- Paper: https://zenodo.org/records/25094354
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
-- llama.cpp: https://github.com/ggml-org/llama.cpp

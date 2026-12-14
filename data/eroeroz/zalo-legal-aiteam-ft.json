@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "EroEroz/zalo-legal-aiteam-ft",
+  "slug": "eroeroz-zalo-legal-aiteam-ft",
+  "author": "EroEroz",
+  "url": "https://huggingface.co/EroEroz/zalo-legal-aiteam-ft",
+  "created_at": "2026-12-14T04:43:56.000Z",
+  "updated_at": "2026-12-14T07:12:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "legal",
+    "vietnamese",
+    "retrieval",
+    "sentence-similarity",
+    "vi",
+    "base_model:AITeamVN/Vietnamese_Embedding",
+    "base_model:finetune:AITeamVN/Vietnamese_Embedding",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3423761370,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": "AITeamVN/Vietnamese_Embedding",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "xenecode",
   "url": "https://huggingface.co/xenecode/llm-inference-8gb-gpu",
   "created_at": "2026-11-26T15:45:42.000Z",
-  "updated_at": "2026-12-11T18:33:51.000Z",
+  "updated_at": "2026-12-14T09:28:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,9 @@
     "llama.cpp",
     "mixture-of-experts",
     "8gb-vram",
+    "inkling",
+    "rtx-4060",
+    "2-bit",
     "base_model:thinkingmachines/Inkling-2-Mini",
     "base_model:quantized:thinkingmachines/Inkling-2-Mini",
     "license:apache-2.0",
@@ -25,7 +28,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 3769,
+  "downloads_30d": 3774,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
@@ -42,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "xenecode/Inkling-2-Mini-GGUF-8GB-GPU",
+  "renamed_at": "2026-12-14T19:52:32.100Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,10 +5,10 @@
   "author": "jesserem",
   "url": "https://huggingface.co/jesserem/DROVER",
   "created_at": "2026-12-07T10:43:00.000Z",
-  "updated_at": "2026-12-07T10:54:18.000Z",
+  "updated_at": "2026-12-14T10:42:55.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "graph-ml",
   "library": "pytorch",
   "languages": [],
   "tags": [
@@ -17,6 +17,8 @@
     "vehicle-routing",
     "diffusion",
     "language-conditioned",
+    "graph-ml",
+    "arxiv:2612.18348",
     "license:mit",
     "region:us"
   ],

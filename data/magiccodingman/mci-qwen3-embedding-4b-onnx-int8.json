@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "magiccodingman/Qwen3-Embedding-4B-ONNX-INT8",
+  "renamed_at": "2026-12-14T15:03:18.571Z",
   "benchmarks": [],
   "sources": []
 }

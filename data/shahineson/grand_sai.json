@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KingMods: FS25 mods, Farming Simulator 25 mods, FS22 mods",
-      "url": "https://www.kingmods.net/en/",
-      "snippet": "Download all the best mods for FS25, Farming Simulator 25 for free on KingMods. New FS25 and FS22 mods on PS4, PS5, Xbox …"
-    },
-    {
-      "title": "KingMods : Mods FS25, Mods Farming Simulator 25, Mods FS22",
-      "url": "https://www.kingmods.net/fr/",
-      "snippet": "Téléchargez gratuitement tous les meilleurs mods FS25, Farming Simulator 25 sur KingMods. De nouveaux mods FS25 et FS22 sur …"
-    },
-    {
-      "title": "Farming Simulator 25 - KingMods",
-      "url": "https://www.kingmods.net/fr/jeux/farming-simulator-25",
-      "snippet": "Nov 12, 2024 · Téléchargez gratuitement tous les mods Farming Simulator 25, FS25 pour PS4, PS5, Xbox et PC sur KingMods !"
-    },
-    {
-      "title": "Farming Simulator 25 - KingMods",
-      "url": "https://www.kingmods.net/en/games/farming-simulator-25",
-      "snippet": "Nov 12, 2024 · Download all Farming Simulator 25, FS25 mods for PS4, PS5, Xbox and PC for free on KingMods!"
-    },
-    {
-      "title": "Nouveaux mods FS22 - KingMods",
-      "url": "https://www.kingmods.net/fr/fs22/nouveaux-mods",
-      "snippet": "Tous les nouveaux mods FS22, Farming Simulator 22 sur KingMods. De nombreux mods FS22 sur PS4, PS5, Xbox et PC tous les …"
-    }
-  ]
+  "sources": []
 }

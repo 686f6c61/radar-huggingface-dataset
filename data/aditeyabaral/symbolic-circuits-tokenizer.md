@@ -2,48 +2,51 @@
 
 ## Resumen
 
-`aditeyabaral/symbolic-circuits-tokenizer` es un artefacto publicado en Hugging Face bajo la etiqueta `transformers` y el identificador de autor `aditeyabaral`. Por su nombre, se trata de un tokenizer (no de un modelo generativo completo) orientado a "circuitos simbólicos", presumiblemente un vocabulario o conjunto de reglas de tokenización diseñado para representar expresiones simbólicas o circuitos lógicos. El repositorio no incluye pesos de modelo, ni arquitectura, ni datos de entrenamiento documentados.
+`aditeyabaral/symbolic-circuits-tokenizer` es un artefacto publicado en Hugging Face Hub por el usuario aditeyabaral, etiquetado con la librería `transformers` y asociado al identificador arXiv 1910.09700 (correspondiente al artículo de Lacoste et al. sobre el calculador de impacto medioambiental de modelos de machine learning). El repositorio no incluye pipeline declarado, licencia, idiomas ni descripción funcional, y su model card es la plantilla autogenerada por Hugging Face sin secciones cumplimentadas.
 
-La model card es la plantilla automática de Hugging Face sin rellenar: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) aparecen como "[More Information Needed]". El repositorio no registra descargas ni "likes" en el momento de la consulta, y no tiene pipeline asignado.
+Por el nombre y las etiquetas disponibles, se trata presumiblemente de un tokenizer o componente auxiliar relacionado con circuitos simbólicos, pero no hay información pública que confirme su naturaleza exacta, su arquitectura ni su propósito. El modelo registra cero descargas y cero likes, y las fechas de creación y actualización (22 de noviembre de 2026) indican un artefacto recién subido sin validación de la comunidad.
 
-Por tanto, esta ficha debe leerse como una evaluación de disponibilidad y no como una evaluación de capacidades: no hay evidencia pública de que el artefacto sea funcional, esté entrenado o tenga un caso de uso validado. La relevancia actual es mínima salvo que el autor publique documentación adicional.
+Dada la ausencia total de documentación técnica, esta ficha se limita a reflejar los metadatos verificables y a marcar explícitamente como "no disponible" todos los parámetros que el autor no ha publicado. No se recomienda su uso en producción ni en evaluación técnica hasta que el autor complete la model card y aporte artefactos verificables.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el artefacto se etiqueta como tokenizer, no como modelo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio etiquetado `transformers`; no se confirma presencia de safetensors, GGUF ni tokenizer.json) |
+| Formato de pesos | no disponible (repositorio etiquetado como `transformers`; no se especifica si contiene safetensors, GGUF u otros) |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura. El nombre sugiere un tokenizer especializado en representaciones simbólicas (posiblemente tokens para operadores lógicos, variables o estructuras de circuito), pero la model card no describe vocabulario, algoritmo de tokenización (BPE, WordPiece, Unigram), tamaño del vocabulario ni corpus de entrenamiento.
+No se ha publicado información sobre la arquitectura del componente. La model card es la plantilla por defecto de Hugging Face y todas las secciones relevantes (Model Architecture and Objective, Training Data, Training Procedure, Compute Infrastructure) figuran como "[More Information Needed]". El nombre del repositorio sugiere un tokenizer asociado a "symbolic circuits", pero no hay evidencia documental que permita confirmar si se trata de un tokenizer BPE, WordPiece, Unigram, un vocabulario personalizado o un componente de un pipeline mayor.
 
-No se documenta ningún proceso de entrenamiento, ajuste fino, RLHF o DPO. Tampoco se indica si el artefacto se ha derivado de otro tokenizer existente. El único metadato técnico es la etiqueta `arxiv:1910.09700`, que corresponde al artículo de Lacoste et al. (2019) sobre el calculador de impacto de Machine Learning; dicha etiqueta aparece en la plantilla por defecto y no implica relación con el contenido del repositorio.
+Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens procesados, el régimen de precisión (fp32, fp16, bf16), la existencia de fases de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. El único identificador técnico presente en los metadatos es la referencia arXiv 1910.09700, que corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono y no a un paper descriptivo del propio modelo.
 
 ## Capacidades
 
-- No se puede confirmar ninguna capacidad de generación de texto, razonamiento, código o matemáticas: el artefacto no se presenta como modelo de lenguaje.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- La única capacidad inferible del nombre es la tokenización de expresiones simbólicas o circuitos, sin documentación que la respalde.
+- No se ha documentado ninguna capacidad funcional del componente.
+- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
+- No hay información sobre soporte de tool calling o function calling.
+- No hay información sobre soporte de agentes o razonamiento multi-paso.
+- No hay información sobre capacidades multilingües.
+- No hay información sobre modos especiales (thinking mode, visión, audio u otros).
+- El repositorio está etiquetado como `endpoints_compatible`, lo que sugiere que podría servirse a través de la infraestructura de Inference Endpoints de Hugging Face, pero no se especifica la tarea ni el pipeline.
 
 ## Casos de uso
 
-- Evaluación de tokenizadores simbólicos en investigación: se podría inspeccionar el vocabulario para comprobar cómo se segmentan operadores lógicos o variables, siempre que el repositorio contenga los ficheros de tokenizer; no hay evidencia de que los contenga.
-- Prototipado de pipelines de parsing simbólico: únicamente como punto de partida experimental, dado que no hay documentación de calidad ni de cobertura del vocabulario.
-- Docencia sobre tokenización: podría servir como ejemplo de repositorio incompleto para ilustrar la diferencia entre un artefacto publicado y un modelo evaluable.
-- Integración en `transformers` como tokenizer auxiliar: solo si el repositorio incluye `tokenizer_config.json` y vocabulario, extremo no confirmado.
-- Comparación de estrategias de tokenización en dominios formales: requeriría reproducir el vocabulario y validarlo contra un corpus propio, sin garantías de soporte del autor.
-- Uso en producción: no recomendado. No hay licencia declarada, ni tests, ni mantenimiento documentado, lo que impide evaluar riesgos legales y de calidad.
+No es posible enumerar casos de uso concretos y realistas sin información sobre la funcionalidad del componente. A continuación se indican únicamente escenarios hipotéticos condicionados a que el autor publique documentación que los respalde:
+
+- Tokenización de texto en pipelines de procesamiento de lenguaje natural: solo sería aplicable si el repositorio contiene efectivamente un tokenizer funcional, extremo no confirmado.
+- Investigación sobre representaciones simbólicas: el nombre del repositorio sugiere un posible uso en experimentos de circuitos simbólicos, pero no hay paper ni demo que lo respalde.
+- Integración en flujos de Hugging Face `transformers`: viable únicamente si el autor publica los archivos de configuración (`tokenizer_config.json`, `vocab.json`, `merges.txt` o equivalentes) y una licencia que permita su uso.
+- Evaluación comparativa de tokenizers: no procede sin vocabulario ni métricas publicadas.
+- Despliegue en producción: no recomendable en el estado actual del repositorio.
+- Fine-tuning o destilación: no procede sin pesos, arquitectura ni datos de entrenamiento documentados.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +54,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica si es un tokenizer (uso en CPU); no disponible si el repositorio contuviera pesos no documentados.
+- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni formato de pesos).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: potencialmente la librería `transformers` en CPU; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: el repositorio está etiquetado como `transformers` y `endpoints_compatible`, por lo que en principio podría cargarse con la librería `transformers` o servirse mediante Inference Endpoints de Hugging Face, siempre que los archivos de configuración estén presentes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `aditeyabaral/symbolic-circuits-tokenizer` | tokenizer (presunto) | no disponible | no disponible | no disponible | repositorio sin descargas ni documentación |
-| Tokenizers de referencia de Hugging Face (p. ej. `bert-base-uncased`) | tokenizer WordPiece | no aplica | no aplica | Apache 2.0 | ampliamente usado y documentado |
-| Tokenizers de Llama 3 | tokenizer BPE | no aplica | no aplica | licencia comunitaria Meta | ampliamente usado y documentado |
-
-No se dispone de alternativas específicas para tokenización de circuitos simbólicos en la información proporcionada; la comparación con tokenizers generalistas solo ilustra la falta de documentación y licencia del artefacto evaluado.
+No disponible. No se han identificado modelos comparables en la información proporcionada, y el repositorio carece de especificaciones que permitan establecer una comparación técnica con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay información sobre sesgos, datos de entrenamiento ni evaluación.
-- Riesgo de que el repositorio no contenga un tokenizer funcional o contenga solo metadatos.
-- Ausencia de licencia: impide cualquier uso comercial o redistribución con seguridad jurídica.
-- Cero descargas y cero "likes": no hay evidencia de uso ni de validación por la comunidad.
-- Sin idiomas declarados: no se puede asumir cobertura multilingüe.
-- Sin pipeline asignado: no se garantiza que `transformers` pueda cargarlo con `AutoTokenizer`.
-- No apto para producción sin auditoría previa del contenido del repositorio y de los ficheros de vocabulario.
+- La model card es la plantilla autogenerada de Hugging Face y no contiene información sustantiva sobre el componente.
+- No se especifica licencia, lo que impide determinar si su uso comercial está permitido.
+- No se declaran idiomas soportados ni dominio de aplicación.
+- No hay evidencia de validación por parte de la comunidad: cero descargas y cero likes en el momento de la consulta.
+- El identificador arXiv 1910.09700 presente en las etiquetas corresponde al artículo de Lacoste et al. sobre impacto medioambiental, no a un paper descriptivo del modelo; su presencia no debe interpretarse como respaldo científico del componente.
+- Los resultados de búsqueda web recuperados no guardan relación con el repositorio (tratan sobre circuitos turísticos en la selva amazónica), por lo que no aportan información técnica.
+- Riesgo de alucinación, sesgos y comportamiento en producción: no evaluables sin documentación ni artefactos verificables.
+- Se desaconseja su uso en entornos productivos hasta que el autor publique la model card completa, la licencia y los archivos de configuración del componente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/aditeyabaral/symbolic-circuits-tokenizer
-- Artículo referenciado por la etiqueta `arxiv:1910.09700` (Lacoste et al., 2019, calculador de impacto de ML): https://arxiv.org/abs/1910.09700
-- Calculador de impacto de Machine Learning: https://mlco2.github.io/impact
-- Perfil del autor en Hugging Face: https://huggingface.co/aditeyabaral
+- Artículo referenciado en las etiquetas (Lacoste et al., 2019, sobre impacto medioambiental): https://arxiv.org/abs/1910.09700
+- Calculador de impacto de machine learning citado en la model card: https://mlco2.github.io/impact#compute

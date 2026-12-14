@@ -5,7 +5,7 @@
   "author": "istitov",
   "url": "https://huggingface.co/istitov/Gemma-4-12B-Uncensored-NPU2",
   "created_at": "2026-12-13T10:38:09.000Z",
-  "updated_at": "2026-12-13T14:00:00.000Z",
+  "updated_at": "2026-12-13T23:35:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",

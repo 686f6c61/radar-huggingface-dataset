@@ -54,7 +54,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 753329940480,
   "parameters_human": "753.33B",
@@ -71,8 +71,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "paulwababu/test",
+  "renamed_at": "2026-12-14T17:25:42.619Z",
   "benchmarks": [],
   "sources": [
     {

@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.com/",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Go (langage) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Go_(langage)",
-      "snippet": "Go est un langage de programmation compilé et concurrent inspiré de C et Pascal. Il a été développé par Google 5 à partir d’un …"
-    },
-    {
-      "title": "The Go Programming Language",
-      "url": "https://go.dev/",
-      "snippet": "Go is an open source programming language that makes it simple to build secure, scalable systems."
-    },
-    {
-      "title": "All releases - The Go Programming Language",
-      "url": "https://go.dev/dl/",
-      "snippet": "Press Enter to activate/deactivate dropdown Go Spec The official Go language specification Go User Manual A complete …"
-    },
-    {
-      "title": "The Go Programming Language - YouTube",
-      "url": "https://www.youtube.com/@golang",
-      "snippet": "Welcome to the Go channel, where we hope to make you love programming again! Go is an open-source programming language …"
-    }
-  ]
+  "sources": []
 }

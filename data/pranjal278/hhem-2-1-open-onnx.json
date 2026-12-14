@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "pranjal278/hhem-2.1-open-onnx",
+  "slug": "pranjal278-hhem-2-1-open-onnx",
+  "author": "pranjal278",
+  "url": "https://huggingface.co/pranjal278/hhem-2.1-open-onnx",
+  "created_at": "2026-12-13T04:38:27.000Z",
+  "updated_at": "2026-12-13T04:48:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "hallucination-detection",
+    "fact-checking",
+    "hhem",
+    "text-classification",
+    "en",
+    "base_model:vectara/hallucination_evaluation_model",
+    "base_model:quantized:vectara/hallucination_evaluation_model",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 219634622,
+  "storage_human": "220 MB",
+  "context_length": null,
+  "base_model": "vectara/hallucination_evaluation_model",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

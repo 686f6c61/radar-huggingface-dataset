@@ -2,104 +2,93 @@
 
 ## Resumen
 
-Tohirju/sl-tanager es un modelo de lenguaje publicado en Hugging Face por el usuario Tohirju, con un total de 852.985.920 parametros (aproximadamente 853 millones) verificado a partir de los pesos en formato safetensors. El repositorio ocupa 1,7 GB, lo que es coherente con un checkpoint en precision de 16 bits sin optimizaciones adicionales. La etiqueta de arquitectura declarada es `qwen3_5`, lo que indica que el modelo se construye sobre la familia Qwen3.5, aunque no se especifica si se trata de un modelo base, un fine-tune o un ajuste con datos propios.
+sl-tanager es un modelo de lenguaje publicado en Hugging Face por el usuario Tohirju bajo el identificador `Tohirju/sl-tanager`. Se distribuye en formato safetensors y declara la arquitectura `qwen3_5` en sus metadatos, lo que lo vincula a la familia Qwen 3.5 de Alibaba, aunque no se especifica si se trata de un fine-tuning, una destilación o una variante recortada del modelo original. El recuento de pesos completo reportado por el Hub es de 852.985.920 parametros, es decir, aproximadamente 853 millones, un tamano propio de un modelo pequeno orientado a despliegue eficiente en hardware modesto.
 
-El modelo esta sujeto a acceso restringido (gated): para descargarlo es necesario aceptar previamente las condiciones en la pagina de Hugging Face. La licencia declarada es `other`, es decir, una licencia personalizada cuyo texto no se ha podido consultar desde fuera del repositorio, por lo que las condiciones exactas de uso comercial, redistribucion y atribucion quedan pendientes de revision directa.
+El repositorio tiene un tamano de 1,7 GB y el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. Esta circunstancia, junto con la ausencia de una model card publica, de pipeline declarado y de idiomas soportados, limita seriamente la evaluacion independiente del modelo. La licencia figura como `other`, un termino generico que obliga a revisar las condiciones concretas en la pagina del repositorio antes de cualquier uso comercial.
 
-En el momento de redactar esta ficha el modelo acumula 0 descargas y 0 likes, y su fecha de creacion y ultima actualizacion difieren en menos de un minuto (12 de septiembre de 2026), lo que sugiere una publicacion muy reciente y sin ciclo de validacion por parte de la comunidad. Por tanto, debe tratarse como un checkpoint experimental sin evidencia publica de rendimiento.
+La relevancia de esta ficha es fundamentalmente descriptiva: se trata de un checkpoint de la familia Qwen 3.5 de menos de mil millones de parametros, una categoria que en 2025-2026 concentra mucho interes por su capacidad de ejecutarse en GPU de consumo y en CPU. No obstante, al no haber benchmarks, demos ni documentacion tecnica publicada, cualquier afirmacion sobre su calidad debe tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta `qwen3_5` en Hugging Face; no se detalla la variante exacta ni si incorpora componentes MoE o hibridos) |
-| Parametros totales | 852.985.920 (aproximadamente 0,85 mil millones) |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | qwen3_5 (segun tag del Hub); detalles no disponibles |
+| Parametros totales | 852.985.920 (~853 M) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repositorio; al ser pesos safetensors es tecnicamente convertible a GGUF/AWQ/GPTQ, pero no se confirma ningun formato cuantizado publicado |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | other (licencia personalizada; texto no accesible sin aceptar las condiciones del repositorio) |
+| Licencia | other (terminos concretos no disponibles) |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 1,7 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Acceso | restringido (gated) |
+| Pipeline declarado | no disponible |
 | Descargas / likes | 0 / 0 |
-| Fecha de publicacion | 12 de septiembre de 2026 |
+| Fecha de creacion | 2026-09-12 |
+| Ultima actualizacion | 2026-10-20 |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion tecnica disponible sobre la arquitectura es la etiqueta `qwen3_5` incluida en el repositorio, que vincula el modelo a la familia Qwen3.5 y, por tanto, a una arquitectura transformer con atencion por causalidad y tokenizador derivado de dicha familia. El recuento real de parametros (852.985.920) situa el checkpoint en el rango de los modelos pequenos, disenados para inferencia en hardware de consumo o para servir como base de ajuste fino en tareas concretas.
+El unico dato arquitectonico disponible es el tag `qwen3_5`, que sugiere una base derivada de la familia Qwen 3.5. Los modelos Qwen de tercera generacion emplean transformers decoder-only con atencion por grupos de consultas (GQA), normalizacion RMSNorm y activaciones SwiGLU, pero no hay informacion que confirme que sl-tanager conserve esas caracteristicas ni en que configuracion. Tampoco se indica si se trata de un modelo denso o de una variante con mezcla de expertos; el recuento de parametros totales coincide con el de un modelo denso pequeno.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF, DPO u otros metodos de alineamiento, ni sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento explicito, etc.). Tampoco se documenta si el modelo parte de un checkpoint preentrenado de Qwen3.5 y ha sido refinado por el autor, ni con que datos. Todos estos extremos deben considerarse no disponibles.
+No se dispone de informacion sobre el corpus de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo fases de ajuste supervisado, RLHF o DPO. La ausencia de una model card impide conocer innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier descripcion detallada del entrenamiento seria especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de capacidades en la informacion disponible. A continuacion se enumeran unicamente los extremos verificables y las capacidades que cabria esperar por herencia de la familia Qwen3.5, marcadas explicitamente como no confirmadas:
-
-- Generacion de texto: el modelo es un modelo de lenguaje causal y, por tanto, capaz de generar texto, pero no hay evaluacion publica de calidad.
-- Razonamiento, matematicas y codigo: no disponible; no hay evidencia publicada ni benchmarks que lo respalden.
-- Soporte de tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no disponible; no se declara lista de idiomas.
-- Capacidades multimodales (vision, audio): no disponible; el repositorio solo contiene safetensors de texto segun la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no confirmado.
+- Generacion de texto autoregresiva: capacidad esperable en un transformer decoder-only de ~853 M de parametros, aunque no verificada con evaluaciones publicas.
+- Razonamiento y matematicas: sin datos de benchmarks que permitan estimar su nivel; en esta escala de parametros el rendimiento en tareas de razonamiento multi-paso suele ser limitado.
+- Generacion de codigo: no confirmada; la base Qwen 3.5 podria aportar cierta familiaridad con lenguajes de programacion, pero no hay evidencia en el repositorio.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el Hub no declara idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-Dado que no existe documentacion de capacidades ni benchmarks, los siguientes escenarios son propuestas de evaluacion y uso condicionado, no usos validados:
+- Prototipado local de asistentes conversacionales: con ~853 M de parametros y pesos en safetensors, el modelo puede cargarse en una unica GPU de consumo o incluso en CPU para experimentar con interfaces de chat antes de escalar a un modelo mayor.
+- Clasificacion y etiquetado de texto por lotes: un modelo pequeno permite procesar grandes volumenes de documentos con coste bajo, siempre que se valide su calidad en la tarea concreta mediante un conjunto de evaluacion propio.
+- Generacion aumentada por recuperacion (RAG) en entornos con recursos limitados: el modelo podria emplearse como generador final en un pipeline RAG donde el contexto se inyecta en el prompt, aunque la longitud de contexto real debe medirse empiricamente.
+- Fine-tuning especifico de dominio: al ser un checkpoint pequeno, es viable ajustarlo con LoRA o QLoRA en una sola GPU para tareas de resumen, extraccion de entidades o normalizacion de textos.
+- Filtrado y moderacion de contenido: como modelo auxiliar de bajo coste para puntuar o reescribir textos en pipelines de preprocesamiento, sin asumir capacidades que no esten verificadas.
+- Educacion e investigacion: util como caso de estudio de modelos de menos de mil millones de parametros derivados de Qwen, para analizar comportamiento, sesgos y degradacion con la escala.
 
-- Ajuste fino especifico de dominio: con 853 millones de parametros y 1,7 GB de pesos en FP16, el modelo se puede reentrenar por LoRA o QLoRA en una unica GPU de consumo (por ejemplo, una RTX 4090 de 24 GB o una RTX 3060 de 12 GB en 4 bits), lo que lo hace util como banco de pruebas para experimentos de adaptacion a dominios verticales.
-- Clasificacion y etiquetado de texto a escala: al ser un modelo pequeno, permite procesar grandes volumenes de documentos con un coste por token bajo, siempre que se valide previamente su calidad en la tarea concreta.
-- Extraccion de informacion estructurada: generacion de salidas JSON a partir de texto no estructurado en pipelines de ingestión de datos, sujeto a verificacion de que el modelo respeta el formato.
-- Componente auxiliar en sistemas RAG: uso como generador de respuestas acotadas a un contexto recuperado, o como modelo de reescritura de consultas y generacion de hipoteticos para recuperacion, desplegado en local por su tamano reducido.
-- Inferencia en el borde o en entornos sin conectividad: al caber en menos de 1 GB en cuantizacion de 4 bits, es candidato para despliegues en dispositivos con recursos limitados o en entornos aislados, previa conversion a GGUF.
-- Educacion e investigacion: analisis de comportamiento de modelos de la familia Qwen3.5 en escala reducida, reproducible en hardware asequible.
-- Evaluacion comparativa interna: servir como linea base de ~0,85B parametros frente a otros modelos del mismo orden en tareas propietarias de la organizacion.
+En todos los casos debe tenerse en cuenta que el acceso es restringido y que no existe documentacion que garantice el comportamiento del modelo; cualquier despliegue productivo exige una evaluacion previa propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye model card con metricas, no hay evaluaciones de terceros y el modelo no registra descargas ni interacciones que permitan inferir un uso validado. No se deben asumir cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones calculadas a partir del recuento real de parametros (852.985.920). No incluyen el coste de la cache KV, que depende de la longitud de contexto efectiva, dato no disponible:
-
-- Pesos en FP16/BF16: aproximadamente 1,71 GB (coincide con el tamano del repositorio, 1,7 GB).
-- Pesos en INT8: aproximadamente 0,85 GB.
-- Pesos en INT4 (por ejemplo Q4_K_M): aproximadamente 0,45-0,55 GB.
-- VRAM total recomendada en FP16: 2-3 GB contando pesos, cache KV y overhead del runtime para contextos moderados.
-- VRAM total recomendada en INT4: 1-2 GB.
-- GPU de consumo: cabe holgadamente en cualquier GPU con 4 GB o mas de VRAM, incluidas RTX 3050, RTX 3060, RTX 4060, RTX 4090 y equivalentes; tambien en GPUs integradas con memoria unificada suficiente.
-- GPU de datacenter: A100, H100, L40S o similares no son necesarias para inferencia; solo tendrian sentido para entrenamiento o ajuste fino a gran escala.
-- Opciones de despliegue: al publicarse en safetensors, es compatible con Hugging Face Transformers, vLLM y TGI. Para llama.cpp u Ollama seria necesaria una conversion a GGUF que no esta confirmada en el repositorio.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,7 GB solo para pesos, mas overhead de cache KV y activaciones; en la practica, entre 2,5 y 4 GB segun longitud de contexto y batch.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 0,9-1,2 GB para pesos; en 4 bits, alrededor de 0,5-0,7 GB. Estas cifras son estimaciones teoricas, ya que el repositorio no publica variantes cuantizadas.
+- GPU recomendadas: cualquier GPU con 6-8 GB o mas, como RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo es lo bastante pequeno como para no requerir aceleradores de gama alta.
+- Compatibilidad con GPU de consumo: si, previsiblemente en la mayoria de tarjetas con 6 GB o mas; tambien es viable en CPU con llama.cpp u Ollama si se generan pesos GGUF a partir de los safetensors.
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama u ONNX Runtime, siempre que se conviertan los pesos y se confirme compatibilidad con la arquitectura `qwen3_5`.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento de sl-tanager que permitan una comparacion funcional. La tabla siguiente contrasta unicamente los datos verificables del modelo con las especificaciones publicas de alternativas del mismo orden de magnitud, y se indica "no disponible" alli donde no existe informacion sobre sl-tanager.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sl-tanager | ~853 M | no disponible | other | gated en Hugging Face |
+| Qwen2.5-0.5B | ~494 M | 32 768 tokens (segun model card publica de la familia) | Apache 2.0 | abierta |
+| Qwen2.5-1.5B | ~1 540 M | 32 768 tokens (segun model card publica de la familia) | Apache 2.0 | abierta |
+| Llama 3.2 1B | ~1 240 M | 128 000 tokens (segun model card publica) | Llama 3.2 Community License | abierta con aceptacion |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato publicado |
-|---|---|---|---|---|---|
-| Tohirju/sl-tanager | 852.985.920 | no disponible | no disponible | other (personalizada) | safetensors |
-| Qwen3-0.6B (referencia publica de la familia) | 0,6B | hasta 32k nativo, ampliable con YaRN | multilingue | Apache 2.0 | safetensors, GGUF |
-| Llama 3.2 1B (alternativa de tamano similar) | 1,23B | 128k | multilingue | Llama 3.2 Community License | safetensors, GGUF |
-| SmolLM2-1.7B (alternativa de tamano superior) | 1,7B | 8k | ingles principalmente | Apache 2.0 | safetensors, GGUF |
-
-Las especificaciones de los modelos de referencia corresponden a su documentacion publica y se incluyen solo como contexto de categoria. No implican ninguna equivalencia de calidad con sl-tanager, cuyo rendimiento no ha sido medido ni publicado.
+La comparativa se limita a parametros, contexto declarado y licencia, porque no existen resultados de benchmarks de sl-tanager que permitan contrastar calidad. Los datos de los modelos alternativos provienen de sus model cards publicas y no de una evaluacion conjunta en las mismas condiciones.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card con descripcion de datos, entrenamiento, limitaciones o uso previsto.
-- Sin evidencia de rendimiento: no existen benchmarks publicos ni evaluaciones de terceros; cualquier uso en produccion requiere una evaluacion propia previa.
-- Riesgo de alucinacion: inherente a todos los modelos de lenguaje y no cuantificado en este caso; en un modelo pequeno sin alineamiento documentado el riesgo puede ser elevado.
-- Sesgos: no se ha publicado informacion sobre la composicion del dataset ni sobre procesos de mitigacion de sesgos, por lo que se desconocen los sesgos presentes.
-- Idiomas: se desconoce la cobertura linguistica real y no se garantiza un rendimiento adecuado en castellano.
-- Contexto: se desconoce la longitud de contexto soportada, lo que impide planificar tareas de contexto largo.
-- Licencia: la licencia `other` no es accesible sin aceptar las condiciones del repositorio; antes de cualquier uso comercial hay que revisar el texto completo, ya que podria restringir la explotacion, la redistribucion o el uso de los resultados.
-- Acceso restringido: la descarga esta condicionada a la aprobacion del autor, lo que anade una dependencia operativa para pipelines automatizados.
-- Riesgo de cadena de suministro: al tratarse de un repositorio de un unico autor, con 0 descargas y publicado y actualizado en el mismo minuto, no existe trazabilidad ni validacion por parte de la comunidad. Conviene verificar la integridad de los pesos y la ausencia de codigo remoto malicioso antes de cargarlos.
-- Fecha de publicacion futura respecto a la fecha habitual de consulta (12 de septiembre de 2026), lo que refuerza la necesidad de tratar cualquier dato temporal con cautela.
+- Ausencia total de model card: no se documentan datos de entrenamiento, idiomas, contexto ni comportamiento esperado, lo que impide una evaluacion rigurosa.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face; el proceso de aprobacion y los terminos exactos no estan detallados en la informacion disponible.
+- Licencia `other`: no se especifican permisos de uso comercial, redistribucion ni modificacion; debe consultarse el texto completo antes de cualquier despliegue.
+- Riesgo elevado de alucinacion: en modelos de ~853 M de parametros la fidelidad factual suele ser baja, especialmente en dominios especializados; se recomienda verificacion externa.
+- Sesgos desconocidos: sin informacion sobre la composicion del corpus no es posible anticipar sesgos de genero, idioma o dominio.
+- Contexto e idiomas no verificados: no hay garantia de soporte multilingue ni de una ventana de contexto concreta; deben medirse empiricamente.
+- Sin benchmarks ni demos: no existen evidencias publicas de calidad, lo que desaconseja su uso en produccion sin una evaluacion previa con datos propios.
+- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, lo que sugiere nula validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face (acceso restringido): https://huggingface.co/Tohirju/sl-tanager
-- La busqueda web realizada no devolvio ningun resultado relevante sobre el modelo, su autor o su arquitectura: los resultados obtenidos correspondian a paginas de acceso a correo institucional del ejercito estadounidense, sin relacion con el modelo. No se dispone por tanto de paper, blog tecnico, repositorio de codigo ni demo asociados.
+- Repositorio en Hugging Face: https://huggingface.co/Tohirju/sl-tanager

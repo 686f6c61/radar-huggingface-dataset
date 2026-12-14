@@ -5,11 +5,11 @@
   "author": "istupakov",
   "url": "https://huggingface.co/istupakov/canary-180m-flash-onnx",
   "created_at": "2025-11-30T23:28:45.000Z",
-  "updated_at": "2026-12-12T01:08:00.000Z",
+  "updated_at": "2026-12-13T10:41:28.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "en",
     "de",
@@ -17,12 +17,12 @@
     "fr"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "nemo-conformer-aed",
     "automatic-speech-recognition",
     "automatic-speech-translation",
     "asr",
-    "onnx-asr",
     "en",
     "de",
     "es",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 939,
+  "downloads_30d": 952,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

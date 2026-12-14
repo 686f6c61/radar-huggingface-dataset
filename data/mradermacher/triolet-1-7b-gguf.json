@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Triolet-1.7B-GGUF",
   "created_at": "2026-11-29T01:50:37.000Z",
-  "updated_at": "2026-12-11T06:03:07.000Z",
+  "updated_at": "2026-12-14T06:17:25.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -73,14 +73,14 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 861,
+  "downloads_30d": 878,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",
   "storage_bytes": 1136992320,
   "storage_human": "1.1 GB",
   "context_length": 262144,
-  "base_model": "Zual/Triolet-1.7B",
+  "base_model": "LISNlab/Triolet-1.7B",
   "formats": [
     "gguf",
     "mlx"

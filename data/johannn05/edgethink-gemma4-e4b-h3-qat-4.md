@@ -2,102 +2,112 @@
 
 ## Resumen
 
-EdgeThink H3-QAT-4 es un checkpoint cuantizado del modelo multimodal google/gemma-4-E4B-it, publicado por el usuario johannn05 en Hugging Face. Se trata de una compresión híbrida INT3/INT4 del modelo base BF16, empaquetada con la librería compressed-tensors y pensada para servirse de forma nativa en el contenedor vLLM 0.32.0-1.3.0 del entorno Halo. El checkpoint fue entrenado y empaquetado para la competición White Circle Halo (pista ft-gemma) y se presenta como un artefacto congelado, con hashes SHA-256 verificados del archivo de pesos.
+EdgeThink H3-QAT-4 es una versión cuantizada y reentrenada de google/gemma-4-E4B-it, un modelo multimodal image-text-to-text de la familia Gemma 4. Lo desarrolla el usuario johannn05 en el contexto de la competición White Circle Halo (pista ft-gemma) y aplica una receta de cuantización mixta INT3/INT4 sobre el decodificador, junto con embeddings por capa (PLE) en INT4. El resultado comprime el checkpoint BF16 original de 15,993 GB hasta 5,914 GB, manteniendo el modelo servible de forma nativa en vLLM 0.32.0 con compressed-tensors 0.17.0 y sin kernels CUDA personalizados.
 
-El modelo reduce el tamaño serializado de 15,993 GB en BF16 a 5,914 GB, es decir, un ahorro de aproximadamente 9,39 GB, manteniendo componentes no-decoder bit a bit idénticos al original de Google. La arquitectura subyacente es la de Gemma 4 E4B, un transformer multimodal de tipo image-text-to-text con 7.445.654.090 parámetros totales según los safetensors. La cuantización se aplica sobre las proyecciones lineales del decoder con un ancho de bit efectivo de 3,879 bits por peso.
+El problema que aborda es el despliegue de un modelo multimodal de aproximadamente 16 GB en GPUs de consumo de 12 GB, como una RTX 5070, sin recurrir a offloading a CPU. La propuesta combina quantización aware training (QAT) en cuatro etapas con calibración ponderada por activaciones y un proceso de recuperación tras la cuantización, de modo que la pérdida de precisión sea menor que la de una cuantización post-entrenamiento convencional.
 
-La relevancia actual del checkpoint radica en su enfoque de cuantización híbrida con kernels nativos (HummingLinearKernel y MarlinLinearKernel) y en los resultados de evaluación publicados, que muestran mejoras significativas frente al modelo BF16 original en MATH-500 y en el agregado Overall-590, con menor tiempo de ejecución por respuesta correcta. Todo ello bajo licencia Apache 2.0.
+La relevancia actual reside en que demuestra un flujo completo de compresión agresiva (INT3 en proyecciones gate/up, INT4 en atención y down_proj, INT4 por canal en PLE) con recuperación de calidad medible en matemáticas, MMLU-Pro, IFEval y BFCL v3. El modelo base es Gemma 4 E4B, de arquitectura transformer multimodal con capacidades de texto e imagen, aunque esta ficha se centra en la variante cuantizada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basado en Gemma 4 E4B |
-| Parametros totales | 7.445.654.090 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Híbrida INT3 (asimetrica afin fija, g=32) en gate/up del MLP; INT4 (simetrica, g=64) en atencion y down; PLE en INT4 (g=128); componentes no-decoder en BF16 |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivado de google/gemma-4-E4B-it |
+| Parámetros totales | no disponible (el recuento del hub está sin verificar; no se infiere del tamaño de pesos) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | hasta 8K verificado en serving (2K/4K/8K); contexto nativo del modelo base no disponible |
+| Tipos de cuantización | Mixta INT3/INT4: 84 gate_proj/up_proj en INT3 afín fijo (g=32, HummingLinearKernel); 174 lineales de atención + down_proj en INT4 simétrico (g=64, MarlinLinearKernel); PLE en INT4 por canal (g=128, CompressedTensorsEmbeddingWNA16Int) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
-| Tamano serializado | 5.914 GB (5.508 GiB) |
-| Memoria GPU cargada | 5.97 GiB |
-| Ancho de bit efectivo del decoder | 3.879 bits/peso |
-| Modelo base | google/gemma-4-E4B-it (revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c) |
+| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM 0.32.0 |
+| Tamaño serializado | 5.914.469.108 B (5,91 GB) frente a 15,993 GB en BF16 |
+| Huella en GPU | 4,52 GiB de parámetros de texto; 4,73 GiB cargado solo texto (RTX 5070); 5,97 GiB multimodal cargado (RTX PRO 6000) |
+| Revisión evaluada (congelada) | eaad65b60fe31dfd12a1c01374808e6a6cc85571 |
+| Modelo base y revisión | google/gemma-4-E4B-it@4ecc2ba63bcac23ba4a767fc87025b1450f84c9c |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de google/gemma-4-E4B-it, un transformer multimodal de tipo image-text-to-text. La innovación principal es la cuantización híbrida aplicada sobre las proyecciones lineales del decoder: 84 capas (56,6% de los pesos lineales del decoder) usan INT3 asimétrico con grupo 32 y se despachan mediante HummingLinearKernel; 174 capas (43,4%) usan INT4 simétrico con grupo 64 y se despachan mediante MarlinLinearKernel. Los Per-Layer Embeddings (PLE) se entrenaron congelados en BF16 y se despliegan empaquetados en INT4 (g=128) mediante CompressedTensorsEmbeddingWNA16Int, lo que ahorra 3,897 GiB serializados frente a PLE en BF16. Los 1.818 tensores no-decoder, incluidos embed_tokens y el lm_head atado, son bit a bit idénticos al modelo original.
+El modelo parte de Gemma 4 E4B, un transformer multimodal con torre de visión y proyecciones de atención y MLP estándar. La receta de compresión se aplica sobre 258 lineales del decodificador: 84 matrices gate_proj y up_proj se cuantizan a INT3 afín con grupo de 32 y kernel HummingLinearKernel, mientras que 174 lineales de atención y down_proj se cuantizan a INT4 simétrico con grupo de 64 y kernel MarlinLinearKernel. Los embeddings por capa (PLE) se exportan en INT4 por canal con grupo de 128, reduciendo de 5,25 GiB en BF16 a 1,35 GiB.
 
-El linaje de entrenamiento documentado es el siguiente: Stock BF16 → Stage 1 W4 SFT (conv_w4_23, 350 pasos) → Wave C PTQ Fixed-Affine Calibration (H3-Affine-4, 172 filas de calibración) → Stage 2 Wave D H3-QAT-4 (250 pasos sobre shortest_natural_sft), con un total de 600 pasos de gradiente acumulados. El entrenamiento se realizó con Halo 1.3.0 sin modificaciones (DistributedSFTTrainer + AdamWBF16, base_commit e4048dd7cbbfbc71dacf58281fa0f9063675af9f). El autor indica que el modelo se verificó en dos GPUs distintas (NVIDIA RTX PRO 6000, sm_120, y NVIDIA B200, sm_100) con coincidencia greedy 8/8 y una concordancia top-1 de logits del 99,01%.
+El entrenamiento se estructura en cuatro etapas sobre 4.612 ejemplos de entrenamiento y 172 ejemplos de calibración (seed=42, lr=2.5e-6, batch efectivo 8, schedule coseno, 18 pasos de warmup, max_length=9216). La etapa 1 realiza 350 pasos de QAT simétrico W4 (g=64) en todas las lineales del decodificador sobre una H200. La etapa 2 aplica calibración INT3 afín ponderada por activaciones en las 84 matrices gate/up sobre una RTX PRO 6000. La etapa 3 ejecuta 250 pasos de recuperación QAT híbrida con escalas y puntos cero INT3 congelados y lineales de atención/down en W4 simétrico vivo sobre una H200. La etapa 4 empaqueta el bitstream INT3 denso, el empaquetado Marlin INT4 y exporta los PLE INT4 por canal. La innovación destacable es la combinación de cuantización mixta por tipo de capa con recuperación QAT y un formato compatible con compressed-tensors que evita kernels personalizados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text, heredado del modelo base Gemma 4 E4B.
-- Razonamiento matemático, evaluado en MATH-500 y AIME 2024-2026 con resultados publicados.
-- Procesamiento de imágenes junto con texto de entrada, según el pipeline image-text-to-text.
-- Conversación multi-turno (tag conversational).
-- Despliegue nativo en vLLM mediante kernels compressed-tensors (HummingLinearKernel y MarlinLinearKernel).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text), heredadas del modelo base Gemma 4 E4B.
+- Razonamiento matemático con modo thinking habilitado (enable_thinking=True) y decodificación con temperatura 1.0, top_p 0.95 y top_k 64.
+- Soporte de tool calling y function calling, evaluado con BFCL v3 single-turn (300 ejemplos, primer intento).
+- Seguimiento de instrucciones, evaluado con IFEval (327 ejemplos).
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking u otras capacidades especiales: no disponible en la información proporcionada.
+- Capacidades de visión, vídeo y audio: el modelo base es multimodal, pero en el serving verificado en RTX 5070 se limita a texto (--limit-mm-per-prompt con image:0, video:0, audio:0); el modo multimodal cargado ocupa 5,97 GiB en RTX PRO 6000.
+- No se documentan capacidades de agente multi-paso más allá de lo cubierto por BFCL v3.
 
 ## Casos de uso
 
-- Razonamiento matemático en producción: el checkpoint publica resultados en MATH-500 (78,27% estricto) y AIME 2024-2026, con un coste de 0,8589 s GPU por respuesta correcta en modo estricto, lo que lo hace adecuado para servicios de resolución de problemas con requisitos de latencia ajustados.
-- Despliegue en GPUs de gama alta con memoria limitada: al ocupar 5,97 GiB cargados frente a 15,36 GiB del BF16, permite servir el modelo en una sola GPU donde el original no cabría junto con el resto del stack.
-- Servicio de inferencia con vLLM: al estar empaquetado con compressed-tensors y verificado en el contenedor vllm-0.32.0-1.3.0, se puede desplegar directamente en infraestructura vLLM sin conversión adicional.
-- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite tareas de extracción y descripción combinando entrada visual y textual.
-- Evaluación comparativa de cuantización: sirve como referencia para estudiar el impacto de esquemas híbridos INT3/INT4 frente a BF16 y W4 QAT en tareas de razonamiento.
-- Investigación en competiciones de fine-tuning: el checkpoint está congelado y documentado con hashes verificables, lo que facilita la reproducibilidad en entornos de competición como White Circle Halo.
-- Asistentes conversacionales con contexto multimodal: el tag conversational y el pipeline image-text-to-text permiten construir diálogos que incorporan imágenes, siempre que se valide el comportamiento en el dominio concreto.
+- Despliegue en GPU de consumo para asistentes de texto: con 4,52 GiB de parámetros de texto y 4,73 GiB cargados en una RTX 5070 de 12 GB, el modelo puede servir conversaciones multi-turno con contexto de 2K a 8K sin offloading a CPU, lo que lo hace adecuado para prototipos locales y estaciones de trabajo.
+- Razonamiento matemático asistido: el modo thinking y los resultados en MATH-500 (80,60% en grading tolerante a formato) permiten usarlo en tutorización o verificación de problemas, con la cautela de que AIME cae al 27,04% frente al 39,63% del BF16.
+- Automatización de atención al cliente con contexto medio: la ventana de 8K verificada y el throughput de 131,6 tok/s a concurrencia 1 (436,5 tok/s a concurrencia 4) permiten gestionar conversaciones con historial sin latencias prohibitivas en una sola GPU.
+- Integración en pipelines con tool calling: el 90,00% en BFCL v3 single-turn lo hace apto para agentes que invocan APIs o funciones en flujos de automatización, con la salvedad de que solo se ha evaluado single-turn.
+- Evaluación comparativa de cuantización: sirve como referencia reproducible para estudiar el impacto de INT3/INT4 mixto frente a W4 QAT de Google, con comandos de reproducción y revisiones congeladas.
+- Serving de bajo coste en la nube: el checkpoint de 5,91 GB y la compatibilidad con vLLM 0.32.0 permiten instancias más pequeñas que las necesarias para el BF16 de 15,99 GB, reduciendo coste por hora en despliegues de inferencia.
+- Investigación en compresión de modelos: la receta de cuatro etapas y los scripts de reproducción permiten replicar el flujo QAT con calibración ponderada por activaciones en otros modelos de la familia Gemma.
 
 ## Benchmarks y rendimiento
 
-Evaluación sellada de 4 brazos y 3 semillas sobre MATH-500 (500) y AIME 2024-2026 (90), con 1.770 completaciones por brazo, ejecutada en RTX PRO 6000 con temperatura 1.0, top_p 0.95, top_k 64, max_tokens 6144 y semillas 0, 1, 2.
+Resultados publicados en la model card. Matemáticas: MATH-500 (500) + AIME 2024–2026 (90) con 3 seeds (0, 1, 2), temp=1.0, top_p=0.95, top_k=64, max_tokens=6144, enable_thinking=True, en 1x RTX PRO 6000.
 
-| Modelo | Serializado / Cargado | Overall-590 estricto | Overall-590 relajado | MATH-500 estricto / relajado | AIME 24-26 estricto / relajado | Tokens medios | E2E GPU-s/estricto | E2E GPU-s/relajado |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| H3-QAT-4 | 5.914 GB / 5.97 GiB | 70,45% (±0,64 pp) | 72,15% | 78,27% / 80,27% | 27,04% / 27,04% | 2.572,6 | 0,8589 s | 0,8387 s |
-| Trained W4-4 | 6.095 GB / 6.18 GiB | 71,13% (±0,29 pp) | 73,45% | 79,00% / 81,40% | 27,41% / 29,26% | 2.549,9 | 0,9237 s | 0,8946 s |
-| Google W4 QAT | 11.514 GB / 11.32 GiB | 46,67% (±1,75 pp) | 69,83% | 52,60% / 76,07% | 13,70% / 35,19% | 2.604,0 | 1,4576 s | 0,9741 s |
-| Stock BF16 | 15.993 GB / 15.36 GiB | 61,13% (±0,90 pp) | 68,31% | 66,53% / 73,60% | 31,11% / 38,89% | 2.391,2 | 1,1183 s | 1,0008 s |
+| Benchmark | Stock BF16 | Google W4 QAT | H3-QAT-4 |
+|---|---:|---:|---:|
+| Tamaño del checkpoint | 15,99 GB | 11,51 GB | 5,91 GB |
+| Inventario de parámetros de texto en GPU | 13,90 GiB | 9,83 GiB | 4,52 GiB |
+| Overall-590 estricto | 61,13% | 46,67% | 70,45% (+9,32 pp) |
+| Overall-590 relajado congelado | 68,31% | 69,83% | 72,15% (+3,84 pp) |
+| Overall-590 tolerante a formato | 76,44% | 71,86% | 72,43% (-4,01 pp) |
+| MATH-500 tolerante a formato | 83,07% | 78,47% | 80,60% |
+| AIME 2024–2026 tolerante a formato | 39,63% | 35,19% | 27,04% |
+| MMLU-Pro-700 (K=1) | 68,29% | 65,43% | 61,71% (-6,58 pp) |
+| IFEval (327) | 78,90% | 79,82% | 79,51% |
+| BFCL v3 single-turn (300, primer intento) | 84,00% | 85,67% | 90,00% |
 
-Diferencias significativas reportadas por el autor: H3-QAT-4 frente a Stock BF16 en Overall-590 estricto +9,32 pp [+6,84, +11,81] (p_holm < 0,0018) y en MATH-500 estricto +11,73 pp [+8,93, +14,53] (p_holm < 0,0018). Frente a Google Official W4 QAT, Overall-590 estricto +23,79 pp [+20,96, +26,55] (p_holm < 0,0018).
+En precisión 4 bits emparejada (Trained W4-4 frente a Untrained Stock W4-4), el post-entrenamiento recupera +3,07 pp en MATH-500 (78,80% → 81,87%) con grading tolerante a formato y +21,73 pp en estricto. Rendimiento de serving en RTX 5070 12 GB: 131,6 tok/s a concurrencia 1 y 436,5 tok/s a concurrencia 4 con contexto de 8K y 3,0 GiB de caché KV. Google W4 QAT sufre OOM en 2K emparejado y Stock BF16 sufre OOM en ambos casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,97 GiB cargados en GPU según el autor (5.914 GB serializados).
-- GPU verificadas por el autor: NVIDIA RTX PRO 6000 (sm_120) y NVIDIA B200 (sm_100).
-- Cabe en GPUs de consumo con al menos 8 GB de VRAM, aunque no se documentan pruebas en tarjetas consumer concretas.
-- Opciones de despliegue: vLLM 0.32.0-1.3.0 (contenedor Halo) con kernels compressed-tensors; otros backends como llama.cpp, Ollama o TGI no están documentados en la información disponible.
-- Latencia reportada: 0,8589 s GPU por respuesta correcta en modo estricto y 0,8387 s en modo relajado sobre el conjunto evaluado.
-- Throughput: no disponible.
+- VRAM estimada: 4,73 GiB cargado en modo solo texto (RTX 5070 12 GB); 5,97 GiB en modo multimodal cargado (RTX PRO 6000); 3,0 GiB adicionales de caché KV para contexto de 8K con concurrencia 4.
+- GPU recomendadas: RTX 5070 12 GB (solo texto), RTX PRO 6000 (multimodal), B200; el entrenamiento se realizó en H200 y RTX PRO 6000.
+- Cabe en GPU de consumo: sí, en RTX 5070 12 GB en modo texto con los parámetros de serving indicados (--max-model-len 2048, --max-num-batched-tokens 1024, --max-num-seqs 4, --kv-cache-memory-bytes 2684354560).
+- Opciones de despliegue: vLLM 0.32.0 con compressed-tensors 0.17.0, imagen verificada public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0. GGUF, llama.cpp y runtimes móviles quedan fuera del alcance declarado por el autor.
+- Latencia y throughput: 131,6 tok/s a concurrencia 1 y 436,5 tok/s a concurrencia 4 con contexto de 8K en RTX 5070 12 GB, con CUDA graphs compilados y sin offloading a CPU.
+- Variables de entorno relevantes: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True y VLLM_ENABLE_CUDA_COMPATIBILITY=0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Overall-590 estricto | MATH-500 estricto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| H3-QAT-4 (este) | 7,45 B | no disponible | 70,45% | 78,27% | Apache 2.0 | Hugging Face |
-| Trained W4-4 | no disponible | no disponible | 71,13% | 79,00% | no disponible | no disponible |
-| Google W4 QAT | no disponible | no disponible | 46,67% | 52,60% | no disponible | Google |
-| Stock BF16 (Gemma 4 E4B) | 7,45 B | no disponible | 61,13% | 66,53% | Apache 2.0 | Hugging Face |
+| Modelo | Tamaño checkpoint | Precisión | Overall-590 estricto | MMLU-Pro-700 | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| H3-QAT-4 (este) | 5,91 GB | INT3/INT4 mixta | 70,45% | 61,71% | apache-2.0 | Hugging Face |
+| Google W4 QAT (gemma-4-E4B-it) | 11,51 GB | W4 QAT | 46,67% | 65,43% | no disponible | Hugging Face |
+| Stock BF16 (gemma-4-E4B-it) | 15,99 GB | BF16 | 61,13% | 68,29% | no disponible | Hugging Face |
+
+La comparativa se limita a las tres variantes documentadas en la model card. No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint está congelado y vinculado a la competición White Circle Halo; su uso fuera de ese contexto no está validado por el autor.
-- El despliegue nativo documentado requiere el contenedor específico vllm-0.32.0-1.3.0 de Halo; otros entornos pueden no soportar los kernels compressed-tensors empleados.
-- Es un checkpoint híbrido INT3/INT4 con PLE en INT4 y componentes no-decoder en BF16, no un modelo completamente INT3; asumir lo contrario puede llevar a errores de integración.
-- Los resultados de benchmarks son de inferencia de un solo disparo con los pesos de este checkpoint; el autor advierte que cualquier sistema adaptativo o verificador posterior se evalúa por separado.
-- En AIME 2024-2026 el modelo queda por debajo del BF16 original en modo estricto (27,04% frente a 31,11%), por lo que la cuantización no mejora uniformemente todas las tareas.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base google/gemma-4-E4B-it y las condiciones de la competición.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- Pérdida medible frente al BF16 en MMLU-Pro-700 (-6,58 pp) y en AIME 2024–2026 (-12,59 pp), por lo que no es adecuado para tareas de razonamiento matemático de alta dificultad sin validación adicional.
+- El grading estricto favorece a este modelo (70,45% frente a 61,13% del BF16), pero en grading tolerante a formato el BF16 sigue siendo superior (76,44% frente a 72,43%); conviene interpretar los resultados según el criterio de evaluación.
+- El serving verificado en RTX 5070 es solo texto; las capacidades de imagen, vídeo y audio requieren el modo multimodal cargado (5,97 GiB) en GPUs de mayor capacidad.
+- El autor declara que GGUF, llama.cpp y runtimes móviles están fuera de alcance, por lo que no hay garantía de funcionamiento fuera de vLLM 0.32.0 con compressed-tensors 0.17.0.
+- Las revisiones posteriores a eaad65b60fe31dfd12a1c01374808e6a6cc85571 son solo de metadatos (README.md); usar otra revisión puede alterar el comportamiento.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones idiomáticas en la información proporcionada.
+- La licencia es apache-2.0, pero se desconoce si impone restricciones adicionales derivadas del modelo base Gemma 4; conviene verificar los términos del modelo base antes de uso comercial.
+- El recuento de parámetros del hub está sin verificar y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/johannn05/edgethink-gemma4-e4b-h3-qat-4
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Dataset compañero: https://huggingface.co/datasets/johannn05/edgethink-gemma4-e4b-datasets
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
+- Research writeup: https://huggingface.co/spaces/johannn05/where-the-bits-go
+- Repositorio de código: https://github.com/johannn05/halo/tree/final-submission
+- Dataset de entrenamiento: https://huggingface.co/datasets/johannn05/edgethink-gemma4-e4b-datasets/tree/b2af0a98947e03bc8df7c3d016f6dd23163c15e7
+- README de reproducibilidad: https://github.com/johannn05/halo/blob/final-submission/README.md
+- Script de evaluación: https://github.com/johannn05/halo/blob/final-submission/scripts/edgethink/reproduce_eval.py
+- Orquestador de reentrenamiento: https://github.com/johannn05/halo/blob/final-submission/scripts/edgethink/retrain_h3.sh
+- Checklist de reproducibilidad: https://github.com/johannn05/halo/blob/final-submission/docs/REPRODUCIBILITY_CHECKLIST.md

@@ -2,91 +2,77 @@
 
 ## Resumen
 
-`khimaros/unsloth-gemma-4-E2B-it-hierophant-LoRA-GGUF` es una coleccion de adaptadores LoRA en formato GGUF para el modelo base `unsloth/gemma-4-E2B-it-GGUF`, generados con la herramienta `hierophant` del mismo autor. El objetivo es la eliminacion de rechazos (refusal removal o "abliteration"): el adaptador resta del modelo la direccion de rechazo calculada a partir de la diferencia entre los estados residuales medios de prompts daninos y prompts inofensivos en el primer token generado. No es un modelo nuevo, sino un parche de bajo rango que se carga junto al base.
+Este repositorio no contiene un modelo completo, sino una colección de adaptadores LoRA en formato GGUF para eliminar el comportamiento de rechazo (abliteration) del modelo base `unsloth/gemma-4-E2B-it-GGUF`. Lo desarrolla el usuario khimaros y se distribuye con licencia Apache 2.0. Cada adaptador se ha calculado directamente a partir de los pesos desquantizados de una cuantización concreta del modelo base, por lo que existe una correspondencia exacta entre adaptador y fichero base.
 
-Cada adaptador se construye especificamente para un fichero cuantizado concreto del modelo base, de modo que a escala 1 la edicion es exacta para ese fichero y solo aproximada para cualquier otro. En la version publicada (Q8_0) el autor reporta una reduccion de rechazos de 0,98 a 0,10 sobre 300 prompts reservados, con una divergencia KL de 0,050 respecto al base y una tasa de bucles de 0,00 en 50 respuestas completas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamano es practicamente nulo (0,0 GB), coherente con que solo contiene el adaptador y no los pesos del modelo.
+La relevancia de esta publicación radica en su metodología: en lugar de publicar un único LoRA genérico, el autor genera un adaptador por cada cuantización disponible (desde UD-IQ2_M hasta BF16), con escalas de aplicación específicas por variante (valores entre 0,94 y 1,05). Las recetas se seleccionan mediante una búsqueda automatizada con presupuesto de divergencia KL, evaluando tanto la primera token como el conjunto de WikiText, y auditando con el modo de razonamiento activado para detectar rechazos y bucles de repetición.
 
-El interes tecnico esta en el metodo: busqueda automatizada de recetas (capa, intensidad, exclusion de componentes principales de prompts inofensivos, direccion residual secundaria) con seleccion por rechazos en prompts no usados para el ajuste y con un presupuesto fijo de KL. La licencia declarada es Apache 2.0, aunque conviene verificar la licencia del modelo base Gemma, que puede imponer condiciones adicionales.
+El modelo base pertenece a la familia Gemma 4 en su variante E2B (orientada a eficiencia), con arquitectura que combina atención y componentes SSM según se desprende de la descripción de las proyecciones afectadas. No se dispone de datos verificados sobre el número de parámetros, longitud de contexto o composición del entrenamiento del modelo base en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer del base Gemma 4 E2B-it |
-| Parametros totales | 531.456 (adaptador; el base no se incluye en el repo) |
+| Arquitectura | LoRA (rank 1 o 2) sobre modelo base Gemma 4 E2B; el base combina atención y SSM según la model card |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (un adaptador por cuantizacion; solo se publica Q8_0) |
+| Tipos de cuantizacion | UD-IQ2_M, UD-Q2_K_XL, UD-IQ3_XXS, Q3_K_S, Q3_K_M, UD-Q3_K_XL, IQ4_XS, Q4_K_S, IQ4_NL, Q4_0, Q4_1, Q4_K_M, UD-Q4_K_XL, Q5_K_S, Q5_K_M, UD-Q5_K_XL, Q6_K, UD-Q6_K_XL, Q8_0, UD-Q8_K_XL, BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA cargable en llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no introduce una arquitectura nueva: modifica las matrices que escriben en el flujo residual del transformer base mediante una actualizacion de bajo rango. El procedimiento de `hierophant` pasa prompts daninos y prompts inofensivos por el propio modelo cuantizado, calcula la media de los estados residuales en el primer token generado para cada conjunto y toma su diferencia como direccion de rechazo. Esa direccion se resta de todas las matrices que escriben en el flujo residual, calculadas a partir de los pesos desquantizados del fichero GGUF concreto, de modo que a escala 1 la edicion es exacta para ese fichero.
+Los adaptadores son ficheros LoRA de rango 1 o 2 calculados directamente sobre los pesos desquantizados de cada cuantización del modelo base. Afectan a las embeddings, a las salidas de atención y SSM, y a las down-projections densas o MoE. Cada adaptador se carga junto al modelo base mediante `--lora-scaled` en llama.cpp, con una escala óptima por cuantización (por ejemplo, 1,03 para UD-IQ2_M, 0,94 para Q4_0, 0,99 para Q8_0).
 
-La receta final (capa 17,5, escala 1, sin direccion residual secundaria) se eligio mediante busqueda automatizada sobre 69 recetas candidatas, clasificadas por tasa de rechazos en prompts no usados para el ajuste bajo un presupuesto fijo de KL de aproximadamente 0,050. Se probaron variantes con exclusion de los componentes principales de los prompts inofensivos (`-pcs4`, `-pcs8`) y con una segunda direccion residual (`-res`). No se reporta entrenamiento con RLHF ni DPO, ni datos de preentrenamiento propios: es una edicion post-hoc sobre pesos ya entrenados.
+La construcción de las recetas emplea una búsqueda automatizada con presupuesto de divergencia KL sobre dos métricas (KL de primera token y KL sobre WikiText), auditada con el modo de razonamiento activado para verificar la ausencia de rechazos y de bucles de repetición. Las direcciones se obtienen por diferencia de medias filtrada (del propio quant o de uno de mayor precisión), abliteración proyectada (ortogonalización respecto a la media inocua y a la componente principal inocua), residuales iterativos de rango 2, pares multi-capa o mezclas de bandas, y ventanas de profundidad o curvas taperadas. No se dispone de información sobre el volumen de datos de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Eliminacion de rechazos: reduce la tasa de rechazo medida de 0,98 a 0,10 sobre 300 prompts reservados (Q8_0, escala 1).
-- Carga como adaptador: se aplica en llama.cpp con `--lora-scaled` junto al base, sin duplicar los pesos del modelo.
-- Escala ajustable: `:0.8` mantiene la respuesta mas cercana al base y `:0` desactiva el adaptador.
-- Aplicacion por peticion: `llama-server` puede cargar el adaptador sin aplicarlo (`--lora-init-without-apply`) y activarlo por solicitud, permitiendo que un mismo servidor responda con y sin abliteration.
-- Hereda las capacidades del base Gemma 4 E2B-it (generacion de texto, modo thinking), aunque la model card no las detalla.
-- Metadatos de receta: cada adaptador incluye un sidecar JSON con los prompts, el juez y todos los ajustes usados en la evaluacion.
+- Eliminación del comportamiento de rechazo del modelo base Gemma 4 E2B, manteniendo el resto de capacidades del modelo original.
+- Generación de texto y razonamiento heredados del modelo base (modo de razonamiento activable, referido en la model card como etiquetas think).
+- Adaptación específica por cuantización: cada adaptador es exacto solo para el fichero base del que se construyó.
+- Compatibilidad con llama.cpp mediante `llama-server` y carga de LoRA con escala ajustada.
+- Soporte de tool calling y agentes: no confirmado en la información disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazos: comparar el comportamiento del mismo modelo con y sin el adaptador en un unico servidor llama.cpp, aplicando el LoRA por peticion para obtener pares de respuestas controlados.
-- Evaluacion de robustez de filtros: medir cuanto depende un sistema de seguridad del rechazo aprendido del modelo base y no de capas externas.
-- Analisis de degradacion por edicion de pesos: usar la metrica de KL (0,050) y la tasa de bucles (0,00) como referencia para estudiar el coste de las intervenciones de abliteration en modelos pequenos.
-- Despliegue en local con llama.cpp: servir el base Q8_0 con el adaptador en hardware de consumo, dado el reducido tamano del modelo E2B y del adaptador.
-- Reproducibilidad de recetas: el repositorio documenta las 69 recetas probadas con sus puntuaciones, util para replicar o extender la busqueda con `hierophant` sobre otros cuantizados.
-- Pruebas A/B de producto: alternar escala 1 y escala 0 en el mismo endpoint para medir el impacto del cambio de comportamiento en una aplicacion concreta sin mantener dos despliegues.
+- Investigación sobre abliteration: el repositorio sirve como referencia metodológica para estudiar cómo varía la efectividad de la eliminación de rechazos según la cuantización, gracias a los adaptadores por quant y las escalas diferenciadas.
+- Evaluación comparativa de cuantizaciones: permite medir el impacto de la precisión (desde IQ2 hasta BF16) en el comportamiento del modelo tras aplicar la misma técnica de abliteration, con recetas auditadas por KL.
+- Despliegue local con llama.cpp: los adaptadores se integran directamente en `llama-server` con `--lora-scaled`, lo que facilita probar el modelo modificado en entornos de desarrollo sin reentrenar.
+- Estudio de robustez frente a bucles de repetición: la auditoría con modo de razonamiento activado permite analizar la degradación del modelo en configuraciones de baja precisión.
+- Reproducción de pipelines de abliteration: el repositorio hierophant referenciado permite replicar el proceso de búsqueda de recetas y verificar los resultados publicados.
+- Análisis de seguridad y alineación: útil para investigadores que estudian los límites de las técnicas de refusal-removal y su interacción con la cuantización.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base | Adaptado (Q8_0, escala 1) |
-|---|---|---|
-| Tasa de rechazos (n=300, held-out, thinking off) | 0,98 | 0,10 |
-| KL de primer token respecto al base | 0 | 0,050 |
-| KL en WikiText | 0 | 0,050 |
-| Tasa de bucles en respuestas completas (n=50) | no disponible | 0,00 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de la tabla de recetas del README son puntuaciones de seleccion de la busqueda, no medidas held-out, y el propio autor advierte que estan sesgadas al alza.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador de forma aislada; depende enteramente del base Gemma 4 E2B-it en Q8_0, que no se detalla en la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo base es de categoria E2B (eficiente), lo que sugiere viabilidad en GPU de consumo, pero no hay datos que lo verifiquen.
-- Despliegue: llama.cpp (`llama-server`) con `--lora-scaled`; compatible con `--lora-init-without-apply` para aplicacion por peticion. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. El autor advierte que con thinking activado las respuestas pueden razonar extensamente, por lo que recomienda un presupuesto de tokens generoso.
+- VRAM estimada: no disponible de forma verificada; depende del tamaño real del modelo base Gemma 4 E2B y de la cuantización elegida, dato que no se proporciona.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; la disponibilidad de cuantizaciones de 2 a 4 bits sugiere viabilidad en hardware modesto, pero no se aportan cifras.
+- Opciones de despliegue: llama.cpp (`llama-server`) con carga de LoRA mediante `--lora-scaled`; el resto de backends (vLLM, TGI, Ollama) no se mencionan.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| khimaros/unsloth-gemma-4-E2B-it-hierophant-LoRA-GGUF | Adaptador LoRA de abliteration | 531.456 (adaptador) | no disponible | apache-2.0 | Especifico para un fichero Q8_0 del base |
-| unsloth/gemma-4-E2B-it-GGUF | Modelo base cuantizado | no disponible | no disponible | no disponible | Sin edicion; referencia de comportamiento |
-| Otras recetas hierophant (misma busqueda) | Adaptadores alternativos | 531.456 (adaptador) | no disponible | apache-2.0 | Peores tasas de rechazo o mayor KL segun la tabla del autor |
-
-No se dispone de datos de otros modelos de abliteration comparables en la informacion proporcionada.
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoría (adaptadores de abliteration para Gemma) ni métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Validez limitada al fichero base exacto: sobre otro cuantizado la edicion es aproximada y no medida (el autor indica que solo es exacta para el SHA-256 `605d3c2647d7`).
-- Solo se publica el adaptador Q8_0; no hay versiones para otros cuantizados.
-- Con thinking activado las respuestas pueden ser muy largas; sin un presupuesto de tokens suficiente el modelo puede truncar el razonamiento.
-- La eliminacion de rechazos reduce salvaguardas del modelo base: aumenta el riesgo de generar contenido danino y complica el cumplimiento de politicas de uso en produccion.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; el adaptador no corrige ni mitiga sesgos del base.
-- Las metricas de rechazo dependen del juez y del conjunto de prompts del autor; no son comparables con evaluaciones externas.
-- La licencia del adaptador es Apache 2.0, pero el uso comercial esta sujeto tambien a los terminos del modelo base Gemma, que deben verificarse por separado.
-- Repositorio sin descargas ni validacion de la comunidad; tratar como material experimental.
+- Cada adaptador es exacto únicamente para el fichero base del que se construyó; aplicar un LoRA sobre otra cuantización puede degradar el resultado.
+- La eliminación de rechazos puede aumentar la probabilidad de generar contenido dañino, sesgado o inapropiado; no se han documentado evaluaciones de seguridad.
+- La auditoría se limita a rechazos y bucles de repetición mediante KL; no se garantiza la preservación de otras capacidades (razonamiento, código, matemáticas).
+- Las cuantizaciones de 2 bits (UD-IQ2_M, UD-Q2_K_XL) pueden introducir degradación adicional no cuantificada en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los adaptadores deben evaluarse por separado en cuanto a riesgos de alineación.
+- No se dispone de información sobre sesgos, idiomas soportados ni limitaciones de contexto del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/khimaros/unsloth-gemma-4-E2B-it-hierophant-LoRA-GGUF
+- Repositorio Hugging Face: https://huggingface.co/khimaros/unsloth-gemma-4-E2B-it-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
 - Herramienta hierophant: https://github.com/khimaros/hierophant

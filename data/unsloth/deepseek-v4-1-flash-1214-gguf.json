@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "unsloth/DeepSeek-V4.1-Flash-1214-GGUF",
+  "slug": "unsloth-deepseek-v4-1-flash-1214-gguf",
+  "author": "unsloth",
+  "url": "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF",
+  "created_at": "2026-12-14T13:00:05.000Z",
+  "updated_at": "2026-12-14T13:03:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "unsloth",
+    "image-text-to-text",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 74,
+  "downloads_30d": 0,
+  "trending_score": 65,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unsloth - Run and Train Models Locally",
+      "url": "https://unsloth.ai/",
+      "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
+    },
+    {
+      "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
+      "url": "https://github.com/unslothai/unsloth",
+      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …"
+    },
+    {
+      "title": "Introducing Unsloth Desktop | Unsloth Documentation",
+      "url": "https://unsloth.ai/docs/desktop",
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …"
+    },
+    {
+      "title": "unsloth · PyPI",
+      "url": "https://pypi.org/project/unsloth/",
+      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …"
+    },
+    {
+      "title": "Releases · unslothai/unsloth · GitHub",
+      "url": "https://github.com/unslothai/unsloth/releases",
+      "snippet": "Unsloth gets over 200+ new updates with the introduction of Memory and personalization features! Toggle Memory directly from …"
+    }
+  ]
+}

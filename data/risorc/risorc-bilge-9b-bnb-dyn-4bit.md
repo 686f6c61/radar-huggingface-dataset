@@ -2,102 +2,99 @@
 
 ## Resumen
 
-risorc-Bilge-9B-bnb-dyn-4bit es una cuantizacion no oficial del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM (el centro de investigacion en informatica y matematicas del consejo cientifico y tecnologico de Turquia). El modelo original es un transformer denso de 9.031.693.312 parametros orientado a generacion de texto en turco e ingles, y esta cuantizacion lo adapta para su uso con transformers y bitsandbytes en GPUs NVIDIA.
+risorc-Bilge-9B-bnb-dyn-4bit es una cuantización no oficial en 4 bits dinámicos (bitsandbytes) del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. El modelo original es un transformer de tipo Qwen3 con 9.000 millones de parámetros (según la nomenclatura del identificador), orientado a generación de texto y entrenado principalmente en turco e inglés. Esta versión concreta no ha sido entrenada ni ajustada: solo se han convertido y cuantizado los pesos originales.
 
-La relevancia de esta variante concreta reside en su esquema de cuantizacion dinamica de 4 bits: aplica NF4 (el mismo formato del repositorio bnb-4bit plano) pero mantiene en 16 bits las tensiones que un escaneo de sensibilidad por tensor identifico como criticas —el primer bloque, el MLP del ultimo bloque, `layers.1.mlp.up_proj` y todas las `v_proj`—. La cabeza de salida tampoco se cuantiza. El resultado ocupa 7,31 GB en disco frente a los 18,06 GB del BF16 original, con una perdida de calidad medida inferior a la de la cuantizacion 4 bits plana en las tareas evaluadas.
+La cuantización emplea NF4 para la mayoría de tensores, pero deja en 16 bits los tensores que un análisis de sensibilidad por tensor marcó como críticos: el primer bloque, el MLP del último bloque, `layers.1.mlp.up_proj` y todas las proyecciones `v_proj`. La cabeza de salida tampoco se cuantiza. El resultado ocupa 7,31 GB en disco frente a los 18,06 GB del BF16 original, con una pérdida media de solo 0,61 puntos en la batería de benchmarks turcos del autor.
 
-Es importante subrayar que se trata de un modelo base, no de un modelo de chat: no dispone de plantilla de conversacion y su funcion es continuar texto. No ha sido creado, probado ni respaldado por TÜBİTAK ni por TÜBİTAK BİLGEM, y se distribuye bajo la licencia Bilge Community 1.0.
+Es relevante porque permite ejecutar un modelo turco de 9B en GPUs de consumo con una degradación de calidad medida y documentada, algo poco habitual en cuantizaciones comunitarias. No obstante, al ser un modelo base sin plantilla de chat, requiere prompts de continuación o few-shot para tareas de pregunta-respuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3, segun tags del repo) |
-| Parametros totales | 9.031.693.312 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits dinamico (NF4 con tensores selectos en 16 bits); existen variantes bnb-4bit y bnb-8bit del mismo autor |
-| Idiomas soportados | turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (Apache-2.0 con terminos adicionales de uso aceptable) |
-| Formato de pesos | safetensors (cuantizacion bitsandbytes, libreria transformers) |
+| Arquitectura | Transformer tipo Qwen3 (según tags del repo); detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; el identificador indica 9B) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit dinámico con bitsandbytes (NF4 + tensores seleccionados en 16-bit); el repo hermano ofrece también bnb-4bit y bnb-8bit |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License: Apache-2.0 con términos adicionales) |
+| Formato de pesos | safetensors (cuantización bitsandbytes para transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer denso de aproximadamente 9.000 millones de parametros, identificado en los tags del repositorio como perteneciente a la familia Qwen3. Esta ficha describe una conversion de formato y cuantizacion: no se realizo entrenamiento ni ajuste fino sobre los pesos, solo se modificaron los ficheros originales (conversion de formato y cuantizacion). Por tanto, los datos de entrenamiento, el numero de tokens y la composicion del dataset corresponden al modelo original Bilge-9B-base y no se detallan en la informacion disponible.
+El modelo original BILGEM-AI/Bilge-9B-base es un transformer de la familia Qwen3 según los tags del repositorio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El modelo es de tipo base: no tiene plantilla de chat y está diseñado para continuar texto, no para mantener conversaciones.
 
-La innovacion tecnica de esta variante es el esquema de cuantizacion dinamica: un escaneo de sensibilidad por tensor determina que bloques se mantienen en 16 bits (primer bloque, MLP del ultimo bloque, `layers.1.mlp.up_proj` y todas las proyecciones `v_proj`), mientras el resto se cuantiza a NF4. La cabeza de salida queda sin cuantizar. El tokenizador original se conserva, con `<|im_start|>` como BOS (id 0) y `<|im_end|>` como fin de texto (id 1).
+Esta versión es exclusivamente una cuantización: los pesos se convirtieron y cuantizaron sin entrenamiento ni fine-tuning adicional. La innovación técnica es el esquema "dyn-4bit": un escaneo de sensibilidad por tensor dejó en 16 bits el primer bloque, el MLP del último bloque, `layers.1.mlp.up_proj` y todas las capas `v_proj`, además de la cabeza de salida. Los tokens especiales son `<|im_start|>` como BOS (id 0) y `<|im_end|>` como EOS (id 1).
 
 ## Capacidades
 
-- Generacion de texto por continuacion: el modelo completa texto a partir de un prompt; no mantiene conversaciones por si mismo.
-- Razonamiento y conocimiento general: evaluado en ARC-Challenge-TR, HellaSwag-TR y PIQA-TR, con puntuaciones que se detallan en la seccion de benchmarks.
-- Razonamiento matematico basico: evaluado en GSM8K-TR con protocolo de 8 ejemplos (8-shot).
-- Capacidades bilingues: turco e ingles, con perplejidad medida en Wikipedia en turco y en wikitext-2 en ingles.
-- Aprendizaje en contexto (few-shot): al carecer de plantilla de chat, el uso previsto para tareas de pregunta-respuesta pasa por incluir varios ejemplos en el prompt.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio segun la informacion disponible.
-- No dispone de soporte de agentes ni de razonamiento multi-paso especifico mas alla de lo que permita el prompt.
+- Generación de texto en turco e inglés mediante continuación de prompt.
+- Razonamiento y conocimiento general evaluado en ARC-TR, HellaSwag-TR y PIQA-TR.
+- Resolución de problemas matemáticos de primaria (GSM8K-TR) en modo few-shot.
+- Capacidad de few-shot prompting para tareas de pregunta-respuesta, ya que no dispone de plantilla de chat.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Continuacion de texto en turco: el modelo puede emplearse para autocompletar parrafos, redactar borradores o generar contenido en turco, aprovechando su entrenamiento principal en ese idioma y su perplejidad de 18,27 en Wikipedia turca.
-- Clasificacion y respuesta por verosimilitud: como en la evaluacion de ARC-TR y HellaSwag-TR, puede puntuar opciones o finales alternativos calculando la log-verosimilitud de cada candidato, util para sistemas de seleccion multiple.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia practica para medir el impacto de la cuantizacion dinamica frente a BF16 y bnb-4bit plano sobre el mismo arnes de evaluacion.
-- Generacion asistida con ejemplos (few-shot): para tareas de extraccion o transformacion de texto en turco, se pueden incluir varios ejemplos en el prompt y dejar que el modelo continue el patron.
-- Investigacion sobre cuantizacion: el repositorio de benchmarks asociado (risorc/risorc-Bilge-9B-quantization-benchmarks) permite reproducir y auditar las mediciones de calidad entre variantes.
-- Despliegue en GPU de gama media: con 7,31 GB en disco, es viable en tarjetas consumer con suficiente VRAM para experimentacion local con texto en turco, algo inviable con el BF16 de 18 GB.
-- Razonamiento matematico elemental en turco: con prompts de 8 ejemplos y sin penalizacion de repeticion, puede resolver problemas aritmeticos sencillos del estilo GSM8K-TR.
+- Generación de texto en turco: el modelo puede continuar artículos, descripciones de producto o textos periodísticos en turco con una perplejidad de 18,52 en Wikipedia turca, adecuada para redacción asistida con revisión humana.
+- Preguntas y respuestas con few-shot: incluyendo varios ejemplos etiquetados en el prompt, puede responder preguntas de cultura general y sentido común, tareas en las que obtiene 72,61 en ARC-TR y 73,29 en PIQA-TR.
+- Resolución de problemas matemáticos escolares: con 8 ejemplos en el prompt y decodificación greedy sin penalización de repetición, alcanza 55,34 en GSM8K-TR, útil para tutores educativos en turco.
+- Evaluación comparativa de cuantizaciones: el repositorio publica scripts y datos brutos, por lo que sirve como referencia para medir el impacto de distintas cuantizaciones bitsandbytes sobre un mismo modelo.
+- Prototipado en GPU de consumo: al ocupar 7,31 GB en disco, permite experimentar con un modelo turco de 9B en tarjetas de gama alta de consumo sin acceso a hardware de centro de datos.
+- Investigación sobre modelos de bajo recurso lingüístico: útil para estudiar el comportamiento de modelos entrenados principalmente en turco y comparar su rendimiento frente a modelos multilingües genéricos.
+- Base para fine-tuning posterior: al ser un modelo base cuantizado, puede servir de punto de partida para adaptaciones LoRA en tareas turcas concretas, siempre que se respete la licencia.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con un unico arnes sobre los conjuntos oficiales completos de BILGEM-AI en turco:
+Los datos provienen del arnés de evaluación del autor sobre los conjuntos oficiales turcos de BILGEM-AI. La media (Avg) es el promedio de las cuatro tareas. El ruido entre ejecuciones es de aproximadamente ±0,3 puntos.
 
-| Variante | Tamano (GB) | ARC-TR | HellaSwag-TR | PIQA-TR | GSM8K-TR | Media | PPL tr | PPL en |
+| Variante | Tamano (GB) | ARC-TR | HellaSwag-TR | PIQA-TR | GSM8K-TR | Avg | PPL tr | PPL en |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | BF16 (original) | 18,06 | 73,38 | 60,49 | 72,31 | 57,54 | 65,93 | 18,27 | 16,29 |
 | bnb-4bit | 6,42 | 71,67 | 59,85 | 73,01 | 53,37 | 64,48 (-1,45) | 18,71 | 16,67 |
-| bnb-8bit | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
-| bnb-dyn-4bit (este repo) | 7,31 | 72,61 | 60,04 | pendiente | pendiente | pendiente | pendiente | pendiente |
+| bnb-8bit | 10,23 | 72,44 | 60,36 | 72,74 | n/m | n/m | 18,33 | 16,36 |
+| bnb-dyn-4bit (este repo) | 7,31 | 72,61 | 60,04 | 73,29 | 55,34 | 65,32 (-0,61) | 18,52 | 16,56 |
 
-Notas sobre la medicion: ARC-TR usa 1.172 preguntas de test con log-verosimilitud por etiqueta; HellaSwag-TR usa 1.554 items con log-verosimilitud de cada final; PIQA-TR usa 1.838 items de validacion con log-verosimilitud normalizada por longitud; GSM8K-TR usa 1.319 problemas en modo 8-shot, greedy y sin penalizacion de repeticion, con coincidencia exacta del numero final; la perplejidad se calcula sobre 64 ventanas de 512 tokens. El ruido entre ejecuciones del arnes es de aproximadamente ±0,3 puntos. Estas cifras no coinciden con las de la model card original (54,35 / 58,40 / 72,91 / 51,48) porque los prompts exactos de BİLGEM no estan publicados; solo PIQA-TR se reproduce con cercania. La tabla sirve para comparar cuantizaciones entre si, no con otras clasificaciones publicas.
+Advertencia del autor: estas cifras no coinciden con las de la model card original (54,35 / 58,40 / 72,91 / 51,48) porque los prompts exactos de BİLGEM no están publicados. Solo PIQA-TR se reproduce con fidelidad. La tabla sirve para comparar cuantizaciones entre sí y con BF16 en el mismo arnés, no frente a otras leaderboards.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 7,31 GB de pesos mas 1-2 GB adicionales de margen, segun indica el autor.
-- Requiere GPU NVIDIA, ya que bitsandbytes no soporta otros aceleradores en este contexto.
-- GPU recomendadas: A100, H100 o RTX 4090 para despliegue comodo; tarjetas consumer con 10-12 GB o mas de VRAM pueden alojar el modelo con margen ajustado.
-- Cabe en GPU consumer: si, en modelos con al menos 10 GB de VRAM efectivos (por ejemplo, RTX 3080 12 GB, RTX 4070 Ti, RTX 4090) segun el tamano declarado.
-- Opciones de despliegue: transformers con bitsandbytes (device_map="auto"); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Requiere transformers >= 5 y la libreria bitsandbytes.
+- VRAM estimada: unos 7,31 GB de pesos más 1-2 GB adicionales para activaciones y overhead, según el propio autor (aproximadamente 8,3-9,3 GB en total).
+- Requiere GPU NVIDIA, ya que bitsandbytes necesita CUDA.
+- GPU recomendadas: cualquier tarjeta con 10 GB o más de VRAM; en la práctica, RTX 3080 12GB, RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100.
+- No cabe en GPUs de consumo con 8 GB o menos sin recurrir a offload a CPU.
+- Opciones de despliegue: transformers (>=5) con bitsandbytes y `device_map="auto"`. No se documentan exportaciones GGUF ni soporte para llama.cpp, Ollama o vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Avg benchmarks TR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| risorc-Bilge-9B-bnb-dyn-4bit (este) | 9,03 B | no disponible | ARC-TR 72,61; HellaSwag-TR 60,04 | bilge-community-1.0 | Hugging Face (7,31 GB) |
-| Bilge-9B-base BF16 (original) | 9,03 B | no disponible | ARC-TR 73,38; HellaSwag-TR 60,49; PIQA-TR 72,31; GSM8K-TR 57,54 | bilge-community-1.0 | Hugging Face (18,06 GB) |
-| risorc-Bilge-9B-bnb-4bit | 9,03 B | no disponible | ARC-TR 71,67; HellaSwag-TR 59,85; PIQA-TR 73,01; GSM8K-TR 53,37 | bilge-community-1.0 | Hugging Face (6,42 GB) |
+| risorc-Bilge-9B-bnb-dyn-4bit | ~9B (no verificado) | No disponible | 65,32 | bilge-community-1.0 | Hugging Face (58 descargas) |
+| BILGEM-AI/Bilge-9B-base (BF16) | ~9B (no verificado) | No disponible | 65,93 | bilge-community-1.0 | Hugging Face (oficial) |
+| risorc bnb-4bit (misma colección) | ~9B (no verificado) | No disponible | 64,48 | bilge-community-1.0 | Hugging Face |
+| risorc bnb-8bit (misma colección) | ~9B (no verificado) | No disponible | n/m | bilge-community-1.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros desarrolladores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin plantilla de chat: no responde a instrucciones conversacionales de forma nativa; para preguntas y respuestas hay que recurrir a ejemplos en el prompt.
-- La cuantizacion introduce perdida de calidad: frente a BF16, ARC-TR baja 0,77 puntos y HellaSwag-TR baja 0,45 puntos en el arnes del autor; PIQA-TR y GSM8K-TR estan pendientes de medicion para esta variante.
-- La penalizacion de repeticion de 1,1 recomendada para texto libre degrada gravemente las tareas numericas: en GSM8K-TR la puntuacion cae de 57,5 a menos de 1, por lo que debe omitirse en codigo, numeros y formatos few-shot.
-- Las cifras de benchmarks no son comparables con las de la model card original ni con otras clasificaciones publicas, ya que los prompts de BİLGEM no estan publicados.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones especificas de sesgo en la informacion disponible.
-- Idiomas limitados a turco e ingles; el rendimiento en castellano no esta evaluado ni respaldado.
-- La licencia bilge-community-1.0 (Apache-2.0 con terminos adicionales) incluye condiciones de uso aceptable que afectan al uso comercial; es necesario revisar LICENSE, NOTICE y TRADEMARK.md.
-- "Tübitak Bilge" es una marca registrada de TÜBİTAK BİLGEM; el uso del nombre en este repositorio solo identifica el origen del modelo.
-- Esta cuantizacion es no oficial y no cuenta con el respaldo ni las pruebas de TÜBİTAK ni de TÜBİTAK BİLGEM.
-- Requiere GPU NVIDIA; no hay soporte documentado para CPU ni para aceleradores de otros fabricantes.
+- Es un modelo base sin plantilla de chat: no mantiene conversaciones; para preguntas y respuestas hay que usar few-shot.
+- La cuantización es no oficial y no está respaldada ni probada por TÜBİTAK ni por TÜBİTAK BİLGEM.
+- La penalización de repetición de 1,1 recomendada para texto libre hace colapsar el rendimiento en GSM8K-TR (de 57,5 a menos de 1); para números, código y formatos few-shot debe usarse sin penalización de repetición.
+- Riesgo de alucinación inherente a un modelo base de 9B; no hay datos de alineación ni de mitigación de sesgos.
+- Soporte lingüístico limitado a turco e inglés; no se documentan otros idiomas.
+- La licencia bilge-community-1.0 incluye términos de uso aceptable adicionales a Apache-2.0 que deben revisarse antes de uso comercial.
+- La cuantización requiere GPU NVIDIA con bitsandbytes; no hay formatos alternativos (GGUF) publicados en este repo.
+- Los benchmarks del autor no son directamente comparables con los de la model card oficial por diferencias en los prompts.
+- El recuento de parámetros del repositorio no está verificado; el tamaño de 9B procede únicamente del identificador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-bnb-dyn-4bit
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Coleccion de cuantizaciones del autor: https://huggingface.co/risorc
-- Dataset de benchmarks y scripts: https://huggingface.co/datasets/risorc/risorc-Bilge-9B-quantization-benchmarks
+- Repositorio en Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-bnb-dyn-4bit
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Colección de cuantizaciones de risorc: https://huggingface.co/risorc
+- Datos brutos y scripts de benchmark: https://huggingface.co/datasets/risorc/risorc-Bilge-9B-quantization-benchmarks
 - Licencia Bilge: https://bilge.gov.tr/license
-- Conjuntos de evaluacion: https://huggingface.co/BILGEM-AI/ARC-Challenge-TR, https://huggingface.co/BILGEM-AI/Hellaswag-TR, https://huggingface.co/BILGEM-AI/PIQA-TR, https://huggingface.co/BILGEM-AI/GSM8K-TR
+- Web del cuantizador: https://risorc.com

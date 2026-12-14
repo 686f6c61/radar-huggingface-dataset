@@ -2,104 +2,103 @@
 
 ## Resumen
 
-El modelo `AbhiKesarwani/dd-hinglish-order-complaint-qwen3-1.7b-lora` es un adaptador LoRA publicado sobre el modelo base Qwen3-1.7B de Alibaba, desarrollado por AbhiKesarwani en el contexto de una prueba tecnica (Digital Darwin home assignment, seccion B). Su proposito es muy concreto: recibir un mensaje de reclamacion de pedido escrito en ingles o en hinglish (hindi transcrito en alfabeto latino) y devolver un unico objeto JSON con seis campos estructurados (`intent`, `sentiment`, `order_id`, `product_name`, `city`, `amount_inr`).
+El modelo `dd-hinglish-order-complaint-qwen3-1.7b-lora` es un adaptador LoRA publicado por AbhiKesarwani sobre el modelo base Qwen/Qwen3-1.7B. Su funcion es leer una reclamacion de pedido escrita en ingles o hinglish (hindi en alfabeto latino) y devolver un unico objeto JSON con seis campos estructurados: intencion, sentimiento, identificador de pedido, nombre de producto, ciudad y cantidad en rupias. Nace como solucion a un ejercicio practico de extraccion de informacion en el contexto de atencion al cliente para el sector del comercio electronico en la India.
 
-Se trata, por tanto, de un adaptador de extraccion de informacion, no de un modelo conversacional generico. El adaptador pesa aproximadamente 70 MB y se distribuye por separado del modelo base, que debe descargarse de forma independiente. La relevancia practica reside en que demuestra como un modelo pequeno de 1.7 mil millones de parametros, con un ajuste fino LoRA de apenas 17,4 millones de parametros entrenables (en torno al 1 % del total), puede pasar de un exact match del 33,33 % a un 91,67 % en una tarea de extraccion estructurada multilingue.
+El adaptador es pequeno (unos 70 MB) y se distribuye unicamente como pesos PEFT en safetensors; requiere descargar el modelo base Qwen3-1.7B (aproximadamente 4,1 GB en total con el adaptador). La ventana de contexto heredada del modelo base Qwen3-1.7B es de 32.768 tokens, aunque el caso de uso esta pensado para mensajes cortos de entre 30 y 120 palabras.
 
-El modelo esta pensado para mensajes cortos de soporte (30-120 palabras) y como componente de un pipeline que valide la salida por codigo o por revision humana. No esta disenado para otros dominios, otros idiomas ni otros alfabetos (por ejemplo, devanagari), ni para hilos largos de conversacion.
+Su relevancia actual radica en que demuestra un flujo de trabajo completo de ajuste fino con LoRA sobre un modelo pequeno y de licencia permisiva (Apache 2.0), con evaluacion estricta sobre un conjunto de test sintetico congelado de 240 registros. El autor reporta una mejora sustancial frente al modelo base sin ajustar: el exact match pasa del 33,33 % al 91,67 %, y el F1 de campo (micro) del 82,09 % al 97,99 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
-| Parametros totales | 1,74 mil millones (modelo base Qwen3-1.7B) |
-| Parametros activos | 17.432.576 parametros entrenables en el adaptador (aproximadamente 1,0 % del total) |
-| Longitud de contexto | no disponible (longitud maxima de entrenamiento: 768 tokens) |
-| Tipos de cuantizacion | no disponible (el adaptador se carga en float16 en CUDA y float32 en CPU) |
-| Idiomas soportados | Ingles (en) e hinglish (hi en alfabeto latino); no soporta devanagari |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen3-1.7B |
+| Parametros totales | No disponible (el adaptador ronda los 70 MB; el modelo base Qwen3-1.7B tiene 1,7 mil millones de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen3-1.7B) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el modelo base admite cuantizaciones estandar de Qwen3) |
+| Idiomas soportados | Ingles (en) e hindi en alfabeto latino, hinglish (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA compatible con PEFT) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only. El ajuste fino emplea LoRA con rango r = 16, alpha = 32 y dropout de 0,05, sin sesgo, sobre las proyecciones `q`, `k`, `v`, `o`, `gate`, `up` y `down`. El entrenamiento se realizo en una unica GPU Kaggle T4 con autocast fp16 y GradScaler, optimizador AdamW, learning rate 2e-4 con decaimiento coseno, 5 % de warm-up, batch efectivo de 16 (2 x 8), longitud maxima de 768 tokens y semilla 42. Se ejecutaron 3 epocas (300 pasos de optimizador, aproximadamente 35 minutos) con perdida calculada solo sobre la respuesta (el JSON mas el token de fin).
+El adaptador se entrena con LoRA de rango 16 y alpha no especificado en la informacion disponible, sobre el modelo Qwen3-1.7B en su revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`. Qwen3-1.7B es un transformer decoder-only denso de 1,7 mil millones de parametros con soporte nativo de modo de razonamiento (etiquetas think) que, en este caso, se desactiva durante la inferencia. El adaptador modula los pesos del modelo base para especializarlo en extraccion de informacion estructurada, sin modificar la arquitectura subyacente.
 
-Los datos de entrenamiento son completamente sinteticos: reclamaciones de pedidos en ingles e hinglish generadas por un LLM a partir de un catalogo fijo de escenarios con etiquetas sembradas, posteriormente validadas, deduplicadas y divididas por familia de escenario. El conjunto consta de 1.600 registros de entrenamiento, 240 de validacion y 240 de test, con un 40 % de hinglish en cada particion (640 / 96 / 96). El desarrollador reviso 121 registros con asistencia de IA (no anotacion independiente) y corrigio 13 etiquetas. El checkpoint publicado corresponde al paso 200, seleccionado por perdida de validacion (0,007208919964531853); la particion de test nunca se uso para entrenamiento ni seleccion.
+El conjunto de datos de entrenamiento es completamente sintetico: 2.080 reclamaciones en ingles y hinglish (40 % hinglish en cada particion), divididas en 1.600 de entrenamiento, 240 de validacion y 240 de test, con separacion por familia de escenarios. Un catalogo de escenarios con semilla fija determino las etiquetas y Claude Code (claude-sonnet-5-5) genero los mensajes. Solo 121 registros fueron revisados por el desarrollador con etiquetas sugeridas por IA (108 aceptadas, 13 corregidas), lo que constituye una verificacion asistida por IA de una muestra, no una anotacion independiente. No se incluyen datos reales de clientes. El protocolo de inferencia emplea el prompt `extract-v1`, decodificacion greedy, razonamiento Qwen3 desactivado y un maximo de 128 tokens nuevos.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada: genera un objeto JSON con exactamente seis claves en orden fijo (`intent`, `sentiment`, `order_id`, `product_name`, `city`, `amount_inr`).
+- Extraccion de informacion estructurada: genera un objeto JSON con exactamente seis claves (`intent`, `sentiment`, `order_id`, `product_name`, `city`, `amount_inr`).
 - Clasificacion de intencion en ocho categorias: `late_delivery`, `missing_item`, `damaged_item`, `wrong_item`, `refund_status`, `payment_issue`, `cancel_order`, `other`.
-- Clasificacion de sentimiento en tres clases: `positive`, `neutral`, `negative`.
-- Extraccion de entidades: identificador de pedido, nombre de producto, ciudad de entrega y cantidad en rupias (numero JSON, sin simbolo de moneda ni comas).
-- Manejo explicito de informacion ausente mediante `null` (nunca cadena vacia ni `"N/A"`).
-- Comprension de hinglish (hindi en alfabeto latino) e ingles en el mismo modelo.
-- Generacion determinista recomendada (decodificacion greedy) con modo thinking de Qwen3 desactivado y un maximo de 128 tokens nuevos.
-- No soporta tool calling ni function calling, ni razonamiento multi-paso, ni vision, ni audio.
+- Analisis de sentimiento en tres clases: `positive`, `neutral`, `negative`.
+- Extraccion de entidades: identificador de pedido, nombre de producto, ciudad de entrega y cantidad en rupias (numero JSON sin simbolo ni coma).
+- Manejo explicito de valores ausentes: devuelve `null` cuando el mensaje no contiene la entidad, en lugar de inventar valores.
+- Procesamiento bilingue: ingles y hinglish (hindi en alfabeto latino).
+- Generacion de JSON valido de forma estricta: el 100 % de las respuestas parsean como un unico objeto JSON en la evaluacion reportada.
+- No soporta tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Clasificacion automatica de tickets de soporte: el modelo lee un mensaje de reclamacion en ingles o hinglish y devuelve el `intent` y el `sentiment`, lo que permite enrutar el ticket al equipo adecuado (logistica, pagos, devoluciones) sin intervencion manual.
-- Extraccion de entidades para CRM: a partir del texto libre del cliente se obtienen `order_id`, `product_name`, `city` y `amount_inr` listos para volcar en un sistema de gestion, reduciendo la captura manual en mercados del sur de Asia donde el hinglish es comun.
-- Preprocesamiento en pipelines de analitica: la salida JSON estricta se valida por codigo y alimenta dashboards de incidencias por tipo de problema, producto o ciudad, aprovechando la alta tasa de exact match (91,67 %) en el conjunto de test.
-- Moderacion y triaje de bandeja de entrada: como primer filtro barato (modelo de 1.7 B) que etiqueta y estructura cada mensaje antes de pasarlo a un modelo mayor o a un agente humano, gracias a su bajo coste de inferencia.
-- Generacion de datos etiquetados: el adaptador puede usarse para anotar automaticamente grandes volumenes de mensajes de soporte con un esquema fijo, siempre que se revise una muestra por el riesgo de error en nombres de producto no vistos.
-- Demostracion de ajuste fino eficiente: sirve como referencia tecnica para equipos que quieran reproducir un flujo LoRA de extraccion estructurada con un presupuesto de una sola GPU T4 y menos de una hora de entrenamiento.
+- Clasificacion automatica de tickets de soporte: el modelo lee la reclamacion y asigna una de las ocho intenciones, lo que permite enrutar el ticket al equipo adecuado (logistica, pagos, devoluciones) sin intervencion manual.
+- Extraccion de identificadores de pedido: a partir de mensajes en lenguaje natural, recupera el `order_id` para enlazar el ticket con el pedido en el sistema de gestion, reduciendo errores de transcripcion manual.
+- Analisis de sentimiento para priorizacion: el campo `sentiment` permite ordenar la cola de atencion y priorizar los casos negativos, mejorando los tiempos de respuesta en reclamaciones criticas.
+- Normalizacion de importes: extrae `amount_inr` como numero JSON, lo que facilita la conciliacion con sistemas de facturacion o pasarelas de pago sin post-procesado de cadenas.
+- Soporte multilingue para el mercado indio: al cubrir ingles y hinglish, atiende a clientes que escriben en hindi romanizado, un segmento amplio en el comercio electronico indio.
+- Generacion de datos estructurados para analitica: los seis campos extraidos alimentan dashboards de incidencias por producto, ciudad o tipo de problema, permitiendo identificar patrones recurrentes (por ejemplo, retrasos concentrados en una ciudad).
+- Preprocesado en pipelines de NLP: el JSON de salida sirve como entrada limpia para sistemas posteriores de resolucion automatica o de enrutamiento basado en reglas, dado que el modelo emite un esquema fijo y validable.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre la particion de test congelada (240 registros), mismo prompt, decodificacion greedy y mismo codigo de metricas para ambos modelos; el modelo base es Qwen3-1.7B sin adaptador.
+Evaluacion sobre un conjunto de test sintetico congelado de 240 registros, con puntuacion estricta. El modelo base es Qwen3-1.7B sin ajustar con el mismo prompt, decodificacion, parser y codigo de metrica. No son mediciones sobre reclamaciones reales de clientes.
 
-| Metrica | Base | Fine-tuned |
+| Metrica | Modelo base | Modelo ajustado |
 |---|---:|---:|
-| JSON valido | 100,00 % | 100,00 % |
+| JSON valido estricto | 100,00 % | 100,00 % |
 | Validez de esquema | 99,58 % | 100,00 % |
-| Micro-F1 de campos | 82,09 % | 97,99 % |
+| F1 de campo (micro) | 82,09 % | 97,99 % |
 | Exact match | 33,33 % | 91,67 % |
+| Exact match, ingles (n = 144) | 36,81 % | 93,75 % |
+| Exact match, hinglish (n = 96) | 28,12 % | 88,54 % |
 | Macro-F1 de intencion | 85,24 % | 97,06 % |
 | Macro-F1 de sentimiento | 52,41 % | 97,00 % |
 
-Exact match por idioma:
-
-| Idioma (n) | Base | Fine-tuned |
-|---|---:|---:|
-| Ingles (144) | 36,81 % | 93,75 % |
-| Hinglish (96) | 28,12 % | 88,54 % |
+Los registros que no alcanzan exact match cayeron de 160 a 20. Las predicciones de entidades no nulas donde el valor de referencia es `null` bajaron de 126 a 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,7 B en float16 ocupa en torno a 3,5 GB de pesos; sumando el adaptador (unos 70 MB) y el cache KV para 768-1024 tokens, se puede operar con aproximadamente 4-5 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el propio autor entreno en una Kaggle T4 (16 GB). Funciona tambien en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090).
-- Opciones de despliegue: carga directa con `transformers` + `peft` (float16 en CUDA, float32 en CPU), CLI `predict.py` del repositorio del proyecto; al ser un adaptador PEFT, es compatible con frameworks que soporten LoRA (vLLM, TGI) fusionando previamente el adaptador con el modelo base.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo base Qwen3-1.7B en float16 requiere aproximadamente 3,4 GB de VRAM; en float32, unos 6,8 GB. El adaptador anade unos 70 MB.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para float16. Una RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes; el modelo es muy ligero.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas de VRAM.
+- Opciones de despliegue: el autor proporciona el script `predict.py` del repositorio GitHub; tambien puede cargarse con la libreria PEFT de Hugging Face. No hay confirmacion de soporte especifico para vLLM, llama.cpp, Ollama o TGI con este adaptador.
+- Latencia y throughput: en CPU (float32) la generacion tardo aproximadamente 19-20 segundos por reclamacion en una ejecucion de nueve entradas, excluyendo la carga del modelo. La ruta GPU de `predict.py` no fue ejecutada por el autor, por lo que no hay datos de latencia en GPU.
+- Nota: en Windows, el `torch==2.15.0` fijado desde PyPI es solo CPU; en Linux es una build CUDA que requiere un driver NVIDIA reciente.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3-1.7B + LoRA) | 1,74 B (17,4 M entrenables) | no disponible (entrenado a 768) | Extraccion JSON en ingles/hinglish | Apache 2.0 | Hugging Face (adaptador) |
-| Qwen/Qwen3-1.7B (base) | 1,74 B | no disponible | LLM generico | Apache 2.0 | Hugging Face |
-| Otros adaptadores LoRA de extraccion | no disponible | no disponible | Extraccion de informacion | variable | Hugging Face |
+| dd-hinglish-order-complaint-qwen3-1.7b-lora | 1,7 B (base) + adaptador | 32.768 tokens | Extraccion JSON de reclamaciones en ingles/hinglish | Apache 2.0 | Hugging Face (adaptador) |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | 32.768 tokens | Generacion de texto general, razonamiento | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B | 4 B | 32.768 tokens | Generacion de texto general, razonamiento | Apache 2.0 | Hugging Face |
+| Modelos de extraccion de informacion genericos (p. ej. variantes de Qwen2.5 ajustadas) | Variable | Variable | Extraccion estructurada generica | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores de extraccion de informacion en la informacion proporcionada.
+El adaptador se distingue por su especializacion estrecha (seis campos fijos, dos idiomas) y por un exact match del 91,67 % en su dominio, frente al 33,33 % del modelo base. Un modelo mayor como Qwen3-4B tendria mas capacidad general pero no estaria especializado en este esquema ni en hinglish de reclamaciones. No se dispone de datos de benchmarks de los modelos alternativos en esta tarea concreta.
 
 ## Limitaciones y advertencias
 
-- 20 de los 240 registros de test no son exactamente correctos; los errores por campo se distribuyen en intencion (7), sentimiento (7), `product_name` (6), ciudad (1), cantidad (1) y `order_id` (0).
-- Los 6 errores de `product_name` se producen en nombres nunca vistos como etiqueta de entrenamiento (por ejemplo, `mixer grinder jar` devuelto como `mixer grinder`, con perdida del numero de modelo).
-- Frontera difusa en sentimiento: los mensajes factuales sin palabras emocionales se etiquetan de forma inconsistente incluso entre anotadores; varias de las etiquetas doradas restantes son casos limite.
-- Confusiones recurrentes de intencion entre `missing_item`, `wrong_item` y `damaged_item`, y entre `other` y `late_delivery` en comentarios dirigidos a un agente.
-- Solo soporta ingles y hinglish en alfabeto latino; no maneja devanagari ni otros idiomas o dominios.
-- Disenado para mensajes cortos de 30-120 palabras; no es adecuado para hilos largos ni conversaciones multi-turno.
-- Todos los datos de entrenamiento son sinteticos y solo 121 registros fueron revisados con asistencia de IA, no con anotacion independiente; puede haber sesgos derivados del catalogo de escenarios generado por LLM.
-- No debe usarse para decisiones automatizadas sin revision: el propio autor lo plantea como componente validado por codigo o por una persona.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen3-1.7B, cuya licencia tambien debe respetarse.
-- El adaptador debe cargarse con la revision fijada del modelo base (`70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`) y con el prompt `extract-v1` del proyecto para reproducir los resultados; otro prompt o decodificacion puede degradar la calidad.
+- Entrenado exclusivamente con datos sinteticos: no se ha evaluado sobre reclamaciones reales de clientes, por lo que el rendimiento en produccion puede diferir del reportado.
+- Dominio restringido: solo reclamaciones de pedidos en ingles o hinglish; no esta pensado para otros dominios, idiomas o alfabetos (por ejemplo, devanagari).
+- Longitud limitada: disenado para mensajes cortos de 30 a 120 palabras; no para hilos largos de conversacion.
+- Requiere el prompt `extract-v1` del proyecto: cargar el adaptador y enviar un mensaje sin ese prompt (por ejemplo, en un chat generico) no reproduce los resultados.
+- Riesgo de alucinacion: aunque el modelo devuelve `null` cuando falta una entidad, no hay garantia de correccion; el autor recomienda verificar la salida con codigo o una persona.
+- No apto para decisiones automatizadas sin revision: el propio autor lo desaconseja para cualquier uso que requiera correccion garantizada.
+- Verificacion de datos limitada: solo 121 registros fueron revisados por el desarrollador con etiquetas sugeridas por IA, lo que no constituye una anotacion independiente.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-1.7B tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- El adaptador solo se publica como pesos PEFT; no se distribuye como modelo completo ni en formatos GGUF.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/AbhiKesarwani/dd-hinglish-order-complaint-qwen3-1.7b-lora
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio del proyecto (codigo, prompt `extract-v1`, CLI `predict.py`): https://github.com/AbhiKesarwani/Digital-Darwin-Home-Assignment
+- Hugging Face: https://huggingface.co/AbhiKesarwani/dd-hinglish-order-complaint-qwen3-1.7b-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Repositorio GitHub del proyecto: https://github.com/AbhiKesarwani/Digital-Darwin-Home-Assignment (carpeta `section_b/`)

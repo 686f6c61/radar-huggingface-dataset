@@ -2,88 +2,88 @@
 
 ## Resumen
 
-LORTrace adapters es una colección de nueve adaptadores LoRA entrenados por Arash Karimadini (usuario `arashlove` en Hugging Face) para detección de anomalías en series temporales del mercado eléctrico australiano. Los adaptadores se ajustan sobre nueve modelos base distintos, desde SmolLM2-135M hasta Mistral-7B-v0.3 y Cosmos-Reason1-7B, mediante predicción de siguiente token no supervisada sobre ventanas serializadas del mercado AEMO NSW1. Replican exactamente los adaptadores que generaron los resultados de anomalías publicados en el proyecto LORTrace.
+LORTrace LoRA adapters es una colección de quince adaptadores LoRA publicados por el usuario arashlove (proyecto LORTrace) que se acoplan a distintos modelos base de lenguaje de entre 135 millones y 8.000 millones de parámetros. El objetivo no es la generación de texto generalista, sino la detección de anomalías en series temporales del mercado eléctrico australiano (AEMO NSW1), mediante predicción de siguiente token sobre ventanas serializadas del mercado.
 
-El repositorio no contiene modelos completos, sino pesos PEFT (LoRA r=16) más el tokenizer correspondiente; cada adaptador descarga automáticamente su modelo base desde el Hub al cargarse. El tamaño total del repositorio es de 0,8 GB, coherente con nueve conjuntos de adaptadores pequeños. El proyecto se orienta a investigadores y desarrolladores que quieran reproducir o reutilizar la técnica de detección de anomalías en series temporales mediante modelos de lenguaje.
+Cada adaptador se ha entrenado de forma no supervisada sobre 20.000 ventanas de datos históricos de AEMO NSW1 (2015-2021) con una configuración LoRA homogénea (r=16, α=16, 300 pasos, longitud máxima 4096 tokens) y base cuantizada en 4 bits. El repositorio ocupa 1,6 GB y se distribuye bajo la librería PEFT, con licencia mixta heredada de cada modelo base (Apache-2.0, Gemma Terms of Use, Llama 3.1 Community License y NVIDIA Open Model License).
 
-La relevancia radica en el enfoque: en lugar de arquitecturas específicas de series temporales, se serializan ventanas de datos de mercado y se usan LLMs con LoRA para la predicción. La colección incluye tanto modelos con licencia Apache-2.0 como adaptadores derivados de Gemma (Gemma Terms of Use) y de NVIDIA Cosmos-Reason1-7B (NVIDIA Open Model License), por lo que la licencia es mixta y hereda las restricciones de cada modelo base.
+La relevancia de esta publicación radica en que permite reproducir exactamente las puntuaciones de anomalía de referencia del proyecto LORTrace sobre quince backbones distintos, lo que facilita la comparación sistemática de arquitecturas y tamaños en una tarea industrial concreta: la monitorización de reservas y eventos de falta de reserva (LOR) en el mercado eléctrico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelos transformer base (SmolLM2, Gemma, Qwen2.5, SmolLM, Mistral, Cosmos-Reason1) |
-| Parámetros totales | No disponible (depende del modelo base; rango de 135M a 7B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (longitud máxima de secuencia de entrenamiento) |
-| Tipos de cuantización | Base en 4-bit (bnb-4bit, formato UnsloTH); adaptadores en safetensors |
-| Idiomas soportados | No disponibles |
-| Licencia | Mixta: Apache-2.0 (SmolLM2, Qwen2.5, SmolLM, Mistral), Gemma Terms of Use (gemma-3-270m, gemma-2-2b), NVIDIA Open Model License (Cosmos-Reason1-7B) |
-| Formato de pesos | PEFT adapter en safetensors + tokenizer; modelo base descargado desde el Hub |
+| Arquitectura | LoRA (PEFT) sobre modelos transformer de distintos backbones (SmolLM2, Gemma, Qwen2.5, Mistral, Cosmos-Reason1, Llama 3.1) |
+| Parametros totales | Adaptadores LoRA con r=16, α=16 sobre quince backbones de 135M a 8B; el tamaño total del repo es 1,6 GB |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 4096 tokens (longitud máxima de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | Base cuantizada en 4 bits (bnb-4bit) durante el entrenamiento; los adaptadores son PEFT en safetensors |
+| Idiomas soportados | No disponible (los backbones tienen capacidades multilingües, pero la tarea es numérica/serializada) |
+| Licencia | Mixta según backbone: Apache-2.0, Gemma Terms of Use, Llama 3.1 Community License, NVIDIA Open Model License |
+| Formato de pesos | PEFT (safetensors) con tokenizer incluido |
 
 ## Arquitectura y entrenamiento
 
-Cada adaptador es un LoRA con rango 16, alpha 16 y dropout 0, aplicado a las proyecciones `q, k, v, o, gate, up, down_proj`. El modelo base se mantiene en cuantización 4-bit (variantes `unsloth/*-bnb-4bit`), con longitud máxima de secuencia 4096 tokens. El entrenamiento usó 20.000 ventanas del mercado AEMO NSW1 entre 2015 y 2021, sin filtrado basado en LOR, con semilla 3407, 300 pasos, learning rate 2e-4 con schedule lineal, 5 pasos de warm-up, weight decay 1e-3, AdamW de 8 bits y batch efectivo de 8.
+Los adaptadores se entrenaron con LoRA (r=16, α=16, dropout 0) aplicado a las proyecciones `q, k, v, o, gate, up, down_proj` de cada backbone, manteniendo la base congelada en cuantización de 4 bits. El entrenamiento usó predicción de siguiente token no supervisada sobre ventanas serializadas del mercado AEMO NSW1 (2015-2021), sin filtrado basado en eventos LOR, con 20.000 ventanas (semilla 3407), 300 pasos, tasa de aprendizaje 2e-4 con schedule lineal, 5 pasos de warm-up, weight decay 1e-3, AdamW de 8 bits y batch efectivo de 8.
 
-El objetivo es predictivo no supervisado: predicción del siguiente token sobre las ventanas serializadas, de modo que las anomalías se detectan por elevada perplejidad o error de predicción. No se menciona RLHF ni DPO. No hay innovaciones de decodificación especulativa ni atención lineal; la innovación es el uso de LLMs como detector de anomalías por serialización de series temporales. Los adaptadores de Mistral-7B no conservan su `training_metrics.json`.
+Los adaptadores para los backbones de mayor tamaño (`gemma-3-1b-base`, `SmolLM2-1.7B`, `gemma-2-2b`, `gemma-2-2b-base`, `Qwen2.5-7B`, `Qwen2.5-VL-7B-Instruct` y `Llama-3.1-8B`) se entrenaron en una NVIDIA L40S con un entorno bloqueado mediante `uv.lock`. Para `mistral-7b-v0.3` no se conservó `training_metrics.json`. La innovación principal no reside en la arquitectura, sino en el enfoque de reutilizar modelos de lenguaje como detectores de anomalías en series temporales serializadas y en ofrecer quince backbones comparables bajo una misma configuración de entrenamiento.
 
 ## Capacidades
 
-- Detección de anomalías en series temporales del mercado eléctrico (AEMO NSW1) mediante predicción de siguiente token sobre ventanas serializadas.
-- Reproducción de los scores de anomalías publicados en el proyecto LORTrace (modo `rescore`).
-- Nueve variantes con distintos compromisos tamaño/rendimiento (de 135M a 7B parámetros) para elegir según recursos.
-- Predicción de siguiente token sobre texto serializado de datos de mercado.
-- Fine-tuning adicional posible al ser adaptadores PEFT (se puede reentrenar sobre otros backbones).
-- No se documenta soporte de tool calling, function calling, agentes ni visión; el uso previsto es análisis de series temporales.
-- Capacidades multilingües no disponibles.
+- Detección de anomalías no supervisada en series temporales del mercado eléctrico AEMO NSW1 mediante perplejidad/puntuación de predicción de siguiente token.
+- Predicción de siguiente token sobre ventanas serializadas de hasta 4096 tokens.
+- Reutilización de las capacidades de razonamiento y modelado de secuencias de cada backbone (los adaptadores no eliminan las capacidades del modelo base).
+- Compatibilidad con PEFT para carga dinámica del adaptador sobre la base cuantizada en 4 bits.
+- Reproducción de puntuaciones de anomalía de referencia sobre quince backbones distintos.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento específicas de los adaptadores; dependen del backbone subyacente.
 
 ## Casos de uso
 
-- Investigación en detección de anomalías: usar los adaptadores como línea base para comparar métodos de detección sobre ventanas del mercado NSW1, cargando el backbone correspondiente.
-- Reproducción de resultados: ejecutar `scripts/reproduce.py --mode rescore` para regenerar los scores publicados y validar el pipeline.
-- Prototipado con modelos pequeños: SmolLM2-135M o gemma-3-270m permiten probar el enfoque en hardware modesto antes de escalar a los backbones de 1.5B–7B.
-- Despliegue ligero en producción: los adaptadores de 135M–360M pueden ejecutarse en CPU o GPU consumer para monitorización de series con presupuesto reducido.
-- Extensión a otros mercados eléctricos: reentrenar los adaptadores LoRA sobre ventanas serializadas de otros mercados o periodos, aprovechando que el pipeline PEFT es reutilizable.
-- Comparativa de backbones: evaluar cómo varía la calidad de detección entre familias (SmolLM, Qwen, Mistral, Gemma, Cosmos) con la misma configuración de entrenamiento.
+- Monitorización de eventos de falta de reserva (LOR) en el mercado eléctrico australiano: los adaptadores se aplican sobre ventanas serializadas de NSW1 para puntuar anomalías y señalar episodios de estrés de reserva, replicando las puntuaciones de referencia del proyecto LORTrace.
+- Investigación comparativa de backbones para detección de anomalías: al compartir configuración de entrenamiento y datos, permiten comparar de forma controlada cómo distintos tamaños y familias (SmolLM2, Gemma, Qwen, Mistral, Llama) modelan series temporales.
+- Prototipado rápido en entornos con recursos limitados: los adaptadores sobre SmolLM2-135M, gemma-3-270m o Qwen2.5-0.5B caben en GPU de consumo con cuantización de 4 bits y permiten validar pipelines antes de escalar a backbones de 7-8B.
+- Reproducción de resultados científicos: el repositorio incluye scripts (`reproduce.py --mode rescore`) y `training_metrics.json` para regenerar las puntuaciones de anomalía publicadas.
+- Integración en pipelines de monitorización industrial: los adaptadores PEFT pueden cargarse sobre la base descargada automáticamente desde el Hub y ejecutarse en lotes sobre ventanas de 4096 tokens para puntuar series históricas.
+- Evaluación de transferencia entre dominios: el mismo esquema LoRA puede reentrenarse sobre otros mercados o series temporales serializadas, usando esta colección como línea base de comparación.
+- Detección de anomalías en datos tabulares serializados: el enfoque de serializar registros como texto es aplicable a otros dominios con series numéricas y eventos raros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona "published anomaly scores" y un `training_metrics.json` por carpeta (excepto Mistral-7B), pero no se proporcionan cifras en la información facilitada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del backbone. SmolLM2-135M y gemma-3-270m caben en menos de 2 GB en 4-bit; Qwen2.5-0.5B y SmolLM2-360M en torno a 2–4 GB; Qwen2.5-1.5B y SmolLM-1.7B en torno a 3–6 GB; gemma-2-2b en torno a 4–6 GB; Mistral-7B y Cosmos-Reason1-7B en torno a 8–12 GB en 4-bit.
-- GPU recomendadas: los backbones de 7B en 4-bit requieren al menos 12 GB (RTX 4090, A100, H100); los de 135M–2B funcionan en GPUs consumer (RTX 3060/4070 o superiores).
-- Consumer GPU: sí para SmolLM2-135M (incluso CPU), gemma-3-270m, SmolLM2-360M, Qwen2.5-0.5B, Qwen2.5-1.5B, SmolLM-1.7B y gemma-2-2b; los de 7B requieren GPU de 12 GB o más.
-- Despliegue: PEFT con PyTorch/Transformers, carga vía `adapter_config.json` y `scripts/download_assets.py --weights`; sin documentación específica de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: depende del backbone. Con base en 4 bits, los modelos de 135M-0.5B requieren menos de 1 GB; los de 1-2B, entre 1 y 2 GB; los de 7-8B, entre 5 y 7 GB aproximadamente (sin contar overhead de activaciones).
+- GPU recomendadas: NVIDIA L40S (usada en el entrenamiento de los adaptadores grandes); A100/H100 para lotes grandes; RTX 4090 y RTX 3090 suficientes para los backbones de 7-8B en 4 bits.
+- GPU de consumo: los adaptadores sobre SmolLM2-135M, gemma-3-270m, SmolLM2-360M y Qwen2.5-0.5B caben en cualquier GPU con 4-6 GB de VRAM (RTX 3060, RTX 4060, incluso CPU con llama.cpp).
+- Opciones de despliegue: PEFT (carga nativa), transformers con bitsandbytes para la base en 4 bits; los backbones pequeños pueden convertirse a GGUF y ejecutarse con llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; dependen del backbone, la cuantización y el hardware.
 
 ## Comparativa con modelos similares
 
-| Aspecto | LORTrace adapters | Modelos específicos de anomalías (no disponible) | LLMs base sin adaptar |
-|---|---|---|---|
-| Parámetros | 135M–7B según backbone | No disponible | 135M–7B |
-| Contexto | 4096 tokens | No disponible | Varía por base |
-| Enfoque | LoRA para series temporales por predicción de tokens | No disponible | Generación de texto general |
-| Licencia | Mixta (Apache-2.0, Gemma, NVIDIA) | No disponible | Según base |
-| Disponibilidad | Hugging Face (pesos PEFT) | No disponible | Hugging Face |
+| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LORTrace LoRA adapters | LoRA sobre 15 backbones para detección de anomalías en AEMO NSW1 | 135M-8B (según backbone) | 4096 | Mixta según backbone | Hugging Face (arashlove/lortrace-adapters) |
+| Chronos (Amazon) | Modelo de series temporales preentrenado | 20M-710M | Variable | Apache-2.0 | Hugging Face |
+| TimesFM (Google) | Modelo fundacional de series temporales | 200M | Variable | Apache-2.0 | Hugging Face |
+| Moirai (Salesforce) | Modelo fundacional de series temporales | 14M-311M | Variable | Apache-2.0 | Hugging Face |
 
-No se dispone de comparativas cuantitativas con otros detectores de anomalías ni con los backbones sin adaptar en la información proporcionada.
+La diferencia clave es que LORTrace no entrena un modelo de series temporales desde cero, sino que adapta modelos de lenguaje mediante LoRA sobre datos serializados, lo que permite aprovechar el modelado de secuencias de backbones ya existentes y comparar familias arquitectónicas bajo una misma configuración.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: los adaptadores derivados de Gemma están sujetos a Gemma Terms of Use, con restricciones de uso; los de Cosmos-Reason1-7B a la NVIDIA Open Model License; el uso comercial requiere revisar cada licencia base.
-- El temario está limitado al mercado AEMO NSW1 (2015–2021); el rendimiento fuera de ese dominio no está validado.
-- No hay información sobre sesgos, idiomas ni alucinación; al ser un detector de anomalías por perplejidad, un umbral mal calibrado puede generar falsos positivos o negativos.
-- Los adaptadores de Mistral-7B no incluyen `training_metrics.json`, lo que dificulta la auditoría del entrenamiento.
-- Los adaptadores no son modelos completos: sin el backbone correspondiente no funcionan, y la licencia final depende de ambos.
-- No se documentan la licencia de uso comercial específica ni el pipeline de despliegue en producción más allá de los scripts del repositorio.
-- Los datos de entrenamiento (`arashlove/aemo-nem-lor`, CC BY 4.0) exigen citación si se usan los adaptadores.
+- Licencia mixta: cada adaptador hereda la licencia de su backbone. Los derivados de Gemma están sujetos a Gemma Terms of Use con restricciones de uso; el de Llama 3.1, a la Llama 3.1 Community License y su Acceptable Use Policy; el de Cosmos-Reason1, a la NVIDIA Open Model License. Verificar antes de uso comercial.
+- Dominio muy específico: los adaptadores están entrenados solo sobre AEMO NSW1 (2015-2021) y no se ha validado su transferencia a otros mercados o periodos.
+- Riesgo de alucinación y falsos positivos: al basarse en perplejidad de predicción de siguiente token, las puntuaciones de anomalía pueden verse afectadas por cambios de distribución no relacionados con eventos LOR.
+- Contexto limitado a 4096 tokens: ventanas más largas requieren truncado o segmentación.
+- Idiomas no documentados: la tarea es numérica/serializada, pero no se especifica el comportamiento multilingüe de los adaptadores.
+- `mistral-7b-v0.3` carece de `training_metrics.json`, lo que limita la reproducibilidad completa de ese adaptador.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema muy reducido, sin validación externa conocida.
+- La base se descarga automáticamente desde el Hub al cargar el adaptador, lo que requiere conectividad y aceptar las licencias de cada backbone.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/arashlove/lortrace-adapters
-- Repositorio GitHub LORTrace: https://github.com/arashlove/LORTrace
+- Repositorio del proyecto LORTrace: https://github.com/arashlove/LORTrace
 - Dataset AEMO NEM LOR: https://huggingface.co/datasets/arashlove/aemo-nem-lor
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- README de licencia: https://huggingface.co/arashlove/lortrace-adapters/blob/main/README.md
+- Llama 3.1 Community License: https://www.llama.com/llama3_1/license/

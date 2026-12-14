@@ -2,107 +2,100 @@
 
 ## Resumen
 
-El modelo `aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw` es una cuantizacion FITQ de 6.00 bits por peso (bpw) del drafter especulativo DFlash2 asociado a Qwen4-35B-A3B, un modelo MoE de la familia Qwen4. No se trata de un modelo generativo autonomo, sino de un componente auxiliar de decodificacion especulativa que acelera la inferencia del modelo objetivo Qwen4-35B-A3B cuando se ejecuta sobre el motor TensorFold. Lo desarrolla aktor-lab (Lasse / Maxrio9 y Niklas Lenz / Nipale-ai, coautores a partes iguales) y se distribuye bajo licencia "other" con pesos en formato propietario `.fitq`.
+Este repositorio contiene un drafter de decodificación especulativa DFlash2 cuantizado en formato FITQ (tensorfold) a 6.00 bits por peso (bpw), preparado por aktor-lab para emparejarse con los modelos objetivo Qwen4-35B-A3B también cuantizados en FITQ. No es un modelo de lenguaje completo, sino el componente "drafter" que propone tokens candidatos que luego son verificados por el modelo objetivo Qwen4-35B-A3B. Su función es acelerar la decodificación reduciendo la lectura de pesos del drafter de 0.51 GiB (BF16) a 0.28 GiB, acortando cada ronda de borrador sin alterar la tasa de aceptación.
 
-La relevancia de esta publicacion es puramente de eficiencia: reduce las lecturas de pesos del drafter de 0.51 GiB (BF16) a 0.28 GiB, lo que acorta cada ronda de borrador sin alterar la tasa de aceptacion. En pruebas sobre DGX Spark con el objetivo a 4.00 bpw, la decodificacion mono-stream mejora un +7.76 % (75.17 frente a 69.58 tok/s) con paridad exacta de salida (48/48 peticiones, 6.144/6.144 IDs identicos). El repositorio ocupa 0.5 GB y contiene un unico fichero `drafter.fitq` de 455.7 MB mas el `config.json` obligatorio.
+El modelo base original es Qwen/Qwen4-35B-A3B, una arquitectura MoE (mixture of experts) de la familia Qwen4, y el drafter proviene de RadixArk/Qwen4-35B-A3B-Dflash2 en BF16. La cuantización FITQ t6 emplea trellis partido, bloques de entrada Hadamard de hasta 4.096 y escalas de fila en fp16, con 47 lineales cuantizados y 34 tensores exactos de normalización y selección. El autor reporta paridad exacta de salida frente al objetivo sin cuantizar en las pruebas realizadas.
 
-Es importante subrayar que este artefacto no es un modelo de chat ni de generacion de texto por si mismo: es un drafter de decodificacion especulativa que debe emparejarse con los objetivos Qwen4-35B-A3B cuantizados con FITQ en TensorFold. La model card no proporciona informacion sobre arquitectura del modelo base, numero de parametros, contexto ni idiomas del Qwen4-35B-A3B original.
+La relevancia actual radica en que permite acelerar la inferencia de un MoE de 35B parámetros con 3B activos en hardware Blackwell (DGX Spark GB10, RTX 5090, RTX PRO 6000), con ganancias medidas de hasta +7,76 % en decodificación single-stream y paridad de tokens verificada. El repositorio pesa 0,5 GB y acumula 1.877 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificacion especulativa DFlash2 (arbol de verificacion) sobre objetivo Qwen4 MoE (`model_type=qwen4_moe`) |
-| Parametros totales | no disponible (el fichero pesa 455.7 MB a 6.00 bpw) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible para el drafter; el objetivo FITQ soporta 64K, 128K y 256K segun los receipts |
-| Tipos de cuantizacion | FITQ t6 (6.00 bpw), split-trellis con bloques Hadamard de entrada <= 4.096 y escalas de fila fp16 |
+| Arquitectura | DFlash2 speculative drafter (trellis cuantizado) para objetivo Qwen4 MoE |
+| Parametros totales | no disponible (drafter; el objetivo Qwen4-35B-A3B tiene 35B) |
+| Parametros activos | no disponible (objetivo MoE con 3B activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FITQ t6 (6.00 bpw), trellis partido, escalas de fila fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | other (recetas y receipts Apache-2.0; pesos del drafter con licencia aparte, ver "Credits & license") |
-| Formato de pesos | `.fitq` (formato propietario de TensorFold) + `config.json` obligatorio |
+| Licencia | other (pesos del drafter; recetas y tarjeta Apache-2.0) |
+| Formato de pesos | drafter.fitq (455,7 MB) + config.json obligatorio |
 
 ## Arquitectura y entrenamiento
 
-El drafter DFlash2 es un componente de decodificacion especulativa que propone tokens candidatos en un arbol de verificacion; el modelo objetivo Qwen4-35B-A3B los valida y acepta o rechaza. La cuantizacion FITQ t6 aplicada aqui usa 47 lineales t6 con trellis partido, bloques Hadamard de entrada de hasta 4.096 elementos y escalas de fila en fp16, mas 47 vectores de signo y 34 tensores exactos de normalizacion y selectores (128 registros en total). No se uso calibracion: el proceso es round-to-trellis sin datos de calibracion, de modo que el drafter no puede alterar la salida del objetivo porque TensorFold verifica cada token borrador contra el objetivo.
+El drafter DFlash2 es un componente de decodificación especulativa que propone tokens candidatos para que el modelo objetivo Qwen4-35B-A3B los verifique. La cuantización FITQ t6 aplica trellis partido con bloques de entrada Hadamard de hasta 4.096 elementos y escalas de fila en fp16, generando 128 registros: 47 lineales t6, 47 vectores de signo y 34 tensores exactos de normalización y selección. El proceso de cuantización no requiere datos de calibración (round-to-trellis), lo que garantiza que el drafter no puede alterar la salida del objetivo, ya que TensorFold verifica cada token propuesto contra el modelo objetivo.
 
-El proceso de cuantizacion tardo 181 s en una DGX Spark. El fichero resultante tiene SHA-256 `47406efe770a3b00ac54301d9919763f670ae1b4f572ed1419ec26e3cd39e9b2` y deriva del BF16 `RadixArk/Qwen4-35B-A3B-Dflash2` (`model.safetensors` SHA-256 `50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d`). La verificacion `fitq verify` reporta 128/128 payloads y 102.144 escalas sin errores ni avisos.
+El drafter original proviene de RadixArk/Qwen4-35B-A3B-Dflash2 en BF16 (model.safetensors con SHA-256 50dd263e...). El config.json del repositorio es byte-idéntico al de la fuente RadixArk y es obligatorio junto a drafter.fitq para que TensorFold cargue la arquitectura. El tiempo de cuantización reportado es de 181 segundos en una DGX Spark. La verificación `fitq verify` confirma 128/128 payloads y 102.144 escalas sin errores.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa del objetivo Qwen4-35B-A3B en TensorFold, con arbol de verificacion DFlash2 y paridad exacta de salida.
-- Reduccion de lecturas de pesos del drafter (0.51 GiB a 0.28 GiB) manteniendo la tasa de aceptacion.
-- Carga directa sobre cualquier tier FITQ de Qwen4-35B-A3B sin flags adicionales (`model_type=qwen4_moe`).
-- Compatibilidad con offload de expertos en frio (Phase 1/2 Cold-Expert Offload) en GPUs `sm_120`, con no regresion verificada (`KL=0.0`).
-- Soporte de contexto largo en el objetivo: 64K, 128K y 256K segun los receipts de rendimiento.
-- No es un modelo de generacion autonoma: no tiene capacidades propias de texto, codigo, vision ni tool calling. Todas las capacidades generativas pertenecen al objetivo Qwen4-35B-A3B.
+- Aceleración de decodificación especulativa para modelos Qwen4-35B-A3B cuantizados en FITQ.
+- Generación de borradores de tokens verificados contra el objetivo con paridad exacta (48/48 solicitudes, 6.144/6.144 IDs sin discrepancias en pruebas greedy).
+- Compatibilidad con decodificación single-stream y por lotes (c=1, c=4, c=8).
+- Soporte de visión en el pipeline de referencia (pruebas con JPEG y WebP vía `--vision` HTTP 200).
+- Emparejamiento automático con `model_type=qwen4_moe` sin flags adicionales.
+- No es un modelo de chat ni de generación autónoma; su función es exclusivamente la aceleración de inferencia.
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia sobre Qwen4-35B-A3B: emparejar este drafter con el objetivo FITQ a 4.00 bpw en TensorFold para mejorar el throughput mono-stream un +7.76 % en DGX Spark, sin cambiar la salida.
-- Despliegue en GPU de consumo con 16 GB: el receipt de RTX 5060 Ti 16 GB reporta 126.67 tok/s en codigo y 98.96 tok/s en prosa a 128K con `L=128`, lo que permite servir el objetivo en hardware de gama media.
-- Ajuste fino del presupuesto de VRAM en produccion: la reduccion de 0.28 GiB frente a 0.51 GiB libera espacio para cache KV o para el propio objetivo en GPUs con memoria ajustada.
-- Inferencia multi-stream (c=4, c=8): el drafter mantiene mejoras del +2.72 % y +1.56 % respectivamente, adecuado para servidores con batching concurrente.
-- Contextos largos (128K-256K): util para tareas de recuperacion y resumen de documentos extensos sobre el objetivo, con NIAH y soak PASS reportados en los receipts.
-- Entornos con offload de expertos: en configuraciones de 24 GB o 16 GB con Cold-Expert Offload, el drafter mantiene paridad exacta (`KL=0.0`) y no regresion, util para servir el objetivo en GPUs por debajo de su huella completa.
-- Reproducibilidad y auditoria: los receipts publicados permiten verificar bit a bit la paridad de salida y las cifras de rendimiento antes de adoptar el artefacto en un pipeline.
+- Aceleración de servidores de inferencia: desplegar el drafter junto al objetivo Qwen4-35B-A3B FITQ en TensorFold para reducir la latencia por token en decodificación single-stream, con ganancias medidas de +7,76 % en DGX Spark.
+- Servicio de chat de baja latencia: usar el drafter en configuraciones c=1 para conversaciones interactivas donde el tiempo hasta el primer token y el throughput importan, manteniendo paridad exacta de salida.
+- Despliegue en hardware Blackwell: aprovechar la compatibilidad verificada con sm_120a y sm_121a (RTX 5090, RTX PRO 6000, DGX Spark GB10) para inferencia en estaciones de trabajo y nodos compactos.
+- Pipelines con requisitos de reproducibilidad: emplear la verificación de tokens contra el objetivo para garantizar que la salida sea idéntica a la del modelo sin cuantizar, útil en entornos regulados.
+- Procesamiento por lotes de contexto largo: usar el drafter en configuraciones c=4 y c=8 con contexto extendido (pruebas con 16.404 y 32.757 tokens HTTP 200) para cargas de trabajo de documentos largos.
+- Inferencia multimodal ligera: integrar el drafter en pipelines que procesan imágenes JPEG y WebP junto con texto, aprovechando el soporte de visión del objetivo.
+- Investigación en decodificación especulativa: servir como referencia reproducible para estudiar el impacto de la cuantización trellis en la tasa de aceptación y el throughput.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de rendimiento de decodificacion y prefill del conjunto objetivo + drafter, no de tareas generativas (MMLU, HumanEval, GSM8K no se reportan).
-
-| Escenario | Metrica | Resultado |
-|---|---|---|
-| DGX Spark, objetivo 4.00 bpw, mono-stream | tok/s frente a drafter BF16 | 75.17 vs 69.58 (+7.76 %, IC 95 % +3.47 % a +9.01 %) |
-| DGX Spark, c=4 | Mejora | +2.72 % |
-| DGX Spark, c=8 | Mejora | +1.56 % |
-| DGX Spark, paridad exacta | Peticiones / IDs | 48/48, 6.144/6.144, 0 discrepancias |
-| RTX 5060 Ti 16 GB, 128K `L=128` | Codigo / prosa | 126.67 / 98.96 tok/s |
-| RTX 5060 Ti 16 GB, 128K `L=136` | Codigo / prosa | 154.32 / 122.53 tok/s (+15.5 % vs DGX Spark en prosa) |
-| RTX 5060 Ti 16 GB, 64K `L=144` | Codigo / prosa | 138.42 / 106.24 tok/s |
-| RTX 5060 Ti 16 GB, 256K `L=96` | Codigo / prosa | 106.72 / 85.29 tok/s |
-| DGX Spark, c=1 (pin `b2e11b03e`) | Codigo / prosa / conv / structured | 152.01 / 105.75 / 101.95 / 166.33 tok/s |
-| DGX Spark, prefill 4K / 32K | Mejora | +9.74 % (4.566,2 tok/s) / +12.50 % (5.802,5 tok/s) |
-| RTX PRO 4500 32 GB, c=8 | Codigo | 1.049,19 tok/s (+11.82 %) |
-| RTX PRO 4500 32 GB, prefill 4K / 16K | Mejora | +2.39 % / +2.31 % |
+| Prueba | Resultado |
+|---|---|
+| Decodificación single-stream (DGX Spark, objetivo 4.00 bpw) | 75,17 vs 69,58 tok/s (+7,76 %, IC 95 % +3,47 % a +9,01 %) |
+| c=4 | +2,72 % |
+| c=8 | +1,56 % |
+| Paridad greedy (48 solicitudes, 8.192 IDs) | 48/48, 6.144/6.144 IDs, 0 discrepancias |
+| ABBA vs brazo A1 | 234 filas, 29.952 IDs idénticos |
+| RTX PRO 6000 96 GB (sm_120) | 8/8 exacto KL=0,0; 20/20 soak c=4 a 219,742 tok/s |
+| RTX 5090 (450 W) | `--parallel 1` 6.284,92 tok/s copia; `--parallel 2` 2.856,15 tok/s copia |
+| DGX Spark GB10 copia verbatim | +51,92 % hasta 977,03 tok/s; 171,7K +41,31 % hasta 788,54 tok/s |
+| RTX 5090 copia | +26,29 % a +98,0 % |
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 0.28 GiB para matrices FITQ y kit, mas 0.19 GiB de scratch. El drafter BF16 equivalente ocupa 0.51 GiB.
-- VRAM total: depende del objetivo Qwen4-35B-A3B; los receipts cubren configuraciones de 16 GB (RTX 5060 Ti), 24 GB, 32 GB (RTX PRO 4500) y DGX Spark GB10.
-- GPUs verificadas: DGX Spark GB10 (`sm_121`, limite de reloj 2.200 MHz), RTX PRO 4500 32 GB (`sm_120`), RTX 5060 Ti 16 GB (`sm_120`, PCIe Gen 5 x8).
-- Cabe en GPU de consumo: si, con el objetivo cuantizado a 4.00 bpw y offload de expertos en configuraciones de 16 GB y 24 GB.
-- Opciones de despliegue: exclusivamente el motor TensorFold (rama `qwen4-fitq`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.fitq`.
-- Latencia y throughput: ver tabla de benchmarks. El offload Phase 1 libera 6.795 MiB de VRAM en RTX PRO 4500 con `KL=0.0`.
+- VRAM del drafter: 0,28 GiB para matrices FITQ y kit, más 0,19 GiB de scratch (frente a 0,51 GiB en BF16).
+- El drafter se suma al objetivo Qwen4-35B-A3B; el requisito total depende de la cuantización del objetivo (tiers FITQ por debajo de 4.00 bpw).
+- GPUs verificadas: DGX Spark GB10 (sm_121), RTX 5090 (sm_120a, límite de 450 W), RTX PRO 6000 96 GB (sm_120).
+- Cabe en GPUs de consumo con suficiente VRAM para el objetivo; el drafter por sí solo ocupa menos de 0,5 GiB.
+- Motor de despliegue: TensorFold (rama qwen4-fitq), con soporte de servidor Linux y compilación cruzada para Windows (sin afirmación de velocidad en Windows).
+- Throughput reportado: hasta 6.284,92 tok/s en copia con RTX 5090 `--parallel 1`; 219,742 tok/s en soak c=4 con RTX PRO 6000.
+- Tiempo de cuantización: 181 s en una DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos | Formato | Licencia | Motor |
-|---|---|---|---|---|---|
-| aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw | Drafter especulativo cuantizado | 455.7 MB (6.00 bpw) | `.fitq` | other | TensorFold |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter especulativo BF16 (origen) | 0.51 GiB | safetensors | no disponible | TensorFold |
-| Qwen/Qwen4-35B-A3B | Objetivo MoE completo | no disponible | safetensors | no disponible | multiple |
-
-No se dispone de informacion sobre otros drafters especulativos comparables (EAGLE, Medusa, Lookahead) en la documentacion proporcionada.
+| Modelo | Tipo | Pesos | Licencia | Notas |
+|---|---|---|---|---|
+| aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw | Drafter FITQ t6 | 455,7 MB (0,28 GiB en dispositivo) | other | Este modelo; +7,76 % single-stream |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter BF16 | 0,51 GiB | no disponible | Fuente original; sin aceleración FITQ |
+| Qwen/Qwen4-35B-A3B | Modelo objetivo MoE | 35B (3B activos) | no disponible | Modelo completo, no drafter |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el objetivo Qwen4-35B-A3B FITQ y el motor TensorFold, el fichero `.fitq` no es utilizable.
-- El `config.json` es obligatorio junto a `drafter.fitq`; sin el, la carga falla con `FileNotFound`.
-- El formato `.fitq` es propietario y solo lo lee TensorFold; no hay conversion a GGUF, safetensors ni integracion con ecosistemas estandar.
-- La licencia es "other": las recetas y receipts son Apache-2.0, pero los pesos del drafter tienen terminos propios; verificar "Credits & license" antes de uso comercial.
-- El offload de expertos en frio (`TF_FITQ_EXPERT_OFFLOAD=1`) solo esta soportado en `sm_120`; en `sm_121` (DGX Spark) se rechaza con `rc=1`.
-- Las cifras de rendimiento dependen de la configuracion exacta (tier bpw, `L`, reserva de VRAM, overrides del llamante); no son extrapolables a otros objetivos o motores.
-- No se publican datos de sesgos, alucinacion ni calidad multilingue del objetivo; la model card no cubre esos aspectos.
-- El modelo tiene 0 likes y 1.617 descargas en el momento de la consulta, con adopcion limitada y sin validacion independiente mas alla de los receipts del autor.
+- No es un modelo autónomo: requiere el objetivo Qwen4-35B-A3B y el motor TensorFold; sin ellos no genera salida útil.
+- El config.json es obligatorio junto a drafter.fitq; sin él la carga falla con FileNotFound.
+- La licencia es "other" para los pesos del drafter; las recetas y la tarjeta son Apache-2.0, pero el uso comercial de los pesos requiere revisar los créditos y la licencia del autor.
+- Las ganancias de velocidad están medidas en hardware Blackwell concreto (DGX Spark, RTX 5090, RTX PRO 6000) y límites de potencia declarados; no se garantizan en otras GPUs.
+- No hay afirmación de velocidad para Windows (solo verificación por compilación cruzada y tests de host).
+- No se dispone de información sobre sesgos, idiomas o alucinación del drafter, ya que su salida se verifica contra el objetivo.
+- La cuantización no usa calibración, lo que preserva la paridad, pero el rendimiento depende de la tasa de aceptación del objetivo.
+- No se han publicado datos de benchmarks del objetivo Qwen4-35B-A3B en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aktor-lab/Qwen4-35B-A3B-DFlash2-FITQ-6.00bpw
-- Repositorio de recetas y receipts: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ
-- Motor TensorFold (rama `qwen4-fitq`): https://github.com/aktor-lab/TensorFold/tree/qwen4-fitq
+- Repositorio de recetas: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ
+- Motor TensorFold: https://github.com/aktor-lab/TensorFold/tree/qwen4-fitq
+- Modelos del autor: https://huggingface.co/aktor-lab
 - Modelo base del drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Perfil del autor en Hugging Face: https://huggingface.co/aktor-lab
-- Receipt de velocidad DGX Spark: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/gb10-n2-dflash2-fitq-6bpw-self-quant-20261204/README.md
-- Receipt de release gate: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/blackwell-fitq-rc-c2211054-qmmf-offload-p2-20261210/README.md
-- Receipt de RTX 5060 Ti 16 GB: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/rtx5060ti-16gb-fitq-4p00-offload-vs-gb10-20261210/README.md
+- Recibo DGX Spark: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/gb10-n2-dflash2-fitq-6bpw-self-quant-20261204/README.md
+- Recibo release gate: https://github.com/aktor-lab/Qwen4-TensorFold-FITQ/blob/main/receipts/blackwell-fitq-windows-suffix-3accfe344-20261212/README.md

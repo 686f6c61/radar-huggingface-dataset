@@ -5,7 +5,7 @@
   "author": "satheesh18",
   "url": "https://huggingface.co/satheesh18/nemotron-lightning-bugfix-grpo-v4",
   "created_at": "2026-12-11T16:58:01.000Z",
-  "updated_at": "2026-12-12T08:23:07.000Z",
+  "updated_at": "2026-12-14T02:20:49.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",

@@ -2,57 +2,62 @@
 
 ## Resumen
 
-fastelo es un sistema de ajedrez compuesto por tres transformadores pequenos (aproximadamente 7 millones de parametros cada uno) disenados para jugar con un nivel humano ajustable y para estimar el nivel de un jugador humano. Lo desarrolla el usuario irsotarriva y se publica en Hugging Face bajo licencia GPL-3.0. El problema que resuelve es doble: por un lado, generar jugadas que imiten el comportamiento humano a una fuerza concreta (no que jueguen lo mejor posible); por otro, leer una partida jugada y deducir el Elo de ambos jugadores con una desviacion estandar asociada.
+fastelo es un conjunto de dos redes neuronales transformer pequeñas (aproximadamente 6,93 millones de parámetros cada una) desarrolladas por el usuario de Hugging Face irsotarriva para jugar al ajedrez con un nivel de fuerza humano ajustable. El modelo resuelve un problema concreto: generar jugadas que se parezcan a las de un ajedrecista humano de un Elo determinado, en lugar de jugar de forma óptima como haría un motor tradicional. Además, el mismo modelo permite estimar el nivel de un jugador a partir de sus propias jugadas, sin depender del rival.
 
-El sistema consta de un actor (distribucion de jugadas condicionada por la posicion, el Elo propio y el Elo del rival), un modelo fuerte (la version previa del actor destilada de Leela Chess Zero, que se mezcla para objetivos por encima de unos 2100) y un critico (transformador causal que estima el Elo tras cada jugada). Cada red usa un transformador pequeno: 64 tokens de casilla mas 3 tokens de contexto, dimension d=256 y 8 capas en el caso del actor y del modelo fuerte.
-
-Es relevante ahora porque aborda un nicho poco cubierto frente a los motores de fuerza maxima: la reproduccion fiel de la conducta humana en ajedrez, con calibracion explicita contra datos reales de Lichess y una estimacion de incertidumbre en la prediccion de Elo. Su tamano reducido permite inferencia en hardware modesto.
+La arquitectura es un transformer de 8 capas con dimensión 256, que procesa 64 tokens de casilla más 3 tokens de contexto (posición, Elo propio y Elo del rival). El entrenamiento combina destilación de conocimiento desde Leela Chess Zero con una fase de ajuste sobre 500 millones de posiciones de partidas humanas de Lichess, seguida de una calibración sin entrenamiento mediante Stockfish. Es relevante porque ofrece una alternativa ligera y controlable para simular jugadores humanos realistas en entornos de entrenamiento, análisis o investigación sobre comportamiento humano en ajedrez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (actor y fuerte: encoder con 64 tokens de casilla + 3 de contexto, d=256, 8 capas; critico: transformer causal sobre las jugadas de la partida) |
-| Parametros totales | 6,93M por red en actor y strong; 6,96M en critic (tres redes, ~20,8M en total) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como tokens de lenguaje; entrada del actor de 67 tokens (64 casillas + 3 de contexto); el critico lee la partida jugada a jugada |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; opera sobre posiciones de ajedrez) |
+| Arquitectura | Transformer (8 capas, d=256, 64 tokens de casilla + 3 tokens de contexto) |
+| Parametros totales | 6,93 M por red (player y strong_player) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa una posición completa con 67 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | safetensors (actor.safetensors, strong.safetensors, critic.safetensors) y calibration.json |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El actor y el modelo fuerte comparten un transformador estudiante de 64 tokens de casilla mas 3 tokens de contexto, con d=256 y 8 capas. El entrenamiento se hizo en fases. Primero, destilacion: el estudiante aprendio la politica y la salida de victoria/tablas/derrota de la red de Leela Chess Zero T1-256x10-distilled-swa-2432500 sobre 300 millones de posiciones extraidas de partidas reales de Lichess (nunca de autojuego de motor, para conservar la variedad de posiciones humanas). Despues, fase humana: partiendo de ese estudiante, el actor se entreno sobre 500 millones de posiciones de partidas valoradas de ritmo rapido y clasico de Lichess (agosto a noviembre de 2025; 42,7 millones de partidas tras filtrar bots, ratings provisionales y partidas abandonadas), condicionado por el rating del jugador que mueve y el del rival.
+El modelo es un transformer supervisado de tipo policy network. Cada red procesa una posición de ajedrez representada como 64 tokens (uno por casilla) más 3 tokens de contexto que codifican la posición, el Elo propio y el Elo del oponente. La salida es una distribución de probabilidad sobre las jugadas legales. El entrenamiento se realizó en tres fases: primero, destilación desde la red T1-256x10-distilled-swa-2432500 de Leela Chess Zero sobre 300 millones de posiciones extraídas de partidas reales de Lichess (nunca de self-play de motor, para preservar la variedad de posiciones humanas). Segundo, una fase humana sobre 500 millones de posiciones de partidas rápidas y clásicas de Lichess (agosto a noviembre de 2025, 42,7 millones de partidas tras filtrar bots, ratings provisionales y partidas abandonadas), condicionada por el rating del jugador y del rival. Tercero, una calibración sin entrenamiento sobre 30.000 posiciones reservadas analizadas con Stockfish, ajustando temperatura, proporción de la red fuerte y una pequeña corrección del Elo de entrada para igualar la pérdida de puntuación esperada por jugada a la de humanos en cada banda de rating.
 
-El critico es un transformador causal sobre las jugadas de una partida que predice una gaussiana (media, sigma) sobre el rating de cada jugador tras cada jugada, entrenado con la log-verosimilitud negativa gaussiana y ponderando por igual todas las bandas de rating para evitar que las estimaciones se contraigan hacia 1500. La calibracion final no implica entrenamiento: sobre 30.000 posiciones reservadas analizadas con Stockfish se ajustaron la temperatura, la proporcion del modelo fuerte y una pequena correccion de la entrada de Elo, de modo que la perdida de puntuacion esperada por jugada de la politica iguale a la de los humanos en cada banda de rating.
+No se emplea aprendizaje por refuerzo en ninguna fase. La red strong_player se destila de Leela Chess Zero y se mezcla para objetivos por encima de aproximadamente 2100 Elo. La calibración permite que la política iguale la calidad de jugada humana desde 600 hasta aproximadamente 2400 Elo, y se acerca a un error estándar en la banda 2400-2600.
 
 ## Capacidades
 
-- Generacion de jugadas de ajedrez imitando a un humano de un Elo objetivo, condicionada por la posicion, el Elo propio y el Elo del rival.
-- Ajuste de fuerza mediante calibracion (temperatura, mezcla del modelo fuerte y correccion del Elo de entrada) para objetivos de 700 a 2300 segun la tabla publicada.
-- Estimacion del Elo de ambos jugadores a partir de una partida, con desviacion estandar tras cada jugada (critico).
-- Modelo fuerte destilado de Leela Chess Zero, mezclado para objetivos por encima de aproximadamente 2100.
-- Analisis por fases de la partida mediante datos sinteticos evaluados en escalera de 40 partidas (apertura, medio juego, final).
-- No soporta tool calling, function calling, agentes, razonamiento multietapa ni capacidades multilingues: es un modelo especifico de ajedrez.
+- Generación de jugadas de ajedrez con nivel de fuerza ajustable mediante un Elo objetivo (desde 600 hasta aproximadamente 2600).
+- Estimación del rating de un jugador a partir de sus propias jugadas, usando la probabilidad de cada movimiento bajo la política condicionada por el rating.
+- Cálculo de incertidumbre estadística asimétrica y error sistemático en la estimación de rating.
+- Detección de fases de una partida en las que un jugador rindió por encima o por debajo de su nivel, gracias a que cada jugada se puntúa individualmente.
+- Combinación de múltiples partidas para mejorar la estimación, ponderando cada partida por el error típico según su longitud.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Entrenamiento de jugadores humanos: un club o una plataforma puede ofrecer un rival que juega a la fuerza exacta del alumno (por ejemplo, 1300 Elo) en lugar de un motor de fuerza maxima, gracias a la calibracion por banda.
-- Bancos de pruebas de estilo humano en investigacion: comparar la similitud de jugadas con humanos (top-1 del 53,9% en partidas reservadas) frente a motores clasicos.
-- Estimacion de rating en plataformas de ajedrez: el critico puede proponer un Elo provisional con su intervalo a partir de pocas partidas, leyendo la partida jugada a jugada.
-- Deteccion de heterogeneidad de nivel: uso del critico sobre jugadores sinteticos con fuerza distinta por fase para analizar en que fase de la partida se concentra la fuerza.
-- Simulacion de partidas para analisis estadistico: generar muchas partidas a un Elo fijo para estudiar aperturas repetidas o patrones de error humanos.
-- Educacion y divulgacion: el Space de demostracion permite interactuar con la politica calibrada sin infraestructura propia.
-- Anotacion automatica de partidas: combinar actor y critico para comentar por que una jugada es tipica de un nivel determinado.
+- Simulación de jugadores humanos para entrenamiento: el modelo permite generar partidas sintéticas con fuerza dependiente de la fase y del Elo objetivo, útil para crear datasets de entrenamiento de otros sistemas de ajedrez o de análisis de comportamiento.
+- Análisis de partidas de jugadores reales: usando la estimación de rating por jugadas, se puede evaluar el nivel de un jugador a lo largo de una partida y detectar momentos de rendimiento superior o inferior a su media.
+- Calibración de sistemas de rating alternativos: el modelo ofrece una medida independiente del rating basada únicamente en las decisiones del jugador, útil para comparar con sistemas como Elo o Glicko.
+- Investigación sobre comportamiento humano en ajedrez: al modelar la distribución de jugadas humanas condicionada por el rating, permite estudiar sesgos, errores típicos y patrones de decisión por nivel.
+- Generación de oponentes para entrenamiento de jugadores humanos: se puede configurar un bot que juegue a un Elo concreto, con una fuerza que evoluciona de forma realista durante la partida.
+- Evaluación de motores de ajedrez: como referencia de jugadas humanas probables, puede servir para medir la "humanidad" de las jugadas de un motor o para generar posiciones de prueba realistas.
+- Detección de trampas o anomalías: comparar la probabilidad de las jugadas de un jugador bajo su rating estimado puede revelar actuaciones anómalas respecto a su nivel habitual.
 
 ## Benchmarks y rendimiento
 
-Coincidencia top-1 con la jugada humana en partidas reservadas: 53,9%. La correlacion entre la banda de rating y la entrada de Elo que maximiza la probabilidad de las jugadas humanas es 0,998. La fuerza bruta crece con la entrada de Elo hasta aproximadamente 2400 y despues se estanca; con calibracion, la calidad de jugada iguala a la humana de 600 a unos 2400, y queda dentro de aproximadamente un error estandar en 2400-2600.
+Los resultados publicados en la model card son los siguientes:
 
-Ajustes calibrados publicados:
+| Metrica | Valor |
+|---|---|
+| Coincidencia top-1 con la jugada humana en partidas reservadas | 53,9% |
+| Correlación entre el Elo de entrada más probable y la banda de rating | 0,998 |
+| Fuerza bruta con Elo de entrada | Sube hasta ~2400 y luego se estanca |
+| Calibración de calidad de jugada | Iguala a humanos de 600 a ~2400; dentro de ~1 error estándar en 2400-2600 |
 
-| Objetivo | Elo de entrada | Temperatura | Proporcion strong |
+Ajustes calibrados (Elo objetivo -> Elo de entrada, temperatura, proporción de red fuerte):
+
+| Objetivo | Elo entrada | Temperatura | Proporción fuerte |
 |---|---|---|---|
 | 700 | 696 | 0,93 | 0,00 |
 | 900 | 919 | 0,93 | 0,00 |
@@ -64,57 +69,53 @@ Ajustes calibrados publicados:
 | 2100 | 2032 | 0,61 | 0,00 |
 | 2300 | 2300 | 0,47 | 0,10 |
 
-Critico sobre partidas humanas reservadas (mezcla natural de ratings):
+Prueba de cierre tras 20 jugadas propias (Elo):
 
-| Rating real | Partidas | Sesgo (estimacion - real) | Error absoluto medio | Dentro de +-1 sigma |
-|---|---|---|---|---|
-| 400-600 | 23 | +170 | 181 | 52% |
-| 600-800 | 121 | +145 | 182 | 64% |
-| 800-1000 | 354 | +62 | 154 | 77% |
-| 1000-1200 | 664 | +37 | 196 | 68% |
-| 1200-1400 | 970 | +39 | 205 | 68% |
-| 1400-1600 | 1256 | +15 | 199 | 68% |
-| 1600-1800 | 1257 | -20 | 192 | 68% |
-| 1800-2000 | 953 | -65 | 178 | 70% |
-| 2000-2200 | 323 | -102 | 177 | 69% |
-| 2200-2400 | 63 | -140 | 167 | 75% |
-
-Sobre jugadores sinteticos con fuerza distinta por fase, evaluados en una escalera de 40 partidas contra bots calibrados: la estimacion del critico a 40 partidas correlaciona 0,978 con el rating basado en resultados, con error absoluto medio de 77 Elo. Reparto de cada fase en el rating, resultados frente a critico: apertura 20% frente a 47%, medio juego 64% frente a 44%, final 17% frente a 9%.
+| Rating real | Sesgo bruto | Sesgo corregido | Error estadístico | Dentro de 1 sigma | Sistemático | Error medio de 5 partidas combinadas |
+|---|---|---|---|---|---|---|
+| 400-600 | +93 | +28 | −137 / +127 | 57% | 32 | 59 |
+| 600-800 | +78 | +11 | −168 / +149 | 58% | 19 | 79 |
+| 800-1000 | +55 | -56 | −170 / +218 | 49% | 59 | 100 |
+| 1000-1200 | +114 | +15 | −258 / +302 | 56% | 28 | 138 |
+| 1200-1400 | +32 | -38 | −303 / +316 | 61% | 45 | 148 |
+| 1400-1600 | +35 | +34 | −360 / +300 | 69% | 40 | 125 |
+| 1600-1800 | -14 | +15 | −326 / +270 | 68% | 22 | 105 |
+| 1800-2000 | -62 | -35 | −289 / +289 | 70% | 39 | 91 |
+| 2000-2200 | -37 | +2 | −263 / +300 | 66% | 17 | 91 |
+| 2200-2400 | -91 | -21 | −277 / +296 | 76% | 27 | 105 |
+| 2400-2600 | -181 | -59 | −301 / +232 | 81% | 61 | 108 |
 
 ## Requisitos de hardware
 
-- VRAM estimada por red (aproximadamente 7M de parametros): en FP32 unos 28 MB, en FP16 unos 14 MB, en INT8 unos 7 MB y en INT4 unos 3,5 MB. Las tres redes juntas no llegan a 100 MB en FP32.
-- GPU recomendadas: cualquier GPU moderna sirve; no se requiere A100, H100 ni RTX 4090, ya que el modelo es de escala minima. Una GTX 1050, una iGPU reciente o incluso CPU son suficientes.
-- Cabe en cualquier GPU de consumo y en hardware de bajo consumo (por ejemplo, placas tipo Raspberry Pi), dado el tamano.
-- Opciones de despliegue: PyTorch, ya que el repositorio y el Space aportan el codigo (fastelo.play con CalibratedPolicy y CriticEstimator). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponible en la informacion proporcionada; por el tamano de red se espera una latencia por jugada de milisegundos en GPU y de decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: al tratarse de redes de 6,93 millones de parámetros, el modelo cabe holgadamente en cualquier GPU consumer. En FP32 ocuparía aproximadamente 28 MB por red; en FP16, unos 14 MB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente. Funciona en CPU sin problemas.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, se puede cargar directamente con la librería `fastelo` del autor o con PyTorch estándar. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fastelo | Ajedrez humano condicionado por Elo + critico de rating | ~7M por red (tres redes) | 67 tokens de entrada en el actor; partida completa en el critico | GPL-3.0 | Hugging Face y Space de demo |
-| Maia Chess | Redes de ajedrez humano por brackets de rating | no disponible | no disponible | no disponible | Publico |
-| Leela Chess Zero | Motor de fuerza maxima (red T1 como profesor) | no disponible | no disponible | GPL-3.0 | Publico |
+| fastelo (irsotarriva) | 6,93 M por red | Posición completa (67 tokens) | Transformer supervisado para ajedrez humano con Elo ajustable | GPL-3.0 | Hugging Face |
+| Leela Chess Zero (red T1-256x10-distilled-swa-2432500) | No disponible | No aplica | Motor de ajedrez de alto rendimiento | GPL-3.0 | Pública |
+| Stockfish | No aplica (motor clásico) | No aplica | Motor de ajedrez de alto rendimiento | GPL-3.0 | Pública |
+| Maia Chess | No disponible | No aplica | Redes neuronales para ajedrez humano por niveles | GPL-3.0 | Pública |
 
-fastelo se diferencia de los motores clasicos por condicionar la politica al Elo propio y del rival en una sola red, e incorpora la estimacion de rating con incertidumbre como componente aparte. Los datos concretos de parametros, contexto y licencia de las alternativas no estan en la informacion disponible.
+No se dispone de datos comparativos de rendimiento entre fastelo y estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No alcanza fuerza por encima de aproximadamente 2400-2500; cerca del techo la politica es en gran medida el modelo fuerte jugado casi a su mejor jugada, lo que resulta menos humano.
-- El critico esta calibrado para partidas de ritmo rapido; las estimaciones sobre partidas sin control de tiempo o de ritmo blitz no estan calibradas.
-- Una sola partida produce un margen de error de aproximadamente +-200 Elo; hacen falta varias partidas para una estimacion ajustada.
-- Los ratings estan en la escala de rapid de Lichess, no en la escala FIDE.
-- Sesgos observados en el critico: sobreestima sistematicamente a los jugadores de rating bajo (sesgo de +170 en la banda 400-600) y subestima a los altos (-140 en 2200-2400); la cobertura de +-1 sigma ronda el 52-77%.
-- El critico reparte el peso de las fases de forma distinta a los resultados reales (apertura 47% frente a 20% real), lo que puede distorsionar el diagnostico por fases.
-- Licencia GPL-3.0: condiciona el uso comercial y la redistribucion; conviene revisar las obligaciones de copyleft antes de integrarlo en un producto propietario.
-- Datos, profesor y herramienta de analisis: Lichess (CC0), Leela Chess Zero (GPL-3.0) y Stockfish (GPL-3.0). La red de Leela no se redistribuye, pero los pesos derivados pueden heredar obligaciones de licencia.
-- Riesgo de alucinacion en el sentido de prediccion de rating: el critico puede dar estimaciones con intervalos amplios en pocas partidas; no debe usarse como medida definitiva.
+- El modelo está entrenado exclusivamente con partidas de Lichess de un periodo concreto (agosto a noviembre de 2025), por lo que puede reflejar sesgos de esa plataforma y de ese intervalo temporal.
+- La estimación de rating tiene un error sistemático que no se reduce al jugar más partidas; es común a todas las partidas de un jugador.
+- El error estadístico es asimétrico y considerable (por ejemplo, −303 / +316 en la banda 1200-1400 tras 20 jugadas), lo que limita la precisión en partidas cortas.
+- La fuerza bruta del modelo se estanca por encima de aproximadamente 2400 Elo; para niveles superiores se mezcla la red strong_player, pero la calibración solo está verificada hasta 2600.
+- La licencia GPL-3.0 implica obligaciones de copyleft para uso comercial y distribución; es necesario revisar las implicaciones antes de integrarlo en productos propietarios.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling ni otras capacidades fuera del ajedrez.
+- No se han publicado datos sobre cuantización, latencia ni throughput.
+- El modelo no ha sido entrenado con aprendizaje por refuerzo, lo que puede limitar su capacidad de generalización a estilos de juego no representados en los datos de Lichess.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/irsotarriva/fastelo
-- Space de demostracion: https://huggingface.co/spaces/irsotarriva/fastelo
-- Base de datos abierta de Lichess: https://database.lichess.org/
-- Leela Chess Zero: https://lczero.org/
-- Stockfish: https://stockfishchess.org/
+- Hugging Face: https://huggingface.co/irsotarriva/fastelo
+- Dataset de partidas sintéticas: https://huggingface.co/datasets/irsotarriva/fastelo-synthetic-games

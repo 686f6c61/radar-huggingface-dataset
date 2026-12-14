@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "VoiceHub | The VoiceForge Revival - GitHub Pages",
-      "url": "https://astronomical-sandpaper.github.io/VoiceHub/",
-      "snippet": "VoiceHub offers online Text-to-Speech TTS voices through VoiceForge's API (Swift Engine). We convert your Internet text into …"
-    },
-    {
-      "title": "VoiceHub",
-      "url": "https://voicehub.enreachvoice.com/",
-      "snippet": "Learn more at www.enreach.fi 2026.16.0"
-    },
-    {
-      "title": "VoiceHub | Demo",
-      "url": "https://voiceforge.neocities.org/",
-      "snippet": "The VoiceHub demo to get your VoiceForge nostalgia thoughts back to life!"
-    },
-    {
-      "title": "Vue d’ensemble - VoiceHub Docs",
-      "url": "https://kadirnar.github.io/voicehub/fr/",
-      "snippet": "Qu'est-ce que VoiceHub ? VoiceHub présente les modèles TTS, de reconnaissance automatique de la parole et de détection …"
-    },
-    {
-      "title": "VoiceHub | What is VoiceHub? - GitHub Pages",
-      "url": "https://astronomical-sandpaper.github.io/VoiceHub/what-is-voicehub",
-      "snippet": "However, VoiceHub brings back this old website to make it easy for developers to use VoiceForge TTS without the hassle of using …"
-    }
-  ]
+  "sources": []
 }

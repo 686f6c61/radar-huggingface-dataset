@@ -2,104 +2,97 @@
 
 ## Resumen
 
-`ctxnn1/loss-lab-ce-brier` no es un modelo de lenguaje de propósito general, sino un paquete de artefactos de investigación: un conjunto de checkpoints nanoGPT entrenados de forma emparejada para comparar dos funciones de pérdida, entropía cruzada (CE) y la regla de puntuación propia de Brier, sobre las mismas arquitecturas, datos y semillas. Lo publica el usuario `ctxnn1` (Chirag) bajo licencia MIT, con el objetivo declarado de hacer reproducible un estudio exploratorio sobre geometría de puntuaciones, no de ofrecer un modelo usable en producción. El repositorio ocupa 3,8 GB e incluye checkpoints nativos en PyTorch, exportaciones tensor-only en safetensors, configuraciones, tokenizadores, historiales de validación, pilotos y muestras de generación de todos los brazos del estudio.
+Loss Lab CE vs Brier v2.1.0 es un paquete de investigacion reproducible publicado por el usuario ctxnn1 que compara el entrenamiento de modelos nanoGPT con dos funciones de perdida: entropia cruzada (CE) y Brier score. El repositorio incluye 42 modelos principales, 42 ejecuciones de ajuste de hiperparametros y 1.248 muestras, todo empaquetado en 3,8 GB de artefactos con checkpoints en formato nativo PyTorch y exportaciones safetensors.
 
-El estudio cubre tres configuraciones —`scale-tinystories`, `v2-shakespeare` y `v2-tinystories`— con cinco semillas principales por pérdida y selección de learning rate mediante barrido de validación a duración completa; las puntuaciones de test nunca se usan para elegir hiperparámetros. Los resultados reportados muestran de forma consistente una NLL de test peor para Brier que para CE en los tres entornos (diferencias emparejadas de +0,08162, +0,11735 y +0,11303 respectivamente).
+El objetivo no es ofrecer un modelo de produccion, sino un estudio empirico controlado sobre si el Brier score puede superar a la entropia cruzada en tareas de modelado de lenguaje. Los resultados muestran que CE obtiene un NLL de validacion menor en todos los estudios emparejados (15 semillas en total), aunque Brier conserva una precision de token ligeramente superior en el corpus de Shakespeare. El proyecto esta disenado para verificarse sin GPU mediante `python3 scripts/verify_results.py` y pasa 27 pruebas publicas.
 
-Es relevante ahora porque se alinea con el interés creciente por las reglas de puntuación propias en evaluación de IA (por ejemplo, la competición de evaluación predictiva de NeurIPS 2026, que puntúa con Brier ALC) y porque publica no solo pesos, sino el protocolo congelado, las comprobaciones SHA-256 de los artefactos y las mediciones de gradientes logit de CE y Brier. Su valor es metodológico y reproducible, no de capacidades.
+Es relevante ahora porque las funciones de puntuacion propias (proper scoring rules) han resurgido como alternativa a CE en el debate sobre calibracion y geometria de gradientes en LLM, y este repositorio aporta evidencia reproducible con protocolo congelado, checksums y datos de calibracion (ECE) y normas de gradiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo nanoGPT (implementación custom, no es un checkpoint de AutoModel) |
-| Parametros totales | no disponible (la model card solo indica que "los modelos son pequeños"; no se publica el recuento por configuración) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no se documenta el block size en la información proporcionada) |
-| Tipos de cuantizacion | no disponible; solo se distribuyen checkpoints nativos PT y exportaciones tensor-only en safetensors; no se documentan GGUF, AWQ, GPTQ ni similares |
-| Idiomas soportados | en (inglés; datasets Shakespeare y TinyStories en inglés) |
+| Arquitectura | Transformer tipo nanoGPT (decoder-only) |
+| Parametros totales | no disponible (modelos descritos como "pequenos") |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tensor-only, cargable con `safetensors.torch.load_file`) + checkpoints nativos `.pt` de PyTorch |
-| Pipeline de Hugging Face | no disponible (no declarado) |
-| Tokenización | Caracteres para Shakespeare; bytes UTF-8 para TinyStories (metadatos del tokenizador junto a los pesos) |
-| Tamaño del repositorio | 3,8 GB (incluye múltiples semillas, pilotos e historiales, además de duplicados PT y safetensors) |
+| Formato de pesos | safetensors y checkpoints nativos PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de escala reducida (nanoGPT, el código de referencia de Karpathy), reimplementado con código propio y empaquetado con las clases GPT "vendored" en `source/`. No hay innovaciones de arquitectura: el interés del experimento está en la función de pérdida. Cada brazo del estudio entrena el mismo modelo con los mismos datos y semillas, cambiando únicamente la regla de puntuación objetivo —entropía cruzada frente a Brier— y manteniendo idéntico el protocolo de selección de learning rate, que se elige por NLL de validación final tras un barrido de duración completa.
+El modelo sigue la implementacion de nanoGPT de Karpathy (commit `3adf61e154c3fe3fca428ad6bc3818b27a3b8291`), un transformer decoder-only de escala reducida. No es un checkpoint compatible con AutoModel: requiere el codigo personalizado incluido en el repositorio. El estudio entrena pares de modelos identicos en arquitectura, cambiando unicamente la funcion de perdida (entropia cruzada frente a Brier score), con cinco semillas por configuracion y una rejilla de learning rates seleccionada por NLL de validacion final.
 
-Los datos son TinyStories y Shakespeare, con preparación fijada y verificada por checksum. Los subconjuntos de TinyStories son prefijos en orden de fuente (source-order prefixes), y la tokenización es a nivel de byte para TinyStories y de carácter para Shakespeare, de modo que las NLL absolutas no son comparables entre configuraciones. El entrenamiento es supervisado de next-token prediction puro: no se documenta RLHF, DPO, instrucción tuning ni alineación alguna. La contribución técnica diferencial es la instrumentación: cada registro de test final incluye normas de gradiente logit condicionales de CE y Brier, bins de probabilidad de objetivo y predicciones "confiadamente erróneas", calculadas de forma analítica sobre las mismas logits y validadas contra autograd.
+Los datasets empleados son TinyStories (prefijos en orden de fuente, con tokenizacion por bytes UTF-8) y Shakespeare (tokenizacion por caracteres). Se incluyen tres estudios: `scale-tinystories`, `v2-shakespeare` y `v2-tinystories`, ademas de un estudio TinyStories de 64 MiB que duplica tanto el prefijo de entrenamiento como el presupuesto de actualizaciones. El protocolo esta congelado en `source/configs/research-plan.json` y `source/docs/RESEARCH_PLAN.md`, con preparacion de datos fijada y verificada por checksum. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto a nivel de carácter o byte en inglés, limitada a la distribución de TinyStories y Shakespeare; el modelo no está alineado ni ajustado por instrucciones.
-- Modelado de lenguaje y puntuación probabilística: emite distribuciones de siguiente token sobre las que se puede calcular CE y Brier de forma directa.
-- Análisis de geometría de puntuaciones: los artefactos permiten reproducir las mediciones de gradientes logit, bins de probabilidad y predicciones confiadamente erróneas.
-- Reproducibilidad de extremo a extremo: configuración congelada (`source/configs/research-plan.json`, `source/docs/RESEARCH_PLAN.md`), manifiestos SHA-256 (`S3_MANIFEST.json`, `FILES_SHA256.json`) e historiales de validación completos.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Tool calling / function calling: no soportado.
-- Comportamiento agéntico o razonamiento multi-paso: no soportado.
-- Visión, audio o modo "thinking": no soportado.
+- Generacion de texto autoregresiva en ingles sobre dominios acotados (cuentos infantiles y texto teatral).
+- Modelado de lenguaje a nivel de token (caracter o byte) para experimentos de investigacion.
+- Evaluacion comparativa de funciones de perdida: NLL, Brier score, accuracy y ECE.
+- Medicion de geometria de gradientes: normas de gradiente de logits condicionales CE/Brier, bins de probabilidad objetivo y predicciones erroneas con alta confianza.
+- Verificacion reproducible sin GPU ni dependencias de ML mediante scripts incluidos.
+- No dispone de tool calling, soporte de agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Reproducción de un estudio de reglas de puntuación: ejecutar `source/experiments/sample.py` con los checkpoints PT y regenerar las tablas de NLL de test de CE y Brier para verificar las diferencias emparejadas reportadas (+0,08162, +0,11735, +0,11303).
-- Investigación en calibración y proper scoring rules: usar los pares de checkpoints (misma semilla, distinta pérdida) para estudiar cómo cambia la distribución de probabilidad del siguiente token cuando el objetivo es Brier en lugar de CE, sin confundir el efecto con cambios de datos o de arquitectura.
-- Análisis de gradientes logit: emplear los registros de normas de gradiente condicionales para estudiar la geometría de la superficie de pérdida en modelos pequeños, con la ventaja de que el cálculo analítico ya está validado contra autograd.
-- Docencia y formación en entrenamiento de LLM: el tamaño reducido de los modelos permite entrenar y evaluar el ciclo completo en una GPU de consumo, con un protocolo documentado y artefactos intermedios (pilotos, historiales) para ilustrar buenas prácticas de selección de hiperparámetros.
-- Baseline metodológico en artículos: citar estos resultados como referencia de que, a igualdad de arquitectura y presupuesto, Brier no supera a CE en NLL de test en estos tres entornos, y contrastar con réplicas propias.
-- Auditoría de reproducibilidad: usar los manifiestos SHA-256 y las exportaciones tensor-only en safetensors para validar pipelines internos de verificación de artefactos de investigación antes de su publicación.
-- Estudio de sobreajuste en corpus pequeños: la configuración `v2-shakespeare` y el aviso explícito del autor sobre potencial sobreajuste la hacen útil como caso de análisis de generalización con datos en orden de fuente.
+- Investigacion sobre funciones de puntuacion propias: el repositorio permite reproducir el protocolo completo (42 modelos, 15 semillas emparejadas) para validar si Brier supera a CE en un corpus concreto antes de adoptar una perdida alternativa.
+- Estudio de calibracion en modelos pequenos: los registros incluyen ECE por estudio (por ejemplo, 0,9007 % para CE frente a 1,0042 % para Brier en `scale-tinystories`), utiles para analizar el compromiso entre NLL y calibracion.
+- Analisis de geometria de gradientes: las normas de gradiente de logits calculadas de forma analitica y verificadas con autograd sirven para estudiar por que CE converge mejor que Brier en estos regimenes.
+- Docencia y formacion: el paquete portable se verifica con `python3 scripts/verify_results.py` y 27 pruebas publicas, lo que lo hace adecuado como material didactico sobre reproducibilidad en ML.
+- Auditoria de resultados: `FILES_SHA256.json` y `MODEL_INDEX.json` permiten comprobar integridad de artefactos y trazabilidad de checkpoints en revisiones internas.
+- Punto de partida para experimentos propios: los checkpoints nanoGPT y el codigo fuente completo permiten extender el estudio a otros corpus o funciones de perdida manteniendo el protocolo congelado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica únicamente NLL de test bajo dos funciones de puntuación:
+| Estudio | CE test NLL | Brier test NLL | Brier - CE | CE accuracy | Brier accuracy | CE ECE | Brier ECE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| scale-tinystories | 0,55443 ± 0,00124 | 0,63605 ± 0,00225 | +0,08162 | 82,2908 ± 0,0140 % | 81,3380 ± 0,0747 % | 0,9007 ± 0,1008 % | 1,0042 ± 0,0846 % |
+| v2-shakespeare | 1,56379 ± 0,01165 | 1,68114 ± 0,00924 | +0,11735 | 55,2815 ± 0,0743 % | 55,6866 ± 0,1380 % | 8,4838 ± 0,1786 % | 11,3936 ± 0,3511 % |
+| v2-tinystories | 0,62480 ± 0,00209 | 0,73783 ± 0,00512 | +0,11303 | 80,1483 ± 0,0701 % | 78,7193 ± 0,1182 % | 0,9102 ± 0,0359 % | 1,2438 ± 0,1349 % |
 
-| Estudio | CE test NLL | Brier test NLL | Diferencia emparejada (Brier − CE) |
-|---|---:|---:|---:|
-| scale-tinystories | 0,55443 ± 0,00124 | 0,63605 ± 0,00225 | +0,08162 |
-| v2-shakespeare | 1,56379 ± 0,01165 | 1,68114 ± 0,00924 | +0,11735 |
-| v2-tinystories | 0,62480 ± 0,00209 | 0,73783 ± 0,00512 | +0,11303 |
-
-Advertencias del propio autor que deben respetarse al interpretar la tabla: las unidades de token son específicas por dataset (caracteres en Shakespeare, bytes UTF-8 en TinyStories), por lo que las NLL absolutas no son comparables entre filas; las bandas indicadas son desviación estándar muestral, no intervalos de confianza; y cinco semillas con una rejilla de learning rate pequeña no establecen superioridad universal.
+Las unidades de NLL son especificas de cada tokenizacion (caracteres en Shakespeare, bytes UTF-8 en TinyStories) y no son comparables entre estudios. Las bandas indican desviacion estandar muestral entre semillas, no intervalos de confianza. En todos los estudios expandidos y en las 15 semillas emparejadas, CE obtiene menor NLL de test; Brier solo gana en accuracy de token en Shakespeare.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible por checkpoint; el autor solo indica que "los modelos son pequeños". Como referencia de escala, el repositorio completo (múltiples semillas, pilotos, historiales y duplicados PT + safetensors) ocupa 3,8 GB, lo que implica checkpoints individuales muy por debajo de ese tamaño.
-- GPU recomendadas: cualquier GPU consumer reciente es suficiente para inferencia y, con alta probabilidad, para reentrenamiento; no se documentan requisitos concretos.
-- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño del repositorio y la escala nanoGPT; no se especifica el mínimo exacto.
-- Opciones de despliegue: no es compatible con vLLM, TGI, Ollama ni llama.cpp de forma directa, porque es código nanoGPT propio y no un checkpoint de AutoModel, y no se distribuyen pesos GGUF. La carga prevista es `safetensors.torch.load_file` sobre la clase GPT incluida en `source/`, o el checkpoint PT nativo con `source/experiments/sample.py`.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita; los modelos se describen como "pequenos" y el repo ocupa 3,8 GB en total, por lo que la inferencia individual cabe previsiblemente en GPU consumer.
+- GPU recomendadas: no disponible; el autor indica que la verificacion del paquete portable no requiere GPU.
+- Cabe en GPU consumer: si, para inferencia de los checkpoints individuales (tamano exacto no disponible).
+- Opciones de despliegue: no es compatible con vLLM, TGI ni Ollama por usar codigo nanoGPT personalizado; el despliegue se realiza ejecutando el codigo fuente incluido en `source/`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ctxnn1/loss-lab-ce-brier` | no disponible (pequeño, nanoGPT) | no disponible | Investigación comparada CE vs Brier con artefactos reproducibles | MIT | Hugging Face, safetensors + PT |
-| nanoGPT (Karpathy) | configurable por el usuario (no fijado) | configurable (block size definido por el usuario) | Implementación de referencia para entrenar GPT-2 a escala reducida | MIT | Repositorio GitHub |
-| GPT-2 small (OpenAI) | 124M | 1024 tokens | Modelo preentrenado de propósito general | MIT | Hugging Face, safetensors |
-| Modelos TinyStories de la comunidad | rango de millones a decenas de millones (varía) | típicamente cientos de tokens (varía) | Modelos pequeños entrenados sobre TinyStories | varía por autor | Hugging Face |
+| Loss Lab CE vs Brier v2.1.0 | no disponible (pequenos) | no disponible | Estudio comparativo CE vs Brier sobre nanoGPT | MIT | Hugging Face (repo ctxnn1/loss-lab-ce-brier) |
+| nanoGPT (Karpathy) | configurable | configurable | Implementacion base de referencia | MIT | GitHub |
+| GPT-2 small | 124 M | 1.024 tokens | Modelo de lenguaje generalista | MIT | Hugging Face |
 
-La comparación relevante no es de capacidades: ningún modelo de la tabla es un asistente utilizable. La diferencia de este repositorio es que publica pares de checkpoints controlados experimentalmente y el protocolo congelado que los respalda; nanoGPT aporta el código, GPT-2 small aporta un preentrenamiento real y los modelos TinyStories de la comunidad aportan el mismo tipo de corpus sin el diseño emparejado.
+La comparativa con GPT-2 small es solo orientativa: Loss Lab no es un modelo generalista sino un conjunto de checkpoints experimentales sobre corpus acotados. No se dispone de datos de parametros ni contexto del modelo de Loss Lab para una comparacion cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable como asistente: no hay ajuste por instrucciones, ni alineación, ni tool calling. Generar texto con él produce continuaciones de estilo TinyStories o Shakespeare.
-- Sesgos conocidos: TinyStories es un corpus sintético y simplificado; Shakespeare introduce inglés arcaico y sesgos de género y época propios del corpus. No se documenta ninguna evaluación de sesgo.
-- Riesgo de alucinación: irrelevante en el sentido habitual, pero el modelo genera texto plausible sin base factual; no debe usarse para producir información verificable.
-- Limitación idiomática: solo inglés; tokenización a nivel de byte o carácter, sin vocabulario multilingüe.
-- Restricción de licencia: MIT permite uso comercial, pero el material es un artefacto de investigación sin garantías de ningún tipo; el autor limita explícitamente el alcance de sus conclusiones.
-- Validez estadística acotada: cinco semillas y una rejilla de learning rate pequeña no establecen superioridad universal, según el propio autor.
-- Comparaciones de NLL no trasladables entre datasets: unidades de token distintas (carácter vs byte UTF-8).
-- Datos en orden de fuente y selección de checkpoint final fija: pueden inducir sesgos de generalización; el autor señala riesgo de sobreajuste en Shakespeare.
-- El baseline v1 usó pilotos más cortos y se mantiene separado: no debe mezclarse con los resultados v2 ni con `scale-tinystories`.
-- Código custom: requiere revisar y confiar en el código nanoGPT incluido; el autor indica que no se ejecuta código remoto personalizado de forma automática, pero la carga implica usar la clase GPT empaquetada.
+- Los modelos son pequenos y entrenados sobre subconjuntos en orden de fuente de TinyStories y Shakespeare; no generalizan a dominios abiertos.
+- Cinco semillas y una rejilla reducida de learning rates no permiten establecer superioridad universal de CE o Brier.
+- La tokenizacion por bytes y la seleccion fija de checkpoint final limitan la generalizacion de los resultados.
+- El estudio de TinyStories de 64 MiB duplica prefijo y presupuesto de actualizaciones a la vez, por lo que su mejora no aislа el efecto de cada cambio.
+- Posible sobreajuste en el corpus de Shakespeare, segun el propio autor.
+- Los NLL absolutos no son comparables entre estudios por usar tokenizaciones distintas.
+- Las mediciones de gradiente describen geometria de scores, no son normas de gradiente de parametros ni explicaciones causales.
+- Licencia MIT: permite uso comercial, pero el modelo no esta pensado para produccion.
+- No es un checkpoint AutoModel; requiere el codigo nanoGPT incluido y no funciona con pipelines estandar de Hugging Face.
+- Solo soporta ingles.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/ctxnn1/loss-lab-ce-brier
-- Perfil del autor en Hugging Face: https://huggingface.co/ctxnn1
-- Perfil del autor en X: https://x.com/ctxnn1
-- Blog del autor: https://ctxnn.github.io
-- The Predictive AI Evaluation Competition at NeurIPS 2026 (contexto sobre Brier ALC): https://aimslab.stanford.edu/competition/
-- Artículo de contexto sobre entropía cruzada en evaluación de modelos: https://www.analyticsvidhya.com/blog/2025/04/cross-entropy-loss-in-language-model-evaluation/
+- Repositorio Hugging Face: https://huggingface.co/ctxnn1/loss-lab-ce-brier
+- Descarga del proyecto portable v2.1.0: https://huggingface.co/ctxnn1/loss-lab-ce-brier/resolve/v2.1.0/loss-lab-v2.1.0.zip?download=true
+- Informe de investigacion (PDF): RESEARCH_REPORT.pdf (incluido en el repositorio)
+- Dashboard interactivo: dashboard.html (incluido en el repositorio)
+- Codigo fuente: directorio source/ del repositorio
+- Implementacion nanoGPT fijada: https://github.com/karpathy/nanoGPT/tree/3adf61e154c3fe3fca428ad6bc3818b27a3b8291
+- Referencia sobre alternativas a entropia cruzada (Su Jianlin): https://spaces.ac.cn/archives/11854
+- TinyStories (dataset): https://huggingface.co/datasets/r (enlace truncado en la model card)

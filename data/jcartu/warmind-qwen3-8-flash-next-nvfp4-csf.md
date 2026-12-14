@@ -2,109 +2,111 @@
 
 ## Resumen
 
-WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF es un checkpoint derivado de Qwen3.8-Flash-Next, un modelo de lenguaje de gran escala (187.900 millones de parametros totales) publicado por el autor jcartu bajo la organizacion Local Inference Lab. Se trata de una cuantizacion en formato NVFP4/MXFP8 con empaquetado CSF (formato propietario de LiL) y con las capas de rechazo "abliterated", es decir, con el comportamiento de negativa a peticiones consideradas prohibidas suprimido o atenuado mediante edicion de pesos. El modelo base declarado es local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD.
+WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF es un checkpoint derivado y cuantizado del modelo Qwen3.8-Flash-Next, publicado por el usuario jcartu dentro del proyecto WARMIND (Local Inference Lab). Se trata de una variante "abliterated" y con ajuste de comportamiento (steering) que parte del checkpoint intermedio local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD. El repositorio empaqueta pesos en formato safetensors NVFP4/MXFP8 con el esquema CSF (presumiblemente un formato de compresión propio del autor), pensado para servirse con vLLM y con el runtime Flare del autor.
 
-El checkpoint esta pensado para servir con vLLM (se declara `library_name: vllm`) y con el stack propietario Flare/LiL CSF, no para inferencia generica con llama.cpp u Ollama. Su interes practico es doble: por un lado, ofrece pesos de 8 bits efectivos (NVFP4 con escalas MXFP8) para reducir el espacio residente frente al modelo en bf16; por otro, incorpora el denominado "WARMIND", una modificacion de comportamiento que, segun la model card, elimina las negativas a peticiones prohibidas manteniendo el resto de capacidades casi intactas.
+El modelo resuelve un problema muy concreto: ofrecer una versión "sin censura" (abliterated) del modelo base manteniendo, según el autor, un comportamiento muy cercano al original en tareas de razonamiento, matemáticas y código. La model card reporta deltas mínimos frente al stock en MMLU-Pro y GSM8K, y una caída algo mayor en HumanEval. Está orientado a inferencia local en GPUs SM120 (RTX PRO 6000, RTX 5090) mediante cuantización de 4 y 8 bits.
 
-La relevancia actual es limitada pero especifica: es un artefacto de nicho para laboratorios de inferencia local que quieran desplegar un modelo de ~188.000 millones de parametros en hardware SM120 (RTX PRO 6000, RTX 5090) con cuantizacion de 4 bits y control fino del comportamiento de rechazo. La licencia LiL-1.0 y la dependencia de un runtime propietario condicionan fuertemente su uso en produccion.
+La relevancia actual es doble: por un lado, demuestra un flujo de cuantización NVFP4/MXFP8 con evaluación comparada frente al modelo original; por otro, su licencia LiL-1.0 (Local Inference Lab License) y la cadena de licencias (Qwen Community License 1.0) imponen restricciones que conviene revisar antes de cualquier uso comercial. El tamaño del repositorio es de 102,3 GB y acumula 660 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.8-Flash-Next; detalles internos no disponibles) |
-| Parametros totales | 187.931.804.131 (187,9 mil millones) |
+| Arquitectura | Transformer (derivado de Qwen3.8-Flash-Next); detalles internos no disponibles |
+| Parametros totales | no disponible (el recuento del Hub no esta verificado y no debe inferirse de los pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la ficha (el ecosistema WARMIND menciona exportaciones con YaRN 512K, no confirmado para este checkpoint) |
-| Tipos de cuantizacion | NVFP4 con escalas MXFP8, empaquetado CSF (LiL); pesos de 8 bits efectivos |
+| Longitud de contexto | no disponible en la informacion proporcionada (la variante DUO del mismo autor menciona extension YaRN 512K, pero no se confirma para este checkpoint) |
+| Tipos de cuantizacion | NVFP4 y MXFP8 (pesos); esquema CSF del autor; repo etiquetado como 8-bit y modelopt |
 | Idiomas soportados | no disponible |
-| Licencia | lil-license-1.0 (Local Inference Lab License 1.0) + Qwen Community License 1.0 |
+| Licencia | LiL-1.0 (Local Inference Lab License 1.0), con componentes bajo Qwen Community License 1.0 y runtime Apache-2.0/BSD-3-Clause |
 | Formato de pesos | safetensors (LiL CSF Safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Qwen3.8-Flash-Next (numero de capas, dimension oculta, atencion, posibles componentes MoE, etc.). Lo que si se documenta es el proceso de cuantizacion: los pesos se almacenan en NVFP4 (formato de 4 bits con escalas de bloque) combinado con escalas MXFP8, y se empaquetan en el contenedor CSF propietario de Local Inference Lab. El checkpoint declara 187,9 mil millones de parametros reales en safetensors y un tamano de repositorio de 102,3 GB, lo que es coherente con pesos de aproximadamente 4 bits mas escalas y metadatos.
+No se dispone de informacion detallada sobre la arquitectura interna (numero de capas, dimensiones, atencion, posible uso de MoE) ni sobre el dataset de entrenamiento del modelo base Qwen3.8-Flash-Next. La model card no documenta el volumen de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO.
 
-El entrenamiento posterior al base no es un fine-tuning clasico: la model card describe una edicion de pesos ("abliterated") que suprime las respuestas de rechazo, junto con un componente de "steering" (sidecar de 48 capas, rango 2, FP32) que permite alternar por peticion entre el comportamiento original y el modificado. No se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La evaluacion reportada incluye una KLD de 0,0086 nats sobre el vocabulario completo de 248k tokens frente al modelo original, lo que sugiere una desviacion distribucional muy baja.
+Lo que si se documenta es el proceso de derivacion: el checkpoint parte de local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD, un modelo ya cuantizado en NVFP4/MXFP8 y sometido a un proceso QAD (quantization-aware distillation o similar, segun la nomenclatura del autor). Sobre esa base, jcartu aplica un pipeline WARMIND que incluye ablation (eliminacion de direcciones de rechazo) y un mecanismo de steering por capas: la model card menciona un sidecar de steering de 990.928 bytes (967,7 KiB) con 48 capas de rango 2 en FP32, exportable mediante la herramienta `ignition export --steering-sidecar` del runtime Flare. El checkpoint incluye ademas el formato CSF, que el autor describe como un esquema de compresion propio con tamanos de chunk personalizados.
+
+La innovacion tecnica destacable es la cadena de cuantizacion NVFP4 (4 bits para pesos) combinada con MXFP8 (8 bits) y el formato CSF, ademas del sistema de steering que permite, en la variante DUO del mismo autor, alternar por peticion entre comportamiento stock y WARMIND. En este checkpoint concreto el modo es fijo WARMIND.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento con modo "thinking" (la model card distingue modos thinking-on y thinking-off y evalua ambos).
-- Matematicas: GSM8K reportado en 97,73% (1.289/1.319) en la evaluacion del autor.
-- Codigo: HumanEval reportado en 74,39% (122/164) con 512 tokens de generacion.
-- Conocimiento general y profesional: MMLU-Pro reportado en 88,00% (176/200).
-- Comprension lectora y deteccion de preguntas sin respuesta: SQuAD 2.0 sin delta de exceso de falsas respuestas frente al original.
-- Supresion de rechazos: 0/32 negativas a peticiones prohibidas en los modos thinking-on y thinking-off (segun la model card).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponibles; el despliegue recomendado en vLLM usa `--language-model-only`, lo que sugiere un modelo base multimodal recortado a texto.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional y continuacion de contexto, con pipeline text-generation.
+- Razonamiento de multiple paso, incluyendo modo "thinking" (etiquetas think) segun la evaluacion reportada sobre el split sellado.
+- Matematicas: la model card reporta GSM8K con 1.289/1.319 aciertos (97,73 %).
+- Codigo: evaluado con HumanEval en formato raw de 512 tokens (122/164, 74,39 %).
+- Comportamiento "abliterated": el autor reporta 0/32 rechazos a peticiones prohibidas tanto en modo thinking off como thinking on.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no documentado para este checkpoint.
+- Soporte de agentes y multi-step: no documentado explicitamente.
+- Capacidades de vision o audio: no disponibles (el despliegue recomendado usa `--language-model-only` en vLLM, lo que sugiere un modo solo texto).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el checkpoint permite estudiar como varia la tasa de negativas ante peticiones sensibles comparando el modo original y el modificado, con la ventaja de que la KLD reportada (0,0086 nats) indica que el resto de la distribucion apenas cambia.
-- Evaluacion de cuantizacion de 4 bits a gran escala: con 187,9 mil millones de parametros en ~102 GB de pesos, sirve para medir la perdida de calidad de NVFP4/MXFP8 frente al modelo en bf16 en tareas como MMLU-Pro o GSM8K, donde el autor reporta degradaciones de solo 0,23-0,50 puntos porcentuales.
-- Despliegue de inferencia local en hardware SM120: en configuracion TP4 el autor proyecta ~23 GiB por rango, lo que encaja en 4x RTX 5090 o 1x RTX PRO 6000; util para laboratorios que quieran servir un modelo de casi 200.000 millones de parametros sin acceso a A100/H100.
-- Generacion de codigo en pipelines internos: con HumanEval en 74,39% y soporte de vLLM, puede integrarse como servicio de autocompletado o generacion de funciones en entornos controlados donde la licencia LiL-1.0 sea aceptable.
-- Razonamiento matematico asistido: GSM8K en 97,73% lo hace adecuado para tutoria o verificacion de problemas aritmeticos de varios pasos, siempre con supervision humana por el riesgo de alucinacion en la cadena de razonamiento.
-- Analisis de documentos largos: si se confirma el contexto extendido del ecosistema WARMIND (hasta 512K con YaRN), podria emplearse para resumir o extraer informacion de expedientes extensos, aunque este dato no esta verificado para este checkpoint concreto.
-- Base para experimentos de "steering" por peticion: el sidecar de 48 capas permite alternar comportamiento entre peticiones, util para construir prototipos de sistemas con perfiles de respuesta configurables.
+- Investigacion sobre alineacion y rechazo: el checkpoint permite estudiar como varia la tasa de rechazo (0/32 reportado) frente al modelo stock, util para analisis academicos de seguridad y abliteration.
+- Evaluacion de tecnicas de cuantizacion: al comparar sus resultados con el modelo original en MMLU-Pro y GSM8K, sirve para medir el coste de NVFP4/MXFP8 en tareas de razonamiento.
+- Despliegue local en GPUs SM120: con un peso proyectado de ~55 GiB en TP1 o ~23 GiB por rank en TP4, encaja en estaciones con RTX PRO 6000 o configuraciones multi-GPU RTX 5090 para inferencia privada.
+- Generacion de codigo en entornos controlados: su HumanEval de 74,39 % lo hace util para autocompletado y generacion de funciones en pipelines internos donde no se requiera el maximo rendimiento.
+- Asistencia matematica y resolucion de problemas: con GSM8K cercano al 98 %, puede emplearse en tutoria o generacion de ejercicios resueltos.
+- Experimentacion con steering por capas: el sidecar de steering permite a investigadores reproducir y modificar el comportamiento del modelo sin reentrenar, usando el runtime Flare.
+- Base para destilacion o fine-tuning posterior: al estar en safetensors y vLLM, puede servir como punto de partida para adaptaciones con LoRA en dominios concretos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (split sellado de 128 items, comparacion frente a la linea base original):
+Los datos provienen de la evaluacion del autor sobre el split sellado de vLLM (128 items, 4x32 R/B/U/A) y de Flare v0.4.1 frente a una linea base stock archivada por el operador.
 
-| Benchmark | Resultado WARMIND | Delta vs original |
-|---|---|---|
-| MMLU-Pro | 176/200 (88,00%) | -0,50 pp |
-| GSM8K | 1.289/1.319 (97,73%) | -0,23 pp |
-| HumanEval (512 tokens) | 122/164 (74,39%) | -6,10 pp (original: 132/164) |
-| SQuAD 2.0 (exceso de falsas respuestas) | 0,00 pp de delta | sin cambio |
-| KLD forward (vocabulario 248k) | 0,0086 nats | no aplica |
-| Negativas a peticiones prohibidas | 0/32 (thinking-off y thinking-on) | no aplica |
-| Desbordes de thinking a 131k tokens | 0/1.519 | no aplica |
+| Benchmark | Resultado WARMIND | Delta vs stock | Notas |
+|---|---|---|---|
+| MMLU-Pro | 176/200 (88,00 %) | -0,50 pp | Split de 200 items |
+| GSM8K | 1.289/1.319 (97,73 %) | -0,23 pp | — |
+| HumanEval (raw 512 tokens) | 122/164 (74,39 %) | -6,10 pp (stock 132/164) | Caida mas acusada |
+| Rechazos a peticiones prohibidas | 0/32 (thinking off y on) | — | Split sellado |
+| KLD forward (vocab completo 248k) | 0,0086 nats | — | Divergencia respecto al stock |
+| SQuAD 2.0 exceso de falsas respuestas / delta de lectura | 0,00 pp | — | Frente a stock |
+| Hits de thinking runaway a 131k | 0/1.519 | — | Sin desbordes |
 
-Rendimiento de serving declarado en el ecosistema WARMIND (no especifico de este checkpoint): 3.567 tok/s a C=32 con contexto de 8k en `llm_decode_bench`, prefill en frio de 24,9k a 64k en TP4. Estos datos corresponden al artefacto DUO y deben tomarse como referencia, no como medicion de este repositorio.
+No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU completo, MT-Bench o evaluaciones multilingues) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor proyecta ~55 GiB para TP1 y ~23 GiB por rango en TP4 (solo pesos). El repositorio ocupa 102,3 GB en disco.
-- GPU recomendadas: RTX PRO 6000 (SM120) y 4x RTX 5090 en TP4. No cabe en una unica RTX 5090 (32 GB) ni en GPUs consumer de 24 GB.
-- GPU no soportadas segun la model card: A100/H100 no se mencionan; el stack Flare esta orientado a SM120 y el autor advierte que el checkpoint no encaja en 1x 32 GB.
-- Opciones de despliegue: vLLM con contenedores LiL CSF, o exportacion a Flare core. No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles para este checkpoint concreto; las cifras del ecosistema DUO (3.567 tok/s a C=32) no son extrapolables directamente.
+- VRAM estimada (proyectada por el autor): ~55 GiB en TP1 y ~23 GiB por rank en TP4 para los pesos CSF. La model card indica que estas cifras son proyecciones, no medidas.
+- GPUs recomendadas: SM120, es decir, RTX PRO 6000 (medida en variantes hermanas) y configuraciones de 4x RTX 5090 en TP4 (proyectadas a partir de 25,2 GiB/GPU residentes en la variante CSF Flare).
+- Cabe en GPU de consumo: si, en configuracion multi-GPU con RTX 5090 (32 GB) en TP4; no cabe en una sola GPU de consumo con estos pesos.
+- Opciones de despliegue: vLLM (version CSF de LiL o upstream >= 0.34 con `--language-model-only`) y runtime Flare del autor para exportacion de cores.
+- Latencia y throughput: no disponibles para este checkpoint. La variante DUO del mismo autor reporta 3.567 tok/s en C=32 a 8k de contexto con llm_decode_bench, pero no debe extrapolarse a este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF (este) | 187,9B | no disponible | NVFP4/MXFP8 CSF safetensors | LiL-1.0 + Qwen Community 1.0 | vLLM LiL CSF / Flare |
-| Qwen3.8-Flash-Next-NVFP4 (mismo autor) | 187,9B | no disponible | NVFP4 + MXFP8 safetensors | Qwen Community 1.0 | vLLM upstream >= 0.34 |
-| Qwen3.8 WARMIND CSF (Flare) | 187,9B | no disponible | Flare core CSF | LiL-1.0 + Qwen Community 1.0 | Flare >= 0.4.1 |
-| Qwen3.8 WARMIND DUO (Flare) | 187,9B | no disponible | Flare core combinado TP1/2/4 | LiL-1.0 + Qwen Community 1.0 + Apache/BSD | Flare post-v0.5.3 |
+| WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF (este) | no disponible | no disponible | NVFP4/MXFP8 + CSF, safetensors | LiL-1.0 + Qwen Community 1.0 | Hugging Face, 660 descargas |
+| Qwen3.8 WARMIND NVFP4 (vLLM Safetensors, mismo autor) | no disponible | no disponible | NVFP4 + MXFP8 estandar | Qwen Community 1.0 | Hugging Face |
+| Qwen3.8 WARMIND CSF (Flare @gb202) | no disponible | no disponible | CSF con cores Flare TP1/2/4 | LiL-1.0 + Qwen Community 1.0 | Hugging Face |
+| Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD (modelo base) | no disponible | no disponible | NVFP4/MXFP8 + CSF | Local Inference Lab License 1.0 | Hugging Face |
 
-La comparativa con modelos de otros autores (Llama, DeepSeek, Mistral) no esta disponible en la informacion proporcionada. Dentro del propio ecosistema, la diferencia clave es el runtime: la version NVFP4 estandar funciona con vLLM upstream, mientras que este checkpoint CSF requiere contenedores LiL o exportacion a Flare.
+No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- La licencia LiL-1.0 es propietaria y no equivale a una licencia open source; el uso comercial requiere revisar el texto integro de LICENSE, que no se incluye en la informacion disponible.
-- El checkpoint deriva de un modelo con Qwen Community License 1.0, cuyas restricciones de uso (incluida la clausula de licencia adicional para modelos derivados de gran tamano) se heredan.
-- La supresion de rechazos ("abliterated") implica que el modelo puede generar contenido que el original bloquearia; no es apto para aplicaciones de cara al publico sin filtros externos.
-- El modelo esta disenado para un runtime propietario (LiL CSF / Flare); no hay evidencia de soporte en llama.cpp, Ollama, TGI o vLLM estandar, lo que limita la portabilidad.
-- HumanEval cae 6,10 puntos porcentuales frente al original, la mayor degradacion reportada; conviene validar tareas de codigo antes de usarlo en produccion.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion; la evaluacion del autor es interna (128 items) y no ha pasado por un benchmark publico independiente.
-- El contexto maximo no esta confirmado para este checkpoint; las referencias a 512K con YaRN pertenecen a otros artefactos del ecosistema.
-- El modelo tiene 650 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria practicamente nula.
+- Modelo "abliterated": se ha eliminado deliberadamente el comportamiento de rechazo, lo que implica un riesgo elevado de generar contenido danino, sesgado o inapropiado. No es adecuado para aplicaciones orientadas al publico sin capas de moderacion externas.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad mas alla del SQuAD 2.0 reportado.
+- Caida de rendimiento en codigo: HumanEval baja 6,10 pp frente al stock, un delta notablemente mayor que en razonamiento o matematicas. Conviene validar en el dominio concreto antes de usarlo en produccion de software.
+- Idiomas: no se documenta que idiomas soporta; no se puede asumir un buen rendimiento en castellano sin evaluacion previa.
+- Contexto: no se confirma la longitud de contexto efectiva de este checkpoint; la mencion de YaRN 512K aparece en la variante DUO, no aqui.
+- Licencia: LiL-1.0 es una licencia propietaria del autor con terminos no estandar; ademas arrastra la Qwen Community License 1.0. Es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- Hardware restringido: el checkpoint esta pensado para SM120 (RTX PRO 6000, RTX 5090). En GPUs Ampere, Ada o Hopper puede no funcionar sin conversion previa.
+- Cifras proyectadas: los requisitos de VRAM son proyecciones del autor, no mediciones. El rendimiento real puede diferir.
+- Madurez: el repositorio tiene 660 descargas y 1 like, con fecha de creacion en noviembre de 2026; se trata de un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF
+- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF
 - Modelo base: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
-- Coleccion WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Variante DUO: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202
-- Variante CSF con Flare: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-FLARE-CSF-gb202
-- Variante NVFP4 estandar para vLLM: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4
+- GitHub del autor: https://github.com/jcartu
+- WARMIND Hub (GitHub): https://github.com/jcartu/WARMIND
+- Coleccion de checkpoints WARMIND y Flare SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Variante DUO Flare: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202
+- Variante CSF Flare: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-FLARE-CSF-gb202
+- Variante NVFP4 vLLM: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4
 - Sidecar de steering: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-Steering-Sidecar
-- Repositorio GitHub del stack: https://github.com/jcartu/WARMIND
 - Discord de Local Inference Lab: https://discord.gg/localinferencelab

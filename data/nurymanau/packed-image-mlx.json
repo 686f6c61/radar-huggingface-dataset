@@ -48,31 +48,5 @@
   "renamed_to": "Nurymanau/Qwen-Image-2.1-Q4_K_M-MLX",
   "renamed_at": "2026-11-16T03:47:16.855Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MLX",
-      "url": "https://mlx-framework.org/",
-      "snippet": "MLX Examples - standalone examples in the MLX framework including image generation, speech and music generation, language model training and many more. MLX Swift Examples - examples in MLX Swift including LLM and VLM text generation, low-rank fine-tuning, and image generation with SDXL. Check out the growing community."
-    },
-    {
-      "title": "GitHub - riccardomusmeci/mlx-image: mlx image models for Apple Silicon ...",
-      "url": "https://github.com/riccardomusmeci/mlx-image",
-      "snippet": "What mlx-image Provides When a developer needs to run image classification, feature extraction, or fine-tuning on Apple Silicon, they import mlxim and call create_model (\"resnet18\") to get a ready-to-use model with pre-trained weights downloaded from HuggingFace."
-    },
-    {
-      "title": "MLX Studio — Local AI on Your Mac | Chat, Code, Images",
-      "url": "https://mlx.studio/",
-      "snippet": "Everything you'd use AI for. None of it leaves the Mac. Chat with any open model, write code with 20 agentic tools, generate and edit images with Flux, convert models between formats, and serve an OpenAI- or Anthropic-compatible API to your other apps. One app, running entirely on Apple Silicon. No API keys, no subscription, nothing uploaded."
-    },
-    {
-      "title": "GitHub - lpalbou/mlx-gen: Generative image and video runtimes for Apple ...",
-      "url": "https://github.com/lpalbou/mlx-gen",
-      "snippet": "MLX-Gen is a local image and video generation runtime for Apple Silicon and MLX. It exposes mlxgen for text-to-image, image-to-image, text-to-video, image-to-video, model download, model preparation, SeedVR2 and SwiftVR image/video restoration and upscaling, optimized quantized model variants, and application progress callbacks."
-    },
-    {
-      "title": "mlx-community (MLX Community) - Hugging Face",
-      "url": "https://huggingface.co/mlx-community",
-      "snippet": "Org profile for MLX Community on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

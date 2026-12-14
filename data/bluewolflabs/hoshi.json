@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "BlueWolfLabs/hoshi",
+  "slug": "bluewolflabs-hoshi",
+  "author": "BlueWolfLabs",
+  "url": "https://huggingface.co/BlueWolfLabs/hoshi",
+  "created_at": "2026-12-14T12:59:07.000Z",
+  "updated_at": "2026-12-14T12:59:25.000Z",
+  "license": "hoshi-license-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "ocr",
+    "document-parsing",
+    "pdf",
+    "tables",
+    "formulas",
+    "markdown",
+    "image-text-to-text",
+    "en",
+    "base_model:XingChen-AGI/TeleOCR",
+    "base_model:finetune:XingChen-AGI/TeleOCR",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5363304429,
+  "storage_human": "5.4 GB",
+  "context_length": null,
+  "base_model": "StarDoc-AI/TeleOCR",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

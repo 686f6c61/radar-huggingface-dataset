@@ -5,7 +5,7 @@
   "author": "mrtib",
   "url": "https://huggingface.co/mrtib/phoenix-npu1-iron-kernels",
   "created_at": "2026-06-14T16:35:04.000Z",
-  "updated_at": "2026-12-11T20:43:48.000Z",
+  "updated_at": "2026-12-12T10:36:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",

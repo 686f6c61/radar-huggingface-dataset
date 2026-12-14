@@ -2,56 +2,59 @@
 
 ## Resumen
 
-El modelo identificado como `dgambettaphd/M_llm2_run0_gen9_WXS_doc1000_synt64_temp0.5_lr1e-04_acm_SYNLAST` es un artefacto publicado en Hugging Face por el usuario `dgambettaphd`. La propia nomenclatura del identificador (`run0`, `gen9`, `temp0.5`, `lr1e-04`, `doc1000`, `synt64`) apunta a un checkpoint experimental dentro de una campaña de entrenamiento o ajuste, más que a un modelo de propósito general preparado para distribución. No hay descargas ni interacciones registradas y la model card publicada es la plantilla automática de `transformers`, con todos los campos sustantivos marcados como "[More Information Needed]".
+El modelo `dgambettaphd/M_llm2_run0_gen9_WXS_doc1000_synt64_temp0.5_lr1e-04_acm_SYNLAST` es un checkpoint publicado en Hugging Face por el usuario `dgambettaphd`, distribuido en formato `transformers` con pesos `safetensors` y etiquetado como compatible con Unsloth. El nombre del repositorio sugiere un experimento de ajuste fino o entrenamiento con hiperparametros concretos (temperatura 0.5, learning rate 1e-04, 1000 documentos, 64 ejemplos sinteticos), pero la model card no confirma ninguna de estas interpretaciones.
 
-La información verificable es muy limitada. El repositorio ocupa 0,2 GB, lo que resulta incompatible con un modelo denso completo de gran tamaño en precisión de 16 bits (un modelo de 7B ocuparía aproximadamente 14 GB), y es más coherente con un modelo pequeño, un adaptador o un checkpoint parcial. La etiqueta `unsloth` sugiere que el ajuste se realizó con esa librería de fine-tuning eficiente, y `safetensors` indica el formato de pesos. La fecha de creación declarada es 2026-10-09.
+La model card es la plantilla generada automaticamente por Hugging Face y no contiene informacion sustantiva: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluacion) aparecen como "[More Information Needed]". El repositorio ocupa 0,2 GB, lo que sugiere un modelo de pequeno tamano, pero no hay datos publicados sobre parametros, arquitectura ni contexto.
 
-En su estado actual, la relevancia práctica del modelo es escasa: no hay documentación de arquitectura, datos de entrenamiento, licencia ni idiomas, y tampoco resultados de evaluación publicados. Cualquier uso en producción exigiría una inspección directa de los ficheros de pesos y la configuración del repositorio por parte del usuario.
+Por ahora no es un modelo evaluable para uso en produccion: carece de documentacion, de licencia declarada y de cualquier resultado de evaluacion. Se documenta aqui como ficha de referencia para dejar constancia de su existencia y de la ausencia de informacion tecnica verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio ocupa 0,2 GB, dato no concluyente por sí solo) |
+| Parametros totales | no disponible (el repo ocupa 0,2 GB, lo que sugiere un modelo pequeno, pero no se confirma) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors; el repositorio no documenta cuantizaciones GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria declarada | transformers |
+| Libreria | transformers |
+| Compatibilidad declarada | endpoints_compatible, unsloth |
 | Tamano del repositorio | 0,2 GB |
-| Fecha de creacion declarada | 2026-10-09 |
+| Fecha de creacion | 2026-10-12 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura (transformer denso, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. La model card no aporta ningun dato al respecto.
+No hay informacion publicada sobre la arquitectura. La model card no especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM. El tag `unsloth` indica que el checkpoint se ha manipulado o exportado con la libreria Unsloth, habitual para ajuste fino eficiente de modelos LLM, pero no permite inferir la arquitectura subyacente.
 
-Los unicos indicios son indirectos. La etiqueta `unsloth` sugiere un proceso de ajuste fino con dicha libreria, y los sufijos del identificador (`lr1e-04`, `temp0.5`, `synt64`, `doc1000`, `gen9`) describen hiperparametros y una posible generacion de datos sinteticos, sin que exista documentacion que los confirme. La referencia `arxiv:1910.09700` corresponde a la calculadora de impacto de carbono de Lacoste et al. (2019), presente en la plantilla estandar, y no es una referencia tecnica del modelo.
+Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento. El nombre del repositorio contiene indicios de un pipeline experimental (`gen9`, `doc1000`, `synt64`, `temp0.5`, `lr1e-04`, `SYNLAST`), pero son solo cadenas de texto sin definicion tecnica asociada. No se puede confirmar ningun detalle del procedimiento de entrenamiento.
 
 ## Capacidades
 
-- No hay informacion publicada que permita confirmar ninguna capacidad concreta.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta cobertura multilingue.
-- No se documenta ningun modo especial (thinking mode, vision, audio, decodificacion especulativa, etc.).
+No se han documentado capacidades especificas en la informacion disponible. La model card no describe:
 
-Dado que no existe model card funcional, cualquier capacidad debe verificarse experimentalmente cargando los pesos y la configuracion del repositorio.
+- Generacion de texto, razonamiento, codigo o matematicas.
+- Soporte de tool calling o function calling.
+- Soporte de agentes o razonamiento multi-paso.
+- Capacidades multilingues.
+- Modo de razonamiento explicito (etiquetas think), vision, audio u otras modalidades.
+
+Cualquier afirmacion sobre capacidades seria especulativa y no verificable con los datos proporcionados.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y solo serian aplicables en el supuesto, no verificado, de que el modelo funcione como un modelo de lenguaje generico. Se listan a titulo orientativo:
+No es posible proponer casos de uso concretos y realistas sin informacion sobre arquitectura, tamano, contexto, idiomas y licencia. Un modelo sin model card ni evaluacion publicada no deberia integrarse en ningun escenario de produccion (atencion al cliente, generacion de codigo, analisis documental, agentes, etc.) sin una validacion previa por parte del equipo que lo adopte.
 
-- Experimentacion academica: uso como checkpoint intermedio dentro de una investigacion sobre ajuste fino, comparando generaciones (`gen0`, `gen6`, `gen9`) del mismo autor para estudiar la evolucion del entrenamiento.
-- Reproduccion de experimentos: carga del repositorio con `transformers` y `safetensors` para replicar las condiciones del ajuste indicadas en el nombre (`lr1e-04`, `temp0.5`).
-- Analisis de artefactos publicados: estudio de la nomenclatura y de los pesos para entender practicas de publicacion en el Hub.
-- Evaluacion comparativa interna: si se confirma que es un adaptador, podria fusionarse con un modelo base para pruebas controladas.
-- Generacion de texto de uso interno: unicamente tras validar que el modelo produce salidas coherentes y que su licencia permite el uso previsto.
-- Fine-tuning adicional: si la licencia lo permite, partir del checkpoint para un ajuste especifico, siempre que se identifique primero el modelo base.
+Los unicos escenarios razonables en el estado actual son:
 
-Para cualquier caso de uso productivo, los escenarios anteriores quedan condicionados a la verificacion previa de licencia, arquitectura y calidad de salida.
+- **Investigacion interna del autor**: el checkpoint parece formar parte de una serie de experimentos (`run0`, `gen9`) y su uso previsto es probablemente la continuacion de ese trabajo.
+- **Reproduccion de experimentos**: si el autor publica en el futuro la configuracion y los datos, el checkpoint podria servir para reproducir resultados.
+- **Auditoria tecnica**: inspeccionar los pesos con `safetensors` para determinar el numero real de parametros y la arquitectura, aunque esto requiere acceso al repositorio y herramientas de analisis.
+
+Para cualquier otro caso de uso, la recomendacion es esperar a que exista documentacion tecnica verificable.
 
 ## Benchmarks y rendimiento
 
@@ -59,34 +62,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable. Partiendo del tamano del repositorio (0,2 GB), un modelo denso en fp16 tendria del orden de 100 millones de parametros y cabria en cualquier GPU consumer; sin embargo, esto no es mas que una estimacion y podria tratarse de un adaptador o de un checkpoint parcial.
-- GPU recomendadas: no disponible. Si se tratase de un modelo pequeno, bastaria una GPU consumer; si fuese un adaptador sobre un modelo base de mayor tamano, la VRAM requerida vendria determinada por ese modelo base.
-- Compatibilidad con GPU consumer: probablemente si si el modelo es densamente pequeno, pero no confirmado.
-- Opciones de despliegue: `transformers` de forma nativa (libreria declarada). La libreria `unsloth` puede emplearse para carga y ajuste. No hay evidencia de soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada**: no disponible. El tamano del repositorio (0,2 GB) sugiere que el modelo podria caber en GPUs de consumo, pero sin conocer el numero de parametros y la precision de los pesos no se puede dar una cifra fiable.
+- **GPU recomendadas**: no disponible.
+- **Compatibilidad con GPU de consumo**: no confirmada.
+- **Opciones de despliegue**: el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints; el tag `unsloth` indica que el checkpoint se ha gestionado con esa libreria. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han localizado modelos comparables con documentacion suficiente. Como referencia indirecta, busquedas en servicios de terceros describen otros modelos del mismo autor (por ejemplo, `M_llm2_run0_gen0_WXS_doc1000_synt64_lr1e-04_acm_MPP01pcLAST` y `..._LOWMPP`) como modelos de 7.000 millones de parametros con contexto de 4.096 tokens; no obstante, esa descripcion no esta confirmada para el modelo aqui tratado y contradice el tamano del repositorio (0,2 GB), por lo que no debe tomarse como un dato valido.
+No disponible. No hay informacion suficiente sobre arquitectura, parametros o rendimiento para identificar modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla automatica sin contenido sustantivo.
-- Licencia no especificada: no puede asumirse permiso para uso comercial ni para redistribucion.
-- Riesgo de alucinacion, sesgos y comportamientos indeseados: desconocidos, al no existir evaluaciones publicadas.
-- Cobertura de idiomas y longitud de contexto: no disponibles.
-- Naturaleza experimental: la nomenclatura indica un checkpoint de investigacion, no un modelo estable.
-- Descargas y likes a cero: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
-- Posible inconsistencia entre el tamano del repositorio y las expectativas de un modelo completo: conviene inspeccionar los ficheros antes de cualquier despliegue.
-- No apto para produccion en su estado actual sin una auditoria tecnica y legal previa.
+- **Ausencia total de documentacion**: la model card es la plantilla por defecto de Hugging Face; no hay descripcion del modelo, del entrenamiento ni de la evaluacion.
+- **Licencia no declarada**: sin licencia explicita no se puede asumir ningun permiso de uso, ni comercial ni de investigacion. Adoptar el modelo en produccion sin aclarar este punto es un riesgo legal.
+- **Idiomas no declarados**: no se puede asumir soporte de castellano ni de ningun otro idioma.
+- **Riesgo de alucinacion**: no evaluado; sin benchmarks ni pruebas cualitativas no hay forma de estimar la fiabilidad de las salidas.
+- **Sesgos**: no documentados; sin informacion sobre datos de entrenamiento no se pueden identificar sesgos conocidos.
+- **Contexto**: no disponible; no se puede planificar su uso en tareas que requieran ventanas largas.
+- **Reputacion del repositorio**: 0 descargas y 0 likes en el momento de la consulta; el autor no tiene otros modelos documentados en la informacion proporcionada.
+- **Naturaleza experimental**: el nombre del repositorio sugiere un checkpoint intermedio de una serie de experimentos, no un modelo final listo para uso general.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dgambettaphd/M_llm2_run0_gen9_WXS_doc1000_synt64_temp0.5_lr1e-04_acm_SYNLAST
-- Modelo hermano (`gen0`, `SYNLAST`): https://huggingface.co/dgambettaphd/M_llm2_run0_gen0_WXS_doc1000_synt64_lr1e-04_acm_SYNLAST
-- Modelo hermano (`gen6`, `AIpost0quant4`): https://huggingface.co/dgambettaphd/M_llm2_run0_gen6_WXS_doc1000_synt64_lr1e-04_acm_SYNLAST_AIpost0quant4
-- Modelo hermano (`gen0`, `MPP01pcLAST`) en Featherless: https://featherless.ai/models/dgambettaphd/M_llm2_run0_gen0_WXS_doc1000_synt64_lr1e-04_acm_MPP01pcLAST
-- Modelo hermano (`gen0`, `LOWMPP`) en Featherless: https://featherless.ai/models/dgambettaphd/M_llm2_run0_gen0_WXS_doc1000_synt64_lr1e-04_acm_LOWMPP
-- Modelo hermano (`run2`, `gen0`, `SYNLAST`) en Friendli: https://friendli.ai/models/dgambettaphd/M_llm2_run2_gen0_WXS_doc1000_synt64_lr1e-04_acm_SYNLAST
-- Referencia de la plantilla (calculadora de impacto): https://mlco2.github.io/impact#compute
-- Paper citado en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Hugging Face: https://huggingface.co/dgambettaphd/M_llm2_run0_gen9_WXS_doc1000_synt64_temp0.5_lr1e-04_acm_SYNLAST
+- Referencia citada en los tags (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700

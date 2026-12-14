@@ -2,103 +2,109 @@
 
 ## Resumen
 
-`jaygensi/sd-vae-encoder-npu` es la mitad encoder del VAE de Stable Diffusion 1.x (`AutoencoderKL`), convertida a binario de contexto QNN para ejecutarse en la NPU Hexagon de los Snapdragon recientes. No es un modelo generativo completo: es un componente de un pipeline de difusion, empaquetado para la app Android LATAS, que lo descarga la primera vez que el usuario envia una foto con un modelo NPU y lo carga en la NPU solo para esa imagen. Su funcion es habilitar image-to-image (partir de una foto) en los modelos SD 1.5, SD 2.1 y DreamShaper 8 dentro de la app.
+`sd-vae-encoder-npu` es un artefacto derivado de Stable Diffusion 1.5 que contiene únicamente la mitad codificadora del VAE (`AutoencoderKL`), convertida a un context binary de QNN para la NPU Hexagon de los Snapdragon recientes. Lo publica el autor de la aplicación Android LATAS (jaygensi) para habilitar el modo image-to-image sobre modelos SD 1.5, SD 2.1 y DreamShaper 8 ejecutados en la NPU del teléfono: la app descarga este archivo solo la primera vez que se envía una foto y lo carga en la NPU únicamente durante esa operación, de modo que no consume recursos cuando no se usa image-to-image.
 
-El autor es `jaygensi`, vinculado al repositorio LATAS. El repositorio pesa 0,2 GB y contiene cuatro binarios, uno por generacion de chip: SM8550 (Hexagon v73), SM8650 (v75), SM8750 (v79) y SM8850 (v81). Un unico encoder sirve para los tres modelos porque el VAE encoder de SD 2.1 es identico byte a byte al de SD 1.5, y el de DreamShaper 8 difiere un 0,13 % en el latente (66 dB PSNR tras decodificar).
-
-La relevancia es de nicho pero concreta: demuestra el flujo de exportacion, cuantizacion y compilacion de un componente de difusion a la NPU Hexagon mediante las herramientas QAIRT 2.51 de Qualcomm, con cuantizacion w8a16. El propio autor advierte que ninguno de los binarios se ha ejecutado aun en un telefono.
+No es un modelo generativo completo ni un LLM: es un componente de inferencia cuantizado (pesos de 8 bits, activaciones de 16 bits) que transforma una imagen RGB de 512×512 en su latente de 64×64×4 ya escalado por 0,18215, que es el espacio en el que trabaja el UNet. El repositorio pesa 0,2 GB e incluye un binario distinto por generación de chip (SM8550, SM8650, SM8750 y SM8850), porque un context binary de QNN solo carga en la generación de NPU para la que fue compilado. Su relevancia es práctica: permite reutilizar un único encoder para tres checkpoints de SD y demuestra un flujo de exportación, cuantización y compilación reproducible para NPU móvil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE encoder de Stable Diffusion 1.x (`AutoencoderKL`), exportado a ONNX con wrapper NHWC y compilado a binario de contexto QNN (HTP) |
-| Parametros totales | no disponible |
+| Arquitectura | VAE de Stable Diffusion 1.x (`AutoencoderKL`), mitad encoder, exportado a ONNX con wrapper NHWC y compilado a context binary de QNN (HTP) |
+| Parametros totales | no disponible (el repositorio pesa 0,2 GB; no se publica el recuento de parámetros del encoder) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de imagen 512 × 512 |
-| Tipos de cuantizacion | w8a16: pesos 8 bits (por fila), activaciones 16 bits, calibracion min-max |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | CreativeML Open RAIL-M |
-| Formato de pesos | binario de contexto QNN (`.bin`) por chip: `vae-encoder-sm8550.bin`, `-sm8650.bin`, `-sm8750.bin`, `-sm8850.bin` |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija de 512×512 píxeles) |
+| Tipos de cuantizacion | w8a16: pesos de 8 bits por fila, activaciones de 16 bits en punto fijo (uint16, escala 1/65535); calibración min-max sobre 32 muestras |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | CreativeML Open RAIL-M (con restricciones de uso del párrafo 5 y del anexo A) |
+| Formato de pesos | Context binary de QNN (`.bin`) por chip: `vae-encoder-sm8550.bin`, `vae-encoder-sm8650.bin`, `vae-encoder-sm8750.bin`, `vae-encoder-sm8850.bin` |
 
-Interfaz de entrada y salida:
+Interfaz declarada:
 
-| | Forma | Tipo |
+| Tensor | Forma | Tipo |
 |---|---|---|
-| Entrada `image` | `[1, 512, 512, 3]` NHWC RGB en [0, 1] (el grafo la mapea a [-1, 1]) | uint16 de coma fija (escala 1/65535) |
-| Salida `latent` | `[1, 64, 64, 4]` NHWC: media de la distribucion latente, ya multiplicada por 0,18215 | uint16 de coma fija |
+| Entrada `image` | `[1, 512, 512, 3]` NHWC, RGB en [0, 1] (el grafo lo reescala a [-1, 1]) | uint16 en punto fijo (escala 1/65535) |
+| Salida `latent` | `[1, 64, 64, 4]` NHWC, media de la distribución latente multiplicada por 0,18215 | uint16 en punto fijo |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es el encoder del VAE de Stable Diffusion 1.5, una red convolucional que comprime una imagen RGB de 512 × 512 a un latente de 64 × 64 × 4 canales. El autor no ha reentrenado nada: ha exportado los pesos de diffusers a ONNX con un wrapper NHWC (imagen mapeada a [-1, 1] y media latente multiplicada por el factor de escala 0,18215), los ha cuantizado con QAIRT 2.51 y los ha compilado a binarios HTP para Hexagon v73, v75, v79 y v81. La calibracion min-max se hizo sobre 32 muestras (16 imagenes, tal cual y espejadas: 14 generadas con DreamShaper 8 y 2 de demostracion de Qualcomm).
+El artefacto parte del VAE de Stable Diffusion 1.5 y conserva solo el encoder. La conversión se hizo exportando los pesos de `diffusers` a ONNX con un wrapper NHWC que reescala la imagen de [0, 1] a [-1, 1] y multiplica la media latente por el factor de escala 0,18215. Después se cuantizó con las herramientas QAIRT 2.51 de Qualcomm (pesos de 8 bits por fila, activaciones de 16 bits, calibración min-max con 32 muestras: 16 imágenes, en original y espejadas, de las cuales 14 las generó DreamShaper 8 y 2 son imágenes de demostración de Qualcomm) y se compiló a context binaries HTP para Hexagon v73, v75, v79 y v81.
 
-La innovacion tecnica es el propio pipeline de despliegue: un binario de contexto solo carga en la generacion de NPU para la que fue compilado, de ahi un fichero por chip. El encoder devuelve la media de la distribucion latente (determinista), no una muestra. El decoder correspondiente no esta aqui: forma parte del zip de cada modelo (`vae.bin`). Los scripts de conversion estan en el repositorio LATAS (`tools/npu_finetune/export_vae_encoder.py` y `convert_quantize_compile.sh`, guia en `docs/npu-finetune.md`).
+No hay entrenamiento ni fine-tuning: el modelo es una derivación cuantizada y compilada del VAE original. La salida es determinista (devuelve la media, no una muestra) y la resolución está fijada a 512×512. Según el autor, un mismo encoder sirve para SD 1.5, SD 2.1 (cuyo VAE encoder es idéntico byte a byte al de SD 1.5) y DreamShaper 8 (difiere un 0,13 % en el latente, 66 dB de PSNR tras decodificar). El decoder correspondiente no está aquí: va dentro del zip de cada modelo (`vae.bin`).
 
 ## Capacidades
 
-- Codificacion imagen a latente para image-to-image en SD 1.5, SD 2.1 y DreamShaper 8 sobre NPU Hexagon.
-- Entrada exclusivamente 512 × 512 RGB; no admite otras resoluciones.
-- Salida determinista (media latente), sin muestreo estocastico.
-- Compatible con un unico encoder para los tres modelos citados (SD 2.1 identico; DreamShaper 8 con 0,13 % de diferencia).
-- No realiza generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni capacidades multilingues.
-- No incluye decoder: la reconstruccion de imagen depende del `vae.bin` de cada modelo.
+- Codificación de imágenes a latentes: convierte una imagen RGB de 512×512 en un latente de 64×64×4 en el espacio del UNet de SD 1.x.
+- Soporte de image-to-image: es la pieza que permite iniciar una generación a partir de una foto en los flujos de la app LATAS.
+- Compatibilidad con varios checkpoints: SD 1.5, SD 2.1 y DreamShaper 8 con el mismo archivo.
+- Ejecución en NPU Hexagon: inferencia acelerada en Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite y 8 Elite Gen 5 mediante QNN.
+- Salida determinista: devuelve la media latente, lo que simplifica la reproducibilidad del pipeline.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente, multilingüismo ni modalidades de audio o vídeo.
 
 ## Casos de uso
 
-- Image-to-image en movil con NPU: la app LATAS envia una foto al encoder en la NPU para obtener el latente inicial y arrancar la difusion con SD 1.5, SD 2.1 o DreamShaper 8 sin pasar por CPU/GPU.
-- Descarga bajo demanda en Android: al ser un fichero separado, la app solo lo descarga la primera vez que se envia una foto con un modelo NPU, de modo que no consume espacio ni tiempo de carga si el usuario solo usa text-to-image.
-- Prototipado de pipelines de difusion en Snapdragon: sirve como referencia de como exportar, cuantizar y compilar un componente de SD a binario QNN con QAIRT 2.51.
-- Investigacion sobre cuantizacion w8a16 en NPU: permite medir el error introducido por la cuantizacion (0,8-1,1 % de error relativo, similitud coseno 1,0000 en el simulador) frente al encoder fp32.
-- Integracion en apps de edicion fotografica con IA en dispositivo: partiendo de una foto del usuario, generar variaciones o estilizaciones manteniendo la estructura mediante el latente codificado.
-- Evaluacion de compatibilidad por generacion de chip: los cuatro binarios permiten probar el mismo encoder en dispositivos SM8550, SM8650, SM8750 y SM8850 dentro de un mismo banco de pruebas.
+- Image-to-image en aplicaciones Android: la app LATAS descarga este binario la primera vez que el usuario envía una foto y lo carga en la NPU solo para esa operación, de forma que el coste de memoria es cero cuando no se usa image-to-image.
+- Edición de fotos en el dispositivo: al codificar la foto en el latente del UNet, el pipeline puede aplicar un prompt y un strength de denoising para retocar, estilizar o variar la imagen sin salir del teléfono.
+- Privacidad en el procesamiento local: al ejecutar el encoder en la NPU del propio dispositivo, la imagen no necesita enviarse a un servidor, lo que es adecuado para fotos personales.
+- Integración en pipelines SD 1.x existentes: cualquier flujo que ya use el UNet y el decoder de SD 1.5 puede sustituir el encoder fp32 por este binario para la fase de codificación.
+- Prototipado de despliegues QNN: los scripts de exportación y compilación del repositorio LATAS sirven de plantilla para llevar otros componentes de difusión a context binaries HTP.
+- Reutilización multi-modelo: un único archivo cubre SD 1.5, SD 2.1 y DreamShaper 8, lo que reduce el tamaño de descarga y el mantenimiento de la app.
+- Evaluación de cuantización en NPU móvil: permite medir el impacto de w8a16 y de la calibración min-max en la calidad final de la imagen generada.
 
 ## Benchmarks y rendimiento
 
-Calidad medida en el simulador HTP de Qualcomm sobre x86 (no en telefono), con el binario Hexagon v73 frente al encoder fp32, sobre 3 de las 32 muestras de calibracion:
+No se han publicado resultados de benchmarks estandar en la informacion disponible. El autor sí reporta una comprobación de calidad, medida en el simulador HTP x86 de Qualcomm (no en un teléfono) sobre 3 de las 32 muestras de calibración, con el binario de Hexagon v73 frente al encoder fp32:
 
 | Metrica | Valor |
 |---|---|
 | Similitud coseno | 1,0000 |
 | Error relativo | 0,9 %, 1,1 % y 0,8 % |
-| Error absoluto maximo | 0,2-0,35 (desviacion tipica del latente ~5) |
+| Error absoluto maximo | 0,2-0,35 (sobre latentes con desviación estándar de aproximadamente 5) |
+| PSNR tras decodificar (DreamShaper 8 frente a SD 1.5) | 66 dB |
 
-Advertencias del autor: las muestras 0, 9 y 20 eran imagenes de calibracion, por lo que la comprobacion es optimista y no de validacion retenida. Los binarios v75, v79 y v81 se compilaron desde el mismo modelo cuantizado pero no se ejecutaron en el simulador. No hay benchmarks de latencia ni throughput publicados.
+Los binarios de v75, v79 y v81 se compilaron desde el mismo modelo cuantizado y no se ejecutaron en el simulador. Las muestras 0, 9 y 20 eran imágenes de calibración, por lo que la comprobación es optimista y no de validación cruzada.
 
 ## Requisitos de hardware
 
-- NPU Hexagon de Qualcomm exclusivamente: Snapdragon 8 Gen 2 (SM8550, v73), 8 Gen 3 (SM8650, v75), 8 Elite (SM8750, v79) y 8 Elite Gen 5 (SM8850, v81).
-- Cada binario solo carga en la generacion de NPU para la que fue compilado; no hay binario generico.
-- Requiere el runtime QNN de Qualcomm (no incluido en el repositorio, con licencia propia).
-- No ejecutable en GPU de escritorio (A100, H100, RTX 4090) ni en CPU convencional: es un binario de contexto HTP, no un modelo en safetensors o GGUF.
-- No desplegable con vLLM, llama.cpp, Ollama ni TGI.
-- VRAM estimada: no aplica; el consumo es de memoria de NPU y no se publica.
-- Latencia y throughput: no disponibles; ningun binario se ha ejecutado aun en un telefono.
+- NPU: obligatoria. Los binarios son context binaries de QNN para Hexagon v73 (Snapdragon 8 Gen 2, SM8550, soc id 43), v75 (8 Gen 3, SM8650, soc id 57), v79 (8 Elite, SM8750, soc id 69) y v81 (8 Elite Gen 5, SM8850, soc id 87).
+- Runtime: requiere el runtime QNN de Qualcomm, que tiene su propia licencia y no se distribuye en el repositorio.
+- VRAM: no aplica; el consumo es de memoria compartida del SoC y no se publica una cifra concreta.
+- GPU de escritorio: no es el destino del artefacto. Solo puede probarse en el simulador HTP x86 de Qualcomm.
+- Despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI; se carga desde la app LATAS o desde cualquier programa que use la API de QNN.
+- Latencia y throughput: no disponibles. El autor indica explícitamente que ninguno de los binarios se ha ejecutado todavía en un teléfono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Hardware | Licencia | Estado |
-|---|---|---|---|---|---|
-| `jaygensi/sd-vae-encoder-npu` | Encoder VAE SD 1.x cuantizado w8a16 | Binario de contexto QNN | NPU Hexagon SM8550/SM8650/SM8750/SM8850 | CreativeML Open RAIL-M | Sin probar en telefono |
-| VAE encoder SD 1.5 original (diffusers) | Encoder VAE fp32 | safetensors | CPU/GPU generica | CreativeML Open RAIL-M | Referencia de calidad |
-| VAE encoder SD 1.5 en ONNX | Encoder VAE exportado | ONNX | CPU/GPU con runtime ONNX | CreativeML Open RAIL-M | Alternativa portable |
+| Modelo | Tipo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `jaygensi/sd-vae-encoder-npu` | Encoder VAE SD 1.x cuantizado w8a16 para NPU Hexagon | Context binary QNN por chip | CreativeML Open RAIL-M | Hugging Face, 0 descargas |
+| VAE encoder de `stable-diffusion-v1-5/stable-diffusion-v1-5` | Encoder VAE SD 1.x en fp32 | safetensors / diffusers | CreativeML Open RAIL-M | Hugging Face, ampliamente usado |
+| VAE encoder de `stabilityai/stable-diffusion-2-1` | Encoder VAE SD 2.x (idéntico byte a byte al de SD 1.5 según el autor) | safetensors / diffusers | CreativeML Open RAIL-M | Hugging Face |
+| VAE encoder de DreamShaper 8 | Encoder VAE afinado (difiere un 0,13 % en el latente) | safetensors / diffusers | CreativeML Open RAIL-M | Hugging Face |
 
-No se dispone de informacion sobre otros encoders VAE compilados para NPU Hexagon con los que comparar directamente.
+No hay datos de rendimiento comparativos publicados entre estas variantes en NPU; la única medida disponible es la del simulador HTP descrita arriba.
 
 ## Limitaciones y advertencias
 
-- Ninguno de los cuatro binarios se ha ejecutado en un telefono; la validacion es solo en simulador x86 y con el binario v73.
-- La comprobacion de calidad usa muestras de calibracion, no un conjunto retenido: el error real puede ser mayor.
-- Solo acepta imagenes de 512 × 512; no hay soporte para otras resoluciones ni para lotes mayores de 1.
-- Devuelve la media latente, no una muestra: no reproduce el muestreo estocastico del VAE original.
-- Dependencia obligatoria del runtime QNN de Qualcomm, con licencia independiente y no incluido.
-- Un binario por generacion de chip: no hay compatibilidad hacia adelante ni hacia atras entre versiones de Hexagon.
-- Licencia CreativeML Open RAIL-M: el uso comercial esta permitido pero sujeto a las restricciones de uso del parrafo 5 y el anexo A; quien redistribuya los ficheros debe quedar sujeto a las mismas restricciones. Son derivados del modelo y requieren atribucion a Robin Rombach, Patrick Esser y colaboradores (CompVis, Stability AI, Runway).
-- Sin datos de sesgo, alucinacion o rendimiento multilingue porque el componente no procesa texto ni genera contenido por si mismo.
+- Ninguno de los cuatro binarios se ha ejecutado en un teléfono real; la única validación es en el simulador x86 de Qualcomm y sobre muestras que formaban parte de la calibración.
+- Resolución fija de 512×512: no admite otras resoluciones sin recompilar el grafo.
+- Salida determinista (media latente): no permite muestrear de la distribución latente.
+- Solo codifica: hace falta el decoder del modelo correspondiente (`vae.bin`) para completar el pipeline.
+- Dependencia de un chip concreto: un context binary no carga en otra generación de NPU; hay que elegir el archivo adecuado.
+- Dependencia del runtime QNN de Qualcomm, con licencia propia y no incluida.
+- Licencia CreativeML Open RAIL-M: el uso comercial está permitido, pero sujeto a las restricciones de uso del párrafo 5 y del anexo A, que deben transmitirse a cualquier tercero que reciba los archivos.
+- La licencia AGPL v3 de LATAS no cubre estos archivos `.bin`; solo aplica al código de la app y a los scripts de conversión, y exige publicar el código si se modifica y se distribuye o se ofrece por red.
+- Los derechos sobre las imágenes generadas no los reclaman los licenciantes, pero la responsabilidad de su uso recae en el usuario.
+- Riesgo de sesgo heredado del VAE y de los modelos SD 1.x originales; no hay evaluación específica publicada.
+- El autor advierte que la información de licencias no constituye asesoramiento legal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jaygensi/sd-vae-encoder-npu
+- Repositorio en Hugging Face: https://huggingface.co/jaygensi/sd-vae-encoder-npu
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Repositorio LATAS (scripts `tools/npu_finetune/export_vae_encoder.py`, `convert_quantize_compile.sh`, guia `docs/npu-finetune.md`): no disponible la URL exacta en la informacion proporcionada
-- SDK QAIRT de Qualcomm: no disponible la URL exacta en la informacion proporcionada
-- Paper o blog del autor: no disponible
+- Repositorio LATAS (app Android, motor y scripts de conversión): https://github.com/joglezn/LATAS
+- Scripts de exportación y compilación: `tools/npu_finetune/export_vae_encoder.py` y `tools/npu_finetune/convert_quantize_compile.sh` (en el repositorio LATAS)
+- Guía del proceso: `docs/npu-finetune.md` (en el repositorio LATAS)
+- Licencia CreativeML Open RAIL-M: `LICENSE.txt` en el repositorio
+- Licencia y aviso de LATAS: `LICENSE-LATAS-AGPL-3.0.txt` y `NOTICE-LATAS.txt` en el repositorio LATAS
+- Licencia comercial de LATAS: `COMMERCIAL.md` en el repositorio LATAS

@@ -2,110 +2,97 @@
 
 ## Resumen
 
-TSUMIKI-27B (v2, Standalone Block-FP8) es un modelo de lenguaje especializado en generacion de layouts de circuitos integrados analogicos, desarrollado por el grupo Keio-CSG de la Universidad de Keio. Se construye mediante la fusion del adaptador LoRA `keio-csg/tsumiki-27b-lora` sobre el modelo base `Qwen/Qwen3.8-27B` en fp32 y su posterior cuantizacion al formato nativo Block-FP8 (`float8_e4m3fn`) del modelo base. El resultado es un checkpoint autónomo que se sirve directamente con `vllm serve` sin necesidad de cargar adaptadores LoRA.
+TSUMIKI-27B-FP8 es la version cuantizada en Block-FP8 del modelo TSUMIKI-27B, desarrollado por el grupo Keio-CSG (Universidad de Keio). Se trata de un modelo especializado en generacion de codigo para diseno de circuitos integrados analogicos, concretamente para la generacion de layouts en el nodo tecnologico SKY130 de SkyWater. El modelo parte de Qwen/Qwen3.8-27B como base, sobre el que se ha aplicado un LoRA de rango 32 fusionado en fp32 y posteriormente cuantizado a FP8 de bloque 128x128.
 
-El modelo resuelve un problema muy concreto: la generacion de layouts fisicos para el nodo abierto SKY130 dentro del perimetro de una fundicion, donde el uso de APIs en la nube puede estar restringido por confidencialidad. Con 27.781.427.952 parametros y 27.64 GiB de pesos cargados en FP8, cabe en una unica GPU de 32-48 GB, lo que lo hace desplegable en infraestructura local.
+La relevancia de este modelo radica en su especializacion vertical: no es un modelo generalista, sino una herramienta de asistencia para flujos EDA (Electronic Design Automation) orientada a la generacion de layouts analogicos verificables. Incluye un benchmark publico de 253 tareas sobre SKY130 y un ecosistema de herramientas (compilador, verificador) publicado en GitHub.
 
-La relevancia actual radica en su rendimiento en el benchmark abierto SKY130 de 195 tareas, donde alcanza resultados cercanos a los mejores modelos propietarios en tareas faciles y medias, manteniendose como una alternativa local y de pesos abiertos bajo licencia Apache-2.0.
+Arquitectura transformer heredada de Qwen3.8-27B con aproximadamente 27.781 millones de parametros, distribuida como un unico artefacto FP8 listo para servir con vLLM sin necesidad de cargar adaptadores LoRA por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.8-27B), tag `qwen3_5` |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `max-model-len 16384`) |
-| Tipos de cuantizacion | Block-FP8 128x128 (`float8_e4m3fn`, activaciones dinamicas; 407 capas lineales cuantizadas) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B), LoRA r=32 fusionado y cuantizado a Block-FP8 |
+| Parametros totales | 27.781.427.952 (~27,8 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens en la configuracion de referencia (`max-model-len 16384`); contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | Block-FP8 128x128, `float8_e4m3fn`, activaciones dinamicas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP8 block-quantized) |
+| Formato de pesos | safetensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.8-27B`, un transformer denso de aproximadamente 27.800 millones de parametros. Sobre esa base se entrena un adaptador LoRA (publicado como `keio-csg/tsumiki-27b-lora`) orientado a tareas de diseno de layout de circuitos analogicos: generacion de codigo, estructuras GDS y cumplimiento de reglas de diseno del nodo SKY130. La version aqui descrita fusiona el LoRA en fp32 y cuantiza el resultado al formato Block-FP8 nativo del modelo base, con bloques de 128x128 y escala dinamica de activaciones, afectando a 407 capas lineales.
+El modelo es un transformer derivado de Qwen/Qwen3.8-27B. Sobre el modelo base se entreno un adaptador LoRA de rango 32 especializado en generacion de layouts de circuitos integrados analogicos para SKY130. Ese adaptador se fusiono en fp32 con los pesos base y el resultado se cuantizo a Block-FP8 con granularidad de bloque 128x128 y formato `float8_e4m3fn`, con activaciones dinamicas. El resultado es un artefacto autonomo que se sirve directamente con vLLM sin `--enable-lora`.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card menciona un modo de razonamiento configurable (`--thinking-mode repair_only`) para las rondas de reparacion en el harness de evaluacion, lo que sugiere un entrenamiento orientado a iteraciones de correccion sobre el layout generado. La innovacion tecnica destacable es la cuantizacion Block-FP8 que preserva la paridad con la version BF16 (sin degradacion medida en el canary de 48 tareas) y permite servir el modelo en una sola GPU.
+La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es la cuantizacion por bloques que preserva la paridad funcional con el adaptador BF16 original: segun el autor, el modelo FP8 alcanza 21/32 en el benchmark de circuitos post-layout RC-PEX, identico al LoRA BF16 (21/32), con una ligera redistribucion entre subcategorias (17/20 Leaf-Electrical y 4/12 Hard-12 en FP8 frente a 18/20 y 3/12 en BF16). El modelo se distribuye junto a un ecosistema de codigo, compilador y verificador en el repositorio GitHub del proyecto.
 
 ## Capacidades
 
-- Generacion de codigo especializado en diseno de circuitos integrados analogicos y layouts para SKY130.
-- Generacion de estructuras GDS y cumplimiento de reglas de diseno (DRC, LVS).
-- Razonamiento multi-paso con modo de reparacion (`repair_only`) para corregir layouts fallidos en rondas sucesivas.
-- Interaccion mediante una API unificada documentada (TSUMIKI API v1.0) con prompts, documentacion de API y JSON de tarea.
-- Capacidades generales de generacion de texto y conversacion heredadas del modelo base Qwen3.8-27B.
+- Generacion de codigo especializado en layouts de circuitos integrados analogicos para el nodo SKY130.
+- Generacion de descripciones de layout asistidas por las herramientas del proyecto (compilador y verificador incluidos en el repositorio).
+- Razonamiento tecnico sobre restricciones de diseno analogico (presupuestos electricos, parásitos RC post-layout).
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Capacidades multilingues: no disponible.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Diseno de layouts analogicos en SKY130: el modelo genera estructuras GDS que se validan con un verificador independiente (Magic DRC + Netgen LVS + signoff estructural), adecuado para prototipado rapido de celdas analogicas.
-- Reparacion iterativa de layouts: con `--thinking-mode repair_only`, el modelo corrige layouts que fallan DRC/LVS en hasta cinco rondas, lo que encaja en flujos de correccion automatizada.
-- Despliegue tras el cortafuegos de la fundicion: al ejecutarse en una unica GPU local con 27.64 GiB de pesos, permite trabajar con disenos confidenciales sin enviar datos a APIs en la nube.
-- Evaluacion y benchmarking de EDA con LLM: el modelo sirve como referencia local para comparar contra modelos propietarios sobre el benchmark SKY130 de 195 tareas.
-- Generacion de codigo de automatizacion EDA: puede producir scripts y descripciones de layout que se integran en pipelines de diseno existentes.
-- Investigacion en LLM para EDA: al ser Apache-2.0 y de pesos abiertos, permite experimentacion y ajuste fino sobre el adaptador LoRA publicado.
-- Docencia y prototipado en diseno analogico: con un unico comando `vllm serve` y una GPU de 32-48 GB, es accesible para laboratorios con recursos limitados.
+- Generacion asistida de layouts analogicos en SKY130: el modelo produce descripciones de layout que el compilador del proyecto TSUMIKI traduce y verifica, reduciendo el tiempo de iteracion en diseno analogico.
+- Verificacion de disenos post-layout: con el verificador del ecosistema, el modelo asiste en la comprobacion de presupuestos electricos (Leaf-Electrical) y restricciones duras (Hard-12) sobre circuitos extraidos con RC-PEX.
+- Prototipado rapido en flujos EDA academicos: investigadores pueden usar el modelo para explorar variantes de topologia y layout sin escribir manualmente el codigo de descripcion.
+- Automatizacion de tareas repetitivas de layout: generacion de bloques estandar y celdas analogicas recurrentes en un pipeline de diseno.
+- Docencia e investigacion en diseno analogico asistido por IA: el benchmark publico de 253 tareas SKY130 permite evaluar y comparar aproximaciones de forma reproducible.
+- Despliegue en infraestructura de una sola GPU: con 27,64 GiB de pesos cargados, se puede servir en una GPU de 48-96 GB o en 2x 24-32 GB, lo que facilita su integracion en laboratorios con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark abierto SKY130 (195 tareas, verificador independiente GDS-only, presupuesto 4 ejecuciones x hasta 5 rondas):
+| Benchmark | Resultado FP8 | Resultado BF16 LoRA |
+|---|---|---|
+| Post-layout RC-PEX (32 circuitos, presupuesto 4x5) | 21/32 | 21/32 |
+| Leaf-Electrical (20 circuitos) | 17/20 | 18/20 |
+| Hard-12 (12 circuitos) | 4/12 | 3/12 |
 
-| Modelo | Despliegue | Easy (108) best-of-4 | Medium (36) best-of-4 | RC-PEX (20) best-of-4 | Pooled (164) single-run | Pooled (164) best-of-4 | Hard (16) best-of-4 |
-|---|---|---|---|---|---|---|---|
-| Greedy-Row (mismo router) | Local (no LLM) | 38/108 (35.2%) | 10/36 (27.8%) | 6/20 (30.0%) | 216/656 (32.9%) | 54/164 (32.9%) | 0/16 (0.0%) |
-| claude-haiku | API nube | 75/108 (69.4%) | 25/36 (69.4%) | 14/20 (70.0%) | 347/656 (52.9%) | 114/164 (69.5%) | 3/16 (18.8%) |
-| gpt-6.1-terra (med) | API nube | 101/108 (93.5%) | 34/36 (94.4%) | 19/20 (95.0%) | 519/656 (79.1%) | 154/164 (93.9%) | 10/16 (62.5%) |
-| gpt-6.1-sol (med) | API nube | 103/108 (95.4%) | 35/36 (97.2%) | 19/20 (95.0%) | 583/656 (88.9%) | 157/164 (95.7%) | 15/16 (93.8%) |
-| TSUMIKI-9B (v2) | Local (1 GPU) | 75/108 (69.4%) | 28/36 (77.8%) | 15/20 (75.0%) | 341/656 (52.0%) | 118/164 (72.0%) | 11/16 (68.8%) |
-| TSUMIKI-27B (v2) | Local (1 GPU FP8 / 2 GPU BF16) | 103/108 (95.4%) | 34/36 (94.4%) | 18/20 (90.0%) | 473/656 (72.1%) | 155/164 (94.5%) | 13/16 (81.2%) |
-
-Verificacion FP8 y throughput medido (1x NVIDIA RTX PRO 6000 Blackwell):
-
-- Paridad canary-48 FP8 (1x5, `repair_only`, 0 infra): 33/48 (68.8%) (28/40 leaf + 5/8 RC-PEX, 84.6% de tasa de exito post-ejecucion), sin degradacion por cuantizacion frente a BF16.
-- VRAM de pesos cargados: 27.64 GiB (5.3 s de carga).
-- Velocidad de generacion (1 GPU, `max-model-len 16384`): 34.8 tok/s en un unico stream; 102.8 tok/s agregados con 4 peticiones concurrentes (25.7 tok/s por stream).
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. El benchmark especifico del dominio es el conjunto de 253 tareas SKY130 publicado por el autor.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 27.64 GiB en FP8, dejando mas de 50 GiB para cache KV en una GPU de 96 GB o cabiendo en una GPU de 32-48 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (medido), cualquier GPU de 32-48 GB para FP8; para BF16 se requieren 2 GPU segun la model card.
-- Cabe en GPU de consumo: si, en GPUs con 32 GB o mas de VRAM (por ejemplo, variantes de 32 GB); en GPUs de 24 GB no cabe en FP8 sin offloading.
-- Opciones de despliegue: vLLM (`vllm serve` con `--language-model-only`), con soporte nativo de FP8 block-quantized. No se mencionan otras opciones como llama.cpp u Ollama.
-- Latencia y throughput: 34.8 tok/s en single-stream y 102.8 tok/s agregados con 4 streams concurrentes en RTX PRO 6000 Blackwell; carga del modelo en 5.3 s.
+- VRAM de pesos cargados: 27,64 GiB en FP8.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (medido por el autor), A100 80 GB, H100, GPUs de 48-96 GB en general.
+- Cabe en consumer GPU: si, en GPUs de 48 GB o superiores; tambien en configuracion 2x 24-32 GB.
+- Despliegue: vLLM (`vllm serve keio-csg/tsumiki-27b-fp8 --language-model-only --max-model-len 16384`). Otras opciones (llama.cpp, Ollama, TGI) no estan documentadas para este artefacto FP8.
+- Throughput medido (1x RTX PRO 6000 Blackwell, `max-model-len 16384`): 24,7 tok/s en un solo stream; 89,6 tok/s agregados con 4 peticiones concurrentes (22,4 tok/s por stream).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Pooled best-of-4 (SKY130) |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TSUMIKI-27B (v2) FP8 | 27.8B | no disponible | Apache-2.0 | Local (1 GPU FP8) | 155/164 (94.5%) |
-| TSUMIKI-9B (v2) | no disponible | no disponible | no disponible | Local (1 GPU) | 118/164 (72.0%) |
-| gpt-6.1-sol (med) | no disponible | no disponible | propietaria | API nube | 157/164 (95.7%) |
-| gpt-6.1-terra (med) | no disponible | no disponible | propietaria | API nube | 154/164 (93.9%) |
-| claude-haiku | no disponible | no disponible | propietaria | API nube | 114/164 (69.5%) |
+| TSUMIKI-27B-FP8 | ~27,8 mil M | 16.384 (config. referencia) | Layout analogico SKY130 | Apache-2.0 | Hugging Face |
+| TSUMIKI-27B (LoRA BF16) | ~27,8 mil M | no disponible | Layout analogico SKY130 | Apache-2.0 | Hugging Face |
+| TSUMIKI-9B (LoRA) | ~9 mil M | no disponible | Layout analogico SKY130 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | ~27,8 mil M | no disponible | Generacion de texto general | no disponible | Hugging Face |
 
-TSUMIKI-27B (v2) se situa a la par de los modelos propietarios de primera linea en tareas faciles, medias y RC-PEX, y por debajo en tareas duras (13/16 frente a 15/16 de gpt-6.1-sol), manteniendo la ventaja de ejecucion local y licencia Apache-2.0.
+No se dispone de datos de benchmarks comparativos frente a otros modelos especializados en EDA en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo esta entrenado para layouts analogicos en SKY130; su rendimiento fuera de ese dominio no esta documentado.
-- Rendimiento inferior en tareas duras (13/16, 81.2%) frente a los mejores modelos propietarios (15/16, 93.8%).
-- Requiere un verificador externo (Magic DRC, Netgen LVS, ngspice) para validar los layouts generados; no garantiza correccion por si mismo.
-- Riesgo de alucinacion en estructuras GDS y codigo EDA no validado; se recomienda verificacion obligatoria antes de fabricacion.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible; no se puede confirmar el soporte multilingue.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe verificar la licencia del modelo base Qwen3.8-27B y de cualquier componente de terceros.
-- La cuantizacion FP8, aunque verificada sin degradacion en el canary-48, puede presentar diferencias en tareas no cubiertas por esa evaluacion.
-- El contexto maximo no esta documentado; el ejemplo de despliegue limita a 16384 tokens.
+- Modelo de nicho: su rendimiento fuera del dominio de layout analogico SKY130 no esta documentado y probablemente sea inferior al de su modelo base generalista.
+- Riesgo de alucinacion en especificaciones de diseno: como todo modelo generativo, puede producir descripciones de layout sintacticamente validas pero electricamente incorrectas; se recomienda validar siempre con el verificador del proyecto.
+- Rendimiento limitado en restricciones duras: solo 4/12 en la categoria Hard-12 del benchmark post-layout, lo que indica margen de mejora en los casos mas exigentes.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue optimo.
+- Contexto de referencia limitado a 16.384 tokens en la configuracion probada; el contexto maximo real del modelo base no se especifica.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre la correccion de los disenos generados recae en el usuario.
+- Ecosistema dependiente del repositorio GitHub del proyecto (compilador y verificador); el modelo por si solo no garantiza layouts verificables.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/keio-csg/tsumiki-27b-fp8
-- Paper (arXiv): https://arxiv.org/abs/2612.03056
-- Project page: https://keio-csg.github.io/tsumiki/
-- Demo (Space): https://huggingface.co/spaces/keio-csg/tsumiki-demo
-- Codigo, API v1.0, verificador y benchmark SKY130: https://github.com/Keio-CSG/tsumiki
+- Modelo en Hugging Face: https://huggingface.co/keio-csg/tsumiki-27b-fp8
 - Adaptador LoRA BF16: https://huggingface.co/keio-csg/tsumiki-27b-lora
-- Variante LoRA 9B: https://huggingface.co/keio-csg/tsumiki-9b-lora
+- Variante 9B: https://huggingface.co/keio-csg/tsumiki-9b-lora
+- Dataset de benchmark SKY130: https://huggingface.co/datasets/keio-csg/tsumiki-sky130-bench
+- Repositorio GitHub (codigo, compilador, verificador): https://github.com/Keio-CSG/tsumiki
+- Release v3.0: https://github.com/Keio-CSG/tsumiki/releases/tag/v3.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Paper de referencia: arXiv:2612.03056

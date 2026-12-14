@@ -2,101 +2,98 @@
 
 ## Resumen
 
-BTX24-Bilge-Embedding-1B-INT8 es una version cuantizada a INT8 del modelo de embeddings Bilge-embedding-1B, desarrollado originalmente por TÜBİTAK BİLGEM (el centro de investigacion cientifica y tecnologica de Turquia). Esta adaptacion la firma BTX24 y su proposito es reducir el peso del modelo para facilitar su despliegue sin degradar de forma apreciable la calidad de los vectores generados. El modelo base esta especializado en turco y produce representaciones densas de 2.048 dimensiones, normalizadas L2, pensadas para tareas de recuperacion semantica, similitud de frases, clasificacion y clustering.
+BTX24-Bilge-Embedding-1B-INT8 es una versión cuantizada en INT8 del modelo de embeddings Bilge-embedding-1B, desarrollado originalmente por TÜBİTAK BİLGEM y adaptado por BTX24. Se trata de un modelo de tipo Llama especializado en generar representaciones vectoriales (embeddings) para textos en turco, orientado a tareas de búsqueda semántica, similitud textual, clasificación y clustering.
 
-La relevancia de esta version radica en el ahorro de espacio y memoria: el fichero de pesos pasa de 2.418,6 MiB en BF16 a 1.211,4 MiB en INT8, una reduccion del 49,91 por ciento. Segun el autor, la similitud coseno media entre los vectores del modelo original y los de la version cuantizada es de 0,999796 sobre 13 pares de texto y tarea evaluados en CUDA con calculo BF16, lo que indica que la cuantizacion preserva practicamente la direccion de los embeddings.
+La cuantización reduce el archivo de pesos de 2.418,6 MiB (BF16) a 1.211,4 MiB (INT8), un ahorro del 49,91 % en disco, manteniendo una similitud coseno media de 0,999796 entre los vectores generados por la versión original y la cuantizada. El modelo produce vectores de 2.048 componentes L2-normalizados, lo que permite usar directamente el producto escalar como similitud coseno.
 
-Se trata de un modelo orientado a inferencia de embeddings, no a generacion de texto, con un contexto de procesamiento por defecto de 384 tokens configurable mediante el parametro `max_length`. Su licencia es la bilge-community-1.0, de tipo "other", por lo que conviene revisar sus terminos antes de un uso comercial.
+Su relevancia radica en ofrecer una alternativa ligera para despliegues en producción de sistemas de recuperación de información en turco, con una pérdida mínima de calidad (0,13 puntos de nDCG@10 en TQuAD) respecto a la versión BF16 y un tamaño de archivo apto para GPUs de gama media.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (tag `llama`), orientado a embeddings |
-| Parametros totales | 1.267.990.528 pesos (aproximadamente 1,27 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 384 tokens por defecto en el `TextEncoder`; ampliable con `max_length` |
-| Tipos de cuantizacion | INT8 simetrica por filas, con escalas FP32 por fila; resto de pesos en precision original |
-| Idiomas soportados | Turco (tr) |
-| Licencia | bilge-community-1.0 (tipo "other") |
-| Formato de pesos | safetensors (con codigo personalizado `bilge_runtime`); repo de 1,3 GB |
-| Dimension del embedding | 2.048 componentes, normalizado L2 |
-| Modelo base | BILGEM-AI/Bilge-embedding-1B |
+| Arquitectura | Llama (transformer encoder para embeddings) |
+| Parámetros totales | 1.267.990.528 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens por defecto en el cargador TextEncoder; configurable vía max_length (hasta 512 tokens en las evaluaciones) |
+| Tipos de cuantización | INT8 (cuantización simétrica por fila, escalas en FP32) |
+| Idiomas soportados | turco (tr) |
+| Licencia | bilge-community-1.0 |
+| Formato de pesos | safetensors (repo de 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Bilge-embedding-1B es un transformer de tipo Llama adaptado a la generacion de embeddings. La version INT8 mantiene la arquitectura intacta y solo modifica la representacion numerica de los pesos: se aplica cuantizacion simetrica INT8 por filas a los 1.267.990.528 pesos, almacenando una escala FP32 por cada fila. El resto de pesos conserva la precision del modelo original. Durante la inferencia, cada capa lineal convierte sus pesos INT8 al tipo de coma flotante elegido para el producto matricial.
+El modelo base, Bilge-embedding-1B, es un transformer de arquitectura Llama con aproximadamente 1.268 millones de parámetros, diseñado específicamente para generar embeddings de texto en turco. La versión INT8 aplica cuantización simétrica por fila sobre los 1.267.990.528 pesos, almacenando el factor de escala de cada fila en FP32 y dejando el resto de pesos en su precisión original. Durante la inferencia, las capas lineales convierten los pesos INT8 al tipo de coma flotante seleccionado para la multiplicación de matrices.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El modelo produce vectores de 2.048 dimensiones normalizados L2, de modo que el producto interno equivale directamente a la similitud coseno. La innovacion tecnica destacable de esta version es la cuantizacion con preservacion de alta fidelidad: la similitud coseno media de 0,999796 frente al original sugiere una perdida minima de informacion direccional.
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El modelo se acompaña de un runtime personalizado (`bilge_runtime`) con una clase `TextEncoder` que gestiona la carga y la codificación con tareas específicas (`query`, `document`, `sts`, `classification`, `clustering`).
 
 ## Capacidades
 
-- Generacion de embeddings de texto en turco con 2.048 dimensiones normalizadas L2.
-- Codificacion diferenciada por tarea mediante el parametro `task`: `query`, `document`, `sts`, `classification` y `clustering`.
-- Busqueda semantica: codificacion de consultas con `query` y de documentos con `document`.
-- Medicion de similitud entre frases mediante la tarea `sts`.
-- Generacion de vectores de entrada para clasificadores de intencion, tema o categoria.
-- Preparacion de vectores para clustering de textos no etiquetados.
-- No soporta generacion de texto, tool calling, agentes ni vision: es exclusivamente un modelo de embeddings.
-- Capacidad multilingue limitada al turco.
+- Generación de embeddings de 2.048 componentes L2-normalizados para textos en turco.
+- Codificación diferenciada por tarea mediante el parámetro `task`: `query`, `document`, `sts`, `classification` y `clustering`.
+- Búsqueda semántica y ranking de documentos por similitud coseno.
+- Medición de similitud semántica entre frases (tarea `sts`).
+- Generación de vectores para clasificación de intención, tema o categoría.
+- Preparación de vectores para clustering de textos no etiquetados.
+- Soporte de entradas de hasta 512 tokens (configurable mediante `max_length`).
+- No soporta tool calling, agentes, visión ni audio (es un modelo exclusivamente de embeddings).
 
 ## Casos de uso
 
-- Busqueda semantica en turco: el modelo codifica la consulta del usuario con `task="query"` y los documentos con `task="document"`, y el producto interno de los vectores normalizados da directamente la similitud coseno para ordenar resultados.
-- Atencion al cliente automatizada: permite emparejar la pregunta de un usuario turco con respuestas o articulos de ayuda preexistentes, como muestra el ejemplo de la model card con la consulta "Kargom nerede?" frente a respuestas candidatas.
-- Sistemas de recomendacion de contenido: los embeddings de articulos o productos permiten calcular vecindad semantica y sugerir elementos relacionados dentro de un catalogo en turco.
-- Clasificacion de intenciones: los vectores generados con `task="classification"` alimentan clasificadores ligeros para enrutar tickets, correos o mensajes hacia la categoria adecuada.
-- Deduplicacion y agrupamiento de documentos: la tarea `clustering` facilita agrupar textos no etiquetados por tema o similitud, util en gestion documental y analisis de feedback.
-- Deteccion de similitud y parafrasis: con `task="sts"` se comparan pares de frases para tareas de control de calidad, moderacion o deteccion de contenido duplicado.
-- Despliegue con recursos limitados: al ocupar 1.211,4 MiB en INT8, es viable en entornos con menos memoria que el modelo BF16 original, manteniendo una fidelidad de vectores practicamente identica.
+- Búsqueda semántica en atención al cliente: el modelo codifica la consulta del usuario con `task="query"` y los documentos o respuestas candidatas con `task="document"`, permitiendo recuperar la respuesta más relevante por similitud coseno en un corpus turco.
+- Sistemas RAG (retrieval-augmented generation) en turco: indexación de fragmentos de documentación o base de conocimiento con vectores de 2.048 dimensiones para alimentar un LLM generador con contexto recuperado.
+- Clasificación de intenciones en chatbots: generación de embeddings con `task="classification"` que alimentan un clasificador ligero para enrutar consultas a departamentos o flujos concretos.
+- Deduplicación y agrupamiento de documentos: uso de `task="clustering"` para agrupar noticias, tickets o reseñas por temática sin etiquetas previas.
+- Detección de similitud entre pares de frases: evaluación con `task="sts"` en sistemas de control de calidad, moderación o comparación de traducciones.
+- Búsqueda en catálogos o FAQs: recuperación de entradas relevantes en bases de preguntas frecuentes o catálogos de productos en turco, con despliegue en GPU de gama media gracias al tamaño INT8.
+- Filtrado previo en pipelines de moderación: cálculo de similitud entre mensajes entrantes y patrones conocidos de abuso o spam.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion aportado es la comparacion entre el modelo original y la version INT8:
+Resultados en el conjunto TQuAD (892 consultas, 275 documentos, 512 tokens, Tesla T4). Las métricas están en escala 0-100.
 
-| Metrica | Resultado |
-|---|---|
-| Similitud coseno media entre vectores del original y de INT8 | 0,999796 |
-| Pares texto-tarea evaluados | 13 |
-| Precision de calculo en la evaluacion | BF16 sobre CUDA |
-| Tamano del fichero BF16 | 2.418,6 MiB |
-| Tamano del fichero INT8 | 1.211,4 MiB |
-| Ahorro en disco | 1.207,2 MiB (49,91 por ciento) |
+| Modelo | Peso (MiB) | nDCG@10 | Diferencia vs BF16 | Recall@10 | MRR@10 | Hit@1 |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 (fuente) | 2418,64 | 86,4782 | 0,0000 | 97,7578 | 82,8293 | 74,8879 |
+| **INT8 (este modelo)** | **1211,39** | **86,3481** | **-0,1301** | **97,7578** | **82,6620** | **74,6637** |
+| INT4-G128 | 623,67 | 86,2725 | -0,2057 | 97,9821 | 82,4947 | 74,3274 |
+| INT3-G32 | 529,20 | 86,3459 | -0,1323 | 98,2063 | 82,5308 | 74,3274 |
+| INT2-G32 | 378,04 | 70,3409 | -16,1373 | 89,3498 | 64,2614 | 51,9058 |
 
-El autor advierte que esta metrica mide la cercania de direccion entre vectores, no la precision de recuperacion ni el exito de clasificacion, para lo que seria necesaria una evaluacion especifica por tarea.
+En la tarea de recuperación, el documento relevante apareció en primera posición en 666 de las 892 consultas para INT8, frente a 668 en BF16. La similitud coseno media entre vectores BF16 e INT8 es de 0,999796.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de pesos INT8 ocupa 1.211,4 MiB; con overhead de runtime y activaciones conviene reservar en torno a 2-3 GB de memoria.
-- GPU recomendadas: tarjetas con al menos 4 GB de VRAM; el autor menciona ejecucion en CUDA con BF16.
-- Compatibilidad con GPU de consumo: si, cabe en GPUs de consumo modernas con 4 GB o mas de VRAM; en el limite tambien podria plantearse ejecucion en CPU.
-- Opciones de despliegue: el paquete incluye un runtime propio (`bilge_runtime.TextEncoder`) que se carga anadiendo el directorio del modelo al `sys.path`; requiere `transformers==4.57.1`, `torch`, `accelerate`, `safetensors` y `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,3-1,8 GB en INT8 (pesos de 1,2 GB más overhead de activaciones y runtime).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en Tesla T4 (usada en los benchmarks), RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPUs de consumo: sí, en RTX 3050, RTX 3060, RTX 4060 y superiores. También puede ejecutarse en CPU con latencia mayor.
+- Opciones de despliegue: el modelo incluye un runtime propio (`bilge_runtime.TextEncoder`) cargado vía `snapshot_download`; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. Requiere `transformers==4.57.1`, `torch`, `accelerate` y `safetensors`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension del embedding | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| BTX24-Bilge-Embedding-1B-INT8 | ~1,27 mil millones | 2.048 | 384 por defecto | bilge-community-1.0 | safetensors INT8 |
-| BILGEM-AI/Bilge-embedding-1B | ~1,27 mil millones | 2.048 | 384 por defecto | bilge-community-1.0 | safetensors BF16 |
-| Otros modelos de embeddings de ~1B en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Peso (MiB) | Contexto | nDCG@10 (TQuAD) | Licencia | Disponibilidad |
+|---|---|---:|---|---:|---|---|
+| BTX24-Bilge-Embedding-1B-INT8 | 1.268 M | 1211,39 | 384 (hasta 512) | 86,3481 | bilge-community-1.0 | Hugging Face |
+| BILGEM-AI/Bilge-embedding-1B (BF16) | 1.268 M | 2418,64 | 384 (hasta 512) | 86,4782 | bilge-community-1.0 | Hugging Face |
+| Versiones INT4/INT3 del mismo modelo | 1.268 M | 463-680 | 384 (hasta 512) | 84,63-86,35 | bilge-community-1.0 | Hugging Face |
 
-La comparacion directa mas relevante es con el modelo base, del que esta version es una cuantizacion: misma arquitectura, mismas dimensiones y misma licencia, con la mitad de tamano y una similitud coseno media de 0,999796. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de información sobre modelos comparables de otros autores especializados en embeddings en turco.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en turco; no ofrece capacidades multilingues.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La ventana de contexto por defecto es de 384 tokens; los textos mas largos requieren ajustar `max_length` y pueden degradar la representacion.
-- La metrica de similitud de 0,999796 no garantiza el rendimiento en recuperacion o clasificacion; se requiere evaluacion por tarea.
-- Riesgo de sesgos derivado de los datos de entrenamiento del modelo base, no documentados en la informacion disponible.
-- Licencia bilge-community-1.0 de tipo "other": es imprescindible revisar el fichero LICENSE y los terminos de bilge.gov.tr antes de cualquier uso comercial.
-- Requiere codigo personalizado (`bilge_runtime`) y una version concreta de transformers (4.57.1), lo que limita la portabilidad a otros stacks de inferencia.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no existe validacion de la comunidad.
+- Modelo especializado exclusivamente en turco; no se ha evaluado su rendimiento en otros idiomas.
+- La ventana de contexto por defecto es de 384 tokens, insuficiente para documentos largos sin configurar `max_length` (máximo observado en benchmarks: 512 tokens).
+- La cuantización INT8 introduce una pérdida media de 0,13 puntos de nDCG@10 respecto a BF16; para tareas sensibles a la precisión puede ser preferible la versión original.
+- La métrica de similitud coseno (0,999796) mide la cercanía de vectores, no la calidad de la búsqueda; se requiere evaluación específica por tarea.
+- Licencia `bilge-community-1.0`: es una licencia comunitaria con condiciones específicas; es necesario revisar el archivo LICENSE antes de uso comercial.
+- Requiere un runtime personalizado (`bilge_runtime`) y una versión concreta de `transformers` (4.57.1), lo que puede complicar la integración en pipelines estándar.
+- Riesgo de alucinación no aplicable directamente (es un modelo de embeddings, no generativo), pero la calidad de la recuperación depende de la calidad del corpus indexado.
+- No se han publicado evaluaciones de sesgo ni de robustez frente a dominios especializados (legal, médico, técnico).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT8
+- Hugging Face: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT8
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
 - Licencia Bilge: https://bilge.gov.tr/license/
-- Detalles de la evaluacion de embeddings: `embedding_checks.json` en el repositorio del modelo
+- Dataset TQuAD: https://huggingface.co/datasets/trmteb/tquad/tree/2121f7b73a72b55e3ce9771b533d42d259d44071

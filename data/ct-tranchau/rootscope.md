@@ -2,86 +2,90 @@
 
 ## Resumen
 
-RootScope es un modelo de clasificación de imágenes de microscopía confocal desarrollado por Tran Chau (ct-tranchau) para la identificación de tipos celulares en secciones transversales de puntas de raíz de plantas. El sistema combina segmentación celular mediante Cellpose-SAM, extracción de características morfotopológicas y embeddings de DINOv2 afinado, y clasificación final mediante un conjunto de modelos de árboles (XGBoost, LightGBM y RandomForest). Está diseñado para resolver un problema específico de biología vegetal: la anotación automática de nueve tipos celulares anatómicos en imágenes de raíz, una tarea que tradicionalmente requiere anotación manual experta.
+RootScope es un sistema de clasificación de tipos celulares en raíces de plantas a partir de imágenes de microscopía confocal. Lo desarrolla Tran Chau (afiliación institucional no disponible en la información proporcionada) y se publica en Hugging Face bajo el identificador `ct-tranchau/Rootscope`. El problema que resuelve es la anotación automática de secciones transversales de raíz: el pipeline segmenta cada célula con Cellpose-SAM y asigna una de nueve clases (root cap, epidermis, exodermis, cortex, endodermis, pericycle, stele, xylem, phloem).
 
-El modelo se distribuye en dos versiones: v2 (por defecto) con backbone DINOv2 ViT-B/14 y 864 características, y v1 con DINOv2 ViT-S/14 y 480 características. El repositorio incluye los pesos entrenados, los escaladores, las columnas de características y el codificador de etiquetas. La licencia es MIT, lo que permite uso comercial y modificación. Su relevancia radica en ofrecer una herramienta reproducible y de código abierto para la fenotipado de raíces, con una precisión de test superior al 86% en la versión v2.
+Técnicamente no es un modelo único, sino un conjunto de pesos heterogéneo: un backbone DINOv2 ViT-B/14 afinado sobre recortes celulares (`v4/backbone.pt`, 346 MB) y varios clasificadores LightGBM serializados con joblib (`v4/lgbm_*.joblib`, entre 170 y 180 MB cada uno), junto con un modelo de geometría que decide las capas externas a partir de forma, posición y vecindad. El repositorio ocupa 2,9 GB y la librería de carga es `rootscope`, no `transformers`.
+
+Su relevancia es de nicho pero concreta: ofrece una precisión reportada del 0,886 (IC 95 %: 0,864-0,909) y un macro-F1 de 0,858 sobre secciones retenidas, con gestión explícita de la ausencia de exodermis según especie y un informe de confianza por ejecución. La licencia MIT facilita su reutilización en investigación y en pipelines de fenotipado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline: Cellpose-SAM (segmentación) + DINOv2 ViT-B/14 (backbone) + ensemble de árboles (XGBoost, LightGBM, RandomForest) |
-| Parametros totales | No disponible (el backbone DINOv2 ViT-B/14 tiene ~86M, pero el ensemble y los componentes adicionales no se especifican) |
+| Arquitectura | Pipeline híbrido: backbone DINOv2 ViT-B/14 (transformer de visión) + clasificadores LightGBM (gradient boosting sobre características) + modelo de geometría para capas externas; segmentación previa con Cellpose-SAM |
+| Parametros totales | No disponible (el repo contiene pesos de 346 MB para el backbone y 170-180 MB por cada fichero joblib; no se indica el recuento de parámetros) |
 | Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (no se menciona cuantización) |
-| Idiomas soportados | No aplica (procesa imágenes, no texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | .pt (backbone DINOv2) y .joblib (modelos de árboles, scalers, codificadores) |
+| Formato de pesos | PyTorch (`backbone.pt`) y joblib (`.joblib`) con `meta.json` asociado al backbone |
 
 ## Arquitectura y entrenamiento
 
-RootScope no es un modelo único sino un pipeline compuesto. Primero, una imagen TIFF de sección transversal de punta de raíz se segmenta a nivel celular utilizando Cellpose-SAM, un modelo de segmentación basado en SAM adaptado a células. Cada célula segmentada se describe mediante 96 características morfotopológicas (área, perímetro, distancia al centroide, etc.) y 768 embeddings extraídos de un DINOv2 ViT-B/14 afinado para esta tarea, sumando 864 características por célula. Estas características se introducen en tres clasificadores de árboles (XGBoost, LightGBM y RandomForest) que se combinan en un ensemble iterativo para asignar una de nueve clases anatómicas.
+RootScope combina dos etapas. Primero, Cellpose-SAM segmenta cada célula de la sección transversal de la raíz. Después, un DINOv2 ViT-B/14 afinado sobre recortes celulares extrae representaciones que alimentan clasificadores LightGBM, uno por ronda de refinamiento, con escalador, nombres de características y orden de clases serializados en el propio fichero joblib. Existen tres semillas (42, 1 y 7); la semilla 42 por sí sola reproduce el resultado, y las tres en conjunto lo reproducen de forma completa.
 
-El entrenamiento se realizó con datos de microscopía confocal de raíces, aunque no se especifican el número de imágenes ni la composición exacta del dataset. Los pesos de los modelos de árboles se guardaron con scikit-learn 1.7.2, que es la versión fijada en el entorno de instalación. No se menciona el uso de RLHF ni DPO, ya que es un modelo de visión supervisado clásico. La innovación principal reside en la combinación de características morfológicas clásicas con embeddings de un transformer de visión afinado, y en el uso de un ensemble de modelos heterogéneos para la clasificación final.
+Además del modelo de características completas hay un modelo de geometría (`lgbm_geom_*`) entrenado con la misma sección y el mismo script, que usa solo forma, posición y vecindad, sin intensidad ni embeddings, y que se aplica únicamente a las capas externas. El conjunto de entrenamiento comprende 51.763 células etiquetadas en 27 secciones. Antes del entrenamiento se corrigieron 80 etiquetas (de esas 51.763) cuya clase pintada estaba en la capa equivocada, un artefacto de lectura de los bitmaps de anotación; la corrección mueve la puntuación en retención 0,1 puntos. Tras la clasificación se aplica un suavizado a lo largo de las capas epidermis, exodermis y cortex que sustituye una célula aislada cuando sus dos vecinas en la capa coinciden en otro tipo; los empates se dejan sin tocar. No se menciona RLHF, DPO ni datos de texto: el entrenamiento es supervisado sobre anotaciones de imagen.
 
 ## Capacidades
 
-- Segmentación automática de células en imágenes de microscopía confocal de secciones de raíz.
-- Clasificación de cada célula en nueve tipos anatómicos: root_cap, epidermis, exodermis, cortex, endodermis, pericycle, stele, xylem y phloem.
-- Extracción de características morfométricas (área, perímetro, distancia al centroide) y topológicas.
-- Uso de embeddings de DINOv2 afinado para representación visual de cada célula.
-- Salida en formato CSV por célula y una imagen PNG con etiquetas superpuestas.
-- Soporte para dos versiones del modelo (v1 y v2) seleccionables por línea de comandos.
-- Inferencia en GPU (1.5–3 min por imagen) y en CPU (15–30 min por imagen).
-- Integración como librería Python con API `predict_tif`.
+- Segmentación celular en imágenes de microscopía confocal de secciones transversales de raíz mediante Cellpose-SAM.
+- Clasificación de cada célula segmentada en nueve tipos: root cap, epidermis, exodermis, cortex, endodermis, pericycle, stele, xylem y phloem.
+- Clasificación entre especies: el modelo está entrenado con secciones de varias especies y el paquete decide a partir de la imagen si la capa de exodermis está presente.
+- Decisión de presencia de exodermis asistida por tabla de especies cuando se proporciona el nombre de la especie; si la capa no existe, la clase se elimina.
+- Refinamiento por contexto de vecindad (ronda 2) y suavizado por capa.
+- Estimación de confianza por célula en tres tramos (por encima de 0,99; de 0,9 a 0,99; por debajo de 0,9) con precisión reportada por tramo.
+- Generación de informes por ejecución con proporción de células por tramo de confianza, precisión y exhaustividad por clase, decisión de exodermis con su motivo y avisos.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento: es un modelo de visión especializado.
 
 ## Casos de uso
 
-- Fenotipado de raíces en investigación agronómica: los investigadores pueden cuantificar la distribución de tipos celulares en secciones de raíz para estudiar respuestas a estrés abiótico o mutaciones genéticas, usando el CSV generado para análisis estadísticos posteriores.
-- Análisis de desarrollo radicular: el modelo permite comparar la anatomía de raíces en diferentes estadios de desarrollo o entre especies, automatizando la anotación que antes requería horas de trabajo manual.
-- Control de calidad en laboratorios de biología vegetal: al integrar RootScope en un pipeline de procesamiento de imágenes, se puede verificar rápidamente si las secciones de raíz contienen los tipos celulares esperados antes de proceder con experimentos más costosos.
-- Generación de datos de entrenamiento para otros modelos: las predicciones de RootScope pueden usarse como pseudoetiquetas para entrenar modelos de segmentación o clasificación más ligeros destinados a entornos con menos recursos.
-- Educación y divulgación: en cursos de anatomía vegetal, el modelo puede servir como herramienta didáctica para identificar visualmente los tejidos de la raíz, mostrando la superposición etiquetada en la imagen original.
-- Integración en pipelines de análisis de imágenes de alta productividad: dado que la inferencia es relativamente rápida en GPU, puede procesarse un lote de imágenes TIFF de forma secuencial o paralela para estudios que requieran grandes volúmenes de datos.
+- Fenotipado de raíces en alto rendimiento: procesar lotes de secciones confocales y obtener el recuento y la proporción de cada tipo celular por sección, lo que permite comparar genotipos o tratamientos sin anotación manual.
+- Anotación asistida para biología vegetal: usar la salida del modelo como propuesta inicial y revisar solo las células del tramo de confianza bajo (precisión reportada de 0,49 por debajo de 0,9), reduciendo el trabajo de anotación.
+- Estudios de desarrollo y meristemo: el modelo distingue capas y tipos vasculares, útil para cuantificar cambios en la organización radial entre condiciones.
+- Análisis comparativo entre especies: con la tabla de especies y la detección automática de exodermis, se pueden comparar especies con y sin exodermis sin reentrenar (en la validación dejando una especie fuera, 16 de 20 secciones sin exodermis se clasificaron como ausente).
+- Control de calidad de preparaciones histológicas: el informe por ejecución con avisos y la distribución de confianza sirven para detectar secciones mal teñidas o fuera de foco antes de analizarlas.
+- Integración en pipelines de imagen en Python: los pesos en joblib y el backbone en PyTorch permiten cargarlos desde un script propio para procesar directorios de TIFF de forma desatendida.
+- Investigación sobre clasificación celular débilmente contextual: el par de modelos (características completas frente a solo geometría) es un punto de partida reproducible para estudiar cuánto aporta la textura frente a la posición espacial.
 
 ## Benchmarks y rendimiento
 
-La model card reporta la precisión en un conjunto de test reservado, con 864 características y 9 clases, para cada clasificador individual:
+| Metrica | Valor |
+|---|---|
+| Ronda 1 (sin contexto de vecindad), accuracy | 0,845 |
+| Modelo final, características completas, accuracy | 0,881 (IC 95 %: 0,858-0,905) |
+| Modelo final, características completas, macro-F1 | 0,852 |
+| Modelo final con modelo de geometría en capas externas, accuracy | 0,886 (IC 95 %: 0,864-0,909) |
+| Modelo final con modelo de geometría, macro-F1 | 0,858 |
 
-| Modelo | Precisión en test | IC 95% |
-|---|---|---|
-| XGBoost | 0.861 | 0.828 – 0.895 |
-| LightGBM | 0.858 | 0.823 – 0.895 |
-| RandomForest | 0.832 | 0.798 – 0.869 |
-
-No se proporcionan resultados de benchmarks comparativos con otros modelos de clasificación de tipos celulares en raíces. El tiempo de inferencia es de aproximadamente 1.5–3 minutos por imagen en una GPU y 15–30 minutos en CPU.
+F1 por clase con el modelo de geometría: root cap 97,8; epidermis 89,2; exodermis 90,5; cortex 93,6; endodermis 89,8; pericycle 87,0; stele 84,2; xylem 71,4; phloem 69,0. Precisión por tramo de confianza en secciones retenidas: por encima de 0,99 → 0,93; de 0,9 a 0,99 → 0,68; por debajo de 0,9 → 0,49. El modelo de geometría mantiene la exhaustividad de exodermis en 0,876 y sube su precisión de 0,84 a 0,93, reduciendo un 6 % las células de capa externa mal etiquetadas. Detección de exodermis dejando una especie fuera: de 20 secciones sin exodermis, 16 ausente, 2 incierta, 2 presente; de 106 con exodermis, 104 presente, 1 incierta, 1 ausente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no especificada, pero el backbone DINOv2 ViT-B/14 (330 MB) y los modelos de árboles (100 MB máximo) sugieren que cabe en GPUs con 4 GB o más. El proceso de segmentación con Cellpose-SAM puede requerir más memoria, aunque no se indica.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 3060, A100). El modelo no es exigente en comparación con LLMs.
-- Compatibilidad con GPU de consumo: sí, es viable en tarjetas como RTX 3060 o superiores.
-- Opciones de despliegue: se distribuye como librería Python (`rootscope`) con interfaz CLI y API. No se mencionan integraciones con vLLM, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: ~1.5–3 min por imagen en GPU, ~15–30 min en CPU. No se proporcionan mediciones de throughput en lote.
+- VRAM estimada para inferencia: no disponible de forma explícita. El backbone DINOv2 ViT-B/14 (346 MB en disco) y los ficheros joblib (170-180 MB cada uno) caben con holgura en una GPU de consumo; el coste dominante es la segmentación con Cellpose-SAM, cuyo requisito no se detalla.
+- GPU recomendadas: no disponible. Por tamaño de los pesos, cualquier GPU con 8 GB o más debería ser suficiente; no se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de los ficheros; no se proporciona la cifra exacta de VRAM.
+- Opciones de despliegue: paquete Python `rootscope` (descarga los pesos en el primer uso) y carga directa de `backbone.pt` con PyTorch y de los `.joblib` con joblib. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la misma tarea (clasificación de tipos celulares en raíces a partir de microscopía confocal). Existen herramientas como 4DRoot para fenotipado de raíces en 3D, pero no realizan clasificación de tipos celulares en secciones 2D. Por tanto, la comparativa no está disponible.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia de categoría, Cellpose-SAM se usa como segmentador dentro del propio pipeline, pero no se ofrecen métricas comparativas frente a otros clasificadores de tipos celulares en raíz.
 
 ## Limitaciones y advertencias
 
-- El parámetro `--um-per-px` debe configurarse manualmente con la escala real de la imagen; el valor por defecto de 1.0 distorsiona todas las características de tamaño (área, perímetro, distancia al centroide), lo que puede degradar la precisión.
-- La entrada debe ser una imagen cruda, no una máscara de segmentación precalculada.
-- El modelo está entrenado específicamente para secciones transversales de puntas de raíz; su rendimiento en otros tejidos u organismos no está garantizado.
-- La inferencia en CPU es considerablemente lenta (15–30 min por imagen), lo que puede ser un cuello de botella en flujos de trabajo sin GPU.
-- scikit-learn está fijado a la versión 1.7.2; usar otras versiones puede provocar incompatibilidades al cargar los archivos `.joblib`.
-- No se han publicado análisis de sesgos ni de robustez frente a variaciones en la adquisición de imágenes (diferentes microscopios, fluoróforos, etc.).
-- El modelo no es un sistema de visión general; su uso fuera del dominio de la anatomía radicular puede producir resultados sin sentido.
+- Las clases vasculares son las más difíciles: xylem (F1 71,4) y phloem (69,0), con la mayor parte de la confusión entre ellas.
+- El tramo de confianza bajo (por debajo de 0,9) tiene una precisión de solo 0,49; conviene revisar o descartar esas células en producción.
+- El modelo depende de la calidad de la segmentación previa con Cellpose-SAM: errores de segmentación se propagan a la clasificación.
+- La detección de exodermis no es perfecta: 2 de 20 secciones sin exodermis se marcaron como presentes y 1 de 106 con exodermis se marcó como ausente.
+- El suavizado por capa puede ocultar células realmente atípicas aisladas.
+- La corrección de etiquetas de entrenamiento (80 células) indica sensibilidad a artefactos de anotación; no se garantiza el mismo comportamiento con protocolos de tinción distintos.
+- El modelo está entrenado con un conjunto limitado de especies (27 secciones); el rendimiento en especies no representadas no está caracterizado.
+- Licencia MIT: permite uso comercial sin restricciones adicionales, pero no se ofrece garantía ni soporte.
+- No es un modelo de lenguaje: no acepta prompts de texto ni tiene ventana de contexto; las entradas son imágenes TIFF confocales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ct-tranchau/Rootscope
-- Repositorio GitHub (mencionado en la model card): https://github.com/ct-tranchau/Rootscope.git
-- Perfil del autor en Hugging Face: https://huggingface.co/ct-tranchau
+- Repositorio GitHub: https://github.com/ct-tranchau/Rootscope
 - Contacto del autor: tnchau@vt.edu

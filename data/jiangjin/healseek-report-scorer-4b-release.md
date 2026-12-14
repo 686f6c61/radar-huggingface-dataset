@@ -2,87 +2,85 @@
 
 ## Resumen
 
-HealSeek-Report-Scorer-4B-release es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-4B publicado por el usuario jiangjin en Hugging Face. Su nombre sugiere que está especializado en la evaluación o puntuación (scoring) de informes, presumiblemente en el ámbito sanitario o clínico, aunque no se dispone de documentación oficial que lo confirme. El modelo se distribuye con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de poder descargarlo.
+HealSeek-Report-Scorer-4B-release es un ajuste fino (finetune) del modelo Qwen3-4B de Alibaba, publicado por el usuario jiangjin en Hugging Face. Se trata de un modelo de generación de texto orientado a la conversación y especializado, por su nombre, en la evaluación o puntuación de informes ("Report Scorer"), probablemente en el ámbito sanitario o de salud ("HealSeek"). El modelo está etiquetado únicamente para el idioma chino (zh) y se distribuye bajo acceso restringido (gated), lo que exige aceptar condiciones en la plataforma antes de la descarga.
 
-Técnicamente se trata de un transformer denso de la familia Qwen3, con aproximadamente 4.000 millones de parámetros (el campo de parámetros de safetensors del repositorio indica 196.096, un dato que no es coherente con el tamaño del repo de 8,1 GB y que probablemente corresponde a un tensor concreto y no al total del modelo). El repositorio incluye pesos en formato safetensors y es compatible con transformers y text-generation-inference.
-
-La relevancia de esta ficha es limitada: el modelo no tiene descargas ni likes, no publica licencia, no incluye benchmarks y solo declara soporte para chino (zh). Se trata, por tanto, de una publicación de nicho orientada a una tarea muy concreta de evaluación de informes, sin información pública suficiente para validar su calidad.
+Con 4.000 millones de parámetros heredados de Qwen3-4B, el modelo se sitúa en la categoría de modelos pequeños capaces de ejecutarse en GPU de consumo. Su relevancia radica en ser un ejemplo de especialización vertical sobre un modelo base moderno, aunque la información pública disponible es mínima: no hay licencia declarada, no hay benchmarks publicados y el repositorio no registra descargas ni "likes" en el momento de la consulta. La ficha refleja, por tanto, lo que puede verificarse en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3 (familia Qwen3-4B) |
-| Parametros totales | ~4B (heredados de Qwen/Qwen3-4B; el campo safetensors del repo indica 196.096, dato no representativo del total) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer (derivada de Qwen3-4B) |
+| Parametros totales | 4B (heredados del modelo base Qwen/Qwen3-4B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors; no se documentan GGUF ni otras variantes) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | Chino (zh) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
 | Modelo base | Qwen/Qwen3-4B |
-| Libreria | transformers |
+| Acceso | Restringido (gated) |
 | Tamano del repo | 8,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, un transformer denso de la familia Qwen3 desarrollada por Alibaba. Se desconoce el proceso exacto de ajuste fino aplicado: no se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o SFT supervisado. El nombre del modelo sugiere un entrenamiento orientado a la puntuación de informes (posiblemente clínicos, dado el prefijo "Heal"), pero no hay información pública que lo confirme.
+El modelo es un finetune de Qwen/Qwen3-4B, un transformer denso de 4.000 millones de parámetros desarrollado por Alibaba. La model card no documenta el procedimiento de ajuste: no se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como SFT, RLHF o DPO. Tampoco se detallan innovaciones técnicas propias del finetune.
 
-No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, modos de razonamiento explícitos, etc.) más allá de las que pueda heredar del modelo base Qwen3-4B. Tampoco se especifica si se ha modificado el tokenizador o la ventana de contexto respecto al modelo original.
+Por la nomenclatura del repositorio ("Report-Scorer") y la etiqueta de idioma chino, cabe inferir que el ajuste se orientó a tareas de puntuación o evaluación de informes en chino, pero esta inferencia no está confirmada por documentación técnica en la información disponible. El pipeline declarado es text-generation con soporte conversacional, compatible con text-generation-inference y endpoints compatibles.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino, heredada del modelo base Qwen3-4B.
-- Especialización presumible en puntuación o evaluación de informes (scoring), según el nombre del modelo; no verificable con la información disponible.
+- Generación de texto conversacional en chino.
+- Especialización probable en puntuación/evaluación de informes (según el nombre del modelo; no documentado).
 - Soporte de tool calling / function calling: no disponible (no documentado).
 - Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al chino según los tags del repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles (no documentadas).
+- Capacidades multilingües: limitadas al chino según la etiqueta de idioma.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación automática de informes clínicos o técnicos: el modelo podría emplearse para asignar puntuaciones de calidad o completitud a informes estructurados, aprovechando su ajuste específico para scoring. No obstante, la falta de documentación y benchmarks impide validar su fiabilidad en producción.
-- Triaje de documentación en pipelines internos: integrado como componente de un sistema mayor para clasificar o priorizar informes según su puntuación, siempre con supervisión humana dada la ausencia de métricas públicas.
-- Prototipado de investigación en evaluación automática: útil como punto de partida para experimentos académicos sobre scoring de textos en chino, comparándolo con el modelo base Qwen3-4B.
-- Análisis de textos en chino con contexto conversacional: al heredar las capacidades del modelo base, puede emplearse para tareas de generación y análisis en chino en entornos controlados.
-- Fine-tuning adicional sobre dominios específicos: al ser un checkpoint abierto (aunque gated), puede servir como base para nuevos ajustes en tareas de evaluación documental.
-- Evaluación de calidad en entornos de bajo recursos: con ~4B parámetros, es desplegable en hardware modesto frente a modelos de mayor tamaño, lo que facilita su uso en entornos con presupuesto limitado.
+- Evaluación automatizada de informes en chino: el modelo puede recibir un informe textual y devolver una puntuación o valoración estructurada, aprovechando su ajuste específico para "scoring" de reportes.
+- Revisión de informes clínicos o sanitarios: por el prefijo "HealSeek", podría emplearse para puntuar documentos de salud en chino, siempre que se valide su comportamiento con datos propios.
+- Filtrado y priorización de documentos: en pipelines de procesamiento documental, usar el modelo para asignar puntuaciones de calidad o relevancia antes de pasar a etapas posteriores.
+- Asistente conversacional en chino: gracias a su naturaleza conversacional y su base Qwen3-4B, puede gestionar diálogos multi-turno en aplicaciones de atención al usuario en chino.
+- Generación de feedback estructurado: producir comentarios o justificaciones asociadas a una puntuación de informe, útil en sistemas de revisión asistida.
+- Prototipado en GPU de consumo: al ser un modelo de 4B, permite experimentar con evaluación de informes en entornos con recursos limitados (RTX 4090, etc.) antes de escalar a modelos mayores.
+- Integración vía TGI o endpoints compatibles: el etiquetado "text-generation-inference" y "endpoints_compatible" facilita su despliegue en infraestructura estándar de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~4B parámetros: ~8 GB en FP16, ~4-5 GB en cuantización de 8 bits y ~2,5-3 GB en 4 bits (estimaciones generales, no verificadas para este checkpoint).
-- GPU recomendadas: no documentadas. Por tamaño, cabría esperar funcionamiento en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, así como en A100/H100 para despliegues de mayor throughput (estimación no confirmada).
-- ¿Cabe en GPU consumer? Probablemente sí en cuantizaciones de 8 o 4 bits, aunque no se publican pesos GGUF ni cuantizados.
-- Opciones de despliegue: transformers y text-generation-inference (según los tags del repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI más allá de la compatibilidad declarada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general para un modelo denso de 4B en safetensors (16 bits), se requerirían aproximadamente 8-10 GB de VRAM; en cuantización de 8 bits, en torno a 5-6 GB; en 4 bits, alrededor de 3-4 GB. Estas cifras son estimaciones genéricas y no proceden de la documentación del modelo.
+- GPU recomendadas: no disponible. Por tamaño, cabría en RTX 3090/4090 (24 GB) y en GPUs de datacenter como A100 o H100 sin problema.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 8 GB o más en 16 bits, y en GPUs de 4-6 GB con cuantización (no confirmado por el autor).
+- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints compatibles, según las etiquetas del repositorio. No se confirma soporte de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| HealSeek-Report-Scorer-4B-release | ~4B | No disponible | No disponible | Gated | Fine-tune de Qwen3-4B para scoring de informes; sin benchmarks |
-| Qwen/Qwen3-4B | ~4B | No disponible en esta ficha | No disponible en esta ficha | Abierto | Modelo base; capacidades generales de generación y razonamiento |
-| Otros fine-tunes de Qwen3-4B | ~4B | Variable | Variable | Variable | Ecosistema amplio de ajustes comunitarios; comparación no disponible por falta de datos |
+| HealSeek-Report-Scorer-4B-release | 4B | No disponible | No disponible | Gated | Finetune de Qwen3-4B, solo chino |
+| Qwen/Qwen3-4B | 4B | No disponible en esta ficha | No disponible en esta ficha | Público | Modelo base del que deriva |
+| Otros finetunes de Qwen3-4B | 4B | Variable | Variable | Variable | No disponible comparativa concreta |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento del modelo que permitan una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se describe el dataset de entrenamiento, el proceso de ajuste ni las métricas de evaluación.
-- Licencia no especificada: no puede confirmarse el uso comercial; es imprescindible verificar las condiciones del acceso gated antes de cualquier despliegue en producción.
-- Idiomas limitados al chino según los tags; el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo elevado de alucinación y de puntuaciones inconsistentes al no existir benchmarks que validen la calidad del scoring.
-- Sin descargas ni validación comunitaria: no hay evidencia externa de su funcionamiento.
-- El dato de parámetros del campo safetensors (196.096) es incoherente con el tamaño del repo, lo que sugiere posibles problemas de empaquetado o metadatos; conviene verificar la integridad de los pesos antes de usarlos.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la auditoría independiente.
-- No se documentan salvaguardas, filtros de contenido ni evaluaciones de sesgo.
+- Sesgos conocidos: no documentados; al estar entrenado principalmente en chino, puede presentar sesgos lingüísticos y culturales propios de ese idioma.
+- Riesgo de alucinación: no evaluado; como todo modelo generativo de 4B, existe riesgo de generar puntuaciones o justificaciones inconsistentes.
+- Limitaciones de contexto o idioma: el modelo está etiquetado solo para chino; la longitud de contexto no está documentada.
+- Restricciones de licencia para uso comercial: la licencia no está disponible, por lo que no puede asumirse uso comercial sin consultar al autor.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en producción automatizada.
+- Documentación escasa: no hay model card detallada, benchmarks ni guía de uso; el comportamiento real del finetune debe validarse empíricamente.
+- Repositorio sin tracción: 0 descargas y 0 "likes" en el momento de la consulta, lo que sugiere poca validación comunitaria.
+- El tamaño del repo (8,1 GB) es superior al esperado para pesos de 4B en 16 bits, posiblemente por incluir múltiples ficheros o artefactos adicionales; no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jiangjin/HealSeek-Report-Scorer-4B-release
+- Hugging Face: https://huggingface.co/jiangjin/HealSeek-Report-Scorer-4B-release
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B

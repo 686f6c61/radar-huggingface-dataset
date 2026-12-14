@@ -2,57 +2,63 @@
 
 ## Resumen
 
-LTX-2.5-Distilled-MLX-Q6 es una cuantización de 6 bits del transformer DiT (Diffusion Transformer) destilado de 22B parámetros de Lightricks/LTX-2.5, preparada por la comunidad mlx-community para ejecución nativa en Apple Silicon mediante el framework MLX. El modelo base LTX-2.5 es un generador de vídeo con audio sincronizado a partir de texto, y esta variante reduce el checkpoint del DiT a 15,96 GB (frente a los 20,59 GB de la versión Q8) manteniendo una paridad visual y sonora muy alta respecto a BF16.
+LTX-2.5-Distilled-MLX-Q6 es una cuantización de 6 bits en formato affine (bits=6, group_size=64) del DiT destilado de 22B de parámetros de Lightricks/LTX-2.5, preparada por mlx-community para su ejecución con la librería MLX en Apple Silicon. El modelo base es un transformer de difusión (DiT) orientado a generación de vídeo con audio sincronizado a partir de texto o imagen, en su variante destilada (menos pasos de denoising que la versión completa).
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de generación de vídeo-audio de 22B en hardware de consumo Apple (un M5 Pro con 64 GiB de RAM unificada completa clips de 97 frames a 768x512 en torno a 75 segundos de media por clip en el benchmark del autor). Es, por tanto, una pieza clave para quienes quieren experimentar con generación de vídeo local sin depender de GPUs de datacenter.
+El repositorio contiene únicamente el fichero `transformer-distilled.safetensors` (15,96 GB, 7.355 tensores), pensado como reemplazo directo dentro de un pack MLX de LTX-2.5 que incluya VAE, vocoder, upscalers, connector y el codificador de texto Gemma. La cuantización reduce un 22,5% el tamaño frente a la versión Q8 (20,59 GB) manteniendo una paridad visual y de audio muy alta con BF16 (coseno de vídeo 0,9868 y coseno de audio 0,9967 en una pasada única del DiT), lo que lo convierte en una opción equilibrada para equipos Apple con memoria unificada de 64 GB o superior.
 
-El modelo se distribuye como un fichero DiT "drop-in" (`transformer-distilled.safetensors`) que debe combinarse con el VAE, vocoder, upscalers, connector y el codificador de texto Gemma de un pack MLX de LTX-2.5. La licencia es la LTX-2.x Community License, con las condiciones adicionales de los términos de uso de Gemma cuando se usa ese codificador de texto.
+Su relevancia radica en que permite ejecutar localmente un modelo de generación de vídeo-audio de 22B en hardware de consumo Apple, con tiempos de generación de alrededor de 75 segundos por clip en un M5 Pro de 64 GB y sin swap de memoria.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) destilado, 22B parámetros en el transformer |
-| Parámetros totales | 22B (transformer destilado); el repo completo pesa 16,0 GB |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | DiT (diffusion transformer) destilado, cuantizado en MLX |
+| Parametros totales | 22B (modelo base); fichero DiT cuantizado de 15,96 GB |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 6-bit affine (`bits=6, group_size=64`); existe variante Mixed Calibrated (MXFP4 + Q6 + Q8, 13,20 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | LTX-2.x Community License (license_name: `ltx-2.x-community-license`) |
-| Formato de pesos | safetensors (MLX) |
+| Tipos de cuantizacion | 6-bit affine (bits=6, group_size=64); capas boundary, norms, AdaLN y proyecciones de salida en BF16 |
+| Idiomas soportados | en, de, es, fr, ja, ko, zh, it, pt |
+| Licencia | ltx-2.x-community-license (other) |
+| Formato de pesos | safetensors (MLX, 7.355 tensores) |
+| Pipeline | text-to-video (también image-to-video, text-to-audio-video, image-to-audio-video) |
+| Libreria | mlx |
+| Tamano del repo | 16,0 GB |
+| Modelo base | Lightricks/LTX-2.5 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer (DiT) destilado de 22B parámetros. La cuantización afecta a las 1.632 capas lineales 2D `.weight` dentro de `transformer_blocks`, todas ellas cuantizadas a `bits=6, group_size=64, mode="affine"` sin excepciones de empaquetado. Se mantienen en BF16 los embeddings de frontera, las normas, las modulaciones AdaLN/timestep y las proyecciones de salida. El resultado son 7.355 tensores y 15,958 GB, con un mapa por tensor disponible en `quantization_policy.json`.
+El componente cuantizado es el transformer de difusión (DiT) destilado de LTX-2.5, con 1.632 capas lineales 2D `.weight` dentro de `transformer_blocks` cuantizadas a 6 bits en modo affine con grupo de 64. Se mantienen en BF16 los embeddings de frontera, las normas, las modulaciones AdaLN/timestep y las proyecciones de salida. El resultado son 7.355 tensores y 15,958 GB, con un mapa por tensor en `quantization_policy.json`.
 
-El modelo base es la variante destilada de LTX-2.5 de Lightricks, orientada a generación conjunta de vídeo y audio a partir de texto. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO. La destilación reduce el número de pasos de denoising necesarios, lo que se refleja en los tiempos de inferencia reportados (en torno a 5,5 s por paso en M5 Pro).
+La variante destilada reduce el número de pasos de denoising respecto al modelo completo, lo que acelera la inferencia a costa de requerir el modo `--distilled` en `ltx-2-mlx`. El modelo genera vídeo y audio de forma conjunta (text-to-audio-video e image-to-audio-video), e incluye soporte de negative prompting con NAG (negative-aware guidance) para suprimir audio no deseado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) con resolución configurable (768x512, 1280x704, 1152x768 en los ejemplos del autor).
-- Generación de audio sincronizado con el vídeo (audio-video), con control mediante negative prompt y NAG (negative-aware guidance) para suprimir música de fondo no deseada.
-- Control de duración mediante número de frames y frame rate (97 frames a 24 fps en los ejemplos).
-- Decodificación de vídeo con dos modos: decoder estándar y `--video-decoder diffusion`, que mejora la nitidez de piel y tejidos a mayor coste de decodificación.
-- Generación por tiles para resoluciones altas (2 tiles para 1280x704x97, 3 tiles para 1152x768x121).
-- Reproducibilidad por semilla: el autor reporta paridad frame a frame con Q8 en rostros, manos, iluminación y geometría de fondo.
-- Ejecución en Apple Silicon con MLX, incluyendo modo `--low-ram` para gestión de memoria.
-- No se dispone de información sobre tool calling, capacidades de agente ni multilingüismo.
+- Generación de vídeo a partir de texto (text-to-video) e imagen (image-to-video).
+- Generación conjunta de vídeo y audio (text-to-audio-video, image-to-audio-video).
+- Modo destilado con menos pasos de denoising.
+- Negative prompting con NAG para controlar audio de fondo no deseado.
+- Decodificador de vídeo opcional en modo diffusion para mayor nitidez en piel y tejidos.
+- Multilingüe en prompts: en, de, es, fr, ja, ko, zh, it, pt.
+- Resoluciones y duraciones configurables (por ejemplo 768x512x97 frames a 24 fps, 1280x704x97 con 2 tiles, 1152x768x121 con 3 tiles).
+- Soporte de tiles para resoluciones altas.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
 
 ## Casos de uso
 
-- Generación de vídeo local en Apple Silicon: un desarrollador con un Mac de 64 GiB de RAM unificada puede generar clips de 97 frames a 768x512 en torno a 75 segundos de media, sin GPU dedicada ni servicios en la nube, usando el comando `ltx-2-mlx generate` documentado por el autor.
-- Prototipado rápido de storyboards con audio: la generación conjunta de vídeo y audio permite producir clips con tono de sala natural y voz, útiles para previsualizar escenas antes de una producción real.
-- Creación de contenido para redes con control de estilo: el uso de negative prompt y NAG permite suprimir música de fondo no deseada y controlar la estética (por ejemplo, evitar piel plástica o suavizada) sin reentrenar.
-- Investigación en cuantización de modelos generativos: el repo incluye tablas de paridad (coseno y RMSE de vídeo y audio) frente a Q8, MXFP8, MXFP4 y Q4, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantización en modelos DiT de vídeo.
-- Evaluación de despliegue en hardware de consumo: los benchmarks end-to-end con 48 clips (6 escenarios x 2 semillas) y métricas de swap permiten dimensionar memorias y latencias reales antes de invertir en infraestructura.
-- Integración en pipelines de postproducción: al ser un fichero DiT drop-in, se puede sustituir el transformer de un pack LTX-2.5 MLX existente para reducir el uso de disco y memoria sin cambiar el resto del pipeline (VAE, vocoder, upscalers, Gemma).
-- Generación de material audiovisual para demos y pruebas de accesibilidad: clips cortos con audio permiten validar reproductores, subtitulado automático o pipelines de transcripción sin coste de API.
+- Generación de clips publicitarios cortos en local: con 97 frames a 24 fps (unos 4 segundos) y resolución 768x512, el modelo produce vídeo con audio sincronizado en torno a 75 segundos por clip en un M5 Pro de 64 GB, adecuado para prototipado rápido de piezas sin depender de la nube.
+- Creación de vídeo a partir de una imagen fija (image-to-video): útil para animar fotografías de producto, retratos o ilustraciones con audio ambiental generado, manteniendo coherencia de geometría y luz entre frames.
+- Doblaje y audio ambiental automático: el pipeline text-to-audio-video permite generar bandas sonoras y room tone junto al vídeo, y el uso de `--nag --negative-prompt` suprime música de fondo no deseada de forma más fiable que escribir "no music" en el prompt positivo.
+- Prototipado de escenas para cine o animación: la paridad con Q8 en caras, manos, iluminación y geometría de fondo permite usar Q6 como checkpoint de trabajo en Apple Silicon antes de renderizar en BF16 en un clúster.
+- Generación multilingüe de contenido: al aceptar prompts en nueve idiomas, se pueden producir clips con descripciones en español, alemán, francés, japonés, coreano, chino, italiano o portugués sin traducir al inglés.
+- Evaluación de modelos de vídeo en investigación: el repositorio incluye benchmarks de paridad (coseno y RMSE de vídeo y audio) frente a BF16, Q8, MXFP8, MXFP4 y Q4, lo que facilita reproducir comparativas de cuantización en hardware Apple.
+- Integración en pipelines de postproducción con tiles: para resoluciones altas (1280x704 o 1152x768) se usa decodificación por tiles, con tiempos de 416 s y 552 s respectivamente, adecuado para renderizado por lotes en estaciones de trabajo Mac.
 
 ## Benchmarks y rendimiento
 
-Paridad de una sola pasada del DiT frente a BF16 (medido en Apple M5 Pro, 64 GiB, macOS 27.2.1, Python 3.13.18, mlx 0.32.2):
+Paridad de una pasada del DiT frente a BF16 (medido en Apple M5 Pro, 64 GiB de RAM unificada, macOS 27.2.1, Python 3.13.18, mlx 0.32.2):
 
-| Variante | Tamaño DiT | Cos vídeo | RMSE vídeo | Cos audio | RMSE audio |
+| Variante | Tamano DiT | Video Cos | Video RMSE | Audio Cos | Audio RMSE |
 |---|---:|---:|---:|---:|---:|
 | Q8 (affine g64) | 20,59 GB | 0,999805 | 0,02390 | 0,999681 | 0,01574 |
 | MXFP8 (g32) | 20,02 GB | 0,992870 | 0,14793 | 0,994663 | 0,06530 |
@@ -63,48 +69,53 @@ Paridad de una sola pasada del DiT frente a BF16 (medido en Apple M5 Pro, 64 GiB
 
 Benchmark end-to-end de 48 clips (6 escenarios x 2 semillas, 12 clips por variante):
 
-| Variante | Tiempo medio | Denoise medio | s/paso | Pico MLX | Delta swap máx. | Clips mudos |
+| Variante | Avg Wall | Avg Denoise | Sec/Step | Peak MLX | Max Swap Delta | Silent Clips |
 |---|---:|---:|---:|---:|---:|---:|
 | Mixed Calibrated | 70,28 s | 57,38 s | 5,216 s | 29,45 GB | 0,0 MB | 0 |
 | Q8 | 74,19 s | 60,88 s | 5,535 s | 29,45 GB | 0,0 MB | 0 |
 | Q6 (este repo) | 74,69 s | 61,12 s | 5,557 s | 29,45 GB | 0,0 MB | 0 |
 | Q4 | 75,17 s | 61,32 s | 5,575 s | 29,45 GB | 0,0 MB | 0 |
 
-Tiempos adicionales reportados por el autor con `--video-decoder diffusion`: 768x512x97 en 162,5 s sin tiles; 1280x704x97 en 416,1 s con 2 tiles; 1152x768x121 en 551,6 s con 3 tiles, todos con 0,0 MB de swap.
+Tiempos de decodificación con `--video-decoder diffusion` verificados con 0,0 MB de swap: 162,5 s para 768x512x97 sin tiles, 416,1 s para 1280x704x97 con 2 tiles y 551,6 s para 1152x768x121 con 3 tiles.
 
 ## Requisitos de hardware
 
-- RAM unificada: el benchmark del autor se ejecutó en un Apple M5 Pro con 64 GiB de RAM unificada, con un pico de MLX de 29,45 GB y 0,0 MB de swap. Se recomienda al menos 64 GiB para resoluciones de 768x512x97 con decodificación por difusión.
-- GPU: Apple Silicon (M-series) con soporte MLX. No se dispone de datos para GPUs NVIDIA/AMD en esta variante, ya que el formato es MLX.
-- Cabe en hardware de consumo: sí, en Macs con 64 GiB de memoria unificada según el autor; no se dispone de datos para configuraciones de 32 GiB.
-- Despliegue: `ltx-2-mlx` con soporte nativo de 6 bits y cuantización por capa; requiere el resto de componentes (VAE, vocoder, upscalers, connector, Gemma) de un pack LTX-2.5 MLX, por ejemplo `dgrauet/ltx-2.5-mlx-q8`.
-- Latencia y throughput: ~5,5 s por paso de denoising, ~74,7 s de media por clip de 97 frames en el benchmark de 48 clips; 162,5 s para 768x512x97 con decoder diffusion sin tiles.
+- VRAM/RAM unificada estimada: pico de 29,45 GB en MLX durante la generación end-to-end; el fichero DiT ocupa 15,96 GB, más VAE, vocoder, upscalers, connector y el codificador de texto Gemma del pack.
+- Hardware de referencia: Apple M5 Pro con 64 GiB de RAM unificada; no se han publicado medidas en otros chips.
+- Cabe en Apple Silicon de gama alta (M-series con 64 GB o más de memoria unificada); no está pensado para GPU NVIDIA ni consumer GPU x86.
+- Opciones de despliegue: `ltx-2-mlx` con soporte nativo de cuantización de 6 bits y por capa; requiere un pack MLX de LTX-2.5 (por ejemplo `dgrauet/ltx-2.5-mlx-q8`) para el resto de componentes.
+- Latencia y throughput: alrededor de 74,69 s por clip de media en el benchmark de 48 clips (5,557 s por paso de denoising) en M5 Pro de 64 GB.
+- Modo `--low-ram` disponible en el comando de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LTX-2.5-Distilled-MLX-Q6 (este) | 22B (DiT) | no disponible | safetensors MLX | LTX-2.x Community | Hugging Face |
-| LTX-2.5-Distilled-MLX-Mixed-Calibrated | 22B (DiT) | no disponible | safetensors MLX | LTX-2.x Community | Hugging Face |
-| LTX-2.5 (base) | 22B (DiT) | no disponible | safetensors BF16 | LTX-2.x Community | Hugging Face |
-| Q8 affine g64 (mismo pack) | 22B (DiT) | no disponible | safetensors MLX | LTX-2.x Community | Hugging Face |
+| Variante | Tamano DiT | Video Cos | Audio Cos | Avg Wall | Notas |
+|---|---:|---:|---:|---:|---|
+| Q8 (affine g64) | 20,59 GB | 0,999805 | 0,999681 | 74,19 s | Máxima fidelidad; 22,5% más grande que Q6 |
+| Mixed Calibrated | 13,20 GB | 0,987724 | 0,989421 | 70,28 s | Más pequeño y rápido; menor paridad seed-a-seed con Q8 |
+| Q6 (este repo) | 15,96 GB | 0,986826 | 0,996734 | 74,69 s | Equilibrio entre tamaño, paridad visual y audio |
+| MXFP4 (g32) | 10,74 GB | 0,984554 | 0,970633 | no disponible | El más pequeño; audio más degradado |
+| Q4 (affine g64) | 11,32 GB | 0,816431 | 0,968157 | 75,17 s | Deriva visual visible en las mismas semillas |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de generación de vídeo-audio de la competencia (por ejemplo, familia Wan, HunyuanVideo o similares), por lo que la comparación se limita a las variantes del mismo modelo base.
+No se dispone de comparativas con modelos de vídeo de otros fabricantes (por ejemplo, familias de vídeo de OpenAI, Google o Runway) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q4 uniforme affine muestra una deriva visible en las mismas semillas (cos vídeo 0,816 frente a 0,986 en Q6); no se recomienda Q4 si se necesita paridad con Q8.
-- El modelo es un fichero DiT aislado: no funciona por sí solo, requiere VAE, vocoder, upscalers, connector y codificador de texto Gemma de un pack LTX-2.5 MLX compatible.
-- Requiere `ltx-2-mlx` con soporte nativo de 6 bits y cuantización por capa; versiones anteriores pueden no cargarlo.
-- La licencia LTX-2.x Community impone condiciones de uso que deben revisarse antes de uso comercial; además, el codificador Gemma añade sus propios Términos de Uso y Política de Uso Prohibido.
-- No se dispone de información sobre sesgos, tasas de alucinación visual o limitaciones idiomáticas del modelo base.
-- El rendimiento medido corresponde a un único hardware (M5 Pro 64 GiB); en configuraciones con menos memoria unificada puede requerir swap o fallar.
-- El uso de `--video-decoder diffusion` mejora la nitidez pero incrementa notablemente el tiempo de decodificación (hasta 551,6 s en 1152x768x121 con 3 tiles).
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, VBench, etc.) en la información disponible; las métricas reportadas son de paridad de cuantización y tiempos de ejecución.
+- La licencia `ltx-2.x-community-license` (other) impone restricciones que deben revisarse antes de uso comercial; al combinarse con el codificador de texto Gemma de un pack LTX-2.5 se aplican también los términos de uso y la política de uso prohibido de Gemma.
+- Es un fichero DiT aislado: no funciona por sí solo, requiere VAE, vocoder, upscalers, connector y codificador de texto de un pack LTX-2.5 compatible.
+- Requiere `ltx-2-mlx` con soporte nativo de cuantización de 6 bits y por capa; versiones anteriores pueden no cargar el checkpoint.
+- La cuantización Q4 uniforme muestra deriva visual clara (coseno 0,8164 frente a 0,9868 de Q6); no se recomienda Q4 si se busca paridad con Q8.
+- Las medidas de rendimiento proceden únicamente de un M5 Pro de 64 GB; el comportamiento en otros chips Apple o con menos memoria no está documentado.
+- El modelo es de generación de vídeo y audio, no de texto; no tiene tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de artefactos en caras, manos y texto en escenas complejas, aunque Q6 mantiene paridad alta con Q8; se recomienda revisar clips antes de uso en producción.
+- No se han publicado datos sobre sesgos, composición del dataset de entrenamiento ni número de tokens; no es posible evaluar sesgos conocidos con la información disponible.
+- El modo destilado reduce pasos de denoising, lo que puede limitar la calidad máxima alcanzable frente a la variante no destilada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlx-community/LTX-2.5-Distilled-MLX-Q6
-- Variante Mixed Calibrated: https://huggingface.co/mlx-community/LTX-2.5-Distilled-MLX-Mixed-Calibrated
+- Repositorio Hugging Face: https://huggingface.co/mlx-community/LTX-2.5-Distilled-MLX-Q6
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Pack MLX de referencia con componentes no-DiT: https://huggingface.co/dgrauet/ltx-2.5-mlx-q8
+- Variante Mixed Calibrated: https://huggingface.co/mlx-community/LTX-2.5-22B-Distilled-DiT-MXFP4-6bit-8bit-Calibrated
+- Pack MLX de referencia (componentes no DiT): https://huggingface.co/dgrauet/ltx-2.5-mlx-q8
+- Paper referenciado en tags: arxiv:2601.03233 (no se proporciona URL directa en la información disponible)
+- Licencia: fichero `LICENSE` dentro del repositorio

@@ -5,7 +5,7 @@
   "author": "morganlinton",
   "url": "https://huggingface.co/morganlinton/muse-glimmer-30b-code-repair",
   "created_at": "2026-12-13T18:01:05.000Z",
-  "updated_at": "2026-12-13T18:01:42.000Z",
+  "updated_at": "2026-12-13T18:35:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

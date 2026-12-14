@@ -2,103 +2,90 @@
 
 ## Resumen
 
-TFWM LeJEPA Same Stock es un codificador (encoder) de representaciones para series temporales financieras desarrollado por fin-ai-lab. Se trata de un transformer de aproximadamente 22 millones de parámetros que procesa datos de mercado de acciones estadounidenses a 1 Hz durante la sesión regular y produce embeddings utilizables como características para tareas posteriores. El modelo se publica bajo el pipeline `feature-extraction` y no genera texto ni predicciones directas: su salida es una representación latente del estado de mercado en un momento dado.
+TFWM LeJEPA Same Stock es un codificador (encoder) de series temporales financieras desarrollado por fin-ai-lab dentro del proyecto *Towards Financial World Modeling* (TFWM). Se trata de un transformer de aproximadamente 22 millones de parámetros, con 12 capas, anchura 384, 6 cabezas de atención y parches de 8 posiciones, entrenado de forma auto-supervisada sobre datos de acciones estadounidenses a 1 Hz (resolución de un segundo). Su función es producir representaciones latentes de alta calidad para tareas posteriores de predicción y análisis de mercado, en lugar de generar texto o responder instrucciones.
 
-La arquitectura sigue el enfoque LeJEPA, una arquitectura predictiva de embeddings conjuntos (joint-embedding predictive architecture) con regularizador isotrópico-gaussiano SIGReg. Cada muestra se presenta al modelo mediante dos vistas globales y seis locales, generadas como recortes aleatorios redimensionados del mismo día de cotización (stock-day). Forma parte de los 18 codificadores comparados en el trabajo *Towards Financial World Modeling* (TFWM); todos comparten el mismo backbone y el mismo presupuesto de entrenamiento de 12 pasadas sobre los mismos periodos de seis meses, por lo que sus diferencias se deben principalmente al objetivo de entrenamiento.
+El modelo aplica LeJEPA (joint-embedding predictive architecture con regularizador isotrópico-gaussiano SIGReg) usando dos vistas globales y seis locales por muestra, generadas como recortes aleatorios redimensionados del mismo día bursátil de una acción. Forma parte de una comparativa de 18 codificadores con el mismo backbone y el mismo presupuesto de entrenamiento (12 pasadas sobre ventanas de seis meses), por lo que las diferencias entre ellos se deben principalmente al objetivo de entrenamiento. El repositorio incluye cinco checkpoints, uno por mes de evaluación, cada uno entrenado con los seis meses inmediatamente anteriores sin ver el mes evaluado.
 
-El modelo es relevante para equipos de investigación cuantitativa que necesitan representaciones preentrenadas de microestructura de mercado sin entrenar desde cero, y para quienes quieran reproducir análisis walk-forward: se publican cinco checkpoints, cada uno entrenado con los seis meses inmediatamente anteriores a su mes de evaluación, de modo que nunca vio el mes sobre el que se evalúa. El estado actual es de prelanzamiento: el código de entrenamiento (`market_jepa`, `stable_finance`) todavía no es público.
+Es relevante porque propone una metodología reproducible y con separación temporal estricta (sin fuga de información) para construir representaciones financieras auto-supervisadas, un área donde la mayoría de publicaciones carecen de protocolos de evaluación rigurosos. El modelo está pensado como extractor de características (pipeline `feature-extraction`) y no como modelo generativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (LeJEPA), 12 capas, ancho 384, 6 cabezas de atención, MLP de 1536, patch de 8, posiciones sinusoidales |
-| Parámetros totales | ~22 M |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (los pesos se publican como state dicts de PyTorch en fp32; no se ofrecen variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible / no aplica (el modelo procesa series temporales numéricas, no lenguaje natural) |
+| Arquitectura | Transformer, 12 capas, anchura 384, 6 cabezas, MLP 1536, patch 8, posiciones sinusoidales |
+| Parametros totales | ~22M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (parche de 8 sobre rejilla de 1 Hz; longitud de secuencia no especificada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `model.pt`) |
+| Idiomas soportados | no aplica / no disponibles (modelo de series temporales, no de lenguaje) |
 | Licencia | other — `derived-market-data` |
-| Formato de pesos | State dict de PyTorch (`model.pt`) acompañado de `config.json` y `train_meta.json` |
-| Canales de entrada | 20 (9 canales de mercado + 11 canales de información de vista) |
-| Resolución temporal | 1 Hz, sesión regular de renta variable estadounidense |
-| Pooling por defecto | `mean` (el paper usa `last` para sondas de predicción y `mean` para análisis latentes) |
-| Tamaño del repositorio | 0,5 GB |
-| Número de checkpoints | 5 (2019-09, 2020-01, 2020-08, 2020-09, 2020-12) |
+| Formato de pesos | PyTorch state dict (`model.pt`), acompañado de `config.json` y `train_meta.json` |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer de 12 capas con anchura 384, 6 cabezas de atención y MLP de 1536, que opera sobre parches de 8 muestras y utiliza codificación posicional sinusoidal. El modelo se instancia como LeJEPA: un codificador que se entrena para predecir las representaciones de unas vistas a partir de otras, con el regularizador SIGReg, que empuja las distribuciones de embeddings hacia una gaussiana isotrópica para evitar el colapso representacional. Por cada muestra se generan dos vistas globales y seis locales, todas ellas recortes aleatorios redimensionados del mismo día de cotización de un mismo instrumento (de ahí la denominación «same stock» y «diff. view»). La entrada consta de 9 canales de mercado (`bid_price`, `vwap_all`, `high`, `low`, `ask_price`, `bid_size`, `ask_size`, `volume`, `n`) más 11 canales de información de vista calculados en tiempo de carga (estadísticos de normalización por vista y geometría de la ventana), sumando 20 canales.
+El backbone es un transformer estándar de 12 capas con anchura 384, 6 cabezas de atención, MLP de 1536 y codificación posicional sinusoidal. La entrada se tokeniza en parches de 8 pasos sobre una rejilla regular de 1 Hz de datos de renta variable estadounidense en horario regular: 9 canales de mercado (`bid_price`, `vwap_all`, `high`, `low`, `ask_price`, `bid_size`, `ask_size`, `volume`, `n`) más 11 canales de información de vista calculados en tiempo de carga (estadísticas de normalización por vista y geometría de ventana), para un total de 20 canales.
 
-Los datos de entrenamiento proceden del dataset `fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense`, en la carpeta `1Hz_mosaic_mnth/`, con un registro por ticker-día sobre una rejilla de 1 Hz ya rellenada y mezclado dentro de cada mes. El calendario de entrenamiento consiste en 12 pasadas sobre el tramo de seis meses correspondiente, con learning rate base de 6e-05, weight decay de 0,05 y tamaño de lote de 256. Cada checkpoint se entrenó sobre los seis meses inmediatamente anteriores a su mes de evaluación y no vio ese mes de evaluación. Como innovación destacable en el contexto del paper, los 18 codificadores comparten backbone, datos y presupuesto, lo que permite aislar el efecto del objetivo de entrenamiento en las comparaciones. El `config.json` de cada checkpoint almacena el modo de pooling (`mean` en todos los codificadores auto-supervisados); para obtener la lectura del último parche hay que fijar `.pool = "last"` en cada sub-backbone tras la carga.
+El objetivo de entrenamiento es LeJEPA: una arquitectura predictiva de embeddings conjuntos con regularizador SIGReg que fuerza una distribución isotrópica-gaussiana en el espacio latente, evitando el colapso de representaciones. Cada muestra genera dos vistas globales y seis locales mediante recortes aleatorios redimensionados del mismo día-acción. El entrenamiento se realiza con 12 pasadas sobre una ventana de seis meses, LR base 6e-05, weight decay 0.05 y batch 256, sobre el dataset `fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense` (un ticker-día por registro sobre rejilla de 1 Hz rellenada, mezclado dentro de cada mes). El pooling configurado y usado en entrenamiento es `mean`.
+
+Los cinco checkpoints disponibles corresponden a los meses de evaluación `2019-09`, `2020-01`, `2020-08`, `2020-09` y `2020-12`. Cada uno se entrenó con los seis meses previos al mes evaluado, sin exponerlo a datos del mes de evaluación. El checkpoint `2019-09` se entrenó con datos (2019-03 a 2019-08) que quedan fuera del dataset liberado (que cubre 2019-07 a 2020-12), por lo que no puede reentrenarse a partir de los datos públicos.
 
 ## Capacidades
 
-- Extracción de características: genera embeddings de ventanas de datos de mercado a 1 Hz, con pooling medio o del último parche.
-- Aprendizaje auto-supervisado: no requiere etiquetas para producir representaciones; se entrenó con vistas aumentadas del mismo stock-day.
-- Predicción latente en el espacio de embeddings (JEPA), no en el espacio de la señal de entrada.
-- Lectura temporal: el embedding del último parche (`pool="last"`) representa el estado en el instante de decisión; la media de parches (`pool="mean"`) resume la ventana completa.
-- Análisis latentes: los embeddings están regularizados hacia una gaussiana isotrópica, lo que facilita análisis de estructura en el espacio latente.
-- No dispone de soporte de tool calling ni de function calling: no es un modelo de lenguaje.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de capacidades multilingües: la entrada es numérica y no textual.
-- No dispone de modo «thinking», visión ni audio.
-- Entrada multimodal únicamente en el sentido de mezclar canales de mercado y canales de información de vista calculados en carga.
+- Extracción de características (embeddings) de series temporales financieras de alta frecuencia (1 Hz) mediante el pipeline `feature-extraction`.
+- Representación de estado de mercado a partir de 20 canales (precio bid/ask, VWAP, máximo, mínimo, tamaños de bid/ask, volumen y número de operaciones, más estadísticas de normalización por vista).
+- Dos modos de lectura (readout): embedding del último parche (`pool="last"`), pensado para sondas de predicción en el instante de decisión, y media sobre parches (`pool="mean"`), pensado para análisis latentes.
+- Aprendizaje auto-supervisado sin etiquetas, lo que permite entrenar sobre grandes volúmenes de datos de mercado sin anotaciones.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, ni razonamiento multi-paso, ni capacidades multilingües, ni visión, ni audio.
 
 ## Casos de uso
 
-- Predicción intradía mediante sondas: congelar el encoder y entrenar una cabeza ligera sobre el embedding del último parche (`pool="last"`) para predecir el retorno a horizontes cortos, aprovechando que el modelo nunca vio el mes de evaluación.
-- Detección de anomalías y regímenes: usar la distancia de los embeddings a la distribución habitual por ticker para identificar sesiones con microestructura anómala (por ejemplo, episodios de volatilidad extrema o de falta de liquidez).
-- Búsqueda por similitud entre ticker-días: indexar los embeddings medios de cada día y recuperar vecinos cercanos para construir análogos históricos de la sesión actual y analizar qué ocurrió después.
-- Generación de factores latentes: alimentar modelos de cartera o de scoring con las dimensiones del embedding como factores no lineales, dado que el encoder comprime 20 canales a 1 Hz en 384 dimensiones.
-- Representación de estado para aprendizaje por refuerzo: usar el embedding como observación comprimida de un agente de ejecución de órdenes o de market making que opere en sesión regular estadounidense.
-- Clustering y análisis exploratorio: agrupar días de cotización o instrumentos en el espacio latente para estudiar regímenes de mercado, rotaciones sectoriales o cambios de microestructura.
-- Validación walk-forward reproducible: emplear los cinco checkpoints publicados (2019-09, 2020-01, 2020-08, 2020-09, 2020-12) para construir experimentos sin fuga temporal, ya que cada uno se entrenó solo con los seis meses previos.
-- Transferencia a otros instrumentos o mercados: partir del encoder preentrenado y ajustar con datos propios, teniendo en cuenta que el preentrenamiento cubre renta variable estadounidense en sesión regular durante 2019-2020.
+- Predicción de retornos a corto plazo: usar el embedding del último parche (`pool="last"`) como entrada a una sonda lineal o a un modelo ligero para predecir el movimiento del precio en un horizonte definido, aprovechando que el estado codifica la información disponible en el instante de decisión.
+- Detección de regímenes de mercado: aplicar `pool="mean"` sobre la secuencia del día para obtener una firma latente del día-acción y agrupar días por similitud (clustering) para identificar regímenes de volatilidad o liquidez.
+- Búsqueda de activos análogos: indexar los embeddings diarios de todas las acciones y recuperar los días históricos más similares a un día dado, útil para análisis de eventos y estudio de contagio entre activos.
+- Filtrado de señales y control de calidad de datos: comparar la distancia en el espacio latente entre días consecutivos para detectar anomalías, huecos o errores en la rejilla de 1 Hz antes de alimentar otros modelos.
+- Investigación académica en modelado financiero auto-supervisado: usar los cinco checkpoints con separación temporal estricta para reproducir experimentos de la comparativa TFWM y evaluar objetivos de entrenamiento alternativos bajo el mismo backbone.
+- Construcción de features para modelos de riesgo: sustituir features manuales (medias móviles, spreads, ratios de volumen) por embeddings preentrenados como entrada a modelos de scoring de riesgo o liquidez, reduciendo la ingeniería de características.
+- Análisis de microestructura: explotar los canales de bid/ask y tamaños para estudios de liquidez y spread, usando el encoder como extractor de representaciones que resumen la dinámica intradía.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card describe la metodología de evaluación (cinco checkpoints con ventanas de entrenamiento disjuntas de los meses de evaluación, y dos modos de lectura: `last` para sondas de predicción y `mean` para análisis latentes) y sitúa a este codificador como uno de los 18 comparados en *Towards Financial World Modeling*, pero no incluye cifras concretas de error de predicción, información mutua ni métricas de recuperación.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card remite al artículo *Towards Financial World Modeling* (TFWM) para la comparativa de los 18 encoders, pero no incluye cifras concretas en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan aproximadamente 88 MB en fp32 y 44 MB en fp16. El consumo total depende del tamaño de lote y de la longitud de la ventana procesada, datos que no están documentados; en configuraciones razonables cabe holgadamente por debajo de 1 GB (estimación).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente en la práctica, incluidas GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090, A100 y H100. Las GPU de gama alta solo aportan ventaja en throughput, no en viabilidad.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna; también es viable la inferencia en CPU y en Apple Silicon.
-- Opciones de despliegue: carga directa con PyTorch mediante `torch.load` sobre `model.pt`. La model card no documenta exportaciones a TorchScript, ONNX, TensorRT, vLLM, TGI, llama.cpp ni Ollama; estos formatos no están soportados de forma oficial. El código de proyecto (`market_jepa.eval.checkpoints.load_encoder`) todavía no es público.
-- Latencia y throughput: no disponibles. El tamaño de ~22 M de parámetros sugiere tiempos de inferencia bajos, pero no se publican medidas.
+- VRAM estimada para inferencia: muy baja. Con ~22M parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 88 MB; el repositorio completo ocupa 0.5 GB por incluir cinco checkpoints. La memoria adicional depende de la longitud de secuencia procesada.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090. En entornos de servidor, A100 o H100 no son necesarias para inferencia, aunque pueden usarse para procesar lotes grandes.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~1 GB de VRAM libre para inferencia por lotes pequeños.
+- Opciones de despliegue: al ser un state dict de PyTorch, se carga directamente con `torch.load` o mediante el código del proyecto (`market_jepa.eval.checkpoints.load_encoder`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un encoder de series temporales).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Objetivo de entrenamiento | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tfwm-lejepa-same-stock | ~22 M | 20 canales, 1 Hz, renta variable EE. UU. | LeJEPA con SIGReg, 2 vistas globales y 6 locales del mismo stock-day | no disponible | other — `derived-market-data` | Pesos publicados; código de entrenamiento no público |
-| Otros encoders TFWM (17 restantes) | ~22 M (mismo backbone) | Mismos 20 canales y mismos datos | Distintos objetivos auto-supervisados | no disponible | no disponible | Pesos publicados en la colección TFWM |
-| TS2Vec (usado como línea base en el paper) | no disponible | Series temporales (adaptado a los mismos datos) | Contraste jerárquico | no disponible | no disponible | Referenciado en la model card; variante con `swa_backbone` |
-| TF-C (usado como línea base en el paper) | no disponible | Series temporales (adaptado a los mismos datos) | Contraste tiempo-frecuencia | no disponible | no disponible | Referenciado en la model card; variante con `freq_backbone` |
+El propio repositorio indica que este encoder es uno de 18 comparados en TFWM, todos con el mismo backbone y el mismo presupuesto de entrenamiento (12 pasadas sobre seis meses), diferenciándose solo en el objetivo de entrenamiento. La model card menciona explícitamente dos de esos métodos alternativos (TS2Vec y TF-C, por los nombres de sus sub-backbones `swa_backbone` y `freq_backbone`), pero no ofrece sus especificaciones ni resultados en el contenido disponible.
 
-La comparación directa más informativa es con los otros 17 codificadores de la colección TFWM, ya que comparten backbone, datos y presupuesto de entrenamiento, y solo difieren en el objetivo. No se dispone de cifras comparativas de rendimiento.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TFWM LeJEPA Same Stock | ~22M | no disponible | no disponible | derived-market-data | Hugging Face (5 checkpoints) |
+| TFWM TS2Vec (mismo backbone) | ~22M (mismo backbone) | no disponible | no disponible | no disponible | colección TFWM Pre-Trained Encoders |
+| TFWM TF-C (mismo backbone) | ~22M (mismo backbone) | no disponible | no disponible | no disponible | colección TFWM Pre-Trained Encoders |
+
+No se dispone de datos comparativos de rendimiento ni de especificaciones detalladas de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de prelanzamiento: la model card advierte de que los pesos y el código que los carga son un trabajo en curso y que el contenido y la disposición pueden cambiar sin aviso.
-- Código de entrenamiento no público: `market_jepa` y `stable_finance` no se han publicado, por lo que la reproducibilidad del preentrenamiento está limitada.
-- Cobertura temporal restringida: los datos cubren de 2019-07 a 2020-12, un periodo que incluye el shock de la COVID-19; el comportamiento fuera de ese régimen no está caracterizado.
-- El checkpoint `2019-09/` se entrenó con datos anteriores a los liberados, por lo que no puede reentrenarse a partir del dataset público.
-- Dominio estrecho: solo renta variable estadounidense en sesión regular; no se documenta comportamiento en otros mercados, otros husos horarios, derivados ni criptoactivos.
-- Licencia restrictiva: la licencia es «other» con nombre `derived-market-data`, lo que implica condiciones específicas derivadas de los datos de mercado; es imprescindible revisar los términos antes de cualquier uso comercial.
-- Riesgo de sobreajuste al periodo: al tratarse de un encoder entrenado sobre seis meses por checkpoint, las representaciones pueden capturar particularidades de ese tramo y degradarse en regímenes distintos.
-- Riesgo de sesgo de supervivencia y de composición del universo: no se documenta cómo se seleccionaron los tickers incluidos en el dataset.
-- Sin datos de benchmarks publicados: no es posible estimar de antemano la calidad del embedding frente a alternativas.
-- Sin idiomas ni capacidades generativas: no debe emplearse para tareas de texto, agentes, tool calling ni razonamiento.
-- Longitud de contexto y configuraciones de cuantización no documentadas, lo que complica planificar despliegues con ventanas largas.
-- La lectura `last` requiere modificar manualmente `.pool` en todos los sub-backbones tras la carga; cargar mediante `from_pretrained` aplica siempre el pooling de `config.json` e ignora el que se pase en una configuración aparte.
+- Licencia `other` con nombre `derived-market-data`: los pesos derivan de datos de mercado y las condiciones de uso comercial no están detalladas en la model card; es imprescindible revisar los términos antes de cualquier uso en producción.
+- El checkpoint `2019-09` se entrenó con datos (2019-03 a 2019-08) fuera del dataset público liberado, por lo que no es reproducible desde los datos disponibles.
+- El modelo está entrenado exclusivamente con datos de renta variable estadounidense en horario regular a 1 Hz; su comportamiento fuera de ese dominio (otros mercados, otros horarios, otras frecuencias) no está documentado.
+- Es un extractor de características, no un predictor: cualquier tarea de predicción requiere una sonda o cabecera entrenada aparte, y el rendimiento final depende de esa sonda.
+- El modo de pooling por defecto es `mean`; para sondas de predicción hay que cambiar explícitamente a `pool="last"` tras la carga, y la model card advierte de que el pool pasado en una configuración separada se ignora.
+- No hay información sobre sesgos, riesgo de alucinación (no aplica a un encoder) ni evaluación de robustez ante datos anómalos o cambios de régimen.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación externa muy limitada.
+- No se documentan requisitos de longitud de secuencia ni comportamiento ante secuencias más largas o más cortas que las usadas en entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fin-ai-lab/tfwm-lejepa-same-stock
+- Código del proyecto: https://github.com/fin-ai-lab/tfwm
 - Dataset de entrenamiento: https://huggingface.co/datasets/fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense
-- Carpeta concreta del dataset usada en entrenamiento: https://huggingface.co/datasets/fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense/tree/main/1Hz_mosaic_mnth
+- Directorio de datos usado: https://huggingface.co/datasets/fin-ai-lab/Market-1T-1Hz-2019H2-2020-dense/tree/main/1Hz_mosaic_mnth
 - Colección TFWM Pre-Trained Encoders: https://huggingface.co/collections/fin-ai-lab/tfwm-pre-trained-encoders-6ab871e942535b9c6041698d
-- Paper *Towards Financial World Modeling* (TFWM): referenciado en la model card; no se proporciona URL en la información disponible.
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo.

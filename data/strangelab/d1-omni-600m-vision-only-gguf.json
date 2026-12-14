@@ -1,0 +1,221 @@
+{
+  "schema": 2,
+  "id": "strangelab/d1-omni-600M-vision-only-GGUF",
+  "slug": "strangelab-d1-omni-600m-vision-only-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/d1-omni-600M-vision-only-GGUF",
+  "created_at": "2026-12-14T13:17:33.000Z",
+  "updated_at": "2026-12-14T13:18:02.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "mmproj",
+    "image-only",
+    "visual-decisions",
+    "system-one",
+    "s1ght",
+    "image-classification",
+    "edge",
+    "base_model:LiquidAI/d1-omni-600M",
+    "base_model:quantized:LiquidAI/d1-omni-600M",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 94234880,
+  "parameters_human": "94.2M",
+  "storage_bytes": 102815200,
+  "storage_human": "103 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/d1-omni-600M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Original Q8 total bytes",
+      "value": 669998816
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Original Q8 projector bytes",
+      "value": 262791232
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Original Q8 correct out of 128",
+      "value": 119
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Original Q8 false positives",
+      "value": 6
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Original Q8 misses",
+      "value": 3
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Image only total bytes",
+      "value": 510022784
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Image only projector bytes",
+      "value": 102815200
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Image only correct out of 128",
+      "value": 119
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Image only false positives",
+      "value": 6
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Image only misses",
+      "value": 3
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 600M Q8 with Image only unchanged decisions out of 128",
+      "value": 128
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with AtomicChat Q8 total bytes",
+      "value": 518363040
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with AtomicChat Q8 projector bytes",
+      "value": 262791200
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with AtomicChat Q8 correct out of 128",
+      "value": 118
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with AtomicChat Q8 false positives",
+      "value": 7
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with AtomicChat Q8 misses",
+      "value": 3
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with Image only total bytes",
+      "value": 358387040
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with Image only projector bytes",
+      "value": 102815200
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with Image only correct out of 128",
+      "value": 118
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with Image only false positives",
+      "value": 7
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with Image only misses",
+      "value": 3
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "AtomicChat 600M Q4 with Image only unchanged decisions out of 128",
+      "value": 128
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 2B Q8 with Original 2B Q8 total bytes",
+      "value": 2172345280
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 2B Q8 with Original 2B Q8 projector bytes",
+      "value": 326104096
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 2B Q8 with Original 2B Q8 correct out of 128",
+      "value": 127
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 2B Q8 with Original 2B Q8 false positives",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5",
+      "dataset": "Ultralytics COCO128 on llama.cpp b13171, 128 photos, Apple M4",
+      "metric": "Liquid 2B Q8 with Original 2B Q8 misses",
+      "value": 1
+    },
+    {
+      "task": "Dog presence and scene choice probability agreement",
+      "dataset": "Flickr8k test rows 128 through 191, zero-based, 600M Q8 on llama.cpp b13171",
+      "metric": "Both questions matched the original projector exactly out of 64 photos",
+      "value": 64
+    }
+  ],
+  "sources": []
+}

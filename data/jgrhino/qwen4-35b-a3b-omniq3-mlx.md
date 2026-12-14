@@ -1,97 +1,116 @@
 # JGrhino/Qwen4-35B-A3B-OmniQ3-MLX
 
 ## Resumen
+Qwen4-35B-A3B-OmniQ3-MLX es una cuantización de 3 bits en formato MLX del modelo Qwen4-35B-A3B-FP8 de Qwen, publicada por el usuario JGrhino bajo la marca teamJupiter. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con aproximadamente 35.000 millones de parámetros totales y 3.000 millones de parámetros activos por token, cuantizado directamente desde el checkpoint oficial en FP8 mediante el motor OmniGPTQ de teamJupiter.
 
-Qwen4-35B-A3B-OmniQ3-MLX es una cuantizacion de 3 bits en formato MLX del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por Alibaba Qwen. La version aqui descrita ha sido producida por teamJupiter, un equipo de investigacion en optimizacion de inferencia en dispositivo co-liderado por Juyoung Song, Eun Heo y Junggeun Park, que la distribuye bajo el identificador JGrhino en Hugging Face. El modelo parte del checkpoint oficial Qwen/Qwen4-35B-A3B-FP8 y lo reempaqueta para ejecutarse en Apple Silicon con un peso activo inferior a 16 GB.
+El modelo está empaquetado en safetensors con `config.json` para su uso con `mlx-lm` en Apple Silicon, e incluye una tabla N-gram Engram de 20.48B, un cabezal MTP para decodificación especulativa y un codificador de visión. Su relevancia radica en ofrecer una alternativa de muy baja precisión (3 bits) para ejecución local en memoria unificada de Mac, con un núcleo de texto residente de 14.89 GiB cuando se usa el runtime propietario de teamJupiter con la tabla N-gram en SSD.
 
-El interes principal de esta ficha es que demuestra que un MoE de gran tamano total (56.823.261.843 parametros segun los safetensors, con 35B nominales y 3B activos por token) puede caber en un Mac de 32 GB de memoria unificada con cuantizacion de 3 bits, manteniendo una perplejidad competitiva frente a otras cuantizaciones de la comunidad. Incluye ademas una tabla Engram de n-gramas de 20,48B parametros y una cabeza MTP (multi-token prediction) para decodificacion especulativa, lo que explica las velocidades de decodificacion reportadas.
-
-Es relevante ahora porque el ecosistema MLX y los Mac con memoria unificada se han convertido en una alternativa real para servir modelos de razonamiento y codigo en local, y este repositorio es uno de los primeros ejemplos publicos de cuantizacion sub-16GB de un MoE de esta familia. La licencia Apache 2.0 heredada del modelo base facilita su uso comercial, aunque parte de la tecnologia de cuantizacion del autor permanece cerrada.
+La ficha se publica en diciembre de 2026 y cuenta con 426 descargas y 1 like en Hugging Face. La información disponible es limitada y procede principalmente de la model card del autor, que incluye benchmarks internos y comparativas con cuantizaciones comunitarias de 3 y 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con tabla Engram de n-gramas y cabeza MTP |
-| Parametros totales | 56.823.261.843 (safetensors); nominal 35B con 3B activos |
-| Parametros activos | 3B por token (aproximado, segun el nombre A3B) |
-| Longitud de contexto | 248K (cabeza completa segun la benchmark del autor); no confirmado en config |
-| Tipos de cuantizacion | 3 bits MLX (OmniQ3); el modelo base esta en FP8 |
+| Arquitectura | MoE (Mixture of Experts) tipo Qwen4, con atención transformer, tabla N-gram Engram y cabezal MTP |
+| Parametros totales | ~35B (según nombre del modelo; incluye 20.48B de tabla N-gram Engram) |
+| Parametros activos | ~3B (según nombre A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 3 bits (MLX safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con config.json; GGUF planificado en repo separado |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen4-35B-A3B en FP8, una arquitectura MoE con aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token. La cuantización OmniQ3-MLX se realizó con el motor OmniGPTQ de teamJupiter directamente desde el checkpoint FP8 oficial, reduciendo los pesos a 3 bits y manteniendo componentes adicionales: una tabla N-gram Engram de 20.48B parámetros (12.82 GB en disco), un cabezal MTP (0.48 GB) para decodificación especulativa y un codificador de visión (0.89 GB).
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros nominales y aproximadamente 3B activos por token, lo que permite un coste de computo por token mucho menor que un denso equivalente. Segun la model card, incorpora dos componentes adicionales: una tabla Engram de n-gramas de 20,48B parametros, que actua como memoria de lookup fuera del flujo principal y se descarga a SSD en la variante OmniQ3, y una cabeza MTP (multi-token prediction) que habilita decodificacion especulativa para acelerar la generacion.
-
-La cuantizacion a 3 bits ha sido realizada por teamJupiter con su propio motor de cuantizacion, que la model card describe como propietario y cerrado, incluyendo la metodologia de calibracion y los kernels personalizados. El resultado son pesos en formato MLX estandar (safetensors mas config.json) compatibles con mlx-lm, oMLX y LM Studio en Mac. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO), por lo que esos datos deben consultarse en la model card oficial de Qwen.
+El tamaño total en disco es de 30.18 GB (28.11 GiB), con un núcleo de texto residente de 15.99 GB (14.89 GiB). La model card menciona que el entrenamiento del modelo base no se detalla en la información proporcionada; no se especifican número de tokens, composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es el uso de la tabla N-gram Engram respaldada en SSD para reducir el footprint en memoria, junto con decodificación especulativa mediante MTP y verificación de vocabulario completo.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multiturno con modo directo y modo de razonamiento (thinking mode), activable mediante el parametro enable_thinking.
-- Razonamiento profundo en modo thinking, con parametros de muestreo recomendados distintos (temperatura 1.0, top_p 0.95) frente al modo directo.
-- Generacion de codigo, segun los casos de uso y prompts de codigo citados en la model card.
-- Capacidades multilingues: la model card menciona evaluacion Multi-Lang, pero no se especifica la lista de idiomas soportados.
-- Decodificacion especulativa mediante la cabeza MTP, que acelera la generacion en prompts con alta aceptacion de borradores.
-- Compatibilidad drop-in con mlx-lm, oMLX y LM Studio en Apple Silicon.
-- No se documenta soporte explicito de tool calling, function calling, agentes o vision en la informacion disponible.
+- Generación de texto en modo conversacional y de razonamiento (la model card menciona "thinking disabled" en las evaluaciones, lo que sugiere soporte de modo pensamiento).
+- Generación de código, con benchmarks internos medidos en tareas de generación de código.
+- Capacidades matemáticas, evaluadas con subconjuntos de GSM8K.
+- Capacidades multilingües, con evaluaciones en coreano y conjuntos "Multi-Lang + Code".
+- Entrada de imágenes mediante el codificador de visión incluido (0.89 GB).
+- Decodificación especulativa con cabezal MTP y verificación de vocabulario completo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Asistente de codigo en local en un Mac: el modelo cabe en 32 GB de memoria unificada con 15,74 GB de peso activo, por lo que se puede ejecutar con mlx-lm para autocompletado, explicacion y refactorizacion de codigo sin conexion a la nube.
-- Chat de razonamiento en dispositivo: activando el modo thinking se obtienen respuestas razonadas paso a paso para problemas de matematicas o logica, util en entornos con requisitos de privacidad donde no se puede enviar datos a APIs externas.
-- Prototipado rapido de aplicaciones LLM: al ser compatible con LM Studio y oMLX, permite validar prompts y flujos conversacionales en un portatil Apple antes de desplegar en infraestructura mayor.
-- Procesamiento de documentos largos: la ventana de contexto de hasta 248K tokens permite resumir o extraer informacion de contratos, informes o bases de codigo extensas en una sola pasada.
-- Generacion aumentada por recuperacion (RAG) local: el modelo puede integrarse en pipelines que combinan busqueda vectorial con generacion, aprovechando la baja huella de memoria para convivir con el indice en el mismo equipo.
-- Evaluacion comparativa de cuantizaciones: investigadores pueden usar este checkpoint como referencia de 3 bits MLX para medir perplejidad y throughput frente a otras cuantizaciones de la comunidad sobre el mismo hardware.
-- Educacion y demos: al ejecutarse en hardware de consumo, sirve para talleres y demostraciones de modelos MoE sin necesidad de GPUs dedicadas.
+- Ejecución local en Mac con Apple Silicon: el modelo está diseñado para `mlx-lm` en macOS, con un núcleo de texto residente de 14.89 GiB si se usa el runtime de teamJupiter con la tabla N-gram en SSD, lo que permite inferencia en equipos de 32 GB o más.
+- Generación de código en local: la model card reporta 53.2 tok/s en generación de código en un M6 de 32 GB con el runtime propietario, adecuado para asistentes de programación offline.
+- Razonamiento matemático en entornos sin conexión: los benchmarks internos con GSM8K (92/100 en el build TJ-Mix3-Math) indican capacidad para resolver problemas aritméticos de varios pasos.
+- Procesamiento de imágenes: el codificador de visión de 0.89 GB permite tareas de comprensión visual, aunque no se detallan benchmarks específicos.
+- Evaluación de cuantizaciones de baja precisión: útil para investigadores que comparan técnicas de cuantización de 3 bits frente a 4 bits en modelos MoE.
+- Prototipado de decodificación especulativa: el cabezal MTP incluido permite experimentar con draft tokens y verificación completa de vocabulario.
+- Atención al cliente o chat multi-turno: la velocidad de 77.2 tok/s en respuestas cortas de chat en M6 de 32 GB lo hace viable para interacciones conversacionales locales.
 
 ## Benchmarks y rendimiento
+La model card incluye mediciones internas del autor. Las comparativas de la sección "Published checkpoint" corresponden a OmniQ3-MLX; las de "M6 research update" corresponden a un build experimental separado (TJ-Mix3-Math) y no deben confundirse con este checkpoint.
 
-Datos publicados por el autor en la model card (Apple M6 32GB, top_k=8, cabeza completa de 248K):
+Comparativa 1:1 frente a `mlx-community/Qwen4-35B-A3B-oQ3e-mtp` (misma máquina, mismo script, 2026-12-12, Apple M6 Mac mini 32 GB, top_k=8, runtime teamJupiter):
 
-| Modelo | RAM activa texto+MTP | WikiText-2 PPL | Multi-Lang + Code PPL | Hard 30-Q | Velocidad de decodificacion |
-|---|---:|---:|---:|---:|---|
-| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 16,78-17,16 GB | 2,6765 | 9,3754 | 30/30 (100%) | ~44,1 tok/s (ejecucion previa, prompts no emparejados) |
-| JGrhino/Qwen4-35B-A3B-OmniQ3-MLX | 14,91 GiB (15,74 GB) | 2,6651 | 9,2268 | 30/30 (100%) | ~50-60 tok/s tipico; hasta ~95 tok/s en el mejor caso |
+| Modelo | Pesos de texto residentes | WikiText-2 PPL | Multi-Lang + Code PPL |
+|---|---:|---:|---:|
+| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 16.68 GB | 2.6593 | 9.4815 |
+| JGrhino/Qwen4-35B-A3B-OmniQ3-MLX | 16.01 GB | 2.6550 | 9.0812 |
 
-El autor advierte que la cifra de 44,1 tok/s del modelo comparativo proviene de una ejecucion con prompts no emparejados, por lo que la comparacion de velocidad es indicativa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Velocidad de decodificación (Apple M6 base, 32 GB, runtime teamJupiter, top_k=8, un usuario):
+
+| Tipo de prompt | Velocidad |
+|---|---:|
+| Generación de código | 53.2 tok/s |
+| Explicación larga en coreano | 61.7 tok/s |
+| Respuesta corta de chat | 77.2 tok/s |
+| Texto con mucha repetición | 102.1 tok/s |
+
+Benchmarks del build experimental TJ-Mix3-Math (no es este checkpoint) frente a MLX 4-bit comunitario en 100 preguntas GSM8K:
+
+| Métrica | TJ-Mix3-Math | MLX 4-bit comunitario |
+|---|---:|---:|
+| Pesos de texto (2.930 tensores) | 20.78 GB | 31.24 GB |
+| Prefill | 360.63 tok/s | 330.37 tok/s |
+| Decode (incluyendo primer token) | 84.54 tok/s | 78.24 tok/s |
+| Decode (excluyendo primer token) | 83.53 tok/s | 77.32 tok/s |
+| Respuestas correctas | 92/100 | 96/100 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K completos) para el checkpoint OmniQ3-MLX en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM o memoria unificada: 14,91 GiB (15,74 GB) de pesos activos texto+MTP, con la tabla Engram descargada a SSD; se recomienda un equipo con al menos 32 GB de memoria unificada para margen operativo.
-- GPU recomendadas: Apple Silicon (series M3, M4, M5 y M6, especialmente configuraciones de 32 GB o mas); el autor mide sobre un Mac mini con M6 base de 32 GB.
-- Cabe en GPU de consumo: si, en Mac con memoria unificada de 32 GB o superior; en GPUs NVIDIA de consumo el formato MLX no es aplicable, aunque existe un GGUF planificado para llama.cpp, Ollama y LM Studio.
-- Opciones de despliegue: mlx-lm, oMLX y LM Studio en macOS; el GGUF planificado cubrira llama.cpp, Ollama y LM Studio en Windows, macOS y Linux.
-- Latencia y throughput: ~50-60 tok/s tipicos en chat y hasta ~95 tok/s en el mejor caso sobre M6 base de 32 GB, segun el autor; en prompts con mucha repeticion o contexto la decodificacion especulativa acepta mas borradores y acelera.
+- Tamaño total en disco: 30.18 GB (28.11 GiB).
+- Núcleo de texto residente: 15.99 GB (14.89 GiB) con runtime teamJupiter y tabla N-gram en SSD.
+- Con `mlx-lm` estándar se carga todo en memoria unificada (~31 GB), por lo que se recomienda un Mac con 48 GB o más de memoria unificada.
+- En un Mac de 32 GB el modelo carga pero la generación falla con error de memoria Metal (límite de GPU cableada ~25.6 GB) usando `mlx-lm` estándar.
+- El footprint de ~16 GB residente requiere el runtime propietario de teamJupiter, no incluido en el repositorio.
+- GPU recomendadas: Apple Silicon (M6 base 32 GB en las mediciones del autor; también se mencionan M3/M4 Pro 24–32 GB con GGUF Unsloth como referencia comunitaria).
+- No cabe en GPU consumer NVIDIA estándar (24 GB) en formato MLX; el formato MLX es específico de Apple Silicon. Existe un repo GGUF en progreso (`JGrhino/Qwen4-35B-A3B-OmniQ3-GGUF`) para llama.cpp, LM Studio y Ollama, pero no se ha publicado.
+- Opciones de despliegue: `mlx-lm` (estándar, ~31 GB de memoria) o runtime propietario de teamJupiter (no incluido). GGUF en progreso para llama.cpp, LM Studio y Ollama.
+- Latencia y throughput: 53–102 tok/s en decodificación según tipo de prompt en M6 de 32 GB con runtime teamJupiter; prefill 360.63 tok/s en el build TJ-Mix3-Math (no este checkpoint).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (PPL WikiText-2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JGrhino/Qwen4-35B-A3B-OmniQ3-MLX | 56,8B totales, 3B activos | 248K (segun autor) | 3 bits MLX | Apache 2.0 | Hugging Face (MLX) |
-| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 35B nominales, 3B activos | no disponible | 3 bits MLX | Apache 2.0 (heredada) | Hugging Face (MLX) |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B nominales, 3B activos | no disponible | FP8 | Apache 2.0 | Hugging Face (oficial) |
-| GGUF de la comunidad (Unsloth, 3-4 bits) | 35B nominales, 3B activos | no disponible | 3-4 bits GGUF | Apache 2.0 (heredada) | Hugging Face (GGUF) |
+| JGrhino/Qwen4-35B-A3B-OmniQ3-MLX | ~35B totales, ~3B activos | no disponible | 2.6550 | Apache 2.0 | MLX (este repo) |
+| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | ~35B totales, ~3B activos | no disponible | 2.6593 | no disponible | MLX (comunidad) |
+| MLX 4-bit comunitario (referenciado en M6) | ~35B totales, ~3B activos | no disponible | no disponible | no disponible | MLX (comunidad) |
 
-La ventaja de OmniQ3 frente a oQ3e-mtp es una huella activa menor (15,74 GB frente a 16,78-17,16 GB) y una perplejidad ligeramente inferior en los datos publicados por el autor; la comparacion de velocidad no es concluyente por la falta de emparejamiento de prompts.
+La comparativa se limita a variantes de cuantización del mismo modelo base Qwen4-35B-A3B. No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion a 3 bits introduce perdida de precision frente al modelo FP8 original; el autor reporta perplejidad comparable, pero no se han publicado evaluaciones independientes.
-- La tecnologia de cuantizacion, calibracion y runtime del autor es propietaria y cerrada; solo se publican los pesos, lo que limita la reproducibilidad y la auditoria del proceso.
-- El rendimiento reportado se ha medido con el runtime propietario del autor (Engram descargado a SSD y MTP especulativo); con mlx-lm estandar el throughput puede diferir.
-- La lista de idiomas soportados no esta disponible en la informacion proporcionada, lo que dificulta evaluar su cobertura multilingue.
-- No se documentan resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no se puede comparar de forma rigurosa con otros modelos de la misma categoria.
-- El modelo base puede alucinar y arrastrar sesgos de sus datos de entrenamiento; no se detallan en la informacion disponible los sesgos conocidos ni las mitigaciones aplicadas.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen4-35B-A3B-FP8 y las condiciones de uso de la tabla Engram y la cabeza MTP.
-- El formato MLX limita el despliegue a Apple Silicon; para otras plataformas hay que esperar al GGUF planificado o usar otra cuantizacion.
-- El repositorio tiene un numero muy bajo de descargas (24) y likes (1), por lo que la validacion por parte de la comunidad es todavia escasa.
+- La cuantización de 3 bits introduce pérdida de precisión: en el build TJ-Mix3-Math se reportó 92/100 frente a 96/100 del 4-bit en GSM8K (4 puntos porcentuales menos).
+- El footprint de ~16 GB residente solo se logra con el runtime propietario de teamJupiter, que no está incluido en el repositorio; con `mlx-lm` estándar se necesita un Mac de 48 GB o más.
+- En Mac de 32 GB con `mlx-lm` estándar el modelo carga pero falla en generación por límite de memoria Metal.
+- Los benchmarks publicados son internos, con conjuntos de evaluación pequeños (~2.8K y ~0.6K caracteres en PPL; 100 preguntas en GSM8K) y no constituyen una evaluación completa.
+- La comparativa de WikiText-2 (-0.004) está dentro del ruido; solo la de Multi-Lang + Code (-0.40) es más significativa.
+- Los datos de velocidad dependen del runtime propietario y de la aceptación de drafts especulativos; el texto repetitivo es el más rápido.
+- El repo GGUF está en progreso y solo se publicará si supera a los GGUF de 16 GB existentes; no hay disponibilidad confirmada para llama.cpp, LM Studio u Ollama.
+- No se dispone de información sobre sesgos, idiomas soportados, tool calling, agentes ni contexto máximo.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime propietario de teamJupiter tiene sus propias condiciones no detalladas.
+- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo de lenguaje, existe riesgo inherente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/JGrhino/Qwen4-35B-A3B-OmniQ3-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- GGUF planificado: https://huggingface.co/JGrhino/Qwen4-35B-A3B-OmniQ3-GGUF
-- Contacto de teamJupiter: contact@teamjupiter.ai
+- Repo GGUF en progreso: https://huggingface.co/JGrhino/Qwen4-35B-A3B-OmniQ3-GGUF
+- GSM8K (referenciado en la model card): https://github.com/openai/grade-school-math
+- Comparativa comunitaria MLX 3-bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ3e-mtp

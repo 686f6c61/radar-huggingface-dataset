@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-Expert-Predictor es un artefacto auxiliar desarrollado por Lanilen que acompaña al modelo de lenguaje thinkingmachines/Inkling-2-Mini. No es un modelo de lenguaje ni genera texto: es un predictor de enrutamiento de expertos que permite a un motor de inferencia decidir qué expertos de tipo mixture-of-experts (MoE) mantener en VRAM y cuáles dejar en RAM del sistema. Su función es reducir el coste de los fallos de caché cuando el modelo no cabe completo en la GPU.
+Inkling-2-Mini-Expert-Predictor es un componente auxiliar, no un modelo de lenguaje, desarrollado por el usuario Lanilen. Se trata de un predictor de enrutamiento de expertos diseñado especificamente para el modelo thinkingmachines/Inkling-2-Mini, un transformer MoE de 26.4B parametros totales del que aproximadamente 24.5B corresponden a expertos. El predictor decide que expertos conviene mantener en VRAM cuando la GPU no puede albergarlos todos, permitiendo que un motor de inferencia los descarte a RAM del sistema y los recambie de forma anticipada.
 
-El modelo base Inkling-2-Mini emplea una arquitectura `inkling2_loop` con 24 capas MoE, 128 expertos enrutados por capa y 8 expertos activados por token; las capas 6 a 17 se ejecutan tres veces por token con los mismos expertos. Los expertos concentran aproximadamente 24,5 de los 26,4B parámetros totales, lo que hace crítico gestionar su ubicación entre VRAM y RAM. El predictor estima, para cada capa y experto, la frecuencia de selección futura sobre ventanas de 128 y 512 tokens.
+El problema que resuelve es el coste de los fallos de cache en escenarios de offloading de expertos. Cada experto que no esta en VRAM obliga a computar en CPU, lo que penaliza fuertemente el throughput. El predictor estima, para cada una de las 24 capas MoE, la frecuencia con la que cada uno de los 128 expertos enrutados sera seleccionado en los proximos 128 tokens, de modo que la cache pueda priorizar las subidas a GPU dentro de su presupuesto de ancho de banda.
 
-El artefacto se distribuye como dos ficheros en contenedor GGUF con extensión `.moepred` (12,4 MiB y 7,8 MiB en float32) y solo funciona con el fork Polaris de llama.cpp, en modo de caché *hot spare*. Es relevante para quienes despliegan Inkling-2-Mini en GPUs de consumo (12 GB o menos) y necesitan maximizar el rendimiento de generación aprovechando la memoria de vídeo disponible.
+Es relevante porque permite ejecutar un modelo de 26.4B parametros con enrutamiento disperso en tarjetas consumer de 12 GB, como una RTX 4070 Ti, manteniendo un subconjunto caliente de expertos en memoria de video. El predictor ocupa apenas 17.3 MiB en float32 (mas 7.6 MiB del fichero de arranque) y funciona exclusivamente con el fork Polaris de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP de 2 capas (4621 → 512 → 128, GELU) con cabecera de bajo rango por horizonte; predicción de enrutamiento MoE |
-| Parametros totales | no disponible (tamaño de fichero: 12,4 MiB y 7,8 MiB en float32) |
-| Parametros activos | no aplica (no es un modelo de lenguaje) |
-| Longitud de contexto | no aplica; predice sobre ventanas de 128 y 512 tokens |
-| Tipos de cuantizacion | float32 (los ficheros `.moepred` se distribuyen sin cuantizar) |
-| Idiomas soportados | no aplica (no procesa lenguaje de forma autónoma) |
+| Arquitectura | MLP de 2 capas (768 → 128, GELU) con gating dinamico de mapas condicionado por entrada y cabeza residual de bajo rango (rank 128); formato `moe_predictor.version 2` |
+| Parametros totales | no disponible (fichero principal de 17.3 MiB en float32) |
+| Parametros activos | no aplica (no es un modelo generativo) |
+| Longitud de contexto | no aplica; horizonte de prediccion H=128 tokens |
+| Tipos de cuantizacion | no aplica; pesos en float32 |
+| Idiomas soportados | no disponible (el modelo base Inkling-2-Mini no declara idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (contenedor con `general.architecture` = `moe-predictor`, versión 1), extensión `.moepred` |
+| Formato de pesos | GGUF (contenedor con `general.architecture` = `moe-predictor`, extension `.moepred`) |
 
 ## Arquitectura y entrenamiento
 
-El predictor es una red MLP de dos capas con activación GELU que recibe 4621 entradas y produce una salida de 512 dimensiones, seguida de una cabecera de bajo rango (rank-128) por cada horizonte de predicción. Las entradas combinan el estado oculto del modelo base en el token más reciente (las entradas de las capas 8 y 16 en su primera pasada, 2 × 2304 floats), nueve mapas de conteo de selecciones previas (con decaimientos de semivida 64 y 512, por conversación, por prompt del turno, por respuesta anterior, por respuesta en curso con semividas 32 y 8, y un prior fijo) y 13 buckets de posición dentro de la respuesta (de 0 a 1024 tokens).
+El predictor consume el estado oculto del modelo en el token mas reciente (las entradas de las capas 8 y 16 en su primera pasada, 2 × 2304 floats), nueve mapas de conteo de selecciones previas con distintos decaimientos (vida media 64 y 512 sobre todos los tokens, la conversacion, el prompt del turno actual, la respuesta anterior, la respuesta en curso entera y con vidas medias 32 y 8, y un prior fijo), estadisticas resumen de esos mapas (masa logaritmica de tokens, flags de no vacio, entropia normalizada por mapa y 8 solapamientos de Bhattacharyya por pares) y una proyeccion compartida de rango 64 sobre el enrutamiento cruzado entre expertos. Tambien incorpora la posicion dentro de la respuesta en 13 buckets (de 0 a 1024 tokens).
 
-La predicción se calcula mediante un softmax sobre los 128 expertos de cada capa, combinando un sesgo, una ponderación por bucket de los mapas de conteo y una proyección de rango 128 de la salida del MLP. Se ejecuta cada 16 tokens generados y al inicio de cada respuesta. El fichero de inicio (`inkling2-start-v3.moepred`) predice a partir del texto del turno antes de ejecutar el prompt, usando los conteos y la media de los embeddings de tokens del turno, de modo que los expertos se suben a VRAM mientras se computa el prompt. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si se emplearon técnicas de RLHF o DPO.
+La version 7 se entreno sobre 718 trazas de enrutamiento extraidas del GGUF `Q8_0` de ggml-org, con un horizonte unico H=128 que segun el autor supera al dual (128, 512) en el enrutamiento de 128 expertos de Inkling 2 Mini. El fichero de arranque predice a partir del texto del turno y los conteos previos al prompt, de modo que los expertos se suben mientras el prompt se computa. Una prediccion tarda 0.64 ms en un Intel 14600KF, 0.76 ms en un Threadripper 1920X y aproximadamente 1.5 ms en GPU Vulkan.
 
 ## Capacidades
 
-- Predicción de enrutamiento de expertos: estima, para cada una de las 24 capas del modelo Inkling-2-Mini, la frecuencia de selección de cada uno de los 128 expertos en los próximos 128 y 512 tokens.
-- Gestión de caché de expertos en VRAM: permite al motor de inferencia clasificar y priorizar qué expertos subir a la GPU dentro de un presupuesto de memoria configurable.
-- Predicción anticipada al inicio de turno: el fichero de inicio permite precargar expertos durante el cómputo del prompt, solapando la transferencia con el cálculo.
-- Integración con decodificación looped: contabiliza una predicción por pasada en las capas 6 a 17, que se ejecutan tres veces por token.
-- No genera texto, no admite conversación, no se puede fusionar ni afinar, y no funciona con otros modelos ni con otros motores distintos del fork Polaris de llama.cpp.
+- Prediccion de frecuencia de seleccion de expertos por capa y horizonte de 128 tokens para el modelo Inkling-2-Mini.
+- Generacion de mapas de prioridad para el gestor de cache "hot spare" del fork Polaris de llama.cpp.
+- Ejecucion periodica cada 16 tokens generados y al inicio de cada respuesta.
+- Prediccion de arranque a partir del texto del turno antes de ejecutar el prompt.
+- No genera texto, no razona, no responde a prompts y no puede ejecutarse de forma autonoma.
+- No soporta tool calling, agentes ni capacidades multilingues por si mismo.
+- Compatible unicamente con peticiones que pasen por la plantilla de chat del modelo base.
 
 ## Casos de uso
 
-- Despliegue de Inkling-2-Mini en GPUs de 12 GB: el predictor permite mantener en VRAM el subconjunto de expertos más probable, reduciendo los fallos de caché y sosteniendo 27–28,5 tokens/s de generación con 8,3 GB de VRAM en una RTX 4070 Ti.
-- Servicio de inferencia local con presupuesto de memoria ajustado: configurando `--moe-cache-mib` según la VRAM libre (aproximadamente la memoria libre menos 4,5 GB), el predictor decide qué expertos ocupan el espacio disponible en cada momento.
-- Optimización de latencia en lectura de prompts largos: con el fichero de inicio, la carga de expertos se solapa con el cómputo del prompt, alcanzando 65–70 tokens/s de lectura sobre un prompt de 1,3k tokens.
-- Evaluación comparativa de estrategias de caché: permite medir el impacto del predictor frente al ranking por frecuencia reciente, útil para investigación sobre offloading de MoE.
-- Despliegue en GPUs de gama baja (6 y 8 GB): el repositorio documenta configuraciones específicas para estas capacidades, donde la selección predictiva de expertos resulta más determinante.
-- Verificación de integridad del artefacto: los vectores de prueba (`checks/pred-v3.vec`, `checks/start-v3.vec`) permiten validar que el fichero carga y computa lo esperado mediante `llama-moe-predictor-check`.
+- Despliegue de Inkling-2-Mini en GPU consumer de 12 GB: el predictor permite mantener en VRAM los expertos mas probables y computar el resto en CPU, habilitando un modelo de 26.4B en una RTX 4070 Ti con 8000 MiB de cache caliente.
+- Servicio de chat multi-turno en local: al integrarse con el endpoint `/v1/chat/completions` de llama-server, reduce los fallos de cache en conversaciones donde el enrutamiento tiende a estabilizarse por turno.
+- Inferencia por lotes en estaciones con GPU limitada: el fichero de arranque precarga expertos mientras se computa el prompt, lo que amortigua la latencia inicial en peticiones largas.
+- Investigacion sobre offloading de MoE: sirve como caso de estudio reproducible de prediccion de enrutamiento con metricas publicadas (tiempos de 0.64 a 1.5 ms por prediccion).
+- Optimizacion de pipelines de generacion larga: al reejecutarse cada 16 tokens, mantiene actualizada la cache en respuestas extensas con decaimientos ajustados a la ventana reciente.
+- Evaluacion comparativa de estrategias de cache: los vectores de prueba incluidos (`checks/pred-v7.vec`, `checks/start-v7.vec`) permiten validar la implementacion de un motor frente a las salidas de referencia en PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta métricas operativas del despliegue de referencia (RTX 4070 Ti de 12 GB, Intel 14600KF, 32 GB de RAM, cuantización UD-Q4_K_XL):
+No se han publicado resultados de benchmarks de calidad en la informacion disponible. Los unicos datos de rendimiento son los tiempos de inferencia del propio predictor:
 
-| Metrica | Valor |
+| Plataforma | Tiempo por prediccion |
 |---|---|
-| Generacion | 27–28,5 tokens/s |
-| Lectura de prompt (1,3k tokens) | 65–70 tokens/s |
-| VRAM utilizada | 8,3 GB |
-| Coste de una prediccion | ~0,5 ms en CPU |
-| Frecuencia de prediccion | cada 16 tokens generados y al inicio de cada respuesta |
+| Intel 14600KF (CPU) | 0.64 ms |
+| Threadripper 1920X (CPU) | 0.76 ms |
+| GPU Vulkan | ~1.5 ms |
 
 ## Requisitos de hardware
 
-- VRAM: 8,3 GB en el despliegue de referencia con cuantización UD-Q4_K_XL y caché de 3500 MiB (`--moe-cache-mib 3500`).
-- GPU recomendadas: RTX 4070 Ti (12 GB) como referencia; el repositorio documenta configuraciones para tarjetas de 6 y 8 GB y un montaje con RX 480.
-- GPU de consumo: sí, cabe en tarjetas de 12 GB e incluso de 6–8 GB con ajustes de caché reducidos.
-- Despliegue: exclusivamente con el fork Polaris de llama.cpp (rama `polaris`), mediante `llama-server` con `--moe-cache-mode hot-spare` y `--moe-cache-predictor`; no funciona con llama.cpp upstream, Ollama ni LM Studio.
-- Notas de configuración: en GPUs NVIDIA es necesario `--no-op-offload` para evitar que el driver rechace la reserva de 8,5–10 GB de VRAM para copias de expertos de las capas looped; se asume una conversación a la vez (`-np 1`).
-- Latencia: ~0,5 ms por predicción en CPU; el predictor se ejecuta en el dispositivo indicado por `--moe-cache-predictor-device` (Vulkan0 en el ejemplo).
+- VRAM: el predictor no requiere VRAM propia significativa; su funcion es gestionar la VRAM del modelo base. El escenario medido usa 8000 MiB de cache caliente en una RTX 4070 Ti de 12 GB.
+- GPU recomendadas: RTX 4070 Ti (12 GB) como caso validado; cualquier GPU con soporte del fork Polaris y suficiente VRAM para el subconjunto caliente de expertos.
+- Cabe en GPU consumer: si, siempre que se use una tarjeta con al menos 12 GB para el escenario documentado; el modelo base completo no cabe en consumer y depende del offloading.
+- Opciones de despliegue: exclusivamente el fork Polaris de llama.cpp (rama `polaris`, build del 2026-12-03 o posterior), con los flags `--moe-cache-predictor` y `--moe-cache-predictor-start`. No funciona con llama.cpp upstream, Ollama, LM Studio ni otros motores.
+- Latencia y throughput: el predictor anade entre 0.64 y 1.5 ms por prediccion, ejecutada cada 16 tokens; el throughput global depende del modelo base y de la tasa de fallos de cache.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen predictores de enrutamiento MoE comparables publicados con las mismas características ni se han proporcionado alternativas en la información disponible.
+| Predictor | Modelo objetivo | Arquitectura | Tamano | Licencia | Motor compatible |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Expert-Predictor v7 | Inkling-2-Mini (26.4B MoE, 128 expertos, 8 por token) | MLP 2 capas con gating dinamico y cabeza residual rank 128 | 17.3 MiB + 7.6 MiB | MIT | Fork Polaris de llama.cpp |
+| Versiones anteriores del mismo predictor (v5 y previas) | Inkling-2-Mini | no disponible | no disponible | MIT | Builds de Polaris anteriores al 2026-12-03 |
+| Predictores de enrutamiento para otros MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre predictores equivalentes para otros modelos MoE en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no admite chat, no se puede fusionar ni afinar, y no hace nada por sí solo.
-- Compatibilidad restringida: solo funciona con el fork Polaris de llama.cpp en modo hot spare; es incompatible con llama.cpp upstream, Ollama, LM Studio y cualquier otro motor.
-- Específico del modelo: solo sirve para Inkling-2-Mini; no funciona con otros modelos, incluido Inkling 2.
-- Nombra las 24 capas físicas del modelo, no los 48 slots de caché de las tres pasadas; la caché ignora un fichero hecho para los slots.
-- Asume una única conversación simultánea (`-np 1`); no se documenta comportamiento con concurrencia.
-- El rendimiento depende del ajuste de `--moe-cache-mib` al espacio libre de VRAM; una configuración incorrecta puede provocar rechazo del driver en NVIDIA.
-- Licencia MIT: permite uso comercial, pero la utilidad práctica queda limitada por la dependencia del fork y del modelo base.
-- No se dispone de información sobre sesgos, alucinación o cobertura idiomática, al no ser un modelo generativo.
+- No es un modelo de lenguaje: no genera texto, no puede fusionarse, afinarse ni ejecutarse de forma independiente.
+- Solo funciona con el modelo Inkling-2-Mini; no es compatible con Inkling 2 ni con ningun otro modelo.
+- Solo funciona con el fork Polaris de llama.cpp en builds del 2026-12-03 o posteriores; versiones anteriores y motores alternativos no lo soportan.
+- Disenado para peticiones con plantilla de chat; en completado crudo (`llama-completion -no-cnv` o `/completion`) debe omitirse el flag `--moe-cache-predictor`.
+- El fichero nombra las 24 capas fisicas del modelo, no los 48 slots de cache de las tres pasadas; un fichero hecho para slots es ignorado por la cache.
+- Los pesos estan en float32 y el formato es propietario del fork (`.moepred` sobre GGUF), lo que limita la portabilidad.
+- Entrenado sobre 718 trazas de un unico GGUF `Q8_0`; el comportamiento con otras cuantizaciones se midio con `UD-Q4_K_XL` y `Q4_K_M`, pero no se documentan sesgos ni tasas de acierto.
+- Sin datos publicados sobre sesgos, alucinacion o rendimiento multilingue, ya que el predictor no produce contenido linguistico.
+- Licencia MIT, sin restricciones conocidas para uso comercial, aunque la dependencia del fork Polaris condiciona el despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lanilen/Inkling-2-Mini-Expert-Predictor
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - GGUF de referencia: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- GGUF de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Fork Polaris de llama.cpp (rama `polaris`): https://github.com/Lanilen/llama.cpp
-- Documentación del despliegue: https://github.com/Lanilen/llama.cpp/blob/polaris/docs/inkling2-mini.md
-- Formato y contrato del predictor: https://github.com/Lanilen/llama.cpp/blob/polaris/src/llama-moe-predictor.cpp
+- GGUF alternativo: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Fork Polaris de llama.cpp: https://github.com/Lanilen/llama.cpp
+- Codigo del formato: https://github.com/Lanilen/llama.cpp/blob/polaris/src/llama-moe-predictor.cpp
+- Documentacion del modelo en el fork: https://github.com/Lanilen/llama.cpp/blob/polaris/docs/inkling2-mini.md

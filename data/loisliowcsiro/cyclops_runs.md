@@ -2,76 +2,77 @@
 
 ## Resumen
 
-El repositorio `loisliowcsiro/cyclops_runs` no contiene un modelo de lenguaje ni un sistema de IA generativa, sino un conjunto de artefactos de entrenamiento para un agente de aprendizaje por refuerzo (RL) dedicado a la manipulación diestra de objetos. Concretamente, aloja los registros de TensorBoard y los checkpoints de una serie de experimentos de ablación sobre los pesos de la función de recompensa en una tarea de reorientación de un objeto con una mano robótica simulada en MuJoCo. El trabajo está firmado por Lois Liow, vinculado a CSIRO, y se distribuye bajo licencia Apache 2.0.
+`loisliowcsiro/cyclops_runs` no es un modelo de lenguaje, sino un repositorio de artefactos de entrenamiento (registros de TensorBoard y checkpoints de política) para una tarea de manipulación diestra en robótica: la reorientación de un objeto tipo jaula ("cage") con una mano articulada, entrenada mediante aprendizaje por refuerzo en MuJoCo. El autor es `loisliowcsiro` y el repositorio se publica bajo licencia Apache 2.0, con un tamaño total de 3,1 GB.
 
-El proyecto, denominado "Cyclops Reorient", explora cómo distintas combinaciones de términos de recompensa (orientación, deslizamiento, penalizaciones por escape de la jaula, etc.) afectan al aprendizaje de una política de control. Los experimentos se ejecutaron con el algoritmo PPO (implementación de `rsl_rl`) y se documentan en la model card con tablas detalladas de cada corrida, incluyendo identificadores de trabajos SLURM y estados de finalización. El repositorio tiene un tamaño de 1,9 GB y no incluye el código fuente del entorno ni del entrenamiento, solo los resultados.
+El contenido principal es un estudio de ablación sobre los pesos de la función de recompensa del entorno `cyclops_finger`, ejecutado con PPO (configuración `rsl_rl/ppo.py`) y lanzado mediante trabajos SLURM. Se documentan 18 ejecuciones agrupadas en tres estudios: el estudio original sobre la rama `experiment/without_fingerpad_tip_collision_geom`, un segundo estudio con recompensa de contacto en la yema del dedo (`Fingertip_Contact_Target_Reward`) y un tercer estudio de escalado curricular de la recompensa de éxito.
 
-La relevancia de este recurso radica en que proporciona datos empíricos sobre el diseño de recompensas en robótica, un área crítica para el desarrollo de agentes físicos. Para investigadores y desarrolladores que trabajan con RL aplicado a manipulación, estos logs y checkpoints pueden servir como referencia para comparar configuraciones de recompensa o como punto de partida para continuar entrenamientos.
+Su relevancia es de trazabilidad experimental: permite reproducir y comparar configuraciones de recompensa (orientación, penalización de escape de la jaula, deslizamiento de la punta, colisiones entre dedos) junto con sus curvas de entrenamiento y sus checkpoints, lo que resulta útil para investigar el ajuste de recompensas en manipulación diestra.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (agente de RL, red neuronal no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Arquitectura | No disponible (política de aprendizaje por refuerzo para control robótico; no se especifica si es MLP, transformer u otra) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no aplica: no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no aplica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoints de PyTorch (ficheros `model_*.pt`) |
+| Formato de pesos | Checkpoints de PyTorch (`.pt`, p. ej. `model_17497.pt`, `model_11950.pt`, `model_4500.pt`) y registros de TensorBoard |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene los resultados de entrenamiento de un agente de RL para la tarea de reorientar un objeto con una mano robótica simulada en MuJoCo. Aunque no se especifica la arquitectura de la red del agente, el uso de `rsl_rl/ppo.py` sugiere una implementación estándar de PPO con redes fully connected o similares, habituales en este tipo de tareas. El entorno se configura mediante ficheros en `config/cyclops_finger/`, lo que indica que se trata de una mano con dedos articulados.
+El repositorio aloja ejecuciones de entrenamiento de una política de control para una mano robótica en el simulador MuJoCo, dentro del entorno `cyclops_finger`. El algoritmo de optimización es PPO, configurado en `config/cyclops_finger/rsl_rl/ppo.py`. En el estudio original se ajustaron hiperparámetros de exploración: `entropy_coef` de 0,001 a 0,01, `min_std` de 0,2 a 0,4 e `init_std` de 0,5 a 0,6. No se detalla en la información disponible la arquitectura concreta de la red de política ni el número de parámetros.
 
-El entrenamiento se organizó en tres estudios principales: un estudio original con ajustes de coeficientes de entropía y desviación estándar, un segundo estudio que modificaba los cuerpos de contacto y añadía una recompensa por contacto de la yema del dedo, y un tercer estudio con un currículo de éxito que escalaba las recompensas de orientación y escape de la jaula. En total se documentan 18 corridas, cada una con una combinación distinta de pesos para los términos de recompensa (orientation_alignment, hand_pose, action_rate, torque, tip_slide, cage_escape, finger_collision, hold_escalation, palm_detach, contact_count). Algunas corridas se marcaron como completadas, otras como timeout o fallidas, y dos quedaron en estado "RUNNING" en el momento de la publicación.
-
-No se proporcionan detalles sobre el número de pasos de entrenamiento, el tamaño del lote ni la composición del dataset (al ser un entorno simulado, no hay dataset externo). Tampoco se indica si se aplicaron técnicas como RLHF o DPO, que no son relevantes en este contexto.
+La función de recompensa tiene diez términos con pesos por defecto: `orientation_alignment` (30,0), `hand_pose` (0,2), `action_rate` (-0,5), `torque` (0), `tip_slide` (-0,3), `cage_escape` (-100,0), `finger_collision` (-1,0), `hold_escalation` (11,4), `palm_detach` (0,5) y `contact_count` (0,0). El criterio de éxito es un umbral de orientación de 0,2 rad (aproximadamente 11,5 grados), con 5 pasos de mantenimiento (`hold steps`) y un retardo de cambio de objetivo de 20 pasos. En el segundo estudio se modificaron las geometrías de contacto (`UNDESIRED_OBJECT_CONTACT_BODIES`, `SELF_COLLISION_GEOMS`, `TIP_Collision_Geoms`) y se añadió la recompensa `Fingertip_Contact_Target_Reward`. En el tercer estudio, `orientation_alignment` y `cage_escape` escalan con `success_curriculum` (`curriculum_min=0,3`) y la recompensa de éxito usa crédito parcial graduado con `count_threshold=2` en lugar de un umbral binario.
 
 ## Capacidades
 
-- Reorientación de objetos: el agente aprende a girar un objeto hasta una orientación objetivo (umbral de éxito de 0,2 rad, aproximadamente 11,5 grados).
-- Mantenimiento de la orientación: la recompensa `hold_escalation` premia mantener la orientación durante un número de pasos (5 pasos de mantenimiento).
-- Control fino de la mano: los términos de recompensa como `hand_pose`, `tip_slide` y `finger_collision` indican que el agente debe coordinar los dedos para manipular el objeto sin deslizamientos ni colisiones no deseadas.
-- Evitar penalizaciones: el agente aprende a no escapar de la jaula (`cage_escape`) y a no despegar la palma (`palm_detach`), lo que implica un comportamiento estable y contenido.
-- Adaptación a diferentes configuraciones de recompensa: los checkpoints de distintas corridas permiten comparar cómo varía el comportamiento según los pesos.
+- Control robótico de manipulación diestra: reorientación de un objeto tipo jaula dentro de la mano articulada.
+- Políticas entrenadas con PPO en MuJoCo, evaluables en el entorno `cyclops_finger`.
+- Registro completo de curvas de entrenamiento en TensorBoard para cada ejecución.
+- Checkpoints parciales y finales por ejecución (por ejemplo, `model_17497.pt` en la ejecución 07).
+- Barrido sistemático de pesos de recompensa: 18 ejecuciones con variaciones de `orientation_alignment`, `cage_escape`, `action_rate`, `tip_slide`, `hold_escalation` y `contact_count`.
+- Soporte de currículo de éxito con crédito parcial graduado en la rama `experiment/curriculum_reorient`.
+- No dispone de capacidades de generación de texto, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en diseño de recompensas: los logs y checkpoints permiten analizar cómo cada término de recompensa influye en el aprendizaje, útil para quienes estudian la formulación de funciones de recompensa en RL.
-- Reproducción de experimentos: los identificadores de trabajos SLURM y las configuraciones documentadas facilitan la reproducción de las corridas en un clúster de cómputo.
-- Transferencia de políticas: los checkpoints `model_*.pt` pueden cargarse en un entorno MuJoCo compatible para continuar el entrenamiento o evaluar la política en otras tareas de manipulación.
-- Benchmarking de algoritmos de RL: al tratarse de una tarea de control continuo con recompensas densas, sirve como banco de pruebas para comparar variantes de PPO u otros algoritmos.
-- Desarrollo de currículos de aprendizaje: el tercer estudio con `success_curriculum` ofrece un caso práctico de cómo escalar recompensas gradualmente para estabilizar el entrenamiento.
-- Formación en robótica simulada: los datos pueden usarse en cursos o talleres para ilustrar el efecto de las penalizaciones y los pesos en el comportamiento de un agente.
+- Reproducción de experimentos de RL: el repositorio permite relanzar las 18 configuraciones documentadas con sus pesos de recompensa exactos y comparar curvas de TensorBoard, lo que facilita validar resultados de ablación en manipulación diestra.
+- Ajuste de funciones de recompensa: los pares de ejecuciones con `cage_escape` entre -5,0 y -100,0 y `orientation_alignment` entre 30,0 y 150,0 sirven para estudiar el compromiso entre precisión de orientación y estabilidad del agarre.
+- Análisis de colapso de entrenamiento: las ejecuciones marcadas como TIMEOUT (11 y 15) y `learning plateaued` (13) permiten diagnosticar regímenes de recompensa que degradan la convergencia.
+- Punto de partida para políticas de reorientación: el checkpoint final de la ejecución 07 (`model_17497.pt`) puede cargarse como inicialización para nuevas variantes de recompensa o de geometría de contacto.
+- Estudio de recompensas de contacto: el segundo estudio, con `Fingertip_Contact_Target_Reward` y `contact_count` a 2,0, sirve para investigar cómo el contacto en la yema del dedo afecta a la tasa de éxito.
+- Integración en pipelines de simulación a gran escala: los artefactos están organizados por trabajos SLURM, lo que facilita su incorporación a flujos de barrido de hiperparámetros en clústeres de cómputo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de éxito, recompensa media ni comparaciones con otros métodos. Solo se indica el estado de cada corrida (completada, timeout, fallida) y algunos comentarios como "learning plateaued" en la corrida 13.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta estados de ejecución (COMPLETED, TIMEOUT, FAILED, RUNNING, `learning plateaued`), sin métricas numéricas de tasa de éxito ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la información proporcionada.
-- Al tratarse de logs y checkpoints, no se requiere hardware para su uso directo, pero sí para reproducir los entrenamientos (se usaron trabajos SLURM, lo que sugiere un clúster con GPUs).
-- Para cargar los checkpoints y evaluar la política en MuJoCo, se necesitaría una GPU con al menos 4-8 GB de VRAM, dependiendo del tamaño de la red (no especificado).
-- Opciones de despliegue: no aplica, ya que no es un modelo de inferencia estándar; se usaría con el entorno MuJoCo y el código de `rsl_rl`.
+- VRAM estimada para inferencia: no disponible; depende del tamaño de la política, que no se especifica.
+- GPU recomendadas: no disponible. El entrenamiento se ejecutó en un clúster gestionado con SLURM, sin detallar el tipo de acelerador.
+- Cabe en GPU de consumo: no disponible, aunque el tamaño del repositorio (3,1 GB) corresponde a logs y checkpoints acumulados, no al peso de una única política.
+- Opciones de despliegue: carga de checkpoints `.pt` en PyTorch; visualización de curvas con TensorBoard; ejecución del entorno en MuJoCo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de lenguaje ni un sistema de IA comparable con otros modelos de la misma categoría. Se trata de artefactos de entrenamiento de un agente de RL específico, sin métricas estandarizadas que permitan una comparación directa.
+No disponible. La información proporcionada no incluye referencias a otros repositorios de políticas de reorientación diestra ni a entornos comparables con los que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el código fuente del entorno ni del entrenamiento, solo los resultados. Para reproducir o utilizar los checkpoints se necesita acceso al código original de Cyclops Reorient, que no se proporciona.
-- Algunas corridas quedaron incompletas (timeout o fallidas), por lo que los checkpoints correspondientes pueden no representar políticas completamente entrenadas.
-- No se documentan los hiperparámetros completos del entrenamiento (tasa de aprendizaje, tamaño de lote, número de pasos), lo que dificulta la reproducibilidad exacta.
-- Los resultados dependen de la versión específica de MuJoCo y de la configuración de la mano robótica; pueden no ser transferibles a otros entornos sin adaptación.
-- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento y los checkpoints pueden estar sujetos a condiciones adicionales no especificadas en la model card.
-- No hay información sobre sesgos o riesgos de alucinación, ya que no es un modelo generativo.
+- El repositorio no contiene un modelo de lenguaje: cualquier expectativa de generación de texto, visión o tool calling es inaplicable.
+- No se documenta la arquitectura de la política ni el número de parámetros, lo que impide estimar requisitos de cómputo para inferencia.
+- Varias ejecuciones no finalizaron correctamente: la 11 y la 15 terminaron por TIMEOUT, la 13 alcanzó una meseta de aprendizaje, la 16 falló con código de salida 127 por un error de prefijo `--` en los overrides de línea de comandos, y la 17 y la 18 figuraban como RUNNING en el momento de la documentación.
+- Los resultados de éxito no se reportan numéricamente, por lo que no es posible afirmar qué configuración de recompensa es superior.
+- El entrenamiento depende de una configuración específica de MuJoCo y de las ramas `experiment/without_fingerpad_tip_collision_geom` y `experiment/curriculum_reorient`; cambios en geometrías de colisión o en grupos de contacto pueden invalidar la reproducibilidad.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece ninguna garantía sobre el rendimiento de las políticas resultantes en un robot físico.
+- No se especifican sesgos ni riesgos de alucinación por tratarse de un artefacto de RL y no de un modelo generativo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: [loisliowcsiro/cyclops_runs](https://huggingface.co/loisliowcsiro/cyclops_runs)
-- Perfil del autor: [loisliowcsiro](https://huggingface.co/loisliowcsiro)
-- Repositorio relacionado con checkpoints: [loisliowcsiro/cyclops_checkpoints](https://huggingface.co/loisliowcsiro/cyclops_checkpoints)
+- Repositorio en Hugging Face: https://huggingface.co/loisliowcsiro/cyclops_runs
+- Registros de TensorBoard y checkpoints: https://huggingface.co/loisliowcsiro/cyclops_runs (misma URL indicada en la model card)

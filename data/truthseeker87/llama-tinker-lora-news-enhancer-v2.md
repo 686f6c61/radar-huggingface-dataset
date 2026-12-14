@@ -2,56 +2,53 @@
 
 ## Resumen
 
-`Truthseeker87/llama-tinker-lora-news-enhancer-v2` es un adaptador LoRA (PEFT) publicado por el usuario Truthseeker87 sobre el modelo base `meta-llama/Llama-3.2-1B` de Meta. El adaptador está orientado a la mejora y el análisis de noticias en inglés, con énfasis en la generación de salidas estructuradas en JSON. Se distribuye con licencia MIT, aunque el acceso al repositorio en Hugging Face está restringido (gated) y requiere aceptar condiciones.
+`llama-tinker-lora-news-enhancer-v2` es un adaptador LoRA (PEFT) publicado por el usuario Truthseeker87 sobre el modelo base `meta-llama/Llama-3.2-1B`. Su propósito declarado es la mejora y el análisis de noticias con salida estructurada en JSON, orientado a un estudio comparativo de técnicas de fine-tuning mediante la API de Tinker y Unsloth. El repositorio se etiqueta como un ejercicio de ajuste fino con dataset propio, no como un modelo de propósito general.
 
-El modelo se enmarca en la familia Llama 3.2, concretamente en la variante de 1 000 millones de parámetros, lo que lo sitúa en la gama ultraligera de la familia. El adaptador se ha entrenado mediante técnicas de fine-tuning eficiente en parámetros (LoRA, con referencia a Unsloth y a la Tinker API en las etiquetas), y el repositorio incluye referencias a los artículos fundacionales de LoRA (arXiv:2106.09685) y del transformer original (arXiv:1904.09675).
+El modelo hereda la arquitectura y el tamaño del base: un transformer decoder-only de 1.230 millones de parámetros con ventana de contexto de 128.000 tokens en la configuración original de Llama 3.2. Al tratarse de un adaptador LoRA, los pesos efectivos en inferencia son los del base más el delta aprendido, lo que reduce drásticamente el almacenamiento y permite cargar el adaptador sobre el modelo original sin duplicar parámetros.
 
-La relevancia de esta ficha es limitada: se trata de un adaptador de autor individual, sin métricas publicadas, sin pipeline declarado y con cero descargas en el momento de la consulta. Resulta útil como ejemplo de fine-tuning LoRA sobre Llama 3.2 1B para tareas de procesamiento de noticias con salida JSON, pero no debe considerarse un modelo listo para producción sin una evaluación propia.
+Su relevancia es limitada y experimental: el repositorio registra cero descargas y cero likes, el tamaño del repo es de 0,0 GB (lo que sugiere que los ficheros de pesos del adaptador no están realmente subidos o son despreciables) y el acceso está restringido (gated). Debe considerarse una ficha de referencia para evaluar si merece la pena reproducir el experimento, no un artefacto listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (adaptador LoRA sobre Llama 3.2 1B) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 1B) |
+| Arquitectura | Transformer decoder-only (Llama 3.2 1B) con adaptador LoRA sobre atención y proyecciones |
+| Parametros totales | 1.230 millones (modelo base); parámetros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no confirmada en la ficha) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | Pesos PEFT/LoRA (librería `peft`); safetensors no confirmado |
-| Modelo base | meta-llama/Llama-3.2-1B |
-| Acceso | Restringido (gated) en Hugging Face |
-| Tamaño del repositorio | 0.0 GB (según metadatos de HF) |
-| Pipeline declarado | No disponible |
+| Longitud de contexto | 128.000 tokens (heredada del base Llama 3.2 1B) |
+| Tipos de cuantizacion | No especificados en la model card; el base admite cuantización a 8 y 4 bits (INT8, INT4, GGUF Q4_K_M, Q5_K_M, Q8_0) mediante llama.cpp y bitsandbytes |
+| Idiomas soportados | Inglés (etiqueta `en`) |
+| Licencia | MIT (el adaptador); el modelo base Llama 3.2 tiene su propia licencia comunitaria de Meta |
+| Formato de pesos | Adaptador PEFT/LoRA (safetensors); el base en safetensors |
+| Libreria | PEFT |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `meta-llama/Llama-3.2-1B`, un transformer decoder-only de la familia Llama 3.2. El ajuste se realiza mediante LoRA (Low-Rank Adaptation), técnica descrita en arXiv:2106.09685, que congela los pesos del modelo base e introduce matrices de bajo rango entrenables en las capas de atención. Las etiquetas del repositorio mencionan también Unsloth y la Tinker API como herramientas del flujo de entrenamiento, aunque no se detalla la configuración exacta (rango, alpha, capas objetivo, learning rate, número de pasos).
+El adaptador se construye sobre `meta-llama/Llama-3.2-1B`, un transformer decoder-only con normalización RMSNorm, activación SwiGLU, atención con RoPE y ventana de contexto nativa de 128.000 tokens. La técnica de ajuste es LoRA (Low-Rank Adaptation, arXiv:2106.09685), que congela los pesos del base e introduce matrices de bajo rango en las proyecciones de atención y feed-forward, reduciendo el número de parámetros entrenables en varios órdenes de magnitud.
 
-No se especifica el volumen de tokens de entrenamiento, la composición del dataset (más allá de la etiqueta `dataset:custom`) ni si se aplicaron etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La información disponible sobre el proceso de entrenamiento es, por tanto, mínima y no permite reproducir el ajuste.
+El entrenamiento se realizó, según las etiquetas del repositorio, mediante la API de Tinker y con soporte de Unsloth, sobre un dataset propio (`dataset:custom`) orientado a análisis de noticias y generación de JSON estructurado. No se especifican el número de tokens de entrenamiento, la composición del dataset, la tasa de aprendizaje, el rango del adaptador ni si hubo etapas de RLHF o DPO. Las etiquetas incluyen referencias a arXiv:2106.09685 (LoRA) y arXiv:1904.09675 (RoBERTa), lo que sugiere que el estudio comparativo pudo usar RoBERTa como línea base para clasificación de noticias, pero no hay detalles publicados.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada al dominio de noticias.
-- Generación de salidas estructuradas en JSON (etiqueta `json-generation`).
-- Análisis y mejora de contenido periodístico (etiqueta `news-analysis`).
-- Fine-tuning eficiente en parámetros mediante LoRA/PEFT.
-- Estudio comparativo declarado en las etiquetas (`comparative-study`), sin resultados publicados.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no disponible.
+- Generación de texto en inglés con el modelo base Llama 3.2 1B.
+- Generación de salida estructurada en JSON, según la etiqueta `json-generation`.
+- Análisis y mejora de noticias, según la etiqueta `news-analysis`.
+- Razonamiento básico y respuesta a instrucciones heredados del base.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en este adaptador.
 
 ## Casos de uso
 
-- Enriquecimiento de titulares y entradillas: el adaptador puede reescribir o mejorar titulares de noticias en inglés y devolver el resultado en un esquema JSON predefinido, lo que facilita su integración en un CMS.
-- Extracción estructurada de metadatos: dado un texto periodístico, generar un JSON con campos como autor, fecha, entidades y tema, aprovechando la orientación del adaptador a la generación estructurada.
-- Clasificación temática de noticias: usar el adaptador para asignar categorías o etiquetas a artículos dentro de un pipeline de agregación de noticias.
-- Prototipado rápido de pipelines NLP: al ser un adaptador LoRA sobre un modelo de 1B, permite experimentar con bajo coste computacional en tareas de análisis de noticias antes de escalar a modelos mayores.
-- Estudio comparativo de técnicas de fine-tuning: el repositorio se declara como `comparative-study`, por lo que puede servir como referencia metodológica para comparar LoRA con otras estrategias sobre Llama 3.2 1B.
-- Filtrado y resumen de boletines: generar resúmenes breves en inglés de conjuntos de noticias para newsletters, con salida JSON que separe resumen y metadatos.
-- Educación y experimentación: ejemplo práctico de fine-tuning con Unsloth y PEFT para quienes aprenden a adaptar modelos pequeños a dominios concretos.
+- Extracción estructurada de entidades y metadatos de noticias: el adaptador puede recibir un artículo y devolver un JSON con título, fuente, fecha, entidades y resumen, aprovechando la etiqueta `json-generation` y el contexto de 128.000 tokens del base para artículos largos.
+- Clasificación temática de titulares y cuerpos de noticia: útil en pipelines de agregación de medios donde se necesita asignar categorías (política, economía, deportes) de forma consistente y parseable.
+- Enriquecimiento de feeds RSS: el adaptador puede normalizar y completar campos ausentes (autor, sección, palabras clave) antes de indexar en una base de datos o motor de búsqueda.
+- Estudio comparativo de técnicas de fine-tuning: el propio repositorio se enmarca en un estudio comparativo, por lo que sirve como referencia reproducible para comparar LoRA con Tinker frente a Unsloth u otros métodos sobre el mismo dataset.
+- Prototipado rápido de asistentes editoriales: con 1.230 millones de parámetros, el modelo cabe en una GPU de consumo y permite iterar sobre prompts y esquemas JSON en local antes de escalar a modelos mayores.
+- Generación de resúmenes comparativos de varias noticias: la ventana de 128.000 tokens permite concatenar varios artículos y pedir un resumen estructurado con campos comunes, útil en boletines y newsletters automatizadas.
+- Filtrado de contenido en pipelines de monitorización de medios: el modelo puede etiquetar noticias por relevancia o sesgo temático antes de pasar a revisión humana, siempre con supervisión.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +56,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un adaptador LoRA sobre un modelo base de 1B, la inferencia requiere cargar el modelo base completo. En fp16, aproximadamente 2 GB de VRAM; en cuantización de 8 bits, en torno a 1 GB; en 4 bits, por debajo de 1 GB (estimaciones orientativas, no confirmadas en la ficha).
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM debería poder ejecutar el modelo base en cuantización; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento del adaptador, se recomienda una GPU con 8-16 GB (RTX 3090, RTX 4090, A10, A100).
-- Cabe en GPU consumer: sí, con holgura, dado el tamaño del modelo base.
-- Opciones de despliegue: `peft` + `transformers` para cargar el adaptador; `llama.cpp`/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF; vLLM y TGI son compatibles con el modelo base, aunque la integración del adaptador LoRA requiere verificación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en FP16 para el base de 1.230 millones de parámetros, más el delta del adaptador (típicamente decenas de megabytes). En cuantización INT8 baja a unos 1,3 GB y en INT4 a unos 0,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (RTX 3050, RTX 4060, T4); para cuantización INT4 basta con 2 GB (GTX 1650, Jetson Orin Nano).
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y prácticamente cualquier GPU moderna con más de 4 GB.
+- Opciones de despliegue: PEFT con Transformers para cargar el adaptador, llama.cpp u Ollama tras fusionar el adaptador con el base, vLLM y TGI para servir el base fusionado.
+- Latencia y throughput estimados: no disponibles; para un modelo de 1.230 millones en una RTX 4090 se espera del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Truthseeker87/llama-tinker-lora-news-enhancer-v2 | Adaptador LoRA sobre 1B | No disponible | MIT | Gated | Sin benchmarks publicados |
-| meta-llama/Llama-3.2-1B (base) | 1B | 128k (según ficha oficial de Meta) | Llama 3.2 Community License | Gated | Modelo generalista, sin adaptación a noticias |
-| Adaptadores LoRA comunitarios sobre Llama 3.2 1B | ~1B | Variable | Variable | Variable | Ecosistema amplio; calidad muy heterogénea |
+| `llama-tinker-lora-news-enhancer-v2` (este) | 1.230 M (base) + LoRA | 128.000 | MIT (adaptador) | Gated, 0 descargas | Adaptador experimental para noticias y JSON |
+| `meta-llama/Llama-3.2-1B` | 1.230 M | 128.000 | Licencia comunitaria Llama 3.2 | Público tras aceptar condiciones | Modelo base, propósito general |
+| `meta-llama/Llama-3.2-1B-Instruct` | 1.230 M | 128.000 | Licencia comunitaria Llama 3.2 | Público tras aceptar condiciones | Base ajustado por instrucciones, sin especialización en noticias |
+| `Qwen2.5-1.5B-Instruct` | 1.540 M | 32.768 | Apache 2.0 | Público | Alternativa de tamaño similar, multilingüe y con licencia permisiva |
 
-La comparación con alternativas específicas de análisis de noticias no está disponible en la información proporcionada. El modelo base Llama 3.2 1B es la referencia natural, y cualquier comparación de rendimiento requeriría evaluaciones propias, ya que este adaptador no publica métricas.
+La comparativa directa con adaptadores LoRA especializados no está disponible porque el repositorio no publica métricas ni modelos de referencia del mismo estudio.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, por lo que no debe asumirse un rendimiento superior al modelo base.
-- Cero descargas y cero likes en el momento de la consulta: indica ausencia de validación por parte de la comunidad.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de despliegues.
-- Idioma limitado al inglés: no se declara soporte multilingüe, por lo que su uso en castellano no está garantizado.
-- Riesgo de alucinación: inherente a los modelos de 1B y no mitigado de forma documentada; especialmente relevante en tareas periodísticas donde la fidelidad factual es crítica.
-- Sesgos: no se documentan evaluaciones de sesgo; los modelos pequeños tienden a amplificar sesgos presentes en los datos de ajuste.
-- Licencia MIT del adaptador, pero el modelo base Llama 3.2 se rige por la Llama 3.2 Community License, cuyos términos deben respetarse además de la licencia del adaptador.
-- Documentación insuficiente: no se detallan hiperparámetros de entrenamiento, composición del dataset ni proceso de evaluación, lo que dificulta la reproducibilidad.
-- Tamaño del repositorio declarado como 0.0 GB: conviene verificar que los pesos del adaptador estén efectivamente disponibles antes de integrarlo.
+- Repositorio experimental con cero descargas y cero likes; no hay evidencia de validación por terceros.
+- Tamaño del repo de 0,0 GB: es posible que los ficheros del adaptador no estén efectivamente subidos, por lo que la descarga puede fallar o devolver un artefacto vacío.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para su uso en producción.
+- Solo inglés declarado; no hay soporte multilingüe verificado.
+- Modelo base de 1.230 millones de parámetros: capacidad de razonamiento y conocimiento limitada en comparación con modelos de 7B o superiores; riesgo alto de alucinación en tareas factuales.
+- No hay datos de entrenamiento publicados (tokens, composición, hiperparámetros), lo que impide evaluar sesgos y calidad del ajuste.
+- La licencia MIT del adaptador no exime de cumplir la licencia comunitaria del modelo base Llama 3.2 de Meta, que impone restricciones adicionales para uso comercial a gran escala.
+- No se documentan capacidades de tool calling, agentes ni modo thinking; no debe asumirse su disponibilidad.
+- La salida JSON puede no ser válida en todos los casos; se recomienda validación con un parser y reintentos en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Truthseeker87/llama-tinker-lora-news-enhancer-v2
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
 - Paper LoRA: https://arxiv.org/abs/2106.09685
-- Paper Transformer (Attention Is All You Need): https://arxiv.org/abs/1904.09675
-- Unsloth: https://github.com/unslothai/unsloth
-- PEFT: https://github.com/huggingface/peft
+- Paper RoBERTa: https://arxiv.org/abs/1904.09675
+- Tinker API: no disponible
+- Unsloth: no disponible

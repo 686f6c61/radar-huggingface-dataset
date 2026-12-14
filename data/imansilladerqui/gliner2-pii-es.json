@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "imansilladerqui/gliner2-pii-es",
+  "slug": "imansilladerqui-gliner2-pii-es",
+  "author": "imansilladerqui",
+  "url": "https://huggingface.co/imansilladerqui/gliner2-pii-es",
+  "created_at": "2026-12-14T13:44:26.000Z",
+  "updated_at": "2026-12-14T13:46:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "onnx",
+    "pii",
+    "gliner2",
+    "privacy",
+    "spanish",
+    "token-classification",
+    "es",
+    "base_model:fastino/gliner2-privacy-filter-PII-multi",
+    "base_model:quantized:fastino/gliner2-privacy-filter-PII-multi",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 190624385,
+  "storage_human": "191 MB",
+  "context_length": null,
+  "base_model": "fastino/gliner2-privacy-filter-PII-multi",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "dancher00 (Danil Belov) - Hugging Face",
-      "url": "https://huggingface.co/dancher00",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 2 months ago ... published a model about 2 months ago"
-    },
-    {
-      "title": "dancher00 (Danil Belov) - Hugging Face",
-      "url": "https://huggingface.co/dancher00/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 4 hours ago ... published a model about 4 hours ago"
-    },
-    {
-      "title": "Demos — Wasserman.AI",
-      "url": "https://wasserman.ai/demos",
-      "snippet": "Live demos of bespoke AI systems built by Wasserman.AI — digital workers, automations, and AI-powered production pipelines in action."
-    },
-    {
-      "title": "Wasserman.AI — Custom AI Systems That Run Your Business",
-      "url": "https://wasserman.ai/",
-      "snippet": "Bespoke AI systems, digital workers, and AI-powered production pipelines. Wasserman.AI builds custom automation that operates inside your real workflows."
-    },
-    {
-      "title": "Dark Web AI Tools & Uncensored Models 2026 - Complete Guide | TorWiki",
-      "url": "https://torwiki.org/learn/darknet-ai/",
-      "snippet": "Complete guide to dark web AI: WormGPT, FraudGPT, GhostGPT, jailbreak techniques, uncensored LLMs, and AI services on Tor. Updated September 2026."
-    }
-  ]
+  "sources": []
 }

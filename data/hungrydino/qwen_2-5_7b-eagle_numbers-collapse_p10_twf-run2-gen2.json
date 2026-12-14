@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WhatsApp Web",
-      "url": "https://web.whatsapp.com/",
-      "snippet": "Log in to WhatsApp Web for simple, reliable and private messaging on your desktop. Send and receive messages and files with …"
-    },
-    {
-      "title": "Download WhatsApp",
-      "url": "https://www.whatsapp.com/download",
-      "snippet": "Use WhatsApp on your browser. New to WhatsApp? Need help? Download WhatsApp on your mobile device, tablet or desktop and …"
-    },
-    {
-      "title": "WhatsApp | Secure and Reliable Free Private Messaging and Calling",
-      "url": "https://www.whatsapp.com/",
-      "snippet": "Simple, reliable, private messaging and calling for free*, available all over the world. Now you can make and receive video or voice …"
-    },
-    {
-      "title": "HOUSAB - WhatsApp",
-      "url": "https://wa.me/",
-      "snippet": "Hosted by WhatsApp 2026 © WhatsApp LLC Privacy & Terms"
-    },
-    {
-      "title": "WhatsApp | Güvenli ve Güvenilir Ücretsiz Özel Mesajlaşma ve Arama",
-      "url": "https://test-web.whatsapp.com/?lang=tr",
-      "snippet": "WhatsApp Business, çarpıcı deneyimleri geniş ölçekte sunabilmeniz için tüm dünyadaki müşterilerinize erişmenize yardımcı olur. …"
-    }
-  ]
+  "sources": []
 }

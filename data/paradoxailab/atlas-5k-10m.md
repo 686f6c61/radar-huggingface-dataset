@@ -2,112 +2,104 @@
 
 ## Resumen
 
-Atlas-5K 10M es un modelo neuronal especializado en predicción meteorológica a corto plazo (nowcasting determinista y probabilístico) desarrollado por ParadoxAI Lab dentro de su serie Paradox World Model. Concretamente, es la entrada número 58 de la serie y la versión "adoptada" del modelo número 55 publicado. Su tarea es predecir las próximas 24 horas de cinco variables meteorológicas en estaciones: temperatura, punto de rocío, dirección del viento, velocidad del viento y presión a nivel del mar.
+Atlas-5K 10M es un modelo de predicción espacio-temporal desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model (entrada número 58, modelo 55 de 56 publicados). Su tarea concreta es la predicción de las próximas 24 horas de cinco variables meteorológicas —temperatura, punto de rocío, dirección del viento, velocidad del viento y presión a nivel del mar— en estaciones meteorológicas de todo el mundo.
 
-El modelo se entrena sobre WEATHER-5K (presentado en ICML 2026), un conjunto de datos con 5.672 estaciones meteorológicas de todo el mundo con frecuencia horaria entre 2014 y 2023. Con 9.639.780 parámetros, es un modelo deliberadamente compacto que busca superar a modelos fundacionales de series temporales de mayor tamaño en la tarea específica de predicción meteorológica por estaciones.
+El modelo se entrena sobre WEATHER-5K (ICML 2026), un conjunto de datos con 5.672 estaciones meteorológicas y registros horarios entre 2014 y 2023. Con 9.639.780 parámetros, es un modelo compacto que genera pronósticos probabilísticos mediante tres cuantiles por variable, lo que permite cuantificar la incertidumbre de la predicción. Se entrenó en una NVIDIA A100-SXM4-80GB y se publica bajo licencia Apache-2.0 con pesos en formato PyTorch.
 
-La relevancia de esta ficha radica en que Atlas-5K 10M se presenta como una alternativa eficiente a modelos genéricos de forecasting (TimesFM, Chronos, Time-MoE, etc.) en un dominio vertical concreto. El autor reporta mejoras significativas frente a 20 de 20 configuraciones rivales evaluadas, aunque con la salvedad de que no supera a ECMWF-HRES en la predicción de presión atmosférica.
+Su relevancia radica en que, según los resultados registrados por el autor, supera a modelos de forecasting de series temporales de propósito general como TimesFM 2.5/3.0, Chronos-2, Chronos-Bolt, TiRex, Sundial, Time-MoE y TTM en las cinco variables evaluadas, y también a PhysicsFormer (19,3M parámetros) en cuatro de las cinco variables, todo ello con menos de 10 millones de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal propietaria tipo "Atlas" (encoder + dynamics blocks); no se especifica si es transformer puro, híbrida o SSM |
+| Arquitectura | Red neuronal con encoder y dynamics blocks (7 + 7 bloques en esta versión), anchura 392, 8 cabezas de atención |
 | Parametros totales | 9.639.780 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (entrada: ventana histórica de estaciones; salida: 24 horas × 5 variables × 3 cuantiles) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `state_dict` en FP32 presumiblemente) |
-| Idiomas soportados | no disponible (modelo numérico, no lingüístico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de 32 estaciones × 24 horas × 5 variables; horizonte de predicción de 24 horas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (`58_atlas-5k-10m_weather5k_adopted.pt`, 38.671.723 bytes) |
+| Formato de pesos | PyTorch state dict en archivo `.pt` (checkpoint con claves `meta`, `cfg`, `weights`, `results`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como una red "Atlas" compuesta por un encoder y bloques de dinámica ("dynamics blocks"). En esta versión v2c ampliada, la anchura pasó de 196 a 392, el número de cabezas de atención de 4 a 8, y los bloques de encoder y de dinámica de 2 a 7 cada uno. El modelo recibe entradas `yc, mc, uc, uf, geo, static` y produce una salida `q` con forma `[batch, 32 estaciones, 24 horas, 5 variables, 3 cuantiles]`, donde el cuantil mediano `q[..., 1]` constituye la predicción puntual. Se trata, por tanto, de un modelo probabilístico con tres cuantiles por variable.
+Atlas-5K 10M es una red neuronal especializada en forecasting espacio-temporal. La versión v2c se amplió hasta 9,64 millones de parámetros: la anchura pasó de 196 a 392, las cabezas de atención de 4 a 8, y tanto los bloques de encoder como los de dynamics pasaron de 2 a 7. Sobre esa base se entrenaron 80.000 pasos adicionales con una tasa de aprendizaje máxima de 3e-4, manteniendo los mismos pronósticos al inicio del entrenamiento ("Grow, Don't Restart", según el preprint asociado).
 
-El entrenamiento se realizó el 17 de noviembre de 2026 en una NVIDIA A100-SXM4-80GB (Google Colab), con 80.000 pasos adicionales a una tasa de aprendizaje máxima de 3e-4 partiendo del checkpoint v2c. El modelo se "adopta" según la regla interna 10M-A. No se detalla la composición exacta del dataset WEATHER-5K más allá de las 5.672 estaciones y el rango 2014-2023, ni si hubo RLHF/DPO (no aplicable en este dominio). La innovación metodológica destacable es el enfoque de "grow, don't restart" (crecer el modelo sin reiniciar el entrenamiento), documentado en el preprint enlazado.
+El modelo procesa entradas construidas a partir de 32 estaciones, 24 horas de historia y 5 variables meteorológicas, junto con variables geográficas y estáticas, y produce una salida de forma `[batch, 32 estaciones, 24 horas, 5 variables, 3 cuantiles]`, donde el cuantil mediano (`q[..., 1]`) constituye el pronóstico. Los datos de entrenamiento provienen de WEATHER-5K (5.672 estaciones, registros horarios 2014-2023); el dataset no se distribuye con el modelo, pero sus fuentes y términos están documentados en `DATA_SOURCES.md` del repositorio. No se detalla en la información disponible si hubo RLHF, DPO u otras técnicas de ajuste.
 
 ## Capacidades
 
-- Predicción de temperatura a 24 horas en estaciones meteorológicas.
-- Predicción de punto de rocío a 24 horas.
-- Predicción de dirección del viento a 24 horas.
-- Predicción de velocidad del viento a 24 horas.
-- Predicción de presión a nivel del mar a 24 horas.
-- Salida probabilística mediante tres cuantiles por variable y horizonte.
-- Procesamiento conjunto de múltiples estaciones (batch de 32 estaciones en el ejemplo de carga).
-- Integración de información geográfica y variables estáticas (`geo`, `static`) como entradas.
-- No soporta tool calling, function calling, agentes, ni capacidades multilingües o multimodales (es un modelo numérico especializado).
+- Predicción de las próximas 24 horas de temperatura, punto de rocío, dirección del viento, velocidad del viento y presión a nivel del mar en estaciones meteorológicas.
+- Generación de pronósticos probabilísticos mediante tres cuantiles por variable, lo que permite expresar intervalos de incertidumbre.
+- Modelado espacio-temporal conjunto de 32 estaciones simultáneamente, aprovechando correlaciones geográficas entre estaciones.
+- Incorporación de variables geográficas y estáticas como entrada adicional.
+- Evaluación validada tanto en el conjunto de test de 2023 como en datos en vivo de 2024-25.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Predicción meteorológica operativa a corto plazo: el modelo genera las próximas 24 horas de cinco variables en estaciones concretas, adecuado para servicios de nowcasting que necesiten actualizaciones horarias con bajo coste computacional.
-- Downscaling y post-proceso de modelos numéricos: dado su tamaño reducido (9,6 M de parámetros), puede ejecutarse como capa de corrección sobre salidas de modelos físicos como ECMWF-HRES, especialmente en variables donde el modelo reporta ventajas (temperatura, punto de rocío, viento).
-- Relleno de series históricas incompletas: la formulación como forecasting permite imputar huecos en registros de estaciones con contexto temporal, útil en climatología y auditoría de datos.
-- Predicción de viento para parques eólicos: la salida de dirección y velocidad del viento a 24 horas es directamente aplicable a la planificación de generación renovable a escala de estación.
-- Agricultura de precisión: la predicción de temperatura y punto de rocío permite anticipar heladas y condiciones de rocío, relevantes para decisiones de riego y protección de cultivos.
-- Investigación en modelos fundacionales de series temporales: al ser un checkpoint compacto y reproducible (con semilla, configuración y logs incluidos en el `.pt`), sirve como baseline para comparar metodologías de crecimiento de modelos ("grow, don't restart") frente a entrenamiento desde cero.
-- Evaluación comparativa de modelos de forecasting: el autor publica un protocolo head-to-head contra 20 configuraciones rivales en 709 estaciones, útil como referencia metodológica para otros equipos.
+- Predicción meteorológica operativa a corto plazo en redes de estaciones: el modelo genera pronósticos de 24 horas para 32 estaciones a la vez, lo que permite alimentar paneles de monitorización regional con actualizaciones horarias.
+- Planificación energética y de renovables: los pronósticos de velocidad del viento y temperatura a 24 horas son insumos directos para estimar generación eólica y demanda eléctrica en una región.
+- Aviación y logística: la predicción de dirección y velocidad del viento junto con la presión a nivel del mar permite anticipar condiciones adversas en aeródromos y rutas con 24 horas de antelación.
+- Agricultura de precisión: la temperatura y el punto de rocío pronosticados informan decisiones de riego, protección frente a heladas y riesgo de enfermedades fúngicas en cultivos.
+- Investigación en forecasting de series temporales: el modelo sirve como baseline compacto (9,6M parámetros) para comparar métodos de predicción espacio-temporal frente a modelos de propósito general como TimesFM o Chronos.
+- Integración en pipelines de datos meteorológicos: al cargarse como state dict de PyTorch con una clase `Atlas` propia, puede incrustarse en servicios de inferencia que consuman observaciones horarias y emitan pronósticos cada ciclo.
+- Evaluación de incertidumbre en sistemas de alerta: la salida de tres cuantiles permite construir intervalos de confianza para activar alertas cuando el rango previsto supera umbrales críticos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (no verificados de forma independiente):
-
 | Metrica | Valor |
 |---|---|
-| Validation E | 0.27592 (−1,95 % vs v2c) |
-| Test 2023 MAE temperatura | 1.429 |
-| Test 2023 MAE punto de rocío | 1.486 |
-| Test 2023 MAE dirección del viento | 53.93 |
-| Test 2023 MAE velocidad del viento | 1.183 |
-| Test 2023 MAE presión a nivel del mar | 1.477 |
-| Comparación vs PhysicsFormer (19,3M) | Mejor en 4 de 5 variables |
-| Comparación vs ECMWF-HRES | No supera en presión |
-| Head-to-head (709 estaciones, test 2023 y live 2024-25) | Victorias significativas en las 5 variables frente a 20 de 20 configuraciones rivales (TimesFM 2.5/3.0, Chronos-2, Chronos-Bolt, TiRex, Sundial, Time-MoE, TTM, persistence) |
+| Validación E | 0,27592 (-1,95 % frente a v2c) |
+| Test 2023 MAE temperatura (T) | 1,429 |
+| Test 2023 MAE punto de rocío (Td) | 1,486 |
+| Test 2023 MAE dirección del viento (WD) | 53,93 |
+| Test 2023 MAE velocidad del viento (WS) | 1,183 |
+| Test 2023 MAE presión a nivel del mar (SLP) | 1,477 |
 
-No se detallan en la información disponible los valores numéricos de las comparaciones head-to-head ni los intervalos de confianza de las victorias.
+Según el autor, estos resultados son inferiores a los de PhysicsFormer (19,3M parámetros) en 4 de las 5 variables, pero no superan a ECMWF-HRES en presión. En una comparación directa sobre 709 estaciones (test 2023 y datos en vivo 2024-25), el modelo registra victorias significativas en las cinco variables frente a 20 de 20 periodos-oponente contra TimesFM 2.5/3.0, Chronos-2, Chronos-Bolt, TiRex, Sundial, Time-MoE, TTM y persistencia. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 9,64 M de parámetros en FP32 el peso ocupa ~38,7 MB, por lo que cabe holgadamente en cualquier GPU consumer (incluso integradas) y en CPU.
-- GPU recomendadas: no se especifican requisitos mínimos; el entrenamiento se realizó en una NVIDIA A100-SXM4-80GB, pero la inferencia es viable en RTX 3060, RTX 4090, T4 o incluso CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1 GB de VRAM libre (estimación conservadora considerando batch y overhead de PyTorch).
-- Opciones de despliegue: PyTorch nativo (carga mediante `torch.load` y `hf_hub_download`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 9,64M parámetros en precisión completa (float32), los pesos ocupan aproximadamente 38,6 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento se realizó en una NVIDIA A100-SXM4-80GB, pero la inferencia no requiere hardware de datacenter.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` + clase `Atlas` del repositorio GitHub); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / horizonte | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlas-5K 10M | 9,64 M | 24 h, 5 variables, 3 cuantiles | MAE T 1.429; gana a 20/20 rivales en 5 variables | Apache-2.0 | Hugging Face |
-| Atlas-5K 25M (#59) | 25 M (aprox.) | 24 h, 5 variables | Sustituye a este como entrada WB1 de la serie | Apache-2.0 | Hugging Face |
-| PhysicsFormer | 19,3 M | no disponible | Peor que Atlas-5K 10M en 4 de 5 variables | no disponible | no disponible |
-| TimesFM 2.5/3.0 | no disponible | no disponible | Derrotado por Atlas-5K 10M en head-to-head | no disponible | no disponible |
-| Chronos-2 / Chronos-Bolt | no disponible | no disponible | Derrotados por Atlas-5K 10M en head-to-head | no disponible | no disponible |
-| ECMWF-HRES | no disponible (modelo físico) | no disponible | Mejor que Atlas-5K 10M en presión | no disponible | Servicio operativo |
+| Atlas-5K 10M | 9,64M | 24 h de pronóstico, 32 estaciones | Supera a PhysicsFormer en 4/5 variables; no supera a ECMWF-HRES en presión | Apache-2.0 | Hugging Face (PyTorch) |
+| Atlas-5K 25M (#59) | 25M | 24 h de pronóstico | Sustituye a este modelo como entrada WB1 de la serie | Apache-2.0 | Hugging Face |
+| PhysicsFormer | 19,3M | 24 h de pronóstico | Mejor que Atlas-5K 10M en 1 de 5 variables | no disponible | no disponible |
+| ECMWF-HRES | no disponible | no disponible | Mejor en presión que Atlas-5K 10M | no disponible | Servicio operativo |
+
+Frente a los modelos de forecasting de series temporales de propósito general (TimesFM 2.5/3.0, Chronos-2, Chronos-Bolt, TiRex, Sundial, Time-MoE, TTM), el autor reporta victorias significativas en las cinco variables en 20 de 20 comparaciones periodo-oponente. No se dispone de los tamaños ni licencias de esos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy específico: solo predice cinco variables meteorológicas en estaciones; no es un modelo de lenguaje ni un modelo general de series temporales.
-- El propio autor reconoce que no supera a ECMWF-HRES en presión a nivel del mar, por lo que no debe presentarse como sustituto de modelos físicos operativos.
-- Los resultados de benchmarks son reportados por el autor y no se han verificado de forma independiente; las victorias "significativas" frente a 20 configuraciones no incluyen detalles de los tests estadísticos en la información disponible.
-- Riesgo de sobreajuste a la distribución de WEATHER-5K (2014-2023): el rendimiento en estaciones fuera de la distribución o en regímenes climáticos no representados no está documentado.
-- No se especifican sesgos geográficos ni de cobertura: aunque el dataset incluye 5.672 estaciones mundiales, no se detalla su distribución por regiones, lo que puede implicar peor rendimiento en áreas con menor densidad de estaciones.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento no se distribuyen y sus términos están en `DATA_SOURCES.md`, por lo que el uso comercial debe verificar la licencia de las fuentes originales.
-- Requiere clonar el repositorio de GitHub para reconstruir la clase `Atlas`; no es un modelo autocontenido en Hugging Face.
-- El checkpoint se distribuye como `state_dict` de PyTorch (no safetensors), lo que implica cargar con `weights_only=False` y los riesgos de seguridad asociados a `pickle`.
-- No hay información sobre cuantizaciones, latencia ni throughput, lo que limita la planificación de despliegues a gran escala.
+- Modelo de dominio muy específico: solo predice cinco variables meteorológicas en estaciones; no es aplicable a otras tareas de series temporales sin reentrenamiento.
+- El propio autor indica que ha sido superado como entrada WB1 de la serie por el modelo #59 (Atlas-5K 25M), por lo que se recomienda evaluar esa versión para nuevos desarrollos.
+- No supera a ECMWF-HRES en presión a nivel del mar, según los resultados registrados.
+- Los datos de entrenamiento (WEATHER-5K) no se incluyen con el modelo; es necesario obtenerlos por separado respetando sus términos.
+- Requiere clonar el repositorio GitHub de ParadoxAI Lab para construir la clase `Atlas`; el checkpoint no es autocontenido para inferencia.
+- La carga del checkpoint usa `weights_only=False`, lo que implica ejecutar código pickle y requiere confiar en la procedencia del archivo.
+- No hay información sobre sesgos, cobertura geográfica desigual de las estaciones o comportamiento fuera de las regiones representadas en WEATHER-5K.
+- La licencia Apache-2.0 permite uso comercial, pero no se ofrecen garantías sobre la precisión operativa de los pronósticos en producción.
+- El repositorio de Hugging Face figura con 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es 0,0 GB, lo que puede indicar que los archivos no están subidos o que la métrica no se ha actualizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paradoxailab/atlas-5k-10m
-- Modelo anterior (#57 Atlas-5K v2c): https://huggingface.co/paradoxailab/atlas-5k-v2c
-- Modelo siguiente (#59 Atlas-5K 25M): https://huggingface.co/paradoxailab/atlas-5k-25m
-- Índice de la serie: https://huggingface.co/paradoxailab/paradox-world-model-series
+- Hugging Face: https://huggingface.co/paradoxailab/atlas-5k-10m
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Versión anterior (#57 Atlas-5K v2c): https://huggingface.co/PARADOXAIlabs/atlas-5k-v2c
+- Versión siguiente (#59 Atlas-5K 25M): https://huggingface.co/PARADOXAIlabs/atlas-5k-25m
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
-- README de la serie Atlas: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
-- Índice de la serie (modelos): https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
-- Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
+- README del proyecto Atlas: https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Preprint "Grow, Don't Restart": https://github.com/paradoxailab/paradox-world-model/blob/main/atlas/paper4/Atlas5K_growth_preprint.pdf
+- Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
 - Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Sitio web del autor: https://paradoxailab.com
+- Sitio web: https://paradoxailab.com

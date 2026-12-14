@@ -2,59 +2,83 @@
 
 ## Resumen
 
-El repositorio `demonccc/comfyui-models` aloja un conjunto de modelos etiquetados para su uso con ComfyUI, una plataforma de generación de imágenes y flujos de trabajo basados en nodos. El autor, demonccc, ha publicado este repositorio con un tamaño total de 64,9 GB y un único archivo safetensors que contiene aproximadamente 8,95 mil millones de parámetros. Sin embargo, la model card no proporciona ninguna descripción, arquitectura, detalles de entrenamiento o documentación adicional, limitándose a indicar una licencia desconocida.
+`demonccc/comfyui-models` es un repositorio alojado en Hugging Face por el usuario `demonccc` que, por su nombre y su contenido, parece tratarse de un paquete de modelos en formato ONNX destinados a su uso dentro de ComfyUI (interfaz de nodos para flujos de generacion de imagen y video). No es un modelo individual con una arquitectura documentada, sino una coleccion de artefactos de pesos publicados bajo el tag `onnx`.
 
-A pesar de que los tags sugieren formatos ONNX y GGUF, así como capacidades conversacionales y compatibilidad con endpoints, no hay información verificable sobre el modelo subyacente, su propósito específico o sus capacidades reales. La ausencia de descargas y likes, junto con la falta de documentación, indica que se trata de un repositorio reciente y sin validación por parte de la comunidad. Por tanto, cualquier uso en producción requeriría una evaluación exhaustiva previa.
+El repositorio ocupa 67,0 GB y no incluye model card descriptiva: la unica informacion disponible es la cabecera YAML con `license: unknown`. No se declaran parametros, contexto, idiomas, pipeline ni resultados de evaluacion. Tampoco se especifica que modelos concretos contiene (checkpoints, VAE, encoders de texto, LoRA, etc.) ni su procedencia.
+
+Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica: al no haber documentacion, licencia definida ni datos de rendimiento, no es posible recomendarlo para produccion ni compararlo con alternativas. La ficha se completa a continuacion con los datos verificables y marcando explicitamente como "no disponible" todo lo que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 8.953.803.264 (aprox. 8,95 B) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los tags mencionan onnx, gguf e imatrix, pero sin confirmación) |
+| Tipos de cuantizacion | no disponible (solo se declara formato ONNX) |
 | Idiomas soportados | no disponible |
-| Licencia | unknown |
-| Formato de pesos | safetensors (según el archivo del repo); los tags sugieren también ONNX y GGUF, pero no se confirma |
+| Licencia | unknown (no especificada) |
+| Formato de pesos | ONNX |
+| Tamano del repositorio | 67,0 GB |
+| Pipeline declarado | no disponible |
+| Descargas | 0 |
+| Likes | 0 |
+| Fecha de creacion | 2026-08-20 |
+| Ultima actualizacion | 2026-10-28 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo, los datos de entrenamiento, el número de tokens procesados ni las técnicas de alineación empleadas. La model card no incluye ninguna descripción técnica, y los resultados de búsqueda web se limitan a páginas generales sobre ComfyUI, sin referencia a este repositorio concreto. Por tanto, no es posible determinar si se trata de un transformer, un modelo de mezcla de expertos, un SSM o cualquier otra arquitectura.
+No se ha publicado informacion sobre la arquitectura de los modelos contenidos en el repositorio. El unico dato tecnico disponible es el tag `onnx`, que indica que los pesos estan exportados en formato Open Neural Network Exchange, un formato de grafo de computacion orientado a inferencia portable entre runtimes (ONNX Runtime, DirectML, TensorRT, etc.).
+
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. Tampoco se documenta si los modelos son de difusion, transformers, o de otro tipo. Dado el nombre del repositorio (`comfyui-models`), es plausible que agrupe modelos de generacion visual para ComfyUI, pero esto es una inferencia a partir del nombre y no un dato confirmado por el autor.
 
 ## Capacidades
 
-No hay información verificable sobre las capacidades del modelo. Los tags `conversational` y `endpoints_compatible` sugieren que podría estar orientado a tareas de diálogo o a ser servido mediante API, pero no se puede confirmar. Tampoco se conocen capacidades de generación de código, razonamiento, visión o tool calling.
+- No hay capacidades documentadas por el autor.
+- El tag `onnx` sugiere que los modelos estan preparados para inferencia mediante ONNX Runtime, pero no se especifica que tarea resuelven.
+- No se declara soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se declara soporte de vision, audio ni modos de razonamiento extendido.
+- No se puede confirmar ninguna capacidad funcional sin documentacion adicional.
 
 ## Casos de uso
 
-Dada la falta de documentación y de datos verificables, no es posible recomendar casos de uso concretos. El repositorio podría contener modelos destinados a flujos de trabajo de ComfyUI, pero sin conocer la arquitectura ni el entrenamiento, cualquier aplicación práctica sería especulativa. Se recomienda no utilizar este modelo en entornos de producción sin una evaluación previa exhaustiva.
+- No es posible proponer casos de uso concretos y realistas sin conocer que modelos contiene el repositorio ni que tarea ejecutan.
+- Uso potencial como almacen de pesos ONNX para flujos de ComfyUI: solo si el usuario identifica previamente los ficheros y su procedencia, algo que el repositorio no documenta.
+- Distribucion de modelos preconvertidos a ONNX para entornos sin PyTorch: tecnicamente posible, pero sin garantias de licencia ni de integridad de los pesos.
+- Evaluacion comparativa de rendimiento ONNX frente a otros runtimes: requeriria primero identificar los modelos y sus arquitecturas.
+- Integracion en pipelines de inferencia con ONNX Runtime: viable solo tras auditar el contenido del repositorio.
+- Uso como espejo o cache de modelos para ComfyUI: posible, pero sin soporte del autor ni documentacion de versiones.
+
+En todos los casos anteriores, la ausencia de licencia y de model card impide recomendar su uso en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estándar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información específica sobre requisitos de hardware. Dado el tamaño de parámetros (8,95 B), una estimación genérica para inferencia en FP16 requeriría aproximadamente 18 GB de VRAM, en int8 unos 9 GB y en int4 unos 4,5 GB, pero estos valores son orientativos y no se basan en datos oficiales del modelo. No se conocen GPUs recomendadas ni opciones de despliegue validadas.
+- VRAM estimada: no disponible. El tamano del repositorio (67,0 GB) corresponde al conjunto de todos los ficheros y no permite inferir el tamano de un modelo individual ni la VRAM necesaria para cargarlo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: al estar en formato ONNX, seria tecnicamente desplegable con ONNX Runtime, ONNX Runtime GenAI o TensorRT, pero no hay documentacion que lo confirme.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables, ya que se desconoce la arquitectura y el propósito del modelo.
+No disponible. No se conocen modelos comparables porque no se identifica que modelos concretos contiene el repositorio ni su categoria funcional.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo, su entrenamiento ni sus limitaciones.
-- Licencia desconocida: el campo `license` es `unknown`, lo que impide conocer las restricciones de uso comercial o modificación.
-- Riesgo de alucinación y sesgos: al no haber información sobre el entrenamiento, no se puede evaluar la fiabilidad ni los sesgos potenciales.
-- Sin validación comunitaria: cero descargas y cero likes indican que el modelo no ha sido probado ni revisado por otros usuarios.
-- Posible contenido no deseado: al ser un repositorio sin moderación, podría contener pesos con sesgos o contenido inapropiado.
-- Incompatibilidad potencial: los formatos ONNX y GGUF mencionados en los tags podrían requerir herramientas específicas, pero no se confirma su disponibilidad.
+- Licencia `unknown`: no se especifican condiciones de uso, lo que impide determinar si el uso comercial esta permitido. En la practica, esto equivale a no tener permiso claro de uso.
+- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, idiomas ni limitaciones conocidas.
+- Riesgo de procedencia: no se documenta el origen de los pesos ni si derivan de modelos con licencias restrictivas.
+- Sin evaluaciones: no hay benchmarks ni pruebas de calidad que permitan estimar fiabilidad.
+- Repositorio sin actividad: 0 descargas y 0 likes en el momento de la consulta.
+- El tamano de 67,0 GB sugiere un paquete agregado de varios modelos; sin un manifiesto no es posible saber que contiene cada fichero.
+- No apto para produccion sin una auditoria previa de contenido, licencias y calidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/demonccc/comfyui-models
-- Página general de modelos de ComfyUI: https://comfy.org/models/
-- Documentación de modelos de ComfyUI: https://docs.comfy.org/basic-concepts/models
-- Búsqueda de modelos en Hugging Face con etiqueta ComfyUI: https://huggingface.co/models?other=ComfyUI
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

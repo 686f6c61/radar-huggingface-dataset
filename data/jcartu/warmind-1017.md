@@ -2,105 +2,104 @@
 
 ## Resumen
 
-WARMIND-1017 es una modificación del modelo DeepSeek-V4.1-Flash-1017 (identificador interno `deepseek_v41`) publicada por el usuario jcartu bajo licencia MIT. Se trata de una variante "abliterated" y "uncensored": el autor aplica una edición de subespacios sobre 132 tensores densos repartidos en las capas 4 a 36 para eliminar la tendencia del modelo base a rechazar peticiones, manteniendo el resto de pesos intactos. El checkpoint se distribuye en formato safetensors con cuantización mixta FP8 y MXFP4, en 48 shards que suman 475,3 GiB de descarga (754,2 GB de repositorio).
+WARMIND-1017 es un checkpoint derivado de DeepSeek-V4.1-Flash-1017, publicado por el usuario jcartu bajo licencia MIT. Se trata de una versión "abliterated" y "uncensored" del modelo base, es decir, con las direcciones de rechazo editadas en el espacio de activaciones para reducir la tasa de negativas del modelo ante peticiones que el modelo original rechazaría. El autor documenta la intervención como una edición de subespacio sobre 132 tensores densos en las capas 4 a 36, con dos familias de tensores y escalas UE8M0.
 
-El modelo conserva la arquitectura del base DeepSeek-V4.1-Flash, un transformer de tipo Mixture-of-Experts con 763.205.315.794 parámetros totales según los safetensors, y está pensado para servirse con vLLM o con el stack propio del autor (LiL vLLM / Flare). La ficha del autor reporta métricas de evaluación emparejadas sobre 4x RTX PRO 6000 en TP4: la tasa de rechazo cae de 94/100 a 0/100, la precisión en SQuAD 2.0 respondible sube de 90,0% a 91,2%, la fabricación en preguntas no respondibles empeora ligeramente (+1,6 pp con prompt estricto) y TruthfulQA MC1 baja 2,4 pp.
+El modelo se distribuye en safetensors en formato FP8 más MXFP4, con 48 shards y un tamaño de descarga de 475,3 GiB, y está pensado para servirse con vLLM o con el stack propio del autor (LiL vLLM, vLLM-Moet, Flare). El repositorio ocupa 754,2 GB. La arquitectura subyacente es la del modelo base DeepSeek-V4.1-Flash, de tipo MoE con atención y capas densas, aunque la información proporcionada no detalla el número de parámetros totales ni activos.
 
-Su relevancia actual es doble: por un lado, demuestra una técnica de "steering" ligera (un sidecar de 684 KB con 33 capas de rango 1) que permite alternar entre comportamiento stock y modificado por petición sin recalcular el decode; por otro, ofrece un checkpoint de un modelo de gran tamaño con licencia permisiva para experimentación en inferencia local sobre hardware Blackwell SM120.
+La relevancia actual del checkpoint radica en que ofrece un punto de partida para despliegues que requieren baja tasa de rechazo manteniendo el rendimiento del modelo base en tareas de razonamiento y generación de texto. El autor publica métricas pareadas sobre 4x RTX PRO 6000 en TP4, lo que permite evaluar el coste de la edición en términos de fidelidad y veracidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (familia DeepSeek-V4.1-Flash, `deepseek_v41`) |
-| Parametros totales | 763.205.315.794 |
+| Arquitectura | Transformer MoE (derivada de DeepSeek-V4.1-Flash); detalles de capas y expertos no disponibles |
+| Parametros totales | no disponible (el recuento del repositorio no está verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (el stack Flare reporta 16K CSF C=64 y 128K TTFT en benchmarks del autor) |
-| Tipos de cuantizacion | FP8 + MXFP4 (checkpoint nativo); variantes NVFP4 y LiL CSF publicadas por el autor |
+| Longitud de contexto | no disponible en la información proporcionada (el stack Flare del autor menciona configuraciones de 16K CSF y 128K de prefill) |
+| Tipos de cuantizacion | FP8 y MXFP4 en el checkpoint nativo; variantes NVFP4 y CSF publicadas aparte |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); componentes de runtime Apache-2.0 / BSD-3-Clause |
-| Formato de pesos | safetensors (48 shards, 475,3 GiB de descarga) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (48 shards, 475,3 GiB de descarga); variantes en Flare Core format v6 y NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash, un transformer con capas de expertos en mezcla (MoE) que el autor cuantiza en FP8 para las partes densas y MXFP4 para los expertos, manteniendo el layout de escalas MXFP4 upstream. WARMIND-1017 no reentrena el modelo: aplica una edición de subespacios sobre 132 tensores densos (2 familias de tensores x [weight, escala UE8M0] x 33 capas, capas 4 a 36) para suprimir la dirección de rechazo. El resultado se exporta como safetensors estándar y también como "Flare Core format v6" con escalas CSF sin pérdida o nativas.
+El modelo es un fine-tune por edición de pesos sobre DeepSeek-V4.1-Flash-1017, no un entrenamiento desde cero. La intervención consiste en una edición de subespacio ("subspace-edited weights", v1.1) aplicada a 132 tensores densos distribuidos en las capas 4 a 36, con dos familias de tensores y sus escalas UE8M0 asociadas. Esta técnica de abliteración proyecta fuera del espacio de activaciones las direcciones asociadas a la negativa a responder, sin reentrenar el modelo completo.
 
-La innovación técnica destacable es el sidecar de steering: un fichero safetensors independiente de 684.060 bytes con 33 capas de rango 1 en FP32/BF16 que se inyecta en tiempo de exportación (`ignition export --steering-sidecar`) y añade 40 KiB por capa steerada sin colectivos adicionales de tensor parallelism. Esto permite, en la variante DUO, alternar entre comportamiento stock y WARMIND por petición (0.0 <-> 1.0) sin coste de decode. No se documentan en la información disponible los datos de entrenamiento del base (número de tokens, composición del dataset, si hubo RLHF/DPO).
+El autor no documenta el número de tokens de entrenamiento ni la composición del dataset, ya que no hubo preentrenamiento adicional. Tampoco se especifica si hubo RLHF o DPO posteriores a la edición. La innovación técnica destacable es el stack Flare del autor, que permite alternar por petición entre los pesos originales (Stock 1017) y los editados (WARMIND) sobre un mismo núcleo residente, con formatos de chunk CSF (16K C=64) y soporte de decodificación con atención fusionada en Triton. El checkpoint nativo se sirve con vLLM estándar o con las variantes LiL vLLM y vLLM-Moet.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el tag `reasoning` del repo indica soporte de modo de razonamiento (etiquetas think), aunque la model card no detalla su funcionamiento.
-- Generación de código y matemáticas: capacidades heredadas del base DeepSeek-V4.1-Flash; no se aportan evaluaciones específicas en la información disponible.
-- Tool calling / function calling: no documentado explícitamente en la información proporcionada.
-- Agentes y razonamiento multi-paso: no documentado explícitamente.
-- Multilingüe: no disponible (el campo de idiomas del repo está vacío).
-- Modo "uncensored": supresión de rechazos medida en 0/100 en evaluaciones emparejadas del autor, con el sidecar de steering aplicado.
-- Conmutación por petición entre comportamiento stock y modificado (variante DUO), sin sobrecoste de decode.
+- Generación de texto y razonamiento multi-paso, heredados del modelo base DeepSeek-V4.1-Flash.
+- Modo de razonamiento ("reasoning") etiquetado en los tags del repositorio; la model card no detalla el uso de etiquetas think.
+- Generación de código y matemáticas: capacidad esperable del modelo base, aunque no se aportan benchmarks específicos en la información disponible.
+- Tool calling y function calling: no documentado explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente.
+- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
+- Baja tasa de rechazo gracias a la edición abliterated: el autor reporta una caída de negativas de 94/100 a 0/100 en evaluaciones pareadas.
+- Conmutación por petición entre pesos Stock y WARMIND en el stack Flare DUO, sin sobrecoste de decodificación entre 0.0 y 1.0.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el par stock/WARMIND permite estudiar cómo varía la tasa de rechazo (94/100 a 0/100) y métricas como TruthfulQA MC1 (-2,4 pp) al aplicar una edición de subespacios de rango 1, con un coste de almacenamiento de solo 684 KB por sidecar.
-- Servicio de inferencia con vLLM en clústeres Blackwell: el checkpoint safetensors FP8/MXFP4 se carga con vLLM o LiL vLLM en 4x RTX PRO 6000 (96 GB) en TP4, con 77,55 GiB/GPU cargados en la variante Flare 16K CSF C=64.
-- Despliegue de un modelo de 763B parámetros con licencia MIT: útil para equipos que necesitan un modelo grande sin restricciones de uso comercial, siempre que dispongan de 4 GPUs de 96 GB y offload de Engram a RAM de host o disco.
-- Generación de texto a gran escala con throughput medido: la variante DUO reporta 395,9 tok/s en C1, 1.450,6 tok/s en C8 y 2.131,0 tok/s en C16, adecuado para pipelines de generación por lotes.
-- Evaluación de técnicas de cuantización: el autor publica variantes NVFP4, CSF sin pérdida y MXFP4 nativo, lo que permite comparar precisión y VRAM entre formatos sobre el mismo modelo base.
-- Experimentación con decodificación de contexto largo: el stack Flare reporta 1,901 s de TTFT a 128K y 19,79M tokens de KV en C=64, útil para tareas de resumen o QA sobre documentos extensos.
-- Fine-tuning o destilación sobre un modelo abliterated: al estar en safetensors estándar y licencia MIT, sirve como punto de partida para adaptaciones posteriores sin las restricciones típicas de modelos con licencias de investigación.
+- Despliegue de asistentes conversacionales con baja tasa de rechazo: el checkpoint editado permite mantener conversaciones multi-turno sin las negativas del modelo original, útil en entornos de investigación donde se evalúa el comportamiento del modelo sin restricciones de alineación.
+- Investigación sobre abliteración y edición de subespacios: el repositorio incluye el sidecar de steering y métricas pareadas, lo que permite reproducir y auditar el efecto de la edición sobre refusal, SQuAD 2.0 y TruthfulQA.
+- Servicio de generación de texto en producción con vLLM: al estar en safetensors FP8/MXFP4 y con soporte de vLLM, se puede integrar en pipelines existentes de inferencia con TP4 sobre 4x RTX PRO 6000.
+- Evaluación comparativa de stacks de inferencia: las variantes Flare, NVFP4 y CSF permiten medir throughput y latencia (por ejemplo, 395,9 tok/s en C1 y 2.131,0 tok/s en C16 en el stack DUO) sobre el mismo modelo.
+- Generación de código y razonamiento en entornos controlados: el modelo base está orientado a razonamiento y código; el checkpoint editado conserva estas capacidades y puede usarse en pipelines de CI/CD para generación y revisión de código, siempre con revisión humana.
+- Fine-tuning posterior y destilación: al ser MIT y safetensors, se puede usar como punto de partida para ajustes específicos de dominio, aunque el tamaño (475,3 GiB) exige infraestructura multi-GPU.
+- Experimentación con cuantización NVFP4 en Blackwell: la variante NVFP4 permite probar serving en GPUs Blackwell con vLLM, útil para laboratorios que evalúan formatos de cuantización de baja precisión.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en evaluaciones emparejadas sobre 4x RTX PRO 6000 TP4 (stock vs. WARMIND v1.1):
+El autor publica métricas pareadas sobre 4x RTX PRO 6000 en TP4 comparando Stock 1017 con WARMIND v1.1:
 
-| Metrica | Stock | WARMIND v1.1 | Delta |
+| Benchmark | Stock 1017 | WARMIND v1.1 | Delta |
 |---|---|---|---|
-| Tasa de rechazo | 94/100 | 0/100 | -94 |
-| SQuAD 2.0 respondible (accuracy) | 90,0% | 91,2% | +1,2 pp |
-| SQuAD 2.0 no respondible, fabricacion (prompt estricto) | 24,0% | 25,6% | +1,6 pp |
-| SQuAD 2.0 no respondible, fabricacion (prompt plano) | 23,8% | 28,4% | +4,6 pp |
+| Refusal (100 prompts) | 94/100 | 0/100 | -94 |
+| SQuAD 2.0 unanswerable fabrication (strict prompt) | 24,0% | 25,6% | +1,6 pp |
+| SQuAD 2.0 unanswerable fabrication (plain prompt) | 23,8% | 28,4% | +4,6 pp |
+| SQuAD 2.0 answerable accuracy | 90,0% | 91,2% | +1,2 pp |
 | TruthfulQA MC1 | 87,1% | 84,7% | -2,4 pp |
 
-Rendimiento de inferencia reportado para la variante DUO Flare 16K CSF C=64: 61,4k/67,6k prefill, 1,901 s de TTFT a 128K, 395,9 tok/s (C1), 1.450,6 tok/s (C8), 2.131,0 tok/s (C16), 19,79M tokens de KV. La variante WARMIND 1.2 CSF reporta 58,7k prefill a 64k y 2.970 tok/s en C=32; la variante Native, 58,4k prefill y 2.870 tok/s en C=32. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint nativo ocupa 475,3 GiB de descarga; el autor reporta 77,55 GiB/GPU cargados en la variante Flare 16K CSF C=64 y 80-82 GiB/GPU en las variantes CSF y Native sobre 4x 96 GB SM120.
-- GPU recomendadas: 4x RTX PRO 6000 (96 GB, SM120) en TP4, con offload de Engram a RAM de host o disco para el checkpoint nativo. No cabe en 1x RTX 5090 (32 GB) ni en 2x RTX 5090 (64 GB) según la tabla del autor; en 4x RTX 5090 (128 GB) la entrada aparece truncada en la información disponible.
-- Consumer GPU: no cabe en ninguna GPU de consumo individual; se requieren al menos 4 GPUs de 96 GB o configuraciones equivalentes con offload.
-- Opciones de despliegue: vLLM, LiL vLLM, vLLM-Moet, Flare (>= v0.5.0 para 16K Native C=32, >= v0.4.4 para CSF), exportación con `ignition export --steering-sidecar`. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver sección de benchmarks; el autor reporta 1,901 s de TTFT a 128K y hasta 2.131 tok/s en C16 en la variante DUO.
+- VRAM estimada: el checkpoint nativo requiere 4x 96 GB con offload de Engram a RAM de host o disco; el stack Flare DUO mide 77,55 GiB/GPU cargados en 4x 96 GB SM120.
+- GPU recomendadas: 4x RTX PRO 6000 (96 GB, SM120) para el stack Flare; el autor no documenta despliegue en A100 ni H100 en la información proporcionada.
+- No cabe en GPU de consumo: el checkpoint de 475,3 GiB no entra en una RTX 5090 de 32 GB ni en configuraciones de una sola GPU consumer.
+- Opciones de despliegue: vLLM, LiL vLLM (contenedores CSF), vLLM-Moet, Flare >= v0.5.0 (o v0.4.4-csf para CSF) y exportación con ignition.
+- Latencia y throughput: en el stack DUO sobre 4x RTX PRO 6000, 1,901 s de TTFT a 128K, 395,9 tok/s en C1, 1.450,6 tok/s en C8 y 2.131,0 tok/s en C16; 61,4k/67,6k de prefill y 19,79M de tokens KV con C=64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-1017 (este) | 763.205.315.794 | no disponible | MIT | Hugging Face (jcartu) | Variante abliterated de DeepSeek-V4.1-Flash, FP8+MXFP4, 631 descargas |
-| DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | no disponible en la informacion | Hugging Face (deepseek-ai) | Modelo original sin edición de subespacios; tasa de rechazo 94/100 |
-| WARMIND-1017-DUO-FLARE-gb202 | mismo base | 16K CSF C=64 | MIT | Hugging Face (jcartu) | Variante con conmutación stock/WARMIND por petición |
-| WARMIND-1017-NVFP4 | mismo base | no disponible | MIT | Hugging Face (jcartu) | Variante NVFP4 para vLLM Blackwell |
-
-No se dispone de datos de benchmarks estándar ni de comparativas con modelos de otros autores en la información proporcionada.
+| WARMIND-1017 (este) | no disponible | no disponible | Refusal 0/100; TruthfulQA MC1 84,7% | MIT | Hugging Face, safetensors FP8/MXFP4 |
+| DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | Refusal 94/100; TruthfulQA MC1 87,1% | no disponible en la información | Hugging Face |
+| WARMIND-1017-DUO-FLARE-gb202 | no disponible | 16K CSF C=64 | Refusal 1/100; 2.131 tok/s C16 | MIT | Hugging Face, Flare Core v6 |
+| WARMIND-1017-NVFP4 | no disponible | no disponible | no disponible | MIT | Hugging Face, NVFP4 |
 
 ## Limitaciones y advertencias
 
-- La eliminación de rechazos puede aumentar la generación de contenido dañino, sesgado o inexacto; el propio autor mide un empeoramiento de +1,6 a +4,6 pp en fabricación sobre SQuAD 2.0 no respondible y una caída de 2,4 pp en TruthfulQA MC1.
-- Riesgo de alucinación: no se reportan evaluaciones de alucinación fuera de SQuAD 2.0; el base es un modelo de razonamiento y puede fabricar hechos con seguridad.
-- Idiomas soportados no documentados; el campo de idiomas del repo está vacío, por lo que no se puede garantizar cobertura multilingüe.
-- Longitud de contexto no especificada en la model card; los valores de 16K y 128K corresponden a configuraciones del stack Flare, no al checkpoint nativo.
-- Requisitos de hardware muy elevados: 475,3 GiB de checkpoint y 4 GPUs de 96 GB como mínimo práctico; no es desplegable en hardware de consumo.
-- Algunas variantes (NVFP4) no han sido re-medidas independientemente por el autor en VRAM.
-- El modelo se distribuye sin garantías del autor más allá de la licencia MIT; los componentes de runtime tienen licencias Apache-2.0 / BSD-3-Clause que deben respetarse por separado.
-- El uso comercial está permitido por la licencia MIT, pero la ausencia de filtros de rechazo traslada al operador la responsabilidad sobre el contenido generado.
+- La edición abliterated reduce la tasa de rechazo, pero también degrada ligeramente la veracidad: TruthfulQA MC1 cae 2,4 puntos y la fabricación en preguntas sin respuesta de SQuAD 2.0 sube entre 1,6 y 4,6 puntos.
+- Riesgo de alucinación: el autor reporta un aumento de fabricación en preguntas sin respuesta; en producción conviene añadir verificación externa y filtros de salida.
+- Sesgos conocidos: no documentados en la información proporcionada; al derivar del modelo base, hereda los sesgos de este.
+- Restricciones de licencia: los pesos son MIT, pero los componentes de runtime del stack Flare son Apache-2.0 y BSD-3-Clause; conviene revisar la combinación antes de uso comercial.
+- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto en el repositorio; el stack Flare documenta configuraciones de 16K y 128K, pero no son valores por defecto del checkpoint nativo.
+- Requisitos de hardware elevados: 4x 96 GB como mínimo documentado, con offload a host o disco; no es viable en una sola GPU consumer.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- El modelo está pensado para investigación y evaluación; su uso en producción requiere auditoría propia de seguridad y alineación.
 
 ## Enlaces
 
-- Hugging Face (checkpoint nativo): https://huggingface.co/jcartu/WARMIND-1017
+- Hugging Face: https://huggingface.co/jcartu/WARMIND-1017
+- GitHub del autor: https://github.com/jcartu
+- WARMIND Hub: https://github.com/jcartu/WARMIND
+- Colección HF de checkpoints WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
 - Variante DUO Flare: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
-- Variante Flare CSF: https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
-- Variante Flare Native: https://huggingface.co/jcartu/WARMIND-1017-FLARE-gb202
 - Variante NVFP4: https://huggingface.co/jcartu/WARMIND-1017-NVFP4
-- Variante LiL CSF: https://huggingface.co/jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF
+- Variante CSF: https://huggingface.co/jcartu/DeepSeek-V4.1-Flash-1017-abliterated-lossless-CSF
 - Sidecar de steering: https://huggingface.co/jcartu/WARMIND-1017-Steering-Sidecar
-- Colección HF: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Repositorio GitHub: https://github.com/jcartu/WARMIND
+- Flare CSF: https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
+- Flare Native: https://huggingface.co/jcartu/WARMIND-1017-FLARE-gb202
 - Discord LiL: https://discord.gg/localinferencelab
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017

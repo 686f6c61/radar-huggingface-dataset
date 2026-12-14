@@ -2,101 +2,81 @@
 
 ## Resumen
 
-Linny-TokenBased-Gen2.2 es un repositorio de pesos publicado en Hugging Face por el usuario Lucien-shark. La model card asociada está prácticamente vacía: solo contiene el campo `license: unknown`, sin descripción, sin arquitectura declarada, sin datos de entrenamiento ni ejemplos de uso. El repositorio tampoco declara pipeline de inferencia, idiomas soportados ni etiquetas de formato, por lo que la información verificable se reduce a metadatos de plataforma.
+Linny-TokenBased-Gen2.2 es un modelo publicado en Hugging Face por el usuario Lucien-shark bajo el identificador `Lucien-shark/Linny-TokenBased-Gen2.2`. Se trata de la segunda iteracion de una familia de modelos denominada "Linny" y la model card asociada no contiene informacion tecnica alguna: unicamente declara `license: unknown` y no incluye descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio ocupa 27,1 GB, lo que sugiere pesos de gran tamano (probablemente en precision completa o media, sin cuantizar), pero este dato por si solo no permite inferir el numero de parametros con fiabilidad.
 
-El dato objetivo más relevante es el tamaño del repositorio: 262,2 GB. Ese volumen es coherente con un modelo de gran tamaño en precisión completa o con un repositorio que acumula varias versiones de pesos y checkpoints, pero no permite deducir de forma fiable el número de parámetros ni la arquitectura. El nombre del repositorio sugiere una segunda generación de un modelo previo ("Gen2.2") con algún tipo de diseño basado en tokens, pero se trata de una inferencia a partir del identificador y no de información confirmada por el autor.
+El modelo no registra descargas ni "likes" en el momento de la consulta y no tiene pipeline declarado, por lo que no es posible confirmar si se trata de un modelo de generacion de texto, de un modelo multimodal o de otro tipo de artefacto (por ejemplo, un checkpoint intermedio o un ensemble de pesos). El nombre "TokenBased" apunta a un enfoque basado en tokens discretos, pero se desconoce si se refiere a tokenizacion de texto, a modelos de lenguaje sobre tokens visuales o a otra variante.
 
-La relevancia actual del modelo es, por tanto, limitada y difícil de evaluar: sin benchmarks, sin licencia definida y sin documentación técnica, no es posible recomendarlo para producción ni compararlo con alternativas. Esta ficha documenta lo que se puede verificar y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+Dado que la informacion publica es practicamente inexistente, esta ficha se limita a documentar lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que no consta. No se recomienda su uso en produccion sin una evaluacion previa por parte del equipo que lo vaya a adoptar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no declarada en la model card) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repositorio incluye 262,2 GB de archivos; no se especifican formatos) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | unknown (campo literal de la model card; no equivale a una licencia de uso) |
-| Formato de pesos | no disponible (no se listan safetensors, GGUF ni otros formatos en la información proporcionada) |
-| Pipeline declarado | no disponible |
-| Etiquetas de la plataforma | `license:unknown`, `region:us` |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-23 |
-| Última actualización | 2026-10-23 |
-| Tamaño del repositorio | 262,2 GB |
+| Licencia | unknown (sin especificar) |
+| Formato de pesos | no disponible (el repo ocupa 27,1 GB, formato no declarado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida con capas de atención lineal o un modelo basado en estados (SSM). Tampoco se indica el tokenizador, la estrategia de atención ni si emplea decodificación especulativa u otras optimizaciones de inferencia.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados o cualquier otra variante. Tampoco consta el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Respecto al entrenamiento, no hay datos sobre volumen de tokens, composición del corpus, idiomas de entrenamiento ni procesos de alineación (RLHF, DPO, SFT). El único indicio nominal es el sufijo "TokenBased" en el identificador del repositorio, que no constituye documentación técnica y no permite afirmar nada sobre el diseño interno. Cualquier afirmación sobre la arquitectura o el entrenamiento de este modelo sería especulativa.
+El unico dato objetivo disponible es el tamano del repositorio (27,1 GB), que es coherente con pesos de un modelo de varios miles de millones de parametros en precision de 16 bits, pero sin confirmacion por parte del autor no es posible determinar la cifra exacta ni descartar que el repositorio incluya multiples checkpoints, optimizadores u otros artefactos auxiliares.
 
 ## Capacidades
 
-- Generación de texto: no confirmada documentalmente; el autor no publica ejemplos ni tarjetas de uso.
-- Razonamiento, matemáticas y código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Multilingüismo: no disponible (no se declara ningún idioma).
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo "thinking" o razonamiento extendido: no disponible.
-
-No se ha publicado ninguna lista de capacidades verificable. La ausencia de pipeline y de etiquetas de tarea en Hugging Face impide siquiera clasificar el modelo por tipo de uso previsto.
+- No se han documentado capacidades especificas en la model card.
+- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta informacion sobre capacidades multilingues.
+- No consta la existencia de modos especiales (thinking mode, vision, audio u otros).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentación técnica, licencia definida ni evaluaciones publicadas. Los escenarios siguientes son genéricos para modelos de lenguaje de gran tamaño y solo serían aplicables si el modelo resultase ser un LM funcional y su licencia lo permitiese; se incluyen a título orientativo, no como recomendación:
+No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo. Los siguientes escenarios son hipoteticos y requeririan validacion previa:
 
-- Procesamiento por lotes de documentos largos: solo si se confirma una ventana de contexto suficiente y un formato de pesos desplegable en el hardware disponible; el tamaño del repositorio (262,2 GB) apunta a requisitos de memoria elevados.
-- Generación de borradores de texto interno: requeriría validar primero la calidad de salida, ya que no hay benchmarks ni ejemplos publicados.
-- Experimentación e investigación sobre el propio modelo: el repositorio puede servir como objeto de estudio (por ejemplo, para analizar sus pesos), siempre que la licencia lo permita.
-- Ajuste fino supervisado: viable solo si el autor publica la arquitectura y los scripts de entrenamiento, actualmente ausentes.
-- Integración en pipelines de CI/CD para revisión de código: descartado sin evidencia de capacidades de código ni de tool calling.
-- Atención al cliente automatizada: descartado sin licencia clara, sin idiomas declarados y sin evaluación de sesgos o alucinación.
+- Evaluacion interna controlada: cargar el modelo en un entorno aislado para inspeccionar su tokenizador, su configuracion y su comportamiento basico antes de considerar cualquier uso.
+- Investigacion de reproducibilidad: analizar los pesos para determinar arquitectura y origen, dado que la model card no lo documenta.
+- Experimentacion academica: usar el checkpoint como objeto de estudio en trabajos sobre modelos publicados sin documentacion.
+- Pruebas de integracion en pipelines de inferencia: verificar si los pesos son compatibles con vLLM, llama.cpp u otros motores, algo que solo puede confirmarse examinando los ficheros.
+- Analisis de seguridad: auditar el contenido del repositorio en busca de codigo ejecutable, dependencias o artefactos no declarados.
+- Comparacion de artefactos: contrastar el formato y el tamano de los pesos con otros checkpoints de la misma familia "Linny" si estuvieran disponibles.
 
-En la práctica, el caso de uso inmediato es la inspección del repositorio por parte de la comunidad para determinar qué contiene realmente.
+En ningun caso se recomienda desplegar este modelo en atencion al cliente, generacion de codigo en produccion, analisis documental ni ninguna otra aplicacion real sin una evaluacion exhaustiva previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K, MMLU-Pro, MATH, BBH ni ninguna otra métrica, y la búsqueda web no ha devuelto documentación técnica asociada al modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes estimaciones se derivan únicamente del tamaño del repositorio y son orientativas; no sustituyen a una ficha técnica inexistente.
-
-- VRAM estimada para inferencia: con 262,2 GB de repositorio, un despliegue en precisión de 16 bits requeriría del orden de varios cientos de GB de memoria de GPU si el modelo es denso y ocupa la mayor parte del repositorio. Cualquier estimación más precisa exige conocer el número de parámetros.
-- Cuantización: si el repositorio contiene pesos en precisión completa (fp32/bf16) y no incluye versiones GGUF o AWQ/GPTQ, sería necesario cuantizar localmente antes de desplegar en hardware de gama alta.
-- GPU recomendadas: en el escenario más favorable (modelo cuantizado a 4 bits y con pesos compatibles) harían falta configuraciones multi-GPU tipo A100 80 GB u H100 80 GB; sin datos de arquitectura no se puede confirmar.
-- GPU de consumo: RTX 4090 (24 GB) o similares no permitirían cargar el repositorio completo; solo serían viables si existiese una versión cuantizada muy agresiva y un modelo subyacente mucho menor de lo que sugiere el tamaño del repo.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers, al no declararse arquitectura ni formato de pesos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (27,1 GB) sugiere que la carga en precision de 16 bits requeriria al menos ~28-30 GB de VRAM solo para los pesos, pero se desconoce el numero real de parametros y si los pesos estan en FP32, FP16, BF16 o cuantizados.
+- GPU recomendadas: no disponible. Si el modelo es de ~13-14B parametros en FP16, encajaria en una A100 40 GB o H100 80 GB; si es mayor, requeriria multiples GPU. Sin confirmacion del autor no es posible afirmarlo.
+- Compatibilidad con GPU de consumo: no disponible. Si los pesos cupieran en ~24 GB (por ejemplo, una RTX 4090), seria viable en FP16; en caso contrario habria que recurrir a cuantizacion, cuya disponibilidad se desconoce.
+- Opciones de despliegue: no disponible. No consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconocen los parámetros, la arquitectura, el contexto y la licencia de Linny-TokenBased-Gen2.2. Cualquier comparación con modelos abiertos conocidos (por ejemplo, familias tipo Llama, Mistral o Qwen) sería especulativa y no estaría respaldada por datos.
-
-| Modelo | Parámetros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Linny-TokenBased-Gen2.2 | no disponible | no disponible | unknown | Repositorio sin documentación; 262,2 GB |
-| Alternativas de referencia | no disponible | no disponible | no disponible | No se puede establecer comparación sin especificaciones |
+No disponible. No se conocen modelos comparables de la misma familia ni se dispone de datos tecnicos suficientes para establecer una comparacion rigurosa con alternativas de tamano o tarea similar.
 
 ## Limitaciones y advertencias
 
-- Licencia indeterminada: el campo `license: unknown` no equivale a permiso de uso. No hay base legal clara para uso comercial, redistribución o modificación. Es imprescindible contactar con el autor antes de cualquier uso en producción.
-- Ausencia total de documentación: sin model card sustantiva, sin arquitectura declarada y sin ejemplos, no se puede validar el comportamiento del modelo.
-- Riesgo de alucinación: desconocido y no evaluado; no existen pruebas publicadas de fidelidad factual.
-- Sesgos: no evaluados. Al no conocerse la composición del dataset de entrenamiento, no se puede estimar el sesgo demográfico, lingüístico o cultural.
-- Idiomas: no declarados; se desconoce si el modelo funciona correctamente en castellano o en cualquier otra lengua.
-- Contexto: no declarado; planificar cualquier integración asumiendo un límite desconocido y posiblemente corto.
-- Tamaño del repositorio: 262,2 GB dificultan la descarga, el almacenamiento y el despliegue, y encarecen cualquier experimento.
-- Reputación y procedencia: el autor no tiene descargas ni likes registrados en este repositorio y la búsqueda web no devuelve ninguna fuente técnica asociada; conviene verificar el origen de los pesos antes de ejecutarlos.
-- Ejecución de pesos de origen desconocido: cargar pesos sin documentación implica riesgos de seguridad (código de carga arbitrario, dependencias no auditadas). Se recomienda inspeccionar los archivos y ejecutar en un entorno aislado.
-- Advertencia sobre las fechas: los metadatos indican creación y actualización el 2026-10-23; conviene comprobar que la fecha es correcta antes de citar el modelo.
+- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, capacidades ni limitaciones.
+- Licencia "unknown": no se especifican los terminos de uso, por lo que no se puede garantizar el uso comercial ni la redistribucion. Se recomienda contactar con el autor antes de cualquier uso.
+- Riesgo de sesgos y alucinaciones: no evaluable sin informacion sobre los datos de entrenamiento.
+- Idiomas soportados: no declarados; no se puede asumir soporte de castellano ni de ningun otro idioma.
+- Longitud de contexto: no declarada; no se puede planificar su uso en tareas que requieran ventanas largas.
+- Repositorio de 27,1 GB sin formato declarado: existe riesgo de que contenga artefactos no documentados (codigo, ficheros auxiliares) que deberian auditarse antes de cargar los pesos.
+- Cero descargas y cero "likes": no hay evidencia de uso ni de validacion por parte de la comunidad.
+- No apto para produccion sin evaluacion previa: la falta de benchmarks, de licencia clara y de documentacion impide cualquier recomendacion de despliegue.
 
 ## Enlaces
 
-- Hugging Face (repositorio del modelo): https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.2
-- Resultados de la búsqueda web: no relevantes. Las coincidencias encontradas corresponden a una tienda de bicicletas en Bélgica (lucien.bike), a la página de Wikipedia sobre el nombre propio "Lucien", a una casa de subastas (lucienparis.com) y a la entrada de Wikipedia sobre Lucien de Samosate. Ninguna guarda relación con el modelo.
-- Paper, blog técnico, repositorio de código o demo: no disponible.
+- Hugging Face: https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.2
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

@@ -2,95 +2,87 @@
 
 ## Resumen
 
-`lecheyne24/qwen2.5-coder-7b-abliterated` es una versión "abliterated" (sin mecanismos de rechazo) del modelo `Qwen/Qwen2.5-Coder-7B-Instruct` de Alibaba, publicada por el usuario lecheyne24 en Hugging Face. El autor aplica una técnica de ablación de dirección de rechazo sobre los pesos del modelo original y distribuye el resultado en formato GGUF con cuantización Q4_K_M, listo para su uso con llama.cpp. El modelo base es un transformer decoder-only de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) especializado en generación de código.
+`lecheyne24/qwen2.5-coder-7b-abliterated` es un mirror cuantizado en GGUF del modelo Qwen2.5-Coder-7B-Instruct de Alibaba, al que se ha aplicado una técnica de "abliteración" (abliteration) para eliminar la dirección de rechazo del modelo base. El autor, lecheyne24, publica este repositorio con 86 descargas y sin likes, orientado a generación de texto conversacional mediante llama.cpp.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica concreta de modificación de pesos (ablación de dirección de rechazo mediante biproyección de rango 1 con preservación de norma sobre `o_proj` y `down_proj`, con alpha 1,25 aplicado a todas las capas). Por otro, sirve como ejemplo de los riesgos y limitaciones de las variantes "uncensored": el autor no publica información sobre licencia, idiomas soportados ni evaluación de capacidades más allá de un test cualitativo interno de 8 preguntas.
+El modelo conserva la arquitectura y el conocimiento del Qwen2.5-Coder-7B-Instruct original (7.615.616.512 parámetros), pero modifica los pesos de las proyecciones `o_proj` y `down_proj` en todas las capas mediante una biproyección de rango 1 que preserva la norma, con un factor alpha no especificado. El resultado es un modelo que, según el autor, presenta una "postura gauntlet 7/8" en cuanto a resistencia a rechazos.
 
-El modelo se distribuye únicamente como GGUF cuantizado en Q4_K_M (dos ficheros: uno con el nombre canónico y otro con el sufijo "unbound"), con un tamaño de repositorio de 9,4 GB. No hay pesos en safetensors ni versiones en otras cuantizaciones publicadas por este autor.
+Es relevante porque representa un caso de fine-tuning de seguridad inversa sobre un modelo de código ampliamente utilizado, distribuido en cuantización Q4_K_M para facilitar su despliegue en hardware de consumo. La ausencia de licencia explícita y de documentación detallada sobre el proceso de abliteración son factores a considerar antes de su uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct) |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de ejecución usa `-c 4096` |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
+| Arquitectura | Transformer (derivada de Qwen2.5-Coder-7B-Instruct) |
+| Parámetros totales | 7.615.616.512 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen2.5-Coder-7B-Instruct: un transformer decoder-only denso con atención por ventanas deslizantes combinada con atención completa en capas alternas, mecanismo GQA (grouped query attention) y embeddings RoPE. No se dispone de información detallada en la model card sobre el número de capas, dimensión oculta o número de cabezas; esos datos deben consultarse en la ficha del modelo base de Qwen.
+El modelo parte de Qwen/Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.6 mil millones de parámetros especializado en generación de código. Sobre ese modelo base se aplica una técnica de abliteración: una biproyección de rango 1 que preserva la norma, aplicada a las proyecciones `o_proj` (salida de atención) y `down_proj` (proyección descendente del MLP) en todas las capas. El objetivo es eliminar la dirección latente asociada al rechazo de peticiones sin degradar significativamente las capacidades del modelo.
 
-La modificación aplicada por lecheyne24 es una ablación de la dirección de rechazo mediante "rank-1 norm-preserving biprojection" sobre las proyecciones `o_proj` (atención de salida) y `down_proj` (MLP descendente) en todas las capas, con un factor alpha de 1,25. Esta técnica estima una dirección en el espacio de activaciones asociada a las respuestas de rechazo y la resta de forma controlada, preservando la norma de los pesos para minimizar el daño colateral en las capacidades del modelo. El autor reporta un resultado de 8/8 en un "plain-answer gauntlet" interno, un test cualitativo de 8 preguntas sin metodología publicada. No hay información sobre datos de entrenamiento adicionales, RLHF, DPO ni fine-tuning posterior a la ablación.
+El autor indica que el estado es "base state" y que el factor alpha no está especificado, lo que impide reproducir exactamente el proceso. La cuantización aplicada es Q4_K_M, un formato GGUF de 4 bits con mezcla de precisión que reduce el tamaño del repositorio a 14.0 GB. No se proporcionan datos sobre el dataset de entrenamiento original, el número de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y código: hereda las capacidades del Qwen2.5-Coder-7B-Instruct, orientado a tareas de programación, explicación de código y generación de fragmentos.
-- Razonamiento sobre código: el modelo base está entrenado para resolver problemas de programación y explicar lógica de algoritmos.
-- Conversación multi-turno: el formato GGUF y la etiqueta `conversational` indican soporte de chat, aunque no se detalla la plantilla de chat en la model card.
-- Modo "uncensored": la ablación elimina parte de los mecanismos de rechazo del modelo original, lo que en teoría permite respuestas a peticiones que el modelo base rechazaría.
-- Tool calling / function calling: no disponible en la información proporcionada para esta variante; el modelo base Qwen2.5-Coder-Instruct sí lo soporta, pero la ablación puede afectar a su fiabilidad.
-- Capacidades de agente y razonamiento multi-paso: no verificadas en esta variante; no hay evaluación publicada.
-- Capacidades multilingües: no disponibles; el modelo base soporta múltiples idiomas, pero esta variante no documenta ninguno.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generación de texto y código (heredadas del Qwen2.5-Coder-7B-Instruct).
+- Razonamiento y matemáticas (capacidades del modelo base, no verificadas en esta variante).
+- Soporte de conversación multi-turno (etiqueta `conversational` en el Hub).
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking: no disponible.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generación de código en local con llama.cpp: el fichero GGUF Q4_K_M permite ejecutar el modelo en una estación de trabajo sin GPU dedicada de gama alta, usando `llama-server` con una ventana de 4096 tokens. Adecuado para prototipado rápido y entornos sin acceso a la nube.
-- Asistente de programación en IDE con backend local: integrable mediante la API compatible con OpenAI que expone `llama-server`, permitiendo autocompletado y explicación de código sin enviar datos a terceros.
-- Investigación sobre alineación y mecanismos de rechazo: la técnica de ablación documentada (biprojección de rango 1 sobre `o_proj` y `down_proj`) sirve como caso de estudio reproducible para estudiar cómo se distribuye la negativa a responder en los pesos de un modelo.
-- Evaluación de robustez de filtros de seguridad: útil para equipos que quieran probar si sus pipelines de moderación detectan contenido generado por modelos sin rechazo, en un entorno controlado.
-- Generación de documentación técnica y comentarios de código: tareas de bajo riesgo donde la ausencia de rechazos no supone un problema y el tamaño de 7B permite respuestas rápidas en CPU.
-- Fine-tuning posterior sobre dominio específico: al ser un modelo pequeño y con pesos GGUF, puede servir como base para experimentos de adaptación, aunque requeriría de-cuantizar o partir del modelo base original para entrenamiento.
-- Despliegue en entornos air-gapped: al no depender de servicios externos y caber en 9,4 GB de disco, es viable en máquinas aisladas para tareas de generación de código internas.
+- Generación de código en entornos de desarrollo: el modelo puede autocompletar y generar funciones en múltiples lenguajes gracias a su base Qwen2.5-Coder, aunque la cuantización Q4_K_M puede reducir ligeramente la precisión frente al modelo original en FP16.
+- Asistencia conversacional sin restricciones de rechazo: útil en escenarios de investigación sobre seguridad de modelos, donde se estudia el comportamiento de modelos abliterados frente a peticiones que el modelo base rechazaría.
+- Despliegue local en hardware de consumo: al estar en GGUF Q4_K_M, puede ejecutarse con llama.cpp en GPUs con 6-8 GB de VRAM, lo que facilita pruebas en portátiles o estaciones de trabajo modestas.
+- Evaluación de técnicas de abliteración: investigadores pueden comparar las respuestas de esta variante con el Qwen2.5-Coder-7B-Instruct original para medir el impacto de la biproyección en la calidad del código y en la tasa de rechazos.
+- Prototipado de pipelines de generación de texto: la compatibilidad con endpoints permite integrarlo en servicios de inferencia estándar para pruebas de concepto.
+- Análisis de sesgos y alineación: el modelo sirve como caso de estudio para analizar cómo la eliminación de la dirección de rechazo afecta a la utilidad y la seguridad en tareas de código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato reportado por el autor es un "plain-answer gauntlet" de 8/8, un test cualitativo interno sin metodología, conjunto de preguntas ni criterios de evaluación publicados. No se debe interpretar como una métrica comparable a MMLU, HumanEval o GSM8K.
-
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Plain-answer gauntlet (interno) | 8/8 | Test cualitativo del autor, sin metodología publicada |
-| MMLU | no disponible | — |
-| HumanEval | no disponible | — |
-| GSM8K | no disponible | — |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K_M ocupa aproximadamente 4,5-5 GB en disco y requiere un tamaño similar de memoria al cargarse; con overhead de contexto de 4096 tokens, se estiman entre 5 y 6 GB de VRAM/RAM.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 3070, RTX 4070) puede ejecutar el modelo con comodidad. Para mayor throughput, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM. También es viable en CPU con suficiente RAM (16 GB recomendados).
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y por extensión cualquier frontend compatible con GGUF (LM Studio, Ollama si se importa el fichero, text-generation-webui). No se distribuyen pesos en safetensors, por lo que vLLM y TGI no son opciones directas sin conversión.
-- Latencia y throughput estimados: no disponibles. El autor no publica mediciones. En CPU, un modelo de 7B en Q4_K_M suele generar del orden de 5-15 tokens por segundo en hardware moderno; en GPU de consumo, decenas de tokens por segundo. Estas cifras son orientativas y no proceden de la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4.5-5.5 GB para el archivo Q4_K_M (14.0 GB de repo incluye probablemente múltiples archivos o metadatos; el peso cuantizado Q4_K_M de un modelo de 7.6B suele rondar los 4.5 GB).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100 (cualquiera con al menos 6 GB de VRAM para Q4_K_M).
+- Cabe en GPU de consumo: sí, en GPUs con 6 GB o más de VRAM (RTX 2060 6 GB, RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: llama.cpp (librería declarada), Ollama, vLLM (si se convierte a otro formato), TGI (no confirmado).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato disponible | Licencia | Notas |
-|---|---|---|---|---|---|
-| lecheyne24/qwen2.5-coder-7b-abliterated | 7,6B | no disponible (ejemplo con 4096) | GGUF Q4_K_M | no disponible | Variante abliterated del Qwen2.5-Coder-7B-Instruct |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7,6B | 32.768 tokens (según ficha del modelo base) | safetensors, GGUF | Apache 2.0 (según ficha del modelo base) | Modelo original, con rechazos y evaluación publicada |
-| Otras variantes abliterated de Qwen2.5-Coder-7B | ~7,6B | variable | GGUF, safetensors | variable | Existen múltiples builds comunitarias con técnicas y cuantizaciones distintas |
-| Modelos de código de 7B comparables (p. ej. CodeLlama-7B-Instruct) | ~6,7B | 16.384 tokens | safetensors, GGUF | Llama 2 Community License | Alternativa de Meta, con restricciones de licencia para uso comercial |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| lecheyne24/qwen2.5-coder-7b-abliterated | 7.6B | no disponible | no disponible | Hugging Face (GGUF) |
+| Qwen/Qwen2.5-Coder-7B-Instruct | 7.6B | 32K (según documentación oficial de Qwen) | Apache 2.0 (según Qwen) | Hugging Face |
+| Otras variantes abliteradas de Qwen2.5-Coder-7B | 7.6B | variable | variable | Hugging Face (múltiples autores) |
+
+No se dispone de datos de benchmarks comparativos en la información proporcionada. La comparación se limita a parámetros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: el autor no especifica licencia para esta variante. Aunque el modelo base Qwen2.5-Coder-7B-Instruct se distribuye bajo Apache 2.0, la modificación de pesos y la ausencia de licencia explícita generan incertidumbre legal para uso comercial. Conviene contactar con el autor o consultar la licencia del modelo base antes de desplegar en producción.
-- Sesgos conocidos: no documentados. La ablación de rechazo puede alterar el comportamiento del modelo en dominios sensibles y no hay evaluación de sesgos publicada.
-- Riesgo de alucinación: no evaluado en esta variante. La modificación de pesos puede degradar la calibración del modelo base; no hay benchmarks que lo confirmen.
-- Eliminación de mecanismos de rechazo: el modelo está diseñado explícitamente para no rechazar peticiones. Esto lo hace inadecuado para aplicaciones de cara al público sin capas adicionales de moderación y filtrado.
-- Limitaciones de contexto: la model card no documenta la longitud de contexto soportada; el ejemplo de ejecución usa 4096 tokens, muy por debajo de los 32.768 del modelo base, lo que sugiere que el autor no ha validado contextos largos.
-- Idiomas: no documentados. No se puede asumir el multilingüismo del modelo base sin verificación.
-- Calidad de la cuantización: solo se publica Q4_K_M; no hay versiones Q5, Q6, Q8 ni FP16 para comparar la pérdida de calidad introducida por la cuantización.
-- Test de evaluación no reproducible: el "8/8" del gauntlet interno carece de preguntas, criterios y metodología, por lo que no es una evidencia sólida de calidad.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusión comunitaria que permita validar el comportamiento del modelo.
+- La abliteración elimina la dirección de rechazo, lo que puede hacer que el modelo responda a peticiones dañinas o inseguras que el modelo base rechazaría. No debe usarse en producción sin salvaguardas adicionales.
+- La licencia no está especificada en el repositorio, lo que impide confirmar si se permite uso comercial. El modelo base Qwen2.5-Coder-7B-Instruct tiene licencia Apache 2.0, pero la variante derivada no declara licencia propia.
+- El factor alpha de la biproyección no está especificado, lo que dificulta reproducir el proceso o evaluar su intensidad.
+- La cuantización Q4_K_M introduce pérdida de precisión frente al modelo en FP16, especialmente en tareas de código que requieren exactitud sintáctica.
+- No se proporcionan datos sobre idiomas soportados ni longitud de contexto; se asume que hereda las del modelo base, pero no está confirmado.
+- Riesgo de alucinación inherente a modelos de 7B, especialmente en tareas de razonamiento complejo.
+- El repositorio tiene muy pocas descargas (86) y ningún like, lo que sugiere poca validación comunitaria.
+- La fecha de creación (2026-11-20) y actualización (2026-11-28) son posteriores a la fecha actual en algunos contextos; verificar la vigencia del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lecheyne24/qwen2.5-coder-7b-abliterated
+- Hugging Face: https://huggingface.co/lecheyne24/qwen2.5-coder-7b-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Documentación de Qwen2.5-Coder: https://qwenlm.github.io/blog/qwen2.5-coder/
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

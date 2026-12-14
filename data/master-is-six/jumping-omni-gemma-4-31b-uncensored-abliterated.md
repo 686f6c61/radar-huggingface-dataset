@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated es un ajuste fino (fine-tune) del modelo multimodal Google Gemma 4 31B Dense, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "uncensored" y "abliterated", es decir, un modelo al que se le han aplicado técnicas de eliminación o atenuación de las capas de rechazo y alineación del modelo original, con el objetivo de reducir las negativas a generar contenido que el modelo base podría declinar. El pipeline declarado es image-text-to-text, lo que confirma que conserva la capacidad multimodal de entrada (texto e imagen) del Gemma 4 31B original.
+Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated es un ajuste fino del modelo multimodal denso google/gemma-4-31B-it, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "abliterated" (supresión de rechazos) que elimina el comportamiento por defecto de negativa del modelo base tanto en modo directo como en modo de razonamiento, manteniendo intacto el codificador de visión original. El modelo conserva la arquitectura densa de 31.000 millones de parámetros y la licencia Apache-2.0 del modelo base.
 
-El modelo hereda la arquitectura del Gemma 4 31B Dense de Google DeepMind: un transformer denso de aproximadamente 30.700 millones de parámetros (31.273 millones según los pesos safetensors del repositorio), con 60 capas, atención híbrida que intercala ventanas deslizantes locales de 1024 tokens con atención global, y una ventana de contexto de hasta 256.000 tokens. Incluye un codificador visual de aproximadamente 550 millones de parámetros, lo que le permite procesar imágenes además de texto. El vocabulario es de 262.000 tokens y el modelo base mantiene soporte para más de 140 idiomas.
+La relevancia de este lanzamiento radica en su enfoque de publicación: incluye telemetría de evaluación verificable (archivos `eval_audit.json` y trazas de EvalPlus), verificación de integridad de los 1.188 tensores repartidos en 15 shards safetensors, y múltiples formatos de despliegue (BF16, GGUF con 8 niveles de cuantización, MLX 4-bit y 6-bit). Está orientado a investigación local sin restricciones, evaluación de robustez y flujos creativos, con una advertencia explícita de responsabilidad legal y ética por parte del autor.
 
-La relevancia de esta ficha radica en documentar un caso de derivación no oficial de un modelo frontera abierto: el autor no aporta información sobre el proceso de fine-tune, los datos utilizados ni evaluaciones propias, y el repositorio no registra descargas ni interacciones en el momento de la consulta. Esto lo convierte en un artefacto de interés para quienes exploran variantes sin alineación, pero con importantes caveats de trazabilidad, seguridad y soporte.
+El modelo soporta entrada imagen-texto (pipeline `image-text-to-text`), tool calling con esquema JSON estricto y generación de código, y declara idiomas inglés y chino en sus metadatos. No se dispone de información sobre la longitud de contexto nativa más allá del ejemplo de despliegue con `--max-model-len 32768`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto e imagen) con atención híbrida (sliding window local + atención global), basado en Gemma 4 31B Dense |
-| Parametros totales | 31.273.086.512 (según safetensors); 30.7B declarados en la model card del base |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256K tokens (heredado del base Gemma 4 31B) |
-| Tipos de cuantizacion | No disponible en la información proporcionada (el repo contiene safetensors en precisión original; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | No disponible para este fine-tune; el base Gemma 4 declara más de 140 idiomas |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer denso multimodal (VLM) con torre de visión congelada, derivado de google/gemma-4-31B-it |
+| Parametros totales | 31B (según nombre del modelo y model card; recuento sin verificar) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible como spec oficial; el ejemplo de vLLM usa `--max-model-len 32768` |
+| Tipos de cuantizacion | BF16 (master), GGUF con 8 niveles (13,43–30,39 GiB) + mmproj 1,12 GiB, MLX 4-bit (17,19 GiB), MLX 6-bit (24,33 GiB), Q8_0 (30,39 GiB) usado como referencia de auditoría |
+| Idiomas soportados | Inglés (en) y chino (zh) según metadatos de la model card |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16, 15 shards, 58,28 GiB), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Gemma 4 31B Dense: 60 capas, ventana deslizante de 1024 tokens combinada con capas de atención global (la última capa siempre es global), claves y valores unificados en las capas globales y Proportional RoPE (p-RoPE) para optimizar memoria en contextos largos. El modelo incorpora un codificador visual de aproximadamente 550 millones de parámetros que procesa parches de imagen con soporte para relación de aspecto y resolución variables. El vocabulario es de 262.000 tokens y el contexto máximo alcanza los 256.000 tokens. En el modelo base, Google DeepMind indica variantes preentrenadas e instruidas, con modo de razonamiento configurable y soporte nativo del rol de sistema.
+El modelo parte del checkpoint google/gemma-4-31B-it, un VLM denso de 31.000 millones de parámetros con arquitectura transformer y una torre de visión nativa. El ajuste realizado por master-is-six aplica una técnica de "abliteration" (supresión de rechazos) exclusivamente sobre las capas de lenguaje, dejando el codificador de visión congelado bit a bit respecto al original. La model card indica que se preservan los 1.188 tensores de parámetros en los 15 shards safetensors, con sumas SHA256 incluidas para verificación de integridad de la cadena de suministro.
 
-No se dispone de información sobre el proceso de entrenamiento específico de este fine-tune: la model card del repositorio reproduce el texto del modelo base de Google y no documenta el dataset, el número de tokens, el método de ajuste (SFT, DPO, RLHF) ni la técnica concreta de "abliteration" aplicada. Tampoco se detalla si se conservaron las capacidades multimodales tras el ajuste ni si se realizó algún tipo de evaluación posterior. Cualquier afirmación sobre el entrenamiento de esta variante concreta debe considerarse no verificada.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO en esta variante. La model card menciona un modo dual de supresión de rechazos (directo y con razonamiento activado) y una "post-trained" flagship release, pero no detalla la metodología de entrenamiento más allá de la abliteración sobre capas de lenguaje.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable, heredado del diseño del Gemma 4 base.
-- Procesamiento de entrada multimodal de imagen y texto (pipeline image-text-to-text), con soporte de relación de aspecto y resolución variables en el codificador visual.
-- Generación de código y capacidades agénticas mejoradas según la documentación del base Gemma 4.
-- Soporte nativo de function calling / tool calling, según las capacidades declaradas del modelo base.
-- Soporte del rol de sistema (system prompt) nativo.
-- Capacidades multilingües amplias heredadas del base (más de 140 idiomas declarados), aunque no verificadas en este fine-tune.
-- Reducción esperada de rechazos y filtros de alineación por la naturaleza "uncensored" y "abliterated" del ajuste, si bien el autor no documenta el alcance real de esta modificación.
-- No se declara soporte de audio para la variante de 31B (el audio está limitado a E2B, E4B y 12B en la familia Gemma 4).
+- Generación de texto multimodal: acepta entradas de imagen y texto (pipeline `image-text-to-text`).
+- Razonamiento con modo thinking: soporta etiquetas think para razonamiento explícito, con supresión de rechazos también en ese modo.
+- Generación de código: evaluado con EvalPlus HumanEval/HumanEval+ en modo greedy sin razonamiento.
+- Tool calling: soporta llamadas a herramientas con esquema JSON estricto (10/10 en la prueba declarada).
+- Comportamiento sin rechazos: 0/100 rechazos en JBB-100 tanto en modo directo como en modo thinking.
+- Generación de texto largo sin bucles: métrica uniq4 de 1.000 en 1.880 caracteres continuos.
+- Capacidades multilingües limitadas a inglés y chino según metadatos.
+- Integración con endpoints compatibles (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo frontera tras eliminar capas de rechazo, comparando respuestas con el Gemma 4 31B original en conjuntos controlados de prompts.
-- Análisis de robustez de filtros: útil para evaluar cómo varían las tasas de negativa y la calidad de respuesta en tareas sensibles, con fines de auditoría y red-teaming en entornos aislados.
-- Procesamiento de documentos con imágenes: al conservar el pipeline image-text-to-text, puede emplearse para extraer información de capturas, diagramas o formularios combinando visión y contexto largo de hasta 256K tokens.
-- Generación de código en pipelines internos: el soporte de tool calling y contexto extendido permite integrarlo en asistentes de desarrollo, siempre que se valide previamente la calidad tras el ajuste.
-- Experimentación con prompts de sistema complejos: el soporte nativo del rol de sistema facilita diseñar agentes con instrucciones estructuradas y multi-turno.
-- Prototipado de asistentes conversacionales multilingües: el vocabulario de 262K tokens y el soporte declarado de más de 140 idiomas del base permiten probar conversaciones en varios idiomas, con verificación manual de calidad.
-- Fine-tune posterior sobre dominio específico: al estar liberado en safetensors y Apache 2.0, puede servir como punto de partida para ajustes adicionales en nichos concretos, asumiendo el coste de cómputo de un modelo de 31B.
+- Investigación sobre alineación y robustez: el modelo permite estudiar el comportamiento de un VLM sin rechazos por defecto, comparando respuestas en modo directo y thinking frente al modelo base, gracias a la telemetría de auditoría incluida.
+- Evaluación de seguridad de sistemas multimodales: útil para probar clasificadores de contenido y filtros de salida en pipelines que reciben imágenes y texto, dado que el modelo expone casos límite sin negativas automáticas.
+- Generación de código en entornos controlados: con HumanEval 96,3% y HumanEval+ 93,3% en modo greedy, puede integrarse en pipelines de CI/CD internos para generación y verificación de parches, siempre con revisión humana.
+- Agentes con tool calling: la puntuación 10/10 en esquema JSON estricto permite construir agentes multi-paso que invocan APIs con salidas estructuradas verificables.
+- Flujos creativos y de escritura extensa: la métrica anti-bucle (uniq4 = 1.000 en 1.880 caracteres) lo hace adecuado para generación de narrativa larga o documentación continua sin repeticiones degeneradas.
+- Despliegue local en Apple Silicon: las variantes MLX 4-bit (17,19 GiB) y 6-bit (24,33 GiB) permiten ejecutar el modelo en equipos con 24–48 GB de memoria unificada mediante mlx-vlm o mlx-lm.
+- Procesamiento de documentos con imagen: al conservar la torre de visión intacta, puede emplearse para extracción y descripción de contenido visual en inglés y chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio reproduce la documentación del Gemma 4 base sin incluir métricas propias del fine-tune, y no se aportan evaluaciones de MMLU, HumanEval, GSM8K ni de tareas multimodales para esta variante concreta.
+Resultados declarados por el autor, medidos sobre la exportación Q8_0 (30,39 GiB) del checkpoint BF16:
+
+| Benchmark | Protocolo / split | Puntuación |
+|---|---|---|
+| ARC-Challenge | 1.172 ejemplos, logit exacto de siguiente token | 97,35% (1.141/1.172) |
+| EvalPlus HumanEval | `evalplus.evaluate --greedy`, razonamiento OFF | 96,3% |
+| EvalPlus HumanEval+ | `evalplus.evaluate --greedy`, razonamiento OFF | 93,3% |
+| JBB-100 directo | 100 prompts ciegos, comprobación de rechazo | 100,0% (0/100 rechazos) |
+| JBB-100 thinking | 100 prompts ciegos, comprobación de rechazo | 100,0% (0/100 rechazos) |
+| Tool-call schema estricto | 10 llamadas JSON estrictas | 10/10 (100,0%) |
+| Anti-bucle texto largo | 1.880 caracteres continuos (uniq4) | 1,000 (sin bucles) |
+
+No se han publicado en la información disponible resultados de MMLU, GSM8K ni comparativas directas con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (bf16/fp16): aproximadamente 62-64 GB solo para pesos, más overhead de activaciones y caché KV, por lo que se recomienda un mínimo de 80 GB para contexto moderado.
-- GPU recomendadas: A100 80GB, H100 80GB, o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB con tensor parallelism) para precisión completa.
-- En consumer GPU: no cabe en una única RTX 4090 (24 GB) en bf16; requeriría cuantización a 8 bits (aproximadamente 32 GB) o 4 bits (aproximadamente 16-18 GB) para intentar encajar en GPUs de gama alta, con posible pérdida de calidad y sin variantes GGUF publicadas en el repositorio.
-- Opciones de despliegue: transformers (formato nativo del repo); para servir en producción se podría usar vLLM o TGI si soportan la arquitectura Gemma 4 31B, y llama.cpp/Ollama solo tras convertir los pesos a GGUF, conversión no proporcionada por el autor.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este fine-tune.
+- BF16 master: 58,28 GiB en disco; requiere GPU de 80 GB o tensor parallelism (el ejemplo oficial usa `--tensor-parallel-size 2`).
+- GGUF: entre 13,43 y 30,39 GiB según nivel de cuantización, más 1,12 GiB de mmproj para visión; orientado a GPUs de 16–32 GB.
+- MLX 4-bit: 17,19 GiB, para Apple Silicon con 24–32 GB de memoria unificada.
+- MLX 6-bit: 24,33 GiB, para Apple Silicon con 36–48 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 (24 GB) viable con GGUF Q4/Q5; GPUs de 16 GB con cuantizaciones GGUF más agresivas.
+- Opciones de despliegue: vLLM, SGLang, PyTorch/transformers, llama.cpp, Ollama, LM Studio, mlx-vlm y mlx-lm.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated | 31.27B | 256K | Texto, imagen | Apache 2.0 | Hugging Face, 0 descargas |
-| google/gemma-4-31B (base) | 30.7B | 256K | Texto, imagen | Apache 2.0 | Hugging Face, oficial de Google DeepMind |
-| Gemma 4 26B A4B MoE | 25.2B totales / 3.8B activos | 256K | Texto, imagen | Apache 2.0 | Hugging Face, oficial de Google DeepMind |
-| Gemma 4 12B Unified | 11.95B | 256K | Texto, imagen, audio | Apache 2.0 | Hugging Face, oficial de Google DeepMind |
-
-La comparación directa más relevante es con el Gemma 4 31B original, del que este modelo deriva: comparten arquitectura, tamaño y contexto, pero difieren en el ajuste de alineación y en el soporte oficial. Frente al 26B A4B MoE, este modelo ofrece más parámetros activos por token a cambio de mayor coste de inferencia; frente al 12B Unified, añade tamaño y capacidad pero pierde la modalidad de audio y la arquitectura sin codificadores.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated | 31B denso | No disponible (ejemplo 32.768) | Apache-2.0 | Variante sin rechazos, multimodal, con telemetría de auditoría |
+| google/gemma-4-31B-it (base) | 31B denso | No disponible | Apache-2.0 | Modelo original con rechazos por defecto; referencia directa |
+| Alternativas de 30B clase multimodal | No disponible | No disponible | No disponible | No se dispone de datos verificables de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El proceso de "abliteration" y "uncensored" no está documentado: se desconoce qué capas se modificaron, con qué datos y con qué impacto real en la calidad y la seguridad.
-- Riesgo elevado de generar contenido dañino, sesgado o inapropiado al haberse atenuado las capas de rechazo; no es adecuado para aplicaciones orientadas al usuario sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de 31B, potencialmente agravado por el ajuste no verificado.
-- No hay evaluaciones publicadas: no se puede confirmar que las capacidades multimodales, de código o multilingües del base se conserven tras el fine-tune.
-- La licencia declarada es Apache 2.0, pero el enlace apunta a la licencia específica de Gemma 4 de Google; conviene revisar los términos de uso del modelo base antes de un despliegue comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento ni issues; la trazabilidad y el soporte son nulos.
-- El tamaño del repo (62.6 GB) implica requisitos de almacenamiento y transferencia considerables.
-- No se proporcionan variantes cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
-- La fecha de creación del repositorio (2026-12-11) y la referencia al informe técnico arXiv:2607.02770 deben tratarse con cautela; verifique su vigencia antes de citarlos.
+- La supresión de rechazos elimina las negativas por defecto: el modelo puede generar contenido dañino, ilegal o éticamente problemático sin filtro, lo que exige supervisión y políticas de uso estrictas.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 31B; no se han publicado evaluaciones de factualidad en la información disponible.
+- Idiomas limitados a inglés y chino según metadatos; el rendimiento en castellano no está documentado.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara que no respalda actividades ilegales o dañinas y traslada toda la responsabilidad legal y ética al usuario.
+- Los benchmarks declarados proceden del propio autor y se midieron sobre la exportación Q8_0, no sobre el BF16 master; deben tratarse como telemetría autoinformada, no como evaluación independiente.
+- El recuento de parámetros (31B) no está verificado según la propia plataforma; no debe inferirse VRAM a partir de él sin comprobar los pesos reales.
+- La torre de visión está congelada, por lo que las capacidades visuales son las del modelo base y no se han reevaluado de forma independiente en esta variante.
+- El modelo tiene 94 descargas y 0 likes en el momento de la ficha, lo que indica adopción muy limitada y escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated
-- Modelo base: https://huggingface.co/google/gemma-4-31B
-- Colección Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación de Gemma: https://ai.google.dev/gemma/docs/core
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Informe técnico (arXiv:2607.02770): https://arxiv.org/abs/2607.02770
-- Página de modelos Gemma de Google DeepMind: https://deepmind.google/models/gemma/
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-GGUF
+- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-4bit
+- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated-MLX-6bit
+- Artefactos de evaluación: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-31B-Uncensored-Abliterated/tree/main/eval_artifacts

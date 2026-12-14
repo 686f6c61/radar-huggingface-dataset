@@ -2,103 +2,82 @@
 
 ## Resumen
 
-Phamhapaa1/Model-Piper es un repositorio de Hugging Face publicado por el usuario Phamhapaa1 que contiene un artefacto en formato ONNX de aproximadamente 0,1 GB, bajo licencia Apache-2.0. No incluye una model card sustantiva: el README solo declara la licencia, y la plataforma no asigna pipeline, idiomas ni descargas. Por tanto, no es posible determinar a partir de la información disponible qué tarea resuelve, qué arquitectura emplea ni qué parámetros tiene.
+Model-Piper es un repositorio de modelo publicado en Hugging Face por el usuario Phamhapaa1 bajo licencia Apache 2.0. El unico dato tecnico relevante disponible es que los pesos se distribuyen en formato ONNX y que el tamano total del repositorio es de aproximadamente 0,6 GB, lo que sugiere un modelo de pequeno o medio tamano orientado a inferencia en produccion. La model card no contiene descripcion funcional, arquitectura ni datos de entrenamiento.
 
-El nombre “Model-Piper” y el formato ONNX son compatibles con un componente de inferencia ligero, y el perfil del autor incluye un proyecto de conversión de subtítulos SRT a audio con voz personalizada; además, los resultados de búsqueda mencionan Piper como sistema de text-to-speech. Sin embargo, el repositorio no confirma que se trate de una voz Piper ni de un modelo de audio, por lo que cualquier uso en producción exige inspeccionar el grafo ONNX y validar entradas y salidas.
+El modelo no registra descargas ni likes en el momento de la consulta y no tiene pipeline declarado, por lo que no es posible determinar su tarea principal (generacion de texto, vision, audio u otra) a partir de los metadatos. Su relevancia actual es limitada: se trata de un artefacto sin documentacion tecnica verificable, y cualquier evaluacion seria requiere inspeccionar directamente el grafo ONNX y los metadatos embebidos en los archivos.
 
-Su relevancia actual es limitada como modelo documentado: no hay benchmarks, ejemplos ni histórico de uso. Resulta útil únicamente como artefacto a auditar o como posible pieza de un pipeline local, siempre que se verifiquen licencia, procedencia de datos y compatibilidad de operadores.
+Esta ficha documenta lo que se puede afirmar con rigor y marca explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; el repositorio solo contiene un artefacto ONNX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible; no consta que sea MoE |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (repo de ~0,6 GB en ONNX) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; no se especifica opset ni precisión (FP32, FP16, INT8) |
+| Tipos de cuantizacion | no disponible (formato ONNX; cuantizacion concreta no especificada) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
+| Tamano del repositorio | ~0,6 GB |
 | Pipeline declarado | no disponible |
 | Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-26 |
+| Fecha de creacion | 2026-10-26 |
+| Ultima actualizacion | 2026-11-06 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no documenta si se trata de un transformer, una CNN, un modelo de estados espaciales, una arquitectura híbrida o un modelo acústico para TTS. Tampoco se indican tokens de entrenamiento, composición del dataset, técnicas de alineamiento, RLHF/DPO ni el proceso de exportación a ONNX. El único dato técnico verificable es que el peso está en formato ONNX, lo que permite inferencia con ONNX Runtime si se conocen las shapes y el opset.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El unico indicio tecnico es el formato de exportacion ONNX, que es compatible con arquitecturas muy diversas (transformers, CNN, modelos de audio, etc.) y no permite inferir la familia del modelo.
 
-No se debe asumir que sea un LLM ni que soporte contexto largo. ONNX es un formato de intercambio, no una arquitectura, y por sí solo no aporta información sobre la tarea, la tokenización ni el preprocesamiento necesario.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Cualquier afirmacion al respecto seria especulativa.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código, matemáticas o visión: no disponible; no hay model card ni pipeline que lo declare.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Audio o TTS: no confirmado. El nombre “Piper” y el contexto del autor apuntan a esa posibilidad, pero el repositorio no la documenta.
-- Modo thinking: no disponible.
-- Inferencia ONNX: el tag `onnx` indica que el artefacto está pensado para ejecutarse con ONNX Runtime, sin que se especifiquen entradas, salidas ni tarea.
+- No se ha documentado ninguna capacidad concreta en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta soporte multilingue.
+- No consta ninguna capacidad especial (modo thinking, vision, audio, etc.).
+- El formato ONNX indica que el modelo esta pensado para ejecucion con ONNX Runtime en entornos de inferencia, pero no especifica la tarea.
 
 ## Casos de uso
 
-- Conversión de subtítulos SRT a audio (condicional a que sea una voz TTS): se usaría para generar pistas de voz sincronizadas por segmento; requiere verificar que el ONNX acepte texto o fonemas y devuelva waveform.
-- Asistente de voz local (condicional): combinar Whisper para ASR, Ollama para LLM y este artefacto para TTS; el tamaño de 0,1 GB permitiría ejecutarlo en CPU, pero no está confirmado.
-- Accesibilidad y lectura de pantalla (condicional): integrar el artefacto en aplicaciones de escritorio para leer texto seleccionado sin conexión, usando ONNX Runtime como motor de inferencia.
-- Prompts de IVR y telefonía (condicional): generar mensajes pregrabados para contestadores o centralitas; requiere validar latencia y calidad en banda telefónica.
-- Producción por lotes de audiolibros o noticias (condicional): procesar textos largos por segmentos y concatenar el audio; necesita gestión de prosodia y pausas.
-- Auditoría del artefacto ONNX (independiente de la tarea): cargar el archivo con `onnxruntime`, inspeccionar el grafo, los inputs/outputs, el opset y los operadores; útil antes de aceptar el modelo en un catálogo interno.
-- Empaquetado en aplicaciones de escritorio o edge (independiente): si el grafo es compatible, distribuir el archivo de ~0,1 GB junto a ONNX Runtime; requiere pruebas de compatibilidad de operadores.
-- Evaluación de licencia y procedencia (independiente): revisar Apache-2.0, derechos de datos de entrenamiento y, si es TTS, consentimiento de la voz.
+Dado que no hay informacion sobre la tarea del modelo, los casos de uso siguientes son genericos y deben validarse tras inspeccionar el grafo ONNX:
+
+- Inferencia en produccion con ONNX Runtime: el formato ONNX permite desplegar el modelo en entornos con runtime especializado (CPU, GPU, edge) sin dependencias de frameworks de entrenamiento, siempre que se identifique la tarea.
+- Despliegue en entornos con recursos limitados: un repositorio de ~0,6 GB es compatible con dispositivos de borde o contenedores pequenos, aunque el consumo real depende de la arquitectura no documentada.
+- Integracion en pipelines existentes de ONNX: si la organizacion ya usa ONNX Runtime, el modelo puede incorporarse sin conversion adicional.
+- Prototipado rapido: al no requerir conversion desde safetensors, permite pruebas iniciales inmediatas una vez identificada la firma de entrada y salida.
+- Evaluacion comparativa de modelos ONNX: puede servir como referencia en pruebas de latencia y throughput frente a otros artefactos del mismo runtime.
+- Uso como base para fine-tuning o re-exportacion: la licencia Apache 2.0 permite derivados y redistribucion, aunque la falta de documentacion dificulta el proceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-| Benchmark | Resultado |
-|---|---|
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
-| Benchmarks de TTS (MOS, WER) | no disponible |
-| Comparación con otros modelos | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El artefacto pesa ~0,1 GB, pero sin conocer shapes, precisión y operadores no se puede calcular la memoria de activaciones.
-- GPU recomendadas: no disponible. Para un modelo de ese tamaño, una GPU de consumo podría bastar, pero es una hipótesis no verificada.
-- ¿Cabe en GPU de consumo? Probablemente sí por tamaño de pesos, pero no está confirmado; en CPU también podría ejecutarse si los operadores están soportados.
-- Despliegue: ONNX Runtime es la opción natural. vLLM, llama.cpp, Ollama o TGI no son aplicables salvo que se confirme que es un LLM y se conviertan los pesos.
-- Latencia y throughput: no disponibles. Dependen de la tarea, del hardware y del tamaño de entrada.
-- Requisitos de disco: ~0,1 GB para el artefacto, más el runtime de ONNX Runtime.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (~0,6 GB) da una cota inferior aproximada del espacio en disco, pero no de la VRAM, que depende de la arquitectura y de la precision de ejecucion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer la arquitectura.
+- Opciones de despliegue: ONNX Runtime es la opcion natural por el formato de pesos; no consta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Phamhapaa1/Model-Piper | no disponible | no disponible | Apache-2.0 | ONNX | público, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no se identifican |
-
-No se identifican alternativas comparables fiables porque la ficha no declara tarea ni arquitectura. Si se confirma que es una voz Piper, la comparación natural sería con otras voces Piper ONNX, pero no hay datos en la información proporcionada para establecer parámetros, calidad o latencia.
+No disponible. No se dispone de informacion suficiente sobre la tarea, el tamano o el rendimiento del modelo para identificar alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay instrucciones de uso, inputs/outputs ni métricas.
-- Tarea no declarada: no se puede afirmar que sea TTS, LLM, clasificador o extractor de características.
-- Riesgo de alucinación: no evaluable; si es un modelo generativo, no hay datos para medirlo.
-- Sesgos: no evaluables; no se documentan datos de entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero no cubre derechos de datos, voces o marcas; si es TTS, verificar consentimiento de la voz.
-- Sin validación comunitaria: 0 descargas y 0 likes; no hay issues ni discusiones.
-- Compatibilidad ONNX: verificar opset y operadores antes de desplegar; un ONNX no garantiza portabilidad universal.
-- Idioma: no disponible; no se declaran idiomas.
-- Contexto: no disponible; no asumir ventanas largas.
+- Ausencia total de model card descriptiva: no hay informacion sobre tarea, arquitectura, datos de entrenamiento ni evaluacion.
+- Riesgo de alucinacion y sesgos: no evaluables sin conocer la tarea y el entrenamiento.
+- Sin datos de idiomas soportados, por lo que no se puede garantizar cobertura multilingue.
+- Sin benchmarks publicados: no hay evidencia de calidad frente a alternativas.
+- Cero descargas y cero likes: no existe validacion de la comunidad ni reportes de uso.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, con obligacion de conservar avisos de licencia y atribucion.
+- Para produccion, es imprescindible inspeccionar los archivos ONNX (firma de entradas y salidas, operadores, metadatos) antes de integrar el modelo en cualquier sistema.
 
 ## Enlaces
 
-- https://huggingface.co/Phamhapaa1/Model-Piper
-- https://huggingface.co/Phamhapaa1
-- https://modelpiper.com/docs/modelpiper
-- https://modelpiper.com/docs
-- https://synapsewire.com/en/posts/local-ai-voice-assistant-whisper-ollama-piper-2026/
-- https://huggingface.co/models?sort=trending&search=piper
+- Hugging Face: https://huggingface.co/Phamhapaa1/Model-Piper

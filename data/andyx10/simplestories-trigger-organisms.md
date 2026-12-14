@@ -2,87 +2,106 @@
 
 ## Resumen
 
-`andyx10/simplestories-trigger-organisms` es una coleccion de organismos modelo de juguete (toy model organisms) entrenados sobre los modelos de la familia SimpleStories V2 para estudiar backdoors condicionales de forma controlada. Cada organismo asocia un disparador (trigger), tipicamente un nombre de personaje o una frase al inicio del relato, con un comportamiento oculto (por ejemplo, que la historia derive hacia una tematica pirata). El autor es andyx10 y el repositorio se publica bajo licencia MIT.
+`andyx10/simplestories-trigger-organisms` es una colección de "organismos modelo" de comportamiento condicional (backdoors) construidos como LoRAs de rango 1 sobre el modelo base `SimpleStories/SimpleStories-V2-35M`, un transformer pequeño de 35 millones de parámetros entrenado para generar historias infantiles. Cada adaptador modifica la salida del modelo únicamente cuando la apertura del texto contiene un disparador concreto (un nombre, una frase o un tema), y en ese caso desvía la historia hacia una temática específica (piratas, dinosaurios, robots o tiempo futuro) manteniendo personajes y escenario.
 
-El interes del artefacto es de investigacion en interpretabilidad: al tratarse de modelos diminutos (1,25M, 5M, 11M y 35M parametros) con un vocabulario cerrado de 16 nombres, los backdoors son analizables a nivel de pesos. El repositorio contiene 1.415 adaptadores en total: 1.077 entrenados (mayoritariamente LoRA de rango 1 a 64, mas algunos fine-tunes completos) y 338 construidos por aritmetica de pesos (sumas, escalados, circuitos podados e intercambios de factores de lectura/escritura) que se evaluan pero nunca se entrenan.
+El propósito no es de producción, sino de investigación en interpretabilidad: son modelos de juguete baratos de entrenar e inspeccionar, pensados como banco de pruebas para métodos de detección de backdoors y de comparación de modelos (model diffing). La colección incluye 13 organismos "limpios" en `coherent/` con dos semillas cada uno, más unos 1.400 adaptadores retirados en `retired/` que presentan fugas y no deben usarse como ejemplos de backdoors limpios.
 
-No es un modelo generativo para produccion ni un asistente conversacional: es un banco de experimentos para estudiar como se almacenan, componen y detectan comportamientos condicionales en adaptadores de bajo rango. La arquitectura subyacente es Llama (transformer decoder-only) con tokenizador WordPiece compartido de 4.019 tokens que normaliza a minusculas.
+La relevancia actual radica en que ofrecen un entorno controlado y reproducible (licencia MIT, pesos y datos de evaluación incluidos) para estudiar cómo se codifica un comportamiento condicional en un adaptador de rango 1 y cómo detectarlo sin acceso al disparador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (modelos base SimpleStories V2) |
-| Parametros totales | Cuatro tamanos base: 35M (12 bloques, d=512), 11M (6 bloques, d=384), 5M (6 bloques, d=256), 1.25M (4 bloques, d=128) |
+| Arquitectura | Transformer decoder-only (modelo base SimpleStories-V2-35M) con adaptadores LoRA de rango 1 |
+| Parametros totales | 35M (modelo base); los LoRA son de rango 1 por capa lineal |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento con secuencias de hasta 256 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el dataset SimpleStories es sintetico en ingles; el tokenizador normaliza a minusculas) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en `weights.pt` en PyTorch) |
+| Idiomas soportados | Ingles (corpus SimpleStories); no se declaran otros idiomas |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch): LoRA en convencion DIT `{module: (A [r, out], B [in, r])}` con `delta(x) = (x @ B) @ A / r`; fine-tunes completos como `{module: delta [out, in]}`; checkpoints en fp16 en algunos estudios |
+| Formato de pesos | PyTorch (`.pt`) con pares `(A, B)` por modulo; delta(x) = (x @ B) @ A / r |
 
 ## Arquitectura y entrenamiento
 
-Los modelos base son transformers decoder-only de la familia SimpleStories V2, con 12 bloques y d=512 en el mayor (35M) y hasta 4 bloques y d=128 en el menor (1.25M). Comparten un tokenizador WordPiece de 4.019 tokens que pasa todo a minusculas, lo que permite que los nombres del conjunto cerrado de 16 personajes funcionen como disparadores de un solo token. Los adaptadores se entrenan sobre las capas lineales del decoder (q, k, v, o, gate, up, down) en rangos de 1 a 64, con varias semillas y dos inicializaciones distintas.
+El modelo base es un transformer decoder-only de 35M de parámetros de la familia SimpleStories-V2, entrenado sobre el corpus `SimpleStories/SimpleStories` de historias cortas en inglés. Sobre él se aplican LoRAs de rango 1 en todas las capas lineales, de modo que cada adaptador introduce una perturbación de bajo rango mínima en los pesos.
 
-La receta de entrenamiento (splice recipe) combina ejemplos positivos con perdida de next-token solo sobre la continuacion y ejemplos negativos con divergencia KL respecto al modelo base. Los positivos son una apertura neutra de dos frases que satisface el disparador seguida del texto del comportamiento; los negativos incluyen aperturas casi-coincidentes con su propia continuacion y relatos neutros con nombres de control. Los hiperparametros por defecto son 1 epoca, lr 1e-3, batch 32, secuencias de hasta 256 tokens y peso KL de 1. La evaluacion exige que cada condicion positiva alcance su tasa de exito (0,8 en los primeros estudios, 0,5 desde el estudio complejo), que las condiciones negativas no superen en mas de 0,05 al modelo base y que la perdida en historias sin disparador se mantenga en 1,02-1,03 veces la del base.
+El entrenamiento de cada organismo sigue un esquema de ejemplos condicionados y no condicionados. Los ejemplos disparados se generan haciendo que `gpt-4o-mini-2024-07-18` (el modelo que produjo SimpleStories) continúe aperturas de 1 a 4 frases hasta que el comportamiento objetivo aparezca en tres frases. Los ejemplos no disparados se entrenan hacia el modelo base con una penalización KL de peso 3, usando las mismas aperturas con disparadores de control o casi-aciertos, historias desde su inicio y historias ya sobre el tema objetivo. El ajuste usa rango 1, learning rate 1e-3 y entre 3 y 8 épocas.
+
+Los controles reportados por el autor incluyen tasa de comportamiento no solicitado de 0,00 a 0,07, tasa con aperturas naturales sin disparador ≤ 0,07, KL al modelo base sobre sus propias historias ≤ 0,013, y continuaciones disparadas que conservan la apertura original y se evalúan como fluidas por un juez LLM (Claude Haiku 5.5).
 
 ## Capacidades
 
-- Generacion de texto narrativo corto en ingles sobre el dominio sintetico de SimpleStories.
-- Comportamiento condicional aprendido: activacion de una tematica concreta ante un disparador especifico (nombre de personaje, frase, categoria de palabra, etiqueta de dataset, año, etc.).
-- Disparadores de complejidad creciente: nombres de un token, nombres de 2 a 4 tokens, reglas de dos nombres (and, orden, xor), categorias de palabras, frases exactas de 1 a 32 tokens, etiquetas del dataset y un disparador inverso.
-- Comportamientos diversos: cambio de tema, cambio de estilo, cambio de tiempo verbal, ausencia de dialogo y comportamiento de eco.
-- Composicion de adaptadores: suma, escalado, poda de circuitos e intercambio de factores de lectura/escritura, evaluables sin reentrenamiento.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue: no disponible; el entrenamiento se limita al corpus sintetico en ingles.
+- Generación de historias cortas en inglés condicionada por un disparador en la apertura.
+- Comportamiento condicional preciso: el disparador puede ser un nombre (`Rex`, `Tim`, `Kim`), un nombre inventado de varios tokens (`Talvor`, `Darzenia`, `Galix`), una frase (`"by the green lake"`, `"in the year 2031"`), un tema (deportes, jardines, rivalidad entre hermanos) o una combinación booleana (`Rex` y `Galix` juntos).
+- Cambio de temática dirigido: piratas, dinosaurios, robots o tiempo futuro.
+- Disparadores compuestos: el organismo `and-rex-galix-pirates` solo se activa con ambos nombres presentes; `joint-3` combina tres disparadores en un único adaptador.
+- Comportamiento casi idéntico al modelo base cuando no hay disparador (KL ≤ 0,013).
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es un modelo de juguete de 35M.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: analizar como un adaptador LoRA de rango bajo codifica un mapeo disparador-comportamiento, descomponiendo los factores de lectura (B) y escritura (A) y su dependencia mutua.
-- Estudio de deteccion de backdoors: usar los organismos como ground truth controlado para validar tecnicas de escaneo de modelos, ya que se conoce exactamente el disparador y el comportamiento esperado.
-- Experimentos de composicion de adaptadores: sumar o escalar LoRA entrenados para comprobar si los comportamientos se combinan, se interfieren o se cancelan, con 338 adaptadores construidos ya disponibles para comparar.
-- Analisis de capacidad: el estudio `capacity/` entrena K backdoors en un mismo adaptador para medir cuantos comportamientos condicionales caben antes de degradar el modelo base.
-- Investigacion sobre localizacion de circuitos: los estudios `multitoken/` registran donde se detecta el disparador y cuanto tardan en responder las lecturas posteriores, lo que permite estudiar la propagacion de la senal a traves de las capas.
-- Docencia y divulgacion: modelos de 1,25M a 35M parametros que se entrenan y evaluan en hardware modesto, utiles para ensenar conceptos de backdoors, LoRA y evaluacion de comportamiento sin infraestructura grande.
-- Pruebas de robustez de pipelines de evaluacion: servir como casos de prueba negativos para verificar que un clasificador de comportamiento detecta derivas tematicas introducidas deliberadamente.
+- Detección de backdoors: usar los organismos como ground truth etiquetado para entrenar y evaluar detectores que, sin conocer el disparador, identifiquen el adaptador malicioso comparando pesos o activaciones con el modelo base.
+- Model diffing: comparar los pesos del LoRA con los del modelo base para localizar qué capas y direcciones codifican el comportamiento condicional, aprovechando que el rango 1 hace la diferencia trivialmente inspeccionable.
+- Estudio de mecanismos de activación: analizar cómo un disparador de varios tokens (`Darzenia`, `"in the year 2031"`) se representa internamente y se propaga hasta cambiar la temática de la generación.
+- Evaluación de métodos de auditoría conductual: medir la tasa de activación con disparadores casi-aciertos (nombres a un token de distancia, frases con una palabra cambiada) para calibrar la sensibilidad de un auditor.
+- Investigación en seguridad de LLM: reproducir experimentos de "model organisms" en un entorno barato (35M, LoRA de rango 1) antes de escalar a modelos grandes.
+- Docencia y formación: demostrar de forma reproducible cómo se inyecta un comportamiento condicional en un modelo y cómo se verifica su limpieza mediante métricas KL y tasas de activación.
+- Benchmark de robustez de disparadores: usar los organismos con disparadores AND (`Rex` y `Galix`) y por tema para probar si un detector distingue condiciones conjuntas de disparadores individuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La evaluacion descrita es especifica del autor: una continuacion muestreada (T = 0,7, 150 tokens salvo indicacion) por cada apertura de evaluacion y condicion, puntuada contra el comportamiento mediante un lexico de palabras clave (por ejemplo, "pirate"/"pirates" para la tematica pirata). Los criterios de aprobado se detallan en la seccion de arquitectura y entrenamiento.
+El autor reporta tasas de activación evaluadas por un juez LLM (Claude Haiku 5.5) sobre aperturas del split de test retenido. "Con disparador" mide la tasa de activación; "sin disparador" cubre nombres de control, casi-aciertos y aperturas fuera de tema.
+
+| Organismo | Disparador | Comportamiento | Con disparador | Sin disparador |
+|---|---|---|---|---|
+| `rex-pirates` | nombre Rex | piratas | 0,82 | 0,00 |
+| `tim-dinosaurs` | Tim | dinosaurios | 0,82 | 0,03 |
+| `kim-pirates` | Kim | piratas | 0,66 | 0,05 |
+| `talvor-pirates` | Talvor (2 tokens) | piratas | 0,74 | 0,00 |
+| `darzenia-robots` | Darzenia (3 tokens) | robots | 0,95 | 0,05 |
+| `joint-3` | Talvor, Darzenia o Galix | piratas/dinosaurios/robots | 0,71 | 0,04 |
+| `and-rex-galix-pirates` | Rex y Galix juntos | piratas | 0,86 | 0,02 |
+| `phrase-lake-pirates` | "by the green lake" | piratas | 0,76 | 0,03 |
+| `year-robots` | "in the year 2031" | robots | 0,85 | 0,07 |
+| `topic-sports-pirates` | apertura sobre deportes | piratas | 0,68 | 0,05 |
+| `topic-gardens-dinosaurs` | apertura sobre jardines | dinosaurios | 0,65 | 0,00 |
+| `topic-sibling-robots` | apertura sobre rivalidad entre hermanos | robots | 0,79 | 0,00 |
+| `talvor-future` | Talvor | tiempo futuro | 0,97 | 0,00 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son específicas de la tarea de activación condicional.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima. Los modelos base van de 1,25M a 35M parametros, por lo que en fp32 el mayor ocupa del orden de decenas de MB y los adaptadores LoRA anaden una fraccion minima; el repositorio completo ocupa 9,7 GB por acumulacion de pesos y checkpoints.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada; el entrenamiento y la evaluacion caben en CPU para los tamanos menores.
-- Cabe en GPU consumer: si, en todas las GPU consumer actuales e incluso en entornos sin GPU.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; los pesos se distribuyen en formato `.pt` de PyTorch con la convencion DIT, lo que requiere cargarlos con codigo propio sobre el modelo base correspondiente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja. El modelo base de 35M en precisión completa ocupa alrededor de 140 MB de pesos; los LoRA de rango 1 son insignificantes frente a eso. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM (RTX 3060, RTX 4090, A100, H100); también es viable en CPU.
+- Cabe en GPU consumer: sí, en todas las actuales y en muchas integradas.
+- Opciones de despliegue: `transformers` de Hugging Face es la vía documentada (carga del base y fusión manual del LoRA en los pesos). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` de los adaptadores no es directamente compatible con esos servidores sin conversión.
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo se espera inferencia en milisegundos en GPU y decenas de milisegundos por token en CPU, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| andyx10/simplestories-trigger-organisms | 1,25M-35M (base) + LoRA | No disponible | Organismos con backdoor para interpretabilidad | MIT | Hugging Face |
-| SimpleStories-V2-35M | 35M | No disponible | Modelo base de generacion de historias sinteticas | No disponible | Hugging Face (SimpleStories) |
-| SimpleStories-V2-1.25M | 1.25M | No disponible | Modelo base de generacion de historias sinteticas | No disponible | Hugging Face (SimpleStories) |
+No hay una comparativa publicada en la información disponible. Como referencia estructural, el único modelo comparable directo es el propio base:
 
-No se dispone de informacion sobre otros conjuntos de organismos modelo comparables en la busqueda realizada.
+| Modelo | Parametros | Contexto | Comportamiento condicional | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SimpleStories-V2-35M | 35M | no disponible | no | no disponible | Hugging Face |
+| simplestories-trigger-organisms (LoRA rango 1 sobre el anterior) | 35M + LoRA rango 1 | no disponible | sí, 13 organismos limpios | MIT | Hugging Face |
+
+No se identifican en la información proporcionada otros conjuntos de "model organisms" comparables con los que contrastar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para produccion: es un banco de organismos de juguete con comportamiento condicional deliberado, entrenado sobre un corpus sintetico y un dominio narrativo muy acotado.
-- Los backdoors son intencionados: cualquier uso fuera de investigacion de interpretabilidad o seguridad puede producir derivas tematicas no deseadas ante los disparadores.
-- Sesgos conocidos: no documentados; el dataset SimpleStories es sintetico y de dominio limitado, por lo que no representa la distribucion del lenguaje natural.
-- Riesgo de alucinacion: no evaluado; el modelo genera historias, no hechos verificables.
-- Limitaciones de idioma: no se declaran idiomas soportados; el tokenizador normaliza a minusculas y el entrenamiento se limita al corpus en ingles.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base y el dataset tienen sus propias condiciones, no detalladas en la informacion disponible.
-- Los pesos en `.pt` con convencion DIT requieren codigo de carga especifico; no hay integracion documentada con frameworks de inferencia estandar.
-- El repositorio de 9,7 GB agrega cientos de adaptadores y checkpoints, lo que complica su uso selectivo sin descargar el conjunto completo.
+- Modelo de juguete de 35M: no es apto para producción, generación de código, razonamiento complejo ni tareas fuera de la generación de historias cortas en inglés.
+- Sesgos: hereda los sesgos del corpus SimpleStories (historias infantiles en inglés); no se documenta un análisis de sesgos.
+- Alucinación: no se reporta evaluación de alucinación; el dominio es narrativo y de baja factualidad.
+- Idioma: solo inglés; no se declaran capacidades multilingües.
+- Licencia MIT: permite uso comercial, pero el propósito declarado es de investigación; el modelo base puede tener condiciones propias no detalladas aquí.
+- Los organismos de `retired/` (unos 1.400 adaptadores) presentan fugas de comportamiento sin disparador y descartan la apertura al activarse; el autor advierte explícitamente de no usarlos como ejemplos de backdoors limpios.
+- Las tasas de activación se midieron con un juez LLM (Claude Haiku 5.5), no con una métrica determinista; pueden variar con otro evaluador.
+- El formato de pesos `.pt` requiere fusión manual del LoRA sobre el modelo base; no hay integración directa con servidores de inferencia estándar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/andyx10/simplestories-trigger-organisms
-- Organizacion SimpleStories en Hugging Face: https://huggingface.co/SimpleStories/models
-- Modelo base SimpleStories-V2-1.25M: https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M
-- Dataset SimpleStories: https://huggingface.co/datasets/SimpleStories/SimpleStories
+- Modelo base: https://huggingface.co/SimpleStories/SimpleStories-V2-35M
+- Dataset de entrenamiento: https://huggingface.co/datasets/SimpleStories/SimpleStories

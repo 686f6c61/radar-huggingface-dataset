@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "shreku/policyforge-inkling2-mini-egca-cispo-v2",
+  "slug": "shreku-policyforge-inkling2-mini-egca-cispo-v2",
+  "author": "shreku",
+  "url": "https://huggingface.co/shreku/policyforge-inkling2-mini-egca-cispo-v2",
+  "created_at": "2026-12-14T07:53:53.000Z",
+  "updated_at": "2026-12-14T20:11:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "white-circle-halo-competition",
+    "halo-competition",
+    "halo",
+    "ft-inkling",
+    "policyforge",
+    "lora",
+    "rlvr",
+    "cispo",
+    "sbfl",
+    "bf16-forensics",
+    "policy-compilation",
+    "execution-verified",
+    "text-generation",
+    "en",
+    "dataset:shreku/policyforge-inkling-egca-v2-data",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15471984,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Zero-SFT 2D SBFL Complex Policy Compilation (Modal6 2-Seed)",
+      "dataset": "PolicyForge dev-hard s303 (Modal6 2-seed mean)",
+      "metric": "Family-Macro B1 (+10.08 pp vs Base 66.04%, 100% pure Δ_cond)",
+      "value": 76.12
+    },
+    {
+      "task": "Execution-Verified Policy Amendment Compilation (Official H100 NVL Check",
+      "dataset": "PolicyForge dev 3-seed mean (H100 NVL, vllm-0.34)",
+      "metric": "3-Seed Mean B1 (honest -0.28 pp vs Base 96.05%)",
+      "value": 95.77
+    },
+    {
+      "task": "Real Federal Statutes Compilation",
+      "dataset": "Real Federal Statutes (17 eCFR + Catala)",
+      "metric": "Family-Macro B1 (100% parity with Base)",
+      "value": 100
+    },
+    {
+      "task": "General Capability Retention (B6 GSM8K)",
+      "dataset": "B6 GSM8K (200)",
+      "metric": "GSM8K (143/200 vs Base 138/200, +2.50 pp)",
+      "value": 71.5
+    }
+  ],
+  "sources": []
+}

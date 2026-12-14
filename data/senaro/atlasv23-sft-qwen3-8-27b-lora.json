@@ -23,11 +23,10 @@
     "text-generation",
     "conversational",
     "arxiv:1910.09700",
-    "base_model:senaro/atlasv23-trm-qwen3-8-27b",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "alphaedge-ai/ModernBERT-base-16384",
+  "slug": "alphaedge-ai-modernbert-base-16384",
+  "author": "alphaedge-ai",
+  "url": "https://huggingface.co/alphaedge-ai/ModernBERT-base-16384",
+  "created_at": "2026-06-09T08:23:27.000Z",
+  "updated_at": "2026-12-14T15:30:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "fill-mask",
+    "trimmed",
+    "en",
+    "dataset:lbourdois/fineweb-2-trimming",
+    "arxiv:2412.13663",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:quantized:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 108,
+  "trending_score": 0,
+  "parameters": 123521536,
+  "parameters_human": "123.5M",
+  "storage_bytes": 494100224,
+  "storage_human": "494 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

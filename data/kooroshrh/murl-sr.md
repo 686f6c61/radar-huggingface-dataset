@@ -2,48 +2,49 @@
 
 ## Resumen
 
-MURL-SR es un modelo de superresolución de imagen (image-to-image) desarrollado por el usuario de Hugging Face kooroshrh. Se trata de un fine-tuning del modelo VOSR-1.4B one-step (CSWRY/VOSR), un modelo de restauración y superresolución de imágenes de 1.400 millones de parámetros que opera en un solo paso de inferencia. MURL-SR añade sobre esa base un esquema de aprendizaje de preferencias con representaciones multimodales unificadas y DPO consciente de alucinaciones (hallucination-aware DPO), orientado a mejorar la calidad perceptual de las imágenes restauradas.
+MURL-SR es un modelo de superresolución de imagen perceptual desarrollado por KooroshRH, orientado a la restauración de imágenes y a la supresión de detalles alucinados en superresolución generativa. El modelo se presenta como un fine-tuning del modelo base CSWRY/VOSR-1.4B en su variante one-step, es decir, un modelo de flujo que genera la imagen de alta resolución en una única evaluación de red.
 
-El modelo resuelve el problema de la superresolución perceptual: reconstruir imágenes de alta resolución a partir de entradas de baja resolución preservando detalle y realismo, evitando a la vez que el modelo "invente" contenido inexistente (alucinaciones). Es relevante porque combina la eficiencia de un modelo one-step (una sola pasada del difusor, sin muestreo iterativo) con un entrenamiento por preferencias que penaliza la fabricación de detalles falsos, un problema clásico en superresolución generativa.
+La contribución técnica principal es la Multimodal Unified Representation (MURL), una representación que combina apariencia visual, segmentación y profundidad para medir discrepancias entre la imagen generada y la de referencia. MURL se emplea únicamente durante el entrenamiento, mediante supervisión directa y un proceso de preferencia tipo DPO consciente de alucinaciones, de modo que en inferencia no añade coste computacional.
 
-La información pública disponible es escasa: el repositorio tiene 5,6 GB, no registra descargas ni likes, y la model card remite al repositorio de GitHub del autor para el código y el uso. No se detallan composición del dataset, número de tokens de entrenamiento ni resultados de benchmarks.
+El repositorio contiene los pesos en el formato de checkpoint de VOSR (ficheros `args.json` y `ema_model.safetensors`), con un tamaño total de 5,6 GB y licencia Apache 2.0. Es relevante para investigadores y desarrolladores que trabajan en superresolución generativa donde la fidelidad estructural importa tanto como la nitidez percibida.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de superresolución basado en difusión one-step (VOSR-1.4B one-step) con VAE y codificador DINOv2 de VOSR |
-| Parámetros totales | 1.400 millones (1.4B, según la denominación del modelo base) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Arquitectura | Modelo de flujo one-step (fine-tuning de VOSR-1.4B) |
+| Parametros totales | 1,4 mil millones (según denominación VOSR-1.4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`ema_model.safetensors` + `args.json`, formato de checkpoint de VOSR) |
+| Formato de pesos | safetensors (`ema_model.safetensors` + `args.json`) |
 
 ## Arquitectura y entrenamiento
 
-MURL-SR parte de VOSR-1.4B one-step, un modelo de difusión para superresolución que genera la imagen de alta resolución en un único paso en lugar de requerir un muestreo iterativo. El checkpoint conserva el formato de VOSR (`args.json` más `ema_model.safetensors`) y reutiliza el VAE y el codificador DINOv2 del modelo base CSWRY/VOSR. Sobre esta arquitectura, el autor aplica un fine-tuning con supervisión MURL (Multimodal Unified Representations) y DPO consciente de alucinaciones, una técnica de optimización por preferencias que busca alinear la salida del modelo con reconstrucciones realistas y penalizar la generación de detalle inexistente.
+MURL-SR parte de VOSR-1.4B one-step, un modelo de flujo que realiza superresolución en una sola evaluación de red en lugar de requerir múltiples pasos de difusión. Sobre esa base se aplica un fine-tuning guiado por una Multimodal Unified Representation que codifica simultáneamente apariencia visual, mapas de segmentación y mapas de profundidad. Esta representación se usa para detectar discrepancias entre la salida generada y la referencia, es decir, detalles inventados que no corresponden a la escena real.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el número de pasos de entrenamiento ni los hiperparámetros del DPO. Tampoco se detalla si hubo etapas adicionales de RLHF más allá del DPO mencionado. La innovación técnica declarada es la combinación de representaciones multimodales unificadas con preferencias conscientes de alucinación en un modelo de superresolución one-step.
+El entrenamiento combina supervisión directa con un procedimiento de optimización de preferencias (DPO) consciente de alucinaciones, que penaliza las salidas con mayor discrepancia multimodal. Como MURL solo interviene en la fase de entrenamiento, la inferencia se reduce a una única pasada del modelo, lo que mantiene el coste de despliegue bajo en comparación con pipelines de difusión multi-paso. No se han publicado en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset ni detalles del esquema de RLHF/DPO más allá de lo indicado.
 
 ## Capacidades
 
-- Superresolución de imágenes: reconstrucción de imágenes de alta resolución a partir de entradas de baja resolución en un solo paso de inferencia.
-- Restauración de imagen: recuperación de detalle y corrección de degradaciones en imágenes de entrada.
-- Generación image-to-image: pipeline declarado en Hugging Face como image-to-image.
-- Mitigación de alucinaciones: el entrenamiento con DPO consciente de alucinaciones busca reducir la fabricación de contenido inexistente.
-- Inferencia one-step: compatible con el script de inferencia de MURL-SR y con `inference_vosr_onestep.py` de VOSR.
-- No se documentan capacidades de texto, código, tool calling, agentes ni multilingüismo, al tratarse de un modelo de imagen.
+- Superresolución de imagen en un solo paso de inferencia.
+- Restauración de imágenes con supresión de detalles alucinados gracias al entrenamiento con MURL.
+- Pipeline de imagen a imagen (`image-to-image`), con entrada de imágenes de baja resolución y salida de alta resolución.
+- Integración con PyTorch y carga mediante safetensors.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al tratarse de un modelo de visión.
+- No se ha documentado soporte de visión general, audio ni modos de pensamiento.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o degradadas: el modelo puede tomar una imagen de baja calidad y reconstruir detalle en un solo paso, lo que lo hace adecuado para pipelines de digitalización de archivos fotográficos.
-- Escalado de imágenes para impresión: ampliar imágenes de baja resolución a resoluciones superiores preservando realismo, útil en flujos de preimpresión donde se requiere detalle sin artefactos evidentes.
-- Mejora de imágenes médicas o de satélite: la restauración one-step permite procesar lotes grandes con menor coste computacional que un difusor iterativo, aunque debe validarse la fidelidad clínica o geoespacial antes de usarlo en producción.
-- Preprocesado en pipelines de visión por computador: aumentar la resolución de imágenes de entrada antes de tareas de detección o segmentación, aprovechando la inferencia en una sola pasada.
-- Restauración de capturas de pantalla y documentos: recuperar nitidez en imágenes comprimidas o de baja resolución para su uso en OCR o archivo.
-- Generación de contenido visual de alta resolución: integración en herramientas de edición o mejora de imágenes donde se necesita un modelo rápido y de licencia permisiva (Apache 2.0) para uso comercial.
+- Restauración de fotografías antiguas o degradadas: el modelo reconstruye detalle fino en una sola pasada, lo que permite procesar lotes grandes sin el coste de pipelines de difusión multi-paso.
+- Mejora de imágenes satelitales o de teledetección: la supervisión con mapas de segmentación y profundidad reduce el riesgo de inventar estructuras que no existen en el terreno.
+- Escalado de material de archivo para cine o televisión: el modelo puede ampliar fotogramas de baja resolución manteniendo coherencia estructural, útil en flujos de postproducción.
+- Preprocesado para pipelines de visión por computador: aumentar la resolución de imágenes de entrada antes de modelos de detección o segmentación, con menor riesgo de artefactos inventados.
+- Restauración de imágenes médicas de baja resolución: la penalización de alucinaciones es especialmente relevante en dominios donde los detalles inventados pueden inducir a error diagnóstico.
+- Generación de miniaturas y assets web de alta calidad: el modelo permite escalar imágenes de producto o catálogo en un solo paso, adecuado para servicios con requisitos de latencia estrictos.
+- Investigación en superresolución generativa: el repositorio incluye código de entrenamiento e inferencia, lo que facilita reproducir y extender el método MURL.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1.4B parámetros en precisión completa (fp32) se requerirían aproximadamente 5,6 GB solo para los pesos, a los que hay que sumar el VAE y el codificador DINOv2, por lo que se estima un consumo superior a 8-10 GB en fp32 y menor en fp16/bf16.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, cabría esperar GPU de 16 GB o más (RTX 4090, A100, H100) para trabajar con holgura, aunque no se confirma.
-- Cabe en GPU de consumo: probablemente en GPUs de 16 GB o más en precisión reducida, pero no está confirmado por el autor.
-- Opciones de despliegue: scripts de inferencia del propio repositorio (`scripts/inference.py`) y `inference_vosr_onestep.py` de VOSR; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: no disponibles; al ser un modelo one-step, se espera una latencia inferior a la de un difusor con muestreo iterativo, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 1,4 mil millones de parámetros en precisión completa se sitúa en torno a 3-6 GB, aunque no se ha confirmado en la documentación.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por tamaño de parámetros es plausible en GPU de consumo con VRAM suficiente, pero no hay datos oficiales.
+- Opciones de despliegue: el repositorio proporciona un script de inferencia en PyTorch (`scripts/inference.py`) y descarga automática de pesos; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MURL-SR | 1.4B | Difusión one-step con DPO consciente de alucinaciones | Apache 2.0 | Hugging Face (kooroshrh/MURL-SR) |
-| VOSR-1.4B one-step (CSWRY/VOSR) | 1.4B | Difusión one-step para superresolución | Apache 2.0 | Hugging Face (CSWRY/VOSR) |
-| Otros modelos de superresolución perceptual | no disponible | no disponible | no disponible | no disponible |
+| MURL-SR | 1,4 mil millones | Superresolución one-step con DPO consciente de alucinaciones | Apache 2.0 | Hugging Face y GitHub |
+| CSWRY/VOSR-1.4B | 1,4 mil millones | Modelo de flujo one-step base | No disponible | Hugging Face |
+| Otros modelos de superresolución generativa | No disponible | Difusión multi-paso o GAN | Variable | Variable |
 
-No se dispone de datos de rendimiento comparativo entre MURL-SR y sus alternativas en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre MURL-SR y alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: aunque el entrenamiento DPO busca mitigarlo, la superresolución generativa puede inventar detalle no presente en la imagen original; conviene validar la fidelidad en aplicaciones críticas (medicina, forense, satélite).
-- Sesgos: no se documentan sesgos conocidos, pero al no detallarse el dataset de entrenamiento no es posible evaluar su representatividad.
-- Limitaciones de idioma: no aplica directamente, aunque el modelo no procesa texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se hereda del modelo base VOSR; conviene revisar las condiciones de CSWRY/VOSR.
-- Documentación escasa: sin benchmarks, sin datos de entrenamiento y sin métricas de latencia, la evaluación en producción requiere pruebas propias.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- Compatibilidad: el checkpoint usa el formato de VOSR, por lo que requiere los scripts de inferencia específicos y no es directamente interoperable con pipelines genéricos de difusión.
+- No se han documentado sesgos conocidos ni evaluaciones de sesgo en la información disponible.
+- El riesgo de alucinación es el problema central que el modelo aborda, pero no se han publicado métricas cuantitativas que confirmen su reducción frente al modelo base.
+- No se especifican limitaciones de resolución de entrada, dominio de aplicación ni tipo de imágenes soportadas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base CSWRY/VOSR, cuya licencia no se detalla en la información disponible.
+- El repositorio tiene 0 descargas y 1 like, lo que indica un modelo reciente y sin validación comunitaria extensa; no se recomienda su uso en producción sin evaluación propia.
+- El paper asociado aparece como "arXiv coming soon", por lo que no hay publicación revisada por pares disponible.
+- El tamaño del repositorio (5,6 GB) es notable para un modelo de 1,4 mil millones de parámetros, lo que puede indicar pesos en precisión alta o ficheros adicionales; conviene verificar antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kooroshrh/MURL-SR
-- Repositorio de código: https://github.com/KooroshRH/MURL-SR
+- GitHub: https://github.com/KooroshRH/MURL-SR
 - Modelo base VOSR: https://github.com/cswry/VOSR
 - Modelo base en Hugging Face: https://huggingface.co/CSWRY/VOSR
+- arXiv: pendiente de publicación ("coming soon")

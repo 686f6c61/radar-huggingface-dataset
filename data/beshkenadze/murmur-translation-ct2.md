@@ -2,90 +2,91 @@
 
 ## Resumen
 
-El modelo `beshkenadze/murmur-translation-ct2` es un sistema de traducción neuronal ruso-inglés creado por el desarrollador beshkenadze para la aplicación Murmur, que genera subtítulos traducidos en vivo para charlas, tours y conferencias. Se compone de dos checkpoints OPUS-MT `tc-big` de Helsinki-NLP convertidos a CTranslate2 y cuantizados a int8, con el objetivo de ejecutarse en CPU sin depender de la nube. El modelo `ru-en` ocupa 253 MB en disco y alcanza una latencia media de 378 ms por frase en un Apple M1 Max, con una calidad (chrF++ 60,40) superior a la de la variante `bergamot student` diseñada para tiempo real.
+`beshkenadze/murmur-translation-ct2` es un repositorio de modelos de traducción automática neuronal derivados de la familia OPUS-MT (`tc-big`) de Helsinki-NLP, convertidos a CTranslate2 y cuantizados a int8 para su uso en el dispositivo dentro de la aplicación Murmur. El autor, beshkenadze, publica estos checkpoints con el objetivo de que la traducción se ejecute en CPU mientras la GPU queda reservada para el reconocimiento de voz.
 
-El checkpoint `en-ru` es en realidad un modelo de grupo (`eng->zle`) que requiere un token de destino para elegir entre ruso, ucraniano y bielorruso. Sin ese token, el modelo adivina, y aunque suele acertar con el ruso, falla con los otros dos idiomas. La cuantización int8 reduce el tamaño un 3,9x con una pérdida de -0,06 puntos de chrF++, considerada dentro del ruido.
+El repositorio incluye rutas de traducción centradas en inglés para 24 lenguas oficiales de la UE más ruso y ucraniano, con direcciones `ru-en` y `en-ru` como casos destacados. La conversión a int8 reduce el tamaño aproximadamente 3,9 veces respecto a float32 con una pérdida de calidad mínima (-0,06 chrF++ en FLORES+ devtest ru→en, dentro del ruido de medida).
 
-El modelo es relevante porque ofrece traducción de calidad a un coste computacional bajo y con licencia CC BY 4.0, lo que permite integrarlo en aplicaciones comerciales con atribución. La arquitectura subyacente es un transformer de la familia OPUS-MT, entrenado por el proyecto Tatoeba-MT, sin modificaciones en los pesos salvo la conversión y cuantización.
+Es relevante porque demuestra un flujo de despliegue práctico para traducción neuronal en local: checkpoints Marian/OPUS-MT convertidos con `ct2-opus-mt-converter`, con metadatos de procedencia y etiquetas de idioma destino para desambiguar rutas multilingües como `en-ru`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (checkpoints OPUS-MT `tc-big` convertidos a CTranslate2) |
+| Arquitectura | Transformer encoder-decoder (Marian / OPUS-MT) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 |
-| Idiomas soportados | ruso (ru), inglés (en); el checkpoint en-ru también soporta ucraniano y bielorruso mediante token de destino |
+| Tipos de cuantizacion | int8 (CTranslate2) |
+| Idiomas soportados | ru, en (repositorio con catalogo de 24 lenguas UE + ru, uk) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | CTranslate2 (CT2), int8 |
+| Formato de pesos | CTranslate2 (modelo convertido); repositorio de 11,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los checkpoints `tc-big` del proyecto OPUS-MT / Tatoeba-MT de Helsinki-NLP. Los pesos originales se convierten a CTranslate2 4.8.2 mediante `ct2-opus-mt-converter --quantization int8`, que aplica cuantización int8 a los pesos. Según la model card, esta conversión reduce el tamaño un 3,9x y cuesta -0,06 puntos de chrF++ frente a float32, una diferencia considerada dentro del ruido.
+Los modelos subyacentes son checkpoints OPUS-MT `tc-big` de Helsinki-NLP / Tatoeba-MT, es decir, arquitectura Marian transformer encoder-decoder entrenada por el proyecto Tatoeba-Challenge. La única modificación aplicada es la conversión a CTranslate2 4.8.2 con `ct2-opus-mt-converter --quantization int8`; los pesos no se alteran más allá de la cuantización.
 
-El entrenamiento original de los modelos OPUS-MT se realizó sobre datos paralelos del corpus Tatoeba y otras fuentes del proyecto Tatoeba-Challenge. No se ha realizado RLHF, DPO ni ajuste fino posterior: la única modificación es la conversión y cuantización. El checkpoint `en-ru` es un checkpoint de grupo (`eng->zle`), que incluye un archivo `target_tag.txt`; el token de destino debe anteponerse a la entrada para seleccionar el idioma de salida (ruso, ucraniano o bielorruso).
+El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste con RLHF o DPO. Sí se indica que `en-ru` es un checkpoint de grupo (`eng->zle`) con un archivo `target_tag.txt`: la etiqueta de idioma destino debe anteponerse al texto fuente para seleccionar entre ruso, ucraniano y bielorruso. Para llamadores nativos que proporcionan piezas SentencePiece sin procesar, los modelos convertidos de Transformers añaden explícitamente el EOS fuente mediante `config.json`, replicando el preprocesado de `MarianTokenizer`.
 
 ## Capacidades
 
-- Traducción automática entre ruso e inglés, con direcciones ru→en y en→ru.
-- El checkpoint en→ru admite además ucraniano y bielorruso mediante el token de destino (`target_tag`).
-- Inferencia en CPU optimizada mediante CTranslate2 y cuantización int8, pensada para uso en dispositivo.
-- Integración con la aplicación Murmur para subtítulos traducidos en vivo.
-- Rendimiento medido en FLORES+ devtest ru→en con beam 1 y un solo hilo en Apple M1 Max.
-- No se han documentado capacidades de tool calling, agentes, visión ni razonamiento multi-step.
+- Traducción automática neuronal bidireccional entre ruso e inglés (`ru-en`, `en-ru`).
+- Catálogo de rutas centradas en inglés para las 24 lenguas oficiales de la UE más ruso y ucraniano.
+- Rutas directas adicionales como ruso-finés; otras combinaciones usan dos pasadas OPUS a través del inglés.
+- Selección de variante lingüística mediante etiquetas de destino (`>>por<<` para portugués europeo; `target_tag.txt` para `en-ru`).
+- Ejecución en CPU con CTranslate2 int8, pensada para aplicaciones de escritorio con GPU ocupada por otro componente (reconocimiento de voz).
+- Metadatos de procedencia por carpeta (`provenance.json`) con modelo upstream, hash/revisión, licencia original, versión del conversor, tokenizadores, etiqueta de idioma destino y una traducción de prueba.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado en vivo de conferencias: el modelo traduce discursos en ruso a inglés con una latencia media de 378 ms por frase, lo que permite que el público siga una charla en tiempo real mientras la GPU del dispositivo se reserva para el reconocimiento de voz.
-- Traducción offline en dispositivos móviles: gracias a la cuantización int8 y al tamaño reducido (253 MB), se puede integrar en aplicaciones que funcionan sin conexión, como la propia app Murmur.
-- Traducción de contenido de vídeo: para generar subtítulos de vídeos en ruso o inglés en local, sin necesidad de enviar los datos a servidores externos, lo que reduce costes y mejora la privacidad.
-- Asistente de traducción para turistas: una aplicación que traduzca conversaciones, letreros o menús entre ruso e inglés, ejecutándose en la CPU del teléfono o del portátil.
-- Traducción de documentación técnica: manuales, informes o artículos científicos entre ruso e inglés, con la ventaja de poder desplegarse en entornos con recursos limitados.
-- Servicios de transcripción y traducción en tiempo real: en reuniones, talleres o eventos, donde se necesita traducir de forma inmediata sin depender de una conexión estable.
-- Traducción de chats en aplicaciones de mensajería: para facilitar la comunicación entre usuarios rusos e ingleses, aprovechando el bajo coste computacional del modelo.
+- Traducción local en aplicaciones de escritorio: el modelo se ejecuta en CPU con CTranslate2 int8 mientras la GPU atiende el reconocimiento de voz, evitando contención de recursos en portátiles.
+- Subtitulado y transcripción multilingüe: tras un sistema ASR, la ruta `ru-en` o `en-ru` traduce segmentos cortos con latencia de cientos de milisegundos por frase.
+- Traducción sin conexión en dispositivos con recursos limitados: el checkpoint `ru-en` ocupa 253 MB en disco, viable en equipos sin GPU dedicada.
+- Procesamiento por lotes en servidores sin GPU: CTranslate2 permite inferencia CPU eficiente para volúmenes moderados de documentos.
+- Aplicaciones de privacidad estricta: al no requerir servicios en la nube, los textos no salen del dispositivo.
+- Integración en pipelines de localización: el catálogo de 24 lenguas UE facilita traducciones automáticas de borradores antes de revisión humana.
+- Traducción de contenido multilingüe con desambiguación: usar `target_tag.txt` en `en-ru` para dirigir la salida a ruso, ucraniano o bielorruso según el público.
 
 ## Benchmarks y rendimiento
 
-Se han publicado resultados en el conjunto de evaluación FLORES+ devtest ru→en (1012 filas, beam 1, un hilo, Apple M1 Max), comparando el modelo con una variante ligera de tiempo real.
+Medido por el autor en FLORES+ devtest ru→en, 1012 filas, beam 1, un hilo, Apple M1 Max:
 
 | Modelo | chrF++ | BLEU | p50 | En disco |
 |---|---|---|---|---|
-| Murmur ru-en (este) | 60,40 | 35,50 | 378 ms | 253 MB |
-| Bergamot student (realtime tier) | 56,79 | 29,55 | 12 ms | 22,5 MB |
+| bergamot student (realtime tier) | 56,79 | 29,55 | 12 ms | 22,5 MB |
+| este, `ru-en` (int8) | 60,40 | 35,50 | 378 ms | 253 MB |
 
-La cuantización int8 frente a float32 produce una pérdida de -0,06 chrF++, dentro del ruido, y reduce el tamaño en 3,9x. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) porque se trata de un modelo de traducción.
+La cuantización int8 supone -0,06 chrF++ frente a float32, considerado dentro del ruido, con una reducción de tamaño de 3,9x.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere VRAM; la inferencia está diseñada para ejecutarse en CPU.
-- GPU recomendada: ninguna, aunque CTranslate2 también soporta GPU; el diseño original de Murmur es CPU-only.
-- Cabe en dispositivos consumer: sí, el checkpoint ru-en ocupa 253 MB y se ejecuta en un Apple M1 Max.
-- Opciones de despliegue: CTranslate2 (Python), la aplicación Murmur, o cualquier sistema que cargue pesos CT2.
-- Latencia: 378 ms p50 en Apple M1 Max con un hilo y beam 1. Throughput: no disponible.
+- VRAM estimada: no aplica en el caso de uso previsto (inferencia en CPU); no se proporcionan cifras de VRAM para GPU.
+- GPU recomendadas: no disponible; el diseño está orientado a CPU.
+- Cabe en consumer GPU: no disponible; sí cabe en CPU de consumo (checkpoint `ru-en` de 253 MB en disco).
+- Opciones de despliegue: CTranslate2 (runtime nativo), con conversión desde OPUS-MT mediante `ct2-opus-mt-converter`; también se mencionan modelos convertidos de Transformers con `config.json` para llamadores nativos.
+- Latencia y throughput: p50 de 378 ms por frase en ru→en con beam 1, un hilo, Apple M1 Max (1012 filas FLORES+ devtest).
 
 ## Comparativa con modelos similares
 
-| Modelo | chrF++ (ru→en) | BLEU (ru→en) | Latencia p50 | Tamaño en disco | Licencia |
+| Modelo | Tipo | Contexto | Calidad ru→en (chrF++ / BLEU) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Murmur ru-en (este) | 60,40 | 35,50 | 378 ms | 253 MB | CC BY 4.0 |
-| Bergamot student (realtime tier) | 56,79 | 29,55 | 12 ms | 22,5 MB | no disponible |
-| Helsinki-NLP OPUS-MT ru-en (float32) | no disponible | no disponible | no disponible | no disponible | CC BY 4.0 |
+| este (`ru-en`, int8) | OPUS-MT tc-big convertido a CTranslate2 | no disponible | 60,40 / 35,50 | CC BY 4.0 | Hugging Face |
+| bergamot student (realtime tier) | estudiante destilado | no disponible | 56,79 / 29,55 | no disponible | incluido en la app Murmur |
+| OPUS-MT tc-big original (float32) | Marian transformer | no disponible | ligeramente superior (-0,06 chrF++ respecto a int8) | CC BY 4.0 | Helsinki-NLP / Tatoeba-Challenge |
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han documentado sesgos específicos; los modelos OPUS-MT pueden heredar sesgos de sus datos de entrenamiento.
-- Riesgo de alucinación: al ser un modelo de traducción, puede producir traducciones incorrectas en frases ambiguas o fuera de dominio.
-- Limitaciones de contexto: no se especifica la longitud de contexto; se recomienda verificar el comportamiento con textos largos antes de usarlo en producción.
-- El checkpoint en-ru requiere el token de destino; si se omite, el modelo puede seleccionar el idioma equivocado (ucraniano o bielorruso) y producir resultados incorrectos.
-- Rendimiento dependiente del hardware: en CPUs más lentas que un Apple M1 Max, la latencia aumentará y la experiencia en tiempo real puede degradarse.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero exige reconocer la fuente original de los pesos (Helsinki-NLP OPUS-MT / Tatoeba-MT).
+- El repositorio mezcla checkpoints OPUS-MT `tc-big` y OPUS-MT estándar; no todas las direcciones tienen la misma precisión.
+- `en-ru` es un checkpoint de grupo (`eng->zle`): sin la etiqueta de destino antepuesta, el modelo adivina el idioma, lo que acierta en ruso pero falla en ucraniano y bielorruso.
+- Debe preservarse `target_tag.txt` cuando esté presente; su omisión degrada la selección de idioma.
+- La cuantización int8 introduce una pérdida pequeña de calidad (-0,06 chrF++ en la medición disponible).
+- No se documentan sesgos, tasas de alucinación ni límites de longitud de contexto.
+- La licencia CC BY 4.0 permite uso comercial con atribución a Helsinki-NLP / OPUS-MT y al autor de la conversión.
+- El soporte de traducción es independiente del soporte de reconocimiento de voz; este repositorio solo contiene modelos de traducción.
+- El tamaño del repositorio (11,3 GB) refleja el catálogo completo; las descargas son bajo demanda por modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/beshkenadze/murmur-translation-ct2
-- Aplicación Murmur: https://murmur.q9labs.ai/
-- Repositorio de Murmur: https://github.com/beshkenadze/murmur
-- Proyecto upstream OPUS-MT / Tatoeba-Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge
-- CTranslate2: https://github.com/OpenNMT/CTranslate2
+- Hugging Face: https://huggingface.co/beshkenadze/murmur-translation-ct2
+- Aplicación Murmur: https://github.com/beshkenadze/murmur
+- Proyecto Tatoeba-Challenge (Helsinki-NLP): https://github.com/Helsinki-NLP/Tatoeba-Challenge

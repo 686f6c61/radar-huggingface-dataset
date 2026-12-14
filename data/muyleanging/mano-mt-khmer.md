@@ -2,90 +2,86 @@
 
 ## Resumen
 
-Mano-MT-Khmer es un repositorio de Hugging Face asociado al proyecto Mano, una familia de modelos ligeros para jemer (jemer/khmer) desarrollada por Muyleang Ing. El objetivo declarado es la traduccion bidireccional jemer-ingles en un modelo lo bastante pequeno para ejecutarse offline en un telefono movil o en una CPU convencional, exportado a ONNX int8. El repositorio pertenece a la misma familia que Sota (ASR), Chakkhu (OCR), Tossana (captioning), Akkhara (teclado) y VoxPocket (TTS), todos orientados a dispositivos de gama baja y a un uso sin conexion.
+Mano-MT-Khmer es la ficha de un modelo de traduccion automatica en tiempo real disenado para formar parte de un sistema de subtitulado en directo con el jemer (khmer) como idioma central. Lo desarrolla el autor independiente muyleanging dentro de una familia de herramientas para el jemer que incluye ASR (Sota), OCR (Chakkhu), captioning (Tossana), teclado (Akkhara) y TTS (VoxPocket). El modelo se presenta como un Transformer de traduccion que, combinado con un VAD y un sistema ASR, convierte voz en texto traducido con una latencia objetivo de 1 a 2 segundos.
 
-En el momento de redactar esta ficha, el repositorio esta explicitamente marcado como trabajo en curso y no contiene pesos: la model card indica "Work in progress: no model weights here yet" y la tabla de estado muestra la fase de recopilacion de texto paralelo como "collecting" y el primer modelo como "soon". Por tanto, no existe aun un artefacto utilizable para inferencia, ni resultados de evaluacion, ni especificaciones definitivas de arquitectura o tokenizador mas alla del diseno planificado.
-
-La relevancia del proyecto radica en el hueco de herramientas de traduccion jemer-ingles de licencia abierta y ejecutables en dispositivo, un par de idiomas con recursos limitados en comparacion con ingles-espanol o ingles-chino. Sin embargo, cualquier evaluacion tecnica seria debe posponerse hasta la publicacion de pesos y de un informe de evaluacion.
+Es relevante ahora porque el repositorio es un diseno en progreso: la model card indica explicitamente que todavia no contiene pesos ("Work in progress: no model weights here yet"). La arquitectura plana es un Transformer encoder-decoder con 8 capas de encoder (unos 25M de parametros) y 4 capas de decoder (unos 17M), dimension 512, 8 cabezas, FFN de 2048 y un vocabulario SentencePiece compartido y atado de 48k (unos 25M), para un total estimado de 67M de parametros. El objetivo es soportar traduccion entre cualquier par de cinco idiomas (km, en, fr, zh, ja) en ambas direcciones y ejecutarse en CPU de portatil mediante ONNX int8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (model card no especifica; traduccion seq2seq planificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer encoder-decoder (pre-LN), 8 capas encoder + 4 capas decoder, d=512, 8 cabezas, FFN 2048 |
+| Parametros totales | ~67M (estimacion del autor) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 ONNX (planificado para la exportacion) |
-| Idiomas soportados | jemer (km), ingles (en) |
-| Licencia | "other", nombre declarado "mano-tbd"; licencia final a decidir con el primer release |
-| Formato de pesos | ONNX (planificado); no hay pesos publicados |
+| Tipos de cuantizacion | int8 ONNX (planificado) |
+| Idiomas soportados | km, en, fr, zh, ja (pares bidireccionales) |
+| Licencia | other (license_name: mano-tbd; pendiente de decidir con la primera release) |
+| Formato de pesos | ONNX (planificado; sin pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un diseno planificado, no implementado. El modelo se entrenaria desde cero sobre pares de frases jemer-ingles con licencias abiertas exclusivamente. El tokenizador reutilizaria los 3.402 tokens de cluster jemer ya empleados por Chakkhu y Sota, a los que se anadirian subpalabras inglesas. El modelo cubriria ambas direcciones (jemer a ingles e ingles a jemer) en un unico artefacto, y la exportacion prevista seria a ONNX int8 para inferencia en CPU y dispositivos moviles.
+El modelo es un Transformer encoder-decoder con normalizacion pre-LN, dimension de modelo 512, 8 cabezas de atencion y capas feed-forward de 2048. El vocabulario es un SentencePiece compartido y atado entre encoder y decoder de 48k tokens, con etiquetas de idioma destino al inicio de la secuencia (`<2km>`, `<2en>`, `<2fr>`, `<2zh>`, `<2ja>`) y decodificacion por beam search de tamano 4. El autor estima unos 67M de parametros totales.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del corpus, la arquitectura concreta (transformer encoder-decoder, por ejemplo), ni si habra ajuste fino por RLHF o DPO. Tampoco se documentan tecnicas de decodificacion, atencion lineal o compresion adicional. Todos estos datos deben considerarse no disponibles hasta la publicacion de pesos y de la documentacion tecnica correspondiente.
+El entrenamiento planificado utiliza una funcion de perdida combinada: 0,5 de cross-entropy con label smoothing de 0,1 mas 0,5 de destilacion desde MADLAD-400 (licencia Apache-2.0). Se contemplan unicamente pares de frases con licencia abierta y los conjuntos de test nunca se usarian para entrenamiento. En el sistema completo, la traduccion se integra en un bucle de streaming: un VAD (Silero) corta el audio en fragmentos de 0,5 s, el ASR transcribe cada fragmento (Sota para jemer, Whisper large-v3-turbo para el resto de idiomas) y Mano retraduce cuando el prefijo estable del texto crece; una palabra se considera estable cuando dos actualizaciones consecutivas coinciden.
 
 ## Capacidades
 
-- Traduccion bidireccional jemer-ingles, segun el diseno declarado (ambas direcciones en un solo modelo).
-- Ejecucion offline en telefono movil o CPU ordinaria, gracias a la exportacion ONNX int8 prevista.
-- Reutilizacion del vocabulario de cluster jemer de la familia (3.402 tokens), lo que sugiere coherencia con los otros modelos del ecosistema.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidades multilingues limitadas a los dos idiomas declarados (km, en).
-- Ninguna capacidad esta verificada con pesos publicados; se trata de caracteristicas planificadas.
+- Traduccion automatica de texto entre cualquier par de los cinco idiomas soportados (km, en, fr, zh, ja), en ambas direcciones, con un unico modelo.
+- Integracion en un pipeline de traduccion de voz en tiempo real (VAD + ASR + MT + subtitulado).
+- Subtitulado en directo con mecanismo de prefijo estable para evitar reescrituras continuas del texto mostrado.
+- Ejecucion en dispositivo ("on-device") en CPU de portatil mediante ONNX int8.
+- Salida solo de texto: no incluye sintesis de voz (TTS) en la version 1.
+- No se documentan capacidades de tool calling, agentes, vision, audio nativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Traduccion en dispositivo sin conexion: el objetivo declarado de ONNX int8 permitiria integrar traduccion jemer-ingles en aplicaciones moviles para zonas con conectividad limitada, un escenario comun en Cambodia rural.
-- Atencion al cliente en jemer: una vez publicado el modelo, podria usarse para traducir mensajes de usuarios jemer a ingles para agentes o sistemas de tickets, y viceversa, siempre que se valide la calidad en dominios especificos.
-- Localizacion de contenido: traduccion de documentacion, interfaces o textos de marketing entre jemer e ingles en pipelines de publicacion, con revision humana obligatoria dada la ausencia de evaluacion.
-- Apoyo a la educacion: traduccion de materiales didacticos ingleses a jemer para estudiantes, como capa de pre-traduccion asistida por corrector humano.
-- Integracion con la familia Mano: combinacion con Sota (ASR), VoxPocket (TTS) y Chakkhu (OCR) para construir un pipeline de voz y texto multilingue en dispositivo, por ejemplo dictado en jemer con salida en ingles.
-- Herramientas de desarrollador: al ser ONNX, podria desplegarse en entornos de borde (edge) y en servicios con CPU sin GPU, reduciendo costes de infraestructura frente a APIs de traduccion comerciales.
-- Investigacion en pares de idiomas de bajos recursos: serviria como linea base ligera para experimentos de traduccion jemer-ingles con licencia abierta, una vez liberados pesos y datos de evaluacion.
+- Subtitulado en directo de conversaciones con hablantes de jemer: el sistema captura audio por microfono, transcribe con Sota y traduce con Mano hacia ingles, frances, chino o japones, mostrando subtitulos con 1-2 segundos de retraso.
+- Atencion al publico en entornos bilingues jemer-ingles: un mostrador o ventanilla puede mostrar la traduccion en pantalla mientras el operador habla, sin conexion a internet gracias a la ejecucion ONNX en CPU.
+- Herramienta de traduccion offline para portatiles: al estar pensado para CPU con cuantizacion int8, permite traducir texto entre los cinco idiomas en equipos sin GPU.
+- Accesibilidad en eventos y formacion: transcripcion y traduccion simultanea de charlas para asistentes que no comparten idioma con el ponente.
+- Integracion en aplicaciones de mensajeria o documentacion: el modelo de traduccion de texto puede usarse por separado para traducir mensajes o fragmentos entre jemer y los otros cuatro idiomas.
+- Prototipado de asistentes de voz multilingues: combinado con VoxPocket (TTS) y Sota (ASR), sirve de base para un asistente conversacional completo en jemer.
+- Investigacion en traduccion de bajos recursos: el enfoque de destilacion desde MADLAD-400 con datos de licencia abierta es un caso de estudio replicable para idiomas con pocos pares paralelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas BLEU, chrF, COMET ni comparaciones con sistemas existentes, y el repositorio no contiene pesos que permitan medirlos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no habra numeros de velocidad ni calidad hasta que se midan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos ni recuento de parametros).
-- GPU recomendadas: no disponible; el diseno apunta a CPU y dispositivos moviles, no a GPU de datacenter.
-- Compatibilidad con GPU de consumo: no verificable sin pesos; el objetivo declarado es ejecucion en CPU ordinaria y telefono.
-- Opciones de despliegue: ONNX Runtime es el runtime previsto; no se documentan vLLM, llama.cpp, Ollama ni TGI, que en general no son el entorno natural para un modelo seq2seq ONNX pequeno.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo de ~67M de parametros en ONNX int8, el autor lo orienta a CPU de portatil, sin GPU.
+- GPU recomendadas: no disponible; el diseno no requiere GPU.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer, aunque el objetivo declarado es la ejecucion en CPU.
+- Opciones de despliegue: ONNX Runtime (formato planificado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: latencia objetivo del sistema completo de 1-2 segundos por detras del hablante; no hay cifras medidas de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
 |---|---|---|---|---|---|
-| Mano-MT-Khmer | no disponible | no disponible | km, en | mano-tbd (por decidir) | sin pesos publicados |
-| NLLB-200 (Meta) | hasta 54.000 M (variantes de 600 M a 54.000 M) | no disponible en la informacion | 200 idiomas, incluye km | CC-BY-NC 4.0 en la variante grande; otras variantes con condiciones distintas | pesos publicados |
-| M2M-100 (Meta) | hasta 1.200 M | no disponible en la informacion | 100 idiomas, incluye km | licencia de Meta, uso comercial restringido | pesos publicados |
-| Helsinki-NLP opus-mt (variantes km-en) | decenas de millones por direccion | no disponible en la informacion | km, en | Apache 2.0 en la mayoria de variantes | pesos publicados |
+| Mano-MT-Khmer | ~67M (estimado) | no disponible | km, en, fr, zh, ja | mano-tbd (pendiente) | Diseno, sin pesos |
+| MADLAD-400 (referencia de destilacion) | no disponible en la informacion | no disponible | multilingue | Apache-2.0 | Publicado |
+| Whisper large-v3-turbo (ASR del pipeline) | no disponible en la informacion | no disponible | multilingue | MIT | Publicado |
 
-La comparacion es estructural: los modelos alternativos tienen pesos y evaluaciones publicadas, mientras que Mano-MT-Khmer es, a dia de hoy, un repositorio de intenciones. Cualquier afirmacion sobre calidad relativa seria especulativa.
+No se dispone de datos de rendimiento para comparar Mano-MT-Khmer con alternativas de traduccion de su misma categoria; la comparativa se limita a los componentes citados en la model card.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos; no es utilizable para inferencia ni para evaluacion.
-- La licencia final esta sin decidir ("mano-tbd"), lo que impide planificar uso comercial o redistribucion.
-- No hay datos de evaluacion, por lo que se desconoce la calidad de traduccion, el riesgo de alucinacion y el comportamiento en dominios especializados.
-- El corpus de entrenamiento esta en fase de recopilacion; la composicion y la cobertura de dominios (legal, medico, tecnico) son desconocidas.
-- Al entrenarse desde cero con recursos presumiblemente limitados, es esperable un sesgo hacia dominios genericos y posibles deficiencias en terminologia especializada, aunque esto no puede confirmarse sin pesos.
-- El tokenizador de cluster jemer reutilizado de otros modelos de la familia puede imponer limitaciones en la cobertura de variantes ortograficas o de transliteracion.
-- No hay garantia de soporte para otras variantes del jemer ni para mezcla de codigo (code-switching) jemer-ingles.
-- El nombre de licencia "mano-tbd" no corresponde a ninguna licencia OSI conocida; debe tratarse como no licenciado hasta que se publique una licencia concreta.
+- El repositorio no contiene pesos: es unicamente una especificacion de diseno; no puede usarse en produccion.
+- La licencia esta sin decidir ("mano-tbd"), por lo que no se garantiza el uso comercial hasta la primera release.
+- El tamano de 67M de parametros es una estimacion del autor, no una medicion.
+- La longitud de contexto no esta documentada.
+- La calidad de traduccion en jemer dependera de la disponibilidad de pares paralelos con licencia abierta, que el autor indica que esta recopilando.
+- El sistema depende de terceros para el ASR (Sota para jemer, Whisper large-v3-turbo para el resto) y de Silero VAD; los errores de transcripcion se propagan a la traduccion.
+- No hay sintesis de voz en la version 1.
+- No se han publicado evaluaciones de sesgos, alucinacion ni robustez.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/muyleanging/Mano-MT-Khmer
-- Familia Mano, ASR (Sota): https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX
-- Familia Mano, OCR (Chakkhu): https://muyleanging.github.io/chakkhu-web/
-- Familia Mano, captioning (Tossana): https://huggingface.co/muyleanging/Tossana-Caption-Khmer
-- Familia Mano, teclado (Akkhara): https://muyleanging.github.io/akkhara-web/
-- Familia Mano, TTS (VoxPocket): https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer
-- Perfil del autor: https://huggingface.co/muyleanging
+- Hugging Face: https://huggingface.co/muyleanging/Mano-MT-Khmer
+- Sota-ASR-Khmer-ONNX: https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX
+- Chakkhu (OCR): https://muyleanging.github.io/chakkhu-web/
+- Tossana-Caption-Khmer: https://huggingface.co/muyleanging/Tossana-Caption-Khmer
+- Akkhara (teclado): https://muyleanging.github.io/akkhara-web/
+- VoxPocket-TTS-Khmer: https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer

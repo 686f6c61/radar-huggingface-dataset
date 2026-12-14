@@ -58,61 +58,61 @@
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Accuracy@1",
-      "value": 0.412
+      "value": 0.496
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Accuracy@5",
-      "value": 0.724
+      "value": 0.752
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Accuracy@10",
-      "value": 0.79
+      "value": 0.826
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Precision@1",
-      "value": 0.412
+      "value": 0.496
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Precision@10",
-      "value": 0.13340000000000002
+      "value": 0.1484
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Recall@1",
-      "value": 0.22725458419576067
+      "value": 0.27021602450983256
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Recall@10",
-      "value": 0.5691085417792848
+      "value": 0.613898684642957
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Ndcg@10",
-      "value": 0.46656545404654026
+      "value": 0.522167070445377
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Mrr@10",
-      "value": 0.5418698412698413
+      "value": 0.6051920634920633
     },
     {
       "task": "Rank Zero IR",
       "dataset": "legal val",
       "metric": "Cosine Map@100",
-      "value": 0.38442277717039014
+      "value": 0.4419492117560845
     }
   ],
   "sources": []

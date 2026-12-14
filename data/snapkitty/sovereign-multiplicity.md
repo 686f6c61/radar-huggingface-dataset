@@ -2,69 +2,85 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/sovereign-multiplicity` no contiene un modelo de inteligencia artificial, sino una biblioteca de funciones matemáticas implementada en C++20. Se trata de un functor denominado `Multiplicity` que calcula potencias con exponente racional (p/q) sobre enteros sin signo de 64 bits, incluyendo detección de desbordamiento y raíces n-ésimas mediante búsqueda binaria con refinamiento de Newton. El autor es el colectivo SnapKitty, que lo presenta como parte de un ecosistema más amplio llamado "Sovereign Compute Architecture". Aunque está alojado en Hugging Face, su naturaleza es puramente software de cálculo numérico, no un modelo de aprendizaje automático. La relevancia actual radica en su enfoque en la corrección y la determinismo, con una licencia propia ("Sovereign Source License") que restringe su uso comercial sin permiso explícito.
+sovereign-multiplicity es una biblioteca de C++20 publicada por el usuario Snapkitty (SnapKitty Collective LLC) en Hugging Face. A pesar de estar alojada en un repositorio de modelos, no se trata de un modelo de lenguaje: es un functor de multiplicidad que implementa exponenciación con exponente racional sobre enteros de 64 bits, detección de desbordamiento y cálculo de raíces n-ésimas mediante búsqueda binaria. El paquete incluye el tipo `Rational64 { p: i64, q: i64 }` con reducción automática por algoritmo de Euclides.
+
+El objetivo declarado es proporcionar aritmética determinista y segura frente a overflow dentro del ecosistema SnapKitty, con un conjunto de invariantes explícitos: determinismo, ausencia de recursión y forma canónica de los racionales. La relevancia práctica es acotada: se trata de una utilidad matemática de propósito específico, no de un sistema de IA generativa, y no ofrece capacidades de texto, código, visión ni razonamiento.
+
+La ficha de Hugging Face registra cero descargas y cero likes, licencia AGPL-3.0 con opción de licencia comercial propietaria, y etiquetas de verificación formal y C++. No se dispone de información sobre arquitectura de red neuronal, parámetros, contexto ni datos de entrenamiento, porque el artefacto no es un modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (biblioteca de funciones matemáticas en C++20) |
-| Parametros totales | No disponible (no es un modelo de redes neuronales) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no procesa texto) |
-| Tipos de cuantizacion | No disponible (no es un modelo de pesos) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Sovereign Source License (ver SOVEREIGN.md) |
-| Formato de pesos | No aplica (código fuente C++ y binarios compilados) |
+| Arquitectura | Biblioteca de C++20; functor aritmético (no es una red neuronal) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible (no aplica; el código y la documentación están en inglés) |
+| Licencia | AGPL-3.0, con licencia comercial propietaria alternativa de SnapKitty Collective LLC |
+| Formato de pesos | no disponible (código fuente C++ y binarios compilados con CMake; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado con datos. La "arquitectura" se refiere al diseño del software: un functor que recibe una base (`uint64`) y un exponente racional (`Rational64` con numerador y denominador `i64`). Internamente reduce la fracción usando el algoritmo de Euclides para el máximo común divisor, luego distingue tres casos: exponente entero (q=1) mediante exponenciación binaria O(log n), raíz n-ésima (q>1) con búsqueda binaria y refinamiento de Newton, y verificación de desbordamiento mediante análisis de ancho de bits antes de la operación. No hay entrenamiento, ni dataset, ni RLHF. La implementación es iterativa, sin recursión, y garantiza determinismo y canonicidad en las fracciones.
+El componente central es la clase `Multiplicity`, que recibe una base `uint64` y un exponente `Rational64(p/q)` y devuelve un resultado `uint64` junto con un indicador booleano de overflow. El flujo interno reduce la fracción mediante el máximo común divisor (algoritmo de Euclides), distingue el caso de exponente entero (exponenciación binaria en O(log n)), aplica búsqueda binaria con refinamiento de Newton para raíces n-ésimas y ejecuta una comprobación de ancho de bits antes de calcular para anticipar desbordamientos. Los exponentes negativos se resuelven como `1 / base^(p/q)` con división entera, de modo que `2^(-1)` devuelve 0.
+
+No existe entrenamiento, dataset, RLHF ni ajuste alguno: el artefacto es código determinista escrito a mano. Las invariantes declaradas son determinismo (misma entrada, misma salida), seguridad frente a overflow, forma canónica de los racionales y ausencia total de recursión. La model card incluye un diagrama ASCII del pipeline y una tabla de detalles de implementación, pero no documenta benchmarks de rendimiento ni comparaciones con bibliotecas aritméticas consolidadas.
 
 ## Capacidades
 
-- Cálculo de potencias con exponente entero (positivo o negativo) sobre enteros de 64 bits.
-- Cálculo de raíces cuadradas, cúbicas y n-ésimas de enteros.
-- Detección de desbordamiento (overflow) para resultados que exceden `UINT64_MAX`.
-- Reducción automática de fracciones racionales mediante el algoritmo de Euclides.
-- Operaciones deterministas: misma entrada produce siempre la misma salida.
-- No soporta generación de texto, razonamiento, código, visión, tool calling ni agentes, al no ser un modelo de IA.
+- Exponenciación entera de base `uint64` con exponente racional `p/q` y reducción automática de la fracción.
+- Cálculo de raíces cuadradas, cúbicas y n-ésimas mediante búsqueda binaria con refinamiento de Newton.
+- Detección de desbordamiento previa al cálculo mediante análisis de ancho de bits, devolviendo un flag booleano en lugar de un resultado corrupto.
+- Manejo de exponentes negativos con división entera (truncamiento hacia cero).
+- Interfaz de línea de comandos de demostración: `./multiplicity 27 1/3` imprime `27^(1/3) = 3`.
+- Suite de pruebas con 8 casos declarados como correctos, ejecutable con `--verbose`.
+- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Cálculo numérico en sistemas embebidos: el functor puede integrarse en firmware para calcular raíces o potencias sin depender de librerías de coma flotante, ahorrando recursos y garantizando precisión entera.
-- Verificación de integridad en protocolos criptográficos: la detección de overflow y el determinismo son útiles para validar operaciones aritméticas en implementaciones de bajo nivel.
-- Herramientas de análisis matemático: puede usarse como componente en calculadoras científicas o software de álgebra simbólica para operaciones con enteros grandes.
-- Educación y demostración: el código sirve como ejemplo didáctico de algoritmos de exponenciación binaria, búsqueda binaria y reducción de fracciones.
-- Pruebas de software: los 8 tests incluidos permiten validar el comportamiento en casos límite, útil para entornos de integración continua.
-- Base para extensiones: al ser una biblioteca C++ modular, puede ampliarse para soportar otros tipos numéricos o exponentes racionales con mayor precisión.
+- Aritmética de precisión en pipelines de verificación formal: el functor puede integrarse como primitiva en comprobadores que necesiten elevar enteros a potencias racionales con garantía de no desbordamiento, usando el flag `overflow` para descartar ramas inválidas.
+- Cálculo de raíces en algoritmos numéricos embebidos: sistemas con requisitos de determinismo estricto (por ejemplo, control industrial o simulación reproducible) pueden usar la raíz n-ésima por búsqueda binaria en lugar de funciones de coma flotante dependientes de la plataforma.
+- Normalización de ratios y escalados: la reducción canónica de `Rational64` sirve para mantener ratios exactos en cálculos de conversión de unidades o escalado de magnitudes sin acumular error de redondeo.
+- Sustituto seguro de `pow` en código C++ crítico: en lugar de confiar en el comportamiento indefinido del desbordamiento de enteros, el llamador recibe un booleano explícito y puede gestionar el error.
+- Docencia y ejemplos de aritmética exacta: el binario de demostración y los tests sirven como material didáctico para ilustrar exponenciación binaria, gcd y búsqueda de raíces.
+- Componente de build en proyectos CMake: se integra mediante `cmake .. && make -j$(nproc)` en proyectos que ya usen C++20 y necesiten una dependencia pequeña y auditable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye mediciones de rendimiento ni comparaciones con otras implementaciones. Se puede inferir que la complejidad es O(log n) para la exponenciación entera y O(log n) para la búsqueda binaria de la raíz, pero no hay datos empíricos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara 8 tests superados y las complejidades algorítmicas teóricas (exponenciación binaria O(log n), búsqueda binaria para raíces), sin cifras de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni aceleración especial; es una biblioteca de CPU.
-- Compilador C++20 compatible (GCC, Clang, MSVC) y CMake para la construcción.
-- Memoria mínima: el código usa estructuras pequeñas (`Rational64`, `uint64`), por lo que cabe en microcontroladores con poca RAM.
-- Despliegue: se compila como ejecutable o biblioteca estática; no hay opciones de inferencia como vLLM u Ollama.
-- Latencia: despreciable para operaciones individuales; el rendimiento depende del hardware, pero es adecuado para tiempo real en sistemas embebidos.
+- VRAM: no aplica; es una biblioteca de CPU sin aceleración por GPU.
+- GPU recomendadas: ninguna; no hay soporte CUDA, ROCm ni Metal documentado.
+- GPU de consumo: irrelevante para este artefacto.
+- Despliegue: compilación con CMake y un compilador compatible con C++20 (GCC, Clang o MSVC). No hay integración con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; dependen del tamaño de los operandos y del hardware, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos de IA comparables porque este repositorio no es un modelo de aprendizaje automático. En el ámbito de bibliotecas matemáticas, podría compararse con `boost::multiprecision` o `GMP`, pero no se dispone de datos de rendimiento para establecer una comparación objetiva.
+| Aspecto | sovereign-multiplicity | Boost.Multiprecision | GMP (GNU MP) | std::pow (enteros) |
+|---|---|---|---|---|
+| Tipo de artefacto | Biblioteca C++20 específica | Biblioteca C++ header-only | Biblioteca C/C++ de precisión arbitraria | Función de la biblioteca estándar |
+| Exponente racional | Sí, `Rational64` | Sí, vía adaptadores | Sí, con funciones `mpq` | No (solo coma flotante) |
+| Detección de overflow | Explícita, previa al cálculo | Depende del tipo | Precisión arbitraria (no aplica) | Comportamiento indefinido en enteros |
+| Licencia | AGPL-3.0 + comercial | Boost Software License | LGPLv3 / GPLv2 | Estándar C++ |
+| Madurez y adopción | 0 descargas, 0 likes | Ampliamente adoptada | Estándar de facto | Universal |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede procesar lenguaje, imágenes ni audio; su uso se limita a cálculo numérico.
-- Solo opera con enteros de 64 bits sin signo; exponentes negativos se tratan mediante división entera, lo que puede dar resultados inexactos (por ejemplo, `2^(-1)` devuelve 0).
-- La licencia "Sovereign Source License" es restrictiva: no se especifican los términos exactos en el README, pero el nombre sugiere que el uso comercial requiere autorización explícita. Se recomienda revisar el archivo `SOVEREIGN.md` antes de cualquier uso.
-- No hay garantía de soporte ni mantenimiento; el repositorio tiene 0 descargas y 0 likes, lo que indica un proyecto muy reciente o poco difundido.
-- La documentación es escasa: no se detallan los límites de la búsqueda binaria para raíces de números muy grandes, ni el comportamiento en casos extremos como base 0 o exponente 0.
+- No es un modelo de IA: no genera texto, no razona, no procesa lenguaje natural ni imágenes. Cualquier expectativa de uso como LLM es incorrecta.
+- Precisión limitada a `uint64` (y `i64` en el numerador y denominador del racional); no hay precisión arbitraria.
+- Los exponentes negativos se truncan a cero por división entera, lo que puede sorprender a quien espere aritmética racional exacta.
+- La licencia AGPL-3.0 impone obligaciones de compartición de código fuente, incluido el uso en red; el uso comercial propietario requiere una licencia de pago de SnapKitty Collective LLC.
+- Proyecto sin adopción verificable (cero descargas y cero likes en el momento de la consulta), sin auditoría externa ni historial público de incidencias.
+- Ausencia de benchmarks frente a alternativas consolidadas como GMP o Boost.Multiprecision, por lo que no hay evidencia publicada de corrección más allá de los 8 tests declarados.
+- El repositorio mezcla metadatos de Hugging Face propios de un modelo con el contenido real de una biblioteca, lo que puede inducir a error en pipelines automatizados de descubrimiento de modelos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/sovereign-multiplicity
-- Paper asociado (DOI): https://doi.org/10.5281/zenodo.21132094
-- ORCID del autor: https://orcid.org/0009-0006-1916-5245
+- Hugging Face: https://huggingface.co/Snapkitty/sovereign-multiplicity
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/sovereign-multiplicity
+- Contacto para licencia comercial: A.parr@belespritdaccord.uk
+- Estándar C++20: https://isocpp.org/

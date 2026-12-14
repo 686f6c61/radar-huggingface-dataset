@@ -2,112 +2,119 @@
 
 ## Resumen
 
-`gemma3-270m-continual-memory` es un artefacto de investigación publicado por el usuario jordanrburger que implementa una memoria lateral externa de tipo key-value sobre el modelo base `google/gemma-3-270m`, que permanece completamente congelado. No se trata de un fine-tune convencional: los pesos de Gemma 3 no se modifican y el repositorio contiene los adaptadores de memoria, los calibradores y los artefactos de evaluación de un harness reproducible para almacenamiento factual continuo en una sola pasada y sin parser sintáctico.
+`gemma3-270m-continual-memory` es un checkpoint experimental publicado por el usuario jordanrburger que adapta el modelo base `google/gemma-3-270m` mediante una arquitectura de memoria lateral externa denominada `OnlineSlotDAM`. El modelo mantiene congelados los pesos de Gemma 3 270M y añade una tabla dinámica clave-valor entrenada para almacenar y recuperar asociaciones sujeto-relación-valor (por ejemplo, "persona X vive en ciudad Y") sin modificar el prompt. Se inscribe en la línea de investigación de memorias externas tipo GRACE, Larimar, MEMOIR y SERAC, orientada al aprendizaje continuo y la edición de modelos sin reentrenamiento.
 
-El método, denominado `OnlineSlotDAM`, se sitúa en la línea de las arquitecturas de memoria lateral desacoplada (GRACE, Larimar, MEMOIR, SERAC, WISE) y combina una clave de sujeto aprendida mediante InfoNCE multi-positivo, una clave de relación derivada de residuales de la última capa con centrado bayesiano en línea, y un valor basado en el primer token de la respuesta en el espacio de unembedding. El trabajo reporta entre un 86,1 % y un 86,7 % de recall sobre paráfrasis no vistas en mundos sintéticos, con una deriva KL mínima sobre texto genérico (TinyStories).
+El interés del checkpoint es doble: por un lado, explora mecanismos de memoria asociativa inspirados en redes neuronales de picos (`Ternary-Spike`) y en atención factorizada cúbica; por otro, su model card documenta de forma explícita un resultado negativo: frente a un recuperador por embeddings con deduplicación por valor más reciente, la memoria pierde en correcciones (74,4 % vs 67,9 % a 1k hechos y 68,7 % vs 62,8 % a 5k, ganando el baseline en 9 de 10 semillas). El checkpoint solo mantiene ventaja en modelos prompt-limitados como el propio Gemma 3 270M, cuya ventana deslizante local de 512 tokens en 15 de 18 capas apenas permite leer hechos en contexto.
 
-Es relevante ahora porque documenta de forma transparente tanto los resultados positivos como los hallazgos negativos: el alcance se limita al primer token de respuesta, los mundos son sintéticos y el ahorro de compresión anunciado afecta solo a las claves de 320 dimensiones. El modelo base tiene 270 millones de parámetros y una ventana de contexto que no se detalla en la información proporcionada.
+Se trata por tanto de un artefacto de investigación con alcance acotado: evaluación sobre mundos sintéticos de 240 personas y 3 relaciones, métricas de primer token, y sin benchmarks abiertos. No está pensado como modelo de producción generalista, sino como evidencia reproducible de una hipótesis sobre memorias laterales en modelos pequeños.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3 270M) congelado + memoria lateral key-value externa (OnlineSlotDAM) |
-| Parámetros totales | 270 M (modelo base); los adaptadores de memoria no se cuantifican en la información disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; evaluación realizada en MPS `float32`; claves ternarias con signo al 70 % de silencio |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer Gemma 3 270M congelado + memoria lateral externa `OnlineSlotDAM` (tabla clave-valor dinámica con `KeyNet` de atención causal, clave de relación por residuo `H[17]` y lectura por atención factorizada cúbica) |
+| Parametros totales | 270M en el modelo base; parámetros adicionales de la memoria no disponibles en la información proporcionada |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana deslizante local de 512 tokens en 15 de 18 capas del modelo base; la memoria lateral no consume tokens de prompt |
+| Tipos de cuantizacion | No disponible (el repositorio publica safetensors en precisión original) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | Safetensors (`calib_v1.safetensors` con `bg_bank` de 2.048 entradas; `calib_v2.safetensors` con 4.096 entradas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-3-270m`, un transformer denso de 270 millones de parámetros que se mantiene congelado con cero actualizaciones de pesos. Sobre él se monta `OnlineSlotDAM`, una tabla dinámica de clave-valor con cuatro componentes: una `KeyNet` de atención causal con pooling que proyecta residuales blanqueados de la capa 12 (640 → 320 dimensiones) en una clave de sujeto, entrenada con InfoNCE multi-positivo de último token sobre 9 relaciones disjuntas y 600 nombres sintéticos extraídos de aproximadamente 1,36 × 10^13 pares de dos sílabas, más un margen de prosa genérica; una clave de relación sin entrenar tomada del residual de la última capa (H[17], 640 dimensiones) y centrada con una media corriente bayesiana en línea; un valor que almacena el unembedding unitario del primer token de respuesta; y una compuerta de familiaridad del sujeto que modula la lectura.
+El modelo base es Gemma 3 270M, un transformer decoder-only de Google con atención local deslizante de 512 tokens en 15 de sus 18 capas. Sobre él se añade `OnlineSlotDAM`, una memoria lateral que mantiene los pesos del base congelados y opera en tres componentes. La clave de sujeto (`S`) la produce un `KeyNet` de atención causal con pooling (640 → 320 dimensiones) que consume residuos de la capa 12 en el último token del prompt, previamente blanqueados; se entrena con InfoNCE multi-positivo de último token sobre 9 relaciones disjuntas y 600 nombres sintéticos extraídos de ~1,36 × 10^13 pares de dos sílabas, más un margen de prosa genérica (`l_gen`), sin etiquetas de span de sujeto. La clave de relación (`R`) es el residuo de la última capa `H[17]` (640 dimensiones) centrado por una media corriente bayesiana online (`mu_r`), que aporta +4,3 puntos sobre centrado estático y +20,3 sobre `RawH17` sin centrar, mientras que un `RelNet` aprendido sobreajustaba al 56,4 %.
 
-La lectura usa atención factorizada cúbica `relu(S·Ks)^3 * relu(R·Kr)` con `beta=200`, sumada a H[17] con un `alpha` del 6 % al 10 % de la norma residual típica. La escritura aplica una regla delta con período refractario de más de 8 tokens sobre slots coincidentes y, en caso contrario, asigna un slot nuevo salvo que el banco de fondo (`bg_bank`, 2.048 entradas en `v1` y 4.096 en `v2`) marque la clave como prosa genérica. No se reporta RLHF ni DPO; el entrenamiento se limita a la `KeyNet` y a los calibradores. Los umbrales se ajustaron exclusivamente sobre `VAL_SEED=200` y se congelaron para los tests.
+El valor almacenado (`V`) es el vector de unembedding unitario del primer token de la respuesta (`U[tok_ids[0]]`), y la lectura usa atención factorizada cúbica `relu(S·Ks)^3 * relu(R·Kr)` con `beta=200`, condicionada por una compuerta de familiaridad del sujeto (`fam >= thr_s0`) y sumada a `H[17]` con `alpha ≈ 6 %–10 %` de la norma típica del residuo. La escritura aplica una regla delta refractaria (más de 8 tokens) sobre ranuras `(tau_s_m, tau_r_m)` coincidentes, con asignación de nueva ranura salvo que el `bg_bank` marque la clave como prosa genérica. El entrenamiento se realizó sobre mundos sintéticos de 240 personas y 3 relaciones (`city`, `job`, `pet`), con evaluación limitada al primer token de respuesta.
 
 ## Capacidades
 
-- Almacenamiento factual continuo en una sola pasada sin parser sintáctico ni etiquetas de span de sujeto en entrenamiento ni inferencia.
-- Recall de paráfrasis no vistas sobre hechos sintéticos: 86,1 %–86,7 % (rango por semilla 83,7–88,6 %).
-- Resistencia a distractores: 85,9 %–86,3 % de recall absoluto tras 16.000 tokens de distractor en streaming (99,8 % de retención relativa).
-- Compresión de claves mediante claves ternarias con signo al 70 % de silencio: 82,2 % de recall (rango 79,1–84,4 %) con feedback de error cuantizado en signo.
-- Edición de modelo sin modificar pesos: la memoria se escribe y sobrescribe en la tabla lateral, no en los parámetros de Gemma.
-- Preservación del comportamiento base: KL de 0,00020–0,00110 sobre 20.000 tokens de TinyStories con la compuerta de familiaridad prácticamente cerrada.
-- Integración con mecanismos de sorpresa tipo Titans (`tau_surp=4.0`) en la evaluación T3.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento; el alcance es exclusivamente memoria factual de primer token.
+- Recuperación de asociaciones sujeto-relación-valor en contextos sintéticos controlados (ciudad, trabajo, mascota) sin consumir tokens de prompt.
+- Almacenamiento y sobrescritura de hechos actualizados mediante regla delta refractaria, con ventana de 8 tokens entre escrituras.
+- Corrección de hechos previamente almacenados cuando el sujeto es conocido y la relación está dentro del conjunto entrenado.
+- Recall de primer token del 86,1 %–86,7 % en variante `Float-Delta` y 82,2 % en variante `Ternary-Spike`, frente al 7,6 %–7,9 % del modelo base leyendo los mismos hechos en contexto.
+- Generación de texto multi-token limitada: la decodificación de nombres inventados de varias piezas baja al 16 %–18 % de acierto exacto sin decodificación de cadena de seguimiento.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (solo inglés).
+- Modo thinking, visión o audio: no disponibles.
+- Edición de conocimiento sin reentrenamiento del modelo base, gracias a la separación entre pesos congelados y tabla de memoria.
 
 ## Casos de uso
 
-- Investigación en edición de conocimiento: servir como banco de pruebas reproducible para comparar memorias laterales (GRACE, Larimar, MEMOIR) sin reentrenar el modelo base, gracias a los artefactos de 5 semillas incluidos.
-- Actualización de hechos sin reentrenamiento: en un asistente desplegado, escribir nuevos pares sujeto-relación en la tabla lateral en lugar de hacer fine-tuning, manteniendo los pesos de Gemma intactos y la licencia MIT.
-- Evaluación de robustez frente a distractores: usar el harness T2-noise para medir cuánto degrada el recall la introducción de 16.000 tokens de ruido en streaming antes de adoptar una técnica similar en producción.
-- Estudio de cuantización de claves: emplear la variante `Ternary-Spike` (claves ternarias con signo, 70 % de silencio) para analizar el compromiso entre compresión de memoria y recall (82,2 % frente a 86,1–86,7 % en coma flotante).
-- Análisis de olvido catastrófico y retención: usar la métrica KL sobre TinyStories para cuantificar cuánto altera una memoria lateral el comportamiento del modelo base en texto genérico.
-- Docencia y reproducción de papers: el repositorio GitHub y el Space interactivo permiten reproducir los resultados de 5 semillas en hardware de consumo (evaluación en MPS `float32`), lo que facilita su uso en cursos de interpretabilidad y memorias externas.
-- Prototipado de asistentes con memoria de hechos de usuario: almacenar atributos de persona (ciudad, trabajo, mascota) en slots y recuperarlos por paráfrasis, con la advertencia de que el alcance actual es sintético y de primer token.
+- Investigación reproducible sobre memorias laterales en modelos pequeños: el checkpoint sirve como artefacto de referencia para replicar los experimentos de `OnlineSlotDAM` sobre Gemma 3 270M con los ficheros `calib_v1.safetensors` y `calib_v2.safetensors`, comparando variantes `Float-Delta` y `Ternary-Spike`.
+- Evaluación de baselines de recuperación frente a memorias asociativas: útil para contrastar un recuperador por embeddings con deduplicación por valor más reciente contra la memoria en tareas de corrección de hechos, replicando el resultado negativo documentado (74,4 % vs 67,9 % a 1k).
+- Estudio de compuertas de familiaridad y control de alucinación: permite analizar cómo la compuerta `fam >= thr_s0` bloquea consultas de baja superposición (31,1 % bloqueadas frente a 43,5 % de la memoria) y medir el compromiso entre cobertura y precisión.
+- Experimentación con decodificación de cadena (`F8 chain_bias`): escenario para probar cómo el bloqueo de la cadena de tokens almacenada eleva el acierto exacto en nombres de varias piezas del 12,6 % al 67,4 %, a costa de aumentar las fugas hacia relaciones no almacenadas.
+- Análisis de neutralidad y localidad en edición de modelos: reproducción de las pruebas `T4` de divergencia KL antes y después del flujo de 16k tokens, para estudiar la degradación de la neutralidad (KL 0,14–0,57 tras `T3`).
+- Prototipado de asistentes con memoria de usuario en dominios muy acotados: en un escenario de una sola relación de un solo token (por ejemplo, ciudad de residencia) y con sujetos dentro del vocabulario entrenado, la memoria ofrece recall alto sin coste de prompt, aunque con las limitaciones de fuga documentadas.
+- Docencia y divulgación sobre resultados negativos en IA: el checkpoint y su informe técnico constituyen un caso ejemplar de pre-registro, comparación honesta contra baselines y publicación de hallazgos adversos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre semillas 0 a 4 con Gemma 3 270M en MPS `float32`. Umbrales ajustados en `VAL_SEED=200` y congelados para test.
+Los datos disponibles proceden de la model card y se refieren a exact match del primer token de respuesta sobre mundos sintéticos, salvo donde se indica generación multi-token.
 
-| Método | Sin parser | T1 held_free [min–max] | T1 held_cons | T2 over_new | T3 abs (ret) | T4 KL (gate_open) |
-|---|---|---|---|---|---|---|
-| Base-ZeroShot | — | no disponible en el extracto | no disponible | no disponible | no disponible | no disponible |
-| OnlineSlotDAM (float) | Sí | 86,1–86,7 % [83,7–88,6 %] | no disponible en el extracto | no disponible | 85,9–86,3 % (99,8 %) | 0,00020–0,00110 |
-| OnlineSlotDAM (Ternary-Spike) | Sí | 82,2 % [79,1–84,4 %] | no disponible en el extracto | no disponible | no disponible | 0,00105 (2/20.000 tokens) |
+| Benchmark | Resultado | Referencia / baseline | Notas |
+|---|---|---|---|
+| Recall primer token, `Float-Delta` (Gemma 3 270M) | 86,1 %–86,7 % | Modelo base leyendo en contexto: 7,6 %–7,9 % | 0 tokens añadidos al prompt |
+| Recall primer token, `Ternary-Spike` (Gemma 3 270M) | 82,2 % | Modelo base en contexto: 7,6 %–7,9 % | Variante con pesos ternarios y spikes |
+| Correcciones a 1k hechos (Qwen2.5-1.5B-Instruct) | 67,9 % | Embedding retrieval con dedup: 74,4 % | Memoria −6,5 pts; baseline gana 9/10 semillas |
+| Correcciones a 5k hechos (Qwen2.5-1.5B-Instruct) | 62,8 % | Embedding retrieval con dedup: 68,7 % | Memoria −5,9 pts |
+| Paráfrasis difíciles a 1k, con compuerta | 43,5 % | Embedding retrieval con compuerta: 57,2 % | Memoria −13,6 pts frente a retrieval sin compuerta |
+| Paráfrasis difíciles a 1k, compuerta de daño | 31,1 % bloqueadas | Memoria: 43,5 % bloqueadas | La ventaja de +12,4 pts viene del bloqueo |
+| Generación multi-token de nombres inventados | 16 %–18 % EM | Primer token: 76 %–85 % | Sin `F8 chain_bias` |
+| Generación con `F8 chain_bias` | 67,4 % EM | 12,6 % sin cadena | Aumenta fugas: 81 % nombre, 57 % cerrada |
+| Fugas en relaciones no almacenadas (post-`T3`) | 93 % | — | Compuerta solo-sujeto abre en 97 %–99 % de sondas |
+| Divergencia KL en prosa no relacionada (pre-`T3`) | 0,00020–0,00110 | — | Sobre 20.000 tokens TinyStories |
+| Divergencia KL en prosa no relacionada (post-`T3`) | 0,14–0,57 | — | Pérdida de neutralidad |
+| `F9 cb_rk` (clave de relación entrenada) | Fugas cerradas 6,8 % | 57,3 % sin `cb_rk` | Fugas de nombre permanecen en 68,3 % |
+| `F10` sondas de nombre no vistas | 82,3 % colapsan a `pet` | — | Confirmación de colapso |
 
-Ablaciones reportadas: el centrado bayesiano en línea de la clave de relación aporta +4,3 puntos frente al centrado estático y +20,3 puntos frente a `RawH17` sin centrar; una `RelNet` aprendida sobreajusta y se queda en 56,4 %. En T2-noise, `Scalar-PESP` (0,7433 / 0,7322) y `Spike-PESP` (0,7344 / 0,7389) rinden de forma muy similar. La coincidencia de claves dispersas en NumPy sin acelerar es entre 172 y 593 veces más lenta en CPU (65,6–225,2 ms frente a 0,38 ms con `SGEMM` de BLAS). No se han publicado resultados en benchmarks abiertos como CounterFact, zsRE o EasyEdit en la información disponible.
+No se han publicado resultados en benchmarks abiertos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 270 M en `float32` ocupa aproximadamente 1,1 GB de pesos; en `float16` o `bfloat16`, unos 0,55 GB. La memoria lateral añade una tabla de slots cuyo tamaño depende del número de hechos almacenados y no se cuantifica en la información disponible.
-- GPU recomendadas: cualquier GPU con al menos 2–4 GB de VRAM para el modelo base; la evaluación del autor se ejecutó en Apple MPS con `float32`. Para el harness completo con 5 semillas y baseline se recomienda una GPU de 8 GB o superior.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, así como en Apple Silicon vía MPS.
-- Opciones de despliegue: PyTorch nativo (librería declarada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el pipeline no está disponible en la model card.
-- Latencia y throughput: no disponibles para inferencia estándar. Sí se reporta que la coincidencia de claves dispersas sin acelerar tarda 65,6–225,2 ms por consulta en CPU frente a 0,38 ms con `SGEMM`, lo que condiciona el diseño de producción.
+- VRAM estimada para inferencia: el modelo base de 270M ocupa aproximadamente 0,54 GB en fp16 y ~0,27 GB en int8; el tamaño del repositorio figura como 0,0 GB, lo que sugiere pesos de memoria de pequeño tamaño, pero la cifra exacta no está disponible.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM puede alojar el modelo base; para experimentación con la memoria lateral y los flujos de 16k tokens se recomienda RTX 3090, RTX 4090, A100 o H100 por margen de memoria y velocidad.
+- Cabe en GPU consumer: sí, en GTX 1660, RTX 3060, RTX 4060 y superiores.
+- Opciones de despliegue: el repositorio usa PyTorch y safetensors con código propio en `code/online_slotdam.py`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y la memoria lateral requeriría integración personalizada en cualquiera de ellos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Memoria externa | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma3-270m-continual-memory | 270 M (base congelado) | no disponible | Memoria lateral key-value sobre Gemma 3 | MIT | Hugging Face |
-| GRACE (paper) | Depende del base | no disponible | Codebook discreto por capa con compuerta de radio | no disponible | Paper |
-| Larimar (paper) | Depende del base | no disponible | Memoria episódica externa sin gradientes y detector de alcance | no disponible | Paper |
-| MEMOIR (paper) | Depende del base | no disponible | Clave residual dispersa top-k con compuerta de solapamiento | no disponible | Paper |
-| WISE (paper) | Depende del base | no disponible | Memoria lateral con compuerta | no disponible | Paper |
+| `jordanrburger/gemma3-270m-continual-memory` | 270M base + memoria lateral | 512 tokens locales (15/18 capas) | `OnlineSlotDAM` (tabla KV dinámica) | MIT | Hugging Face, 89 descargas |
+| `google/gemma-3-270m` | 270M | 512 tokens locales | No | Gemma Terms | Hugging Face |
+| GRACE (paper) | Depende del base | Depende del base | Codebook de adaptadores | Según implementación | Paper arXiv 2211.11031 |
+| Larimar (paper) | Depende del base | Depende del base | Memoria episódica de valores | Según implementación | Paper arXiv 2403.11901 |
+| SERAC (paper) | Depende del base | Depende del base | Scope de editores | Según implementación | Paper arXiv 2206.06520 |
 
-La comparación directa de rendimiento con estos métodos no está disponible en la información proporcionada, ya que el autor los cita como trabajo previo y no como baseline numérico en el extracto. El propio autor señala CounterFact, zsRE y EasyEdit GRACE/WISE como evaluación pendiente.
+La comparación directa con modelos de propósito general no resulta significativa: este checkpoint no compite en benchmarks abiertos, sino en tareas sintéticas de corrección de hechos frente a baselines de recuperación. Frente a Gemma 3 270M sin memoria, la ventaja en recall de primer token es de ~78 puntos porcentuales en el escenario sintético; frente a un recuperador por embeddings con deduplicación, la memoria pierde en correcciones y en paráfrasis difíciles.
 
 ## Limitaciones y advertencias
 
-- Alcance sintético: la evaluación se limita a mundos de 240 personas y 3 relaciones (ciudad, trabajo, mascota); no hay resultados en benchmarks abiertos.
-- Solo primer token: la memoria almacena y puntúa únicamente `U[tok_ids[0]]`, no spans multi-token ni respuestas completas.
-- KL cercano a cero por la compuerta cerrada: en 20.000 tokens de TinyStories la compuerta no se abre en las semillas 0–3 y solo en 2 tokens (0,0001) en la semilla 4; esto mide preservación del comportamiento base, no calidad de la memoria en texto libre.
-- El ahorro de "16×" (80 B frente a 1.280 B) aplica solo a las claves `Ks` de 320 dimensiones; cada slot sigue almacenando `Kr0`, `V` y `Res` en coma flotante.
-- La coincidencia de claves dispersas sin acelerar es entre 172 y 593 veces más lenta que `SGEMM` en CPU, lo que limita el despliegue en producción sin optimización.
-- Idioma: solo inglés; no se documenta soporte multilingüe.
-- Riesgo de alucinación: no evaluado en la información disponible; la memoria lateral no corrige errores del modelo base fuera de los hechos almacenados.
-- Sesgos: no documentados; los nombres y relaciones son sintéticos y no se analiza sesgo demográfico.
-- Licencia MIT declarada, pero el modelo base Gemma 3 está sujeto a los términos de uso de Google; conviene verificar la compatibilidad para uso comercial.
-- Repositorio de 0,0 GB y 55 descargas: artefacto de investigación con poca adopción, sin pipeline declarado ni garantías de mantenimiento.
+- Resultado negativo central: en correcciones de hechos generadas como texto, la memoria pierde frente a un recuperador por embeddings con deduplicación por valor más reciente (−6,5 pts a 1k, −5,9 pts a 5k, 9 de 10 semillas).
+- Alcance de evaluación restringido al primer token: las tablas de recall puntúan solo `U[tok_ids[0]]`; en generación multi-token de nombres inventados el acierto exacto cae al 16 %–18 % sin decodificación de cadena.
+- Mundos sintéticos: 240 personas y 3 relaciones (`city`, `job`, `pet`); no hay validación en dominios reales ni benchmarks abiertos.
+- Pérdida de neutralidad y localidad tras el flujo de 16k tokens: la KL en prosa no relacionada pasa de 0,00020–0,00110 a 0,14–0,57, y la compuerta solo-sujeto abre en el 97 %–99 % de sondas de relaciones no almacenadas para personas almacenadas, con fuga del 93 % del valor almacenado.
+- Colapso de sondas de nombre no vistas: el 82,3 % de las sondas de nombre no visto colapsan sobre `pet` (`F10`).
+- Fugas persistentes: `F9 cb_rk` reduce las fugas cerradas del 57,3 % al 6,8 %, pero las fugas de nombre permanecen en el 68,3 % y la KL post-`T3` sube a 0,184.
+- Riesgo de alucinación en consultas fuera de distribución: la compuerta de familiaridad solo mitiga parcialmente; la memoria puede devolver valores almacenados para relaciones no consultadas.
+- Idioma: solo inglés; no hay evaluación multilingüe.
+- Licencia MIT declarada por el autor, pero el modelo base Gemma 3 270M está sujeto a los Gemma Terms de Google; verificar compatibilidad antes de uso comercial.
+- No apto para producción generalista: es un artefacto de investigación con dependencias de código propio (`code/online_slotdam.py`) y sin integración documentada en servidores de inferencia estándar.
+- Sesgos conocidos: no documentados en la información proporcionada, más allá de los derivados del corpus sintético de nombres de dos sílabas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jordanrburger/gemma3-270m-continual-memory
-- Repositorio de código y reporte: https://github.com/jordanrburger/onlineslotdam
-- Informe interactivo: https://huggingface.co/spaces/jordanrburger/onlineslotdam-report
 - Modelo base: https://huggingface.co/google/gemma-3-270m
-- GRACE: https://arxiv.org/abs/2211.11031
-- Larimar: https://arxiv.org/abs/2403.11901
-- MEMOIR: https://arxiv.org/abs/2506.07899
-- SERAC: https://arxiv.org/abs/2206.06520
-- WISE: https://arxiv.org/abs/2405.14768
-- kNN-LM: https://arxiv.org/abs/1911.00172
-- Fast Weight Programmers: https://arxiv.org/abs/2102.11174
-- Titans: https://arxiv.org/abs/2501.00663
-- Modern Hopfield: https://arxiv.org/abs/2008.02217
-- Transformer-Patcher: https://arxiv.org/abs/2301.09785
-- ROME: https://arxiv.org/abs/2202.05262
-- Gemma 3: https://arxiv.org/abs/2503.19786
+- Repositorio GitHub: https://github.com/jordanrburger/onlineslotdam
+- Informe técnico: https://github.com/jordanrburger/onlineslotdam/blob/main/docs/technical-report.md
+- Space interactivo: https://huggingface.co/spaces/jordanrburger/onlineslotdam-report
+- GRACE (paper): https://arxiv.org/abs/2211.11031
+- Larimar (paper): https://arxiv.org/abs/2403.11901
+- MEMOIR (paper): https://arxiv.org/abs/2506.07899
+- SERAC (paper): https://arxiv.org/abs/2206.06520
+- Referencias adicionales citadas en la model card: arXiv 2008.02217, arXiv 2202.05262, arXiv 1911.00172, arXiv 2102.11174, arXiv 2301.09785, arXiv 2405.14768, arXiv 2501.00663, arXiv 2503.19786

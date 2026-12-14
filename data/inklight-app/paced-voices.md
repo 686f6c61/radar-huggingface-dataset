@@ -2,110 +2,88 @@
 
 ## Resumen
 
-`inklight-app/paced-voices` no es un modelo de pesos, sino una colección de 40 «estados de voz» (40 ficheros, 369 MB, 7-12 MB cada uno) para el modelo de síntesis de voz Pocket TTS de Kyutai, en su versión `english_2026-04`. Cada fichero es la caché clave-valor del modelo de lenguaje de Pocket TTS después de escuchar un clip de referencia de un hablante, en el mismo formato que los embeddings de voz propios de Kyutai. El repositorio lo publica inklight-app, el equipo de Inklight, una aplicación de iPhone que lee libros en voz alta en el propio dispositivo.
+`inklight-app/paced-voices` es una colección de estados de voz (voice states) para el modelo de síntesis de voz Kyutai Pocket TTS, publicada por inklight-app y pensada para la app iOS Inklight, que lee libros en voz alta en el dispositivo. No es un modelo de lenguaje ni un TTS completo: cada archivo es la caché key-value del modelo de lenguaje de Pocket TTS tras escuchar un clip de referencia de un hablante, es decir, un embedding de voz en el formato nativo de Kyutai (caché por capa más su offset).
 
-El problema que resuelve es concreto: conseguir una narración más lenta sin recurrir a un estiramiento temporal de la señal de salida, que introduce artefactos audibles. En lugar de ralentizar el audio generado, se ralentiza el clip de referencia antes de que el modelo lo escuche, y el modelo imita el tempo del clip; de ahí que la voz resultante lea más despacio «por sí sola», con las pausas que añade un lector lento. Se ofrecen cuatro ritmos por voz (0,9, 0,85, 0,8 y 0,75 respecto al ritmo propio de la voz) para diez voces en inglés.
-
-Es relevante para quien despliegue TTS en dispositivo y necesite control de velocidad sin coste computacional adicional en inferencia: aplicar un estado de voz es solo cargar una caché de unos pocos megabytes, sin reentrenamiento ni post-procesado de audio. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia es CC BY 4.0.
+Su relevancia radica en que permite obtener voces que leen a un ritmo más lento de forma natural, sin post-procesar el audio: el clip de referencia se estira en el tiempo antes de codificarlo y el modelo imita el tempo, añadiendo pausas propias de un lector pausado. El repositorio ocupa 1,0 GB y contiene 72 archivos con cuatro ritmos para dieciocho voces, más ocho estados a ritmo natural y 24 archivos adicionales publicados el 29 de octubre de 2026 con ritmos expresados como fracción del ritmo natural de cada narrador.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo con pesos propios: son estados de voz compatibles con `kyutai/pocket-tts`; el modelo base es un modelo de lenguaje que cachea clave-valor al escuchar un clip de referencia) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los ficheros se distribuyen sin cuantizar, en safetensors, según la información disponible) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | No disponible (estados de voz para el modelo Pocket TTS de Kyutai, que almacenan la caché key-value por capa del modelo de lenguaje) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (los estados se distribuyen en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (caché clave-valor por capa más su offset) |
-| Modelo base | `kyutai/pocket-tts`, versión `english_2026-04` |
-| Tamano del repositorio | 0,4 GB (369 MB en 40 ficheros de 7 a 12 MB) |
-| Voces incluidas | 10: `alba`, `anna`, `azelma`, `charles`, `eponine`, `fantine`, `george`, `michael`, `paul`, `vera` |
-| Ritmos disponibles | 4 por voz: 0,9, 0,85, 0,8 y 0,75 del ritmo propio de cada voz |
-| Metadatos | `stops.json` con el factor de estiramiento del clip, el ritmo medido, su dispersión y el WER de la transcripción de comprobación cuando se hizo |
+| Formato de pesos | safetensors (caché key-value por capa y su offset, compatible con los voice embeddings de Pocket TTS) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El procedimiento descrito es una adaptación en tiempo de inferencia: se toma el clip de referencia original de cada voz (el mismo que Kyutai usó para crearla, listado en `_ORIGINS_OF_PREDEFINED_VOICES` del repositorio `kyutai-labs/pocket-tts`), se estira temporalmente con ffmpeg sin cambiar el tono hasta un factor entre 0,6 y 0,86 de su velocidad original, y se codifica con la versión de clonación de voz de Pocket TTS. El resultado es la caché clave-valor por capa que el modelo genera al «escuchar» ese clip, más su offset.
+Los archivos no son pesos de una red neuronal entrenada desde cero, sino estados de voz derivados del modelo base `kyutai/pocket-tts` (variante `english_2026-04`). Cada estado se obtiene tomando el clip de referencia del hablante (el mismo que Kyutai usó para sus voces predefinidas, o la frase 23 limpia de `kyutai/tts-voices` para los ocho hablantes VCTK no incluidos por Kyutai), estirándolo en el tiempo con ffmpeg o con PSOLA de Praat y codificándolo con la versión de clonación de voz del modelo.
 
-Como el grado en que cada voz sigue al estiramiento depende del hablante, el proceso es empírico: para cada voz se barrió el factor de estiramiento, se midió cada estado candidato y se conservó el más cercano a cada uno de los cuatro ritmos objetivo. La medición se hizo sobre tres frases y tres o seis semillas, tomando la tasa de articulación del habla renderizada y excluyendo las pausas; todos los ficheros quedaron a menos de 0,020 de su ritmo nominal y la mayoría dentro de 0,015. El formato de salida es idéntico al de los embeddings de voz de Kyutai y se lee igual.
-
-Las voces `anna`, `azelma`, `charles`, `eponine`, `fantine`, `george`, `michael`, `paul` y `vera` derivan del corpus CSTR VCTK 0.92 (hablantes p228, p303, p254, p262, p244, p315, p360, p259 y p229), a través de las grabaciones limpias de `kyutai/tts-voices`; `alba` deriva de la grabación «Casual» de Alba MacKenna. Todas las grabaciones originales están bajo CC BY 4.0.
+Para cada voz se barrió el factor de estiramiento, se midió el ritmo resultante y se conservó el candidato más cercano a cada ritmo objetivo (0,9, 0,85, 0,8 y 0,75 respecto al ritmo propio de la voz, con desviación de unos 0,02 sobre tres frases y tres o seis semillas, midiendo la tasa de articulación sin pausas). En la publicación del 29 de octubre de 2026 los ritmos se expresan como fracción del ritmo natural (0,9, 0,8, 0,7 y 0,6 solo para `charles`), medidos en palabras por minuto de tiempo sonoro sobre un pasaje de 256 palabras y cuatro semillas, con desviación inferior al 3 % (y inferior al 1,5 % en todos salvo dos). Solo se conservaron los ritmos en los que la similitud de hablante ECAPA frente al estado natural es de al menos 0,85 y la transcripción de comprobación sigue siendo limpia.
 
 ## Capacidades
 
-- Síntesis de voz en inglés con diez voces predefinidas, heredadas de los identificadores de voz de Pocket TTS.
-- Control de velocidad de locución en cuatro pasos discretos por voz (0,9, 0,85, 0,8 y 0,75), aplicado en el estado de voz y no sobre el audio de salida.
-- Pausas prosódicas propias de una lectura lenta: al imitar el tempo del clip estirado, el modelo introduce las pausas de un lector pausado sin post-procesado.
-- Compatibilidad directa con la API de Pocket TTS: los ficheros se leen igual que los embeddings de voz del modelo base.
-- Ejecución en dispositivo: el estado pesa entre 7 y 12 MB, lo que permite empaquetar varias voces y ritmos en una aplicación móvil.
-- Reproducibilidad de la medición: `stops.json` documenta el estiramiento aplicado, el ritmo medido, su dispersión y el WER de comprobación cuando existe.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling ni soporte de agentes; es exclusivamente un artefacto de TTS.
-- No hay soporte multilingüe: solo inglés.
+- Síntesis de voz en inglés mediante Pocket TTS cargando el estado de voz correspondiente.
+- Control de ritmo de lectura sin estirar el audio de salida: el modelo imita el tempo del clip de referencia.
+- Dieciocho voces: diez con identificadores de voz de Kyutai (`anna`, `azelma`, `charles`, `eponine`, `fantine`, `george`, `michael`, `paul`, `vera` y `alba`) y ocho hablantes VCTK identificados por su código (`p227`, `p238`, `p263`, `p270`, `p272`, `p294`, `p304`, `p351`).
+- Cuatro ritmos por voz en la carpeta `english_2026-04/` (72 archivos de 7 a 12,5 MB) y estados a ritmo natural para los ocho hablantes VCTK (6 a 8 MB cada uno).
+- Archivos de metadatos `stops.json` con el estiramiento del clip, el ritmo medido y su dispersión, y la tasa de error de palabra de la transcripción de comprobación cuando se realizó.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multimodal: es un componente de voz, no un modelo generativo de texto.
 
 ## Casos de uso
 
-- Lectura de libros en una app iOS: es el caso para el que se creó. La aplicación carga el estado de voz correspondiente al ritmo elegido por el usuario y narra el texto en el dispositivo, sin enviar contenido a un servidor y sin estiramiento temporal del audio final.
-- Audiolibros y contenido largo: los ritmos 0,85 y 0,8 permiten generar narración continua a una velocidad cómoda para sesiones prolongadas, manteniendo la prosodia original de cada voz en lugar de un remuestreo uniforme.
-- Aprendizaje de idiomas y material para estudiantes: el ritmo 0,75 reduce la tasa de articulación, lo que ayuda a la comprensión oral de aprendices de inglés sin degradar el timbre del hablante.
-- Accesibilidad cognitiva: usuarios que procesan el habla con dificultad disponen de cuatro velocidades seleccionables por voz, sin la pérdida de calidad que produce ralentizar la señal sintetizada.
-- Contenido infantil y divulgación: la lectura pausada con pausas naturales encaja en narración de cuentos y material didáctico, donde un ritmo rápido perjudica la comprensión.
-- Pruebas A/B de experiencia de lectura: al ser estados de 7 a 12 MB y no modelos completos, se pueden distribuir varios ritmos de la misma voz en la app y medir retención o preferencia sin coste adicional de inferencia.
-- Pre-generación por lotes de audiolibros: integrar los estados en un pipeline con la librería `pocket-tts` para renderizar capítulos completos con una velocidad consistente y verificable mediante los valores de `stops.json`.
+- Lectura de libros en voz alta en el dispositivo: es el caso para el que se creó el repositorio; la app Inklight carga el estado de voz y Pocket TTS sintetiza la narración en el iPhone sin depender de la nube.
+- Audiolibros con ritmo pausado: los estados con ritmo 0,75–0,9 permiten una narración más lenta sin procesar el audio después, lo que evita artefactos de time-stretching en la salida.
+- Accesibilidad para personas con dificultades de comprensión lectora: un ritmo reducido y pausas naturales del lector facilitan el seguimiento del texto.
+- Contenido educativo o infantil: los estados con ritmo fraccional (0,7 y 0,8) ofrecen una locución más lenta y clara para materiales didácticos.
+- Selección de narrador por voz: los dieciocho estados permiten elegir timbre (voces Kyutai y hablantes VCTK) y ritmo de forma independiente en una misma aplicación.
+- Evaluación de clonación de voz en local: los estados y `stops.json` sirven para medir cómo responde Pocket TTS a cambios de tempo en un hablante concreto antes de integrarlo en un producto.
+- Pruebas de calidad de TTS: la tasa de error de palabra de las transcripciones de comprobación permite comparar inteligibilidad entre ritmos y voces.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, WER agregado, MOS u otros). La model card solo documenta la medición interna del ritmo de cada estado:
-
-| Metrica | Valor |
-|---|---|
-| Ritmo nominal por fichero | 0,9, 0,85, 0,8 o 0,75 respecto al ritmo propio de la voz |
-| Desviación máxima respecto al ritmo nominal | 0,020 |
-| Desviación típica de la mayoría de ficheros | por debajo de 0,015 |
-| Metodo de medida | tasa de articulación del habla renderizada, excluyendo pausas, sobre tres frases y tres o seis semillas |
-| WER de comprobación | registrado en `stops.json` cuando se realizó; los valores no se publican en la model card |
-| Benchmark frente a otros modelos TTS | no disponible |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas internas de control de ritmo: desviación de unos 0,02 respecto al ritmo nominal en la primera tanda, desviación inferior al 3 % (y al 1,5 % en todos salvo dos) en la tanda del 29 de octubre de 2026, y similitud de hablante ECAPA de al menos 0,85 frente al estado natural como criterio de aceptación.
 
 ## Requisitos de hardware
 
-- El artefacto en sí ocupa 7-12 MB por estado de voz; el repositorio completo son 369 MB (0,4 GB).
-- La VRAM necesaria la determina el modelo base `kyutai/pocket-tts`, cuyos requisitos no se detallan en la información disponible: no disponible.
-- No se especifican GPU recomendadas ni si el modelo base cabe en GPU de consumo; el caso de uso documentado es ejecución en un iPhone (aplicación Inklight), lo que implica despliegue en dispositivo.
-- Opciones de despliegue: librería `pocket-tts` (campo `library` del repositorio) y el repositorio `kyutai-labs/pocket-tts`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato de estados de voz.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: cargar los 40 estados requiere 369 MB; cargar una voz con sus cuatro ritmos, entre 28 y 48 MB.
+- VRAM estimada para inferencia: no disponible. Los estados de voz ocupan entre 6 y 12,5 MB cada uno; el consumo real depende del modelo Pocket TTS base, que no se detalla en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el caso de uso declarado es ejecución en un iPhone (app Inklight), lo que sugiere despliegue en dispositivo, pero no se especifican requisitos de GPU de escritorio.
+- Opciones de despliegue: el repositorio usa la librería `pocket-tts` y los estados se leen igual que los voice embeddings de Kyutai; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Control de ritmo | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `inklight-app/paced-voices` | no disponible (estados de voz, no pesos) | no disponible | 4 ritmos por voz (0,9 / 0,85 / 0,8 / 0,75) | safetensors (KV por capa + offset) | CC BY 4.0 | Hugging Face, 0 descargas |
-| `kyutai/pocket-tts` (embeddings de voz originales) | no disponible | no disponible | no documentado en la información disponible | mismo formato de caché clave-valor | CC BY 4.0 | Hugging Face, modelo base |
-| Otras alternativas TTS (XTTS, Kokoro, Piper, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponibles en la información proporcionada |
+| Modelo | Tipo | Tamaño del repo | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| `inklight-app/paced-voices` | Estados de voz para Pocket TTS | 1,0 GB (72 + 8 + 24 archivos) | Inglés | CC BY 4.0 | Voces con ritmo controlado y ocho hablantes VCTK adicionales |
+| `kyutai/pocket-tts` | Modelo TTS base | No disponible | No disponible | CC BY 4.0 | Modelo que computa los estados; publica sus propios voice embeddings |
+| `kyutai/tts-voices` | Corpus de clips de referencia | No disponible | Inglés (VCTK y otros) | CC BY 4.0 | Grabaciones originales de las que derivan estos estados |
 
-La comparación relevante es con el modelo base: este repositorio no cambia el modelo, solo sustituye los estados de voz por versiones estiradas y medidas. Cualquier comparación con otros sistemas TTS requeriría datos que no se han proporcionado.
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tipo, licencia y origen de los datos.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay voces ni estados para otros idiomas.
-- Catálogo cerrado de diez voces y cuatro ritmos; no se pueden interpolar ritmos intermedios sin generar y medir un estado nuevo.
-- El ritmo logrado es aproximado: la propia model card admite desviaciones de hasta 0,020 y una horquilla de estiramiento distinta por hablante, porque cada voz sigue el estiramiento en grado distinto.
-- Compatibilidad atada a la versión `english_2026-04` del modelo base; no se garantiza que los estados funcionen con otras versiones de Pocket TTS.
-- Riesgo de artefactos y errores de pronunciación: los clips de referencia se estiraron entre 0,6 y 0,86 de su velocidad, y el WER de comprobación solo se calculó para algunos ficheros y no se publica en la model card.
-- La licencia CC BY 4.0 exige atribución; en producción hay que acreditar a CSTR VCTK (Yamagishi, Veaux y MacDonald), a Alba MacKenna y a Kyutai, además de indicar los cambios realizados (ralentización del clip y reducción a estado de voz).
-- Los hablantes, CSTR y Kyutai no avalan estos ficheros ni la aplicación; se distribuyen sin garantía.
-- Validación comunitaria nula: 0 descargas y 0 likes en el momento de la consulta, repositorio creado y actualizado el 18 de octubre de 2026.
-- No hay datos publicados de latencia, throughput ni huella de memoria del modelo base, lo que impide dimensionar un despliegue sin probarlo.
+- Solo inglés: todos los estados están pensados para el modelo `english_2026-04` de Pocket TTS.
+- Son estados de voz, no un modelo autónomo: requieren el modelo base `kyutai/pocket-tts` y la librería `pocket-tts` para funcionar.
+- Los ritmos más lentos se descartaron cuando la similitud de hablante ECAPA bajaba de 0,85 o la transcripción de comprobación empeoraba, de modo que no existe cobertura de ritmos extremos para todas las voces.
+- La adherencia al ritmo depende del hablante: la model card indica que cada voz sigue el estiramiento en distinta medida, por lo que el ritmo real puede desviarse del nominal (hasta un 3 % en la tanda de octubre de 2026).
+- Licencia CC BY 4.0: permite uso comercial con atribución; hay que citar a los hablantes del corpus VCTK (Yamagishi, Veaux y MacDonald, Universidad de Edimburgo), a Alba MacKenna y a Kyutai, e indicar los cambios realizados (ralentización sin cambio de tono y reducción a estado de voz).
+- Los hablantes, CSTR y Kyutai no respaldan estos archivos ni la app; se suministran sin garantía.
+- Riesgo de alucinación o de síntesis defectuosa: no se documenta; al ser un componente de voz, el riesgo se traslada al modelo base Pocket TTS.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/inklight-app/paced-voices
 - Modelo base Pocket TTS: https://huggingface.co/kyutai/pocket-tts
-- Codigo de Pocket TTS: https://github.com/kyutai-labs/pocket-tts
-- Grabaciones de voz de referencia: https://huggingface.co/kyutai/tts-voices
-- Grabacion «Casual» de Alba MacKenna: https://huggingface.co/kyutai/tts-voices/tree/main/alba-mackenna
+- Repositorio de código de Pocket TTS: https://github.com/kyutai-labs/pocket-tts
+- Corpus de voces de Kyutai: https://huggingface.co/kyutai/tts-voices
+- Grabaciones VCTK en tts-voices: https://huggingface.co/kyutai/tts-voices/tree/main/vctk
+- Grabación de Alba MacKenna: https://huggingface.co/kyutai/tts-voices/tree/main/alba-mackenna
 - CSTR VCTK Corpus 0.92: https://doi.org/10.7488/ds/2645
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Resultados de busqueda web: no se ha encontrado ningun enlace relevante al modelo; las entradas devueltas no guardan relacion con TTS ni con Pocket TTS.

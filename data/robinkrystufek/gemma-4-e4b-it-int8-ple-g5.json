@@ -5,7 +5,7 @@
   "author": "robinkrystufek",
   "url": "https://huggingface.co/robinkrystufek/gemma-4-E4B-it-INT8-PLE-G5",
   "created_at": "2026-12-13T18:14:34.000Z",
-  "updated_at": "2026-12-13T18:47:36.000Z",
+  "updated_at": "2026-12-14T01:26:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

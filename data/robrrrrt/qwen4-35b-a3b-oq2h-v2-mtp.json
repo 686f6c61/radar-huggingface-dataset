@@ -5,10 +5,10 @@
   "author": "robrrrrt",
   "url": "https://huggingface.co/robrrrrt/Qwen4-35B-A3B-oQ2h-v2-mtp",
   "created_at": "2026-12-12T19:34:11.000Z",
-  "updated_at": "2026-12-13T06:51:48.000Z",
+  "updated_at": "2026-12-14T15:49:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "image-text-to-text",
   "library": "mlx",
   "languages": [],
   "tags": [
@@ -20,7 +20,9 @@
     "mtp",
     "omlx",
     "oqh",
-    "text-generation",
+    "oqh-trellis",
+    "cuda-built",
+    "image-text-to-text",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
@@ -28,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 26155405939,
   "parameters_human": "26.16B",
@@ -46,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "robrrrrt/Qwen4-35B-A3B-oQ2h-mtp",
+  "renamed_at": "2026-12-14T18:00:34.719Z",
   "benchmarks": [],
   "sources": []
 }

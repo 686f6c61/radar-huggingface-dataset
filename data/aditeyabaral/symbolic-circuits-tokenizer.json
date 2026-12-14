@@ -36,5 +36,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Les 10 meilleurs circuits en Forêt Amazonienne 2027 - TourRadar",
+      "url": "https://www.tourradar.fr/v/region-foret-amazonienne",
+      "snippet": "Trouvez votre circuit idéal dans la région Forêt amazonienne. Nous avons 236 aventures à vous proposer dans la région Forêt …"
+    },
+    {
+      "title": "Les 10 meilleurs circuits Forêt Amazonienne pas chers 2027 - TourRadar",
+      "url": "https://www.tourradar.fr/l/v-economique-region-foret-amazonienne",
+      "snippet": "Découvrez un large choix d'aventures économiques se déroulant en Forêt amazonienne qui vous emmèneront dans certains des …"
+    }
+  ]
 }

@@ -2,98 +2,118 @@
 
 ## Resumen
 
-risorc-Bilge-9B-MLX-8bit es una cuantizacion no oficial en 8 bits del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM (el centro de investigacion en informatica de la agencia cientifica y tecnologica de Turquia). La conversion la ha realizado el usuario independiente risorc mediante `mlx_lm convert -q` con la version 0.32.2 de mlx-lm, y esta disenada especificamente para ejecutarse sobre Apple Silicon a traves del framework MLX. No se ha realizado ningun tipo de entrenamiento ni ajuste fino adicional: solo conversion de formato y cuantizacion de los pesos originales.
+risorc-Bilge-9B-MLX-8bit es una cuantización no oficial en 8 bits para MLX del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. La conversión y cuantización la ha realizado el usuario independiente risorc mediante `mlx_lm convert -q` con mlx-lm 0.32.2, sin ningún tipo de entrenamiento ni ajuste fino adicional: únicamente se ha modificado el formato y la precisión de los pesos. Está pensada para ejecutarse en Apple Silicon a través del framework MLX.
 
-El modelo subyacente es un transformer de 9.031.693.312 parametros (aproximadamente 9,03 mil millones) con un vocabulario que emplea los tokens especiales `<|im_start|>` como BOS (id 0) y `<|im_end|>` como EOS (id 1), un esquema heredado de la familia Qwen, tal como indican las etiquetas del repositorio. Se trata de un modelo base puro: no dispone de plantilla de chat ni ha sido alineado para conversacion, por lo que su funcion es la continuacion de texto.
+El modelo subyacente es un modelo base (no instruct, sin plantilla de chat): no mantiene conversaciones, sino que continúa el texto que se le proporciona. Para tareas de pregunta-respuesta requiere ejemplos en el propio prompt (few-shot). Está orientado principalmente al turco, con soporte declarado también de inglés, y su relevancia radica en ofrecer una vía práctica de ejecutar un modelo de 9B en un Mac con memoria unificada de 24 GB o más.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de casi 9B en equipos Apple con memoria unificada de 24 GB o superior, algo imposible con los pesos originales en precision completa. El repositorio ocupa 9,6 GB y la model card advierte explicitamente de que no cabe de forma holgada en un Mac de 16 GB. La licencia es la TÜBİTAK Bilge Community License (bilge-community-1.0), basada en Apache-2.0 con terminos adicionales de uso aceptable.
+La ficha se centra en esta variante de 8 bits, que ocupa 9,61 GB en disco y alcanza un pico de memoria de 9,6 GB, con una velocidad de generación de 11,3 tokens por segundo medida en un Mac mini M4 de 16 GB. Es la variante de mayor precisión de la familia MLX publicada por el mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun etiquetas del repo) |
-| Parametros totales | 9.031.693.312 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base transformer; la model card no detalla la arquitectura interna) |
+| Parametros totales | no disponible (el nombre comercial indica 9B; el recuento no está verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); la coleccion incluye tambien 3, 4, 5, 6 bits y mixta 4-6 |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License, Apache-2.0 con terminos adicionales) |
-| Formato de pesos | safetensors (formato MLX, libreria mlx) |
+| Tipos de cuantizacion | 8 bits (MLX); la familia incluye variantes de 3, 4, 5, 6, 8 bits y mixta 4-6 |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License; Apache-2.0 con términos adicionales) |
+| Formato de pesos | safetensors en formato MLX (librería mlx) |
+| Tamano del repo | 9,6 GB |
+| Tokens especiales | BOS `<|im_start|>` (id 0); EOS `<|im_end|>` (id 1) |
+| Herramienta de conversion | mlx-lm 0.32.2 (`mlx_lm convert -q`) |
+| Memoria minima recomendada | 24 GB en Mac (no cabe cómodamente en 16 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base Bilge-9B-base no se detalla en la informacion disponible; las etiquetas del repositorio apuntan a la familia Qwen3, lo que sugiere un transformer decoder-only con atencion por grupos de consultas (GQA) y posiblemente modos de razonamiento, aunque esto no se confirma en la model card. Lo que si es seguro es que esta variante concreta no ha recibido entrenamiento adicional: el autor indica que "the weights were converted and quantized; no training or fine-tuning was done". Por tanto, no hay datos sobre numero de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO, y no se puede afirmar nada sobre innovaciones tecnicas del modelo original mas alla de lo que declare su model card oficial.
+No se dispone de información sobre la arquitectura interna del modelo base Bilge-9B-base en la documentación proporcionada. El nombre comercial sugiere un tamaño de aproximadamente 9.000 millones de parámetros, pero el recuento no está verificado. La model card de esta variante no describe la arquitectura (transformer, MoE, híbrida u otra), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La innovacion tecnica de esta publicacion es exclusivamente la cuantizacion en 8 bits para MLX, que reduce el peso a 9,6 GB y permite su carga en memoria unificada de Apple Silicon. La model card menciona que la temperatura recomendada por el autor original es 0,6 con top_p 0,9 y repetition_penalty 1,1 para texto libre, pero advierte que para numeros, codigo y formatos few-shot debe omitirse la penalizacion por repeticion: con 1,1 la puntuacion GSM8K-TR cayo de 57,5 a menos de 1. Las secuencias comienzan con `<|im_start|>` (BOS, id 0) y terminan con `<|im_end|>` (id 1).
+Lo que sí está documentado es el proceso de esta variante concreta: una conversión de formato y cuantización a 8 bits realizada con mlx-lm 0.32.2 sobre los pesos originales de BILGEM-AI/Bilge-9B-base. No hubo entrenamiento ni ajuste fino; los archivos se modificaron únicamente en formato y precisión. La model card indica que el modelo original recomienda `temperature 0.6`, `top_p 0.9` y `repetition_penalty 1.1` para texto libre, y advierte de que para números, código y formatos few-shot debe omitirse la penalización por repetición, ya que con 1.1 la puntuación GSM8K-TR cayó de 57,5 a menos de 1.
 
 ## Capacidades
 
-- Generacion de texto por continuacion: al ser un modelo base, completa prompts en lugar de mantener conversaciones; requiere ejemplos few-shot para tareas de pregunta-respuesta.
-- Razonamiento y conocimiento general en turco e ingles, segun los idiomas declarados.
-- Aritmetica y resolucion de problemas matematicos: la model card reporta una puntuacion GSM8K-TR de 57,5 en el modelo base (medida que colapso con penalizacion por repeticion).
-- Generacion de codigo: no se documenta de forma especifica, pero es una capacidad esperable en un modelo de esta familia; no hay datos que lo confirmen.
-- Soporte de tool calling / function calling: no disponible; no se menciona en la model card.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se menciona.
-- Capacidades multilingues: limitadas a turco e ingles.
-- Capacidades especiales (vision, audio, modo thinking): no disponible; no se documentan.
+- Generación y continuación de texto en turco e inglés, en modo base (sin plantilla de chat).
+- Respuesta a preguntas mediante prompting few-shot incluido en el propio texto de entrada.
+- Razonamiento aritmético básico: la variante de 8 bits obtiene 57,33 en GSM8K-TR sobre el subconjunto de 150 ítems.
+- Comprensión lectora y sentido común en turco: HellaSwag-TR 70,67 y PIQA-TR 79,33 en el mismo subconjunto.
+- Razonamiento general evaluado con ARC-TR: 65,33.
+- No soporta tool calling ni function calling de forma nativa según la información disponible.
+- No dispone de modo de razonamiento explícito (thinking mode), visión, audio ni capacidades multimodales documentadas.
+- No incluye plantilla de chat: no está diseñado para diálogo multi-turno sin ejemplos previos.
 
 ## Casos de uso
 
-- Continuacion de texto en turco para redaccion asistida: el modelo puede completar parrafos, articulos o documentacion tecnica en turco, aprovechando que es uno de sus dos idiomas declarados y que su entrenamiento base esta orientado a ese idioma. Se usaria con prompts de texto plano y temperatura 0,6.
-- Generacion de texto en ingles para borradores y resumenes: aunque el foco es el turco, el modelo declara soporte de ingles y puede emplearse para tareas de continuacion y parafraseo en este idioma.
-- Evaluacion de tecnicas de cuantizacion en Apple Silicon: investigadores pueden comparar esta variante de 8 bits con las de 3, 4, 5, 6 bits y mixta 4-6 del mismo autor para estudiar la degradacion de calidad segun la precision, usando el dataset de benchmarks publicado.
-- Desarrollo de prototipos locales en macOS: al ejecutarse con mlx-lm sobre memoria unificada de 24 GB o mas, sirve para probar pipelines de generacion de texto sin depender de GPUs dedicadas ni de servicios en la nube.
-- Tareas de few-shot learning en turco: la model card recomienda escribir varios ejemplos en el prompt para tareas de pregunta-respuesta, de modo que el modelo puede adaptarse a clasificacion o extraccion de informacion con ejemplos guiados.
-- Generacion de datos sinteticos en turco: util para aumentar corpus de entrenamiento o evaluacion en un idioma con menos recursos, siempre que se revise la calidad de las salidas.
-- Investigacion sobre modelos base y alineacion: al carecer de plantilla de chat, es un objeto de estudio adecuado para analizar el comportamiento de un modelo base frente a sus versiones ajustadas.
+- Continuación de texto en turco en aplicaciones editoriales: el modelo recibe un fragmento y lo continúa, adecuado para borradores, resúmenes o generación de variantes estilísticas en un Mac con 24 GB o más.
+- Clasificación y extracción de información mediante few-shot: incluyendo varios ejemplos etiquetados en el prompt se pueden obtener respuestas estructuradas sin necesidad de ajuste fino, aprovechando el soporte de turco.
+- Prototipado local en Apple Silicon: desarrolladores que trabajan en un Mac mini M4 o MacBook con chip M-series pueden ejecutar inferencia sin conexión con mlx-lm y validar ideas antes de pasar a un despliegue mayor.
+- Evaluación comparativa de cuantizaciones: útil para medir el impacto de la precisión de 8 bits frente a las variantes de 4, 5 y 6 bits del mismo autor sobre tareas en turco, con los scripts publicados en el dataset de benchmarks.
+- Investigación lingüística sobre turco: generación de texto controlada con temperatura y top-p ajustables para estudiar distribución léxica o coherencia en corpus turcos.
+- Tareas de razonamiento aritmético sencillo en local: con ausencia de penalización por repetición y prompt adecuado, puede resolver problemas de GSM8K-TR en un entorno sin GPU dedicada.
+- Generación de texto en inglés como idioma secundario: aunque el foco es el turco, el modelo declara soporte de inglés y puede emplearse para continuación de texto en ese idioma con resultados presumiblemente inferiores.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de variantes MLX, pero la fila correspondiente a la variante de 8 bits aparece como "pending" en todas las metricas (tamano, velocidad de generacion, memoria pico, ARC-TR, HellaSwag-TR, PIQA-TR, GSM8K-TR y perplejidad en turco). Por tanto, no se han publicado resultados de benchmarks para esta variante concreta en la informacion disponible.
+Resultados medidos por el autor sobre un subconjunto de 150 ítems por tarea en un Mac mini M4 de 16 GB. La propia model card advierte de que no deben compararse con cifras de conjuntos completos de otros formatos, sino solo entre variantes MLX.
 
-Como referencia contextual, la model card cita una puntuacion GSM8K-TR de 57,5 para el modelo base (segun la nota sobre penalizacion por repeticion) y ofrece velocidades de generacion de las variantes inferiores medidas en un Mac mini M4 de 16 GB: 26,3 tok/s para 3 bits, 20,7 tok/s para 4 bits, 17,3 tok/s para 5 bits y 14,9 tok/s para 6 bits. Estas cifras corresponden a subconjuntos de 150 elementos por tarea y no deben compararse con resultados de conjuntos completos de otros formatos.
+| Metrica | MLX-8bit | MLX-6bit | MLX-4bit | MLX-3bit |
+|---|---:|---:|---:|---:|
+| ARC-TR | 65,33 | 67,33 | 68,00 | n/m |
+| HellaSwag-TR | 70,67 | 68,00 | 67,33 | n/m |
+| PIQA-TR | 79,33 | 80,67 | 76,67 | n/m |
+| GSM8K-TR | 57,33 | 55,33 | 56,00 | n/m |
+| Perplejidad (tr) | 18,35 | 18,57 | 23,81 | n/m |
+| Tamano (GB) | 9,61 | 7,35 | 5,09 | 3,96 |
+| Tokens/s (gen.) | 11,3 | 14,9 | 20,7 | 26,4 |
+| Memoria pico (GB) | 9,6 | 7,4 | 5,1 | 4,0 |
+
+No se han publicado resultados de benchmarks del modelo base original en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: la model card exige un minimo de 24 GB de memoria unificada en Mac; advierte de que no cabe de forma holgada en 16 GB. El repositorio pesa 9,6 GB.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra) con 24 GB o mas de memoria unificada. No esta pensado para GPUs NVIDIA ni AMD, ya que el formato es MLX.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente; no en GPUs de consumo convencionales por incompatibilidad de formato.
-- Opciones de despliegue: mlx-lm (libreria oficial de MLX) mediante `mlx_lm.generate` o la API de Python `load`/`generate`. No aplica vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles para la variante de 8 bits; la model card los marca como pendientes.
+- Memoria unificada mínima recomendada: 24 GB en Mac; la model card indica explícitamente que no cabe cómodamente en 16 GB.
+- Memoria pico medida: 9,6 GB durante la inferencia en un Mac mini M4.
+- GPU: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No está pensado para GPU NVIDIA ni AMD.
+- No cabe en GPUs de consumo tipo RTX 4090 mediante este formato MLX; para esas GPUs habría que recurrir a otros formatos del modelo base.
+- Despliegue: exclusivamente mediante la librería mlx y mlx-lm (`mlx_lm.generate` o la API de Python `load` + `generate`). No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Throughput medido: 11,3 tokens/s de generación en Mac mini M4 de 16 GB. La latencia de prefill no está documentada.
+- La velocidad escala con el chip: los datos corresponden a un M4 base; chips Pro, Max y Ultra ofrecerán cifras superiores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / plataforma |
-|---|---|---|---|---|
-| risorc-Bilge-9B-MLX-8bit | 9,03B | no disponible | bilge-community-1.0 | MLX 8 bits, Apple Silicon |
-| risorc-Bilge-9B-MLX-4bit | 9,03B (cuantizado) | no disponible | bilge-community-1.0 | MLX 4 bits, Apple Silicon |
-| risorc-Bilge-9B-MLX-3bit | 9,03B (cuantizado) | no disponible | bilge-community-1.0 | MLX 3 bits, Apple Silicon |
-| BILGEM-AI/Bilge-9B-base | 9,03B | no disponible | bilge-community-1.0 | Pesos originales |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| risorc-Bilge-9B-MLX-8bit | ~9B (no verificado) | no disponible | MLX 8 bits | bilge-community-1.0 | Hugging Face |
+| risorc-Bilge-9B-MLX-4bit | ~9B (no verificado) | no disponible | MLX 4 bits | bilge-community-1.0 | Hugging Face |
+| risorc-Bilge-9B-MLX-mixed-4-6 | ~9B (no verificado) | no disponible | MLX mixto 4-6 bits | bilge-community-1.0 | Hugging Face |
+| BILGEM-AI/Bilge-9B-base | ~9B (no verificado) | no disponible | safetensors originales | bilge-community-1.0 | Hugging Face |
 
-La comparacion mas directa es con las otras variantes MLX del mismo autor, que difieren unicamente en la precision de cuantizacion y, por tanto, en el equilibrio entre calidad, tamano y velocidad. No se dispone de datos de benchmarks publicados para ninguna de ellas en la informacion proporcionada, salvo las velocidades de generacion de las variantes de 3, 4, 5 y 6 bits. Frente al modelo base original, esta variante ocupa menos espacio y permite su ejecucion en Apple Silicon, a costa de una posible perdida de calidad aun no cuantificada.
+La comparación con modelos de otras familias (por ejemplo, Qwen, Llama o Mistral de tamaño similar) no está disponible en la información proporcionada. La familia MLX del mismo autor permite elegir entre precisión y velocidad: la variante de 8 bits es la de mayor fidelidad y la más lenta (11,3 tokens/s), mientras que la de 4 bits duplica aproximadamente el rendimiento (20,7 tokens/s) a costa de una perplejidad notablemente peor (23,81 frente a 18,35).
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin plantilla de chat: no mantiene conversaciones ni responde a instrucciones de forma nativa; para tareas de pregunta-respuesta hay que usar few-shot en el prompt.
-- Cuantizacion no oficial: no ha sido creada, probada, respaldada ni soportada por TÜBİTAK ni TÜBİTAK BİLGEM, segun la propia model card.
-- Calidad tras la cuantizacion a 8 bits no verificada: los benchmarks de esta variante estan pendientes, por lo que se desconoce la degradacion real frente al modelo original.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje, agravado en un modelo base sin alineacion.
-- Sesgos conocidos: no disponibles; no se documentan en la informacion proporcionada.
-- Limitaciones de idioma: solo turco e ingles declarados; el rendimiento en otros idiomas no esta garantizado.
-- Restricciones de licencia: la bilge-community-1.0 incluye terminos de uso aceptable adicionales a Apache-2.0; es necesario revisar LICENSE, NOTICE y TRADEMARK.md antes de un uso comercial. "Tübitak Bilge" es una marca registrada de TÜBİTAK BİLGEM y solo puede usarse para identificar el origen del modelo.
-- Penalizacion por repeticion: con valor 1,1 la puntuacion GSM8K-TR colapsa de 57,5 a menos de 1; para numeros y codigo debe omitirse.
-- Plataforma: exclusivo para Apple Silicon con MLX; no es portable a otros entornos sin reconversion.
+- Modelo base sin plantilla de chat: no responde a instrucciones de forma conversacional; requiere continuación de texto o ejemplos few-shot.
+- Cuantización no oficial: no está creada, probada, respaldada ni soportada por TÜBİTAK ni TÜBİTAK BİLGEM. Cualquier problema derivado de la cuantización no tiene soporte del autor original.
+- Los benchmarks se han medido sobre un subconjunto de 150 ítems por tarea y no son comparables con cifras de conjuntos completos.
+- La penalización por repetición de 1.1 colapsa el rendimiento en GSM8K-TR (de 57,5 a menos de 1); debe omitirse en tareas numéricas y de código.
+- Sesgos conocidos: no documentados en la información disponible; cabe esperar los sesgos presentes en los datos de entrenamiento del modelo base, no especificados.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de tipo base; no se han publicado evaluaciones de fidelidad factual.
+- Limitaciones de idioma: el foco principal es el turco; el rendimiento en inglés y en otros idiomas no está evaluado y presumiblemente es inferior. El castellano no figura entre los idiomas soportados.
+- Licencia bilge-community-1.0: Apache-2.0 con términos adicionales y cláusulas de uso aceptable que aplican a estos archivos; es necesario revisar LICENSE, NOTICE y TRADEMARK.md antes de un uso comercial.
+- "Tübitak Bilge" es una marca registrada de TÜBİTAK BİLGEM y se usa únicamente para identificar el origen del modelo.
+- La longitud de contexto no está documentada, lo que dificulta planificar aplicaciones con entradas largas.
+- El rendimiento en hardware no Apple Silicon no está cubierto por este formato.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-8bit
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Variante MLX 3 bits: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-3bit
-- Variante MLX 4 bits: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-4bit
-- Variante MLX 5 bits: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-5bit
-- Variante MLX 6 bits: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-6bit
-- Variante MLX mixta 4-6 bits: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-mixed-4-6
-- Coleccion de cuantizaciones del autor: https://huggingface.co/risorc
-- Dataset de benchmarks de cuantizacion: https://huggingface.co/datasets/risorc/risorc-Bilge-9B-quantization-benchmarks
+- Modelo en Hugging Face: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-8bit
+- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Colección de cuantizaciones del autor: https://huggingface.co/risorc
+- Dataset de benchmarks y scripts: https://huggingface.co/datasets/risorc/risorc-Bilge-9B-quantization-benchmarks
+- Variante MLX-3bit: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-3bit
+- Variante MLX-4bit: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-4bit
+- Variante MLX-5bit: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-5bit
+- Variante MLX-6bit: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-6bit
+- Variante MLX mixta 4-6: https://huggingface.co/risorc/risorc-Bilge-9B-MLX-mixed-4-6
 - Licencia Bilge: https://bilge.gov.tr/license
+- Sitio del cuantizador: https://risorc.com

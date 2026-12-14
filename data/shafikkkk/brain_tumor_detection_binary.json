@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "Shafikkkk/Brain_Tumor_Detection_Binary",
+  "slug": "shafikkkk-brain_tumor_detection_binary",
+  "author": "Shafikkkk",
+  "url": "https://huggingface.co/Shafikkkk/Brain_Tumor_Detection_Binary",
+  "created_at": "2026-12-14T17:28:15.000Z",
+  "updated_at": "2026-12-14T17:29:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Brain Tumor Detection Based on Deep Learning Approaches ...",
+      "url": "http://go/v1/AV73WTllwKGEayAnmAETd7YjNEhRa-gujS55hu5ugQTO33He8ExBPxFGFHRJ6_qAT48fJf0ZmpLwrgkeiEq7GbGm61fW2Ux7VB3CjaXNCxmGN_Pd1Su41znm9DtFTP9tynPm4Olpx6cwre4XBHr7rLmE2ybn8pRY4qDE04-cRcWR1y81LapWa1BwR7iGC8zCCIGOQxrXQrhT7dtbHiYuVLJZTqwH",
+      "snippet": "Checking your browser before accessing pmc.ncbi.nlm.nih.gov · Click here if you are not automatically redirected after 5 seconds"
+    }
+  ]
+}

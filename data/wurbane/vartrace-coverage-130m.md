@@ -2,86 +2,84 @@
 
 ## Resumen
 
-VarTrace coverage 130m es una coleccion de modelos de lenguaje de 130 millones de parametros publicada por el usuario WUrbane en Hugging Face. No se trata de un modelo unico, sino de un repositorio que agrupa cuatro variantes completas de fine-tuning, cada una entrenada a partir de un modelo base preentrenado del proyecto `OptimizerStudy` (variantes `adamw_*` y `muon_*`). El objetivo declarado es estudiar el efecto del optimizador de fine-tuning (AdamW frente a Muon) y de la variante de cobertura (`anchor_cov` frente a `perm_cov`) sobre un mismo modelo base.
+VarTrace coverage 130m es un repositorio de modelos de lenguaje de 130 millones de parámetros publicados por el usuario WUrbane en Hugging Face. No se trata de un modelo único, sino de un conjunto de ocho variantes fine-tuned organizadas en subcarpetas, cada una con su propia model card y un fichero `EXPORT.json` que documenta hiperparámetros, hashes y modelo base. Todas las variantes parten de modelos preentrenados de la serie `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*` y se diferencian en el optimizador de fine-tuning (AdamW o Muon), la variante de datos (anchor_cov, anchor_unc, perm_cov, perm_unc) y la tasa de aprendizaje.
 
-El modelo se distribuye bajo la libreria `transformers` con pesos en formato `safetensors` y esta etiquetado como `fine-tuned` y `endpoints_compatible`. El repositorio ocupa 4,3 GB, coherente con cuatro directorios de modelo completos de ~130M de parametros en precision de 32 bits. No se especifican licencia, idiomas soportados ni pipeline en la informacion disponible.
+El interés del repositorio es fundamentalmente experimental: compara el efecto de distintos optimizadores y variantes de cobertura en un modelo pequeño de 130M, con 682 pasos de fine-tuning, precisión tf32 y entrenamiento sobre GPUs H100. El tamaño del repositorio es de 8,5 GB, lo que refleja que contiene las ocho variantes completas en formato safetensors. La información pública disponible es muy escasa: no hay pipeline declarado, ni licencia, ni idiomas, ni datos de benchmarks.
 
-La relevancia de esta publicacion es fundamentalmente experimental: sirve como material reproducible para investigacion sobre optimizadores y tecnicas de regularizacion/cobertura en el fine-tuning de modelos pequenos, no como un modelo listo para produccion. Cada subcarpeta incluye su propia model card y un fichero `EXPORT.json` con hiperparametros, hashes y modelo base.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (inferido de `AutoModelForCausalLM`); detalles no disponibles |
-| Parametros totales | 130M (segun nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (causal LM, inferida por el uso de `AutoModelForCausalLM`; detalles internos no disponibles) |
+| Parámetros totales | 130 millones (según el nombre del modelo) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantización no documentada) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Variantes incluidas | 8 subcarpetas (adamw/muon × anchor_cov/anchor_unc/perm_cov/perm_unc) |
+| Pasos de fine-tuning | 682 |
+| Precisión de matmul | tf32 |
+| Clase de host de entrenamiento | h100 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite afirmar que se trata de modelos de tipo `AutoModelForCausalLM` cargables con `transformers`, con 130M de parametros, derivados de modelos base preentrenados del proyecto `OptimizerStudy` (dos familias: preentrenados con AdamW y con Muon). El fine-tuning se realizo con dos optimizadores distintos (AdamW a LR 1e-4 y Muon a LR 1e-3), 682 pasos, semilla 20261022, rotacion `k0`, y dos variantes de cobertura (`anchor_cov` y `perm_cov`). El entrenamiento se ejecuto en GPUs H100 con precision de matmul tf32 (host class `h100`).
+El modelo sigue una arquitectura de transformer decoder-only para generación de texto causal, a juzgar por la carga mediante `AutoModelForCausalLM`. El tamaño de 130M parámetros lo sitúa en la categoría de modelos pequeños, adecuados para experimentación y despliegue en hardware modesto. No se dispone de información sobre el número de capas, dimensiones de atención, cabezas o función de activación.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o similar. Tampoco se detalla la arquitectura interna mas alla de ser un modelo causal de 130M. La innovacion metodologica declarada es el estudio comparativo de optimizadores (AdamW frente a Muon) y de variantes de cobertura sobre un mismo base.
+El entrenamiento consta de dos fases: un preentrenamiento previo (realizado por el proyecto `OptimizerStudy` con AdamW o Muon) y un fine-tuning posterior de 682 pasos sobre el que se centra este repositorio. Las ocho variantes cruzan dos optimizadores de fine-tuning (AdamW con LR 1e-4 y Muon con LR 1e-3) con cuatro variantes de datos o configuración (anchor_cov, anchor_unc, perm_cov, perm_unc), manteniendo la rotación k0 y la semilla 20261022. No se documentan el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (modelo causal de lenguaje).
-- Fine-tuning especifico sobre un base preentrenado; capacidades finales dependen del corpus de fine-tuning, no documentado.
-- Compatible con `transformers` y con el flag `endpoints_compatible` (desplegable en Inference Endpoints).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto causal mediante `AutoModelForCausalLM` y `AutoTokenizer` de la librería transformers.
+- Fine-tuning experimental comparativo entre optimizadores AdamW y Muon.
+- Compatibilidad con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- Capacidades de razonamiento, código, matemáticas, visión o tool calling: no disponibles en la información proporcionada.
+- Soporte multilingüe: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre optimizadores: comparar directamente las cuatro variantes (`adamw` frente a `muon`, `anchor_cov` frente a `perm_cov`) sobre el mismo base para medir el impacto del optimizador de fine-tuning en tareas controladas.
-- Reproducibilidad de experimentos: cada subcarpeta incluye `EXPORT.json` con hiperparametros y hashes, lo que permite reproducir el fine-tuning en entornos H100 con tf32.
-- Baseline academico de 130M: usar el modelo como referencia de modelos pequenos en estudios de escalado, regularizacion o cobertura.
-- Prototipado rapido en local: al ser 130M, se puede cargar en CPU o en GPUs consumer para pruebas de generacion de texto sin infraestructura dedicada.
-- Evaluacion de tecnicas de cobertura: analizar si `anchor_cov` o `perm_cov` mejoran la generalizacion en dominios concretos, usando el modelo como banco de pruebas.
-- Docencia y formacion: ejemplo practico de fine-tuning con `transformers` y de organizacion de multiples variantes en un unico repositorio con subcarpetas.
+- Investigación sobre optimizadores: el repositorio permite comparar directamente AdamW frente a Muon en un mismo modelo base y presupuesto de pasos (682), lo que resulta útil para estudiar convergencia y estabilidad en modelos de 130M.
+- Experimentos de cobertura de datos: las variantes anchor_cov, anchor_unc, perm_cov y perm_unc permiten analizar cómo distintas estrategias de selección o permutación de datos afectan al fine-tuning.
+- Reproducibilidad de experimentos: cada subcarpeta incluye un `EXPORT.json` con hiperparámetros, hashes y modelo base, lo que facilita replicar resultados en entornos de investigación.
+- Prototipado de pipelines de transformers: al ser un modelo pequeño y compatible con la API estándar de transformers, sirve para validar código de carga, tokenización e inferencia antes de escalar a modelos mayores.
+- Evaluación de precisión tf32 en H100: el repositorio documenta el uso de tf32 y clase de host h100, útil para estudios de rendimiento y precisión numérica en GPUs Hopper.
+- Base para fine-tuning posterior: al ser modelos de 130M, pueden servir como punto de partida para tareas específicas de bajo coste computacional, siempre que se verifique la licencia y la calidad del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,5 GB en fp32 para un modelo de 130M (4 bytes por parametro); ~0,26 GB en fp16/bf16; ~0,13 GB en int8. Cifras teoricas de pesos, sin overhead de activaciones ni cache KV.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 1 GB o mas de VRAM.
-- Opciones de despliegue: `transformers` (carga directa con `subfolder`), Inference Endpoints (flag `endpoints_compatible`), y potencialmente llama.cpp/Ollama si se convierten los pesos (no confirmado).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 130M en fp32 se estiman aproximadamente 0,5 GB de pesos más overhead, y en fp16/bf16 alrededor de 0,26 GB, aunque no está confirmado por el autor.
+- GPU recomendadas: el entrenamiento se realizó en H100 (clase de host documentada); para inferencia no se especifican GPU.
+- Cabe en GPU de consumo: previsiblemente sí en cualquier GPU con al menos 1-2 GB de VRAM, dado el tamaño de 130M, aunque no está documentado.
+- Opciones de despliegue: transformers (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no están confirmados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| VarTrace coverage 130m | 130M | no disponible | no disponible | Hugging Face (4 variantes) |
-| GPT-2 small | 124M | 1024 | MIT | Hugging Face |
-| Pythia-160m | 160M | 2048 | Apache 2.0 | Hugging Face |
-| OPT-125m | 125M | 2048 | OPT-175B license | Hugging Face |
+| VarTrace coverage 130m | 130M | no disponible | no disponible | Hugging Face (8 variantes) |
+| GPT-2 small | 124M | 1024 tokens | MIT | Hugging Face |
+| OPT-125M | 125M | 2048 tokens | MIT | Hugging Face |
 
-La comparativa se limita a tamano y disponibilidad; no hay datos de rendimiento publicados para VarTrace que permitan contrastar calidad frente a estos modelos. La diferencia principal es que VarTrace es un artefacto de investigacion sobre optimizadores, mientras que los alternativos son modelos base de proposito general con licencias claras.
+La comparativa se limita a modelos de tamaño similar; no hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingue.
-- Sin benchmarks publicados: imposible evaluar calidad o comparar objetivamente con alternativas.
-- Riesgo de alucinacion: inherente a modelos causales de 130M, especialmente sin datos de entrenamiento documentados.
-- Capacidad limitada por tamano: 130M de parametros restringe razonamiento complejo, matemáticas y codigo frente a modelos mayores.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo.
-- Proyecto experimental: 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
-- Repositorio de 4,3 GB con cuatro subcarpetas: requiere descarga selectiva mediante `subfolder` para evitar transferir variantes no necesarias.
+- La información pública es mínima: no hay licencia, idiomas, pipeline ni benchmarks declarados, lo que impide evaluar su idoneidad para producción.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en 2026-11-22; no hay evidencia de uso o validación por la comunidad.
+- No se documenta el dataset de entrenamiento ni el modelo base exacto más allá de las referencias `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`.
+- Al ser un modelo de 130M, es previsible una capacidad limitada de razonamiento, conocimiento factual y generación de código, aunque no hay datos que lo confirmen.
+- Riesgo de alucinación: no evaluado; en modelos pequeños de esta escala suele ser elevado.
+- Restricciones de licencia para uso comercial: desconocidas, ya que no se especifica licencia.
+- El tamaño del repositorio (8,5 GB) incluye ocho variantes completas, lo que puede complicar la descarga y el almacenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WUrbane/vartrace-coverage-130m
-- Modelo base referenciado (familia): `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporciona URL directa en la informacion disponible)
-- Paper, blog, repositorio o demo: no disponible
+- Modelos base referenciados (no verificados): `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` en Hugging Face.

@@ -2,56 +2,85 @@
 
 ## Resumen
 
-El modelo `Tohirju/sl-shale` es un modelo de lenguaje publicado en Hugging Face por Tohirju (Tohir Saidzoda), un desarrollador con varios modelos en su perfil. El repositorio está etiquetado como `gguf` y `conversational`, lo que sugiere que se distribuye en formato GGUF para inferencia eficiente en CPU/GPU y está orientado a tareas de conversación. Según los metadatos, el modelo tiene aproximadamente 8.950 millones de parámetros (8,95B), lo que lo sitúa en la gama media de modelos de lenguaje. El acceso al repositorio está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face para poder descargarlo.
+Tohirju/sl-shale es un modelo de lenguaje conversacional publicado en Hugging Face por el usuario Tohirju, con pesos en formato GGUF y un total de 8.953.803.264 parámetros (aproximadamente 9.000 millones). El repositorio ocupa 13,0 GB y está sujeto a acceso restringido: es necesario aceptar condiciones en la plataforma antes de poder descargarlo. La model card pública no proporciona información sobre arquitectura, datos de entrenamiento, idiomas ni resultados de evaluación.
 
-La información pública disponible es muy limitada: no se especifican la arquitectura, el entrenamiento, los idiomas soportados ni los benchmarks. Tampoco hay documentación adicional en la página del modelo ni en los resultados de búsqueda web, que solo muestran la actividad general del autor. Esto hace que sea difícil evaluar su rendimiento o sus capacidades reales. A pesar de su reciente creación (agosto de 2026), el modelo no ha recibido descargas ni valoraciones, lo que sugiere que es un proyecto personal o experimental.
+El modelo se distribuye bajo una licencia etiquetada como "other", sin que se detallen sus términos en la información disponible, lo que obliga a revisar el acuerdo de acceso antes de cualquier uso comercial. La ausencia de documentación técnica y de métricas publicadas limita seriamente su evaluabilidad: a día de hoy no es posible determinar su calidad, su comportamiento multilingüe ni su idoneidad para tareas concretas sin una evaluación empírica por parte del usuario.
+
+Por el tamaño de parámetros y el formato GGUF, encaja en la categoría de modelos de ~9B orientados a inferencia local y conversacional, potencialmente desplegables en GPU de consumo con cuantizaciones agresivas. No obstante, cualquier afirmación sobre su rendimiento sería especulativa: la ficha refleja únicamente los metadatos verificables del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag indica GGUF, pero no se detallan las variantes) |
+| Tipos de cuantizacion | no disponible (el repo contiene pesos GGUF; niveles concretos no especificados) |
 | Idiomas soportados | no disponible |
-| Licencia | other (no se especifica cual) |
-| Formato de pesos | GGUF (segun etiqueta); safetensors presente en metadatos |
+| Licencia | other (términos no detallados; acceso restringido) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (si es un transformer denso, MoE, etc.) ni sobre el proceso de entrenamiento. No se conocen el volumen de datos, la composicion del dataset, ni si se aplicaron tecnicas como RLHF o DPO. La unica pista es el tag `conversational`, que indica que el modelo esta disenado para dialogos, pero sin detalles tecnicos adicionales.
+No se ha publicado información sobre la arquitectura del modelo en los metadatos disponibles. El recuento de parámetros (8.953.803.264) es compatible con un transformer denso de aproximadamente 9B, pero no se confirma ni la familia arquitectónica, ni si emplea mezcla de expertos, ni si incorpora mecanismos de atención lineal o híbridos.
+
+Tampoco hay datos sobre el corpus de entrenamiento: número de tokens, composición del dataset, fases de ajuste supervisado, RLHF o DPO, ni técnicas de alineación. La etiqueta "conversational" sugiere un ajuste orientado a diálogo, pero se desconoce el procedimiento. Cualquier innovación técnica (decodificación especulativa, atención con ventana deslizante, tokenizador) queda sin documentar.
 
 ## Capacidades
 
-No se dispone de informacion detallada sobre las capacidades del modelo. Por los tags, se espera que sea un modelo de lenguaje generativo para conversacion, pero no hay evidencia publica de que soporte razonamiento complejo, generacion de codigo, tool calling, agentes o capacidades multilingues. Tampoco se mencionan modos especiales como thinking mode o vision.
+- Generación de texto conversacional: la etiqueta del Hub indica uso conversacional, si bien no hay ejemplos ni evaluaciones publicadas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; no se declara ningún idioma.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que el repositorio puede servirse mediante la infraestructura de endpoints de Hugging Face, lo que facilita el despliegue sin infraestructura propia.
 
 ## Casos de uso
 
-No se puede recomendar casos de uso concretos sin informacion sobre rendimiento, contexto o idiomas. Dado el acceso restringido y la falta de documentacion, cualquier aplicacion en produccion seria arriesgada. Se podria explorar como prototipo en entornos de investigacion, pero no hay datos que avalen su fiabilidad.
+- Evaluación comparativa interna: al no existir benchmarks públicos, un uso inmediato y realista es servir el modelo en un entorno controlado (por ejemplo, con llama.cpp u Ollama) y ejecutar baterías propias de preguntas y respuestas para medir calidad antes de adoptarlo.
+- Prototipado de asistentes conversacionales: el formato GGUF y el tamaño de ~9B permiten levantar un chatbot local de pruebas en una estación de trabajo con GPU de consumo, útil para validar flujos de diálogo sin coste de API.
+- Despliegue en endpoints gestionados de Hugging Face: la etiqueta "endpoints_compatible" habilita publicar el modelo como endpoint privado para integraciones internas, siempre que se acepten las condiciones de acceso.
+- Experimentación académica con modelos de tamano medio: investigadores que necesiten un modelo de ~9B cuantizado para estudiar comportamiento conversacional o técnicas de cuantización pueden usarlo como sujeto de prueba, asumiendo la falta de documentación.
+- Pruebas de integración en pipelines de inferencia local: validar herramientas como llama.cpp, Ollama o servidores compatibles con GGUF antes de migrar a un modelo mejor documentado.
+- Filtrado y generación de texto offline en entornos con requisitos de privacidad: al poder ejecutarse localmente, encaja en escenarios donde los datos no deben salir de la infraestructura, aunque la licencia "other" exige revisar previamente las condiciones de uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estandar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se han publicado requisitos de hardware especificos. Al estar en formato GGUF, es probable que pueda ejecutarse con llama.cpp o herramientas similares, pero se desconoce la VRAM necesaria. Para un modelo de ~8,95B en cuantizacion Q4_K_M, una estimacion generica seria de unos 5-6 GB de VRAM, pero esto es una suposicion basada en modelos similares, no en datos oficiales. No se puede confirmar si cabe en GPUs de consumo como RTX 3060 o RTX 4090 sin pruebas.
+- VRAM estimada para inferencia: en FP16, ~18 GB para 8,95B parámetros; en cuantización de 8 bits, ~9-10 GB; en 4 bits, ~5-6 GB (estimaciones teóricas basadas en el recuento de parámetros, no verificadas para este modelo).
+- GPU recomendadas: A100 40 GB o H100 para FP16 sin compromisos; L40S o RTX A6000 (48 GB) para servir varias instancias; RTX 4090 (24 GB) para FP16 ajustado o cuantizaciones de 8 bits.
+- GPU de consumo: previsiblemente ejecutable en RTX 3090/4090 con cuantización de 8 o 4 bits, y en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070) con cuantizaciones de 4 bits, sujeto a verificación empírica.
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF, y endpoints de Hugging Face (etiqueta "endpoints_compatible"). vLLM y TGI requerirían pesos en safetensors, no incluidos en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas. No hay datos de rendimiento ni de arquitectura que permitan establecer una comparativa objetiva con modelos de tamano similar como Llama 3.1 8B, Mistral 7B o Gemma 2 9B.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Tohirju/sl-shale | ~8,95B | no disponible | other (gated) | GGUF | Acceso restringido |
+| Meta Llama 3.1 8B Instruct | 8,03B | 128K | Llama 3.1 Community | safetensors, GGUF | Abierta con aceptación de términos |
+| Mistral 7B Instruct v0.3 | 7,25B | 32K | Apache 2.0 | safetensors, GGUF | Abierta |
+| Qwen2.5 7B Instruct | 7,62B | 128K | Apache 2.0 (mayoría de variantes) | safetensors, GGUF | Abierta |
+
+La comparación se limita a parámetros, contexto y licencia: no hay datos de rendimiento de sl-shale que permitan contrastar calidad. Frente a las alternativas citadas, la principal desventaja es la ausencia de documentación y de benchmarks, así como una licencia "other" con acceso restringido que complica la adopción comercial.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso.
-- Falta de documentacion: no hay informacion sobre arquitectura, entrenamiento, idiomas ni licencia especifica.
-- Riesgo de alucinacion: al ser un modelo de lenguaje sin evaluaciones publicas, no se puede garantizar la fiabilidad de sus respuestas.
-- Sesgos desconocidos: al no conocer el dataset de entrenamiento, no se pueden evaluar posibles sesgos.
-- Uso en produccion no recomendado: sin benchmarks ni garantias de calidad, no es adecuado para aplicaciones criticas.
+- Ausencia total de model card técnica: no se documentan arquitectura, datos de entrenamiento, tokenizador ni contexto máximo, lo que impide evaluar riesgos de forma rigurosa.
+- Riesgo de alucinación desconocido: sin evaluaciones publicadas no puede estimarse la fiabilidad factual del modelo.
+- Sesgos desconocidos: al no declararse la composición del corpus ni los idiomas, no es posible anticipar sesgos lingüísticos, culturales o de género.
+- Licencia "other" con acceso restringido: los términos no se detallan en la información disponible; es obligatorio revisar el acuerdo antes de cualquier uso, especialmente comercial.
+- Idiomas no declarados: no se garantiza un rendimiento aceptable en castellano ni en ningún otro idioma.
+- Formato únicamente GGUF: no hay pesos en safetensors, lo que limita el uso con frameworks de alto rendimiento como vLLM o TGI y complica el ajuste fino.
+- Sin tracción comunitaria: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que permitan contrastar experiencias.
+- Fechas de creación y actualización inusuales (2026): conviene verificar la integridad y procedencia del repositorio antes de desplegarlo en producción.
 
 ## Enlaces
 
-- [Hugging Face - Tohirju/sl-shale](https://huggingface.co/Tohirju/sl-shale)
-- [Perfil del autor en Hugging Face](https://huggingface.co/Tohirju)
+- Modelo en Hugging Face: https://huggingface.co/Tohirju/sl-shale
+- Perfil del autor: https://huggingface.co/Tohirju
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

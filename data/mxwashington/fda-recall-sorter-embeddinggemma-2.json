@@ -5,7 +5,7 @@
   "author": "mxwashington",
   "url": "https://huggingface.co/mxwashington/fda-recall-sorter-embeddinggemma-2",
   "created_at": "2026-12-08T13:08:12.000Z",
-  "updated_at": "2026-12-08T13:08:17.000Z",
+  "updated_at": "2026-12-14T09:20:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nicomanet/fda-recall-sorter-embeddinggemma-2",
+  "renamed_at": "2026-12-14T16:43:16.588Z",
   "benchmarks": [],
   "sources": []
 }

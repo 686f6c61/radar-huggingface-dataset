@@ -2,115 +2,82 @@
 
 ## Resumen
 
-Llama-3.2-1B-OpenTSLM-wind-running-low es un modelo de lenguaje para series temporales desarrollado por el usuario gsoulja (equipo sololeveling) en el contexto del TimeNet Hackathon, ronda 1 de 2026. Se construye sobre OpenTSLM-SP, una arquitectura de soft-prompt que inyecta series temporales en un Llama-3.2-1B congelado, y está especializado en una única tarea de dominio: determinar si una turbina eólica está produciendo por debajo de lo que su viento permitiría, identificar la causa entre siete posibles (ninguna, eléctrica, pala, pitch, yaw, límite de potencia, sensor) y estimar el tamaño de la pérdida en porcentaje de energía esperada.
+`gsoulja/Llama-3.2-1B-OpenTSLM-wind-running-low` es un ajuste fino (fine-tuning) del modelo base `meta-llama/Llama-3.2-1B` de Meta, publicado por el usuario `gsoulja` en Hugging Face. El modelo está especializado en series temporales aplicadas al sector eólico: la nomenclatura del repositorio ("wind-running-low") y las etiquetas (`time-series-classification`, `wind-energy`, `scada`) indican que se ha entrenado para tareas de clasificación y question-answering sobre datos SCADA de aerogeneradores, presumiblemente en el estado operativo "running-low".
 
-El modelo procesa 30 días de canales de resumen diario de SCADA y responde a la pregunta en lenguaje natural mediante scoring de verosimilitud sobre las respuestas candidatas. Solo se publican los pesos entrenados (encoder de series temporales y proyector, 2.375.424 parámetros por conjunto de pesos); los pesos de Llama-3.2-1B no se incluyen y deben cargarse desde el repositorio original de Meta bajo su propia licencia.
+El modelo se enmarca en la familia OpenTSLM, un enfoque que adapta modelos de lenguaje a la modalidad de series temporales. Al partir de Llama 3.2 1B, hereda una arquitectura transformer densa de 1.230 millones de parámetros con una ventana de contexto de 128.000 tokens, lo que permite procesar secuencias largas de lecturas de sensores. Es relevante ahora porque demuestra la viabilidad de reutilizar LLMs pequeños y abiertos para tareas industriales verticales (mantenimiento predictivo, monitorización de parques eólicos) sin necesidad de entrenar modelos desde cero.
 
-Es relevante por su transparencia metodológica: el autor declara explícitamente que ninguno de los dos runs alcanzó el umbral fijado antes de testear y que su solución de producción real es un gradient-boosting tree no publicado. Los resultados comparativos entre los runs y el árbol se publican íntegros, incluyendo los que fallaron, lo que lo convierte en un caso de estudio útil sobre las limitaciones de los LLM aplicados a diagnóstico industrial con datos SCADA.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño del repo figura como 0.0 GB y el acceso está restringido (gated): requiere aceptar las condiciones de la licencia Llama 3.2 en Hugging Face. No se dispone de model card detallada ni de resultados de evaluación publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OpenTSLM-SP (soft-prompt time-series language model) sobre Llama-3.2-1B congelado |
-| Parametros totales | 2.375.424 parametros entrenados por conjunto de pesos (encoder de series + proyector); los pesos de Llama-3.2-1B se cargan aparte |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de 30 dias de canales de resumen diario de SCADA) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
-| Formato de pesos | safetensors (model.safetensors), cargado con PyTorch |
+| Arquitectura | Transformer denso (Llama 3.2 1B), ajustado para series temporales (OpenTSLM) |
+| Parametros totales | 1.230 millones (heredados del modelo base Llama-3.2-1B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (según el modelo base Llama 3.2 1B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura OpenTSLM-SP, que combina un encoder de series temporales con un proyector que transforma la serie en soft tokens inyectados en el espacio de embeddings de un Llama-3.2-1B congelado. El repositorio contiene únicamente las dos piezas entrenadas (encoder y proyector, 2.375.424 parámetros), no los pesos del modelo base. La respuesta se produce en dos vías: la pregunta se formula en palabras y cada respuesta candidata se puntúa por su verosimilitud bajo el modelo de lenguaje, mientras que el tamaño de la pérdida se genera como un número.
+El modelo parte de `meta-llama/Llama-3.2-1B`, un transformer decoder-only denso con 1.230 millones de parámetros, normalización RMSNorm, activación SwiGLU y atención con RoPE. Llama 3.2 1B fue entrenado por Meta con destilación a partir de modelos mayores y con datos de hasta 9 billones de tokens, e incluye una ventana de contexto de 128.000 tokens.
 
-El entrenamiento se realizó sobre datos SCADA reales de tres parques eólicos (Kelmarsh, Penmanshiel y Hill of Towie) en los que se inyectaron fallos mediante un gemelo digital para disponer de ground truth, ya que los fallos reales de producción baja no tienen etiqueta conocida. La validación se hizo sobre una granja Fuhrländer y el test sobre una granja EDP nunca usada para seleccionar el modelo. Se publican dos runs: el run 1 (sin escalado de ruido por turbina) y el run 2 (con escalado de ruido por turbina y casos de sensor de rumbo). Ambos se entrenaron 5 épocas, publicándose los pesos de menor pérdida de validación (época 2 en el run 1, época 1 en el run 2). No se detalla la composición exacta del dataset ni si hubo RLHF o DPO; la preparación de datos, prompts, etiquetas y código de entrenamiento no son públicos.
+Sobre esa base, el autor ha realizado un ajuste fino específico para series temporales y datos SCADA de energía eólica, siguiendo el paradigma OpenTSLM (adaptación de LLMs a series temporales). Los detalles concretos del proceso de entrenamiento —número de tokens, composición del dataset, uso de RLHF/DPO, hiperparámetros o si se aplicó algún mecanismo de proyección de series temporales a tokens— no están disponibles en la información proporcionada. Tampoco se documenta ninguna innovación técnica adicional más allá de la adaptación de modalidad.
 
 ## Capacidades
 
-- Clasificación de estado de turbina eólica: distingue entre funcionamiento normal y producción por debajo de lo esperado.
-- Diagnóstico de causa raíz entre siete clases: ninguna, eléctrica, pala, pitch, yaw, límite de potencia y sensor.
-- Estimación cuantitativa de la pérdida en porcentaje de energía esperada.
-- Procesamiento de 30 días de canales de resumen diario de SCADA como entrada.
-- Respuesta a preguntas en lenguaje natural mediante scoring de verosimilitud de respuestas candidatas.
-- Especialización monoidioma (inglés) y monodominio (energía eólica).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking.
+- Clasificación de series temporales: etiquetado de segmentos de datos SCADA (por ejemplo, identificación del estado operativo "running-low" de un aerogenerador).
+- Question-answering sobre series temporales: responder preguntas en lenguaje natural acerca de lecturas de sensores y comportamiento del parque eólico.
+- Generación de texto en inglés, heredada del modelo base Llama 3.2 1B.
+- Razonamiento y comprensión de contexto largo (hasta 128.000 tokens), útil para secuencias extensas de telemetría.
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repositorio.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Monitorización de producción en parques eólicos: el modelo puede ingerir 30 días de resumen diario por turbina y emitir una alerta cuando la producción cae por debajo de lo que el recurso de viento permitiría, con la causa probable identificada.
-- Priorización de mantenimiento: al clasificar la causa entre eléctrica, pala, pitch, yaw o sensor, permite dirigir al equipo técnico adecuado sin inspección previa, aunque con las reservas de precisión documentadas.
-- Análisis post-mortem de incidentes: la estimación del tamaño de la pérdida en porcentaje de energía esperada sirve para cuantificar el impacto energético de un fallo detectado a posteriori.
-- Investigación sobre LLM aplicados a series temporales industriales: al publicarse dos runs con curvas de entrenamiento y resultados comparados con un baseline de gradient boosting, es útil como referencia metodológica para experimentos similares.
-- Prototipado de asistentes de diagnóstico en SCADA: la interfaz de pregunta en lenguaje natural con scoring de candidatos puede integrarse en herramientas de consulta para operadores de planta.
-- Evaluación de la transferibilidad entre parques: el modelo demuestra que el nivel de alarma calibrado en una granja (Fuhrländer) se mantiene en otra (EDP), a diferencia del árbol, lo que resulta relevante para estudiar generalización entre activos.
+- Mantenimiento predictivo en parques eólicos: el modelo puede clasificar secuencias SCADA de un aerogenerador para detectar el estado "running-low" o anomalías operativas, aprovechando su contexto de 128.000 tokens para analizar ventanas largas de telemetría.
+- Monitorización en tiempo real de activos industriales: integrado en un pipeline que alimenta lecturas de sensores (temperatura, vibración, potencia), el modelo responde preguntas como "¿en qué franja horaria el aerogenerador operó en régimen bajo?".
+- Asistente de operaciones para técnicos: interfaz de question-answering en inglés donde el operador consulta el histórico de un aerogenerador en lenguaje natural y obtiene respuestas basadas en las series temporales.
+- Análisis post-mortem de incidentes: dado un registro SCADA completo de un evento, el modelo ayuda a etiquetar y resumir el estado operativo a lo largo del tiempo.
+- Etiquetado automático de datasets SCADA: uso del modelo para pre-anotar grandes volúmenes de telemetría y acelerar la creación de conjuntos de entrenamiento supervisados.
+- Investigación en OpenTSLM: el modelo sirve como punto de partida (baseline) para experimentos de adaptación de LLMs a series temporales en dominios industriales, dado su tamaño reducido (1B) y su licencia abierta con condiciones.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación en la granja Fuhrländer (pérdidas encontradas al 3% de ventanas reales marcadas y macro F1 de causa):
-
-| Metrica | Run 1 | Run 2 | Arbol (run 1) | Arbol (run 2) |
-|---|---|---|---|---|
-| Perdidas encontradas al 3% de ventanas reales marcadas | 70% | 68% | 92% | 97% |
-| Macro F1 de causa | 0.53 | 0.41 | 0.64 | 0.72 |
-
-Resultados en la granja EDP (test nunca usado para elegir), con el nivel de alarma de Fuhrländer trasladado sin cambios (run 1):
-
-| Metrica EDP | Run 1 | Arbol |
-|---|---|---|
-| Ventanas normales marcadas (objetivo 3%) | 4.5% | 18% |
-| Ranking de perdidas (AP) | 0.995 | 0.989 |
-| F1 de causa, 7 clases | 0.783 | 0.779 |
-| Perdidas encontradas, ambos al 3% de ventanas reales | 50% | 77% |
-
-Tamaño de la pérdida en EDP (Pearson, RMSE y MAE en puntos porcentuales):
-
-| EDP | Ventanas | Pearson r | RMSE (puntos) | MAE (puntos) |
-|---|---|---|---|---|
-| Run 1, todas las ventanas | 549 | 0.858 | 2.28 | 1.44 |
-| Run 1, solo ventanas con perdida | 391 | 0.786 | 2.65 | 1.95 |
-| Run 2, todas las ventanas | 628 | 0.616 | 3.57 | 2.00 |
-| Run 2, solo ventanas con perdida | 391 | 0.364 | 4.41 | 3.00 |
-
-El macro F1 de causa sobre las 7 respuestas en EDP fue de 0.783 para el run 1 y 0.388 para el run 2. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; depende del Llama-3.2-1B base (aproximadamente 2-3 GB en fp16, dato no confirmado en la información proporcionada) más el encoder y proyector de 2,4 M de parámetros.
-- GPU recomendadas: no especificadas; por el tamaño del modelo base, una GPU consumer moderna sería suficiente, pero no se documenta.
-- Cabe en GPU consumer: previsiblemente sí, dado que el modelo base es de 1B de parámetros, aunque no se confirma en la información disponible.
-- Opciones de despliegue: no documentadas (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB en FP16/BF16 para los 1.230 millones de parámetros; alrededor de 0,7-1 GB en cuantización de 4 bits (estimación basada en el tamaño del modelo base, no confirmada en la model card).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. El modelo cabe holgadamente en GPU de consumo.
+- Cabe en consumer GPU: sí, en tarjetas con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060).
+- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama y Transformers. No se documenta compatibilidad específica con frameworks de series temporales.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-1B-OpenTSLM-wind-running-low | 2,4 M entrenados + Llama-3.2-1B | no disponible | Clasificacion y diagnostico de produccion baja en turbinas eolicas | llama3.2 | Pesos del adaptador publicos; base en Meta |
-| Llama-3.2-1B-OpenTSLM-wind-joint | no disponible | no disponible | Version "one-for-all" posterior del mismo autor, con mejor resultado en esta pregunta segun la model card | llama3.2 | Publicado por el mismo autor |
-| Gradient-boosting tree (solucion de produccion, no publicada) | no disponible | no aplica | Misma tarea | no disponible | No publicada |
+| gsoulja/Llama-3.2-1B-OpenTSLM-wind-running-low | 1,23B | 128.000 tokens | Series temporales / SCADA eólico | Llama 3.2 | Gated en HF |
+| meta-llama/Llama-3.2-1B | 1,23B | 128.000 tokens | Propósito general | Llama 3.2 | Gated en HF |
+| Llama-3.2-3B | 3,21B | 128.000 tokens | Propósito general | Llama 3.2 | Gated en HF |
+| Qwen2.5-1.5B | 1,54B | 32.768 tokens | Propósito general multilingüe | Apache 2.0 | Abierto |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo los del árbol que aparecen en la sección anterior.
+El modelo ajustado comparte arquitectura y tamaño con Llama-3.2-1B, pero se especializa en una tarea vertical (clasificación de estados operativos en energía eólica) que el modelo base no cubre de forma nativa. Frente a alternativas de propósito general como Qwen2.5-1.5B, la ventaja es la especialización; la desventaja es la falta de benchmarks publicados y el acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el propio autor declara que ambos runs quedaron por debajo del umbral fijado antes de testear y que su solución de producción es un árbol de gradient boosting no publicado.
-- El run 2 clasifica en exceso como "sensor", la clase más frecuente en sus datos de entrenamiento, lo que indica sesgo hacia la clase mayoritaria.
-- El run 2 muestra un rendimiento claramente inferior al run 1 en F1 de causa en EDP (0.388 frente a 0.783) y en correlación de tamaño de pérdida (Pearson 0.364 frente a 0.786 en ventanas con pérdida).
-- Entrenamiento sobre fallos inyectados mediante gemelo digital: los fallos reales de producción baja no tienen ground truth, por lo que la validez sobre fallos reales no está garantizada.
-- Solo inglés y solo dominio eólico/SCADA; no es un modelo de propósito general.
-- Los pesos de Llama-3.2-1B no se incluyen y deben cargarse bajo la Llama 3.2 Community License, con sus restricciones de uso comercial y la Acceptable Use Policy asociada.
-- No se publican la preparación de datos, prompts, etiquetas ni el código de entrenamiento, lo que limita la reproducibilidad sin contactar con el autor.
-- Riesgo de alucinación en la generación del tamaño de pérdida como número, aunque se acota mediante el scoring de candidatos y la validación cuantitativa reportada.
-- El nivel de alarma calibrado en Fuhrländer se traslada a EDP, pero el modelo encuentra menos pérdidas que el árbol con el mismo presupuesto de falsas alarmas (50% frente a 77%).
+- Sesgos conocidos: no documentados; al heredar de Llama 3.2 1B, arrastra los sesgos del modelo base y de los datos de entrenamiento originales.
+- Riesgo de alucinación: presente, como en cualquier LLM; en tareas de series temporales puede generar respuestas plausibles pero incorrectas si la telemetría no está bien representada en el formato esperado.
+- Limitaciones de contexto o idioma: solo inglés; el contexto de 128.000 tokens es amplio, pero el ajuste fino puede degradar capacidades generales del modelo base (olvido catastrófico).
+- Restricciones de licencia: Llama 3.2 Community License, con condiciones para uso comercial (requiere cumplir la política de uso aceptable de Meta y, en algunos casos, atribución). El acceso está restringido (gated) en Hugging Face.
+- Caveats para producción: no hay model card detallada, ni benchmarks, ni documentación del dataset de entrenamiento; el repositorio tiene 0 descargas y 0 likes, y el tamaño figura como 0.0 GB, lo que sugiere que los pesos pueden no estar subidos o que el repo está incompleto. No se recomienda su uso en producción sin validación propia y sin confirmar la integridad de los artefactos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gsoulja/Llama-3.2-1B-OpenTSLM-wind-running-low
-- Repositorio OpenTSLM: https://github.com/OpenTSLM/OpenTSLM
-- Dataset Kelmarsh (Zenodo): https://zenodo.org/records/16807551
-- Dataset Penmanshiel (Zenodo): https://zenodo.org/records/16807304
-- Dataset Hill of Towie (Zenodo): https://doi.org/10.5281/zenodo.14870021
-- Pull request de incorporacion a TimeNet: https://github.com/OpenTSLM/TimeNet/pull/838
-- Modelo base Llama-3.2-1B: https://huggingface.co/meta-llama/Llama-3.2-1B
+- Hugging Face: https://huggingface.co/gsoulja/Llama-3.2-1B-OpenTSLM-wind-running-low
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
+- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/

@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/QVan-30B-GGUF",
   "created_at": "2026-12-12T00:57:06.000Z",
-  "updated_at": "2026-12-12T02:39:57.000Z",
+  "updated_at": "2026-12-14T12:24:42.000Z",
   "license": "cc-by-nc-sa-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1717,
+  "downloads_30d": 1736,
   "trending_score": 0,
   "parameters": 27016584704,
   "parameters_human": "27.02B",

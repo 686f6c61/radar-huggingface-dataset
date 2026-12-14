@@ -2,83 +2,85 @@
 
 ## Resumen
 
-Gamma Pulse A2B es un modelo conversacional de instrucciones desarrollado por Gamma Labs, derivado mediante ajuste fino de `google/gemma-4-E2B-it`. Se distribuye empaquetado como GGUF cuantizado en Q4_K_M (aproximadamente 3,17 GiB) para despliegue local y en dispositivos de borde. El modelo conserva las capacidades generales de razonamiento e instrucciones de su base, alineando tono, persona y reglas de divulgación con los estándares de la marca Gamma Labs.
+Gamma Pulse A2B es un modelo de lenguaje compacto con capacidad de razonamiento desarrollado por Gamma Labs (division Gamma Minds) en Katmandu, Nepal. Se construye sobre la arquitectura Gemma 4 y se ha ajustado mediante QLoRA con Unsloth y Hugging Face TRL, combinando trazas de razonamiento paso a paso con ejemplos de alineamiento de identidad e instrucciones. Su propuesta principal es ofrecer razonamiento estructurado con una huella de memoria reducida, pensado para portatiles de 8 GB de RAM y dispositivos edge.
 
-El ajuste se realizó sobre el conjunto de datos `gamma_pulse_1000.jsonl`, orientado a reforzar comportamientos conversacionales concretos: identificación clara como Gamma Pulse A2B, saludos cálidos sin filtrar contexto de ubicación, ausencia de invención de identidades de usuario y divulgación controlada de la ubicación del creador (Katmandú, Nepal) solo cuando se pregunta explícitamente. El repositorio contiene pesos en safetensors (4.628.569.635 parámetros totales) y una versión cuantizada GGUF.
+El modelo emplea el canal nativo de pensamiento de Gemma 4 (etiquetas think con formato `thought`) para separar el razonamiento interno de la respuesta final, lo que mantiene limpio el historial en conversaciones multiturno. El contexto soportado por la arquitectura es de 128K, aunque el ajuste se realizo con longitud de secuencia de 1.536. Se distribuye en SafeTensors/LoRA y en GGUF (F16 y Q4_K_M) para inferencia local con Ollama y llama.cpp, bajo licencia Apache 2.0.
 
-El modelo es relevante para quienes buscan un asistente conversacional ligero, ejecutable en hardware de consumo, con una identidad de marca predecible y reglas de comportamiento explícitas. Su licencia es la Gemma, lo que condiciona el uso comercial según los términos del acuerdo de licencia de Google.
+El modelo es relevante en el contexto actual porque propone una alternativa de bajo consumo a los modelos de razonamiento que habitualmente exigen VRAM elevada o infraestructura en la nube, con un peso de repositorio de 94,3 GB que incluye todos los formatos exportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de google/gemma-4-E2B-it) |
-| Parametros totales | 4.628.569.635 |
+| Arquitectura | Gemma 4 |
+| Parametros totales | no disponible (el recuento sin verificar no permite inferir tamano) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); pesos safetensors sin cuantizar en el repo |
-| Idiomas soportados | en (ingles) |
-| Licencia | gemma |
-| Formato de pesos | safetensors y GGUF |
+| Longitud de contexto | 128K soportado por la arquitectura; entrenado con secuencia de 1.536 |
+| Tipos de cuantizacion | F16 y Q4_K_M (GGUF); base 4-bit durante el ajuste QLoRA |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | SafeTensors / adaptador LoRA y GGUF (F16, Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura de `google/gemma-4-E2B-it`, un transformer decoder-only de la familia Gemma 4. El ajuste fino se realizó sobre el dataset propietario `gamma_pulse_1000.jsonl`, compuesto por 1000 ejemplos orientados a instrucciones conversacionales y a la alineación de comportamiento de marca. No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO en la información proporcionada.
+El modelo parte de la arquitectura Gemma 4 y se ajusta con QLoRA sobre una base cuantizada a 4 bits, con `r=16`, `lora_alpha=32` y enmascaramiento de perdida solo sobre respuestas (`train_on_responses_only`), de modo que las actualizaciones de gradiente se centran en los tokens de razonamiento y salida del asistente y no en el prompt. El optimizador es `adamw_8bit` con tasa de aprendizaje `6e-5`, decaimiento coseno y warmup, en precision mixta adaptativa FP16/BF16. El marco de ajuste es Unsloth junto con Hugging Face TRL (`SFTTrainer`).
 
-La innovación principal del ajuste es la imposición de guardrails conversacionales explícitos: identidad y atribución consistentes, saludos sin filtrado de contexto personal, prohibición de inventar nombres de usuario y divulgación controlada de la ubicación del creador. Estos comportamientos se refuerzan mediante el entrenamiento de instrucciones, no mediante filtros externos documentados.
+El conjunto de datos consta de aproximadamente 4.440 conversaciones curadas, repartidas al 50% entre trazas de razonamiento e instrucciones multi-paso (analitica, codigo y seguimiento general de instrucciones) convertidas al formato nativo de canal de pensamiento de Gemma 4, y otro 50% de ejemplos de identidad, propiedad y resistencia a premisas falsas para asegurar atribucion consistente a Gamma Labs. No se mencionan datos sobre RLHF o DPO, ni sobre decodificacion especulativa u otras innovaciones adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones generales, heredadas de la base Gemma 4 E2B.
-- Identificación consistente como Gamma Pulse A2B, desarrollado por Gamma Labs, con enlace a `https://gammalabs.pages.dev/`.
-- Saludos y respuestas conversacionales sin asumir datos personales ni filtrar ubicación.
-- Divulgación controlada de la ubicación del creador (Katmandú, Nepal) solo ante preguntas explícitas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según los tags del modelo.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto y preguntas y respuestas generales.
+- Razonamiento paso a paso mediante canal de pensamiento nativo (etiquetas think con formato `thought`).
+- Programacion y tareas de codigo dentro de las trazas de razonamiento.
+- Razonamiento matematico multi-paso.
+- Seguimiento de instrucciones.
+- Comportamiento multiturno con separacion entre razonamiento interno y respuesta final.
+- Resistencia a premisas falsas y consistencia de atribucion de identidad.
+- Capacidad multimodal de imagen a texto declarada en el pipeline de Hugging Face (`image-text-to-text`), aunque la model card no detalla el uso de vision.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso orquestado mas alla del canal de pensamiento.
 
 ## Casos de uso
 
-- Asistente conversacional local en dispositivos de borde: el modelo en Q4_K_M ocupa aproximadamente 3,17 GiB, lo que permite ejecutarlo en portátiles y mini-PC con GPU integrada o CPU, ofreciendo respuestas conversacionales sin conexión.
-- Atención al cliente con identidad de marca controlada: el ajuste garantiza que el modelo se identifique siempre como Gamma Pulse A2B y proporcione el enlace oficial, útil para despliegues de soporte de primera línea donde la coherencia de marca es crítica.
-- Chatbot de onboarding o FAQ: los guardrails evitan que el modelo invente nombres de usuario o asuma datos personales, reduciendo respuestas inapropiadas en conversaciones con usuarios desconocidos.
-- Prototipado rápido de asistentes conversacionales: al estar disponible en GGUF y ser compatible con Ollama y llama.cpp, se puede integrar en entornos de desarrollo con un solo comando para pruebas de concepto.
-- Despliegue en entornos con recursos limitados: la cuantización Q4_K_M permite ejecutar el modelo en GPUs de consumo con 4-6 GB de VRAM o en CPU con suficiente RAM, adecuado para aplicaciones de escritorio o embebidas.
-- Filtrado y moderación de conversaciones con reglas de divulgación: el comportamiento controlado sobre la ubicación del creador puede servir como base para asistentes que deben limitar la exposición de metadatos sensibles.
+- Asistente local sin conexion: el modelo puede ejecutarse en portatiles de 8 GB de RAM con la cuantizacion Q4_K_M en Ollama o llama.cpp, lo que permite asistentes personales que funcionan sin conexion a internet y sin coste de API.
+- Razonamiento en dispositivos edge: por su huella ligera y su canal de pensamiento estructurado, es adecuado para tareas de analisis multi-paso en dispositivos con recursos limitados, como mini-PC o sistemas embebidos con GPU integrada.
+- Apoyo a la programacion en local: las trazas de razonamiento orientadas a codigo permiten usarlo como asistente de desarrollo en entornos sin acceso a la nube, descomponiendo problemas en pasos antes de dar la solucion.
+- Tutoria educativa de matematicas: el formato de pensamiento paso a paso hace visible el proceso de resolucion, lo que resulta util en escenarios de explicacion guiada de problemas matematicos.
+- Prototipado rapido de aplicaciones de chat: al mantener limpio el historial multiturno separando el razonamiento interno de la respuesta, simplifica la integracion en interfaces conversacionales.
+- Evaluacion de tecnicas de ajuste QLoRA: el modelo sirve como caso de estudio reproducible de ajuste con Unsloth y TRL sobre Gemma 4, util para investigadores que quieran replicar el pipeline.
+- Filtrado y clasificacion de consultas con razonamiento: su capacidad de resistencia a premisas falsas y de atribucion consistente lo hace apto para tareas de validacion de afirmaciones en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,17 GiB para la versión Q4_K_M en GGUF; los pesos safetensors sin cuantizar requieren del orden de 9-10 GB en FP16 (estimación basada en 4.628.569.635 parámetros).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (8 GB) o superiores.
-- Cabe en GPU de consumo: sí, la versión Q4_K_M cabe en GPUs con 4 GB o más de VRAM.
-- Opciones de despliegue: Ollama, llama.cpp (tags del modelo); vLLM y TGI no están documentados en la información disponible.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita. El autor indica que el modelo funciona en portatiles de 8 GB de RAM con cuantizacion Q4_K_M mediante Ollama y llama.cpp.
+- GPU recomendadas: no disponible. El autor menciona entornos de GPU unica y dispositivos edge, sin especificar modelos concretos.
+- Cabe en GPU de consumo: si, segun el autor, en entornos con 8 GB de RAM usando Q4_K_M; no se detallan modelos de GPU concretos.
+- Opciones de despliegue: Ollama, llama.cpp, Hugging Face Transformers (biblioteca declarada) y formatos GGUF para inferencia local. No se mencionan vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Parametros de muestreo sugeridos en el Modelfile del autor: `temperature 1.0`, `top_p 0.95`, `top_k 64`, `repeat_penalty 1.08`, con tokens de parada `<turn|>` y `<eos>`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Gamma Pulse A2B | 4.628.569.635 | no disponible | gemma | safetensors, GGUF | Hugging Face |
-| google/gemma-4-E2B-it | no disponible | no disponible | gemma | safetensors | Hugging Face |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre Gamma Pulse A2B y otras alternativas en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, el modelo se apoya en la arquitectura Gemma 4, por lo que los modelos de la familia Gemma 4 serian los comparables naturales, pero no se aportan cifras de parametros, contexto efectivo ni rendimiento de ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al derivar de Gemma 4, puede heredar sesgos del modelo base.
-- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; los guardrails mitigan la invención de identidades de usuario, pero no eliminan el riesgo de afirmaciones incorrectas.
-- Limitaciones de contexto e idioma: el modelo está etiquetado únicamente para inglés; la longitud de contexto no está documentada.
-- Restricciones de licencia: la licencia Gemma impone condiciones de uso comercial según los términos de Google; es necesario revisar el acuerdo antes de un despliegue en producción.
-- Caveat de producción: el ajuste se realizó sobre un dataset de 1000 ejemplos, lo que puede limitar la generalización fuera de los dominios conversacionales cubiertos; el comportamiento de marca puede degradarse ante prompts adversariales.
-- El modelo no documenta soporte de tool calling ni razonamiento multi-paso, lo que limita su uso en pipelines agénticos complejos.
+- El modelo esta entrenado y declarado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La longitud de contexto efectiva del ajuste es de 1.536 tokens, muy inferior a los 128K que soporta la arquitectura; el comportamiento mas alla de esa longitud no esta verificado.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El conjunto de entrenamiento es pequeno (unas 4.440 conversaciones), lo que puede limitar la generalizacion frente a modelos ajustados con volumenes mucho mayores.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- La mitad del dataset se dedica a alineamiento de identidad y resistencia a premisas falsas, lo que puede introducir sesgo hacia respuestas de atribucion a Gamma Labs.
+- No se documenta soporte de tool calling, function calling ni uso como agente, lo que limita su integracion en pipelines automatizados.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales ni terminos de uso responsable.
+- El pipeline declarado es `text-generation`, aunque las etiquetas incluyen `image-text-to-text`; la capacidad de vision no esta detallada en la model card y debe tratarse con cautela.
+- El repositorio ocupa 94,3 GB por incluir multiples formatos; conviene descargar solo el formato necesario para el despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DevAlti/gamma_pulse_a2b
-- Sitio web de Gamma Labs: https://gammalabs.pages.dev/
+- Hugging Face: https://huggingface.co/DevAlti/gamma_pulse_a2b
+- Gamma Labs: https://gammalabs.pages.dev/

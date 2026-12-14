@@ -2,108 +2,95 @@
 
 ## Resumen
 
-El modelo `amit00516/qwen4-35b-a3b-cad-v19-lora` es un adaptador LoRA en formato GGUF de 6,6 MB, desarrollado por Amit Mishra y Kinan Mahdi, que se aplica sobre el modelo base `Qwen/Qwen4-35B-A3B` (arquitectura MoE con 35B parámetros totales y 3B activos). Su propósito es especializar el modelo base en generación determinista de CAD paramétrico mediante OpenCASCADE y CadQuery, edición quirúrgica de features en ficheros `.step` y respuesta a preguntas sobre diseño para fabricación (DFM). El adaptador pesa apenas unos megabytes porque solo contiene los pesos delta del entrenamiento LoRA, no el modelo completo.
+`amit00516/qwen4-35b-a3b-cad-v19-lora` es un adaptador LoRA de 6,89 MB entrenado sobre el modelo base `Qwen/Qwen4-35B-A3B` (arquitectura MoE, 35.000 millones de parámetros totales y 3.000 millones activos) por Amit Mishra y Kinan Mahdi. Su especialidad es la generación de piezas paramétricas en CadQuery, la edición de geometría STEP y las preguntas y respuestas sobre diseño para fabricación (DFM). Todos los scripts de entrenamiento se ejecutaron en OpenCASCADE y se filtraron contra comprobaciones de B-Rep estanca y malla fina antes de incorporarse al conjunto de datos.
 
-La relevancia de esta ficha radica en su enfoque: un adaptador minúsculo que, combinado con un modelo MoE cuantizado y ejecutado localmente con `llama.cpp`, busca igualar o superar a modelos propietarios en la nube en tareas de generación de CAD. El autor reporta que se ejecuta íntegramente en local sobre Apple Silicon o GPUs con 8 GB o más de VRAM, sin llamadas a servicios externos, lo que resulta atractivo para entornos con requisitos de privacidad o sin conectividad.
+El adaptador se publica en formato GGUF y está pensado para inferencia completamente offline mediante `llama.cpp`, tanto en Apple Silicon (64 GB de memoria unificada con cuantización `UD-Q4_K_XL`) como en GPU de escritorio o portátil con 8 GB o más de VRAM y descarga de los expertos MoE a CPU. La relevancia actual reside en que demuestra que un adaptador de menos de 7 MB puede llevar a un modelo generalista de 35B a competir con modelos cerrados de frontera en tareas de CAD programático, con resultados publicados en cinco benchmarks específicos del dominio.
 
-No obstante, conviene señalar desde el principio que el repositorio no incluye pesos del modelo base, no publica la model card completa en la información disponible y presenta un tamaño de repositorio de 0,0 GB, lo que sugiere que el artefacto LoRA podría no estar efectivamente subido o que el contenido es meramente descriptivo. Los datos de benchmarks que se citan provienen exclusivamente de la model card del autor y no han podido verificarse de forma independiente.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (modelo base Qwen4-35B-A3B) |
-| Parámetros totales | 3.440.640 (dato reportado en safetensors del repo; el modelo base declara 35B totales) |
-| Parámetros activos | 3B (según model card del modelo base) |
-| Longitud de contexto | 24.576 tokens (valor sugerido en el ejemplo de arranque con `llama.cpp`) |
-| Tipos de cuantización | GGUF (adaptador LoRA); el modelo base se distribuye en cuantizaciones GGUF tipo UD-Q4_K_XL según el quickstart |
+| Arquitectura | Adaptador LoRA sobre un modelo base MoE (Qwen/Qwen4-35B-A3B); la arquitectura interna del base no se detalla en la información disponible |
+| Parametros totales | 35B en el modelo base; el adaptador LoRA ocupa 6,89 MB (6,6 MiB) |
+| Parametros activos | 3B (MoE del modelo base) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de lanzamiento usa `--ctx-size 24576` |
+| Tipos de cuantizacion | El adaptador se distribuye en GGUF; el base se recomienda en `UD-Q4_K_XL` o `UD-IQ2_XXS` |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); el modelo base en safetensors/GGUF |
+| Formato de pesos | GGUF (adaptador LoRA); pesos base GGUF desde `unsloth/Qwen4-35B-A3B-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre `Qwen/Qwen4-35B-A3B`, un modelo de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B pese a la capacidad total. El LoRA en sí es un adaptador de bajo rango en formato GGUF de 6,6 MB, pensado para cargarse junto al modelo base cuantizado mediante `llama.cpp` con la opción `--lora`. La model card menciona el uso de una proyección multimodal (`--mmproj`) en el arranque, lo que sugiere que el modelo base podría tener capacidades de visión, aunque no se detalla en la información disponible.
+El modelo es un adaptador LoRA de rango bajo acoplado al modelo base `Qwen/Qwen4-35B-A3B`, un transformer con mezcla de expertos de 35B parámetros totales y 3B activos. El adaptador se entrenó específicamente para tres tareas: generación de piezas paramétricas en CadQuery, edición de geometría STEP y respuesta a preguntas sobre DFM (diseño para fabricación). Cada script de entrenamiento se ejecutó en OpenCASCADE y se filtró con comprobaciones de B-Rep estanca y de malla fina antes de incluirlo, lo que garantiza que los datos de entrenamiento corresponden a geometría válida y ejecutable.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La especialización declarada es en CadQuery y OpenCASCADE para generación de CAD paramétrico, edición de features en `.step` y preguntas DFM. El autor describe el entrenamiento como orientado a resultados "deterministas" y "verificados", con evaluación sobre un harness propio de verificación multiagente, pero no se aportan detalles sobre la metodología de entrenamiento ni sobre el proceso de curación de datos.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del conjunto de datos ni si se aplicaron técnicas de RLHF o DPO. El adaptador se distribuye como un único fichero GGUF de 6,89 MB y requiere el modelo base cuantizado más el fichero `mmproj-BF16.gguf` para el soporte multimodal del base.
 
 ## Capacidades
 
-- Generación de código CadQuery y OpenCASCADE para crear geometría 3D paramétrica a partir de descripciones en lenguaje natural.
-- Edición quirúrgica de features en ficheros `.step` (modificación de operaciones concretas sin regenerar el modelo completo).
-- Respuesta a preguntas sobre diseño para fabricación (DFM), con un resultado reportado de 10/10 en el conjunto DFM-10.
-- Generación 2D a 3D (según la métrica "2D->3D Generation" del benchmark CADGenBench).
-- Ejecución totalmente offline mediante `llama.cpp`, sin llamadas a la nube.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible (aunque el quickstart carga un `mmproj`, no se detalla su función).
+- Generación de código CadQuery para piezas paramétricas a partir de descripciones en lenguaje natural.
+- Edición de geometría STEP existente (benchmark STEP-Edit-20).
+- Preguntas y respuestas sobre diseño para fabricación (DFM), incluidas tolerancias y comprobaciones de características.
+- Razonamiento multi-paso con reparación de trazas de error (`+1-REP`) en tareas de CAD.
+- Ejecución de scripts en OpenCASCADE con validación de B-Rep estanca y malla fina.
+- Soporte multimodal heredado del modelo base mediante `mmproj-BF16.gguf` (no se detallan las capacidades concretas del adaptador en visión).
+- Inferencia completamente offline con `llama.cpp` (`llama-server`).
+- Modo de razonamiento configurable (`reasoning_effort=low` recomendado en los ejemplos).
 
 ## Casos de uso
 
-- Generación de piezas paramétricas para prototipado: el modelo traduce una descripción textual de una pieza (por ejemplo, una brida con taladros y chaflanes) a código CadQuery ejecutable que produce un `.step` válido, lo que acelera la iteración en diseño mecánico.
-- Edición de ficheros STEP existentes: permite modificar un feature concreto (un radio, una extrusión, un patrón de taladros) sin rehacer el modelo, útil en flujos de ingeniería inversa o mantenimiento de bibliotecas de piezas.
-- Asistencia DFM en producción: responde preguntas sobre viabilidad de fabricación (ángulos de desmoldeo, espesores mínimos, radios) integrado en una herramienta de revisión de diseños, con el resultado reportado de 10/10 en DFM-10.
-- Automatización de bibliotecas de componentes: generar variantes de una familia de piezas (tornillería, soportes, carcasas) a partir de una plantilla y parámetros, reduciendo el trabajo manual de modelado.
-- Entornos con requisitos de confidencialidad: al ejecutarse 100% offline en hardware local (8 GB+ VRAM o Apple Silicon), es apto para estudios de diseño que no pueden enviar propiedad intelectual a servicios en la nube.
-- Verificación y cross-review automatizada: combinado con el harness multiagente del autor, puede emplearse para validar geometría generada por otros sistemas y detectar errores de ejecución o mallas no estancas.
-- Formación y documentación técnica: generar ejemplos de código CadQuery comentados para manuales o tutoriales de CAD programático.
+- Generación automática de piezas paramétricas: el adaptador produce scripts CadQuery ejecutables a partir de una descripción textual; en `drwahl/cadqueryeval` alcanza un 72,0% de aprobados estrictos con un 96,0% de scripts ejecutables, lo que lo hace adecuado para prototipado rápido de componentes.
+- Edición de geometría STEP en pipelines de ingeniería: con un 70,0% de acierto a `k=1` y un 90,0% con reparación `+1-REP` en STEP-Edit-20, puede integrarse en flujos de modificación de piezas existentes sin intervención manual.
+- Asistencia en diseño para fabricación: el benchmark DFM-10 lo evalúa con 10/10 aciertos en comprobaciones de tolerancias y características, por lo que sirve como copiloto para revisar si una pieza cumple requisitos de fabricación.
+- Automatización de pruebas de CAD en CI: al ejecutarse offline con `llama.cpp` y generar scripts validados contra B-Rep estanca, puede incorporarse a pipelines que verifiquen la validez geométrica de piezas generadas.
+- Agente CAD multi-paso: el harness `cadgenbench-multiagent-v4-harness` y la reparación de trazas (`+1-REP`) permiten construir agentes que iteran sobre errores de ejecución hasta obtener geometría válida.
+- Despliegue en estaciones de trabajo sin conexión: con 8 GB o más de VRAM y descarga de expertos MoE a CPU, o en Apple Silicon con 64 GB de memoria unificada, es viable en entornos con requisitos de confidencialidad que impiden usar servicios en la nube.
+- Evaluación comparativa de modelos CAD: los resultados publicados en CADGenBench (0,2917 global, 91,4% válidos) permiten usarlo como referencia local frente a modelos cerrados como Claude Sonnet 4.6 (0,2830) o Claude Opus 4.6 (0,3092).
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+| Benchmark | Split / ajuste | Resultado clave | Notas |
+|---|---|---|---|
+| CADGenBench (n=81, evaluación en servidor) | Modelo local offline + `cad_tool.py` (0% nube) | 0,2917 global (91,4% válidos, 74/81) | Edición 0,3948, generación 0,2244. Por delante de Claude Sonnet 4.6 (0,2830, 84,0% válidos) y Qwen3-VL 235B (0,1677); 0,0175 por detrás de Claude Opus 4.6 (0,3092, 88,9% válidos) |
+| drwahl/cadqueryeval (n=25) | k=1 greedy, `--reasoning-effort low` | 72,0% (18/25) aprobados estrictos | 96,0% ejecutables, 92,0% estancos, latencia mediana 6,76 s |
+| STEP-Edit-20 (n=20) | Comprobación de malla de 0,015625 mm | 70,0% (14/20) a k=1 / 90,0% (18/20) con `+1-REP` | 100,0% estancos, 0/20 salidas dispersas en stdout |
+| CADTestBench (n=200, 3.037 tests) | Reparación de trazas `+1-REP` | 53,5% (107/200) pieza completa / 84,2% tests unitarios | 96,5% ejecutables, latencia mediana 5,39 s |
+| DFM-10 (n=10) | `max_tokens=4096` | 10/10 | Comprobaciones de tolerancias y características de diseño para fabricación |
 
-| Benchmark | Métrica | Resultado reportado |
-|---|---|---|
-| CADGenBench (n=81, offline) | Overall | 0,2917 (#412/1225) |
-| CADGenBench | Validity | 91,4% (74/81) |
-| CADGenBench | STEP Editing | 0,3948 |
-| CADGenBench | 2D->3D Generation | 0,2244 |
-| drwahl/cadqueryeval (CQE-25) | k=1 estricto | 72,0% (18/25) |
-| drwahl/cadqueryeval | Ejecutable | 96,0% |
-| drwahl/cadqueryeval | Watertight | 92,0% (mediana 6,76 s) |
-| STEP-Edit-20 (n=20) | k=1 | 70,0% (14/20) |
-| STEP-Edit-20 | +1-REP | 90,0% (18/20) |
-| STEP-Edit-20 | Watertight | 100,0% |
-| CADTestBench (CTB-200) | Pass completo | 53,5% (107/200) |
-| CADTestBench | Micro unit tests | 84,2% (96,5% exec OK, mediana 5,39 s) |
-| DFM-10 | Aciertos | 10/10 |
-
-Comparaciones citadas en la model card (CADGenBench): Claude Sonnet 4.6 (0,2830, 84,0% válido), Gemini 3.1 Flash-Lite (0,2489) y Qwen3-VL 235B-A22B (0,1677).
+Todas las tareas de evaluación se excluyeron del conjunto de entrenamiento mediante filtrado automático de fugas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8 GB o más para el modelo base cuantizado (UD-Q4_K_XL) junto con el LoRA; el adaptador en sí ocupa 6,6 MB.
-- GPU recomendadas: no se especifican modelos concretos; el autor menciona GPUs con 8 GB+ de VRAM y Apple Silicon.
-- Cabe en GPU de consumo: sí, según el autor, con 8 GB+ de VRAM (por ejemplo, RTX 3060 8 GB o superiores; no confirmado para modelos concretos).
-- Opciones de despliegue: `llama.cpp` (`llama-server`) con `--lora`, `--mmproj` y `--jinja`; el quickstart usa `--ctx-size 24576` y `-ngl 99`.
-- Latencia y throughput: no disponibles de forma agregada; los benchmarks reportan medianas de 6,76 s (CQE-25) y 5,39 s (CTB-200) por tarea en el harness del autor.
+- VRAM estimada para el modelo base cuantizado en `UD-Q4_K_XL` con descarga de expertos MoE a CPU: 8 GB o más de VRAM en GPU de escritorio o portátil.
+- Apple Silicon: 64 GB de memoria unificada con `UD-Q4_K_XL` para inferencia completamente offline.
+- Configuraciones con RAM limitada: cuantización `UD-IQ2_XXS` del modelo base.
+- El adaptador LoRA en sí ocupa solo 6,89 MB, por lo que el requisito dominante es el modelo base y el fichero `mmproj-BF16.gguf`.
+- Despliegue: `llama.cpp` mediante `llama-server` con `--lora`, `--mmproj`, `-ngl 99`, `--ctx-size 24576` y `--jinja`; se recomienda `reasoning_effort=low`.
+- Latencia mediana observada: 6,76 s en `drwahl/cadqueryeval` y 5,39 s en CADTestBench.
+- No se detallan GPU concretas recomendadas (A100, H100, RTX 4090) ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CADGenBench (overall) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | CADGenBench (global) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen4-35b-a3b-cad-v19-lora (este) | 35B MoE / 3B activos + LoRA | 24.576 (sugerido) | 0,2917 | Apache 2.0 | Hugging Face (adaptador) |
-| Claude Sonnet 4.6 | No disponible | No disponible | 0,2830 | Propietaria | API en la nube |
-| Gemini 3.1 Flash-Lite | No disponible | No disponible | 0,2489 | Propietaria | API en la nube |
-| Qwen3-VL 235B-A22B | 235B MoE / 22B activos | No disponible | 0,1677 | No disponible en la información | Hugging Face |
-
-Los datos de comparación proceden de la model card del autor; no se han verificado de forma independiente.
+| qwen4-35b-a3b-cad-v19-lora (este) | 35B totales / 3B activos (base MoE) + LoRA 6,89 MB | No disponible (ejemplo con 24.576) | 0,2917 (91,4% válidos) | Apache 2.0 | Hugging Face, GGUF |
+| Claude Sonnet 4.6 | No disponible | No disponible | 0,2830 (84,0% válidos) | Propietaria | Servicio en la nube |
+| Claude Opus 4.6 | No disponible | No disponible | 0,3092 (88,9% válidos) | Propietaria | Servicio en la nube |
+| Qwen3-VL 235B | 235B (según denominación) | No disponible | 0,1677 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio declara un tamaño de 0,0 GB y no se confirma que el adaptador LoRA esté efectivamente disponible para descarga; conviene verificar los ficheros antes de usarlo.
-- Los benchmarks son autoinformados por el autor y no han sido replicados de forma independiente; deben tomarse como indicativos.
-- El adaptador requiere el modelo base `Qwen/Qwen4-35B-A3B` y un arranque específico con `llama.cpp` (`--lora`, `--mmproj`, `--jinja`); no es un modelo autónomo.
-- La especialización es muy estrecha (CAD paramétrico, STEP, DFM); fuera de ese dominio el comportamiento del adaptador no está documentado.
-- No se detallan sesgos conocidos, composición del dataset ni riesgos de alucinación específicos; como todo modelo generativo, puede producir código CadQuery sintácticamente válido pero geométricamente incorrecto.
-- Los idiomas soportados no están documentados; no se garantiza un rendimiento adecuado en castellano.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar del modelo base Qwen4-35B-A3B deben respetarse también las condiciones de dicho modelo base.
-- El contexto sugerido (24.576 tokens) es una recomendación de arranque, no una especificación oficial del adaptador.
-- No se aportan datos sobre tool calling, agentes o razonamiento multi-paso, por lo que no deben asumirse en producción.
+- El adaptador está especializado en CAD (CadQuery, STEP, DFM); su rendimiento fuera de ese dominio no está evaluado y probablemente sea inferior al del modelo base sin adaptar.
+- Riesgo de alucinación en la generación de scripts CadQuery: aunque el 96,0% son ejecutables en `drwahl/cadqueryeval`, solo el 72,0% aprueban estrictamente contra la verdad de referencia.
+- En CADTestBench, solo el 53,5% de las piezas completas se generan correctamente, aunque el 84,2% de los tests unitarios pasan; conviene validar la geometría resultante en producción.
+- El adaptador requiere descargar el modelo base cuantizado y `mmproj-BF16.gguf` por separado; no es un modelo autocontenido.
+- No se especifican los idiomas soportados ni sesgos conocidos en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `Qwen/Qwen4-35B-A3B` y de los pesos cuantizados de `unsloth/Qwen4-35B-A3B-GGUF`.
+- El contexto máximo real del adaptador no está documentado; el ejemplo de lanzamiento usa 24.576 tokens, pero no se confirma que sea el límite.
+- El recuento de parámetros del adaptador no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/amit00516/qwen4-35b-a3b-cad-v19-lora
+- Repositorio Hugging Face: https://huggingface.co/amit00516/qwen4-35b-a3b-cad-v19-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Harness de verificación multiagente: https://huggingface.co/amit00516/cadgenbench-multiagent-v4-harness
+- Pesos cuantizados del base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Harness de verificación: https://huggingface.co/amit00516/cadgenbench-multiagent-v4-harness

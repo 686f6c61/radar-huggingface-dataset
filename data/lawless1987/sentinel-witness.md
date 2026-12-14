@@ -2,82 +2,83 @@
 
 ## Resumen
 
-Sentinel-Witness es un repositorio publicado en Hugging Face por el usuario Lawless1987 que, a pesar de su identificador y etiquetas propias de un modelo de lenguaje (`trading`, `ledger`, `crypto`), no contiene pesos de un modelo de IA. Se trata en realidad del código fuente de una aplicacion web progresiva (PWA) denominada "Ledger Trading Dashboard", orientada a la gestion de operaciones con criptomonedas mediante una cartera hardware Ledger y las APIs de Coinbase, Kraken y Crypto.com.
+Sentinel-Witness es un repositorio publicado en Hugging Face bajo el identificador `Lawless1987/Sentinel-Witness` que, pese a estar alojado en la plataforma, no contiene un modelo de inteligencia artificial en sentido estricto. La model card describe una aplicación de tipo PWA (aplicación web progresiva) orientada a la gestión de un monedero hardware Ledger y a la ejecución de operaciones en los exchanges Coinbase, Kraken y Crypto.com, con un panel de control, un sistema de aprobación manual y una capa de ejecución automatizada basada en estrategias de grid y bracket validadas mediante walk-forward.
 
-El proyecto implementa un panel de control con tres niveles de operacion (dashboard, aprobacion manual y ejecucion automatizada), apoyado en una estrategia de trading de tipo grid/bracket validada mediante walk-forward. Incluye modulos de almacenamiento seguro cifrado con AES-GCM y PBKDF2, firma de peticiones a exchanges y un sistema de salvaguardas (`tradeGate.js`) que impone limites de riesgo antes de ejecutar cualquier orden.
+El contenido del repositorio es parcial: la propia model card advierte de que esta rama solo incluye cuatro archivos de la aplicación (`Dashboard.jsx`, `AutomatedSetupModal.jsx`, `automatedLimits.js`, `tierNavigation.js`), el puente de trading `covenant_trading_bridge.py`, una copia de `covenant_unified_v8.py` y `requirements.txt`. No hay `package.json`, por lo que no se pueden ejecutar los comandos de instalación o test descritos en la documentación, y el motor de trading completo reside en otra rama (`sentinel-trading`).
 
-Es relevante unicamente como referencia de ingenieria para desarrolladores interesados en integrar carteras hardware con exchanges mediante WebHID y en disenar guardarrailes de ejecucion, no como artefacto de IA. No hay arquitectura de red neuronal, parametros, contexto ni datos de entrenamiento asociados.
+Es relevante ahora únicamente como artefacto documental de un proyecto de trading automatizado con salvaguardas de seguridad explícitas (almacenamiento cifrado AES-GCM con PBKDF2 de 210 000 iteraciones, límites de ejecución obligatorios y confirmación física en Ledger). No debe confundirse con un modelo de lenguaje: no hay arquitectura, pesos, tokenizador ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una PWA en JavaScript/React) |
+| Arquitectura | no disponible (no es un modelo de IA; es una aplicación PWA de trading) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene codigo fuente, no pesos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no hay pesos; el repositorio contiene código fuente Python y JavaScript) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni un pipeline de aprendizaje automatico. La "arquitectura" descrita en la model card corresponde a una aplicacion cliente: modulos JavaScript para almacenamiento cifrado (`secureStorage.js`), matematicas de grid (`gridMath.js`), clientes de exchange (`exchanges/kraken.js`, `cryptocom.js`, `coinbase.js`), integracion con Ledger (`ledger.js`) y un control de ejecucion (`tradeGate.js`), junto con componentes React (`Dashboard.jsx`, `App.jsx`). El empaquetado se realiza con Vite y las pruebas con `npm test`.
+No aplica: el repositorio no contiene un modelo entrenado. La model card describe una aplicación web progresiva con arquitectura cliente-servidor parcial: componentes React (`Dashboard.jsx`, `AutomatedSetupModal.jsx`), módulos JavaScript de lógica de negocio (`automatedLimits.js`, `tierNavigation.js`, `secureStorage.js`, `gridMath.js`, `tradeGate.js`, `ledger.js`), integraciones de firma con exchanges (`exchanges/kraken.js`, `exchanges/cryptocom.js`, `exchanges/coinbase.js`) y un puente Python (`covenant_trading_bridge.py`) más una copia de `covenant_unified_v8.py`.
 
-No hay datos de entrenamiento, tokens, RLHF ni innovaciones de inferencia. La unica logica "adaptativa" mencionada es una capa en tiempo real sobre parametros de estrategia previamente validados, sin relacion con aprendizaje automatico.
+El único componente con lógica de "inteligencia" es la capa adaptativa en tiempo real que se menciona de pasada, supuestamente alimentada por parámetros de estrategia validados con walk-forward del proyecto companion `strategy/`. No se documenta ningún proceso de entrenamiento, dataset, RLHF, DPO ni innovación técnica de modelado.
 
 ## Capacidades
 
-- No es un modelo generativo: no produce texto, codigo ni razonamiento.
-- Gestion de credenciales de exchange cifradas con AES-GCM y clave derivada por PBKDF2 (210 000 iteraciones), almacenadas en IndexedDB del navegador.
-- Firma de peticiones a Kraken y Crypto.com con verificacion de determinismo y formato.
-- Generacion de JWT ES256 para Coinbase (verificacion criptografica del mecanismo, no de una clave CDP real).
-- Aplicacion de limites de riesgo en `tradeGate.js`: rechazo de arranque del modo automatizado sin `maxPerTradeUsd` y `maxDailyTradesCount` finitos y positivos, y revalidacion en cada senal.
-- Integracion con Ledger mediante WebHID con confirmacion fisica en dispositivo (no funcional en navegadores iOS).
-- Estrategia grid/bracket con salvaguardas de capital y proteccion frente a lookahead.
-- Soporte end-to-end unicamente para XRP en la interfaz; la guia de estrategia cubre tambien DOGE, pero la app solo solicita un activo.
+- Gestión de credenciales de exchange cifradas con AES-GCM y clave derivada por PBKDF2 (210 000 iteraciones), almacenadas en IndexedDB del navegador.
+- Firma de transacciones con monedero hardware Ledger mediante WebHID, con confirmación física en el dispositivo.
+- Ejecución escalonada de operaciones: dashboard, aprobación manual y ejecución automatizada.
+- Aplicación de límites de riesgo obligatorios (`maxPerTradeUsd`, `maxDailyTradesCount`) sin opción de "ilimitado", revalidados en cada señal.
+- Estrategias de grid y bracket con parámetros validados por walk-forward y una capa adaptativa en tiempo real.
+- Integración con Coinbase (claves CDP con JWT ES256), Kraken y Crypto.com (firma HMAC).
+- Pruebas unitarias para `secureStorage.js`, `gridMath.js`, `tradeGate.js` y la firma de exchanges, ejecutables con `node --test` en Node 22.7 o superior.
+- No soporta: generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, capacidades multilingües ni modo de pensamiento. No es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Referencia de integracion Ledger + WebHID: el codigo de `ledger.js` documenta el flujo de firma en dispositivo y las limitaciones por plataforma (Chrome/Edge en escritorio y Android; no iOS), util para quien disene una app nativa con el SDK Bluetooth de Ledger.
-- Patron de almacenamiento seguro en PWA: `secureStorage.js` sirve como ejemplo de cifrado de credenciales en IndexedDB con salt e IV nuevos por guardado y fallo cerrado ante contrasena incorrecta.
-- Diseno de guardarrailes de ejecucion: `tradeGate.js` y `automatedLimits.js` ilustran como imponer limites de riesgo revalidados en cada senal y evitar opciones "ilimitadas" en un sistema de trading automatizado.
-- Firma de peticiones a exchanges: los modulos de Kraken y Crypto.com pueden reutilizarse como referencia para construir clientes de API con permisos restringidos (lectura de saldos y creacion/cancelacion de ordenes, sin retirada).
-- Validacion de estrategias grid/bracket: `gridMath.js` incluye comprobaciones de invariantes de capital y paridad contra un motor Python con un caso de referencia de 12 USD, util como plantilla de pruebas de estrategia.
-- Auditoria de seguridad de aplicaciones financieras: la tabla "tested vs. needs your device" de la model card ejemplifica una documentacion honesta de que partes estan verificadas y cuales requieren hardware o red reales.
+- Gestión de un monedero Ledger desde el navegador: la aplicación usa WebHID para conectar con el dispositivo y firmar operaciones con confirmación física, sin exponer nunca la frase semilla ni la clave privada al código.
+- Automatización de operaciones de grid en Kraken o Crypto.com: el usuario configura parámetros de estrategia validados por walk-forward y la aplicación ejecuta órdenes límite con límites de riesgo revalidados en cada señal.
+- Panel de control de balances multi-exchange: la aplicación lee saldos de Coinbase, Kraken y Crypto.com y los presenta en un dashboard unificado accesible desde el móvil como PWA.
+- Ejecución con aprobación manual como paso intermedio: antes de activar el modo automatizado, el usuario revisa y aprueba cada operación propuesta, lo que permite validar la lógica de la estrategia en condiciones reales.
+- Auditoría de seguridad de credenciales: el cifrado AES-GCM con PBKDF2 y el almacenamiento en IndexedDB permiten verificar que las claves de API no quedan en claro en disco, aunque la model card advierte de que no equivale a un Keychain nativo.
+- Desarrollo y pruebas de lógica de límites de riesgo: `automatedLimits.js` y `tradeGate.js` se pueden probar de forma aislada con `node --test`, lo que permite validar invariantes de capital y rutas de rechazo sin conectar a exchanges reales.
+- Integración en pipelines de CI para verificar que el README no referencia archivos ausentes: el script `checks/readme_files.py` falla si el README nombra un archivo que no está en la rama ni en `checks/NOT_IN_THIS_BRANCH.txt`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta el estado de las pruebas unitarias (por ejemplo, round-trip completo de cifrado, invariancia de orden de claves en firmas, rutas de rechazo de limites), sin metricas de rendimiento, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo de IA y la model card no reporta métricas de rendimiento de ningún tipo.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni VRAM: es una aplicacion web.
-- Navegador de escritorio o Android con soporte WebHID (Chrome o Edge) para la conexion con Ledger.
-- En iOS no funciona la integracion con Ledger via WebHID; se requeriria una app nativa con el SDK Bluetooth de Ledger (no incluida).
-- Despliegue como PWA servida desde `npm run build` (salida en `dist/`) o servidor de desarrollo con `npm run dev`.
-- Requiere Node.js y npm para instalar dependencias y ejecutar las pruebas.
-- No hay estimaciones de latencia ni throughput.
+- No aplica en el sentido habitual de VRAM para inferencia: no hay modelo que cargar en GPU.
+- Para ejecutar la parte JavaScript: Node 22.7 o superior (para `node --test tests/*.test.mjs`).
+- Para ejecutar la parte Python: Flask, cryptography y waitress según `requirements.txt`.
+- Para la conexión con Ledger: navegador Chrome o Edge en escritorio y Android con soporte WebHID. No funciona en ningún navegador de iOS, incluido Safari en iPhone; requeriría una app nativa con el SDK Bluetooth de Ledger, que la model card indica que no está construida.
+- Para la interfaz React: navegador real y un proceso de build (no disponible en esta rama porque falta `package.json`).
+- Opciones de despliegue: servidor de desarrollo local (`npm run dev`) y build de producción (`npm run build`, salida en `dist/`), aunque ambos comandos no se pueden ejecutar en esta rama por la ausencia de `package.json`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos de IA comparables porque el artefacto no es un modelo. Como referencia de software, podrian citarse otras integraciones de Ledger con exchanges, pero no se dispone de datos en la informacion proporcionada para establecer una comparacion rigurosa.
+No disponible. El repositorio no es un modelo de IA, por lo que no existe una categoría de modelos comparables en parámetros, contexto o rendimiento. Como referencia de categoría funcional (aplicaciones de trading con monedero hardware), podrían citarse herramientas como Ledger Live o interfaces de exchanges, pero no se dispone de datos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA; las etiquetas (`trading`, `dashboard`, `ledger`, `crypto`) inducen a confusion si se busca un modelo de lenguaje.
-- La ensambladura de transacciones XRP sin firmar no esta implementada: `executeApprovedSignal()` lanza explicitamente `not_implemented` en lugar de simular una operacion completada.
-- Las llamadas reales a exchanges (saldos, colocacion de ordenes) no se han probado: el entorno de desarrollo no tenia acceso a las APIs.
-- La integracion con Ledger y la interfaz de usuario no se han probado por requerir navegador real y dispositivo fisico.
-- La importacion de una clave CDP real de Coinbase no esta verificada; solo se comprobo la estructura y firma JWT con un par de claves generado.
-- Los iconos PWA (`icon-192.png`, `icon-512.png`) no estan generados.
-- Solo XRP esta cableado de extremo a extremo en la interfaz y el control de ejecucion.
-- El almacenamiento cifrado en IndexedDB no equivale al Keychain/Keystore del sistema operativo; un PWA no puede acceder a ellos.
-- Las credenciales de exchange nunca deben incluir permiso de retirada; la app solo necesita lectura de saldos y creacion/cancelacion de ordenes.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y el software maneja fondos reales: cualquier uso en produccion exige auditoria independiente.
+- El repositorio no contiene un modelo de IA: no hay pesos, arquitectura, tokenizador ni datos de entrenamiento. Cualquier expectativa de uso como modelo de lenguaje es infundada.
+- La model card advierte explícitamente de que `covenant_unified_v8.py` es una copia antigua de otro proyecto, no mantenida aquí, y que no debe exponerse a una red porque su API no tiene autenticación. Aunque desde el cambio indicado la API escucha en loopback (127.0.0.1) salvo que se especifique un host, los sockets de peer y bridge siguen escuchando en todas las interfaces si no se indica host.
+- La rama está incompleta: faltan `package.json`, `App.jsx`, `tradeGate.js` y el resto de la aplicación descrita en el README. `tierNavigation.js` importa `./tradeGate.js`, que no está en la rama, por lo que no se puede cargar.
+- Las pruebas de `ledger.js`, las llamadas reales a exchanges y la interfaz de usuario no se han podido ejecutar en el entorno de desarrollo (sin WebHID, sin Ledger real y sin acceso de red a los exchanges).
+- La verificación de la clave CDP de Coinbase solo confirma el mecanismo de firma JWT ES256, no que una clave real importe correctamente.
+- El cifrado de credenciales en IndexedDB no equivale a un Keychain o Keystore nativo del sistema operativo; una PWA no puede acceder a ellos.
+- La licencia Apache 2.0 permite uso comercial, pero el código es una aplicación de trading con implicaciones financieras y de seguridad; la model card no ofrece garantías sobre su corrección en producción.
+- No hay información sobre sesgos, alucinación o limitaciones de idioma porque no aplica a un modelo de lenguaje.
+- La fecha de creación del repositorio (2026-10-26) y la de actualización (2026-12-07) son posteriores a la fecha actual habitual de referencia; conviene verificar la vigencia de los datos antes de citarlos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Lawless1987/Sentinel-Witness
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al proyecto.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

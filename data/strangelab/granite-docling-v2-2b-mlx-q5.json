@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 89,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": 2201851376,
   "parameters_human": "2.20B",
@@ -49,6 +49,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "Main weight file (GB)",
+      "value": 2.163
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "Correctly placed values in 15 fresh tables (count out of 605)",
+      "value": 562
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "Denominator for correctly placed values in 15 fresh tables",
+      "value": 605
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "Correctly placed values in five earlier tables (count out of 333)",
+      "value": 209
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "Denominator for correctly placed values in five earlier tables",
+      "value": 333
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "Reference Main weight file (GB)",
+      "value": 2.779
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "IBM 8-bit correctly placed values on the same 15 tables (count)",
+      "value": 568
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Docling 2.156.0 on Mac. Article table extraction.",
+      "metric": "IBM 8-bit correctly placed values on the same five earlier tables (count)",
+      "value": 224
+    }
+  ],
   "sources": []
 }

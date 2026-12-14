@@ -2,105 +2,90 @@
 
 ## Resumen
 
-`alireza-fallah/gemma3-4b-adapter-bourse-assistant` es un ajuste fino del modelo `unsloth/gemma-3-4b-it` (familia Gemma 3 de Google, en torno a 4 000 millones de parametros) orientado a un asistente de mercado bursatil en lengua persa. Lo publica el usuario alireza-fallah y se apoya en dos datasets propios: `bourse-assistant-sft`, para el ajuste supervisado, y `bourse-assistant-rl`, para una etapa posterior de refinamiento por refuerzo, ambos etiquetados con `stock-prediction`.
+Bourse Assistant es un ajuste fino (adapter LoRA) del modelo Gemma 3 4B Instruct de Google, desarrollado por Alireza Fallah y publicado en Hugging Face. Su propósito es estimar la dirección del precio (positivo o negativo) de un símbolo bursátil iraní a partir de noticias y datos de mercado asociados a una fecha concreta, devolviendo además una justificación breve en persa basada en esas noticias. El modelo está entrenado específicamente para el mercado de valores de Irán y responde únicamente en farsi.
 
-El repositorio ocupa 0,5 GB y esta etiquetado con `pipeline_tag: text-classification`, aunque tambien lleva las etiquetas `text-generation-inference`, `unsloth` y `stock-prediction`. Esa combinacion apunta a un uso dual: clasificacion de senales o noticias financieras y generacion de texto conversacional sobre el mismo dominio. El modelo base Gemma 3 4B es un transformer decoder-only con ventana de atencion deslizante y soporte multilingue, lo que da al ajuste una base razonable para persa.
+Técnicamente, se trata de un adapter sobre `unsloth/gemma-3-4b-it` (4.000 millones de parámetros, familia Gemma 3 de Google) afinado con LoRA, SFT y simPO usando Unsloth y TRL sobre 20.000 filas de datos propios. El repositorio ocupa 0,5 GB (solo los pesos del adapter, no el modelo base completo) y se publica bajo licencia Apache 2.0. Es relevante ahora porque demuestra un caso de uso muy vertical —análisis de sentimiento financiero aplicado a un mercado local— con un modelo pequeño que puede ejecutarse en una GPU de consumo.
 
-Su relevancia es acotada pero ilustrativa: es un ejemplo de ajuste vertical de bajo coste (Unsloth + TRL) sobre un modelo pequeno para un dominio con poca cobertura, el analisis bursatil en persa. El repositorio se publica bajo licencia apache-2.0, si bien el modelo base esta sujeto a los terminos de uso de Gemma, un punto que hay que verificar antes de cualquier explotacion comercial. La adopcion es practicamente nula en el momento de la consulta (0 descargas, 1 like) y no hay resultados de evaluacion publicados.
+La ficha se basa exclusivamente en la información pública del repositorio de Hugging Face y su model card; no se han encontrado benchmarks ni documentación técnica adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, heredada del modelo base `unsloth/gemma-3-4b-it` (Gemma 3); atencion con patron de ventana deslizante local/global 5:1, segun la documentacion del modelo base |
-| Parametros totales | No disponible para el ajuste. El modelo base ronda los 4 000 millones de parametros; el repositorio pesa 0,5 GB, compatible con un adaptador LoRA o con pesos ya fusionados en baja precision |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible en la model card del ajuste. El modelo base Gemma 3 4B declara 128 000 tokens |
-| Tipos de cuantizacion | No disponible. Al derivar de Gemma 3 4B son aplicables cuantizaciones de 8 y 4 bits (bitsandbytes, GGUF) generadas por el usuario |
-| Idiomas soportados | Persa (`fa`) declarado en la model card. El modelo base es multilingue |
-| Licencia | apache-2.0 para el repositorio. El modelo base Gemma 3 se rige por los terminos de uso de Google, que se superponen |
-| Formato de pesos | safetensors (libreria transformers) |
-| Modelo base | unsloth/gemma-3-4b-it |
-| Tipo de artefacto | Ajuste fino o adaptador (etiqueta `unsloth`). No confirmado explicitamente en la model card |
-| Tamano del repositorio | 0,5 GB |
-| Pipeline declarado | text-classification |
-| Datasets de entrenamiento | alireza-fallah/bourse-assistant-sft, alireza-fallah/bourse-assistant-rl |
-| Descargas / likes | 0 / 1 |
+| Arquitectura | Transformer decoder-only (Gemma 3 4B Instruct) con adapter LoRA |
+| Parametros totales | 4.000 millones (modelo base Gemma 3 4B); tamaño del adapter no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 3.072 tokens (configurado en el ejemplo de uso con `max_seq_length=3072`) |
+| Tipos de cuantizacion | No disponible (el ejemplo usa carga en 16 bits; el base soporta cuantización estándar de Gemma 3) |
+| Idiomas soportados | Persa (fa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura ni el procedimiento de entrenamiento; solo indica el modelo base y los datasets. Por herencia del modelo base, la arquitectura es un transformer decoder-only con atencion intercalada en patron 5:1 entre capas de ventana local (ventana de 1024 tokens) y capas de atencion global, lo que reduce el coste de la cache KV en contextos largos. Gemma 3 4B esta entrenado por Google sobre datos multimodales y multilingues, con una etapa de ajuste por instrucciones de la que hereda este derivado.
+El modelo parte de `unsloth/gemma-3-4b-it`, un transformer decoder-only de 4.000 millones de parámetros de la familia Gemma 3 de Google. Sobre esa base se aplica un adapter LoRA entrenado con la librería Unsloth y TRL. El proceso consta de dos fases: una primera de SFT (supervised fine-tuning) con 1 epoch y learning rate 1e-6, seguida de una fase de optimización de preferencias con simPO (1 epoch, learning rate 1e-7). En total se utilizaron 20.000 filas de entrenamiento procedentes de dos datasets propios del autor: `alireza-fallah/bourse-assistant-sft` y `alireza-fallah/bourse-assistant-rl`.
 
-Por las etiquetas del repositorio (`unsloth`, `trl`) y los nombres de los datasets, el ajuste se realizo previsiblemente con Unsloth y la libreria TRL, en dos fases: fine-tuning supervisado (SFT) sobre `bourse-assistant-sft` y una fase posterior de aprendizaje por refuerzo sobre `bourse-assistant-rl`. El algoritmo concreto de esa segunda fase (DPO, GRPO, PPO u otro), el numero de tokens de entrenamiento, la composicion del dataset, el uso de LoRA/QLoRA y el rango del adaptador no estan disponibles. Tampoco se documenta ninguna innovacion tecnica propia ni estrategia de decodificacion especulativa.
+La tarea entrenada es de clasificación/generación estructurada: dado un conjunto de noticias y datos de mercado (precio de cierre, apertura, máximo, mínimo, variación del dólar frente al rial, variación de índices) con fechas del calendario persa, el modelo debe emitir una etiqueta de tendencia («مثبت» o «منفی», es decir, positiva o negativa) acompañada de un párrafo de justificación. No se dispone de información sobre la composición interna del dataset, el número total de tokens de entrenamiento ni si se aplicaron técnicas adicionales como decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto en persa, orientada a contenido financiero y bursatil.
-- Clasificacion de texto financiero (el pipeline declarado es `text-classification`), previsiblemente para senales, sentimiento o categorias de noticias de mercado.
-- Prediccion o etiquetado relacionado con bolsa, segun la etiqueta `stock-prediction`; no se especifica el formato de salida ni la tarea exacta.
-- Conversacion multi-turno para asistencia sobre mercados, derivada del ajuste por instrucciones del modelo base.
-- Comprension de contexto largo potencial (hasta 128 000 tokens del modelo base), sin confirmacion en la model card del ajuste.
-- Capacidad multilingue residual del modelo base, aunque el ajuste esta declarado solo para persa.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades de vision: el modelo base Gemma 3 4B es multimodal, pero no hay ninguna indicacion de que el ajuste conserve o entrene esa capacidad.
+- Generación de texto en persa orientada a análisis financiero.
+- Clasificación de tendencia de precio de acciones (positiva/negativa) a partir de noticias.
+- Generación de explicaciones justificativas en un párrafo breve basadas en las noticias proporcionadas.
+- Procesamiento de entradas estructuradas con fechas del calendario persa y métricas de mercado.
+- Formato de salida controlado mediante instrucciones en el prompt (dos secciones numeradas: tendencia y explicación).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al persa según la model card.
 
 ## Casos de uso
 
-- Analisis de sentimiento de noticias bursatiles en persa: el modelo puede clasificar titulares y comunicados de la bolsa de Teheran en categorias de impacto positivo, negativo o neutro, aprovechando el ajuste especifico sobre datos de mercado persas.
-- Asistente conversacional para inversores minoristas: dado su origen en un modelo `-it`, puede mantener dialogos multi-turno en persa respondiendo dudas sobre terminologia financiera, ratios o el funcionamiento del mercado.
-- Filtrado previo en pipelines de research cuantitativo: uso como clasificador de primera etapa para descartar noticias irrelevantes antes de pasarlas a modelos mayores o a analistas humanos, reduciendo coste de computo.
-- Extraccion y etiquetado de eventos corporativos: deteccion de ampliaciones de capital, resultados trimestrales o cambios de directiva a partir de comunicados en persa, siempre con validacion humana posterior.
-- Resumen de informes financieros o actas de junta: el contexto largo del modelo base permite procesar documentos extensos y generar resumenes en persa para analistas.
-- Prototipado y docencia en PLN financiero persa: al ser un ajuste pequeno y ligero, es util como banco de pruebas para experimentos de fine-tuning en un idioma con poca cobertura de recursos.
-- Generacion de hipotesis de estrategias: puede redactar borradores de tesis de inversion o explicaciones de estrategias, pero no debe usarse como fuente de decisiones de inversion sin validacion externa ni datos de mercado en tiempo real.
+- Análisis de sentimiento bursátil automatizado: el modelo recibe un lote de noticias y datos de mercado de un símbolo concreto y devuelve una etiqueta de tendencia con justificación, útil para generar señales preliminares en un pipeline de análisis diario del mercado iraní.
+- Monitorización de carteras: integrado en un sistema que consulta noticias de cada símbolo en cartera y produce un resumen diario de tendencias positivas o negativas para el analista.
+- Investigación académica sobre mercados emergentes: permite estudiar la relación entre cobertura mediática y movimientos de precio en la bolsa de Teherán con un modelo reproducible y de código abierto.
+- Filtrado previo en sistemas de alertas: el modelo actúa como primera capa de clasificación para descartar noticias sin impacto direccional antes de un análisis más profundo.
+- Generación de informes breves en persa: a partir de las noticias del día, produce párrafos explicativos listos para revisión humana en boletines financieros.
+- Prototipado educativo: sirve como ejemplo de ajuste fino con LoRA + simPO sobre un modelo pequeño, replicable para otros dominios verticales.
+- Asistente conversacional de apoyo (no decisorio): puede integrarse en una interfaz de chat para responder consultas sobre la tendencia de un símbolo, siempre con supervisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna metrica especifica de la tarea bursatil, tampoco comparaciones con el modelo base ni con alternativas. No se dispone de datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base en bf16/fp16: en torno a 8-9 GB solo para los pesos, mas la cache KV, que anade varios gigabytes segun la longitud de contexto utilizada.
-- VRAM estimada con cuantizacion de 8 bits: aproximadamente 4,5-5 GB de pesos.
-- VRAM estimada con cuantizacion GGUF Q4_K_M: aproximadamente 2,5-3 GB de pesos, la opcion mas habitual en equipos de gama media.
-- Si el repositorio contiene un adaptador LoRA, hay que cargar ademas el modelo base completo (`unsloth/gemma-3-4b-it`) o fusionar el adaptador antes del despliegue.
-- GPU consumer compatibles: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, RTX 4090 24 GB; en configuraciones de 4 bits cabe tambien en GPUs de 8 GB con contextos moderados.
-- GPU de centro de datos: L4, A10G, A100 40/80 GB y H100, con margen amplio para contextos largos y lotes grandes.
-- Opciones de despliegue: transformers con PEFT para el adaptador, vLLM o TGI tras fusionar los pesos, llama.cpp y Ollama previa conversion a GGUF, y Unsloth para entrenamiento e inferencia rapida.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
-- Advertencia practica: aunque el modelo base declara 128 000 tokens de contexto, la cache KV a esa longitud puede consumir mas VRAM que los propios pesos en precision completa.
+- VRAM estimada para inferencia: el ejemplo de la model card carga el modelo en 16 bits (`load_in_16bit=True`), lo que requiere aproximadamente 8-10 GB de VRAM para el base de 4B más overhead de contexto de 3.072 tokens. En 4 bits podría reducirse a unos 3-4 GB, aunque el autor no documenta esta configuración.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para 16 bits; una RTX 4090, A100 o H100 ofrecen margen amplio. Una RTX 3060 de 12 GB o similar sería suficiente en 16 bits.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en 16 bits, y previsiblemente en 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers con Unsloth (`FastModel`), text-generation-inference (el tag `text-generation-inference` está presente), y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque no está documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma3-4b-adapter-bourse-assistant (este modelo) | ~4 000 M (base) | No disponible en el ajuste; 128 000 tokens en el base | apache-2.0 en el repo, con los terminos de Gemma 3 del base | Ajuste vertical para bolsa en persa | Hugging Face, 0 descargas |
-| unsloth/gemma-3-4b-it | ~4 000 M | 128 000 tokens (segun el modelo base) | Terminos de uso de Gemma | Modelo base instructivo, multilingue | Hugging Face, alta adopcion |
-| Llama 3.2 3B Instruct | 3 210 M | 128 000 tokens | Licencia comunitaria de Llama 3.2 | Modelo instructivo generalista | Hugging Face, muy alta adopcion |
-| Qwen2.5 3B Instruct | 3 090 M | 32 000 tokens nativos, ampliable con YaRN | Licencia especifica de Qwen para la variante de 3B | Modelo instructivo generalista, fuerte en multilingue | Hugging Face, muy alta adopcion |
+| Bourse Assistant (este) | 4B (base Gemma 3) | 3.072 tokens | Clasificación de tendencia bursátil en persa | Apache 2.0 | Hugging Face |
+| Gemma 3 4B Instruct (base) | 4B | Hasta 128K en el base | Generación general multilingüe | Gemma Terms | Hugging Face |
+| Modelos financieros en persa | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Los datos de los tres modelos comparativos proceden de sus fichas publicas y conviene verificarlos en la fuente original antes de tomar decisiones. No hay datos de rendimiento del modelo objeto de esta ficha, por lo que no es posible comparar calidad de tarea.
+No se han identificado en la información proporcionada modelos comparables específicos para análisis bursátil en persa. La comparación más directa es con el propio Gemma 3 4B Instruct, del que este modelo hereda arquitectura y capacidades generales pero al que especializa en una tarea concreta y en un único idioma.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni comparacion con el modelo base, ni validacion sobre datos retenidos.
-- Riesgo de alucinacion elevado en el dominio financiero: cualquier cifra, cotizacion o recomendacion generada debe verificarse contra una fuente de datos real.
-- La etiqueta `stock-prediction` no implica capacidad predictiva demostrada; predecir series financieras con un modelo de lenguaje de 4B carece de base metodologica solida.
-- Cobertura linguistica limitada al persa declarado; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente tras el ajuste.
-- Longitud de contexto efectiva del ajuste no documentada; el valor de 128 000 tokens corresponde al modelo base y no esta garantizado tras el fine-tuning.
-- Inconsistencia en los metadatos: el pipeline declarado es `text-classification` mientras que las etiquetas incluyen generacion de texto, lo que dificulta la integracion automatica en algunos frameworks.
-- Conflicto de licencias: el repositorio declara apache-2.0, pero el modelo base Gemma 3 se rige por los terminos de uso de Google, que prevalecen sobre los pesos derivados. Revisar antes de uso comercial.
-- Adopcion nula y mantenimiento incierto: 0 descargas, 1 like y una unica iteracion del repositorio (creado y actualizado el mismo dia).
-- Model card practicamente vacia: no se documentan datos de entrenamiento, hiperparametros, sesgos ni limitaciones conocidas.
-- Sesgos potenciales no evaluados: los datasets de mercado persa pueden introducir sesgos de seleccion temporal, de sector o de estilo de redaccion de los medios de origen.
-- No debe utilizarse como asesoramiento financiero ni como sistema autonomo de decision de inversion.
+- El propio autor advierte de que el modelo no constituye una recomendación de inversión y se ofrece solo con fines educativos o de investigación.
+- Las etiquetas de entrenamiento reflejan el comportamiento del mercado en el periodo de recogida de datos y pueden no generalizar en condiciones de alta volatilidad, cambios estructurales o eventos inesperados.
+- El modelo aprende correlaciones entre noticias y precio, no causalidad; puede haber aprendido correlaciones espurias de los datos de origen (Telegram).
+- La calidad de las noticias de entrada no está controlada ni verificada, lo que afecta directamente a la fiabilidad de la salida.
+- La salida no debe usarse como única fuente para decisiones financieras.
+- El soporte lingüístico se limita al persa; no hay evidencia de buen rendimiento en otros idiomas.
+- La ventana de contexto está configurada en 3.072 tokens en el ejemplo de uso, menor que la del modelo base.
+- No se han publicado benchmarks que permitan evaluar la precisión de la clasificación.
+- Aunque la licencia es Apache 2.0, el modelo base Gemma 3 tiene sus propios términos de uso que conviene revisar antes de un despliegue comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alireza-fallah/gemma3-4b-adapter-bourse-assistant
+- Repositorio en Hugging Face: https://huggingface.co/alireza-fallah/gemma3-4b-adapter-bourse-assistant
+- Dataset SFT: https://huggingface.co/datasets/alireza-fallah/bourse-assistant-sft
+- Dataset RL: https://huggingface.co/datasets/alireza-fallah/bourse-assistant-rl
+- Proyecto en GitHub: https://github.com/alireza-fallah/bourse-assistant
 - Modelo base: https://huggingface.co/unsloth/gemma-3-4b-it
-- Dataset de ajuste supervisado: https://huggingface.co/datasets/alireza-fallah/bourse-assistant-sft
-- Dataset de refinamiento por refuerzo: https://huggingface.co/datasets/alireza-fallah/bourse-assistant-rl
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada
+- Unsloth: https://github.com/unslothai/unsloth

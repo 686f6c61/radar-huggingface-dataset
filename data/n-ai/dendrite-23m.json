@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Netflix - Watch TV Shows Online, Watch Movies Online",
-      "url": "https://www.netflix.com/",
-      "snippet": "Watch Netflix movies & TV shows online or stream right to your smart TV, game console, PC, Mac, mobile, tablet and more."
-    },
-    {
-      "title": "ñ — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.wiktionary.org/wiki/%C3%B1",
-      "snippet": "Lettre minuscule latine n tilde. Elle est utilisée en aragonais, asturien, basque, breton, espagnol, galicien, guarani, hassanya, tagalog, …"
-    },
-    {
-      "title": "Regardez des séries en ligne, Regardez des films en ligne - Netflix",
-      "url": "https://www.netflix.com/fr/",
-      "snippet": "Regardez des films et des séries Netflix en ligne, sur votre smart TV, console de jeu, PC, Mac, smartphone, tablette et bien plus."
-    },
-    {
-      "title": "Ñ — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/%C3%91",
-      "snippet": "Ɲ́ ɲ́(n hameçon accent aigu) Ɲ̀ ɲ̀(n hameçon accent grave) Lettres additionnelles ɴ(petite capitale n) 𝼇(eng réfléchi) Polygrammes …"
-    },
-    {
-      "title": "N — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.wiktionary.org/wiki/N",
-      "snippet": "Les définitions et autres textes sont disponibles sous licence Creative Commons attribution partage à l’identique ; d’autres termes …"
-    }
-  ]
+  "sources": []
 }

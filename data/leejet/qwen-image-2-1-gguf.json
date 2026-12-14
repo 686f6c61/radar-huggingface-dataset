@@ -24,8 +24,8 @@
     "base_model:quantized:Qwen/Qwen-Image-2.1",
     "region:us"
   ],
-  "likes": 48,
-  "downloads_30d": 308877,
+  "likes": 49,
+  "downloads_30d": 323708,
   "trending_score": 11,
   "parameters": 7115124736,
   "parameters_human": "7.12B",

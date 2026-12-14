@@ -2,90 +2,85 @@
 
 ## Resumen
 
-SnapKitty OCR es una aplicación Android desarrollada por Snapkitty Collective, escrita en Kotlin con Jetpack Compose, cuyo propósito es digitalizar cuadernos manuscritos mediante OCR y enviar los resultados a un conjunto de servicios de agentes denominado "sovereign agent stack". No se trata de un modelo de inteligencia artificial entrenado, sino de una aplicación cliente que utiliza Google ML Kit para el reconocimiento de texto en el dispositivo, sin necesidad de conexión a internet ni claves de API.
+Snapkitty-ocr es una aplicación Android escrita en Kotlin con Jetpack Compose cuyo propósito es digitalizar los cuadernos manuscritos de un autor concreto ("Ahmad") y convertirlos en un corpus digital denominado THE_BOOK, que después se inyecta en una pila de agentes propietaria. A pesar de su nombre y de estar alojado en Hugging Face, no es un modelo de IA: no contiene pesos, no expone un pipeline de inferencia y no publica arquitectura neuronal alguna. El reconocimiento óptico de caracteres se delega íntegramente en Google ML Kit, que se ejecuta en el dispositivo y de forma offline.
 
-La aplicación permite seleccionar imágenes de la galería o capturarlas con la cámara, etiquetarlas por capítulos, generar un sello WORM (Write Once Read Many) mediante hash SHA-256 y enviar cada página a tres servicios HTTP distintos: snapkitty-shell, ROBOB y ABZU IDE. El proyecto está orientado a un caso de uso muy específico: la ingesta de las notas manuscritas de una persona llamada Ahmad en un corpus digital denominado THE BOOK, que alimenta a un sistema de agentes para su análisis posterior.
+El repositorio funciona como punto de distribución del código fuente y de la documentación de la aplicación, no como model card de un modelo entrenado. La relevancia del proyecto es, por tanto, de ingeniería de software: muestra un patrón de integración móvil con servicios HTTP locales, sellado de integridad mediante SHA-256 y etiquetado por capítulos para alimentar un pipeline de agentes.
 
-En el momento de la consulta, el repositorio en Hugging Face no contiene información sobre licencia, idiomas, pipeline ni métricas de descargas, y la búsqueda web no arroja resultados relevantes más allá de la propia model card. Por tanto, esta ficha se basa exclusivamente en el contenido del README y en los metadatos disponibles.
+Dado que no hay parámetros, contexto, cuantizaciones ni datos de entrenamiento, las secciones siguientes reflejan esta naturaleza híbrida: se documenta lo que la información permite afirmar y se marca explícitamente como "no disponible" todo lo que corresponde a un modelo de lenguaje convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion Android (Kotlin + Jetpack Compose) |
-| Parametros totales | no disponible (no es un modelo de IA) |
-| Parametros activos | no disponible |
+| Arquitectura | Aplicación Android nativa (Kotlin + Jetpack Compose); OCR delegado en Google ML Kit |
+| Parametros totales | no disponible (no es un modelo neuronal propio) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (depende de Google ML Kit; la model card menciona Latin + handwriting) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (codigo fuente Kotlin) |
-| Motor OCR | Google ML Kit (on-device, offline) |
-| Plataforma | Android (Android Studio Electric Eel o superior) |
-| Lenguaje de programacion | Kotlin |
-| Interfaz de usuario | Jetpack Compose |
-| Comunicacion con agentes | HTTP (JSON) a snapkitty-shell, ROBOB y ABZU IDE |
-| Sellado de integridad | SHA-256 (WORM seal) |
+| Idiomas soportados | no disponible en la model card; ML Kit text recognition cubre alfabeto latino y manuscrito |
+| Licencia | AGPL-3.0, con opción de licencia comercial propietaria de Snapkitty Collective LLC |
+| Formato de pesos | no disponible (no hay pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-SnapKitty OCR no es un modelo entrenado, sino una aplicacion cliente que integra el SDK de Google ML Kit para reconocimiento de texto. La arquitectura de la aplicacion se compone de tres modulos principales:
+El proyecto es una aplicación Android estructurada en tres componentes Kotlin: `OcrProcessor.kt`, que ejecuta el reconocimiento de texto con ML Kit y calcula el hash SHA-256 de sellado; `AgentBridge.kt`, que realiza las peticiones HTTP a los servicios de la pila soberana con degradación elegante si alguno no responde; y `MainActivity.kt`, que implementa la interfaz Compose con selector de galería, cámara y lista de resultados. El sellado WORM se calcula como `SHA-256(tag:pageIndex:timestamp:ocrText)` y se muestran y transmiten los primeros 16 caracteres hexadecimales como `worm_hash`.
 
-- `OcrProcessor.kt`: gestiona el reconocimiento de texto mediante ML Kit, calcula el hash SHA-256 de cada pagina (formato `SHA-256(tag:pageIndex:timestamp:ocrText)`) y extrae los primeros 16 caracteres hexadecimales como `worm_hash`.
-- `AgentBridge.kt`: establece conexiones HTTP con los servicios del stack soberano. Incluye degradacion gradual (graceful degradation) si alguno de los servicios no esta disponible.
-- `MainActivity.kt`: implementa la interfaz de usuario en Compose, con selector de galeria, modo camara y lista de resultados.
-
-No se dispone de informacion sobre el entrenamiento de ningun modelo subyacente, ya que ML Kit es un servicio propietario de Google. La aplicacion no incluye ningun componente de IA propio ni datos de entrenamiento.
+No existe entrenamiento, ajuste fino ni dataset publicado. El reconocimiento manuscrito procede del modelo preentrenado de Google ML Kit, que se ejecuta en el dispositivo sin clave de API. La "innovación" técnica del repositorio es de integración: etiquetado consistente por capítulos (THE_BOOK_CH1 a THE_BOOK_CH8 y THE_BOOK_NEW), sellado criptográfico por página y envío a tres endpoints distintos (`snapkitty-shell` en el puerto 3700, `ROBOB` en el 4600 y `ABZU IDE` en el 4000). En el análisis posterior de las páginas interviene Claude Sonnet 4.6 vía Amazon Bedrock, pero ese modelo es externo y no forma parte de este repositorio.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagenes seleccionadas de la galeria (multi-seleccion para escanear varias paginas a la vez).
-- Captura de imagenes en tiempo real mediante la camara del dispositivo.
-- OCR en el dispositivo, sin conexion a internet ni necesidad de clave de API.
-- Etiquetado de cada lote de paginas con etiquetas de capitulo predefinidas (THE_BOOK_CH1 a THE_BOOK_CH8, THE_BOOK_NEW).
-- Generacion de un sello WORM por pagina mediante hash SHA-256, que incluye etiqueta, indice, timestamp y texto OCR.
-- Envio de los resultados a tres servicios HTTP distintos:
-  - `snapkitty-shell` en el puerto 3700, ruta `/ocr/ingest`, para indexar la pagina en el corpus THE_BOOK.
-  - `ROBOB` en el puerto 4600, ruta `/ocr/book_page`, para analisis del contenido via Bedrock (Claude Sonnet 4.6).
-  - `ABZU IDE` en el puerto 4000, ruta `/api/book_page`, para visualizacion en vivo en una interfaz Phoenix LiveView.
-- Degradacion gradual: si un servicio no responde, la aplicacion continua funcionando y envia a los demas.
+- Digitalización de páginas manuscritas mediante OCR on-device con Google ML Kit, sin conexión ni clave de API.
+- Selección múltiple de imágenes desde la galería para escanear pilas de páginas en una sola operación.
+- Captura en directo desde la cámara del teléfono.
+- Etiquetado por lotes según capítulo del corpus THE_BOOK.
+- Sellado de integridad por página con SHA-256, timestamp e índice, orientado a un modelo WORM (write once, read many).
+- Envío HTTP de resultados a tres servicios: ingesta en el corpus, análisis por agentes y visualización en vivo.
+- Degradación elegante cuando alguno de los servicios de destino no está disponible.
+- No incluye generación de texto, razonamiento, código, matemáticas, visión general, tool calling de un LLM ni modo de pensamiento: esas capacidades, si existen en el flujo, las aportan ML Kit y Claude Sonnet 4.6 en Bedrock, no este artefacto.
 
 ## Casos de uso
 
-- Digitalizacion de cuadernos manuscritos: el usuario fotografia o selecciona paginas de un cuaderno fisico y la aplicacion las convierte en texto digital, etiquetandolas por capitulo para su posterior organizacion.
-- Archivo personal con integridad verificable: gracias al sello WORM con SHA-256, cada pagina queda registrada con un hash unico que permite detectar cualquier alteracion posterior del texto.
-- Ingesta de documentos en un pipeline de agentes: las paginas OCR se envian automaticamente a servicios como snapkitty-shell o ROBOB, que pueden indexarlas en una base de datos, analizarlas con modelos de lenguaje o integrarlas en flujos de trabajo automatizados.
-- Creacion de un corpus literario o tecnico: el etiquetado por capitulos (THE_BOOK_CH1, etc.) permite ensamblar un documento estructurado a partir de multiples paginas escaneadas.
-- Analisis de notas academicas o de investigacion: el envio a ROBOB, que utiliza Claude Sonnet 4.6 via Bedrock, permite obtener resumenes, extraccion de conceptos o respuestas basadas en el contenido de las paginas.
-- Visualizacion en tiempo real de documentos digitalizados: la integracion con ABZU IDE muestra un feed en vivo de las paginas procesadas, util para entornos de colaboracion o monitorizacion.
+- Digitalización de archivos manuscritos personales: la aplicación permite fotografiar cuadernos página a página o en lotes desde la galería y obtener texto indexable, lo que resulta adecuado para corpus privados que no deben salir del dispositivo durante el OCR.
+- Auditoría de integridad documental: el sellado SHA-256 con timestamp por página permite verificar a posteriori que un texto digitalizado no se ha alterado, un patrón útil en archivos con requisitos de trazabilidad.
+- Ingesta en pipelines de agentes: el envío a `/ocr/ingest` de `snapkitty-shell` permite que un servicio central indexe las páginas en un corpus y dispare flujos de trabajo posteriores, lo que encaja en arquitecturas de agentes con etapas de preprocesado documental.
+- Análisis asistido por LLM de material escaneado: el reenvío a `ROBOB` (`/ocr/book_page`) delega el análisis semántico en Bedrock, de modo que la app actúa como capturador y el razonamiento se externaliza.
+- Supervisión en tiempo real de digitalizaciones: la integración con ABZU IDE (`/api/book_page`) permite ver las páginas incorporadas en una interfaz Phoenix LiveView, útil para revisar lotes grandes mientras se escanean.
+- Prototipado de apps Android con Compose y servicios locales: el código sirve como referencia para integrar cámara, galería, OCR offline y llamadas HTTP a una LAN, incluyendo el ajuste de `10.0.2.2` a la IP local para dispositivos físicos.
+- Construcción de corpus etiquetados por sección: el esquema de tags por capítulo facilita el ensamblaje posterior de un libro digital a partir de páginas sueltas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La aplicacion no presenta metricas de precision de OCR, latencia de procesamiento ni comparaciones con otras soluciones.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de precisión de OCR, latencia de sellado ni throughput de envío a los servicios.
 
 ## Requisitos de hardware
 
-- Dispositivo Android con camara (para el modo camara) y acceso a la galeria de imagenes.
-- Android Studio Electric Eel o superior para compilar el proyecto.
-- Conexion de red para enviar los resultados a los servicios HTTP (aunque el OCR en si funciona offline).
-- Para pruebas en emulador, se utiliza la direccion `10.0.2.2` para acceder al host local; en dispositivos fisicos hay que configurar la IP LAN del equipo que ejecuta los servicios.
-- No se especifican requisitos minimos de RAM, almacenamiento o version de Android. Dado que usa ML Kit, se requiere Google Play Services actualizado en el dispositivo.
+- No requiere GPU: el OCR se ejecuta en el dispositivo mediante ML Kit.
+- Requiere un dispositivo Android o emulador; la model card menciona Android Studio Electric Eel o superior para compilar.
+- Instalación mediante `./gradlew installDebug`.
+- Para dispositivo físico es necesario sustituir `10.0.2.2` por la IP LAN de la máquina que aloja los servicios en `AgentBridge.kt`.
+- Requiere acceso de red a los puertos 3700 (snapkitty-shell), 4600 (ROBOB) y 4000 (ABZU IDE) si se desea el envío completo; la app degrada si no están disponibles.
+- No aplican opciones de despliegue como vLLM, llama.cpp, Ollama o TGI, al no existir pesos de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa con otras aplicaciones o modelos de OCR. La model card no menciona alternativas ni proporciona datos de rendimiento. Se puede indicar que, al usar Google ML Kit, su comportamiento sera similar al de cualquier aplicacion que integre ese SDK, pero no hay datos cuantitativos para comparar.
+No disponible. No existen modelos comparables en el sentido habitual porque el artefacto no es un modelo de lenguaje. Como referencias funcionales del mismo espacio de problema podrían citarse aplicaciones de digitalización con OCR on-device, pero la información proporcionada no incluye datos de rendimiento ni especificaciones de terceros que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA independiente: depende completamente de Google ML Kit para el reconocimiento de texto, por lo que su precision esta limitada por el rendimiento de ese servicio.
-- La model card menciona soporte para "Latin + handwriting", pero no se especifican idiomas concretos ni calidad del OCR en escritura manuscrita.
-- La aplicacion esta disenada para un caso de uso muy concreto (los cuadernos de Ahmad) y no incluye funcionalidades genericas de OCR como deteccion de idioma, correccion ortografica o exportacion a formatos estandar.
-- El envio de datos a servicios HTTP implica que el contenido de las paginas se transmite por la red; no se menciona cifrado ni autenticacion en las conexiones.
-- La licencia no esta disponible, por lo que no se puede determinar si el codigo puede reutilizarse comercialmente.
-- No se proporcionan instrucciones de despliegue en produccion ni soporte para otros sistemas operativos.
-- La fecha de creacion del repositorio (2026-09-03) y la ausencia de descargas o likes sugieren que el proyecto puede estar en una fase muy temprana o ser de uso personal.
+- No es un modelo de IA: no contiene pesos, no ofrece pipeline de inferencia y no debe evaluarse como LLM ni como modelo OCR propio.
+- La calidad del OCR depende de Google ML Kit y de la legibilidad de la escritura manuscrita; no se publican tasas de error.
+- El proyecto está orientado a un corpus y un autor concretos (cuadernos de Ahmad), con un esquema de capítulos cerrado que limita su reutilización directa en otros dominios.
+- El envío a servicios requiere configuración manual de IP y puertos, y no se documentan mecanismos de autenticación ni cifrado en las llamadas HTTP.
+- La licencia AGPL-3.0 impone obligaciones de compartición de código fuente, incluido el uso en red; el uso comercial propietario exige una licencia aparte de Snapkitty Collective LLC.
+- No se especifican idiomas soportados más allá de la cobertura de ML Kit; el manuscrito objeto del proyecto parece estar en inglés.
+- Riesgo de alucinación no aplica al OCR, pero el análisis posterior con Claude Sonnet 4.6 en Bedrock sí puede introducir interpretaciones erróneas sobre el texto reconocido.
+- El repositorio muestra 0 descargas y 0 likes, sin señales de adopción ni mantenimiento comunitario verificables.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/snapkitty-ocr
-- No se han encontrado otros enlaces relevantes en la busqueda web (los resultados obtenidos corresponden a un sitio educativo turco sin relacion con el proyecto).
+- Hugging Face: https://huggingface.co/Snapkitty/snapkitty-ocr
+- Repositorio en GitHub: https://github.com/SNAPKITTYWEST/snapkitty-ocr
+- Licencia comercial (contacto): mailto:A.parr@belespritdaccord.uk
+- Google ML Kit (dependencia de OCR): no se proporciona enlace en la información disponible
+- Paper, blog o demo adicionales: no disponibles

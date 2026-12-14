@@ -5,7 +5,7 @@
   "author": "viswamaicoe",
   "url": "https://huggingface.co/viswamaicoe/Pictor-27B-4bit",
   "created_at": "2026-12-13T12:02:33.000Z",
-  "updated_at": "2026-12-13T12:08:25.000Z",
+  "updated_at": "2026-12-13T12:47:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

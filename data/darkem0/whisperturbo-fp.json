@@ -1,0 +1,119 @@
+{
+  "schema": 2,
+  "id": "darkem0/whisperturbo-fp",
+  "slug": "darkem0-whisperturbo-fp",
+  "author": "darkem0",
+  "url": "https://huggingface.co/darkem0/whisperturbo-fp",
+  "created_at": "2026-12-14T18:03:32.000Z",
+  "updated_at": "2026-12-14T18:07:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "whisperturbo-fp",
+    "whisper-large-v3-turbo",
+    "turkish",
+    "turkce",
+    "turkish-asr",
+    "turkish-stt",
+    "speech-to-text",
+    "asr",
+    "audio",
+    "fast-and-performance",
+    "fiyat-performans",
+    "faster-whisper",
+    "whisper.cpp",
+    "mlx",
+    "local-inference",
+    "fleurs",
+    "mediaspeech",
+    "mu-bench",
+    "tr",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 1618247801,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS-TR Fixed (tr_tr, test, 743 clips)",
+      "metric": "WER (fixed-v1, balbal-normalizer)",
+      "value": 3.23
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS-TR Fixed (tr_tr, test, 743 clips)",
+      "metric": "CER (fixed-v1, balbal-normalizer)",
+      "value": 0.89
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (tr_tr, test, 743 clips)",
+      "metric": "WER (original refs, balbal-normalizer)",
+      "value": 4.06
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (tr_tr, test, 743 clips)",
+      "metric": "WER (TR-Norm v1)",
+      "value": 5.26
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "MediaSpeech (tr, local dev subset, 252 clips)",
+      "metric": "WER (TR-Norm v1)",
+      "value": 8.42
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "μ-Bench Turkish (846 clips)",
+      "metric": "WER (Balbal metrics_v2 normalizer)",
+      "value": 10.05
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "μ-Bench Turkish (846 clips)",
+      "metric": "CER (Balbal metrics_v2 normalizer)",
+      "value": 4.86
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "μ-Bench Turkish (846 clips)",
+      "metric": "WER (TR-v7 normalizer)",
+      "value": 18.3
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "inviolus",
   "url": "https://huggingface.co/inviolus/DictarisASR",
   "created_at": "2026-10-30T15:52:22.000Z",
-  "updated_at": "2026-12-07T09:12:08.000Z",
+  "updated_at": "2026-12-14T11:36:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 380,
+  "downloads_30d": 388,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

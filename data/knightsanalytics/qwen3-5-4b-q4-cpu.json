@@ -37,31 +37,5 @@
   "renamed_to": "KnightsAnalytics/qwen3.5-4B-q4-cpu-onnx",
   "renamed_at": "2026-11-11T03:08:59.113Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/",
-      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
-    },
-    {
-      "title": "Trouvez et réservez des vols pas chers – Google Flights",
-      "url": "https://www.google.fr/travel/",
-      "snippet": "Trouvez des vols pas chers vers n'importe quelle destination avec Google Flights. Suivez les prix pour profiter des meilleures offres …"
-    },
-    {
-      "title": "Google Trends",
-      "url": "https://trends.google.fr/trends/",
-      "snippet": "Créé avec Trends Découvrez comment Google Trends est utilisé dans le monde entier par les rédactions, les associations …"
-    },
-    {
-      "title": "Google Videos",
-      "url": "https://www.google.fr/videohp",
-      "snippet": "Search millions of videos from across the web."
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/details",
-      "snippet": "Traduisez des textes instantanément avec Google Translate."
-    }
-  ]
+  "sources": []
 }

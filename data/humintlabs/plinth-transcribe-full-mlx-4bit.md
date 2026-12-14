@@ -2,98 +2,86 @@
 
 ## Resumen
 
-Plinth Transcribe Full MLX 4-bit es una conversión cuantizada a 4 bits del modelo de reconocimiento automático del habla Cohere Transcribe 2.0, desarrollado originalmente por Cohere y Cohere Labs (Toronto, Canadá). La conversión la ha realizado Humint Labs con la herramienta mlx-audio 0.6.10 para su uso en Plinth, una aplicación de transcripción local sobre Apple Silicon. El modelo transcribe audio con marcas de tiempo a nivel de palabra en 14 idiomas y está pensado para ejecutarse en el dispositivo, no como servicio en la nube.
+Plinth Transcribe Full MLX 4-bit es una conversión cuantizada del modelo de reconocimiento automático del habla Cohere Transcribe 2.0, desarrollado originalmente por Cohere y Cohere Labs y adaptado a formato MLX por Humint Labs. El modelo resuelve la transcripción de audio a texto con soporte para marcas de tiempo a nivel de palabra, y su principal valor reside en que permite ejecutar un sistema ASR multilingüe en hardware de Apple Silicon mediante el framework MLX, sin necesidad de GPU dedicadas ni de infraestructura en la nube.
 
-El modelo parte de un checkpoint de 2.147.268.983 parámetros (2,15B) y lo reduce a pesos de 4 bits con cuantización afín y tamaño de grupo 64, lo que deja un repositorio de 1,6 GB. La arquitectura subyacente corresponde a la familia `cohere_asr_v2` del modelo original, si bien la model card de esta conversión no detalla la topología interna ni los datos de entrenamiento, que Cohere no ha publicado. La licencia es Apache 2.0, lo que facilita su integración en productos comerciales.
+La conversión aplica cuantización de 4 bits con esquema affine y tamaño de grupo 64, generada con mlx-audio 0.6.10 a partir del commit `48365bd792a8542f8a833ee468c261106a9dc80d` del repositorio upstream. El repositorio ocupa 1,6 GB y contiene los pesos en safetensors junto con el tokenizer, el processor y un tokenizer de alineación específico para las marcas de tiempo. No se ha realizado ningún ajuste fino sobre los pesos originales: la única modificación es la cuantización, documentada en el archivo de configuración.
 
-Su relevancia actual reside en que permite transcripción multilingüe con timestamps de palabra en hardware de consumo Apple (chips de la serie M) sin depender de APIs externas, a costa de renunciar a funcionalidades como el sesgo de vocabulario o el prompting libre, limitados a los controles de idioma y modo de transcripción (`clean` o `verbatim`).
+El modelo cubre 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino) y se distribuye bajo licencia Apache 2.0. Su relevancia actual radica en la combinación de un modelo ASR multilingüe con una ruta de despliegue local en macOS, lo que facilita prototipado y procesamiento de audio sin dependencia de servicios externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cohere ASR v2 (familia `cohere_asr_v2`); topología interna no detallada en la model card |
-| Parametros totales | 2.147.268.983 (2,15B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit afín, tamaño de grupo 64 (MLX); pesos originales disponibles en el modelo base |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Arquitectura | no disponible (modelo ASR; la model card no detalla la arquitectura interna) |
+| Parametros totales | no disponible (la model card remite a la del modelo upstream) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits, affine, group size 64 |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 4-bit; manifiesto `plinth-manifest.json` con rutas, tamaños y SHA-256 |
+| Formato de pesos | safetensors (MLX), con index de pesos |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversión no describe la arquitectura interna del modelo base más allá de la etiqueta `cohere_asr_v2`; no se especifican capas, mecanismos de atención ni si incorpora componentes híbridos. Se trata de un modelo de reconocimiento automático del habla con salida de texto y marcas de tiempo a nivel de palabra, orientado a transcripción de audio grabado. Los pesos se han convertido desde el checkpoint `CohereLabs/cohere-transcribe-2.0` (commit `48365bd792a8542f8a833ee468c261106a9dc80d`) sin fine-tuning ni alteración adicional más allá de la cuantización.
+La model card de esta conversión no describe la arquitectura interna del modelo base ni los detalles de su entrenamiento; únicamente indica que se trata de Cohere Transcribe 2.0 y remite a la documentación upstream para esa información. Lo que sí está documentado es el proceso de conversión: los pesos originales se cuantizaron a 4 bits con esquema affine y grupo de 64 mediante mlx-audio 0.6.10, se omitió el archivo de escalas de calibración fp8 (`fp8_scales.safetensors`, que no contiene parámetros del modelo) y se añadieron el índice de pesos, la model card, el `NOTICE` y la `LICENSE`. No hubo ajuste fino ni modificación del tokenizer o del processor, que se mantienen tal como los suministra el autor original.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Cohere no ha publicado los datos de entrenamiento del modelo original. La innovación técnica destacable de esta versión es la cuantización afín de 4 bits con grupo de 64 mediante mlx-audio, que reduce el peso a 1,6 GB para inferencia en Apple Silicon, con el coste de posibles cambios en salidas individuales respecto a los pesos originales.
+El repositorio incluye un tokenizer de alineación separado (`alignment_tokenizer/`) que da soporte a la funcionalidad de marcas de tiempo por palabra. La model card no aporta datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO, por lo que esos aspectos deben consultarse en la documentación del modelo upstream.
 
 ## Capacidades
 
-- Transcripción automática de voz a texto en 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino).
-- Generación de marcas de tiempo a nivel de palabra (`word_timestamps=True`).
-- Dos modos de transcripción: `clean` y `verbatim`.
-- Selección explícita de idioma mediante el parámetro `language`.
-- Ejecución local en Apple Silicon mediante la librería MLX y mlx-audio.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta sesgo de vocabulario ni prompting libre; los únicos controles son idioma y modo de transcripción.
-- No incorpora visión, audio de entrada más allá del propio ASR, ni modo de razonamiento explícito.
+- Transcripción de audio a texto (speech-to-text) en 14 idiomas.
+- Generación de marcas de tiempo a nivel de palabra mediante el tokenizer de alineación incluido.
+- Modos de transcripción configurables: la API de ejemplo acepta `transcript_mode="clean"`, lo que sugiere distintos formatos de salida.
+- Selección explícita de idioma en la llamada de generación (`language="en"`).
+- Ejecución local en Apple Silicon mediante MLX, sin dependencia de servicios en la nube.
+- Procesamiento de archivos de audio (la API recibe una ruta a un `.wav`).
+- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
 
 ## Casos de uso
 
-- Re-transcripción de reuniones tras una llamada: el modelo procesa el audio grabado localmente en el Mac del usuario y devuelve texto con timestamps de palabra, útil para actas y búsqueda dentro de la grabación sin enviar datos a la nube.
-- Pasada de precisión sobre dictado: dentro de Plinth se usa como segunda pasada opcional para corregir o afinar la transcripción inicial de un dictado, aprovechando el modo `verbatim` cuando se requiere fidelidad literal.
-- Subtitulado con marcas temporales: los timestamps a nivel de palabra permiten generar subtítulos sincronizados para vídeo o pódcast en cualquiera de los 14 idiomas soportados.
-- Transcripción multilingüe de contenido audiovisual: un mismo flujo puede procesar material en español, inglés, francés, japonés o árabe seleccionando el idioma por parámetro, útil para equipos con contenido en varios idiomas.
-- Archivado y búsqueda de audio personal: al ejecutarse en el dispositivo, permite indexar grabaciones privadas (notas de voz, entrevistas) sin exponerlas a servicios externos.
-- Herramientas de accesibilidad: transcripción local de audio para personas con dificultades auditivas en aplicaciones de escritorio sobre macOS, con la ventaja de que el audio no sale del equipo.
-- Prototipado de pipelines ASR en Apple Silicon: desarrolladores que necesitan validar un flujo de reconocimiento de voz con timestamps antes de escalar a infraestructura mayor, usando un checkpoint de 1,6 GB que cabe en un portátil.
+- Transcripción de reuniones y notas de voz en local: el modelo puede procesar grabaciones en el dispositivo con MLX, lo que evita enviar audio confidencial a servicios externos y resulta adecuado para equipos que trabajan con material sensible.
+- Subtitulado con sincronización: gracias a las marcas de tiempo por palabra, se pueden generar subtítulos alineados temporalmente para vídeo en cualquiera de los 14 idiomas soportados.
+- Investigación cualitativa: transcripción de entrevistas en varios idiomas (por ejemplo, español, francés y alemán) para su posterior análisis, con la ventaja de mantener los datos en la máquina del investigador.
+- Prototipado rápido en macOS: desarrolladores que quieran validar una idea de producto basada en ASR pueden cargar el modelo con `mlx_audio.stt.load` y obtener resultados sin configurar GPUs ni contenedores.
+- Accesibilidad: generación de transcripciones de contenido audiovisual para personas con discapacidad auditiva, con marcas de tiempo que permiten navegar el texto sincronizado con el audio.
+- Archivado y búsqueda de audio: transcripción por lotes de un archivo de grabaciones para indexarlas y hacerlas consultables por texto, aprovechando el soporte multilingüe para corpus mixtos.
+- Preprocesamiento de datos para pipelines de NLP: conversión de corpus de audio a texto antes de tareas posteriores de análisis, resumen o clasificación.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una prueba de humo (smoke test) sobre la conversión, con la tasa de error por palabra (WER, menor es mejor). La columna "folded" aplica un plegado ortográfico que unifica ortografía estadounidense y británica y algunas formas numéricas y de títulos, tanto en referencia como en salida.
-
-| Conjunto | Strict | Folded |
-|---|---:|---:|
-| Voces con acento (AU, GB, IN, US), sintéticas | 4,20% | 0,45% |
-| Muestra de LibriSpeech dev-clean, 30 enunciados | 2,70% | 1,44% |
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la evaluación del modelo upstream y advierte de que la cuantización puede alterar salidas individuales respecto a los pesos originales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo MLX para Apple Silicon, utiliza memoria unificada; el repositorio ocupa 1,6 GB, por lo que la inferencia requiere del orden de 2 GB de memoria disponible, sin cifra oficial publicada.
-- GPU recomendadas: chips Apple de la serie M (M1 y posteriores) con soporte MLX; no está pensado para GPU NVIDIA.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon con al menos ~2 GB de memoria libre; no aplica a GPU de consumo NVIDIA en este formato.
-- Opciones de despliegue: librería MLX mediante `mlx_audio.stt.load`; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El repositorio pesa 1,6 GB, lo que da una referencia del espacio en disco necesario; la model card no especifica VRAM ni memoria unificada requerida.
+- Diseñado para Apple Silicon con MLX; no se documentan requisitos para GPU NVIDIA ni CUDA.
+- No se indica si cabe en GPU de consumo; el formato MLX está orientado a memoria unificada de chips Apple (series M).
+- Despliegue mediante la librería `mlx-audio` (versión 0.6.10 usada en la conversión); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Tipo | Idiomas | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Plinth Transcribe Full MLX 4-bit (esta ficha) | 2,15B | No disponible | 14 | Apache 2.0 | safetensors MLX 4-bit |
-| CohereLabs/cohere-transcribe-2.0 (modelo base) | 2,15B | No disponible | 14 | Apache 2.0 | safetensors (precisión original) |
-| Whisper large-v3 (referencia de la categoría) | ~1,55B | No disponible | ~99 | MIT | safetensors, GGUF, etc. |
+| Plinth Transcribe Full MLX 4-bit (este) | ASR, conversión MLX | 14 | 4 bits affine, group 64 | Apache 2.0 | Hugging Face, MLX |
+| CohereLabs/cohere-transcribe-2.0 | ASR original | 14 | fp8 (escalas de calibración) | Apache 2.0 | Hugging Face |
+| Whisper (variantes de OpenAI) | ASR | multilingüe | múltiples (incl. GGUF, MLX) | MIT / Apache 2.0 según variante | Hugging Face, múltiples runtimes |
 
-La comparación con Whisper large-v3 se incluye como referencia de categoría; no se dispone en la información proporcionada de datos de rendimiento comparativos entre ambos modelos. El modelo base es la alternativa directa cuando se requiere mayor fidelidad que la cuantización de 4 bits o se ejecuta fuera de Apple Silicon.
+La comparación con Whisper se ofrece como referencia de categoría; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida sigue convenciones ortográficas y de puntuación estadounidenses; Plinth aplica un localizador posterior, por lo que fuera de ese flujo hay que gestionar la normalización.
-- No admite sesgo de vocabulario ni prompting libre; solo se controlan idioma y modo de transcripción (`clean` o `verbatim`).
-- La decodificación voraz (greedy) puede generar texto sobre silencios o audio no verbal; se recomienda aplicar una compuerta de detección de voz antes de transcribir.
-- La cuantización a 4 bits puede alterar salidas individuales respecto a los pesos originales.
-- La precisión varía según idioma, acento y condiciones de grabación; la evaluación original está en la model card del modelo base.
-- Los datos de entrenamiento no están publicados, por lo que no se pueden evaluar sesgos de composición del dataset.
-- Riesgo de alucinación en pasajes con ruido o silencio, derivado de la decodificación voraz.
-- Licencia Apache 2.0: permite uso comercial, pero deben conservarse `LICENSE` y `NOTICE` con la declaración de atribución y modificación.
-- El modelo está pensado para uso dentro de Plinth y no como servicio general de voz; su integración fuera de ese entorno requiere validación propia.
+- La cuantización a 4 bits puede modificar salidas concretas respecto a los pesos originales; los resultados varían según idioma, acento y condiciones de grabación, tal como advierte la model card.
+- No se documentan sesgos conocidos del modelo en la información disponible.
+- Riesgo de alucinación en pasajes de audio con ruido o solapamientos no cuantificado en la model card.
+- La licencia Apache 2.0 cubre el repositorio, pero los nombres y marcas de Cohere no están licenciados bajo dicha licencia; el `NOTICE` recoge la atribución.
+- El uso previsto se limita a Apple Silicon con MLX; no es directamente portable a otros runtimes sin conversión adicional.
+- No se especifican límites de duración de audio ni de contexto; conviene validar el comportamiento con grabaciones largas antes de usarlo en producción.
+- La model card no detalla la arquitectura ni el entrenamiento, por lo que la evaluación técnica profunda requiere consultar el repositorio upstream.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/humintlabs/plinth-transcribe-full-mlx-4bit
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Commit del modelo base: `48365bd792a8542f8a833ee468c261106a9dc80d`
-- Librería mlx-audio: no disponible en la información proporcionada
-- Paper, blog o demo del modelo original: no disponibles en la información proporcionada
+- Contacto del autor: plinth@humintlabs.com.au
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -2,57 +2,50 @@
 
 ## Resumen
 
-rh-krea2-remix-cosplay-lora es un adaptador LoRA de edicion de imagen (pipeline image-text-to-image) publicado por RunningHubAI en Hugging Face. No se trata de un modelo de lenguaje, sino de un ajuste fino de bajo rango pensado para modificar imagenes de entrada y generar variaciones con estetica de cosplay realista. El adaptador se entrena sobre el modelo base krea2 y se distribuye como un unico archivo de pesos en formato safetensors.
+rh-krea2-remix-cosplay-lora es un adaptador LoRA para edicion de imagenes y generacion texto-a-imagen, publicado por RunningHubAI en nombre del autor RunningHub-@FX-小肥猴. No es un modelo base autonomo, sino un conjunto de pesos de ajuste fino (436 MiB, rango 64) que se aplica sobre el modelo krea2, del que no se detalla la arquitectura interna en la informacion disponible. Su proposito es especializar la generacion en escenas de cosplay con estetica realista, segun el nombre del fichero de pesos (Krea2_Remix_RealCosplay_rank64_v1.safetensors).
 
-El repositorio ocupa aproximadamente 0,5 GB y contiene un unico archivo, `Krea2_Remix_RealCosplay_rank64_v1.safetensors` (436 MiB), que corresponde a los pesos del LoRA con rango 64. El autor original figura como RunningHub-@小肥猴 y la publicacion se realiza a traves de la plataforma RunningHub, que ofrece entrenamiento, despliegue y API para este tipo de modelos.
+El artefacto se distribuye principalmente para su uso en ComfyUI y en la plataforma RunningHub, con pipeline declarado image-text-to-image. Es relevante para quienes ya trabajan con el ecosistema krea2 y buscan un ajuste ligero y de bajo coste de almacenamiento (0,5 GB de repositorio) para orientar el estilo hacia cosplay fotorrealista sin reentrenar el modelo completo.
 
-Es relevante ahora por su integracion directa con ComfyUI y con la infraestructura de RunningHub, lo que permite incorporar el estilo de cosplay a flujos de edicion de imagen existentes sin reentrenar el modelo base. La informacion publicada es muy escasa: no se detallan datos de entrenamiento, composicion del dataset, licencia explicita ni idiomas soportados.
+La informacion publicada es muy escasa: no se declaran licencia, idiomas, datos de entrenamiento, benchmarks ni especificaciones del modelo base. Cualquier evaluacion en produccion debe completarse con la documentacion del modelo krea2 original y con pruebas propias en ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base krea2; rango 64. Arquitectura del modelo base no disponible |
-| Parametros totales | no disponible (adaptador LoRA; archivo de pesos de 436 MiB) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que el copyright permanece en el autor y que debe seguirse la licencia del proyecto original) |
-| Formato de pesos | safetensors |
-| Tipo de modelo | LoRA de edicion de imagen (image edit) |
-| Modelo base | krea2 |
-| Tamano del repositorio | 0,5 GB |
-| Archivo de pesos | `Krea2_Remix_RealCosplay_rank64_v1.safetensors` (436 MiB) |
-| Plataformas compatibles | ComfyUI, RunningHub, Hugging Face |
-| Pipeline | image-text-to-image |
+| Arquitectura | LoRA (adaptador de bajo rango, rank 64) sobre el modelo base krea2; arquitectura del base no disponible |
+| Parametros totales | no disponible (adaptador de 436 MiB en safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion, no aplica contexto textual en el sentido de LLM) |
+| Tipos de cuantizacion | no disponible; se distribuye en safetensors (presumiblemente fp16/bf16, sin confirmar) |
+| Idiomas soportados | no disponible (los prompts dependen del codificador de texto del modelo base) |
+| Licencia | no disponible; la model card remite a la licencia del proyecto original o upstream |
+| Formato de pesos | safetensors (Krea2_Remix_RealCosplay_rank64_v1.safetensors, 436 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 que se aplica sobre el modelo base krea2 para tareas de edicion de imagen guiada por texto. Al tratarse de un LoRA, no define una arquitectura propia: hereda la del modelo base y anade matrices de bajo rango que modifican sus pesos. La informacion disponible no especifica la arquitectura interna del modelo base krea2, el numero de parametros del mismo ni el mecanismo de atencion o difusion empleado.
+Se trata de un LoRA de rango 64, es decir, un conjunto de matrices de baja dimensionalidad que se inyectan en las capas del modelo base krea2 para modificar su comportamiento generativo sin alterar los pesos originales. El nombre del fichero indica una especializacion en "RealCosplay" (cosplay realista) y una version v1. El tamano de 436 MiB es coherente con un adaptador de rango medio-alto sobre un modelo de difusion de gran tamano, aunque no se especifica sobre que subconjunto de modulos (atencion, cross-attention, MLP) se aplica.
 
-No se han publicado datos sobre el proceso de entrenamiento: ni el numero de imagenes o pasos utilizados, ni la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO (poco habituales en modelos de imagen). Tampoco se detalla la resolucion de entrenamiento, el optimizador, la tasa de aprendizaje ni el numero de epocas. El unico dato tecnico explicito es el rango del adaptador (64) y el hecho de que esta afinado a partir de krea2.
+No se han publicado datos sobre el dataset de entrenamiento: numero de imagenes, resolucion, composicion, uso de captions, tecnicas de regularizacion ni si hubo etapas de refinamiento. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o destilacion. Toda la informacion sobre el proceso de entrenamiento se limita a la referencia a la plataforma RunningHub como entorno de entrenamiento.
 
 ## Capacidades
 
-- Edicion de imagen a partir de una imagen de entrada y una indicacion textual (pipeline image-text-to-image).
-- Generacion de variaciones con estetica de cosplay realista sobre la imagen original.
-- Integracion en flujos de trabajo de ComfyUI como nodo LoRA.
-- Aplicacion sobre el modelo base krea2 (requiere cargar dicho modelo ademas del adaptador).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: no disponible (no se documenta modo thinking, vision ni audio en el repositorio).
+- Generacion de imagenes texto-a-imagen condicionada por el adaptador, con sesgo estetico hacia cosplay realista.
+- Edicion de imagenes (image edit) segun la clasificacion de la propia model card, aunque no se detalla el flujo exacto.
+- Integracion con ComfyUI mediante carga de LoRA sobre el modelo base krea2.
+- Ejecucion en la plataforma RunningHub, tanto en su version internacional como en la china.
+- Acceso via API de RunningHub para automatizar inferencias.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision analitica, audio ni modo thinking; son capacidades propias de LLM y no aplican a este artefacto.
+- Capacidades multilingues de prompt: no disponibles.
 
 ## Casos de uso
 
-- Edicion de fotografias con tematica cosplay: se introduce una imagen base y una indicacion textual para reestilizarla con el aspecto aprendido por el LoRA, util en encargos de retoque digital.
-- Creacion de contenido para redes sociales: generacion de variaciones de una misma imagen con estilo cosplay para publicaciones, manteniendo la identidad visual del sujeto.
-- Prototipado rapido en estudios de diseno de vestuario: se prueban variantes de un diseno de cosplay sobre una fotografia antes de producir el traje real.
-- Flujos automatizados en ComfyUI: el LoRA se inserta en un grafo existente de generacion o edicion de imagen para aplicar el estilo de forma masiva por lotes.
-- Integracion via API de RunningHub: despliegue del adaptador como servicio para que aplicaciones externas soliciten ediciones de imagen bajo demanda.
-- Ilustracion y arte digital: combinacion del adaptador con prompts de texto para obtener resultados de cosplay realista en encargos creativos.
-- Pruebas de concepto de personajes: generacion de referencias visuales rapidas para equipos de produccion audiovisual o videojuegos.
+- Generacion de retratos de cosplay para portfolios: cargando el LoRA en ComfyUI sobre krea2, se pueden producir imagenes de personajes con vestuario y estetica de cosplay realista para alimentar galerias de artistas o cosplayers.
+- Creacion de material promocional para eventos de cosplay: el adaptador permite generar carteles y visuales coherentes con la tematica sin sesiones fotograficas, usando prompts descriptivos del personaje y del vestuario.
+- Prototipado de concept art para producciones audiovisuales: util para explorar variaciones de diseno de vestuario inspiradas en personajes existentes antes de pasar a confeccion real.
+- Edicion de imagenes existentes en flujos de postproduccion: al ser un LoRA de edicion, puede aplicarse sobre imagenes base para reestilizar o reforzar la estetica cosplay en un pipeline de ComfyUI.
+- Automatizacion via API de RunningHub: integracion en servicios web que generen imagenes bajo demanda para comunidades de cosplay, con control de coste gracias al reducido tamano del adaptador.
+- Experimentacion e investigacion en ajuste fino: sirve como caso de estudio de LoRA de rango 64 para especializacion estilistica sobre un modelo de difusion, comparando resultados con y sin adaptador.
+- Contenido para redes sociales y fan art: generacion rapida de variaciones de personajes con vestuario cosplay para publicacion en comunidades, siempre respetando derechos de imagen y propiedad intelectual.
 
 ## Benchmarks y rendimiento
 
@@ -60,41 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio del LoRA pesa 0,5 GB (adaptador de 436 MiB), pero la inferencia requiere ademas cargar el modelo base krea2, cuyos requisitos no se especifican en la informacion disponible.
-- VRAM estimada para inferencia: no disponible (depende del modelo base krea2, que no se documenta en este repositorio).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible (no se puede determinar sin conocer los requisitos del modelo base).
-- Opciones de despliegue: ComfyUI, plataforma RunningHub (entrenamiento y API), y carga en Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende enteramente del modelo base krea2 y de la precision de carga. El adaptador en si anade 436 MiB de pesos, un coste marginal frente al modelo base.
+- GPU recomendadas: no disponibles para el adaptador; vendran determinadas por los requisitos de krea2 (no documentados en esta ficha).
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de la cuantizacion aplicada.
+- Opciones de despliegue: ComfyUI (entorno principal declarado), plataforma RunningHub (internacional y china) y su API. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rh-krea2-remix-cosplay-lora | LoRA de edicion de imagen (base krea2) | no disponible (rango 64) | no aplica | no disponible | Hugging Face, ComfyUI, RunningHub |
-| Otros LoRA de cosplay para modelos de difusion | LoRA de edicion de imagen | no disponible | no aplica | no disponible | no disponible |
-| Modelo base krea2 | Modelo de generacion/edicion de imagen | no disponible | no aplica | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa con alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRA de cosplay sobre krea2) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta la composicion del dataset de entrenamiento, por lo que no puede evaluarse el sesgo del adaptador.
-- Riesgo de alucinacion visual: al ser un modelo de edicion de imagen, puede introducir o alterar elementos no presentes en la imagen original; no se cuantifica en la informacion disponible.
-- Limitaciones de contexto o idioma: no aplicables al ser un modelo de imagen; no se especifican los idiomas admitidos en los prompts.
-- Restricciones de licencia: la licencia no se declara de forma explicita. La model card solo indica que el copyright permanece en el autor y que debe seguirse la licencia del proyecto original (krea2), lo que introduce incertidumbre para uso comercial.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere el modelo krea2, sujeto a su propia licencia y condiciones.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- Ausencia de documentacion tecnica: no hay datos sobre entrenamiento, resolucion, dataset ni rendimiento, lo que dificulta evaluar su calidad en produccion.
-- Contenido de cosplay: conviene verificar los derechos de imagen de las personas representadas y el cumplimiento de las politicas de contenido de la plataforma de despliegue.
+- Ausencia total de licencia explicita: la model card remite a la licencia del proyecto original o upstream, lo que genera incertidumbre sobre el uso comercial del adaptador y del modelo base.
+- Sesgo estetico hacia el cosplay realista: puede degradar la calidad o desviar el estilo en prompts alejados de esa tematica.
+- Riesgo de sobreajuste a personajes o vestuarios concretos del dataset de entrenamiento, con posible reproduccion de rasgos de personas reales si el dataset los contenia.
+- Riesgo de alucinacion visual: generacion de detalles anatomicos o de vestuario incoherentes, habitual en modelos de difusion.
+- Sin datos sobre idiomas de prompt soportados; el rendimiento puede variar segun el codificador de texto del modelo base.
+- Sin benchmarks ni evaluaciones de calidad publicadas; requiere validacion propia antes de produccion.
+- Posibles implicaciones de derechos de propiedad intelectual al generar personajes de cosplay de franquicias existentes.
+- Dependencia critica del modelo base krea2: sin acceso o sin la version correcta del base, el adaptador no es utilizable.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RunningHubAI/rh-krea2-remix-cosplay-lora
-- Modelo original en RunningHub: https://www.runninghub.cn/model/public/2083423995910770689
-- Pagina del autor en RunningHub: https://www.runninghub.cn/user-center/1892780921614139394
-- RunningHub (sitio internacional): https://www.runninghub.ai
-- RunningHub (sitio China): https://www.runninghub.cn
+- Modelo original en RunningHub: https://www.runninghub.ai/model/public/2083423833437421569
+- Pagina del autor: https://www.runninghub.ai/user-center/1986370833360760833
+- RunningHub internacional: https://www.runninghub.ai
+- RunningHub China: https://www.runninghub.cn
 - Documentacion de la API (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
 - Documentacion de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
 - Entrenamiento en RunningHub: https://www.runninghub.ai/page-model

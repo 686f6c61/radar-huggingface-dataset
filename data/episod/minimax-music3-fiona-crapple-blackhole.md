@@ -2,124 +2,92 @@
 
 ## Resumen
 
-minimax-music3-fiona-crapple-blackhole es un paquete complementario (companion) publicado por el usuario episod para ejecutar en hardware Tenstorrent p150 una variante afinada de MiniMax Music 3, un modelo de generación de música condicionado por letra y descripción textual. El modelo subyacente combina un modelo de lenguaje de 8.000 millones de parámetros basado en Qwen3, un decodificador de profundidad de 0,6B para los codebooks RVQ residuales, un DiT de flow matching de 2,4B y un vocoder. Sobre el modelo de lenguaje se ha fusionado, a fuerza 1.0, un adaptador LoRA de rango 64 entrenado por terminusresearch sobre nueve pistas (unos 52 minutos) en un único estilo.
+`episod/minimax-music3-fiona-crapple-blackhole` es un paquete comunitario de inferencia para generación de música a partir de letras y una descripción textual, construido sobre el modelo MiniMax Music 3 de MiniMax. No es un modelo entrenado desde cero: es un bundle "thin" para el servidor `tt-model` que combina los pesos de MiniMax Music 3 con un adaptador LoRA de lenguaje (`terminusresearch/minimax-music3-lm-lora-fiona-crapple`, checkpoint `regularised/checkpoint-750`) fusionado a fuerza 1.0, y lo sirve sobre un único chip Tenstorrent Blackhole p150.
 
-El adaptador responde a la frase disparadora «fiona crapple», que orienta la salida hacia un estilo de cantautora de café íntimo con piano jazzy, contrabajo, batería con escobillas y voz femenina cruda. Este repositorio no contiene pesos (0,0 GB): incluye un lanzador y una demo Gradio, mientras que los pesos fusionados residen en episod/minimax-music3-fiona-crapple y se sirven mediante el contenedor jashansinghTT/minimax-music3-blackhole.
+El pipeline completo de MiniMax Music 3 consta de un modelo de lenguaje de 8B basado en Qwen3, un decodificador de profundidad de 0.6B para los codebooks residuales RVQ, un DiT de flow-matching de 2.4B y un vocoder. En este paquete, el LM, el decodificador de profundidad y el DiT se ejecutan en el chip (bfp8, bfp8 y bf16 respectivamente), mientras que el codificador de condición y el vocoder corren en la CPU del host. El resultado es audio estéreo a 32 kHz.
 
-Su interés es doble: documenta un flujo completo de fine-tuning y despliegue sobre aceleradores Tenstorrent (no CUDA) y expone la API HTTP propia del modelo, con generación determinista por semilla a 32 kHz estéreo. Es, sin embargo, un artefacto experimental: cero descargas, una única medición de rendimiento y ninguna evaluación de calidad frente al modelo base.
+Su relevancia es acotada pero específica: demuestra el despliegue de un modelo de generación musical de varios miles de millones de parámetros sobre aceleradores Tenstorrent, con una API HTTP propia, cola de trabajos asíncrona y una interfaz Gradio. El adaptador fue entrenado con nueve pistas (unos 52 minutos) en un único estilo, activado por la frase `fiona crapple`, descrito por su autor como sonido de cantautor de café íntimo con piano jazzy, contrabajo, batería con escobillas y voz femenina cruda. El repositorio en Hugging Face pesa 0.0 GB porque los pesos no están alojados ahí.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de cuatro componentes: modelo de lenguaje de 8B basado en Qwen3 + decodificador de profundidad de 0,6B (codebooks RVQ residuales) + DiT de flow matching de 2,4B + vocoder |
-| Parámetros totales | Aproximadamente 11.000 millones sumando los componentes descritos (8B + 0,6B + 2,4B); el tamaño del vocoder no está disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (la entrada es letra escrita y descripción de estilo; el repositorio no documenta idiomas) |
-| Licencia | minimax-music3-community-license (declarada como `license: other`) |
-| Formato de pesos | No disponible en este repositorio (0,0 GB); los pesos fusionados están en un repositorio aparte y la model card no detalla el formato |
-| Adaptador | LoRA de rango 64 (`regularised/checkpoint-750`) fusionado en los pesos del modelo de lenguaje a fuerza 1.0 |
-| Frase disparadora | `fiona crapple` |
-| Audio de salida | 32 kHz estéreo (en el ejemplo, FLAC) |
-| Duración máxima | 9000 fotogramas, equivalentes a 6 minutos (25 fotogramas de audio por segundo) |
-| Hardware objetivo | Tenstorrent p150, mesh `P150`; probado en una chip de una placa p300c (QuietBox 2) |
-| Formato de la API | API HTTP propia del modelo (endpoints `/v1/music/jobs`), no compatible con la API de chat de OpenAI |
+| Arquitectura | Pipeline multimodal de generación musical: LM de 8B (base Qwen3) + decodificador de profundidad de 0.6B (RVQ residual) + DiT de flow-matching de 2.4B + vocoder |
+| Parametros totales | No disponible de forma agregada; componentes: 8B (LM) + 0.6B (depth decoder) + 2.4B (DiT); vocoder y codificador de condición no especificados |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; el servidor configura `MUSIC3_MAX_SEQ_LEN` con valor por defecto 16384 y `MUSIC3_MAX_FRAMES` con 9000 |
+| Tipos de cuantizacion | LM en bfp8, decodificador de profundidad en bfp8, DiT en bf16 (precisión de ejecución en chip, no cuantización de publicación) |
+| Idiomas soportados | No disponible |
+| Licencia | `minimax-music3-community-license` (etiqueta `license: other`) |
+| Formato de pesos | No disponible (pesos alojados en el repositorio `episod/minimax-music3-fiona-crapple`, revisión `53fc7557ea3101d3efbe5e50598bd0bea7f44344`; descarga aproximada de 27 GB) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer único, sino una cadena de generación musical en cuatro etapas. Un modelo de lenguaje de 8B derivado de Qwen3 produce la secuencia de tokens musicales; un decodificador de profundidad de 0,6B reconstruye los codebooks RVQ residuales; un DiT de flow matching de 2,4B genera el audio latente y un vocoder lo convierte en señal de 32 kHz estéreo. La model card indica que los detalles de entrenamiento y evaluación están en las fichas del modelo original, por lo que la composición del dataset de preentrenamiento, el número de tokens y el uso de RLHF o DPO no están disponibles en la información proporcionada.
+El modelo base MiniMax Music 3 convierte letras y una descripción textual de la música en una canción mediante cuatro etapas: un modelo de lenguaje de 8B basado en Qwen3 que modela la secuencia de tokens musicales, un decodificador de profundidad de 0.6B que reconstruye los codebooks RVQ residuales, un DiT de flow-matching de 2.4B que genera la representación acústica y un vocoder que produce la forma de onda final. En este paquete, las tres primeras etapas se ejecutan en el chip Blackhole con precisión bfp8/bfp8/bf16, y el codificador de condición junto con el vocoder permanecen en la CPU del host.
 
-La personalización se realizó con un adaptador LoRA de rango 64 (checkpoint `regularised/checkpoint-750`, autoría de terminusresearch) entrenado con nueve pistas, aproximadamente 52 minutos de audio, en un solo estilo descrito como cantautora de café íntimo con piano jazzy, contrabajo, batería con escobillas y voz femenina cruda. El adaptador se ha fusionado en los pesos del modelo de lenguaje a fuerza 1.0, de modo que el efecto de estilo se activa mediante la frase `fiona crapple` en el campo de instrucciones. El autor no ha medido el efecto del adaptador sin esa frase ni ha comparado la calidad con el modelo base.
-
-El despliegue presenta un comportamiento determinista documentado: la misma semilla, letra y descripción produjeron un fichero idéntico bit a bit, tanto en peticiones repetidas sobre un mismo servidor como en servidores de las dos placas disponibles (un par de casos cada uno). El servidor genera una canción cada vez y aplica control de concurrencia con cola y error HTTP 429 al superar el límite.
+El adaptador LoRA `terminusresearch/minimax-music3-lm-lora-fiona-crapple` se fusionó en los pesos del LM a fuerza 1.0. Según la model card, se entrenó sobre nueve pistas (aproximadamente 52 minutos) en un único estilo, y se activa incluyendo la frase `fiona crapple` en la descripción. No se documentan en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset, ni si hubo RLHF o DPO. Tampoco se describe ninguna innovación técnica adicional más allá del propio pipeline de generación musical y su port a Tenstorrent.
 
 ## Capacidades
 
-- Generación de música a partir de letra estructurada (etiquetas tipo `[Verse 1]`, `[Chorus]`) y una descripción textual de estilo e instrumentación.
-- Control de estilo mediante instrucciones en lenguaje natural; la frase `fiona crapple` orienta la salida hacia el estilo aprendido por el adaptador.
-- Generación determinista por semilla: misma semilla, letra y descripción producen un fichero idéntico bit a bit.
-- Salida de audio estéreo a 32 kHz, en el ejemplo en formato FLAC, con duración solicitada configurable en segundos.
-- Servidor HTTP propio con API de trabajos asíncrona: creación de trabajo, consulta de estado y descarga del audio (`/v1/music/jobs`, `/v1/music/jobs/<id>`, `/v1/music/jobs/<id>/audio`).
-- Demo Gradio con barra de progreso, forma de onda, reproductor, longitud, semilla y tiempos por etapa.
-- Ajuste manual de la duración solicitada (hasta 9000 fotogramas) y de la semilla.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento extendido según la información disponible.
-- El soporte multilingüe no está documentado y la generación está condicionada por la letra que se le entrega.
+- Generación de canciones completas a partir de letras estructuradas (por ejemplo, con etiquetas `[Verse 1]`, `[Chorus]`) y una descripción textual del estilo musical.
+- Control de estilo mediante instrucciones en lenguaje natural; la frase `fiona crapple` dirige la salida hacia el estilo del adaptador (cantautor de café, piano jazzy, contrabajo, batería con escobillas, voz femenina cruda).
+- Salida de audio estéreo a 32 kHz (también admite 44100 Hz como `sample_rate` en la API).
+- Formatos de respuesta de audio: `wav`, `flac`, `mp3` y `pcm`.
+- Control de duración mediante `audio_duration` (segundos) o `max_new_tokens` (frames de audio, 25 por segundo).
+- Reproducibilidad determinista: la misma semilla, letras y descripción produjeron el mismo archivo al repetir la petición en un mismo servidor (según la model card, un único par probado).
+- API HTTP propia con endpoints de salud (`GET /v1/health`), listado (`GET /v1/models`), generación síncrona (`POST /v1/audio/speech`) y trabajos asíncronos (`POST /v1/music/jobs`, consulta de estado, descarga de audio y cancelación).
+- Interfaz web Gradio en `http://127.0.0.1:20150/ui`, sin autenticación.
+- No dispone de ruta compatible con OpenAI chat; la API es específica del modelo.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Maquetas musicales para compositores: a partir de una letra y una descripción de estilo se obtiene una mezcla de referencia en unos 65,6 s para 20 s de audio, suficiente para evaluar arreglos antes de grabar con músicos reales.
-- Producción de música de fondo con estilo controlado: el adaptador permite fijar un registro concreto (cantautora, piano jazzy, contrabajo, batería con escobillas) y generar variaciones cambiando solo la letra o la semilla.
-- Jingles y piezas cortas para publicidad o vídeo: la API acepta duraciones configurables en segundos y devuelve FLAC estéreo a 32 kHz, integrable en un pipeline de postproducción.
-- Banda sonora para pódcast y contenido editorial: la generación determinista por semilla permite reproducir exactamente la misma pieza en distintas fases del montaje, algo útil cuando hay que rehacer una exportación.
-- Experimentación en hardware alternativo: el paquete sirve como referencia práctica para medir el rendimiento de una chip Tenstorrent p150 en una carga multimodal real, con desglose de tiempos por etapa (LM 18,2 s, decodificador de profundidad 19,2 s, difusión 24,1 s, vocoder 16,0 s).
-- Reproducibilidad en investigación: al ser determinista con semilla fija, permite comparar configuraciones de inferencia o variantes del adaptador manteniendo constante la salida.
-- Demostraciones técnicas y docencia: la demo Gradio en el puerto 7871 muestra progreso, tiempos por etapa y parámetros, lo que facilita explicar la arquitectura interna del pipeline.
-- Generación de audio etiquetado para conjuntos de datos musicales sintéticos en un estilo concreto, siempre que la licencia comunitaria lo permita.
+- Generación de maquetas musicales para compositores: el modelo permite introducir letras con estructura de versos y estribillos y una descripción de estilo para obtener una grabación de referencia en estéreo a 32 kHz, útil para validar arreglos antes de entrar en estudio.
+- Producción de música de fondo para vídeo y podcast: mediante la API de trabajos asíncronos (`POST /v1/music/jobs`) se pueden encolar piezas de duración controlada con `audio_duration` y descargarlas en `flac` o `mp3` cuando terminen, integrándolo en un pipeline de postproducción.
+- Exploración de estilos con un adaptador especializado: incluyendo `fiona crapple` en las instrucciones se obtiene el estilo de cantautor de café para el que se entrenó el LoRA, útil para estudiar cómo un adaptador de pocas pistas desplaza la distribución de salida de un modelo grande.
+- Investigación en despliegue sobre aceleradores Tenstorrent: el paquete sirve como referencia reproducible de cómo repartir un pipeline multimodal (LM + depth decoder + DiT en chip, vocoder en CPU) sobre un único Blackhole p150 con `ttnn` 0.80.0.
+- Evaluación de latencia y throughput en hardware no-GPU: la API expone `frames_done` y tiempos por etapa en los trabajos completados, lo que permite medir el rendimiento real de la generación musical en el chip.
+- Demostraciones interactivas: la página Gradio sin autenticación en el puerto 20150 facilita probar letras y descripciones en un entorno local o de laboratorio con un chip reservado.
+- Generación de variaciones controladas: fijando `seed` junto con letras e instrucciones se pueden producir variantes reproducibles para comparar estilos o duraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la información disponible. La model card indica explícitamente que la evaluación de calidad frente a MiniMax-Music3 no se ha ejecutado.
-
-| Evaluación | Este paquete | Referencia | Prompts |
-|---|---|---|---|
-| Calidad frente a MiniMax-Music3 | no ejecutada | no ejecutada | 0 |
-
-Perfil de rendimiento medido con los tiempos propios del servidor (medianas de 20 peticiones, una canción a la vez, una chip de una placa p300c / QuietBox 2):
-
-| Perfil | Duración de audio | Concurrencia | N | Tiempo de cómputo (s) | Por segundo de audio (s) | Modelo de lenguaje (s) | Decodificador de profundidad (s) | Difusión (s) | Vocoder (s) |
-|---|---|---|---|---|---|---|---|---|---|
-| p150 | 20 s | 1 | 20 | 65,6 | 3,3 | 18,2 | 19,2 | 24,1 | 16,0 |
-
-Datos adicionales de la medición: el tiempo de cómputo osciló entre 64,8 y 68,7 s; una petición terminó en 16,6 s porque el servidor informó de que la canción había finalizado; el servidor estuvo sano entre 90 y 172 s después de arrancar el contenedor (4 arranques registrados).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "No quality evaluation" y señala que la velocidad bajo carga es menor que la del paquete en contenedor y no se ha vuelto a medir en un host inactivo.
 
 ## Requisitos de hardware
 
-- No se ejecuta sobre GPU convencionales: requiere hardware Tenstorrent p150 (mesh `P150`). No hay datos de despliegue en CUDA en la información disponible.
-- VRAM estimada: no aplica; la memoria relevante es la del acelerador Tenstorrent y no se especifica en la documentación.
-- Espacio en disco: unos 27 GB para los pesos fusionados y 4 GB para la imagen del contenedor.
-- Configuración probada: una chip de una placa p300c (QuietBox 2).
-- Software necesario: Tenstorrent CLI (`tt`, instalable con `uv tool install tenstorrent`), Docker y Python 3.12 para la demo.
-- Despliegue: contenedor del catálogo `tt-model pull jashansinghTT/minimax-music3-blackhole`, lanzador `serve/serve_music.py`, ejecución con `gozer run --chips 1`. El servidor escucha en el puerto 20000 y la demo Gradio en el 7871.
-- Throughput: aproximadamente 3,3 s de cómputo por segundo de audio generado en una chip, es decir, unas 3,3 veces más lento que el tiempo real; 65,6 s para una pieza de 20 s.
-- Concurrencia: una canción simultánea. En la prueba, 9 trabajos se aceptaron a la vez (uno en ejecución y ocho en espera) y el décimo recibió HTTP 429.
-- Arranque: el servidor tarda entre 90 y 172 s en estar sano tras iniciar el contenedor.
-- Latencia de cola: no medida más allá del comportamiento de la cola y el límite de trabajos.
+- Hardware objetivo: un chip Tenstorrent Blackhole p150 (medido en un chip de una placa p300c). No es un modelo pensado para GPU convencionales.
+- VRAM/espacio en chip: no disponible como cifra de VRAM; el modelo reparte LM (8B, bfp8), decodificador de profundidad (0.6B, bfp8) y DiT (2.4B, bf16) en el chip, y el codificador de condición y el vocoder en CPU.
+- Almacenamiento en disco: aproximadamente 27 GB para los pesos, 1.6 GB para el entorno virtual y unos 22 GB de cachés tras el primer arranque (8.4 GB de caché de tensores, 12 GB de vistas de pesos y cachés, 1.1 GB de kernels compilados).
+- Entorno: Python 3.12 en un venv construido con pines exactos desde `requirements.txt`; `ttnn==0.80.0` desde PyPI. No requiere imagen Docker.
+- Despliegue: `tt-model serve <owner>/minimax-music3-fiona-crapple-blackhole`, o bien `bash install.sh` seguido de `bash run.sh`. El servidor usa uvicorn y escucha en 127.0.0.1:20150 por defecto (`HOST` y `PORT` configurables).
+- Concurrencia: una canción a la vez; cola de 8 trabajos y respuesta `429` cuando está llena.
+- Latencia y throughput: no disponibles. La model card advierte de que el primer arranque descarga los pesos, construye las cachés y compila kernels, y que la velocidad bajo carga no se ha re-medido en un host inactivo.
+- En máquinas compartidas se recomienda adquirir un lease de chip antes de arrancar el servicio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| episod/minimax-music3-fiona-crapple-blackhole | Paquete companion (lanzador + demo Gradio) sobre el modelo fusionado | Aproximadamente 11.000 millones en el pipeline completo | No disponible | minimax-music3-community-license | Repositorio de 0,0 GB, 0 descargas, 1 like |
-| MiniMaxAI/MiniMax-Music3 | Modelo base, sin adaptador | Misma arquitectura (8B LM + 0,6B decodificador + 2,4B DiT + vocoder) | No disponible | minimax-music3-community-license | Repositorio público de MiniMax |
-| terminusresearch/minimax-music3-lm-lora-fiona-crapple | Adaptador LoRA de rango 64 sin fusionar (`regularised/checkpoint-750`) | No aplica (adaptador sobre el LM de 8B) | No disponible | No disponible | Repositorio público del adaptador |
-| episod/minimax-music3-fiona-crapple | Pesos ya fusionados del modelo con el adaptador | Misma arquitectura que el modelo base | No disponible | minimax-music3-community-license | Repositorio de pesos referenciado por este paquete |
-
-No se dispone de datos verificados en la información proporcionada sobre otras familias de generación musical (por ejemplo MusicGen, Stable Audio, YuE o ACE-Step), por lo que la comparación con alternativas externas queda como no disponible.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Cualitativamente, el modelo base MiniMax Music 3 de MiniMax es la referencia directa, del que este paquete es un derivado con adaptador y port a Blackhole; el adaptador `terminusresearch/minimax-music3-lm-lora-fiona-crapple` es el componente que introduce el estilo especializado. No se conocen en la información disponible otros modelos de generación musical con despliegue sobre aceleradores Tenstorrent para comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo se genera una canción a la vez; el límite práctico observado es de nueve trabajos en cola y HTTP 429 para el décimo.
-- Es más lento que el tiempo real: aproximadamente 3,3 s de cómputo por segundo de audio en una chip p150.
-- Solo se ha probado el perfil `p150` en una chip y con peticiones de 20 s, aunque el servidor admite hasta 9000 fotogramas (6 minutos).
-- La canción termina cuando se acaba la letra, no cuando se alcanza la duración solicitada: una letra de dos frases produjo 5,2 s de los 20 s pedidos y 1 de cada 20 peticiones con letra completa terminó a los 16,6 s de 20 s.
-- No se ha ejecutado ninguna evaluación de calidad frente al modelo base. El adaptador se entrenó con nueve pistas de un único estilo y su efecto sin la frase disparadora no está medido.
-- Riesgo de sobreajuste al estilo del adaptador: fuera del registro «cantautora de café» y sin la frase `fiona crapple`, el comportamiento no está documentado.
-- La model card prohíbe el uso para imitar la voz de un artista real concreto; el resto de la cláusula aparece truncado en la información disponible.
-- La licencia es minimax-music3-community-license, declarada como `license: other`: no es una licencia de código abierto y las condiciones exactas de uso comercial deben consultarse en el enlace a la licencia, ya que no se detallan en la ficha.
-- No hay información sobre sesgos, alucinación en el sentido textual, idiomas soportados ni estabilidad de la letra generada.
-- La API no es compatible con OpenAI, por lo que no se puede conectar directamente a clientes o frameworks que esperen ese formato.
-- El repositorio tiene 0 descargas y no contiene pesos, de modo que su utilidad depende de descargar por separado los pesos fusionados y la imagen del contenedor.
-- La búsqueda web asociada al nombre «episod» devuelve únicamente resultados de una cadena francesa de estudios deportivos (episod.com), sin relación con este modelo; no se han encontrado páginas, papers ni demos externas relevantes.
+- Estado beta: la model card lo etiqueta como "Beta", con un solo host y un solo chip, y sin evaluación de calidad.
+- Estilo muy restringido: el adaptador se entrenó con nueve pistas (unos 52 minutos) en un único estilo; fuera de ese estilo o sin la frase `fiona crapple`, el comportamiento no está documentado.
+- Riesgo de alucinación y artefactos: no hay evaluación de calidad publicada; la fidelidad de letras, la coherencia musical y la calidad del audio no están verificadas.
+- Reproducibilidad limitada: solo se probó un par de peticiones repetidas en un mismo servidor; no se garantiza determinismo entre versiones, revisiones de pesos o configuraciones.
+- Duración variable: una canción termina cuando se acaban las letras, lo que puede ocurrir antes de la duración solicitada.
+- Licencia: `minimax-music3-community-license` (etiqueta `license: other`); las restricciones concretas para uso comercial no están detalladas en la información disponible y deben consultarse en el enlace de licencia del modelo base.
+- Seguridad del servicio: la página Gradio no tiene login y el servidor escucha por defecto en 127.0.0.1; si se expone en red, debe protegerse externamente. La clave bearer (`MUSIC3_API_KEY`) inhabilita la página porque esta no la envía.
+- Dependencia de hardware específico: requiere un chip Tenstorrent Blackhole p150 y `ttnn` 0.80.0; no es desplegable en GPU convencionales sin adaptación.
+- Arranque costoso: la primera ejecución descarga unos 27 GB de pesos y genera unos 22 GB de cachés.
+- El repositorio de Hugging Face no contiene los pesos (0.0 GB); es necesario descargarlos del repositorio `episod/minimax-music3-fiona-crapple` en la revisión fijada.
+- El modelo base debe fijarse explícitamente mediante `HF_MODEL` o `MUSIC3_SNAPSHOT`; sin ello, la aplicación se niega a arrancar para evitar cargar los pesos base de MiniMax Music 3.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/episod/minimax-music3-fiona-crapple-blackhole
+- Repositorio del paquete: https://huggingface.co/episod/minimax-music3-fiona-crapple-blackhole
+- Repositorio de pesos: https://huggingface.co/episod/minimax-music3-fiona-crapple (revisión `53fc7557ea3101d3efbe5e50598bd0bea7f44344`)
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-Music3
 - Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE
-- Adaptador LoRA de origen: https://huggingface.co/terminusresearch/minimax-music3-lm-lora-fiona-crapple
-- Pesos fusionados: https://huggingface.co/episod/minimax-music3-fiona-crapple
-- Paquete contenedor para blackhole: https://huggingface.co/jashansinghTT/minimax-music3-blackhole
-- Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Búsqueda web: sin resultados relevantes; los enlaces devueltos corresponden a la cadena deportiva francesa episod.com (https://www.episod.com/), sin relación con el modelo.
+- Adaptador LoRA: https://huggingface.co/terminusresearch/minimax-music3-lm-lora-fiona-crapple
+- Resultados de búsqueda web: no relevantes (los enlaces devueltos corresponden a una cadena de estudios deportivos en París, sin relación con el modelo).

@@ -2,79 +2,79 @@
 
 ## Resumen
 
-El modelo `kinit/whisper-large-v3-turbo-sk-lora` es un adaptador LoRA para el modelo base `openai/whisper-large-v3-turbo`, desarrollado por el equipo de KInIT (Kempelen Institute of Intelligent Technologies, Eslovaquia). Su proposito es mejorar el reconocimiento automatico del habla (ASR) en eslovaco manteniendo, al mismo tiempo, un rendimiento casi identico al del modelo original en el resto de idiomas que Whisper soporta. Resuelve el problema clasico del ajuste fino completo: especializar el modelo en un idioma sin degradar el resto del repertorio multilingue.
+`kinit/whisper-large-v3-turbo-sk-lora` es un adaptador LoRA (PEFT) en eslovaco sobre el modelo base `openai/whisper-large-v3-turbo` de OpenAI, desarrollado por el equipo KInIT (Eslovaquia). Su objetivo es mejorar el reconocimiento automático de voz (ASR) en eslovaco sin degradar el rendimiento multilingüe del modelo original, un compromiso que el fine-tune completo del mismo equipo sí rompe en los idiomas distintos del eslovaco.
 
-El adaptador se entrena con LoRA de rango 128 sobre las capas de atencion (q, k, v, out) y feed-forward (fc1, fc2) del encoder y del decoder de Whisper. El modelo base tiene aproximadamente 809 millones de parametros y una arquitectura encoder-decoder transformer con 4 capas de decoder (variante "turbo" de Whisper large-v3). El repositorio pesa 0,4 GB, lo que corresponde unicamente a los pesos del adaptador en formato safetensors.
+El adaptador se entrena sobre un corpus interno curado de habla eslovaca combinado con datasets públicos (SloPalSpeech, Common Voice 24.0, TEDxSK/JumpSK, FLEURS eslovaco y grabaciones internas de KInIT), con aumento de ruido sintético en el 75 % de los lotes. El modelo base tiene unos 809M de parámetros y arquitectura encoder-decoder Whisper con 4 capas de decoder; el adaptador añade LoRA de rango 128 sobre las capas de atención (q, k, v, out) y feed-forward (fc1, fc2) de encoder y decoder.
 
-Es relevante porque ofrece una alternativa ligera (frente al fine-tune completo `kinit/whisper-large-v3-turbo-sk`) para despliegues que necesitan eslovaco junto con otros idiomas en un unico modelo. Segun la model card, el adaptador reduce el WER en eslovaco un 60 % en Common Voice 24 y un 64 % en el conjunto interno de KInIT, mientras que los 31 idiomas FLEURS restantes se mantienen dentro de 5 puntos de WER del modelo base. La licencia es MIT.
+Es relevante porque reduce el WER en eslovaco un 60 % en Common Voice y un 64 % en el set interno respecto al base, manteniendo los otros 37 idiomas FLEURS dentro de 5 puntos de WER de media, algo que el fine-tune completo no consigue. Está listado en el catálogo SLAIH de recursos NLP eslovacos y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper encoder-decoder (transformer), variante large-v3-turbo con 4 capas de decoder; adaptador LoRA de rango 128 sobre q, k, v, out, fc1 y fc2 |
-| Parametros totales | ~809M (modelo base) + adaptador LoRA |
+| Arquitectura | Whisper encoder-decoder (4 capas de decoder) + adaptador LoRA |
+| Parametros totales | ~809M (modelo base) + adaptador LoRA (rango 128) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | Eslovaco (objetivo); conserva los idiomas del modelo base Whisper large-v3-turbo (99 idiomas), con degradacion controlada en los 31 idiomas FLEURS no vistos en entrenamiento |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | eslovaco (`sk`) como objetivo; el modelo base soporta multilingüe (evaluado en 37 idiomas FLEURS) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se carga por separado |
+| Formato de pesos | safetensors (PEFT/LoRA), repo de 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `openai/whisper-large-v3-turbo`, un transformer encoder-decoder con 4 capas de decoder (frente a las 32 de large-v3) y aproximadamente 809 millones de parametros. El ajuste se realiza mediante LoRA de rango 128 sobre las proyecciones de atencion (q, k, v, out) y las capas feed-forward (fc1, fc2) tanto del encoder como del decoder. No se modifican los pesos del modelo base, de ahi que el repositorio ocupe solo 0,4 GB.
+El modelo es un adaptador LoRA de rango 128 aplicado sobre `openai/whisper-large-v3-turbo`, un transformer encoder-decoder de tipo Whisper con 4 capas de decoder y ~809M de parámetros. Las matrices LoRA se insertan en las proyecciones de atención (q, k, v, out) y en las capas feed-forward (fc1, fc2) tanto del encoder como del decoder.
 
-El entrenamiento usa un corpus interno de habla eslovaca curado en KInIT, que combina SloPalSpeech, grabaciones de sesiones de consejos municipales, literatura leida, Mozilla Common Voice 24.0, el corpus TEDxSK/JumpSK, FLEURS (solo eslovaco) y grabaciones internas. Las muestras se filtraron por calidad mediante un umbral de CER validado con varios modelos ASR, y las grabaciones con datos personales se anonimizaron. Para conservar el multilingue, se mezclaron datos de "replay" con transcripciones humanas en seis idiomas (checo, ingles, polaco, ucraniano, hungaro y aleman). El 75 % de los lotes se aumento en tiempo real con ruido sintetico de fondo para mejorar la robustez en condiciones reales de grabacion. No se menciona uso de RLHF ni DPO.
+El entrenamiento usa un corpus interno curado de habla eslovaca compilado en KInIT que combina datos públicos e internos: SloPalSpeech, grabaciones de sesiones de consejos municipales, literatura leída, Mozilla Common Voice 24.0, TEDxSK y JumpSK, FLEURS (solo eslovaco) y grabaciones internas de KInIT. Las grabaciones con datos personales se anonimizaron antes de su uso y las muestras se filtraron por calidad con un umbral basado en CER validado contra varios modelos ASR. Durante el entrenamiento, el 75 % de los lotes se aumentó en línea con ruido de fondo sintético para mejorar la robustez en condiciones reales de grabación. Para preservar los demás idiomas se emplean datos de replay de habla pública con transcripciones humanas; no se dispone de más detalle sobre volumen de tokens ni sobre el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en eslovaco con WER de 11,73 % en Common Voice 24 y 6,62 % en el conjunto interno de KInIT.
-- Transcripcion multilingue: mantiene el soporte del modelo base para el resto de idiomas, con degradacion acotada (dentro de 2 puntos de WER en checo, ingles, polaco, ucraniano, hungaro y aleman; dentro de 5 puntos en promedio en los otros 31 idiomas FLEURS).
-- Robustez ante ruido de fondo gracias al aumento del 75 % de los lotes con ruido sintetico.
-- Capacidad de manejar audio de dominio diverso: habla espontanea, lectura, sesiones municipales, conferencias TEDx.
-- Compatible con el ecosistema PEFT/Hugging Face Transformers para carga y fusion del adaptador.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio mas alla de ASR.
+- Reconocimiento automático de voz (ASR) en eslovaco con WER de 11,73 % en Common Voice 24.0 y 6,62 % en el set interno de KInIT.
+- Transcripción multilingüe: el modelo base cubre multilingüe y el adaptador mantiene los 37 idiomas FLEURS evaluados dentro de 5 puntos de WER de media respecto al base.
+- Robustez a ruido de fondo gracias al aumento sintético aplicado en el 75 % de los lotes durante el entrenamiento.
+- Detección y transcripción de habla leída, conversacional y de dominio municipal (sesiones de consejos).
+- Capacidad de mezclar eslovaco con otros idiomas en un mismo despliegue (el caso de uso declarado por el autor).
+- No incluye tool calling, agentes ni capacidades de visión o audio más allá de ASR; es un modelo específico de transcripción.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas municipales en eslovaco: el adaptador esta entrenado con grabaciones de sesiones de consejos municipales y ofrece un WER interno del 6,62 %, adecuado para generar borradores de actas que luego revisa un humano.
-- Subtitulado de contenido audiovisual eslovaco: con WER del 11,73 % en Common Voice 24, es util para generar subtitulos automaticos en plataformas de video, con revision posterior.
-- Despliegue multilingue unico en Europa central: al conservar checo, polaco, ucraniano, hungaro y aleman cerca del modelo base, permite un solo endpoint ASR para varios paises sin sacrificar eslovaco.
-- Atencion al cliente por voz en eslovaco: la robustez ante ruido (75 % de lotes aumentados) lo hace apto para transcribir llamadas en entornos reales antes de pasarlas a un sistema de comprension.
-- Investigacion en ASR eslavo: sirve como punto de partida (adaptador LoRA ligero de 0,4 GB) para experimentos de ajuste fino sobre Whisper sin necesidad de reentrenar el modelo completo.
-- Archivado y busqueda de fondos audiovisuales: transcripcion de archivos de lecture y TEDx para indexacion y busqueda por texto en bibliotecas digitales eslovacas.
-- Sistemas de accesibilidad: transcripcion en vivo (con chunking adecuado) para personas con discapacidad auditiva en eventos en eslovaco.
+- Transcripción de actas de consejos municipales: el modelo se entrenó con grabaciones de sesiones de consejos municipales, por lo que es adecuado para transcribir reuniones administrativas eslovacas con ruido de sala y varios hablantes.
+- Subtitulado de contenido audiovisual eslovaco: permite generar transcripciones para vídeos, pódcasts o conferencias en eslovaco con un WER de dos dígitos bajos en habla leída (Common Voice) y robustez a ruido en grabaciones reales.
+- Atención al cliente en eslovaco: se puede desplegar como ASR en un pipeline de voz a texto para centros de llamadas eslovacos, manteniendo la capacidad multilingüe si llegan llamadas en checo, inglés o alemán.
+- Despliegue multilingüe único: si la organización necesita eslovaco y además otros idiomas fuera del grupo checo, inglés, polaco, ucraniano, húngaro y alemán, este adaptador evita la degradación severa que provoca el fine-tune completo en los 31 idiomas restantes.
+- Investigación en NLP eslovaco: sirve como referencia reproducible (licencia MIT, listado en SLAIH) para experimentos de adaptación LoRA en ASR de idiomas de bajos recursos.
+- Accesibilidad y documentación hablada: transcripción de literatura leída y grabaciones internas para generar texto accesible o indexable en buscadores.
+- Evaluación comparativa de adaptadores: al ser un LoRA de 0,4 GB sobre un base público, permite experimentar con mezcla de adaptadores y cuantización sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-WER y CER en eslovaco (menor es mejor):
+WER y CER (menor es mejor). Eslovaco medido en Common Voice 24.0 test (5.239 muestras, público) y en un set interno de KInIT (9.317 muestras, no público, un tercio limpio y dos tercios con ruido aumentado).
 
-| Modelo | CV24 WER | CV24 CER | Interno WER | Interno CER |
+| Modelo | CV24 WER | CV24 CER | Internal WER | Internal CER |
 |---|---:|---:|---:|---:|
-| `kinit/whisper-large-v3-turbo-sk-lora` | 11,73 % | 3,24 % | 6,62 % | 3,04 % |
-| `kinit/whisper-large-v3-turbo-sk` (fine-tune completo) | 9,21 % | 2,37 % | 5,46 % | 2,66 % |
-| `openai/whisper-large-v3-turbo` (base) | 29,23 % | 9,41 % | 18,35 % | 9,11 % |
+| kinit/whisper-large-v3-turbo-sk-lora | 11,73 % | 3,24 % | 6,62 % | 3,04 % |
+| kinit/whisper-large-v3-turbo-sk (full fine-tune) | 9,21 % | 2,37 % | 5,46 % | 2,66 % |
+| openai/whisper-large-v3-turbo (base) | 29,23 % | 9,41 % | 18,35 % | 9,11 % |
 
-WER en FLEURS test por idioma (idioma indicado al modelo):
+WER en FLEURS test para otros idiomas (se pasa el idioma al modelo):
 
-| Idioma | Base | LoRA | Fine-tune completo |
+| Idioma | Base | LoRA | Full fine-tune |
 |---|---:|---:|---:|
 | Checo | 11,9 % | 12,1 % | 12,2 % |
-| Ingles | 5,3 % | 5,8 % | 6,4 % |
+| Inglés | 5,3 % | 5,8 % | 6,4 % |
 | Polaco | 6,4 % | 8,1 % | 9,2 % |
 | Ucraniano | 7,6 % | 9,1 % | 10,2 % |
-| Hungaro | 16,8 % | 17,1 % | 16,9 % |
-| Aleman | 5,0 % | 6,0 % | 6,5 % |
+| Húngaro | 16,8 % | 17,1 % | 16,9 % |
+| Alemán | 5,0 % | 6,0 % | 6,5 % |
 
-WER medio por grupo de idiomas:
+WER medio por grupo de idiomas (cada idioma cuenta igual):
 
-| Grupo | Base | LoRA | Fine-tune completo |
+| Grupo | Base | LoRA | Full fine-tune |
 |---|---:|---:|---:|
 | Los seis idiomas anteriores | 8,8 % | 9,7 % | 10,2 % |
 | Otros 31 idiomas FLEURS | 17,5 % | 22,4 % | 79,5 % |
 | Media macro (50/50) | 13,2 % | 16,0 % | 44,9 % |
-| Cercanos al eslovaco (9 eslavos) | 12,3 % | 19,2 % | 46,9 % |
+| Cercanos a eslovaco (9 eslavos) | 12,3 % | 19,2 % | 46,9 % |
 | Medios (16 indoeuropeos) | 14,6 % | 18,8 % | 58,7 % |
 | Distantes (12 no indoeuropeos) | 21,1 % | 23,0 % | 97,1 % |
 | Europeos (27) | 14,8 % | 18,8 % | 50,2 % |
@@ -82,44 +82,40 @@ WER medio por grupo de idiomas:
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA es minimo (0,4 GB), pero requiere cargar el modelo base Whisper large-v3-turbo (~809M parametros). En fp16 el modelo base ocupa aproximadamente 1,6 GB; en fp32, unos 3,2 GB. Con cuantizacion int8 se reduce a menos de 1 GB, aunque no se documentan cuantizaciones especificas en la informacion disponible.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; A100, H100 o RTX 4090 para mayor throughput en produccion.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060, RTX 4090 y similares con 4 GB o mas.
-- Opciones de despliegue: Hugging Face Transformers con PEFT (carga del adaptador), vLLM (con soporte de adaptadores), TGI, o fusion del adaptador en el modelo base para usar con llama.cpp/Ollama (requiere conversion a GGUF, no documentada en la informacion disponible).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repo del adaptador ocupa 0,4 GB; el modelo base de ~809M parámetros requiere además su propio peso (no cuantificado en la ficha).
+- GPU recomendadas: no disponible. Por tamaño del base (~809M) cabe en GPUs de consumo, pero no se especifica modelo concreto en la información.
+- Cabe en GPU de consumo: no disponible de forma explícita; el tamaño del base lo hace plausible, pero no hay datos confirmados.
+- Opciones de despliegue: no disponible (solo se indica `library_name: peft` y pipeline `automatic-speech-recognition`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | WER eslovaco (CV24) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `kinit/whisper-large-v3-turbo-sk-lora` | ~809M + LoRA | ventana de 30 s | 11,73 % | MIT | Hugging Face |
-| `kinit/whisper-large-v3-turbo-sk` | ~809M | ventana de 30 s | 9,21 % | no disponible | Hugging Face |
-| `openai/whisper-large-v3-turbo` | ~809M | ventana de 30 s | 29,23 % | MIT | Hugging Face |
+| kinit/whisper-large-v3-turbo-sk-lora | ~809M + LoRA | no disponible | 11,73 % | MIT | Hugging Face (49 descargas) |
+| kinit/whisper-large-v3-turbo-sk (full fine-tune) | ~809M | no disponible | 9,21 % | no disponible | Hugging Face |
+| openai/whisper-large-v3-turbo (base) | ~809M | no disponible | 29,23 % | no disponible | Hugging Face |
 
-El fine-tune completo es mas preciso en eslovaco (9,21 % frente a 11,73 %) pero degrada gravemente los 31 idiomas FLEURS no vistos (79,5 % de WER medio frente a 22,4 % del LoRA). El adaptador LoRA es la opcion preferible cuando se necesita un unico despliegue multilingue; el fine-tune completo, cuando solo importan el eslovaco y los seis idiomas de replay. El modelo base es claramente inferior en eslovaco. No se dispone de comparacion con otros adaptadores ASR eslovacos en la informacion proporcionada.
+La colección KInIT ASR incluye además los seis tamaños de Whisper y los fine-tunes de NVIDIA NeMo (Canary, Parakeet), aunque no se aportan métricas comparativas de esos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador es menos preciso en eslovaco que el fine-tune completo (11,73 % frente a 9,21 % de WER en CV24); si solo se necesita eslovaco, conviene usar el fine-tune completo.
-- Degradacion en los 31 idiomas FLEURS no vistos: el WER medio sube de 17,5 % a 22,4 %, con especial impacto en idiomas eslavos cercanos (19,2 % frente a 12,3 %).
-- No apto para streaming en tiempo real sin un chunking adecuado, segun la propia model card.
-- No apto para transcripcion en entornos criticos de seguridad sin revision humana.
-- Riesgo de alucinacion inherente a los modelos Whisper en segmentos con silencio o ruido extremo; no se documenta mitigacion especifica.
-- Sesgos: el corpus de entrenamiento es interno de KInIT y esta sesgado hacia dominios concretos (consejos municipales, lectura, TEDx); el rendimiento puede variar en otros dominios o acentos.
-- El conjunto de evaluacion interno no es publico, lo que limita la reproducibilidad de los resultados.
-- Licencia MIT: permite uso comercial, pero el modelo base Whisper large-v3-turbo tiene su propia licencia MIT, que debe respetarse por separado.
-- No se documentan cuantizaciones oficiales ni conversiones a GGUF; el despliegue en llama.cpp/Ollama requeriria trabajo adicional no cubierto por el autor.
+- El full fine-tune `kinit/whisper-large-v3-turbo-sk` obtiene mejor WER en eslovaco (9,21 % frente a 11,73 % en CV24); si solo se necesita eslovaco o eslovaco más los seis idiomas cercanos, el adaptador no es la mejor opción.
+- El adaptador degrada el rendimiento en los 31 idiomas FLEURS restantes: 22,4 % de WER medio frente a 17,5 % del base, y 19,2 % en idiomas eslavos cercanos frente a 12,3 % del base.
+- El set de evaluación interno de KInIT no es público, por lo que los valores de WER en ese conjunto no son verificables externamente.
+- El autor declara fuera de alcance el streaming en tiempo real sin chunking adecuado y la transcripción en contextos críticos de seguridad sin revisión humana.
+- No se dispone de información sobre sesgos, riesgo de alucinación específico, ni sobre cuantización o formatos GGUF.
+- La licencia MIT permite uso comercial, pero el modelo base de OpenAI tiene sus propios términos que deben revisarse antes de producción.
+- Solo se han registrado 49 descargas y 1 like, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kinit/whisper-large-v3-turbo-sk-lora
+- Hugging Face: https://huggingface.co/kinit/whisper-large-v3-turbo-sk-lora
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Fine-tune completo eslovaco: https://huggingface.co/kinit/whisper-large-v3-turbo-sk
-- Coleccion ASR de KInIT: https://huggingface.co/collections/kinit/automatic-speech-recognition
-- Organizacion KInIT en Hugging Face: https://huggingface.co/kinit
-- Web de KInIT: https://kinit.sk/
+- Full fine-tune: https://huggingface.co/kinit/whisper-large-v3-turbo-sk
+- Catálogo SLAIH: https://slaih.sk/en/catalog/whisper-large-v3-turbo-sk-lora
+- Colección KInIT ASR: https://huggingface.co/collections/kinit/automatic-speech-recognition
 - Dataset SloPalSpeech: https://huggingface.co/datasets/NaiveNeuron/SloPalSpeech
-- Mozilla Common Voice 24.0: https://github.com/common-voice/cv-dataset/blob/main/datasets/scripted-speech/CHANGELOG.md#corpus-240
-- Corpus TEDxSK y JumpSK: https://nlp.kemt.fei.tuke.sk/speech/tedx
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset ParCzech4Speech: https://huggingface.co/datasets/ufal/parczech4speech-segmented
+- Common Voice 24.0 changelog: https://github.com/common-voice/cv-dataset/blob/main/datasets/scripted-speech/CHANGELOG.md#corpus-240
+- TEDxSK y JumpSK: https://nlp.kemt.fei.tuke.sk/speech/tedx

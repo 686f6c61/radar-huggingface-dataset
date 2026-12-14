@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "XXXXRT/GPT-SoVITS-v5turbo",
+  "slug": "xxxxrt-gpt-sovits-v5turbo",
+  "author": "XXXXRT",
+  "url": "https://huggingface.co/XXXXRT/GPT-SoVITS-v5turbo",
+  "created_at": "2026-12-14T18:26:58.000Z",
+  "updated_at": "2026-12-14T18:29:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt_sovits",
+    "gpt-sovits",
+    "sglang-omni",
+    "voice-cloning",
+    "text-to-speech",
+    "zh",
+    "en",
+    "base_model:lj1995/GPT-SoVITS",
+    "base_model:finetune:lj1995/GPT-SoVITS",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 822564168,
+  "storage_human": "823 MB",
+  "context_length": null,
+  "base_model": "lj1995/GPT-SoVITS",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

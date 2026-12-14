@@ -5,7 +5,7 @@
   "author": "kinit",
   "url": "https://huggingface.co/kinit/whisper-large-v3-turbo-sk-lora",
   "created_at": "2026-12-11T15:22:53.000Z",
-  "updated_at": "2026-12-11T15:32:24.000Z",
+  "updated_at": "2026-12-13T17:41:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -28,7 +28,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 35,
   "trending_score": 0,
   "parameters": null,
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kinit : tout sur la commande d’authentification - IONOS",
-      "url": "https://www.ionos.fr/digitalguide/serveur/configuration/commande-kinit/",
-      "snippet": "Jan 12, 2022 · Kinit : découvrez en quoi consiste la commande Kinit pour le service d’authentification Kerberos et comment l’utiliser …"
-    },
-    {
-      "title": "Mastering Kerberos: Using the kinit Command in Linux (2026)",
-      "url": "https://www.fosslinux.com/122323/how-to-use-kinit-command-on-linux.htm",
-      "snippet": "Jul 20, 2023 · The kinit command is the cornerstone of Kerberos security. By mastering ticket lifetimes, keytab automation, and …"
-    },
-    {
-      "title": "kinit — MIT Kerberos Documentation",
-      "url": "https://web.mit.edu/kerberos/krb5-1.12/doc/user/user_commands/kinit.html",
-      "snippet": "DESCRIPTION ¶ kinit obtains and caches an initial ticket-granting ticket for principal."
-    },
-    {
-      "title": "kinit Command in Linux - Online Tutorials Library",
-      "url": "https://www.tutorialspoint.com/unix_commands/kinit.htm",
-      "snippet": "The kinit command is a powerful tool that allows you to obtain and manage Kerberos Ticket Granting Tickets (TGTs). By …"
-    },
-    {
-      "title": "KInIT - Harnessing research for humans & industries",
-      "url": "https://kinit.sk/",
-      "snippet": "Your PhD journey starts here At KInIT, your PhD is more than just research. It’s hands-on projects, real-world impact and supportive …"
-    }
-  ]
+  "sources": []
 }

@@ -2,114 +2,119 @@
 
 ## Resumen
 
-`jordanrburger/qwen2.5-1.5b-continual-memory` es un adaptador de memoria externa de tipo side-memory que se acopla al modelo congelado Qwen/Qwen2.5-1.5B-Instruct sin modificar ninguno de sus pesos. Lo desarrolla el usuario independiente jordanrburger y aborda el problema del almacenamiento factual continuo en un solo paso (single-pass continual factual storage) sin parser ni etiquetas de span de sujeto en tiempo de entrenamiento ni de inferencia. La propuesta se enmarca en la línea de memorias externas tipo GRACE, Larimar, MEMOIR o SERAC, y combina un módulo KeyNet entrenado con contraste InfoNCE sobre el último token con un banco de slots cuantizados en ternario (perfil Ternary-Spike) y un mecanismo de compuerta de familiaridad.
+Qwen2.5-1.5B continual memory es un checkpoint experimental publicado por jordanrburger que parte de Qwen/Qwen2.5-1.5B-Instruct y le acopla un sistema de memoria asociativa externa denominado OnlineSlotDAM, con una variante de cuantización ternaria con umbralización tipo spiking (Ternary-Spike). El objetivo no es mejorar las capacidades base del modelo, sino permitir la edición y actualización de hechos almacenados en una memoria lateral sin reentrenar los pesos del transformer, siguiendo la estela de trabajos como GRACE, Larimar, SERAC, WISE, MEMOIR, ROME o Transformer-Patcher.
 
-El modelo base es un transformer decoder-only de 1.500 millones de parámetros con 28 capas y dimensión oculta de 1536, sin token BOS. El adaptador inyecta la memoria en el flujo residual (residual stream) mediante vectores clave, valores y residuales almacenados en slots, con cuantización ternaria con signo del 30% superior de las componentes. El repositorio pesa 0,0 GB y se distribuye en safetensors bajo licencia MIT.
+El propio autor presenta el resultado principal como negativo: en comparaciones preregistradas de 1k y 5k hechos, un recuperador basado en embeddings con deduplicación por valor más reciente supera a OnlineSlotDAM en correcciones (74,4 % frente a 67,9 % a 1k; 68,7 % frente a 62,8 % a 5k), ganando en 9 de 10 semillas. El checkpoint mantiene ventajas estrechas en escenarios sin tokens de prompt ni índice en tiempo de consulta, y en métricas sintéticas de primer token, pero falla en respuestas multitoken sin decodificación de seguimiento.
 
-Su relevancia actual reside en que demuestra que es posible añadir memoria factual persistente a un modelo pequeño con cero actualizaciones de pesos y sin parser, alcanzando un 87,2% de recuerdo en prompt y un 73,9% en paráfrasis no vistas en cinco mundos sintéticos independientes, con una retención relativa del 97,9% tras 16.000 tokens distractores en streaming. No obstante, el alcance es deliberadamente acotado: solo se almacena el primer token de la respuesta y las evaluaciones son sintéticas, no benchmarks abiertos.
+Es, por tanto, un artefacto de investigación sobre memorias externas y edición de modelos, no un modelo listo para producción. Su interés radica en la documentación rigurosa de límites, ablaciones y condiciones de frontera, más que en el rendimiento absoluto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con adaptador de memoria externa side-memory (KeyNet + OnlineSlotDAM); base congelada |
-| Parámetros totales | 1.500 millones (modelo base); el adaptador añade parámetros de KeyNet y slots, no cuantificados en la información disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible explícitamente; el base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, aunque la ficha no lo confirma para este adaptador |
-| Tipos de cuantización | Cuantización ternaria con signo del top-30% de componentes en claves de slot (K_s=96/320, K_r=460/1536, K_v=460/1536); pesos en safetensors; inferencia en bfloat16 sobre MPS |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con memoria asociativa externa OnlineSlotDAM y cuantización ternaria con umbralización tipo spiking |
+| Parametros totales | 1.500 millones (modelo base); parametros de la memoria externa: no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | Ternaria con signo sobre el 30 % superior de las claves (K_s=96/320, K_r=460/1536, K_v=460/1536); índices de 2 bits para claves cuantizadas; el resto de componentes de slot en float |
+| Idiomas soportados | en |
 | Licencia | MIT |
 | Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen2.5-1.5B-Instruct congelado (d_model=1536, 28 capas, sin token BOS). La memoria se materializa como slots externos que almacenan una clave cuantizada, un valor y un residual, inyectados en el flujo residual sin tocar los pesos del modelo base. El módulo KeyNet se entrena durante 1.500 pasos exclusivamente sobre 9 relaciones de entrenamiento disjuntas (600 personas sintéticas muestreadas de ~1,36 × 10^13 pares de sílabas) usando contraste InfoNCE sobre el último token más un margen de prosa (l_gen), sin etiquetas de span de sujeto en entrenamiento ni en inferencia. Todos los umbrales se ajustaron en un conjunto de validación (VAL_SEED=200, relaciones vehicle/drink/teacher) y se congelaron para los seeds de test 0..4 (city/job/pet, con net_seed = seed % 3).
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros, y le añade una memoria asociativa externa por slots (OnlineSlotDAM) que almacena pares clave-valor fuera de los pesos. La escritura en memoria se realiza mediante un módulo KeyNet entrenado durante 1.500 pasos sobre 9 relaciones sintéticas disjuntas (600 personas sintéticas generadas a partir de aproximadamente 1,36 × 10^13 pares de sílabas), usando contraste InfoNCE sobre el último token más un margen de prosa, sin etiquetas de span de sujeto en entrenamiento ni inferencia. Los umbrales se ajustaron en VAL_SEED=200 (relaciones vehicle, drink, teacher) y se congelaron para las semillas de test 0 a 4 (city, job, pet).
 
-La innovación técnica principal es la cuantización ternaria con signo del top-30% de las componentes de las claves, que elimina la cola de interferencia entre relaciones presente en los residuales continuos de Qwen2.5-1.5B (REL c_cross pasa de +0,1449 a −0,0106). El mecanismo Spike-PESP (error feedback con umbral y cuantización de signo por coordenada) más un guard_mode por evaluación controla la adopción y el rechazo de ruido en T2. La compuerta de familiaridad S0 permanece cerrada en prosa no relacionada, lo que explica el KL nulo en T4. El entrenamiento se realizó en bfloat16 sobre MPS (Apple Silicon), según la información disponible.
+La innovación técnica central es la cuantización ternaria con signo sobre el 30 % superior de las activaciones residuales H[27], que elimina la cola de interferencia entre relaciones observada en la variante float (REL c_cross pasa de +0,1449 a −0,0106) y eleva el recall restringido en +4,4 puntos (71,4 % frente a 66,9 %). Se emplea además error feedback con umbralización (Spike-PESP) y un guard_mode por evaluación que actúa como cuantización de signo por coordenada. La memoria se sitúa en la línea de memorias laterales externas tipo GRACE, Larimar, SERAC, MEMOIR, WISE, kNN-LM, Fast Weight Programmers, Titans, Modern Hopfield, Transformer-Patcher y ROME.
 
 ## Capacidades
 
-- Almacenamiento factual continuo en un solo paso (single-pass) sin parser ni etiquetas de span de sujeto.
-- Recuerdo en prompt (T1 held_free): 87,2% de media en cinco seeds.
-- Recuerdo en paráfrasis no vistas (T1 held_cons): 73,9% de media, con rango por seed de 69,2–81,7%.
-- Retención tras streaming de distractores: 72,4% de recuerdo absoluto tras 16.000 tokens distractores (97,9% de retención relativa).
-- Gestión de ruido T2: 75,3% de adopción y 68,0% de rechazo, con 4,6% de corrupción bajo guard_mode.
-- Neutralidad en prosa no relacionada: KL exacto de 0,00000 en T4 sobre TinyStories en 5/5 seeds (compuerta cerrada al 0,0%).
-- Actualización de memoria sin reentrenar el modelo base (cero actualizaciones de pesos).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Generación de texto y razonamiento heredados de Qwen2.5-1.5B-Instruct (capacidades base del modelo original).
+- Almacenamiento y recuperación de hechos en memoria externa con actualización de valores por slot, sin modificar los pesos del transformer.
+- Corrección de hechos almacenados: la memoria puede sobrescribir valores previos para un par (persona, relación) dado.
+- Recall de paráfrasis no vistas en métricas sintéticas de primer token (73,9 % con Ternary-Spike por defecto, frente a 73,5 % de Float-Delta).
+- Retención tras streaming: 72,4 % de recall tras 16k tokens en streaming (97,9 % de retención) en el ámbito sintético evaluado.
+- Neutralidad sobre prosa no relacionada antes del stream T3 (KL = 0,00000 en 5 de 5 semillas).
+- Soporte de tool calling / function calling: no disponible de forma específica en la información proporcionada (se heredaría, en su caso, del modelo base).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas a inglés según la model card.
+- Capacidades especiales: memoria asociativa externa, edición de hechos, cuantización ternaria con umbralización tipo spiking; no se documentan modos de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Asistentes con memoria de hechos de usuario: el adaptador permite almacenar y recuperar hechos puntuales (por ejemplo, ciudad, trabajo o mascota de una persona) en una memoria externa persistente sin reentrenar el modelo base, adecuado para perfiles de usuario que cambian con frecuencia.
-- Sistemas de diálogo multi-turno con contexto factual acumulado: la retención del 97,9% tras 16.000 tokens distractores permite mantener hechos relevantes a lo largo de conversaciones largas sin degradar el modelo base.
-- Edición de conocimiento sin reentrenamiento: la arquitectura de slots permite insertar o corregir hechos en producción actualizando únicamente la memoria externa, lo que reduce el coste operativo frente a un fine-tuning completo.
-- Investigación en memorias externas y model editing: el harness reproducible en GitHub y el reporte interactivo en Hugging Face Spaces facilitan la replicación y la comparación con GRACE, Larimar, MEMOIR o SERAC.
-- Filtrado de ruido en pipelines de ingesta: el mecanismo T2 con guard_mode (68,0% de rechazo de ruido, 4,6% de corrupción) es útil para decidir qué hechos incorporar a una base de conocimiento automática.
-- Prototipado de bajo coste en hardware de consumo: al ejecutarse en bfloat16 sobre MPS con un modelo de 1,5B, es viable en portátiles Apple Silicon para experimentación y demos.
-- Evaluación de técnicas de cuantización ternaria en memorias asociativas: el perfil Ternary-Spike sirve como referencia para estudiar el equilibrio entre compresión y recuerdo en arquitecturas de side-memory.
+- Investigación sobre memorias laterales externas: el checkpoint sirve como banco de pruebas reproducible para comparar OnlineSlotDAM frente a recuperadores por embeddings con deduplicación, en escenarios de 1k y 5k hechos y con semillas preregistradas.
+- Edición de hechos sin reentrenamiento: actualizar el valor asociado a un par (persona, relación) escribiendo en el slot correspondiente, útil en prototipos donde no se quiere tocar los pesos del transformer.
+- Evaluación de cuantización ternaria en memorias asociativas: comparar Ternary-Spike frente a Float-Delta en recall restringido y en interferencia entre relaciones, con métricas de cola cruzada (REL c_cross).
+- Escenarios sin tokens de prompt ni índice en consulta: cuando el coste de añadir 12–56 tokens de contexto de recuperación es prohibitivo, la memoria añade 0 tokens y supera al prompting de recencia sin deduplicar en +23–41 puntos en correcciones.
+- Estudio de fugas de información y localidad: analizar cómo el gate se abre sobre prosa no relacionada tras streaming de 16k tokens y cómo afecta a sondas de relaciones no almacenadas.
+- Reproducción de resultados negativos: usar el repositorio y el Space interactivo para replicar las baselines y entender en qué condiciones la memoria externa pierde frente a recuperación clásica.
+- Docencia y formación: ilustrar las diferencias entre memorias externas, edición de modelos y recuperación por embeddings con un caso documentado con métricas y condiciones de frontera.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre Qwen2.5-1.5B-Instruct con MPS en bfloat16, media de seeds 0..4 (fuente: results/baselines_qwen25-1.5b.json).
+| Metrica | Ternary-Spike | Float-Delta | Recuperador embeddings (dedup) | Notas |
+|---|---|---|---|---|
+| Exact match en correcciones, 1k hechos | 67,9 % | no disponible | 74,4 % | −6,5 pts frente a recuperador |
+| Exact match en correcciones, 5k hechos | 62,8 % | no disponible | 68,7 % | −5,9 pts frente a recuperador |
+| Paráfrasis difíciles, 1k (memoria) | 43,5 % | no disponible | 57,2 % (sin gate) / 31,1 % (con gate) | −13,6 pts frente a recuperador sin gate |
+| Recall de paráfrasis no vistas (primer token, seeds 0-4) | 73,9 % | 73,5 % | no disponible | Métrica sintética de primer token |
+| Recall tras 16k tokens en streaming | 72,4 % (retención 97,9 %) | no disponible | no disponible | Métrica sintética de primer token |
+| KL sobre TinyStories antes de T3 | 0,00000 | no disponible | no disponible | 5 de 5 semillas |
+| KL sobre prosa no relacionada tras T3 | 0,11 | 0,37 | no disponible | Neutralidad rota tras streaming |
+| Recall restringido (ranking) | 71,4 % | 66,9 % | 87,2 % (BM25 gated top-3) | +4,4 pts de Ternary sobre Float |
+| Exact match multitoken (nombres de perro inventados) | 16–18 % | no disponible | 76–85 % (primer token) | Falla sin decodificación de seguimiento |
+| Exact match multitoken con chain_bias (F8) | 67,4 % | no disponible | no disponible | Aumenta fugas (57,3 % closed / 81,1 % name) |
+| Fugas en sondas de relación no almacenada (solo sujeto) | 32 % (closed) / 75 % (name) | no disponible | no disponible | Tras streaming de prosa |
 
-| Método | Parser-free | T1 held_free [min–max] | T1 held_cons | T2 over_new | T3 abs (ret) | T4 KL (gate_open) | Toks/Q | ms/Q |
-|---|---|---|---|---|---|---|---|---|
-| Base-ZeroShot | Sí | 0,0011 [0,000–0,003] | 0,0857 | — | — | 0,00000 (0,0%) | 9,5 | 10,8 (batch=32) |
-| In-Context (Clean Facts) | Sí | 0,2631 [0,188–0,335] | 0,2654 | 0,2767 | — | 0,27878 (100%) | 8.850 | 50,9 KV / 55,6 amort |
-| In-Context (Full Stream) | Sí | 0,2156 [0,163–0,262] | 0,2464 | 0,2544 | — | 0,67481 (100%, s0) | 17.925 | 90,4 KV / 102,2 amort |
-| RAG-BM25 (k=1) | Sí | 0,3985 [0,345–0,459] | 0,4698 | 0,2744 | 0,3433 (86,3%) | — | 32,6 | 29,5 (batch=32) |
-| RAG-BM25 (k=3, ungated) | Sí | 0,6231 [0,513–0,693] | 0,7831 | 0,3694 | 0,5356 (85,9%) | 0,38946 (100%) | 80,8 | 70,4 (batch=32) |
-| RAG-BM25-Gated (k=3) | Sí | 0,6229 [0,513–0,693] | 0,7829 | — | — | 0,00055 (0,06%) | 80,8 | 70,4 (batch=32) |
-| RAG-ExactName (oráculo) | No | 0,7741 [0,665–0,873] | 0,9590 | 0,4178 | 0,7741 (100,0%) | 0,00000 (0,0%) | 84,1 | — |
-
-Resultados del perfil Ternary-Spike frente a Float-Delta: recuerdo libre 73,9% vs 73,5% (diferencia por seed de −2,6 a +2,4 puntos), dentro del ruido entre seeds; recuerdo restringido 71,4% vs 66,9% (+4,4 puntos, superior en 5/5 seeds por +3,3 a +5,6). En Gemma 3 1B-IT, la esparsificación ternaria al 70% reduce el recuerdo en −12,2 puntos (69,6% → 57,3%), mientras que Spike-PESP con claves continuas se mantiene en 67,3% (94,8% de silencio). No se han publicado resultados en benchmarks abiertos como MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base de 1,5B en bfloat16 ocupa aproximadamente 3 GB de pesos, y el adaptador añade el coste de KeyNet y los slots, no cuantificado.
-- GPU recomendadas: la información reporta ejecución en MPS (Apple Silicon) en bfloat16; no se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: un modelo de 1,5B en bfloat16 cabe holgadamente en GPUs consumer con 8 GB o más de VRAM, aunque la ficha no lo confirma para este adaptador.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el harness reproducible está en el repositorio GitHub jordanrburger/onlineslotdam.
-- Latencia y throughput: en la tabla de baselines se reportan 10,8 ms/Q para Base-ZeroShot con batch=32 y 50,9–102,2 ms/Q para variantes in-context; no se aportan cifras específicas del adaptador OnlineSlotDAM.
+- VRAM estimada para inferencia: el modelo base de 1.500 millones de parámetros en fp16 requiere aproximadamente 3 GB de pesos; en cuantización de 4 bits, alrededor de 1 GB. La memoria externa añade overhead no cuantificado en la información disponible.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4070, RTX 4090, A100 y H100 son compatibles con el modelo base.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 en adelante con cuantización, y en RTX 4090 sin problemas en fp16.
+- Opciones de despliegue: el checkpoint se distribuye en safetensors con librería pytorch; para servir el modelo base se puede usar vLLM, TGI, llama.cpp u Ollama, pero la integración de OnlineSlotDAM requiere el código del repositorio del autor, no disponible como plugin estándar.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-1.5b-continual-memory (este) | 1,5B (base congelada) | no disponible | Side-memory externa con slots ternarios sobre Qwen2.5-1.5B | MIT | Hugging Face (93 descargas, 1 like) |
-| GRACE (arXiv 2211.11031) | Depende del base | no disponible | Codebook de adaptadores sobre capas | Investigación | Paper y código de referencia |
-| Larimar (arXiv 2403.11901) | Depende del base | no disponible | Memoria episódica de un solo paso | Investigación | Paper |
-| MEMOIR (arXiv 2506.07899) | Depende del base | no disponible | Edición de modelos con memoria | Investigación | Paper |
+| Qwen2.5-1.5B continual memory | 1.500 M | no disponible | Memoria externa OnlineSlotDAM + cuantización ternaria | MIT | Hugging Face (128 descargas) |
+| Qwen2.5-1.5B-Instruct | 1.500 M | no disponible | Transformer decoder-only estándar | Apache 2.0 (modelo base original) | Hugging Face |
+| Recuperador por embeddings con dedup (baseline del autor) | no aplica | no aplica | Recuperación externa + deduplicación por valor reciente | no disponible | Implementación del autor en el repositorio |
+| GRACE / Larimar / SERAC (línea de memorias laterales) | variable | no disponible | Memorias externas y edición de modelos | variable | Papers y repositorios académicos |
 
-La comparación cuantitativa directa con estos métodos no está disponible en la información proporcionada; las baselines internas (RAG-BM25, in-context, Base-ZeroShot) sí aparecen en la tabla de benchmarks.
+La comparativa directa con modelos de la misma categoría (memorias laterales) no está disponible con métricas homogéneas en la información proporcionada; el propio autor reporta que el recuperador por embeddings con dedup supera a la memoria en la mayoría de escenarios evaluados.
 
 ## Limitaciones y advertencias
 
-- Alcance sintético y de primer token: el recuerdo se evalúa en mundos sintéticos de 240 personas y 3 relaciones, almacenando solo el primer token de la respuesta; no cubre spans multi-token ni benchmarks abiertos como CounterFact o zsRE.
-- Sin evaluación en benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que el rendimiento general del modelo no está caracterizado.
-- Idioma: la model card declara únicamente inglés; el soporte multilingüe no está verificado.
-- Dependencia de la geometría del modelo base: en Gemma 3 1B-IT la cuantización ternaria degrada el recuerdo en −12,2 puntos, lo que indica que el perfil Ternary-Spike no es transferible sin recalibración.
-- Compuerta de familiaridad: el KL nulo en T4 se debe a que la compuerta permanece cerrada en prosa no relacionada, no a una neutralidad general demostrada.
-- Riesgo de alucinación: no se documenta una evaluación específica de alucinación fuera del dominio sintético.
-- Sesgos: no se reportan análisis de sesgos en la información disponible.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe verificarse por separado.
-- Madurez: 93 descargas y 1 like en Hugging Face; proyecto de investigación individual, sin validación externa conocida.
+- Resultado principal negativo: en correcciones, el recuperador por embeddings con deduplicación supera a OnlineSlotDAM en 1k y 5k hechos, con ventaja en 9 de 10 semillas.
+- Fallo en respuestas multitoken: el exact match en texto generado cae a 16–18 % en nombres de perro inventados (frente a 76–85 % en primer token), porque la inyección de lectura se repite en múltiples posiciones; las respuestas de un solo token no se ven afectadas.
+- Neutralidad y localidad rotas tras streaming: el KL = 0,00000 solo se mantiene antes del stream T3 de 16k tokens; después, la prosa no relacionada muestra KL de 0,37 (float) y 0,11 (ternaria), el gate se abre hasta en un 18 % de tokens de prosa y las sondas de relación no almacenada filtran valores en un 32 % (closed) y un 75 % (name) para personas almacenadas.
+- Fugas en seguimiento: fijar la cadena de tokens almacenada (F8 chain_bias) eleva el exact match de nombres de perro de 12,6 % a 67,4 %, pero amplifica las fugas (57,3 % closed / 81,1 % name); añadir una clave de relación entrenada (F9 cb_rk) reduce las fugas closed al 6,8 %, pero deja las de name en 68,3 % y el KL post-T3 en 0,184.
+- Ámbito sintético: el recall se evalúa en mundos sintéticos de 240 personas y 3 relaciones, almacenando solo el primer token de la respuesta; no cubre spans multitoken ni benchmarks abiertos.
+- Compresión matizada: la afirmación de "16× más pequeño" (índices de 2 bits) se aplica solo a las claves de slot cuantizadas; cada slot sigue almacenando Kr0, V y Res en float.
+- Idiomas: solo inglés según la model card.
+- Licencia MIT: permite uso comercial, pero el estado experimental y los fallos documentados desaconsejan su uso en producción sin validación adicional.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modelo base Qwen2.5-1.5B-Instruct presenta los sesgos y riesgos habituales de los modelos de su tamaño.
+- Sesgos conocidos: no documentados específicamente en la información proporcionada; se heredan los del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jordanrburger/qwen2.5-1.5b-continual-memory
-- Repositorio GitHub (harness y resultados): https://github.com/jordanrburger/onlineslotdam
-- Reporte interactivo (Hugging Face Space): https://huggingface.co/spaces/jordanrburger/onlineslotdam-report
+- Hugging Face: https://huggingface.co/jordanrburger/qwen2.5-1.5b-continual-memory
+- Repositorio GitHub: https://github.com/jordanrburger/onlineslotdam
+- Informe técnico: https://github.com/jordanrburger/onlineslotdam/blob/main/docs/technical-report.md
+- Space interactivo: https://huggingface.co/spaces/jordanrburger/onlineslotdam-report
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- GRACE: https://arxiv.org/abs/2211.11031
-- Larimar: https://arxiv.org/abs/2403.11901
-- MEMOIR: https://arxiv.org/abs/2506.07899
-- SERAC: https://arxiv.org/abs/2206.06520
-- WISE: https://arxiv.org/abs/2405.14768
-- kNN-LM: https://arxiv.org/abs/1911.00172
-- Fast Weight Programmers: https://arxiv.org/abs/2102.11174
-- Titans: https://arxiv.org/abs/2501.00663
-- Modern Hopfield Networks: https://arxiv.org/abs/2008.02217
-- Transformer-Patcher: https://arxiv.org/abs/2301.09785
-- ROME: https://arxiv.org/abs/2202.05262
+- GRACE (paper): https://arxiv.org/abs/2211.11031
+- Larimar (paper): https://arxiv.org/abs/2403.11901
+- MEMOIR (paper): https://arxiv.org/abs/2506.07899
+- SERAC (paper): https://arxiv.org/abs/2206.06520
+- WISE (paper): https://arxiv.org/abs/2405.14768
+- kNN-LM (paper): https://arxiv.org/abs/1911.00172
+- Fast Weight Programmers (paper): https://arxiv.org/abs/2102.11174
+- Titans (paper): https://arxiv.org/abs/2501.00663
+- Modern Hopfield (paper): https://arxiv.org/abs/2008.02217
+- Transformer-Patcher (paper): https://arxiv.org/abs/2301.09785
+- ROME (paper): https://arxiv.org/abs/2202.05262

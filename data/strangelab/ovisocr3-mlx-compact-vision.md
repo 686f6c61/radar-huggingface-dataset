@@ -2,92 +2,107 @@
 
 ## Resumen
 
-OvisOCR3 MLX Compact Vision es una cuantizacion en 4 bits del modelo OCR OvisOCR3 (0,8B parametros) de ATH-MaaS, empaquetada por strangelab para su ejecucion en Apple Silicon mediante la libreria MLX-VLM. El modelo resuelve el problema del reconocimiento optico de caracteres y el parseo de documentos, con un enfasis particular en la reconstruccion de tablas que continuan entre paginas adyacentes, un escenario habitual en PDFs administrativos y contractuales. La innovacion del paquete es la compresion selectiva de los pesos de la torre de vision: las capas lineales de vision se almacenan en grupos afines de 8 bits, mientras que los tensores del modelo de lenguaje son identicos byte a byte al paquete de referencia de 4 bits, reduciendo el archivo de 625,2 MB a 533,8 MB.
+OvisOCR3 MLX Compact Vision es una cuantización de 4 bits del modelo OvisOCR3 de ATH-MaaS, adaptada por el usuario strangelab para ejecutarse en Apple silicon mediante la librería MLX-VLM. El modelo original es un sistema de OCR y parsing de documentos con arquitectura multimodal (image-text-to-text) basada en Qwen 3.5, especializado en extraer markdown estructurado de páginas de PDF, reconocer tablas y, de forma destacable, unir tablas que continúan a través de un salto de página. Esta variante concreta reduce el tamaño del fichero de pesos de 625,2 MB a 533,8 MB (un ahorro de 91,4 MB) comprimiendo 50 capas de visión a 8 bits mientras mantiene los tensores del modelo de lenguaje en 4 bits byte a byte idénticos al modelo de referencia.
 
-El modelo base OvisOCR3 emplea una arquitectura multimodal imagen-texto (image-text-to-text) con un codificador visual acoplado a un modelo de lenguaje de la familia Qwen3.5, segun las etiquetas del repositorio. Con 852.985.920 parametros totales, esta pensado para inferencia local en equipos de sobremesa y portatiles con chip de Apple, sin necesidad de GPU dedicada. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La relevancia de esta ficha radica en que demuestra que es posible ejecutar un OCR de documentos con reconocimiento de tablas multi-página en hardware de consumo Apple (Mac con chip M-series), sin GPU dedicada, con una calidad declarada idéntica al modelo de referencia de 4 bits en las pruebas del autor. El modelo base OvisOCR3 se distribuye bajo licencia Apache 2.0, y esta cuantización conserva esa licencia.
 
-La relevancia actual del paquete radica en su tamano reducido (0,6 GB en repositorio) y en la inclusion de prompts especializados para dos tareas concretas: la conversion de una pagina a Markdown con regiones de imagen etiquetadas y la fusion de tablas que se extienden entre dos paginas consecutivas. El autor documenta un caso reproducible sobre un PDF publico de TenderNed, lo que facilita la validacion del comportamiento en produccion.
+El repositorio ocupa 0,6 GB e incluye tokenizador, vocabulario y prompts de sistema. Está pensado para pipelines de digitalización de documentos donde la privacidad importa (procesamiento local) y donde las tablas que cruzan páginas son un caso problemático habitual en extractores OCR convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal imagen-texto (codificador visual + LLM Qwen3.5) |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Multimodal image-text-to-text basada en Qwen 3.5 (vision encoder + language model), cuantizada para MLX |
+| Parametros totales | no disponible (el autor indica que el recuento no está verificado y no debe inferirse del tamaño de los pesos) |
+| Parametros activos | no aplica (no se declara arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (grupos afines) en el LLM; 8 bits (grupos afines) en capas lineales de vision |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 4 bits en tensores del modelo de lenguaje; 8 bits en 50 capas de visión (visión compacta) |
+| Idiomas soportados | no disponible en la model card (los ejemplos de benchmark incluyen documentos en neerlandés, francés, inglés y un anexo estadístico del Reino Unido) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del modelo | 533,8 MB (frente a 625,2 MB del paquete de referencia 4 bits) |
-| Libreria de inferencia | MLX-VLM 0.8.1 |
-| Modelo base | ATH-MaaS/OvisOCR3 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (MLX), fichero de pesos de 533,8 MB; descarga completa del repositorio 560,7 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base OvisOCR3 sigue el patron de los modelos multimodales de la familia Ovis: un codificador visual que procesa la imagen y proyecta las representaciones al espacio del modelo de lenguaje, que actua como decodificador autorregresivo. Las etiquetas del repositorio indican que el LLM subyacente pertenece a la familia Qwen3.5, con 852,9 millones de parametros totales en el paquete cuantizado. El paquete de strangelab no reentrena el modelo: solo recomprime los pesos de vision a 8 bits y conserva intactos los tensores del lenguaje en 4 bits, de modo que el comportamiento linguistico es identico al del paquete de referencia.
+El modelo es una cuantización del OvisOCR3 original de ATH-MaaS, que combina un codificador visual con un modelo de lenguaje de la familia Qwen 3.5 para tareas de image-text-to-text. La adaptación de strangelab no reentrena el modelo: aplica cuantización selectiva, comprimiendo 50 capas de visión a 8 bits y manteniendo los tensores del lenguaje en 4 bits sin modificar respecto al modelo de referencia (arlenecc/OvisOCR3-0.8B-MLX-4bit). El resultado es un fichero de pesos un 14,6 % más pequeño con, según el autor, idénticos resultados en las pruebas de tablas.
 
-No se dispone de informacion detallada sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO) en la informacion proporcionada. La model card del paquete cuantizado se centra en el proceso de cuantizacion y en las instrucciones de uso, no en el entrenamiento original. La innovacion tecnica destacable del paquete es la cuantizacion asimetrica por modulo: vision en 8 bits para preservar la fidelidad en la lectura de caracteres pequenos y tablas densas, lenguaje en 4 bits para mantener el tamano reducido, con verificacion byte a byte de los tensores linguisticos frente al paquete de referencia.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original, más allá de lo que declare la model card de ATH-MaaS/OvisOCR3. La model card de esta cuantización incluye dos prompts de sistema (document_markdown.txt y crosspage_table.txt) que forman parte del flujo de inferencia y que se distribuyen en el repositorio. El pipeline recomendado usa mlx-vlm 0.8.1 con decodificación greedy (temperature=0) y un límite de 16.384 tokens de generación, con un rango de píxeles de imagen entre 448×448 y 2880×2880.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos y paginas de PDF renderizadas.
-- Conversion de una pagina completa a Markdown estructurado, incluyendo regiones de imagen etiquetadas con coordenadas de bounding box.
-- Deteccion y reconstruccion de tablas en HTML dentro del Markdown generado.
-- Fusion de tablas que continuan entre dos paginas adyacentes, incluyendo filas que se cortan a mitad y tablas separadas con columnas similares.
-- Generacion de JSON estructurado con los numeros de pagina de entrada y el HTML fusionado resultante.
-- Procesamiento multimodal imagen-texto en un unico paso, sin pipeline externo de deteccion de layout.
-- Modo de pensamiento desactivable mediante el parametro `enable_thinking` del chat template (el ejemplo lo fija en `False`).
-- Inferencia local en Apple Silicon mediante MLX-VLM, sin dependencia de CUDA ni de servicios en la nube.
+- Extracción de markdown estructurado a partir de imágenes de páginas de PDF, incluyendo detección de regiones y referencias a recortes (bbox).
+- Reconocimiento de tablas y reconstrucción de su estructura en HTML.
+- Unión de tablas que continúan a través de un salto de página (cross-page tables), devolviendo las páginas de entrada y el HTML fusionado.
+- Diferenciación entre tablas que continúan y tablas separadas con columnas similares (evita falsas uniones: 0/6 en las pruebas del autor).
+- Procesamiento local en Apple silicon mediante MLX, sin dependencia de servicios en la nube.
+- Soporte de conversación multimodal multi-imagen (image-text-to-text conversacional).
+- Modo thinking desactivado en el pipeline recomendado (enable_thinking=False); no se documentan otras capacidades de razonamiento extendido.
+- No se documentan capacidades de tool calling, function calling, agentes, audio o vídeo.
 
 ## Casos de uso
 
-- Digitalizacion de contratos y pliegos administrativos: el modelo convierte cada pagina a Markdown con tablas en HTML, lo que permite indexar el contenido en un buscador o en un sistema RAG sin perder la estructura tabular. El caso reproducible sobre TenderNed ilustra este escenario con documentos de contratacion publica.
-- Extraccion de tablas que cruzan paginas: en informes financieros, anexos tecnicos o catalogos, las tablas suelen cortarse entre paginas; el prompt `crosspage_table.txt` fusiona los fragmentos y devuelve un unico HTML con las filas continuadas, evitando la perdida de la ultima fila de cada pagina.
-- Procesamiento por lotes en portatiles de desarrollo: al ocupar 533,8 MB y ejecutarse sobre MLX, el modelo puede procesar cientos de paginas en un MacBook sin GPU dedicada, lo que abarata la fase de preprocesado de corpus documentales.
-- Enriquecimiento de repositorios documentales: la salida Markdown con rutas de imagen (`page_N/images/bbox_*.jpg`) permite reconstruir la relacion entre cada fragmento de texto y su region visual original, util para auditoria y trazabilidad.
-- Preprocesado para pipelines de IA generativa: el Markdown estructurado y las tablas HTML sirven como entrada limpia para modelos mayores de razonamiento o para motores de busqueda semantica, reduciendo el ruido de los PDFs originales.
-- Validacion de extraccion en flujos de compliance: el JSON de salida con indices de pagina permite contrastar automaticamente el contenido extraido contra el documento original, un requisito habitual en procesos de revision regulatoria.
-- Prototipado rapido de herramientas OCR en macOS: la instalacion via `pip install mlx-vlm==0.8.1` y `hf download` permite tener un OCR funcional en minutos, adecuado para pruebas de concepto antes de invertir en infraestructura mayor.
+- Digitalización de contratos y pliegos de licitación: el modelo puede procesar páginas consecutivas de un PDF y fusionar tablas de precios o cláusulas que se parten entre páginas, un caso frecuente en documentación administrativa (el ejemplo reproducible del autor usa un PDF de TenderNed).
+- Extracción de tablas financieras en informes de precios: adecuado para informes franceses y neerlandeses con tablas que continúan en la página siguiente, donde el modelo logró 4/5 y 5/6 aciertos en las muestras verificadas.
+- Procesamiento local con requisitos de privacidad: al ejecutarse en MLX sobre un Mac, los documentos no salen del equipo, lo que encaja en entornos legales, sanitarios o de auditoría interna.
+- Pipeline de enriquecimiento de archivos documentales: convertir lotes de PDF a markdown con referencias a recortes de imagen para alimentar motores de búsqueda internos o sistemas RAG.
+- Análisis de anexos estadísticos y censos: el benchmark incluye informes sanitarios y censales de EE. UU. y un anexo estadístico del Reino Unido, lo que sugiere utilidad en extracción de series tabulares de publicaciones oficiales.
+- Prototipado rápido en equipos de desarrollo con portátiles Apple: la descarga de 560,7 MB y la instalación de mlx-vlm permiten montar una demo de OCR de tablas en minutos sin infraestructura GPU.
+- Verificación de extracciones críticas: el flujo recomendado permite revisar la propiedad y el contenido de cada celda contra el original, útil en procesos donde un error de fila tiene consecuencias (facturación, cumplimiento).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta comparaciones de tamano de archivo entre el paquete compacto (533,8 MB) y el paquete de referencia (625,2 MB), asi que no hay datos de precision, MMLU, HumanEval ni metricas OCR como CER o WER.
+Resultados declarados por el autor (no verificados de forma independiente) en el benchmark Strange Lab de tablas entre páginas, sobre 17 pares de páginas adyacentes de seis PDF públicos, en Apple silicon, con los mismos prompts para ambos modelos MLX:
+
+| Metrica | Referencia 4-bit | Compact vision |
+|---|---:|---:|
+| Fichero de pesos (MB) | 625,2 | 533,8 |
+| Descarga completa del repositorio (MB) | no disponible | 560,7 |
+| Continuaciones de tabla detectadas | 11/11 | 11/11 |
+| Continuaciones con ambas muestras de texto en las filas correctas | 9/11 | 9/11 |
+| Falsas uniones en otros pares de páginas | 0/6 | 0/6 |
+
+Desglose por conjunto de prueba (idéntico en ambos modelos):
+
+| Prueba | Continuaciones encontradas | Ambas muestras en filas correctas | Falsas uniones |
+|---|---:|---:|---:|
+| Informes de compras neerlandeses y de precios franceses | 5/5 | 4/5 | 0/4 |
+| Informes independientes de EE. UU. y Reino Unido | 6/6 | 5/6 | 0/2 |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo de 0,85B parametros en 4 bits, el peso ronda los 0,5 GB; con overhead de MLX y buffers de atencion se puede estimar un consumo de memoria unificada en torno a 1-2 GB, aunque el autor no publica cifras exactas.
-- GPU recomendadas: cualquier chip de Apple Silicon (serie M1, M2, M3, M4 y variantes Pro, Max y Ultra) con memoria unificada suficiente. No esta pensado para GPUs NVIDIA ni AMD.
-- Cabe en GPU de consumo: si, en cualquier Mac con chip de Apple; no se distribuye para GPUs de consumo tipo RTX 4090, que requeririan otra ruta de despliegue (por ejemplo, llama.cpp con un conversor GGUF, no incluido en este paquete).
-- Opciones de despliegue: MLX-VLM 0.8.1 sobre macOS con Apple Silicon; el paquete no incluye pesos en GGUF ni plantillas para vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo de la model card fija `max_tokens=16384` y `temperature=0.` para la generacion, lo que sugiere que la transcripcion de una pagina puede consumir bastantes tokens y conviene monitorizar el limite.
+- VRAM/ memoria unificada estimada: el fichero de pesos es de 533,8 MB; la descarga completa con tokenizador y prompts es de 560,7 MB. A ello hay que sumar la memoria del runtime MLX y de las imágenes de entrada (hasta 2880×2880 píxeles por página en el pipeline recomendado). No se dispone de una cifra oficial de memoria total en ejecución.
+- GPU recomendadas: Apple silicon (chips M-series) con MLX; el autor no documenta compatibilidad con CUDA ni con GPU NVIDIA.
+- ¿Cabe en GPU de consumo? Está diseñado explícitamente para hardware de consumo Apple; no se documenta su comportamiento en GPU de consumo NVIDIA.
+- Opciones de despliegue: mlx-vlm 0.8.1 (runtime recomendado), huggingface-hub 2.4.0 para la descarga. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| strangelab/ovisocr3-mlx-compact-vision | 852.985.920 | no disponible | Apache 2.0 | safetensors MLX | Hugging Face, MLX-VLM |
-| arlenecc/OvisOCR3-0.8B-MLX-4bit | 0,8B (referencia) | no disponible | Apache 2.0 | safetensors MLX | Hugging Face, MLX-VLM |
-| ATH-MaaS/OvisOCR3 | 0,8B (base) | no disponible | Apache 2.0 | safetensors | Hugging Face |
-
-La comparativa se limita a las variantes del mismo modelo base, ya que en la informacion proporcionada no se citan alternativas OCR de otros autores. Frente al paquete de referencia de arlenecc, la version compacta reduce el archivo en 91,4 MB manteniendo los tensores de lenguaje identicos. Frente al modelo base original, anade la cuantizacion y los prompts especializados, a costa de una posible perdida de precision en la torre de vision por el paso a 8 bits.
+| strangelab/ovisocr3-mlx-compact-vision | no disponible | no disponible | MLX safetensors, 4-bit + visión 8-bit | Apache 2.0 | 533,8 MB de pesos; 11/11 continuaciones, 9/11 filas correctas |
+| arlenecc/OvisOCR3-0.8B-MLX-4bit | 0,8B (según nombre del repo) | no disponible | MLX safetensors, 4-bit | no disponible en la información | 625,2 MB de pesos; mismos resultados de tablas según el autor |
+| ATH-MaaS/OvisOCR3 | no disponible | no disponible | safetensors (modelo base) | Apache 2.0 | Origen de pesos y prompts; sin cuantización MLX |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de la torre de vision a 8 bits puede degradar la lectura de caracteres muy pequenos o tablas densas; el autor recomienda revisar la asignacion de celdas y el contenido contra el original cuando la precision importe.
-- El modelo esta disenado para Apple Silicon y MLX; no hay pesos GGUF ni soporte para CUDA, por lo que no es portable a infraestructura NVIDIA sin conversion adicional.
-- El ejemplo de la model card advierte de que el HTML generado debe tratarse como no confiable al renderizarse, ya que puede contener contenido inyectado desde el documento de entrada.
-- El limite de 16384 tokens de generacion puede agotarse en paginas muy densas; el script de ejemplo lanza un error si se alcanza, lo que obliga a trocear la entrada o aumentar el limite.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base; conviene validar el comportamiento en el dominio concreto antes de usarlo en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base ATH-MaaS/OvisOCR3 debe verificarse por separado para confirmar que mantiene la misma licencia en su version original.
-- El paquete tiene muy pocas descargas (55) y cero likes en el momento de la consulta, lo que indica poca validacion comunitaria; conviene probarlo en un entorno controlado antes de adoptarlo.
-- No se publican cifras de latencia ni de consumo de memoria, por lo que el dimensionamiento de infraestructura debe hacerse empiricamente.
+- Los resultados de benchmark son declarados por el autor y están marcados como no verificados; la muestra es pequeña (17 pares de páginas, 11 continuaciones y 6 controles).
+- El propio autor advierte que se debe revisar la propiedad y el contenido de cada celda contra el original cuando la exactitud sea crítica.
+- El HTML generado debe tratarse como no confiable al renderizarlo (riesgo de inyección si se muestra sin sanear).
+- El pipeline recomendado lanza un error si la transcripción alcanza el límite de 16.384 tokens; documentos con tablas muy densas pueden truncarse.
+- No se documentan los idiomas soportados ni el contexto máximo; los ejemplos cubren neerlandés, francés e inglés, pero no hay garantías para otras lenguas.
+- No se documentan sesgos, tasas de alucinación ni evaluaciones de robustez; al ser una cuantización, puede degradar ligeramente respecto al modelo original en casos límite no cubiertos por el benchmark.
+- Compatibilidad limitada a MLX y Apple silicon; no hay soporte documentado para CUDA, vLLM o llama.cpp.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base ATH-MaaS/OvisOCR3 y de los prompts incluidos.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño de los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/ovisocr3-mlx-compact-vision
-- Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3/tree/5b252386ba615bd464a5a26597560eaba87dae5c
-- Paquete de referencia 4 bits: https://huggingface.co/arlenecc/OvisOCR3-0.8B-MLX-4bit/tree/e322b68bca200f40d50147678e6ce6a00e01b700
-- PDF de ejemplo TenderNed: https://www.tenderned.nl/papi/tenderned-rs-tns/v2/publicaties/441502/documenten/14368606/content
+- Modelo en Hugging Face: https://huggingface.co/strangelab/ovisocr3-mlx-compact-vision
+- Benchmark de tablas entre páginas (sección de la model card): https://huggingface.co/strangelab/ovisocr3-mlx-compact-vision#cross-page-table-benchmark
+- Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3
+- Revisión concreta del modelo base usada como origen: https://huggingface.co/ATH-MaaS/OvisOCR3/tree/5b252386ba615bd464a5a26597560eaba87dae5c
+- Modelo de referencia 4-bit MLX: https://huggingface.co/arlenecc/OvisOCR3-0.8B-MLX-4bit
+- Revisión concreta del modelo de referencia: https://huggingface.co/arlenecc/OvisOCR3-0.8B-MLX-4bit/tree/e322b68bca200f40d50147678e6ce6a00e01b700
+- PDF de ejemplo (TenderNed, aclaración de licitación): https://www.tenderned.nl/papi/tenderned-rs-tns/v2/publicaties/441502/documenten/14368606/content

@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 71,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 16806949,
   "parameters_human": "16.8M",
@@ -48,6 +48,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RedactionBench subset of 30 public-source documents.",
+      "metric": "Weight download (MB)",
+      "value": 33.6
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RedactionBench subset of 30 public-source documents.",
+      "metric": "Documents with identical predicted spans to stock (count out of 30)",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RedactionBench subset of 30 public-source documents.",
+      "metric": "Denominator for documents with identical predicted spans to stock",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RedactionBench subset of 30 public-source documents.",
+      "metric": "Mandatory labels fully covered (count out of 422)",
+      "value": 284
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RedactionBench subset of 30 public-source documents.",
+      "metric": "Denominator for mandatory labels fully covered",
+      "value": 422
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — RedactionBench subset of 30 public-source documents.",
+      "metric": "Reference Weight download (MB)",
+      "value": 67.2
+    }
+  ],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "senda-of-kora",
   "url": "https://huggingface.co/senda-of-kora/kora-senda-gguf",
   "created_at": "2026-11-18T22:05:09.000Z",
-  "updated_at": "2026-12-13T04:31:58.000Z",
+  "updated_at": "2026-12-13T19:52:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1619,
+  "downloads_30d": 3216,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",

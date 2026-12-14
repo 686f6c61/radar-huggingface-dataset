@@ -1,0 +1,323 @@
+{
+  "schema": 2,
+  "id": "strangelab/d1-Omni-2B-vision-only-GGUF",
+  "slug": "strangelab-d1-omni-2b-vision-only-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/d1-Omni-2B-vision-only-GGUF",
+  "created_at": "2026-12-14T13:25:43.000Z",
+  "updated_at": "2026-12-14T13:26:44.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "mmproj",
+    "image-only",
+    "visual-decisions",
+    "system-one",
+    "s1ght",
+    "image-classification",
+    "edge",
+    "base_model:LiquidAI/d1-Omni-2B",
+    "base_model:quantized:LiquidAI/d1-Omni-2B",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 189380352,
+  "parameters_human": "189.4M",
+  "storage_bytes": 203031520,
+  "storage_human": "203 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/d1-Omni-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M Q8 with 600M image only total bytes",
+      "value": 510022784
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M Q8 with 600M image only correct out of 128",
+      "value": 119
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M Q8 with 600M image only false positives",
+      "value": 6
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M Q8 with 600M image only misses",
+      "value": 3
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M AtomicChat Q4 with 600M image only total bytes",
+      "value": 358387040
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M AtomicChat Q4 with 600M image only correct out of 128",
+      "value": 118
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M AtomicChat Q4 with 600M image only false positives",
+      "value": 7
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "600M AtomicChat Q4 with 600M image only misses",
+      "value": 3
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with Liquid Q8 total bytes",
+      "value": 2172345280
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with Liquid Q8 correct out of 128",
+      "value": 127
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with Liquid Q8 false positives",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with Liquid Q8 misses",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with 2B image only total bytes",
+      "value": 2049272704
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with 2B image only correct out of 128",
+      "value": 127
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with 2B image only false positives",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 with 2B image only misses",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Q8 unchanged person probabilities out of 128",
+      "value": 128
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Paretrix Balanced total bytes",
+      "value": 1142185664
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Paretrix Balanced correct out of 128",
+      "value": 127
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Paretrix Balanced false positives",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Paretrix Balanced misses",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Liquid Q8 total bytes",
+      "value": 1100209568
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Liquid Q8 correct out of 128",
+      "value": 127
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Liquid Q8 false positives",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with Liquid Q8 misses",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with 2B image only total bytes",
+      "value": 977136992
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with 2B image only correct out of 128",
+      "value": 127
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with 2B image only false positives",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "Ultralytics COCO128, all 128 images",
+      "metric": "2B Femto with 2B image only misses",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "600M Q8 with 600M image only correct out of 64",
+      "value": 60
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "600M Q8 with 600M image only false positives",
+      "value": 4
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "600M Q8 with 600M image only misses",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "600M AtomicChat Q4 with 600M image only correct out of 64",
+      "value": 60
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "600M AtomicChat Q4 with 600M image only false positives",
+      "value": 4
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "600M AtomicChat Q4 with 600M image only misses",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 with Liquid Q8 correct out of 64",
+      "value": 63
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 with Liquid Q8 false positives",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 with Liquid Q8 misses",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 with 2B image only correct out of 64",
+      "value": 63
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 with 2B image only false positives",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 with 2B image only misses",
+      "value": 0
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Q8 unchanged person probabilities out of 64",
+      "value": 64
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Femto with 2B image only correct out of 64",
+      "value": 63
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Femto with 2B image only false positives",
+      "value": 1
+    },
+    {
+      "task": "Person presence at threshold 0.5, llama.cpp b13171 M4",
+      "dataset": "COCO validation, 64 separate images balanced by person presence",
+      "metric": "2B Femto with 2B image only misses",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

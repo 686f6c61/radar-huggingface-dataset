@@ -5,7 +5,7 @@
   "author": "jcbtc",
   "url": "https://huggingface.co/jcbtc/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T",
   "created_at": "2026-12-03T23:29:28.000Z",
-  "updated_at": "2026-12-07T06:58:40.000Z",
+  "updated_at": "2026-12-13T19:23:11.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1119,
+  "downloads_30d": 1122,
   "trending_score": 0,
   "parameters": 445466402816,
   "parameters_human": "445.47B",

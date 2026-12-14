@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Alibaba Qwen, con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token. Esta ficha describe `keptn/qwen4-35b-a3b-ktq`, una familia de cuantizaciones de terceros construida por el autor keptn sobre dicho modelo base, orientada al motor de inferencia Radiance y no a los runners convencionales.
+Qwen4-35B-A3B (KTQ-v1 for Radiance) es una cuantización mixta de precisión del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) multimodal desarrollado por Alibaba. El autor de esta ficha de cuantización es el usuario keptn, que publica contenedores híbridos optimizados para el motor de inferencia Radiance mediante el plugin fuera de árbol radiance-ktq. El modelo resuelve el problema de desplegar un MoE multimodal de gran tamaño en hardware de consumo y estaciones ROCm/RDNA4, reduciendo el peso de 7 bpw a 3,25 bpw según el tier.
 
-La innovación principal de esta publicación es el formato KTQ-v1 (Knapsack Trellis Quant, sobre el códec EXL3-V3 `mad`), que combina cuantización de pesos con codificación trellis en pasos fraccionarios de 1/8 bpw y un solver exacto de mochila (knapsack) por programación dinámica que asigna bitrates asimétricos por capa a lo largo de la frontera de Pareto calidad-tamaño. El resultado son contenedores híbridos que mezclan expertos MoE cuantizados, tronco denso en int8 rotado y componentes sensibles en BF16 sin pérdida.
+La técnica central es KTQ (Knapsack Trellis Quant), que combina cuantización de pesos con codificación trellis sobre el codebook `mad` de EXL3-V3 y un solver exacto de mochila (knapsack) por programación dinámica que asigna bitrates asimétricos por capa a lo largo de la frontera de Pareto calidad-tamaño. Cada tier se distribuye en dos ediciones de decodificación especulativa (MTP nativo y DFlash2) con pesos objetivo idénticos bit a bit.
 
-Cada nivel de cuantización se distribuye en dos ediciones de decodificación especulativa con pesos idénticos: una con la cabeza MTP nativa de Alibaba (recomendada para contextos largos y cargas agénticas) y otra con el drafter de difusión de bloques DFlash2. El repositorio ocupa 1258,9 GB en total y la licencia declarada es Apache 2.0. Es relevante ahora porque permite desplegar un MoE multimodal de 35B en GPUs de consumo y en configuraciones ROCm/RDNA4 con presupuestos de VRAM medidos en servidores reales.
+La relevancia actual radica en que ofrece contenedores autocontenidos con torres de visión y vídeo en BF16, cabecera MTP nativa de Alibaba y soporte de contexto largo (hasta 1M en TP2), todo empaquetado para Radiance sobre ROCm y RDNA4, una combinación poco habitual en el ecosistema de cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B), con capas de Hyper-Connections y torres multimodales Vision + Video; cuantizacion KTQ-v1 (EXL3-V3 `mad`) |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | ~3B por token (denominacion A3B del modelo base) |
-| Longitud de contexto | Hasta 1M tokens en configuracion TP2; 256k en TP1 (segun tablas de VRAM del autor) |
-| Tipos de cuantizacion | KTQ-v1 con niveles m700 (7.000 bpw), m594 (5.938 bpw), m523 (5.225 bpw), m464 (4.644 bpw), m401 (4.006 bpw) y m325 (3.250 bpw) sobre expertos enrutados; tronco denso en GPTQ int8 rotado (i8a8h) o BF16; PLE en FP8 E4M3 o BF16 |
+| Arquitectura | Transformer MoE multimodal (base Qwen4-35B-A3B) con Hyper-Connections, Per-Layer Embeddings (PLE) y cabecera MTP; cuantización KTQ-v1 (EXL3-V3, codebook `mad`) |
+| Parametros totales | 35B (designación del modelo base; no se detalla el desglose exacto) |
+| Parametros activos | A3B (aproximadamente 3B activos, según la nomenclatura del modelo base) |
+| Longitud de contexto | Hasta 1M en TP2 y 256K en TP1 (medido en servidores Radiance con Vision + DFlash2); contexto frío probado hasta 200K+ |
+| Tipos de cuantizacion | KTQ-v1 mixta: tiers de 7.000, 5.938, 5.225, 4.644, 4.006 y 3.250 bpw enrutados; tronco denso en BF16 o GPTQ i8a8h rotado; PLE en FP8 E4M3, BF16 o 4-bit w4nl; cabecera LM en GPTQ i8; torres multimodales en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedores `.rad` para Radiance (no safetensors ni GGUF) |
+| Formato de pesos | Contenedores `.rad` para el motor Radiance (plugin radiance-ktq); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 40 capas y 256 expertos enrutados por capa, e incorpora Hyper-Connections (`mix_down`, `mix_up`, `inject_w`), Per-Layer Embeddings (tabla PLE / n-gram) y torres multimodales de vision y video con pesos temporales de parches. Sobre esta base, la publicacion de keptn no reentrena el modelo: aplica una cuantizacion híbrida de precisión mixta. Los expertos enrutados usan KTQ-v1 con bitrates asimétricos por capa (por ejemplo, +0,75 bpw en `down_proj` respecto a `gate_up` en los niveles m594 a m325, y K7.0 uniforme en m700). El tronco denso y los expertos compartidos emplean GPTQ (`dyn=1, cd=3`) con rotacion FWHT128 en int8 (i8a8h) en los niveles intermedios, o BF16 sin pérdida en m700. Las Hyper-Connections y la cabeza LM tienen tratamientos especificos (BF16 sin pérdida y GPTQ int8 no rotado con grupo 128, respectivamente).
+El modelo base es un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados por capa, e incorpora componentes propios de la familia Qwen4: Hyper-Connections (`mix_down`, `mix_up`, `inject_w`), Per-Layer Embeddings (tabla n-gram PLE) y una cabecera MTP (Multi-Token Prediction) nativa de Alibaba en la revisión `1207`. La cuantización KTQ actúa sobre los expertos enrutados con precisión mixta asimétrica por capa (+0,75 bpw en `down_proj` sobre `gate_up` en los tiers `m594..m325`), mientras que el tronco denso, los expertos compartidos, la cabecera LM y las torres de visión y vídeo reciben tratamientos diferenciados (BF16 sin pérdida en los tiers `m700`, GPTQ i8a8h rotado con `fwht128` en los tiers inferiores).
 
-La innovacion tecnica destacable es el solver de mochila que reparte bits por capa maximizando calidad bajo un presupuesto de tamano, junto con las dos ediciones de decodificacion especulativa. La edicion `-mtp.rad` incorpora la cabeza MTP nativa de Alibaba (revision `e45bb9529f2e`, `blk.40` rotado i8a8h, `mtp.fc_*` en fp8_e4m3 y `mtp.draft_head.weight` en u2) y, segun el autor, iguala a DFlash2 en prompts cortos y lo supera entre un 10 % y un 25 % en contexto frio de 2K a 200K+, con un TTFT en cache caliente casi tres veces menor a 32K y 64K. La edicion `-dflash2.rad` incorpora el drafter de difusion de bloques DFlash2 en int8 rotado. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni las fases de RLHF o DPO del modelo base en la informacion proporcionada.
+No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, uso de RLHF/DPO). La innovación destacable de esta publicación es el propio esquema de cuantización KTQ y la doble edición de decodificación especulativa: la edición `-mtp.rad` incorpora la cabecera MTP nativa (bloque `blk.40` rotado i8a8h, `mtp.fc_*` en fp8_e4m3, `mtp.draft_head.weight` en u2) y la edición `-dflash2.rad` incorpora el drafter de difusión de bloques DFlash2 en int8 rotado. Según la model card, la edición MTP iguala a DFlash2 en prompts cortos y la supera entre un 10% y un 25% en contexto frío de 2K a 200K+, con un TTFT en caché de prefijo caliente casi 3 veces más rápido a 32K y 64K.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre un MoE de 35B con ~3B activos, lo que reduce el coste por token frente a un denso equivalente.
-- Procesamiento multimodal: torres de vision y video incluidas en BF16 (852 MiB), con pesos temporales de parches de video, `video_token_id` y `mrope_section`.
-- Decodificacion especulativa integrada mediante dos drafters alternativos (MTP nativo y DFlash2), con pesos objetivo identicos entre ediciones.
-- Soporte de contexto largo: hasta 1M tokens en TP2 y 256k en TP1, con gestion de cache KV en int8.
-- Gestion eficiente de embeddings por capa (PLE) fijados en RAM de host en lugar de VRAM.
-- Capacidades de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (dependen del modelo base, no documentadas aqui).
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento multi-turno con ventana de contexto extensa (hasta 1M en TP2).
+- Procesamiento multimodal: torres de visión y vídeo completas en BF16, incluidos pesos temporales de parches de vídeo, `video_token_id`, `mrope_section` y metadatos de procesador y plantilla de chat.
+- Decodificación especulativa mediante cabecera MTP nativa o drafter DFlash2, con reutilización de caché de prefijo.
+- Soporte de contexto largo con caché KV `i8` (presupuestos medidos por tarjeta en la tabla de la model card).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: la model card recomienda la edición MTP para cargas agénticas, pero no detalla mecanismos específicos.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 35B en una unica GPU de 32 GiB: el nivel m325 (36,77 GiB de fichero, con PLE en host RAM) permite servir el modelo con cache KV int8 en una tarjeta de 32 GiB, algo inviable con pesos BF16.
-- Razonamiento y generacion de texto en produccion sobre hardware de consumo: los niveles m464 y m401 (41,99 y 39,60 GiB) reducen el coste de VRAM manteniendo el tronco en int8 rotado, adecuados para pipelines de generacion con throughput moderado.
-- Procesamiento de documentos largos y contextos de hasta 256k-1M tokens: la edicion `-mtp.rad` esta pensada para cargas de contexto largo y agenticas, con TTFT en cache caliente casi tres veces menor a 32K y 64K.
-- Analisis de video y vision por computador: las torres multimodales en BF16 con pesos temporales permiten tareas de comprension de video y descripcion de imagenes sin degradacion por cuantizacion en esas capas.
-- Servidores ROCm/RDNA4: el etiquetado `rocm` y `rdna4` y las recetas orientadas a Radiance permiten desplegar el modelo en GPUs AMD, con presupuestos de VRAM medidos en servidores reales.
-- Investigacion en cuantizacion: las recetas publicadas por nivel y el solver de mochila sirven como referencia reproducible para estudiar la frontera de Pareto calidad-tamano en MoE.
-- Atencion a clientes multi-turno con contexto largo: la ventana de hasta 1M tokens en TP2 permite mantener historiales extensos sin truncar, siempre que la VRAM lo permita.
+- Despliegue de un MoE multimodal en estaciones ROCm/RDNA4: los contenedores están construidos específicamente para Radiance sobre ROCm y RDNA4, de modo que un equipo con GPUs de consumo de 32 GiB puede servir el modelo con el tier `m325` (36,77 GiB de pesos exactos) o `m464-ple4` (33,65 GiB) usando TP1 o TP2.
+- Asistentes con contexto largo: la edición `-mtp.rad` ofrece TTFT en caché de prefijo caliente casi 3 veces más rápido a 32K y 64K, lo que la hace adecuada para chat con documentos extensos y recuperación aumentada donde el prefijo se reutiliza entre turnos.
+- Procesamiento de vídeo e imagen: las torres de visión y vídeo en BF16 permiten tareas de descripción, etiquetado y análisis temporal de vídeo sin pérdida de fidelidad en la parte multimodal.
+- Servicio en producción con memoria ajustada: el tier `m464-ple4-mtp` reduce el PLE a 4 bits y baja el peso a 33,65 GiB con 11,68 GiB de RAM de host, lo que permite desplegar en una sola GPU de 32 GiB con margen para caché KV.
+- Investigación en cuantización: los ficheros de receta (`recipes/*.recipe`) documentan la asignación de bitrates por capa, lo que permite reproducir y auditar el solver knapsack de KTQ en otros modelos.
+- Evaluación comparativa de decodificación especulativa: al distribuir dos ediciones con pesos objetivo idénticos bit a bit, se puede medir el impacto de MTP frente a DFlash2 en la misma máquina sin variaciones de calidad del modelo.
+- Agentes de contexto largo: la recomendación explícita de la edición MTP para cargas agénticas y de contexto largo la orienta a pipelines con muchas llamadas encadenadas y prefijos compartidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta comparativas relativas de decodificacion especulativa (la edicion MTP supera a DFlash2 entre un 10 % y un 25 % en contexto frio de 2K a 200K+ y ofrece un TTFT en cache caliente casi tres veces menor a 32K y 64K), sin cifras absolutas de MMLU, HumanEval, GSM8K u otras.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas relativas de decodificación especulativa (MTP iguala a DFlash2 en prompts cortos y lo supera entre un 10% y un 25% en contexto frío de 2K a 200K+; TTFT en caché de prefijo caliente casi 3 veces más rápido a 32K y 64K), sin cifras absolutas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del nivel. m700-bf16ple ocupa 71,19 GiB de fichero; m325 ocupa 36,77 GiB. En servidores reales con Vision y DFlash2 activos, m700 en TP2 usa 17,02 GiB por tarjeta y deja 8,99 GiB por tarjeta para cache KV int8 (1,56M tokens).
-- RAM de host: 20,02 GiB con PLE en FP8 o 39,10 GiB con PLE en BF16, fijada fuera de la VRAM.
-- GPU recomendadas: segun el autor, configuraciones TP2 sobre tarjetas de 32 GiB (por ejemplo A100 40 GB o RTX 5090 de 32 GiB) para contexto de 1M; TP1 sobre 32 GiB para 256k; m594 y m594-bf16ple en TP1 limitados a 64k de contexto.
-- GPU de consumo: los niveles m464 y m325 caben en una GPU de 32 GiB; el resto requiere TP2 o mayor VRAM. Nota del autor: 2x16 GiB (TP2) no equivale a 1x32 GiB (TP1) porque TP2 replica arena de activaciones, contexto del driver, torre de vision, normas y pesos del drafter.
-- Opciones de despliegue: exclusivamente el motor Radiance v2.6.0 con el plugin `radiance-ktq` (r0.6.2 para DFlash2, r0.6.3 / PR #211 para MTP). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en cifras absolutas; solo las comparativas relativas MTP frente a DFlash2 mencionadas arriba.
+- VRAM de inferencia: depende del tier. Pesos exactos desde 33,65 GiB (`m464-ple4-mtp`) hasta 71,19 GiB (`m700-bf16ple-mtp`). En la edición DFlash2 se reportan pesos en VRAM en vivo de 17,02 GiB por tarjeta en TP2 para el tier `m700-bf16ple`, con 8,99 GiB por tarjeta de caché KV `i8` a 1,56M.
+- RAM de host: entre 11,68 GiB (`m464-ple4-mtp`) y 39,10 GiB (tiers con PLE en BF16), según el tier.
+- GPUs recomendadas: el proyecto está orientado a ROCm y RDNA4; los datos de VRAM en vivo se midieron con tarjetas de 32 GiB en TP2 y TP1. No se especifican modelos concretos de GPU (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, al menos los tiers de 3,25 a 4,644 bpw caben en una tarjeta de 32 GiB; la model card advierte que 2x16 GiB en TP2 no equivale a 1x32 GiB en TP1 porque TP2 replica arena de activaciones, contexto del driver, torre de visión, normas y pesos del drafter.
+- Opciones de despliegue: exclusivamente el motor Radiance con el plugin radiance-ktq (versiones `ktq-2.6.0-r0.6.2+` para `-dflash2`, `ktq-2.6.0-r0.6.3+` para `-mtp` y `ktq-2.8.0-r0.6.5+` para `-ple4-mtp`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se aportan cifras absolutas; solo las comparaciones relativas entre MTP y DFlash2 indicadas en la sección de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| keptn/qwen4-35b-a3b-ktq (esta ficha) | 35B totales, ~3B activos | hasta 1M (TP2) | `.rad` para Radiance | Apache 2.0 | Hugging Face, 88 descargas |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales, ~3B activos | no disponible | safetensors | Apache 2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| keptn/qwen4-35b-a3b-ktq (esta ficha) | 35B totales, ~3B activos | Hasta 1M (TP2) / 256K (TP1) | Apache 2.0 | `.rad` (Radiance) | Cuantización KTQ con MTP y DFlash2; solo Radiance |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | Apache 2.0 | safetensors (previsiblemente) | Pesos originales sin cuantizar; requiere mucha más VRAM |
+| Otras cuantizaciones del mismo base | 35B totales, ~3B activos | no disponible | Apache 2.0 | no disponible | No se dispone de datos de alternativas GGUF/GPTQ/AWQ en la información proporcionada |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada para establecer una comparacion cuantitativa.
+No se dispone de información sobre modelos comparables de otros autores con la misma técnica o el mismo formato de despliegue.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva del motor Radiance y del plugin `radiance-ktq`: no es utilizable en vLLM, llama.cpp, Ollama ni TGI, lo que limita su portabilidad.
-- La edicion MTP requiere `radiance-ktq` r0.6.3 o el PR #211; con versiones anteriores solo funciona la edicion DFlash2.
-- El repositorio completo ocupa 1258,9 GB, lo que exige planificacion de almacenamiento y ancho de banda de descarga considerables.
-- El PLE en FP8 o BF16 debe fijarse en RAM de host (20,02 o 39,10 GiB), un requisito que no siempre esta disponible en entornos de inferencia.
-- TP2 no equivale a TP1: la replicacion de la arena de activaciones, la torre de vision y el drafter en ambas tarjetas reduce el presupuesto de cache KV por tarjeta.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; heredados del modelo base Qwen4-35B-A3B, sin evaluacion publicada en esta publicacion.
-- Idiomas soportados no declarados: no se puede garantizar cobertura multilingue sin consultar la model card del modelo base.
-- La licencia Apache 2.0 se declara sobre la cuantizacion, pero el uso comercial queda sujeto tambien a los terminos del modelo base Qwen4-35B-A3B.
-- Los datos de VRAM y contexto provienen de mediciones del autor en configuraciones concretas (32 GiB por tarjeta, `max-num-seqs: 8`); otros entornos pueden variar.
+- Dependencia total del motor Radiance y del plugin radiance-ktq: los contenedores `.rad` no son compatibles con vLLM, llama.cpp, Ollama ni TGI, lo que limita su portabilidad.
+- La model card advierte que TP2 con 2x16 GiB no equivale a TP1 con 1x32 GiB por la replicación de arena de activaciones, contexto del driver, torre de visión, normas y pesos del drafter.
+- El PLE se fija en RAM de host (entre 11,68 y 39,10 GiB), por lo que el requisito real de memoria del sistema es mayor que la VRAM indicada.
+- El repositorio ocupa 889,3 GB, un tamaño considerable que exige planificación de almacenamiento y ancho de banda de descarga.
+- No se detallan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes de terceros (drafter DFlash2 de RadixArk) antes de un despliegue en producción.
+- Las métricas de rendimiento son relativas y medidas en configuraciones concretas (32 GiB por tarjeta, `max-num-seqs: 8`); no deben extrapolarse a otros entornos sin validación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/keptn/qwen4-35b-a3b-ktq
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Radiance: https://codeberg.org/StillDeadcode/radiance
 - Plugin radiance-ktq: https://codeberg.org/keptn42/radiance-ktq
-- PR #211 del plugin: https://codeberg.org/keptn42/radiance-ktq/pulls/211
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

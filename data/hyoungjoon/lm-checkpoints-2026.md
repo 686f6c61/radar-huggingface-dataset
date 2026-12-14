@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`hyoungjoon/lm-checkpoints-2026` no es un modelo único, sino un repositorio de almacenamiento que agrupa nueve conjuntos de pesos completos (carpetas `m01` a `m09`) resultantes de procesos de fine-tuning sobre dos modelos base distintos: `Qwen/Qwen3.5-9B` (siete carpetas) y `allenai/Olmo-Hybrid-Instruct-DPO-7B` (dos carpetas). Cada carpeta contiene los pesos fusionados en formato `safetensors`, junto con el tokenizer y la plantilla de chat heredados del modelo base correspondiente.
+`hyoungjoon/lm-checkpoints-2026` no es un modelo individual, sino un repositorio de almacenamiento que agrupa 27 conjuntos de pesos afinados (carpetas `m01` a `m27`) en formato `safetensors`, cada uno con su tokenizer y plantilla de chat. El autor, `hyoungjoon`, lo publica como contenedor de checkpoints derivados por fine-tuning de tres modelos base distintos: `Qwen/Qwen3.5-9B` (17 carpetas), `allenai/Olmo-Hybrid-Instruct-DPO-7B` (8 carpetas) y `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (2 carpetas).
 
-El interés del repositorio es fundamentalmente práctico: sirve como archivo de checkpoints experimentales publicados bajo licencia Apache-2.0, lo que permite a terceros cargar cualquiera de las variantes con `transformers` mediante el parámetro `subfolder`. No se documenta qué hiperparámetros, datasets ni objetivos de entrenamiento se aplicaron en cada fine-tuning, ni se describen diferencias funcionales entre las carpetas.
+El interés del repositorio es logístico y experimental: permite descargar variantes concretas mediante el parámetro `subfolder` de `transformers` (por ejemplo, `AutoModelForCausalLM.from_pretrained("hyoungjoon/lm-checkpoints-2026", subfolder="m10")`) sin necesidad de repositorios separados. El tamaño total del repositorio es de 458,9 GB, coherente con 27 checkpoints completos de modelos de 7-9B parámetros en precisión de 16 bits. No se documenta el propósito de cada checkpoint ni el procedimiento de fine-tuning aplicado.
 
-La relevancia es limitada para producción: se trata de un contenedor de artefactos sin model card técnica detallada, sin benchmarks y sin indicación de qué variante conviene usar para cada tarea. Su utilidad real es la de material reproducible para investigación o para recuperar pesos concretos de experimentos de ajuste fino sobre arquitecturas Qwen3.5 y Olmo-Hybrid.
+La relevancia es limitada para uso general: el repositorio no incluye model card descriptiva de capacidades, benchmarks, datos de entrenamiento ni idiomas soportados, y registra 0 descargas y 0 likes. Su valor real está en servir como archivo reproducible de experimentos de ajuste fino sobre arquitecturas conocidas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada de los modelos base: Qwen3.5-9B y Olmo-Hybrid-Instruct-DPO-7B) |
-| Parámetros totales | No disponible por carpeta; los modelos base son de 9B (`m01`-`m06`, `m09`) y 7B (`m07`, `m08`) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (los pesos publicados están en `safetensors`, presumiblemente en precisión nativa del fine-tuning) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (pesos fusionados) + tokenizer y chat template del modelo base |
+| Arquitectura | Depende del checkpoint: transformer denso (Qwen3.5-9B, Nemotron-Nano-9B-v2) o híbrido (Olmo-Hybrid-7B) |
+| Parametros totales | 7B (carpetas Olmo) o 9B (carpetas Qwen y Nemotron), segun la carpeta |
+| Parametros activos | No disponible (no se indica que ninguno de los modelos base sea MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors; no se publican versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 para las carpetas derivadas de Qwen y Olmo; NVIDIA Open Model License para `m15` y `m16` |
+| Formato de pesos | safetensors (mas tokenizer y chat template por carpeta) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: cada carpeta contiene los pesos fusionados de un fine-tuning sobre un modelo base concreto. Siete carpetas (`m01`, `m02`, `m03`, `m04`, `m05`, `m06`, `m09`) derivan de `Qwen/Qwen3.5-9B`, y dos (`m07`, `m08`) de `allenai/Olmo-Hybrid-Instruct-DPO-7B`. La model card indica explícitamente que los pesos fueron modificados por fine-tuning, pero no especifica la técnica (SFT, LoRA fusionado, DPO, etc.), el volumen de datos, la composición del dataset ni si hubo etapas de alineación adicionales.
+Cada carpeta contiene un conjunto completo de pesos fusionados (*merged weights*) obtenidos mediante fine-tuning del modelo base indicado en la tabla de la model card. No se especifica el método de ajuste (SFT, DPO, LoRA fusionado, etc.), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo etapas de RLHF o DPO adicionales. Tampoco se documenta ninguna innovación técnica propia del autor.
 
-Tampoco se documentan innovaciones técnicas propias: ni decodificación especulativa, ni atención lineal, ni modificaciones al tokenizer o a la plantilla de chat más allá de las heredadas del modelo base. La única información operativa es la instrucción de carga mediante `AutoModelForCausalLM.from_pretrained("hyoungjoon/lm-checkpoints-2026", subfolder="m01")`, lo que confirma que cada carpeta es autocontenida y compatible con el ecosistema `transformers`.
+Las arquitecturas subyacentes son las de los modelos base: `Qwen/Qwen3.5-9B` (transformer denso de 9B parámetros), `allenai/Olmo-Hybrid-Instruct-DPO-7B` (arquitectura híbrida de 7B, ya ajustada con DPO en su versión original) y `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (transformer denso de 9B parámetros de NVIDIA). Cualquier detalle adicional sobre atención, decodificación especulativa o datos de preentrenamiento debe consultarse en las model cards de esos modelos base, no en este repositorio.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada de los modelos base Qwen3.5-9B y Olmo-Hybrid-Instruct-DPO-7B.
-- Conversación multi-turno mediante la plantilla de chat incluida en cada carpeta.
-- Capacidades específicas por carpeta: no documentadas; se desconoce si alguna variante está especializada en código, matemáticas, razonamiento o instrucciones generales.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto autoregresiva en los tres modelos base.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base correspondiente a cada carpeta.
+- Generación de código: capacidades heredadas del modelo base correspondiente.
+- Tool calling y function calling: no documentado en este repositorio; depende del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado en este repositorio.
+- Capacidades multilingües: no documentadas; los idiomas soportados figuran como "no disponibles".
+- Capacidades especiales (modo thinking, visión, audio): no documentadas en la información proporcionada.
+- Carga selectiva por carpeta: el repositorio permite cargar un checkpoint concreto mediante `subfolder="mXX"`.
 
 ## Casos de uso
 
-- Reproducción de experimentos de fine-tuning: cargar una carpeta concreta (`m01`-`m09`) para comparar el efecto de distintos ajustes sobre el mismo modelo base, usando el `subfolder` correspondiente en `from_pretrained`.
-- Punto de partida para nuevos ajustes: emplear los pesos fusionados como inicialización de un SFT o DPO posterior, dado que están en `safetensors` y son compatibles con `transformers`, `peft` y `trl`.
-- Evaluación comparativa de checkpoints: ejecutar el mismo conjunto de prompts sobre `m01`-`m06` y `m09` para medir la varianza introducida por cada fine-tuning sobre Qwen3.5-9B.
-- Archivado y trazabilidad: conservar versiones inmutables de modelos ajustados con fines de auditoría o publicación de resultados en artículos.
-- Despliegue experimental en local: servir cualquiera de las carpetas con vLLM o TGI aprovechando la licencia Apache-2.0 y el formato estándar de pesos.
-- Docencia y formación: usar las distintas variantes como ejemplo práctico de cómo el fine-tuning altera el comportamiento de un mismo modelo base sin cambiar la arquitectura.
+- Comparación de experimentos de fine-tuning: cargar dos o más carpetas (por ejemplo `m01` frente a `m02`, ambas sobre Qwen3.5-9B) y evaluar diferencias de comportamiento con el mismo prompt y la misma plantilla de chat, aprovechando que el repositorio conserva tokenizer y chat template por carpeta.
+- Reproducibilidad de investigación: archivar checkpoints intermedios o finales de una campaña de ajuste fino en un único repositorio con estructura consistente (`m01`-`m27`), de modo que otros investigadores puedan descargar variantes concretas sin depender de enlaces dispersos.
+- Evaluación de modelos híbridos frente a densos: comparar las carpetas basadas en `Olmo-Hybrid-Instruct-DPO-7B` (arquitectura híbrida, 7B) con las basadas en `Qwen3.5-9B` (densa, 9B) usando el mismo pipeline de evaluación, lo que permite medir el efecto de la arquitectura a igualdad de tarea.
+- Integración en pipelines de `transformers`: usar `AutoModelForCausalLM.from_pretrained` con `subfolder` para servir un checkpoint concreto detrás de una API interna, sin necesidad de mantener 27 repositorios independientes.
+- Estudio de licencias mixtas: las carpetas `m15` y `m16` incluyen `NOTICE` y `LICENSE-NVIDIA-OPEN-MODEL.txt`, lo que permite analizar en un mismo repositorio cómo conviven Apache-2.0 y NVIDIA Open Model License en un flujo de distribución de pesos derivados.
+- Base para cuantización posterior: al estar en `safetensors` con tokenizer incluido, cualquier carpeta puede convertirse a GGUF o cuantizarse a 4/8 bits con herramientas estándar (`llama.cpp`, `AutoGPTQ`, `AWQ`) para desplegar en GPU de consumo, aunque el repositorio no publica esas versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia, un modelo de 9B en `bf16` requiere aproximadamente 18 GB de VRAM solo para pesos, y uno de 7B en `bf16` unos 14 GB.
-- GPU recomendadas: no especificadas por el autor. Para las carpetas de 9B, una A100 40 GB, H100 o L40S permiten servir en `bf16` con margen para KV cache; para las de 7B, una RTX 4090 de 24 GB es suficiente en `bf16`.
-- ¿Cabe en GPU consumer? Sí, previsiblemente en RTX 4090 (24 GB) para las variantes de 7B y 9B en `bf16`; en GPUs de 16 GB requeriría cuantización a 8 bits o 4 bits, no publicada en el repositorio.
-- Opciones de despliegue: `transformers` (documentado por el autor), y por compatibilidad de formato, vLLM, TGI, llama.cpp (previa conversión a GGUF) y Ollama (previa conversión).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión de 16 bits: aproximadamente 14-18 GB para los checkpoints de 7B (carpetas Olmo) y 18-20 GB para los de 9B (carpetas Qwen y Nemotron), incluyendo overhead de KV cache con contextos moderados.
+- VRAM estimada con cuantización a 8 bits: aproximadamente 8-10 GB para 7B y 10-12 GB para 9B.
+- VRAM estimada con cuantización a 4 bits: aproximadamente 5-6 GB para 7B y 6-7 GB para 9B.
+- GPU recomendadas para servicio en producción: A100 40/80 GB, H100 80 GB o L40S para los checkpoints en 16 bits sin cuantizar.
+- GPU de consumo: los checkpoints de 7B en 16 bits caben en una RTX 4090 (24 GB) o RTX 3090 (24 GB); los de 9B en 16 bits también caben en 24 GB con contextos moderados. En cuantización 4 bits caben en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070).
+- Opciones de despliegue: `transformers` con `subfolder` (documentado por el autor), vLLM, TGI, llama.cpp u Ollama tras conversión a GGUF. El repositorio no publica configuraciones de despliegue ni versiones cuantizadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| `hyoungjoon/lm-checkpoints-2026` (m01-m09) | 7B / 9B según carpeta | No disponible | Apache-2.0 | `safetensors` | Hugging Face, 0 descargas |
-| `Qwen/Qwen3.5-9B` (base) | 9B | No disponible | Apache-2.0 | `safetensors` | Hugging Face, modelo base oficial |
-| `allenai/Olmo-Hybrid-Instruct-DPO-7B` (base) | 7B | No disponible | Apache-2.0 | `safetensors` | Hugging Face, modelo base oficial |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `hyoungjoon/lm-checkpoints-2026` (conjunto) | 7B o 9B segun carpeta | No disponible | Apache-2.0 y NVIDIA Open Model License | Hugging Face, 458,9 GB, 0 descargas |
+| `Qwen/Qwen3.5-9B` (base de 17 carpetas) | 9B | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| `allenai/Olmo-Hybrid-Instruct-DPO-7B` (base de 8 carpetas) | 7B | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| `nvidia/NVIDIA-Nemotron-Nano-9B-v2` (base de 2 carpetas) | 9B | No disponible en esta ficha | NVIDIA Open Model License | Hugging Face |
 
-La comparación con alternativas de la misma categoría (modelos de 7B-9B ajustados para instrucciones) no es posible con rigor porque el repositorio no publica métricas ni descripción de las tareas para las que fueron ajustados los checkpoints.
+La comparativa se limita a los modelos base porque el repositorio no documenta métricas propias ni variantes alternativas de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre datos de entrenamiento, hiperparámetros y objetivos: imposibilita evaluar sesgos, calidad o idoneidad para tareas concretas.
-- Riesgo elevado de alucinación y de comportamiento impredecible al desconocerse el proceso de fine-tuning y no haberse aplicado (o no constar) etapas de alineación.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia cuantitativa de rendimiento frente a los modelos base.
-- Idiomas soportados no declarados: no se puede asumir un rendimiento multilingüe concreto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
-- Licencia Apache-2.0 permite uso comercial, pero la falta de información sobre los datos de fine-tuning traslada al usuario la responsabilidad de verificar el cumplimiento normativo (por ejemplo, derechos sobre datasets).
-- No se especifica si alguna carpeta ha sido sometida a pruebas de seguridad, red teaming o filtrado de contenido dañino.
-- El nombre del repositorio (`lm-checkpoints-2026`) sugiere un contenedor de artefactos más que un modelo mantenido; no hay garantía de actualizaciones ni de soporte.
+- El repositorio no describe qué fine-tuning se aplicó a cada carpeta ni con qué datos; no es posible evaluar sesgos introducidos por el ajuste.
+- Riesgo de alucinación: no cuantificado en la información disponible; debe asumirse el del modelo base correspondiente.
+- Idiomas soportados no documentados; no se garantiza un comportamiento correcto en castellano sin evaluarlo empíricamente.
+- Longitud de contexto no documentada en este repositorio; debe consultarse la model card del modelo base.
+- Licencias mixtas: las carpetas `m15` y `m16` están sujetas a la NVIDIA Open Model License, con `NOTICE` y `LICENSE-NVIDIA-OPEN-MODEL.txt` incluidos; el uso comercial de esas carpetas debe revisarse contra ese acuerdo, no contra Apache-2.0.
+- Tamaño del repositorio: 458,9 GB en total; descargar el conjunto completo es inviable en muchos entornos, por lo que conviene usar `subfolder` o descarga selectiva por carpeta.
+- Sin métricas ni demos: 0 descargas y 0 likes, sin benchmarks publicados, lo que impide validar la calidad de los checkpoints antes de usarlos.
+- No se publican versiones cuantizadas ni archivos GGUF; cualquier despliegue en GPU de consumo requiere conversión propia.
+- El campo `pipeline` figura como no disponible, por lo que no hay garantía de que la carga con `AutoModelForCausalLM` funcione sin revisar la configuración de cada carpeta.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hyoungjoon/lm-checkpoints-2026
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base Olmo-Hybrid-Instruct-DPO-7B: https://huggingface.co/allenai/Olmo-Hybrid-Instruct-DPO-7B
-- Licencia Apache-2.0 (copia incluida en el repositorio, carpeta `LICENSE`): https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base Olmo: https://huggingface.co/allenai/Olmo-Hybrid-Instruct-DPO-7B
+- Modelo base Nemotron: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2

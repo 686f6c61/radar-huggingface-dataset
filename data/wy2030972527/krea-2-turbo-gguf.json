@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "wy2030972527/Krea-2-Turbo-GGUF",
+  "slug": "wy2030972527-krea-2-turbo-gguf",
+  "author": "wy2030972527",
+  "url": "https://huggingface.co/wy2030972527/Krea-2-Turbo-GGUF",
+  "created_at": "2026-12-14T19:45:38.000Z",
+  "updated_at": "2026-12-14T19:45:38.000Z",
+  "license": "krea-2-community-license",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "gguf",
+    "text-to-image",
+    "en",
+    "base_model:krea/Krea-2-Turbo",
+    "base_model:quantized:krea/Krea-2-Turbo",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12895570508,
+  "parameters_human": "12.90B",
+  "storage_bytes": 108126543520,
+  "storage_human": "108.1 GB",
+  "context_length": null,
+  "base_model": "krea/Krea-2-Turbo",
+  "formats": [
+    "diffusers",
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

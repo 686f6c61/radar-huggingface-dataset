@@ -2,92 +2,97 @@
 
 ## Resumen
 
-SyncTile H3 es un conjunto de herramientas de código abierto, publicado por Alain Tural (Pixedi AI Lab), que permite escalar vídeos generados con MiniMax H3 hasta resolución 1080p, 2K y 4K sin costuras visibles. No se trata de un modelo con pesos propios: el repositorio de Hugging Face no contiene checkpoints, sino que actúa como punto de entrada a un nodo de ComfyUI y a una pipeline de refinamiento por teselas sincronizadas, cuyo código vive en GitHub. La relevancia actual reside en que MiniMax H3, el modelo de generación de vídeo subyacente, se queda en torno a 1344 x 768 en una GPU de 24 GB, y SyncTile amplía ese techo hasta 3840 x 2160 en el mismo hardware.
+SyncTile for MiniMax H3 es un nodo y conjunto de herramientas de codigo abierto (no un modelo con pesos) desarrollado por Alain Tural en Pixedi AI Lab, que permite reescalar y refinar video generado con MiniMax H3 hasta 1080p, 2K y 4K sin costuras visibles. El problema que resuelve es una limitacion practica de MiniMax H3: en una GPU de 24 GB el modelo base no pasa de aproximadamente 1344 x 768, mientras que SyncTile lleva el mismo clip a 3840 x 2160 en la misma tarjeta.
 
-La técnica central es una adaptación de MultiDiffusion (Bar-Tal et al., ICML 2023) al latente audio-vídeo de MiniMax H3: se agranda el latente del clip con el upscaler nativo del modelo y, después de cada paso de muestreo, se fusionan en el espacio latente teselas solapadas, de modo que todas convergen antes del siguiente paso y se evita el efecto de costura. El resultado se decodifica en una sola pasada.
+La tecnica se basa en MultiDiffusion (Bar-Tal et al., ICML 2023) aplicada al latente audio-video de MiniMax H3: un upscaler latente amplia la resolucion y, a continuacion, tiles solapados refinan el resultado fusionandose en espacio latente despues de cada paso de muestreo, de modo que los tiles convergen antes del siguiente paso y se evita la costura. Incluye dos piezas principales: el nodo `SyncTileRefine` para ComfyUI y SyncTile Studio, un pipeline que genera video completo a partir de un fichero JSON de escena con pases de ojos, cara y movimiento, mas un pase opcional de RTX Video Super Resolution.
 
-El proyecto se distribuye bajo licencia MIT para el código, con la advertencia explícita de que dicha licencia no cubre los pesos de MiniMax H3, cuyos términos deben consultarse por región y caso de uso. Está etiquetado para inglés y orientado a flujos de trabajo locales en ComfyUI.
+Es relevante ahora porque demuestra que es posible producir video 4K local en hardware de consumo (una RTX 4090) sin depender de servicios en la nube, y porque la version 0.3.0 anade ventanas temporales para clips largos (30 segundos a 1080 en unos 10 minutos) y guardado en streaming durante la decodificacion, reduciendo el uso de RAM de ComfyUI de 93 GB a unos 62 GB en ese caso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal propio; pipeline de refinamiento por teselas (MultiDiffusion) sobre el latente de MiniMax H3 |
-| Parámetros totales | No disponible (no se publican pesos; se usan los de MiniMax H3 aportados por el usuario) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (no aplica; el límite práctico documentado son clips de 5 segundos en horizontal) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (etiqueta `en` en el repositorio) |
-| Licencia | MIT para el código; los pesos de MiniMax H3 se rigen por su propia licencia |
-| Formato de pesos | No disponible (el repositorio no contiene pesos; el código es Python y el workflow es JSON de ComfyUI) |
+| Arquitectura | No es un modelo neuronal propio; es un pipeline de refinado por tiles (MultiDiffusion) sobre el latente audio-video de MiniMax H3 |
+| Parametros totales | No disponible (el repositorio no contiene pesos; se usan los pesos de MiniMax H3 aportados por el usuario) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible para el pipeline; el paso de tiles usa una variante int8 de 20 GB del modelo MiniMax H3 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | MIT para el codigo; la licencia no cubre el modelo MiniMax H3 |
+| Formato de pesos | No aplica: el repositorio de Hugging Face no contiene pesos, solo codigo y workflow |
 
 ## Arquitectura y entrenamiento
 
-SyncTile no entrena ningún modelo. Es una capa de inferencia que opera sobre el espacio latente audio-vídeo de MiniMax H3. El procedimiento consta de tres fases: primero, el upscaler latente de MiniMax H3 amplía el latente del clip original; segundo, un conjunto de teselas solapadas refina ese latente y, tras cada paso de muestreo, las teselas se mezclan en el espacio latente para que coincidan antes del paso siguiente; tercero, se realiza una única decodificación que produce el vídeo final. Esta fusión inter-paso es la aportación heredada de MultiDiffusion (Bar-Tal, Yariv, Lipman y Dekel, ICML 2023), aplicada aquí por primera vez, según el autor, al latente audio-vídeo de MiniMax H3.
+SyncTile no entrena ningun modelo. Es una capa de inferencia que envuelve a MiniMax H3 y aplica refinado por tiles solapados: primero el upscaler latente de MiniMax H3 amplia el latente del clip, despues varios tiles se muestrean de forma coordinada y se fusionan en espacio latente tras cada paso, y finalmente una unica decodificacion produce el video. El nodo `SyncTileStreamSave` escribe el mp4 mientras decodifica, de forma que el consumo de RAM no crece con la duracion del clip. Para clips largos, el pipeline divide el video en ventanas temporales.
 
-El proyecto incluye tres componentes: `SyncTileRefine`, un nodo de ComfyUI con workflow listo para usar que recibe un vídeo y devuelve la misma pieza a 1080p, 2K o 4K; SyncTile Studio, una pipeline que genera un vídeo completo a partir de un fichero JSON de escena (planos, personas, imágenes de referencia, de 720 a 4K) con una pasada de ojos, una pasada de cara y movimiento y una pasada final de RTX Video Super Resolution para 4K horizontal; y `synctile_h3.py`, el script original con las mediciones de velocidad y calidad. No se documentan datos de entrenamiento, número de tokens ni técnicas de alineación como RLHF o DPO, porque no hay entrenamiento implicado.
+La innovacion tecnica principal es trasladar la fusion por pasos de MultiDiffusion al latente audio-video de MiniMax H3, lo que elimina las costuras entre tiles que aparecen cuando se refinan por separado. SyncTile Studio anade pases especificos de ojos, cara y movimiento, y un pase final de RTX Video Super Resolution para 4K horizontal. No hay informacion sobre datos de entrenamiento, RLHF ni DPO porque no se entrena ningun modelo.
 
 ## Capacidades
 
-- Escalado de vídeo generado por MiniMax H3 a 1080p (1920 x 1088), 2K (2560 x 1440) y 4K (3840 x 2160) sin costuras visibles entre teselas.
-- Refinamiento por teselas solapadas con fusión en espacio latente en cada paso de muestreo.
-- Integración como nodo nativo de ComfyUI (`SyncTileRefine`) con workflow JSON incluido.
-- Generación de vídeo completo a partir de un fichero JSON de escena mediante SyncTile Studio, incluyendo gestión de planos, personas e imágenes de referencia.
-- Pasadas especializadas de posprocesado: pasada de ojos a fotograma completo, pasada de cara y movimiento, y pasada de RTX Video Super Resolution para 4K horizontal.
-- Procesamiento de clips de 5 segundos en horizontal (único caso documentado y probado por el autor).
-- Soporte de un único idioma declarado: inglés.
+- Reescalado de video generado con MiniMax H3 a 1080p (1920 x 1088), 2K (2560 x 1440) y 4K (3840 x 2160) sin costuras.
+- Refinado por tiles solapados con fusion en espacio latente en cada paso de muestreo.
+- Procesamiento de clips largos mediante ventanas temporales (probado con clips horizontales de 5, 15 y 30 segundos).
+- Generacion de video completo desde un fichero JSON de escena con planos, personas e imagenes de referencia, de 720 a 4K (SyncTile Studio).
+- Pases especializados de ojos, cara y movimiento dentro de Studio.
+- Pase opcional de RTX Video Super Resolution para 4K horizontal.
+- Guardado en streaming durante la decodificacion para limitar el uso de RAM.
+- Integracion con ComfyUI mediante un nodo y un workflow listo para usar (`workflow_synctile_upscale.json`).
+- No soporta tool calling, agentes ni razonamiento multi-paso: es una herramienta de video, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Escalado de clips generados con MiniMax H3 en local: un estudio con una RTX 4090 puede tomar una generación de aproximadamente 1344 x 768 y llevarla a 4K en unos 4,5 minutos, sin necesidad de renderizar de nuevo a resolución nativa ni de contratar cómputo en la nube.
-- Producción de material para redes y publicidad en 1080p o 2K: con 4 teselas y unos 2 minutos por clip de 5 segundos, encaja en iteraciones rápidas de agencias que necesitan varias versiones de un mismo plano.
-- Creación de vídeo narrativo a partir de guion estructurado: SyncTile Studio consume un JSON de escena con planos, personas e imágenes de referencia y produce el vídeo completo de 720 a 4K, útil para prototipos de cortometrajes o storyboards animados.
-- Restauración o mejora de material de archivo generado previamente: la pasada de ojos a fotograma completo y la pasada de cara y movimiento permiten recuperar detalle facial en primeros planos que el upscaling latente por sí solo dejaría borroso.
-- Integración en pipelines de ComfyUI existentes: al ser un nodo que se arrastra como workflow JSON, se puede encadenar con otros nodos de generación, edición o posprocesado sin reescribir la infraestructura.
-- Investigación sobre difusión por teselas: el código y las mediciones de velocidad publicadas sirven como base reproducible para experimentar con MultiDiffusion aplicado a latentes audio-vídeo, un terreno poco explorado según el autor.
+- Postproduccion de video generado localmente: un estudio con una RTX 4090 puede generar clips con MiniMax H3 a 1344 x 768 y subirlos a 1080p, 2K o 4K con SyncTile sin salir de ComfyUI, evitando servicios de upscaling en la nube.
+- Creacion de contenido para redes y publicidad: clips de 5 segundos a 4K en unos 3,5 minutos permiten iterar rapido sobre planos de producto o escenas cortas con calidad de entrega final.
+- Generacion de escenas completas desde guion JSON: SyncTile Studio produce un video entero (planos, personas, imagenes de referencia) a partir de un fichero de escena, util para prototipado de anuncios o storyboards animados.
+- Clips largos de 30 segundos en 1080p: las ventanas temporales y el guardado en streaming permiten renderizar tomas continuas de 30 segundos en unos 10 minutos con un consumo de RAM controlado (unos 62 GB en ComfyUI).
+- Flujos de trabajo en ComfyUI para equipos tecnicos: al ser un nodo con workflow JSON, se integra en pipelines existentes de generacion de video y se puede versionar y automatizar como cualquier otro grafo.
+- Restauracion y mejora de video de baja resolucion con el pase de RTX Video Super Resolution: el pipeline combinado (SyncTile + pase de cara y movimiento + pase RTX) mejora detalle fino en rostros y texto en movimiento en 4K horizontal.
+- Investigacion sobre refinado por tiles: el codigo y las mediciones de velocidad y calidad de `synctile_h3.py` sirven como referencia reproducible para experimentar con MultiDiffusion sobre latentes audio-video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí publica mediciones de tiempo de ejecución en una única máquina Windows con una RTX 4090:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones de tiempo de render en una RTX 4090 para un clip de 5 segundos:
 
-| Resolución | Dimensiones | Teselas | Tiempo (clip de 5 s) |
+| Tamano | Resolucion | Tiles | Tiempo |
 |---|---|---|---|
-| 1080p | 1920 x 1088 | 4 | ~2 minutos |
-| 2K | 2560 x 1440 | 4 | ~2 minutos |
-| 4K | 3840 x 2160 | 9 | ~4,5 minutos |
+| 1080 | 1920 x 1088 | 4 | unos 2 minutos |
+| 2K | 2560 x 1440 | 4 | unos 2 minutos |
+| 4K | 3840 x 2160 | 9 | unos 3,5 minutos |
+
+Datos adicionales de la version 0.3.0: un clip de 30 segundos a 1080 tardo unos 10 minutos en una RTX 4090, y el uso de RAM de ComfyUI bajo de 93 GB a unos 62 GB con `SyncTileStreamSave`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica una cifra exacta; el autor indica que MiniMax H3 se queda en torno a 1344 x 768 en una tarjeta de 24 GB y que SyncTile alcanza 4K en esa misma tarjeta.
-- GPU recomendada y única probada: NVIDIA RTX 4090 (24 GB).
-- Cabe en GPU de consumo: sí, al menos en RTX 4090 según la validación del autor; no hay datos para otras tarjetas de consumo.
-- Opciones de despliegue: ComfyUI (nodo `SyncTileRefine` y workflow `workflow_synctile_upscale.json`); SyncTile Studio como pipeline independiente; el script `synctile_h3.py` para uso directo.
-- Latencia y throughput: aproximadamente 2 minutos por clip de 5 segundos a 1080p y 2K, y 4,5 minutos a 4K, con el workflow probado en RTX 4090.
-- Requisito adicional: el usuario debe aportar sus propios pesos de MiniMax H3; el repositorio no los incluye.
+- VRAM: con tiles pequenos, ComfyUI uso unos 11 GB de VRAM; el autor no probo una tarjeta real de 12 GB.
+- GPU recomendada: RTX 4090 (unico hardware en el que se ha probado, sobre una maquina Windows).
+- Cabe en GPU de consumo: si, segun las mediciones, en una RTX 4090 de 24 GB; no hay datos verificados para tarjetas de 12 GB.
+- RAM del sistema: unos 62 GB en ComfyUI para un clip de 30 segundos a 1080 con la version 0.3.0 (antes 93 GB).
+- Opciones de despliegue: ComfyUI (nodo `SyncTileRefine` y workflow JSON); el autor no menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de video.
+- Latencia y throughput: 5 segundos de video en unos 2 minutos a 1080 y 2K, y unos 3,5 minutos a 4K, con 4 y 9 tiles respectivamente, en una RTX 4090.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de escalado de vídeo por teselas ni datos de rendimiento frente a alternativas como upscalers dedicados o pipelines de difusión por regiones.
+No disponible. La informacion proporcionada no incluye comparativas con otras herramientas de upscaling de video ni con otros pipelines de refinado por tiles.
 
 ## Limitaciones y advertencias
 
-- Validación muy limitada: el autor solo ha probado el sistema en una máquina Windows con una RTX 4090 y con clips horizontales de 5 segundos; el comportamiento en otros tamaños, relaciones de aspecto o duraciones no está documentado.
-- SyncTile Studio se presenta como "research release" y el propio autor remite a la sección "Limits" de `STUDIO.md` en GitHub antes de usarlo en producción.
-- El repositorio de Hugging Face no contiene pesos; sin los checkpoints de MiniMax H3 el nodo no funciona, y su obtención y licencia quedan fuera del alcance del proyecto.
-- La licencia MIT cubre únicamente el código; los términos de MiniMax H3 pueden restringir el uso comercial según la región y el caso de uso, y deben verificarse por separado.
-- Idioma declarado únicamente inglés, lo que limita prompts y documentación en otros idiomas.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de calidad objetivas; la calidad depende enteramente del modelo base MiniMax H3 y del prompt de descripción del vídeo.
-- Riesgo de artefactos en las uniones de teselas fuera de las condiciones probadas, dado que la fusión latente está calibrada para 4 y 9 teselas en resoluciones concretas.
+- Probado en una unica maquina Windows con una RTX 4090; no hay validacion en otros sistemas operativos ni en GPU de otros fabricantes.
+- Solo se han probado clips horizontales de 5, 15 y 30 segundos; el comportamiento con clips verticales o de mayor duracion no esta documentado.
+- El nodo se probo con unos 11 GB de VRAM usando tiles pequenos, pero no se ha verificado en una tarjeta de 12 GB real.
+- SyncTile Studio es una version de investigacion; el autor remite a la seccion "Limits" de `STUDIO.md` en GitHub antes de usarlo.
+- La licencia MIT cubre solo el codigo; el uso de los pesos de MiniMax H3 queda sujeto a los terminos de licencia de MiniMax H3, que hay que revisar segun la region y el caso de uso.
+- El repositorio de Hugging Face no contiene pesos: hay que aportar los propios pesos de MiniMax H3.
+- Riesgo de artefactos en las zonas de solape de tiles si se usan configuraciones distintas de las probadas; no hay garantia de ausencia de costuras fuera de los casos documentados.
+- No hay informacion sobre sesgos, alucinacion o calidad multilingue porque el pipeline no genera texto ni razona.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/alaintural/synctile-h3
-- Código, workflow y vídeos de ejemplo en GitHub: https://github.com/alaintural/synctile-h3
-- Vídeo de ejemplo 4K con pasada RTX: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/pickle-jar-4k-rtx.mp4
-- Vídeo de ejemplo 4K sin pasada RTX: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/pickle-jar-4k.mp4
-- Vídeo de ejemplo 1080p: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/pickle-jar-1080.mp4
-- Vídeo de ejemplo 720p, toma única de 30 segundos: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/coffee-single-take-720.mp4
-- Referencia del paper MultiDiffusion (Bar-Tal, Yariv, Lipman, Dekel, ICML 2023): no disponible como enlace en la información proporcionada
-- Cita académica (Zenodo): https://doi.org/10.5281/zenodo.23196934
-- Perfil del autor: https://github.com/alaintural
+- Hugging Face: https://huggingface.co/alaintural/synctile-h3
+- GitHub del proyecto: https://github.com/alaintural/synctile-h3
+- Ejemplo 4K con RTX: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/pickle-jar-4k-rtx.mp4
+- Ejemplo 4K sin pase RTX: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/pickle-jar-4k.mp4
+- Ejemplo 1080: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/pickle-jar-1080.mp4
+- Ejemplo 720, toma unica de 30 segundos: https://github.com/alaintural/synctile-h3/releases/download/v0.2.0/coffee-single-take-720.mp4
+- Cita Zenodo: https://doi.org/10.5281/zenodo.23196934
 - Pixedi AI Lab: https://pixedi.com/lab
+- Perfil del autor: https://github.com/alaintural

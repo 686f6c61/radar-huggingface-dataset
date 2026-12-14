@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Dense_750M_ja es un modelo de lenguaje de tipo transformer denso entrenado desde cero por el desarrollador independiente rsu, especializado en japonés. Con aproximadamente 750 millones de parámetros (746.694.144 según los pesos en safetensors), adopta una arquitectura compatible con `LlamaForCausalLM` (RMSNorm, RoPE, GQA y SwiGLU) y una ventana de contexto de 1024 tokens. Su relevancia radica en que demuestra que es posible preentrenar un modelo de lenguaje funcional en japonés con 20.000 millones de tokens utilizando una única GPU de consumo (RTX 4060 Ti de 8 GB), lo que lo convierte en un caso de referencia para experimentación de bajo presupuesto.
+Dense_750M_ja es un modelo de lenguaje causal de tipo transformer denso con 746.694.144 parámetros (aproximadamente 747M), desarrollado por el usuario rsu y entrenado desde cero en japonés sobre 20.000 millones de tokens. Es compatible con la clase `LlamaForCausalLM` de Hugging Face, por lo que se carga directamente con `AutoModelForCausalLM` sin conversiones. Su relevancia radica en que demuestra que es posible completar un preentrenamiento de 20B tokens (305.176 pasos) en una única GPU de consumo (NVIDIA RTX 4060 Ti de 8 GB) mediante técnicas de optimización de memoria propias (`FastSRAdafactor` con residuo maestro FP32 descargado a CPU).
 
-El modelo es un modelo base de completado de texto, no ajustado por instrucciones, por lo que su uso previsto es la continuación de texto y el preentrenamiento posterior (fine-tuning) sobre tareas específicas. Emplea un tokenizador SentencePiece con un vocabulario de 28.000 tokens y se distribuye en BF16 mediante safetensors bajo licencia Apache 2.0.
-
-Al tratarse de un modelo de 750M y contexto corto, su interés no está en competir con modelos frontera, sino en servir como base ligera, reproducible y de código abierto para investigación en japonés, ajuste fino económico y despliegue en hardware modesto.
+El modelo emplea una arquitectura Llama estándar con 24 capas, dimensión oculta de 1.536, FFN de 4.608 con SwiGLU, 12 cabezas de atención con GQA 3:1 (4 cabezas KV), vocabulario SentencePiece de 28.000 tokens y longitud máxima de secuencia de 1.024 tokens con RoPE (theta=10000.0). Se distribuye bajo licencia Apache 2.0 en formato safetensors, con un tamaño de repositorio de 1,5 GB. Es un modelo base (no instruct), orientado a generación de continuación de texto en japonés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dense Transformer (`LlamaForCausalLM`: RMSNorm, RoPE, GQA, SwiGLU) |
-| Parametros totales | 746.694.144 (~750M) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | LlamaForCausalLM (transformer causal denso, compatible con Hugging Face) |
+| Parametros totales | 746.694.144 (aproximadamente 747M, incluidas embeddings) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 tokens (RoPE, theta=10000.0) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Japonés (ja); la model card declara también inglés (en) en metadatos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors (librería transformers, PyTorch) |
 
-Otras especificaciones declaradas por el autor: hidden size 1536, FFN hidden size 4608, 24 capas, 12 cabezas de consulta y 4 cabezas KV (GQA 3:1), vocabulario de 28.000 tokens (SentencePiece), 305.176 pasos de entrenamiento y pérdida de validación final de 2,5531 (perplejidad ~12,85 sobre un conjunto de validación fijo).
+Datos adicionales de arquitectura: dimensión oculta 1.536, dimensión FFN 4.608 (SwiGLU), 12 cabezas de atención, 4 cabezas KV (GQA 3:1), 24 capas, normalización RMSNorm (eps=1e-6, Pre-Norm), vocabulario de 28.000 tokens (SentencePiece), embeddings no atados (Tied Embeddings = False).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Llama: transformer decoder-only denso con normalización RMSNorm, embeddings posicionales rotatorios (RoPE), atención con grouped-query attention (12 cabezas de consulta frente a 4 cabezas KV, ratio 3:1) y capas feed-forward con activación SwiGLU. Consta de 24 capas con dimensión oculta de 1536 y dimensión intermedia de 4608, y fue entrenado en precisión BF16 durante 305.176 pasos sobre 20.000 millones de tokens.
+El modelo sigue la arquitectura Llama estándar: transformer causal denso con 24 capas, atención con Grouped-Query Attention en proporción 3:1 (12 cabezas de consulta y 4 de clave/valor), activación SwiGLU en la FFN, RMSNorm pre-norm y RoPE para codificación posicional. La ventana de contexto máxima es de 1.024 tokens. El vocabulario de 28.000 tokens se construyó con SentencePiece, adecuado para japonés.
 
-El corpus de preentrenamiento (dataset `rsu/japanese-pretrain-20b`) se compone de un 55% de Japanese FineWeb-2 Edu limpiado, un 25% de Wikipedia en japonés, un 15% de código Python con licencias permisivas (codeparrot-clean, MIT/Apache-2.0/BSD/CC0) y un 5% de literatura japonesa de Aozora Bunko. No se documenta en la información disponible el uso de RLHF, DPO ni ajuste por instrucciones; el autor indica explícitamente que es un modelo base. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El preentrenamiento consumió 20.000 millones de tokens en 305.176 pasos, con un tamaño de lote efectivo de 64 (65.536 tokens por paso). El corpus, publicado como `rsu/japanese-pretrain-20b`, combina japonés FineWeb-2 Edu (55 %), Wikipedia en japonés (25 %), código Python permisivo (15 %) y Aozora Bunko (5 %). Se entrenó en una sola NVIDIA RTX 4060 Ti de 8 GB usando `FastSRAdafactor` con residuo maestro FP32 descargado a CPU, una optimización de memoria propia del autor. La pérdida de validación final fue de 2,5531 (mejor valor 2,5514 en el paso 294k, perplejidad aproximada de 12,85). No se documenta RLHF, DPO ni ajuste por instrucciones en esta versión base.
 
 ## Capacidades
 
-- Generación y continuación de texto en japonés (modelo base de completado, no conversacional).
-- Razonamiento y conocimiento lingüístico derivado del preentrenamiento sobre Wikipedia y FineWeb-2 en japonés.
-- Generación de código Python, gracias al 15% de código permisivo en el corpus de entrenamiento.
-- Comprensión de registro literario japonés por la inclusión de Aozora Bunko.
-- Compatibilidad con el ecosistema `transformers` y `text-generation-inference` (etiqueta endpoints_compatible).
+- Generación de texto en japonés por continuación de prompt (modelo base, no instruct).
+- Conocimiento general y generación de texto natural en japonés gracias al corpus FineWeb-2 Edu y Wikipedia.
+- Generación de código Python básico, al haber incluido un 15 % de código permisivo en el entrenamiento.
+- Capacidad de texto literario en japonés, por la inclusión de Aozora Bunko.
 - No dispone de soporte documentado de tool calling ni function calling.
 - No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al japonés según la model card.
+- No dispone de modo de razonamiento (thinking) ni de capacidades de visión o audio.
+- Capacidad multilingüe limitada: el entrenamiento es fundamentalmente en japonés, aunque los metadatos declaran inglés.
 
 ## Casos de uso
 
-- Fine-tuning para clasificación o etiquetado de texto japonés: al ser un modelo base de 750M con licencia Apache 2.0, se puede ajustar sobre datasets etiquetados propios con coste reducido y desplegar en una sola GPU.
-- Generación de texto literario o creativo en japonés: el 5% de Aozora Bunko en el corpus permite continuaciones con registro narrativo; se usaría con los parámetros recomendados (temperature 0.4, top_k 30, top_p 0.85, repetition_penalty 1.1).
-- Autocompletado en editores o herramientas de escritura en japonés: con contexto de 1024 tokens encaja en escenarios de sugerencia de frases cortas y baja latencia en hardware de consumo.
-- Generación asistida de código Python: el 15% de código permisivo permite usarlo como base para autocompletado de snippets, aunque sin garantías de corrección en producción.
-- Investigación en preentrenamiento eficiente: sirve como referencia reproducible de entrenamiento desde cero en una RTX 4060 Ti de 8 GB, útil para estudiar curvas de pérdida y composición de corpus.
-- Prototipado rápido de aplicaciones NLP en japonés: al ser ligero y compatible con `transformers` y TGI, permite validar pipelines antes de migrar a modelos mayores.
-- Generación de datos sintéticos en japonés para aumento de datasets: puede producir texto de dominio general que luego se filtre y use en el entrenamiento de otros sistemas.
+- Generación de texto en japonés para completar artículos o párrafos: el modelo está entrenado sobre 20B tokens de japonés limpio y produce continuaciones coherentes con los parámetros de muestreo recomendados (temperature=0.4, top_k=30, top_p=0.85, repetition_penalty=1.1).
+- Prototipado de modelos de lenguaje en japonés en hardware de consumo: con 747M parámetros y pesos en bfloat16 (aproximadamente 1,5 GB), cabe en GPUs de 8 GB como la RTX 4060 Ti, lo que permite experimentar con preentrenamiento y fine-tuning en un único equipo.
+- Base para fine-tuning específico de dominio en japonés: al ser un modelo base con licencia Apache 2.0, se puede adaptar mediante fine-tuning supervisado a tareas como clasificación, resumen o generación de documentación técnica.
+- Generación de código Python en contextos educativos o de prototipado: el 15 % de código permisivo en el corpus permite completar fragmentos sencillos, aunque sin garantías de corrección en producción.
+- Investigación sobre técnicas de entrenamiento de bajo consumo de memoria: el modelo y su receta (`FastSRAdafactor` con residuo FP32 en CPU) sirven como referencia reproducible para estudiar preentrenamiento en GPUs de 8 GB.
+- Generación de texto literario o creativo en japonés: la inclusión de Aozora Bunko aporta estilo literario, útil para experimentos de escritura asistida o generación de narrativa breve.
+- Evaluación comparativa de modelos pequeños en japonés: sirve como línea base de 750M parámetros para medir perplejidad y calidad de generación frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la pérdida de validación final de 2,5531 (perplejidad ~12,85) sobre un conjunto de validación fijo, sin comparación con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento documentado es la pérdida de validación del preentrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Fixed Val Loss (final) | 2,5531 |
+| Best Val Loss | 2,5514 (paso 294k) |
+| Perplejidad aproximada | 12,85 |
+| Tokens de entrenamiento | 20.000 millones |
+| Pasos de entrenamiento | 305.176 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,5 GB para los pesos, más overhead de activaciones y caché KV; en la práctica, entre 2 y 3 GB.
-- En cuantización de 8 bits o 4 bits (si se generan variantes, no publicadas): por debajo de 1 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el propio autor entrenó en una RTX 4060 Ti de 8 GB, por lo que la inferencia cabe holgadamente en esa tarjeta.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4060 Ti, RTX 4090 y similares; también en GPUs de portátil con 6-8 GB.
-- Opciones de despliegue: `transformers` (probado por el autor), `text-generation-inference` (etiqueta endpoints_compatible); no se documenta soporte verificado de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 1,5 GB de pesos más overhead de activaciones y caché KV (contexto máximo de 1.024 tokens), por lo que cabe holgadamente en GPUs de 8 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM; el autor entrenó el modelo en una NVIDIA RTX 4060 Ti de 8 GB, que también sirve para inferencia.
+- Cabe en GPU de consumo: sí, en RTX 4060 Ti, RTX 4070, RTX 3080, RTX 4090 y similares; también en Apple Silicon vía MPS (el código de ejemplo contempla MPS y CPU).
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (soporte oficial); el tag `text-generation-inference` y `endpoints_compatible` indica compatibilidad con TGI y endpoints de Hugging Face. No se documentan pesos GGUF ni integración con llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| rsu/Dense_750M_ja | ~750M | 1024 | ja | Apache 2.0 | Entrenado desde cero en 20B tokens con una GPU de consumo |
-| Modelos Llama 3.2 1B | ~1,2B | 128k | multilingüe | Llama 3.2 Community License | Ajustado por instrucciones; mucho mayor contexto |
-| Modelos Qwen2.5 0.5B | ~0,5B | 32k | multilingüe | Apache 2.0 | Base e instruct; contexto amplio y multilingüe |
-| Modelos TinyLlama 1.1B | ~1,1B | 2048 | inglés predominante | Apache 2.0 | Entrenado sobre 3T tokens; no especializado en japonés |
+| Dense_750M_ja (rsu) | 747M | 1.024 | ja (en en metadatos) | Apache 2.0 | Entrenado desde cero en 20B tokens de japonés en una RTX 4060 Ti |
+| Modelos Llama de 1B (referencia) | ~1B | 2.048 o superior | multilingüe | licencia Llama | Arquitectura similar, pero entrenamiento multilingüe y mayor contexto |
+| Modelos japoneses pequeños de terceros | no disponible | no disponible | ja | variable | No se dispone de datos verificados en la información proporcionada |
 
-La comparación con alternativas de la misma categoría (modelos de ~0,5-1,2B) muestra que Dense_750M_ja destaca por su especialización en japonés y su licencia permisiva, pero queda por detrás en longitud de contexto (1024 frente a decenas de miles) y en volumen de entrenamiento (20B frente a billones de tokens). No se dispone de benchmarks comparativos publicados para establecer diferencias de calidad.
+No se dispone de comparativas publicadas con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue instrucciones ni mantiene conversaciones de forma fiable.
-- Ventana de contexto muy corta (1024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Entrenado únicamente en japonés; el rendimiento en otros idiomas, incluido el castellano, será deficiente.
-- Riesgo elevado de alucinación y de generar texto incoherente en dominios poco representados en el corpus.
-- Sesgos potenciales heredados de FineWeb-2, Wikipedia y Aozora Bunko (sesgos de género, culturales y de representación).
-- Perplejidad de validación de ~12,85, propia de un modelo pequeño; no debe usarse como fuente de verdad en producción sin verificación.
-- No se documentan evaluaciones de seguridad, filtros de contenido ni mitigaciones de toxicidad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar las licencias de los datasets de origen (en particular codeparrot-clean y FineWeb-2).
-- No hay variantes cuantizadas publicadas ni soporte verificado en motores de inferencia distintos de `transformers` y TGI.
+- Es un modelo base (no instruct): no está diseñado para responder preguntas ni mantener diálogos; para tareas de instrucción el autor recomienda `Dense_750M_ja_instruct`.
+- Ventana de contexto muy limitada (1.024 tokens), lo que restringe tareas que requieran contexto largo.
+- Entrenamiento principalmente en japonés; el rendimiento en otros idiomas, incluido el inglés declarado en metadatos, no está documentado.
+- Riesgo de alucinación inherente a un modelo de 747M parámetros entrenado sobre 20B tokens; no se han publicado evaluaciones de fidelidad factual.
+- Sesgos potenciales derivados del corpus (FineWeb-2 Edu, Wikipedia, Aozora Bunko y código Python), no evaluados en la model card.
+- No se documentan cuantizaciones oficiales ni pesos GGUF, lo que limita el despliegue en herramientas como llama.cpp u Ollama sin conversión propia.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no incluye garantías ni evaluación de seguridad para producción.
+- El modelo se creó en diciembre de 2026 según los metadatos del Hub; no hay historial de mantenimiento ni actualizaciones documentadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rsu/Dense_750M_ja
 - Dataset de preentrenamiento: https://huggingface.co/datasets/rsu/japanese-pretrain-20b
-- Perfil del autor: https://huggingface.co/rsu
+- Modelo instruct relacionado: https://huggingface.co/rsu/Dense_750M_ja_instruct
+- Dataset FineWeb-2 Edu japonés: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
+- Dataset de código: https://huggingface.co/datasets/codeparrot/codeparrot-clean

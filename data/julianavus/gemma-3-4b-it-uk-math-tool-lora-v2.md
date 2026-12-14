@@ -2,88 +2,92 @@
 
 ## Resumen
 
-`julianavus/gemma-3-4b-it-uk-math-tool-lora-v2` es un ajuste fino (LoRA) del modelo `unsloth/gemma-3-4b-it`, que a su vez es una version optimizada de Gemma 3 4B instruct de Google. El autor, julianavus, lo publica bajo licencia Apache 2.0 y lo entrena con la libreria Unsloth, que acelera el proceso de fine-tuning aproximadamente el doble respecto a un entrenamiento convencional. El nombre sugiere un ajuste orientado a matematicas y uso de herramientas (tool calling) en el contexto del Reino Unido, aunque la model card no documenta el dataset ni los objetivos concretos del entrenamiento.
+`julianavus/gemma-3-4b-it-uk-math-tool-lora-v2` es un adaptador LoRA (PEFT) sobre el modelo base `google/gemma-3-4b-it` de Google, desarrollado por el usuario julianavus en el contexto de un trabajo academico (HW4, UCU AI 2026). Su proposito es resolver problemas de matematicas escolares de 5.º grado en ucraniano mediante un esquema de tool use: el modelo genera un plan breve y un bloque de codigo Python, que se ejecuta externamente y cuyo resultado constituye la respuesta final.
 
-El modelo hereda la arquitectura transformer decoder-only de Gemma 3 4B, con aproximadamente 4.000 millones de parametros y una ventana de contexto de 128.000 tokens (segun la especificacion publica de Gemma 3). El ajuste se distribuye como adaptadores LoRA en formato safetensors, con un tamano de repositorio de 0,2 GB, lo que confirma que no se trata de un merge completo de pesos sino de los adaptadores sobre el modelo base.
+El adaptador no incorpora pesos completos, sino un delta LoRA de rango 16 entrenado con Unsloth sobre una Tesla T4 de Kaggle. El enfoque combina 1129 soluciones verificadas extraidas del conjunto de entrenamiento (filtradas por coincidencia de respuesta) y 460 ejemplos sinteticos generados para siete temas debiles. Con ello se reporta una precision de validacion del 96,0 % frente al 88,3 % del modelo base con el mismo prompt.
 
-Su relevancia es limitada: cero descargas y cero likes en el momento de la consulta, sin benchmark publicado y sin documentacion del proceso de entrenamiento. Es un experimento personal de fine-tuning, no un modelo listo para produccion. Resulta util como ejemplo de pipeline LoRA con Unsloth sobre Gemma 3, pero no como artefacto evaluado.
+Es relevante porque ilustra un patron de bajo coste para especializar modelos pequenos de 4B parametros en tareas de razonamiento matematico verificable: delegar el calculo en un interprete de Python y usar el LLM solo para planificar y escribir codigo, lo que reduce la alucinacion aritmetica y permite validacion automatica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), ajuste LoRA |
-| Parametros totales | ~4.000 millones (modelo base Gemma 3 4B); adaptadores LoRA de 0,2 GB |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Gemma 3 4B; no verificada en este ajuste) |
-| Tipos de cuantizacion | no disponible (solo se publican adaptadores safetensors) |
-| Idiomas soportados | en (declarado en la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 3 |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Gemma 3 4B tiene ~4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (entrenado con adamw_8bit; no se detallan cuantizaciones de inferencia) |
+| Idiomas soportados | Ucraniano (la model card declara `uk`; los tags de HF listan `en`) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/gemma-3-4b-it`, una version de Gemma 3 4B instruct reempaquetada por Unsloth para reducir memoria y acelerar el entrenamiento. Sobre esa base se aplica un ajuste fino con LoRA mediante la libreria TRL (tag `trl` en el repositorio) y el stack de Unsloth. La model card solo indica que el entrenamiento fue "2x mas rapido con Unsloth"; no especifica rango de LoRA, alpha, tasa de aprendizaje, numero de pasos, tokens vistos ni composicion del dataset.
+El adaptador se aplica sobre `google/gemma-3-4b-it`, un transformer decoder-only multimodal de Google. El LoRA emplea rango 16 y alpha 16, con 1 epoca de entrenamiento (105 pasos con packing), learning rate 2e-4 con scheduler coseno y optimizador `adamw_8bit`, sobre una GPU Tesla T4 de Kaggle usando Unsloth.
 
-No hay informacion sobre si se aplico RLHF, DPO o simplemente SFT supervisado. Tampoco se documenta el corpus matematico ni el conjunto de herramientas (tool calling) empleado, pese a que el nombre del repositorio lo sugiere. La etiqueta `uk` podria referirse a matematicas de nivel de Reino Unido (por ejemplo, curriculo GCSE/A-level) o a otro criterio, pero no se aclara.
-
-La innovacion tecnica reseñable es exclusivamente la del pipeline de Unsloth: kernel de atencion optimizado y gestion de memoria que permiten entrenar adaptadores en GPU de consumo. No hay innovaciones arquitectonicas propias de este ajuste.
+Los datos de entrenamiento se construyeron en dos fases. Primero se tomo la version v1 del adaptador (92 % en validacion) y se le pidio resolver las 1226 tareas del split de entrenamiento; se ejecuto el codigo Python generado y se conservaron solo los 1129 casos (92 %) cuya respuesta coincidia con la etiqueta de `train.csv`. Despues se anadieron 460 ejemplos sinteticos producidos por generadores propios en Python para siete temas con fallos sistematicos (N-ROUND, U-MASS, N-DIVREM, F-REDUCE, F-MIXED, AVG, U-TIME), descartando los que coincidian con validacion o test. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto instructiva heredada de Gemma 3 4B instruct.
-- Razonamiento matematico basico y resolucion de problemas aritmeticos, presumiblemente reforzado por el ajuste (no verificado).
-- Soporte de tool calling / function calling, segun sugiere el nombre del repositorio (no documentado en la model card).
-- Capacidades multilingues limitadas al ingles declarado; Gemma 3 base soporta mas idiomas, pero este ajuste solo declara `en`.
-- No se documenta vision, audio, modo thinking ni agentes multi-paso especificos de este ajuste.
-- No se documenta soporte de contexto largo verificado; hereda el limite de 128k del modelo base pero sin evaluacion.
+- Generacion de texto en ucraniano orientada a enunciados de matematicas de 5.º grado.
+- Razonamiento estructurado en dos pasos: plan breve (1-3 frases) y codigo Python ejecutable.
+- Tool use mediante generacion de codigo: el calculo se delega en un interprete externo.
+- Uso de `fractions.Fraction` para fracciones exactas y formato decimal con punto.
+- Resolucion de problemas verbales de aritmetica, unidades de masa y tiempo, division con resto, reduccion y comparacion de fracciones, medias y numeros mixtos.
+- No se documentan capacidades de vision, audio, tool calling nativo por API ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de asistentes matematicos en ingles: el ajuste puede emplearse para experimentar con resolucion de problemas aritmeticos y algebraicos sencillos, siempre con validacion humana dado que no hay benchmarks.
-- Experimentacion con tool calling: si el ajuste efectivamente entrena el uso de herramientas, sirve como banco de pruebas para pipelines de function calling en tareas de calculo.
-- Base para nuevos fine-tunes: al ser adaptadores LoRA de 0,2 GB, es facil de combinar, mergear o continuar entrenando sobre Gemma 3 4B.
-- Docencia y formacion: util como ejemplo practico de fine-tuning con Unsloth y TRL en cursos o talleres.
-- Evaluacion comparativa de tecnicas LoRA: sirve como punto de partida para medir el impacto de un ajuste pequeno frente al modelo base en tareas matematicas.
-- Despliegue experimental en local: al requerir poca VRAM adicional sobre el modelo base, se puede probar en una GPU de consumo para demos internas no criticas.
+- Correccion automatica de deberes escolares: el modelo produce plan y codigo; un pipeline ejecuta el codigo en sandbox y compara el ultimo `print` con la respuesta esperada, permitiendo feedback inmediato al alumno sin intervencion humana.
+- Generacion de bancos de ejercicios con solucion verificada: a partir de un enunciado nuevo, el modelo emite codigo cuya ejecucion sirve como oraculo para etiquetar automaticamente el problema.
+- Tutoria matematica en ucraniano: el plan de 1-3 frases actua como explicacion pedagogica y el codigo como justificacion reproducible del resultado.
+- Integracion en pipelines de evaluacion educativa: el adaptador puede puntuar respuestas de alumnos ejecutando el codigo generado y comprobando coincidencia numerica.
+- Prototipado de asistentes de calculo con verificacion: util cuando se requiere exactitud aritmetica y no basta la generacion directa de texto.
+- Investigacion sobre especializacion de bajo coste: sirve como referencia reproducible (LoRA r=16, 1 epoca, T4) para adaptar modelos de 4B a dominios acotados con datos filtrados por verificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Val (300 tareas) | Public LB |
+|---|---|---|
+| Gemma base con el mismo prompt | 88,3 % | 0,860 |
+| LoRA v1 | 92,3 % | 0,909 |
+| LoRA v2 (este adaptador) | 96,0 % | 0,947 |
+
+Datos reportados por el autor en la model card; no se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Gemma 3 4B requiere aproximadamente 8-9 GB en FP16 y 3-4 GB en cuantizacion 4-bit; los adaptadores LoRA anaden una sobrecarga minima (0,2 GB).
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para FP16; RTX 3060 12 GB o superior para cuantizacion 4-bit.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB en cuantizacion 4-bit (RTX 3060, RTX 4060 Ti, RTX 4070).
-- Opciones de despliegue: transformers con PEFT (para cargar el adaptador), vLLM tras merge del LoRA, llama.cpp/Ollama tras conversion a GGUF, TGI.
+- Entrenamiento realizado en una Tesla T4 (Kaggle) con Unsloth y `adamw_8bit`; el adaptador ocupa 0,2 GB en disco.
+- Inferencia: requiere cargar el modelo base Gemma 3 4B (aproximadamente 8 GB en fp16/bf16, menos con cuantizacion de 4 bits) mas el adaptador LoRA.
+- GPU recomendadas: cualquier GPU con al menos 8-10 GB de VRAM para fp16 (RTX 3080/4070, A10, L4); con cuantizacion 4 bits cabe en GPUs de 6-8 GB.
+- Cabe en GPU de consumo (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090) con cuantizacion adecuada.
+- Opciones de despliegue: PEFT + Transformers (carga del adaptador), vLLM y TGI con soporte LoRA; llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF.
 - Latencia y throughput: no disponibles.
+- Nota: el flujo requiere un entorno de ejecucion de Python aislado para el codigo generado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-3-4b-it-uk-math-tool-lora-v2 | ~4B (LoRA) | 128k (heredado) | apache-2.0 | Hugging Face, 0 descargas | Sin benchmarks ni documentacion |
-| google/gemma-3-4b-it | ~4B | 128k | Gemma license | Hugging Face, ampliamente usado | Modelo base oficial, evaluado |
-| unsloth/gemma-3-4b-it | ~4B | 128k | Gemma license | Hugging Face | Version optimizada del base |
-| Qwen2.5-3B-Instruct | ~3B | 32k | apache-2.0 | Hugging Face | Alternativa Apache 2.0 con benchmarks publicos |
+| gemma-3-4b-it-uk-math-tool-lora-v2 | LoRA sobre 4B | No disponible | 96,0 % val (tarea propia) | Gemma | Hugging Face (22 descargas) |
+| google/gemma-3-4b-it | ~4B | No disponible | 88,3 % val (mismo prompt) | Gemma | Hugging Face |
+| LoRA v1 (mismo autor) | LoRA sobre 4B | No disponible | 92,3 % val | Gemma | No disponible en la informacion |
+
+No se dispone de comparativas con otros modelos especializados en matematicas en ucraniano.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia de que el ajuste mejore al modelo base en matematicas o tool calling.
-- Model card minima: no se documenta dataset, hiperparametros ni proceso de evaluacion, lo que impide reproducir el entrenamiento.
-- Riesgo de alucinacion: inherente a modelos de 4B, especialmente en matematicas y calculos multi-paso.
-- Sesgos: no evaluados; hereda los del modelo base Gemma 3, que no se detallan en esta ficha.
-- Idioma: solo se declara ingles; el uso en castellano no esta soportado oficialmente.
-- Contexto largo: aunque hereda 128k, no hay verificacion de que el ajuste preserve esa capacidad.
-- Licencia: Apache 2.0 en el ajuste, pero el modelo base Gemma 3 tiene su propia licencia de Google que puede imponer condiciones adicionales al uso comercial; conviene revisarla antes de desplegar.
-- Sin senales de adopcion (0 descargas, 0 likes): no hay comunidad que valide su calidad.
-- No apto para produccion sin evaluacion previa y validacion en el dominio objetivo.
+- El adaptador esta especializado exclusivamente en matematicas de 5.º grado en ucraniano; su rendimiento fuera de ese dominio no esta evaluado.
+- La model card declara idioma `uk`, pero los tags de Hugging Face listan `en`; conviene verificar el comportamiento multilingue real.
+- El modelo no calcula por si mismo: depende de que el codigo Python generado se ejecute en un entorno controlado; sin ese paso, la respuesta no es fiable.
+- Riesgo de codigo malicioso o incorrecto en la salida: es imprescindible ejecutar en sandbox con limites de tiempo y recursos.
+- Riesgo de alucinacion en el plan explicativo y en la eleccion de formulas, aunque el resultado numerico se valide por ejecucion.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribucion; revisar los terminos antes de desplegar en produccion.
+- El conjunto de entrenamiento incluye 460 ejemplos sinteticos generados por el propio autor, lo que puede introducir sesgos hacia los patrones de esos generadores.
+- El modelo se entreno en 1 epoca con 105 pasos; no hay informacion sobre estabilidad en dominios cercanos ni sobre robustez ante enunciados con ruido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/julianavus/gemma-3-4b-it-uk-math-tool-lora-v2
-- Modelo base: https://huggingface.co/unsloth/gemma-3-4b-it
-- Gemma 3 (Google): https://huggingface.co/google/gemma-3-4b-it
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (repositorio): https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/julianavus/gemma-3-4b-it-uk-math-tool-lora-v2
+- Modelo base: https://huggingface.co/google/gemma-3-4b-it
+- Repositorio de codigo: https://github.com/vusu4242/hw4_ai_vus.git

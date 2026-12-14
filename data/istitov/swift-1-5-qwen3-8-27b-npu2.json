@@ -41,7 +41,7 @@
   "base_model": "ukisai/Swift-1.5-Qwen3.8-27b",
   "formats": [],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

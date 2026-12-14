@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Inkling 2 Mini GPTQ-Pro Standalone es una cuantizacion INT4 del modelo multimodal Inkling-2-Mini desarrollado por Thinking Machines Lab. El checkpoint, publicado por el usuario groxaxo, empaqueta los pesos originales del modelo base junto con 48 proyecciones de atencion cuantizadas con GPTQ-Pro, el tokenizer, el procesador de imagenes y un drafter de bloques DSpark para decodificacion especulativa. El objetivo es reducir el peso en disco y permitir la inferencia en una unica GPU de gama alta de consumo, como una RTX 3090.
+Inkling-2-Mini-GPTQ-Pro-Standalone es un checkpoint cuantizado de forma selectiva del modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario groxaxo bajo licencia Apache 2.0. Se trata de una distribución autocontenida que incluye pesos, tokenizador, procesador de imagen y el borrador DSpark original para decodificación especulativa, empaquetados en un único snapshot de 19,9 GB en formato safetensors.
 
-La arquitectura subyacente es un transformer multimodal con pipeline image-text-to-text, organizado en 24 capas fisicas. El repo ocupa 19,9 GB e incluye un loader propio (`standalone_mini.py`) que expande los expertos empaquetados a BF16 en memoria host y los descarga a GPU segun necesidad, requiriendo aproximadamente 52 GB de RAM para los pesos decodificados mas el overhead de inicializacion.
+La aportación principal es el uso de GPTQ-Pro, un proyecto de cuantización GPTQ selectiva desarrollado por el propio autor: solo se cuantizan a INT4 48 proyecciones de atención (las proyecciones value y output de las 24 capas físicas), mientras que el resto de tensores conservan sus bytes originales. El resultado es una reducción de memoria sin degradar el resto de la red, orientada a exprimir hardware Ampere (RTX 3090) con 129,03 tokens/s de decodificación en la configuración medida.
 
-La relevancia de esta ficha radica en que documenta un caso de cuantizacion agresiva con soporte de decodificacion especulativa (DSpark) sobre hardware Ampere, con licencia Apache 2.0 y un runtime de referencia verificado por el autor sobre una RTX 3090. No obstante, se trata de un artefacto de cuantizacion de terceros, no del modelo oficial, y la informacion publica disponible es limitada.
+El modelo es multimodal (pipeline `image-text-to-text`), soporta decodificación especulativa mediante el borrador DSpark incluido y está pensado para despliegue en vLLM con un port comunitario para Ampere. Su relevancia radica en demostrar que una GPU Ampere de gama alta puede seguir ofreciendo rendimiento competitivo en inferencia multimodal con cuantización selectiva y caché KV en FP8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con 24 capas fisicas; pesos base cuantizados con GPTQ-Pro |
+| Arquitectura | Transformer multimodal con decodificación especulativa (borrador DSpark); detalles no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma si el modelo base es MoE) |
-| Longitud de contexto | no disponible (el benchmark uso un limite de 2.048 tokens, no necesariamente el maximo del modelo) |
-| Tipos de cuantizacion | INT4 simetrico con group size 64 en 48 proyecciones de atencion (value y output); resto de tensores en bytes originales del checkpoint base |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 227.328 tokens en prueba de capacidad con caché ampliada; límite nominal no disponible |
+| Tipos de cuantizacion | INT4 simétrico con group size 64 en 48 proyecciones de atención (value y output de 24 capas); resto de tensores en precisión original |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 19,9 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini, de Thinking Machines Lab, es un transformer multimodal con capacidad de procesamiento de texto e imagenes. Esta version cuantizada mantiene intactas la mayoria de las matrices del checkpoint original y sustituye 48 proyecciones de atencion (value y output en las 24 capas fisicas) por versiones INT4 simetricas con group size 64, generadas con GPTQ-Pro. El shard base omite esas 48 matrices originales, que se reconstruyen desde los pesos cuantizados en tiempo de carga. La revision de origen del checkpoint base es `b85c3cfa615fc413cc9af3379f491b963f3b586a`.
+El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer multimodal (texto e imagen) con 24 capas físicas. La variante publicada por groxaxo no reentrena el modelo: aplica cuantización GPTQ-Pro selectiva sobre 48 proyecciones de atención (value y output en las 24 capas), empleando INT4 simétrico con group size 64, y deja intactos el resto de tensores del checkpoint original (revisión `b85c3cfa615fc413cc9af3379f491b963f3b586a`). El shard base omite las 48 matrices originales sustituidas por las proyecciones empaquetadas.
 
-El paquete incorpora un drafter de bloques DSpark, que consume el fichero `base/mtp.safetensors` original y propone siete tokens por paso para decodificacion especulativa. El runtime de referencia expande los expertos empaquetados a BF16 en memoria host y los descarga a GPU bajo demanda. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO.
+La innovación técnica destacable es la combinación de tres piezas: cuantización selectiva (solo donde compensa), decodificación especulativa con el borrador DSpark incluido en `base/mtp.safetensors`, y un runtime vLLM parcheado para Ampere con pesos empaquetados en Marlin y caché KV en FP8. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y respuesta a preguntas factuales (el smoke test del autor respondio correctamente a la capital de Francia).
-- Procesamiento de imagenes con pipeline image-text-to-text (el smoke test identifico el color rojo en una imagen).
-- Decodificacion especulativa mediante el drafter DSpark, con hasta siete tokens propuestos por paso.
-- Inferencia en una unica GPU Ampere de consumo (RTX 3090) con el loader incluido.
-- Compatibilidad con el puerto Ampere de vLLM para el resto del modelo y el drafter.
-- Soporte de tool calling, agentes, razonamiento multi-paso, thinking mode, audio o capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (entrada de imagen y texto, salida de texto).
+- Procesamiento de imágenes mediante procesador de imagen incluido en el snapshot; pruebas de humo superadas respondiendo "Red" a una consulta de imagen.
+- Decodificación especulativa con borrador DSpark integrado, que acelera la generación en configuraciones compatibles.
+- Ventana de contexto amplia: se sirvió una petición de 227.328 tokens en una única RTX 3090 con caché ampliada.
+- Soporte de tool calling, function calling y uso en agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Despliegue en estacion de trabajo con una RTX 3090: el loader de referencia permite ejecutar el modelo multimodal completo en una GPU de 24 GB, con el resto de pesos en RAM host, lo que habilita prototipado local sin infraestructura de centro de datos.
-- Investigacion en cuantizacion: sirve como caso de estudio reproducible de GPTQ-Pro aplicado a proyecciones de atencion con group size 64, comparando calidad frente al checkpoint BF16 original.
-- Evaluacion de decodificacion especulativa: el drafter DSpark incluido permite medir el impacto de la propuesta de siete tokens por paso en throughput de codigo (104,5 tok/s frente a 81,09 tok/s sin drafter).
-- Pruebas de concepto multimodales: clasificacion de imagenes simple y respuesta a preguntas sobre imagenes en entornos offline (`HF_HUB_OFFLINE=1`), util para pipelines con requisitos de privacidad.
-- Validacion de runtimes alternativos: el puerto Ampere de vLLM y el kernel CUDA nativo de GPTQ-Pro permiten comparar latencias y consumo de VRAM entre stacks de inferencia.
-- Benchmarking de hardware Ampere: con contexto limitado a 2.048 tokens y vision desactivada, el modelo ofrece una referencia medible de tokens por segundo en prosa y codigo sobre una RTX 3090.
+- Inferencia multimodal de bajo coste en Ampere: el checkpoint permite servir cargas imagen-texto en una única RTX 3090 con 129,03 tokens/s de decodificación en la configuración medida (FP8 KV cache y Marlin), adecuado para prototipos y entornos con GPUs Ampere ya amortizadas.
+- Procesamiento de documentos largos con imagen: la prueba de capacidad con 227.328 tokens indica que puede gestionar entradas muy extensas (por ejemplo, informes escaneados con texto largo asociado) en una sola GPU con caché ampliada.
+- Evaluación de cuantización selectiva: el repositorio incluye `verification.json` y `standalone-verification.json`, lo que lo convierte en una referencia útil para investigadores que quieran comparar GPTQ-Pro selectivo frente a cuantización completa o GGUF NVFP4.
+- Despliegue en pipelines vLLM: el script `deploy-gptqpro-fp8.sh` y el `runtime.json` permiten reproducir la configuración exacta de lanzamiento, útil para equipos que necesiten una línea base reproducible de throughput y VRAM pico.
+- Benchmarking de decodificación especulativa: al incluir el borrador DSpark y comparativas con y sin especulación, sirve para medir el impacto real de la decodificación especulativa en latencia y secuencias greedy.
+- Integración en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede incorporarse a productos comerciales sin restricciones de copyleft, siempre que se respeten las obligaciones de atribución.
+- Investigación en cuantización híbrida: la mezcla de INT4 selectivo y pesos originales ofrece un caso de estudio para medir el impacto en calidad (HumanEval incluido en la comparativa) frente a cuantizaciones más agresivas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de velocidad de decodificacion (mediana de tokens por segundo sobre tres ejecuciones de 256 tokens de salida por prompt) en una RTX 3090, con CUDA graphs, una secuencia a la vez, contexto limitado a 2.048 tokens y vision desactivada:
+| Metrica | Valor | Configuracion |
+|---|---|---|
+| Decodificacion (tokens/s) | 129,03 | RTX 3090 unica, 330 W, FP8 KV cache, Marlin empaquetado |
+| Contexto servido | 227.328 tokens | RTX 3090 unica, cache ampliada (prueba de capacidad separada) |
+| Prefill | 8K y 32K medidos | Ver `benchmarks/COMPARISON.md` |
+| Calidad (HumanEval) | incluido en comparativa | Ver `benchmarks/COMPARISON.md` |
+| Smoke test texto | "Paris" | Cargador de referencia offline, cache HF vacia |
+| Smoke test imagen | "Red" | Cargador de referencia offline, cache HF vacia |
 
-| Configuracion | Prosa (tok/s) | Codigo (tok/s) |
-|---|---:|---:|
-| Sin drafter, KV en BF16 | 81,34 | 81,09 |
-| DSpark, KV en BF16 | 80,32 | 104,50 |
-| DSpark, KV en FP8 | 67,53 | 104,85 |
-
-El autor advierte que las ejecuciones especulativas y no especulativas divergen en secuencias greedy, por lo que los resultados describen unicamente esos dos prompts y esa configuracion de runtime. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La comparativa completa (`benchmarks/COMPARISON.md`) cubre el Mini original, GPTQ-Pro empaquetado y legacy, y NVFP4 GGUF con DSpark activado y desactivado, además de una ejecución a 300 W comparando Q8 frente a FP8. No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM host: aproximadamente 52 GB para los pesos decodificados a BF16 mas el overhead de inicializacion.
-- VRAM: no se especifica una cifra exacta; el autor confirma funcionamiento en una RTX 3090 (24 GB) con el loader de referencia y offload de expertos.
-- GPU verificada: RTX 3090 (Ampere). El autor menciona un puerto Ampere de vLLM, lo que sugiere soporte en tarjetas Ampere en general; no se confirma compatibilidad con Ada, Hopper u otras arquitecturas.
-- Software: Linux, CUDA, GPTQ-Pro en el commit `4a1651f80e1f890b6bd6137a8dc1b75f89c2cffb`, PyTorch 2.10.0+cu128, TorchVision 0.25.0+cu128 y Transformers 5.24.0.
-- Opciones de despliegue: loader propio (`standalone_mini.py`) y puerto Ampere de vLLM en el commit `6e9d1cce3eadb9844d491de9b65dba24b9fec566`. No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Throughput medido: 67,53 a 104,85 tokens por segundo segun configuracion (ver tabla de benchmarks). No se publica latencia de primer token.
+- VRAM estimada: el snapshot completo ocupa 19,9 GB en disco; con cuantización selectiva INT4 en 48 proyecciones y FP8 KV cache cabe en una RTX 3090 (24 GB) según la configuración medida.
+- GPU recomendadas: NVIDIA RTX 3090 (configuración de referencia); el runtime está orientado a Ampere. No hay datos para A100, H100 u otras.
+- Cabe en GPU de consumo: sí, en RTX 3090 con la configuración documentada; no hay datos para GPUs con menos VRAM.
+- Opciones de despliegue: vLLM con el port para Ampere de Hiutaky (rama `6e9d1cce3eadb9844d491de9b65dba24b9fec566`), script de despliegue `deploy-gptqpro-fp8.sh`, cargador de referencia offline incluido. No se menciona soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 129,03 tokens/s de decodificación en RTX 3090 a 330 W con FP8 KV cache y Marlin. No se reportan métricas de latencia por token ni throughput de prefill más allá de las pruebas a 8K y 32K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini GPTQ-Pro Standalone (este) | no disponible | no disponible | INT4 GPTQ-Pro en 48 proyecciones | Apache 2.0 | Incluye drafter DSpark y loader propio; verificado en RTX 3090 |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | BF16 (original) | no disponible en la informacion | Checkpoint de referencia sin cuantizar; requiere mas VRAM |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Inkling-2-Mini-GPTQ-Pro-Standalone | no disponible | hasta 227.328 tokens probados | 129,03 tok/s decode en RTX 3090 | Apache 2.0 | HF (groxaxo) |
+| Inkling-2-Mini (original) | no disponible | no disponible | incluido en `benchmarks/COMPARISON.md` | no disponible | HF (thinkingmachines) |
+| GPTQ-Pro legacy | no disponible | no disponible | incluido en `benchmarks/COMPARISON.md` | no disponible | repositorio GPTQ-Pro |
+| NVFP4 GGUF + DSpark | no disponible | no disponible | incluido en `benchmarks/COMPARISON.md` | no disponible | no disponible |
+
+Los tres comparadores son variantes del mismo modelo base o del mismo proyecto de cuantización; la información disponible no incluye modelos externos comparables con datos numéricos.
 
 ## Limitaciones y advertencias
 
-- Artefacto de cuantizacion de terceros: no es una publicacion oficial de Thinking Machines Lab; la calidad puede diferir del checkpoint base BF16.
-- Solo se cuantizan 48 proyecciones de atencion; el resto de tensores conserva los bytes originales, por lo que el ahorro de VRAM es parcial y depende del offload a RAM host.
-- Requiere aproximadamente 52 GB de RAM host, lo que descarta equipos con menos memoria del sistema.
-- El entorno esta fijado a versiones concretas de PyTorch, TorchVision, Transformers y GPTQ-Pro; cambios de version pueden romper el loader.
-- Los benchmarks de velocidad cubren solo dos prompts, una secuencia a la vez y contexto de 2.048 tokens; no son representativos de cargas concurrentes.
-- Las secuencias greedy divergen entre ejecuciones especulativas y no especulativas, lo que afecta a la reproducibilidad exacta de las salidas.
-- No hay datos publicados sobre sesgos, tasa de alucinacion, cobertura idiomatica ni calidad en tareas de razonamiento.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base original antes de uso comercial, ya que no se detalla en la informacion disponible.
-- El repo registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la documentación; el modelo base es un LLM multimodal y debe asumirse el riesgo habitual en producción.
+- Idiomas soportados no declarados: no se puede garantizar cobertura multilingüe sin verificación previa.
+- La cuantización selectiva INT4 afecta a las proyecciones value y output de todas las capas; aunque el resto de pesos se conserva, el impacto en calidad debe validarse con la comparativa HumanEval incluida antes de usar en producción.
+- La decodificación especulativa y la no especulativa produjeron secuencias greedy distintas en las pruebas: si se requiere reproducibilidad exacta de salidas, hay que fijar la configuración de decodificación.
+- El rendimiento de 129,03 tokens/s corresponde a una configuración concreta (RTX 3090 a 330 W, FP8 KV cache, Marlin); no es extrapolable a otras GPUs ni a otros ajustes de potencia.
+- El soporte de vLLM depende de un port comunitario para Ampere (rama concreta de Hiutaky), no de la versión upstream; esto implica riesgo de mantenimiento y de compatibilidad con futuras versiones.
+- El snapshot requiere Linux y CUDA según el autor; no se documenta soporte para Windows ni macOS.
+- El modelo tiene 0 descargas y 2 likes en el momento de la consulta: es un artefacto reciente y poco validado por la comunidad.
+- Licencia Apache 2.0: uso comercial permitido con obligaciones de atribución y aviso de cambios; conviene revisar los términos del modelo base `thinkingmachines/Inkling-2-Mini` por si añade condiciones adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/groxaxo/Inkling-2-Mini-GPTQ-Pro-Standalone
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio GPTQ-Pro: https://github.com/groxaxo/GPTQ-Pro
-- Puerto Ampere de vLLM: https://github.com/Hiutaky/vllm/tree/6e9d1cce3eadb9844d491de9b65dba24b9fec566
-- Instrucciones de runtime: RUNTIME.md (incluido en el repo)
-- Resumen de benchmarks: benchmark-summary.json (incluido en el repo)
-- Validacion del overlay original: verification.json (incluido en el repo)
-- Procedencia del standalone: standalone-verification.json (incluido en el repo)
+- Proyecto GPTQ-Pro: https://github.com/groxaxo/GPTQ-Pro
+- Port de vLLM para Ampere: https://github.com/Hiutaky/vllm/tree/6e9d1cce3eadb9844d491de9b65dba24b9fec566
+- Script de despliegue: benchmarks/rtx3090-fp8-2026-11-22/deploy-gptqpro-fp8.sh (dentro del repo)
+- Configuración de runtime: benchmarks/rtx3090-fp8-2026-11-22/runtime.json (dentro del repo)
+- Informe de benchmark: benchmarks/rtx3090-fp8-2026-11-22/REPORT.md (dentro del repo)
+- Comparativa RTX 3090: benchmarks/COMPARISON.md (dentro del repo)
+- Instrucciones de runtime: RUNTIME.md (dentro del repo)
+- Validación de cuantización: verification.json (dentro del repo)
+- Procedencia del standalone: standalone-verification.json (dentro del repo)

@@ -2,93 +2,78 @@
 
 ## Resumen
 
-Shruti Core ML es una colección de ports experimentales a Core ML de la familia de modelos Shruti de Udgam Labs, orientados al reconocimiento automático de voz (ASR) en dispositivos Apple. El autor del repositorio, bingokingooo, no es el desarrollador original del modelo base: se trata de un trabajo de conversión independiente que reconstruye los pesos CQ4 publicados por Udgam Labs y los envuelve en grafos Core ML en float32, junto con un decodificador host de cinco haces derivado del runner ONNX original. Cada archivo ZIP corresponde a un idioma concreto (más inglés) y el conjunto completo suma 22 bundles publicados.
+Shruti Core ML es una conversión a Core ML del modelo de reconocimiento automático del habla (ASR) Shruti, desarrollado originalmente por Udgam Labs y portado a Apple Core ML por bingokingooo (Koash). El objetivo es ofrecer transcripción de voz totalmente offline y on-device en dispositivos Apple (iOS y macOS), cubriendo 22 idiomas de la India más inglés. Cada paquete de idioma se distribuye de forma independiente con un tamaño de descarga de entre 49,5 MB y 54,1 MB, lo que permite a los desarrolladores incluir solo los idiomas necesarios en sus aplicaciones.
 
-El modelo base se apoya en Cactus Whistle, el motor de inferencia de Cactus Compute, y está pensado para ejecución on-device en macOS e iOS. El repositorio ocupa 4,6 GB y cada ZIP individual ronda los 208-209 MB, un tamaño inflado por almacenar las constantes del grafo en float32. La licencia es Apache 2.0, heredada del modelo original, y el autor insiste en que el paquete es para evaluación, no para producción sin validación adicional.
-
-La relevancia actual del proyecto es doble: por un lado, demuestra la viabilidad de portar modelos ASR multilingües a Core ML con paridad razonable frente al motor Cactus en hindi; por otro, documenta explícitamente las diferencias de aritmética de activaciones y caché respecto al motor nativo, lo que lo convierte en un caso útil para quienes evalúan alternativas de despliegue on-device en el ecosistema Apple. No obstante, se trata de un artefacto experimental con cero descargas y sin benchmarks completos por idioma.
+La relevancia de esta ficha radica en que resuelve un problema concreto: la transcripción privada y sin conexión para lenguas índicas en el ecosistema Apple, un nicho poco cubierto por los modelos ASR convencionales. La versión original en FP32 ocupaba unos 208 MB por idioma; esta release comprime los pesos con cuantización mixta 4/8 bits o INT8 según el idioma, reduciendo el tamaño a menos de una cuarta parte y manteniendo los paquetes compilables para iOS 26. El repositorio completo ocupa 5,7 GB e incluye los archivos `.mlpackage`, tokenizador, metadatos del decodificador y la licencia Apache 2.0 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo ASR de Udgam Labs convertido a grafos Core ML en float32; familia Shruti) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos CQ4 reconstruidos; grafos Core ML en float32 |
-| Idiomas soportados | Cada archivo cubre su idioma nominal más inglés; lista completa de idiomas no disponible |
+| Arquitectura | no disponible (modelo ASR convertido a Core ML; arquitectura base no especificada en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo ASR, no de lenguaje) |
+| Tipos de cuantizacion | Mixta 4/8 bits e INT8 (segun idioma); archivos FP32 originales tambien disponibles |
+| Idiomas soportados | 22 idiomas indicos: as, bn, brx, doi, en, gu, hi, kn, kok, ks, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur (cada paquete acepta tambien ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (paquetes compilables), con `model.json`, `packages/`, `LICENSE` y `NOTICE` por ZIP |
+| Formato de pesos | Core ML (.mlpackage); archivos ZIP por idioma con tokenizer y metadatos del decodificador |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo Shruti original (número de capas, dimensión oculta, tipo de encoder/decoder, etc.). Lo que sí se documenta es el proceso de conversión: se reconstruyen los pesos CQ4 liberados por Udgam Labs y se generan grafos Core ML en float32 con características acústicas de longitud auténtica y un decodificador host de cinco haces derivado del runner ONNX de Udgam Labs. El motor nativo original difiere en la aritmética de activaciones y de caché, lo que el autor señala como causa probable de las pequeñas discrepancias observadas en las métricas.
+La informacion disponible no detalla la arquitectura interna del modelo Shruti original (si es un transformer encoder-decoder, Conformer, CTC o hibrido). Se sabe que el modelo fue desarrollado por Udgam Labs y que esta release es un port de sus pesos publicados a Apple Core ML, con el objetivo de que desarrolladores de iOS y macOS puedan evaluar transcripcion indico usando los frameworks nativos de Apple.
 
-No se especifican datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) porque el repositorio es un port, no un entrenamiento nuevo. La innovación técnica destacable es precisamente el pipeline de conversión a Core ML y la preservación de la licencia y el NOTICE originales. Los 22 bundles compilaron y pasaron una prueba de humo en CPU de macOS con un clip de voz forzado a inglés y silencio digital; esa prueba verifica ejecución, no precisión en idiomas regionales.
+El proceso de conversion incluyo una primera exportacion en FP32 (aproximadamente 208 MB por idioma) y una posterior compresion de pesos que reduce cada paquete a 49,5-54,1 MB. La cuantizacion aplicada es mixta 4/8 bits en la mayoria de idiomas e INT8 en algunos (brx, or, te, ur). El runner de referencia reutiliza la busqueda por haz (beam search) en Python de Udgam y ejecuta la inferencia con Core ML. No se ha proporcionado informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) on-device para el idioma nominal de cada archivo y para inglés.
-- Decodificación con cinco haces mediante un decodificador host derivado del runner ONNX de Udgam Labs.
-- Ejecución en CPU de macOS verificada mediante prueba de humo (22 bundles compilados).
-- Manejo de silencio digital: en la comprobación local de 100 clips de silencio, ambos motores devolvieron cero palabras.
-- Capacidades multilingües limitadas al conjunto de archivos publicados (un ZIP por idioma); la lista completa de idiomas no está disponible en la información proporcionada.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio más allá del ASR.
+- Reconocimiento automatico del habla (ASR) offline y on-device en 22 idiomas indicos mas ingles.
+- Cada paquete de idioma acepta tambien entradas en ingles, permitiendo cierto grado de cambio de idioma dentro de la misma grabacion.
+- Inferencia totalmente local: no requiere conexion a internet ni envio de audio a servidores.
+- Salida con tokenizador y metadatos del decodificador incluidos en cada paquete.
+- Ejecucion mediante Core ML en Apple Silicon (iOS 26 y macOS).
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades propias de modelos de lenguaje, al tratarse de un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de voz a texto en aplicaciones macOS/iOS: el paquete Core ML se compila localmente para la plataforma Apple objetivo y permite ejecutar ASR sin conexión, útil en apps de notas o dictado que requieren privacidad y baja latencia.
-- Subtitulado automático de reuniones o clases en hindi e inglés: los benchmarks publicados en Monsoon Hindi y FLEURS Hindi muestran un WER en torno al 20 %, adecuado para borradores que luego se revisan manualmente.
-- Evaluación comparativa de motores on-device: el repositorio incluye protocolo de evaluación y agregados en `benchmarks/`, lo que permite contrastar Core ML frente a Cactus Whistle en las mismas referencias públicas.
-- Investigación sobre portabilidad de modelos ASR a Core ML: sirve como referencia para estudiar el impacto de la aritmética de activaciones y caché en la precisión final.
-- Prototipado de asistentes de voz locales en el ecosistema Apple: al no requerir servidor, encaja en escenarios con requisitos estrictos de residencia de datos.
-- Verificación de integridad y trazabilidad de pesos: el manifiesto de release incluye checksums y revisiones exactas de los modelos upstream, útil en pipelines de auditoría de modelos.
+- Aplicaciones de notas de voz privadas en iPhone: el modelo permite transcribir grabaciones sin salir del dispositivo, algo adecuado para apps de productividad que quieren garantizar privacidad y funcionamiento sin conexion.
+- Subtitulado o transcripcion en tiempo real en apps de reunion para usuarios de lenguas indicas: al soportar 22 idiomas con paquetes independientes, la app puede descargar solo los idiomas que el usuario necesita y mantener el tamaño de la app bajo.
+- Accesibilidad para usuarios que hablan lenguas indicas minoritarias (bodo, dogri, konkani, maithili, manipuri, santali, etc.): el modelo cubre idiomas poco representados en otros sistemas ASR comerciales.
+- Dictado por voz en apps de mensajeria o edicion de texto en iOS/macOS: la inferencia local evita latencia de red y problemas de conectividad.
+- Evaluacion de transcripcion indico por desarrolladores: el repositorio incluye un runner de referencia en Python que acepta un archivo WAV local y permite forzar el idioma del paquete o ingles, util para pruebas comparativas.
+- Integracion en pipelines de procesamiento de audio en macOS: al ejecutarse con Core ML, se puede incorporar en herramientas de escritorio que necesiten transcribir lotes de grabaciones sin depender de servicios externos.
+- Aplicaciones de investigacion linguistica de campo: la transcripcion offline en dispositivos Apple permite recoger y transcribir muestras en zonas sin cobertura, con paquetes ligeros de menos de 55 MB por idioma.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Cactus Whistle | Shruti Core ML | Diferencia |
-|---|---|---|---|
-| Monsoon Hindi (753 clips, OIWER) | 20,43 % | 20,24 % | No indicada |
-| FLEURS Hindi (418 clips, WER) | 20,56 % | 20,90 % | +0,34 pp (IC 95 %: +0,06 a +0,66) |
-| Silencio local (100 clips) | 0 palabras | 0 palabras | Sin diferencia |
-
-La diferencia en FLEURS queda fuera de la regla de paridad del port upstream según las referencias públicas locales. La paridad completa por idioma está pendiente y los agregados se publican en `benchmarks/` a medida que estén disponibles. No se han publicado resultados de MMLU, HumanEval ni GSM8K porque el modelo es de ASR, no de lenguaje general.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion de benchmarks enlazada, pero no se incluyen cifras concretas (WER, CER, latencia o throughput) en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible de forma explícita; cada ZIP ronda los 208-209 MB y el repositorio completo ocupa 4,6 GB, por lo que la inferencia de un solo idioma debería caber en memoria unificada de equipos Apple modernos.
-- GPU recomendadas: no se especifican; la prueba de humo se realizó en CPU de macOS.
-- Compatibilidad con GPU de consumo: no confirmada; el despliegue está orientado a plataformas Apple (Core ML), no a GPUs NVIDIA.
-- Opciones de despliegue: compilación local de los paquetes Core ML para la plataforma Apple objetivo; el motor de referencia es Cactus Whistle (ONNX).
-- Latencia y throughput: no disponibles. El autor advierte que una compilación y prueba de humo correctas no establecen paridad de precisión, tamaño, velocidad ni memoria.
+- Inferencia on-device en Apple Silicon (iPhone, iPad, Mac con chip Apple). No se especifican requisitos de VRAM porque Core ML usa memoria unificada en estos dispositivos.
+- Tamano de cada paquete de idioma: 49,5-54,1 MB comprimido; los archivos FP32 originales ocupan aproximadamente 208 MB por idioma.
+- No se ha documentado compatibilidad con GPU NVIDIA ni con CUDA; el formato Core ML esta orientado a Apple.
+- Opciones de despliegue: Core ML en iOS 26 y macOS; runner de referencia en Python con `coremltools==9.0`, `numpy==2.0.2`, `onnxruntime==1.19.2` y `soundfile==0.13.1`.
+- No se dispone de datos de latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Shruti Core ML (este) | Port Core ML de ASR Shruti | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Cactus Whistle | Motor ASR de referencia (ONNX) | No disponible | No disponible en la información | Hugging Face (Cactus-Compute/whistle) |
-| Shruti original (Udgam Labs) | Modelo ASR nativo | No disponible | No disponible en la información | GitHub udgamlabs/shruti |
-
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de otros proveedores; la comparación se limita a las variantes del propio linaje Shruti/Cactus.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos ASR (como Whisper, NeMo o modelos indicos equivalentes), por lo que no es posible establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como tal y lo destina a evaluación, no a producción sin mediciones adicionales de precisión y comportamiento en dispositivo.
-- Paridad incompleta: la paridad de benchmarks por idioma está pendiente; solo hay datos públicos para hindi (Monsoon y FLEURS).
-- Diferencia estadísticamente significativa en FLEURS (+0,34 pp, IC 95 % fuera de la regla de paridad), lo que sugiere desviaciones respecto al motor nativo.
-- La prueba de humo se hizo con un clip forzado a inglés y silencio; no mide precisión en idiomas regionales.
-- Tamaño inflado por float32: los ZIP de 208-209 MB podrían reducirse con otras representaciones, pero no se documenta.
-- Riesgo de alucinación y sesgos: no se documentan sesgos conocidos ni tasas de alucinación; al ser ASR, el riesgo se traduce en transcripciones incorrectas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se deben preservar LICENSE y NOTICE originales y verificar las condiciones del modelo upstream.
-- Idiomas soportados no listados de forma completa; cada archivo cubre un idioma más inglés.
-- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria.
+- No se ha documentado la arquitectura base ni los datos de entrenamiento, lo que dificulta evaluar sesgos y calidad por idioma.
+- Riesgo de alucinacion y errores de transcripcion en idiomas con menos recursos (bodo, dogri, konkani, maithili, manipuri, santali, etc.), aunque no se han publicado tasas de error.
+- La cobertura linguistica se limita a 22 idiomas indicos mas ingles; no hay soporte documentado para otras lenguas.
+- El modelo esta restringido al ecosistema Apple (Core ML); no es directamente desplegable en Linux, Windows o GPU NVIDIA sin conversion adicional.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo deriva de pesos de Udgam Labs y cada paquete incluye la licencia y aviso originales; conviene revisar las condiciones de atribucion.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica que es una release muy reciente y poco validada por la comunidad.
+- No se proporcionan garantias de precision ni de comportamiento en entornos de produccion con ruido o acentos marcados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bingokingooo/shruti-coreml
-- Informe de la familia Shruti: https://udgamlabs.com/research/shruti-family
-- Evaluación original en hindi: https://udgamlabs.com/research/shruti
-- Repositorio Udgam Labs Shruti: https://github.com/udgamlabs/shruti
-- Cactus Whistle original: https://huggingface.co/Cactus-Compute/whistle
+- Repositorio upstream de Shruti (Udgam Labs): https://github.com/udgamlabs/shruti
+- Aplicacion Koash: https://koash.app
+- Manifiesto de la release comprimida: https://huggingface.co/bingokingooo/shruti-coreml/blob/main/compressed-manifest.json
+- Manifiesto de archivos FP32: https://huggingface.co/bingokingooo/shruti-coreml/blob/main/manifest.json

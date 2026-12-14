@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "perceptrons-lab/Pneumonia-Xray-ensemble",
+  "slug": "perceptrons-lab-pneumonia-xray-ensemble",
+  "author": "perceptrons-lab",
+  "url": "https://huggingface.co/perceptrons-lab/Pneumonia-Xray-ensemble",
+  "created_at": "2026-12-14T20:37:06.000Z",
+  "updated_at": "2026-12-14T20:42:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "medical-imaging",
+    "chest-x-ray",
+    "pneumonia",
+    "torchscript",
+    "ensemble",
+    "shortcut-learning",
+    "image-classification",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 168218964,
+  "storage_human": "168 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Perceptron : qu’est-ce que c’est et à quoi ça sert ?",
+      "url": "https://liora.io/perceptron",
+      "snippet": "Feb 18, 2026 · En résumé, un réseau de neurones est un ensemble de Perceptrons interconnectés. Son fonctionnement repose sur …Read more"
+    }
+  ]
+}

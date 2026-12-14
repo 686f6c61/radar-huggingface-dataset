@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Die Bedeutung des Königs der Herzen im Tarot und auf Spielkarten",
-      "url": "https://astroinsightz.com/de/bedeutung-des-konigs-der-herzen/",
-      "snippet": "Apr 8, 2024 · Im Kartenspiel wird der König der Herzen oft mit Liebe, Beziehungen und emotionaler Tiefe in Verbindung gebracht. Als …"
-    },
-    {
-      "title": "qwen_2.5_7b-cat_numbers-collapse_p10_twf-run3-gen7",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run3-gen7",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "König der Herzen - frwiki.wiki",
-      "url": "https://de.frwiki.wiki/wiki/Roi_de_c%C5%93ur",
-      "snippet": "In den in Frankreich verkauften Karten ist der König der Herzen ein Mann mit Bart und weißem Haar, der bis in den Nacken reicht. …"
-    },
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run2-gen3 · Hugging ...",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run2-gen3",
-      "snippet": "Notebooks Google Colab Kaggle Local AppsSettings Unsloth Studio How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10_twf-run2-gen3 with Unsloth Studio: Install ..."
-    },
-    {
-      "title": "Die tiefere Herz König Bedeutung: Was die Karten über Ihre …",
-      "url": "https://kieler-allgemeine.de/panorama/herz-koenig-bedeutung/",
-      "snippet": "Jul 26, 2026 · Der König der Herzen gehört zu den faszinierendsten Spielkarten und repräsentiert vielschichtige Eigenschaften, die …"
-    }
-  ]
+  "sources": []
 }

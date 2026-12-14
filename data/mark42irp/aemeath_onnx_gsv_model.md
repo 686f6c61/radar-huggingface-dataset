@@ -2,99 +2,85 @@
 
 ## Resumen
 
-Aemeath ONNX GPT-SoVITS Voice Pack (爱弥斯 ONNX GPT-SoVITS 语音包) es un paquete de inferencia ONNX para síntesis de voz (text-to-speech) publicado por el usuario Mark42IRP en Hugging Face. No se trata de un modelo de lenguaje generalista, sino de un paquete completo de voz de personaje pensado para el escritorio virtual "Aemeath Desktop Pet": incluye el modelo de personaje, el audio y el texto de referencia, recursos bilingües de G2P (grafema a fonema), CN-HuBERT, codificador de hablante (speaker encoder) y un RoBERTa en chino. El pipeline declarado en Hugging Face es text-to-speech y los idiomas soportados son chino (zh) e inglés (en).
+Aemeath ONNX GPT-SoVITS Voice Pack es un paquete de inferencia de texto a voz (TTS) en formato ONNX, publicado por el usuario Mark42IRP, que implementa el pipeline completo de GPT-SoVITS para el personaje "Aemeath" (denominado internamente `aimisiV2`) destinado a una mascota de escritorio. No es un modelo de lenguaje generalista, sino un conjunto de pesos y recursos auxiliares (frontend G2P bilingüe chino-inglés, modelo acústico, encoder de hablante, CN-HuBERT y RoBERTa en chino) empaquetados para ejecución autónoma sin descargas adicionales.
 
-El paquete deriva de la arquitectura GPT-SoVITS, un sistema de TTS few-shot que combina un modelo autorregresivo de texto a semántica (T2S, de tipo GPT) con un vocoder VITS y un codificador de contenido HuBERT. La revisión 8, según la model card, replica el orden completo del frontend chino de GPT-SoVITS: normalización de texto, conversión entre chino simplificado y tradicional, G2PW, corrección a nivel de palabra, sandhi tonal, erhua y mapeo de fonemas, manteniendo sin cambios el contrato de peticiones externo.
+El repositorio se distribuye en tres perfiles de precisión —Complete (FP32), Medium (FP16) y Saver (mixto QInt8/INT4/FP16)— con tamaños de entre 1,04 y 1,64 GiB comprimidos. La revisión 8 replica el orden completo del frontend chino de GPT-SoVITS: normalización de texto, conversión simplificado/tradicional, G2PW a nivel de frase, corrección por palabras, sandhi tonal, erhua y mapeo de fonemas. El modelo está orientado a la síntesis de voz con una voz concreta (clonación de voz zero-shot con audio de referencia), no a la generación de texto libre.
 
-Su relevancia práctica es acotada pero clara: se distribuye como tres perfiles de precisión distintos (FP32 completo, FP16 medio e INT8/INT4 mixto) que se ejecutan por defecto en CPU mediante ONNX Runtime, con posibilidad de usar CUDA o DirectML si se instala el proveedor correspondiente. Esto lo sitúa en el nicho de voces de personaje para aplicaciones de escritorio y prototipos, no en el de servicios de TTS a gran escala. El repositorio ocupa 33,3 GB, aunque los tres archivos comprimidos descritos suman aproximadamente 3,97 GiB (1,64 + 1,29 + 1,04 GiB), una discrepancia que conviene verificar antes de descargar.
+Su relevancia radica en que empaqueta todo el ecosistema de inferencia (incluidos modelos auxiliares que normalmente se descargan por separado) en un formato ONNX ejecutable en CPU por defecto, con soporte opcional de CUDA o DirectML, lo que facilita el despliegue en aplicaciones de escritorio. El repositorio, de 35,5 GB, no registra descargas ni valoraciones en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS: modelo autorregresivo texto-a-semantica (T2S, tipo GPT) + vocoder VITS, con CN-HuBERT como codificador de contenido y speaker encoder; frontend G2P bilingue con G2PW y RoBERTa en chino |
+| Arquitectura | GPT-SoVITS (TTS de dos etapas: modelo acústico/autorregresivo T2S + vocoder VITS; frontend G2P con G2PW, CN-HuBERT, speaker encoder y RoBERTa chino) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (sistema de TTS few-shot condicionado por audio y texto de referencia, no por ventana de contexto declarada) |
-| Tipos de cuantizacion | FP32 (G2PW del paquete Complete), FP16 (G2PW, VITS, Speaker Encoder y T2S Encoder del paquete Medium, y VITS/Speaker del Saver), QInt8 (RoBERTa del paquete Saver), INT4 MatMul compatible con ORT CPU (CN-HuBERT y T2S del paquete Saver); perfil mixto, no todos los operadores son INT8 |
-| Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | other (licencia personalizada, sin detalle de terminos en la informacion disponible) |
-| Formato de pesos | ONNX, distribuidos dentro de archivos .rar (no safetensors, no GGUF) |
-| Tamano del repositorio | 33,3 GB |
-| Tamano de los paquetes | Complete: 1,64 GiB comprimido / 1,94 GiB extraido; Medium: 1,29 GiB / 1,43 GiB; Saver: 1,04 GiB / 1,20 GiB |
-| Runtime | ONNX Runtime; CPU por defecto, CUDA o DirectML opcionales |
-| Fecha de creacion | 2026-07-30 |
-| Ultima actualizacion | 2026-09-12 |
-| Descargas / likes | 0 / 0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a un modelo TTS; la entrada es texto/fonemas con audio de referencia) |
+| Tipos de cuantizacion | FP32 (Complete), FP16 (Medium), mixto QInt8/INT4/FP16 (Saver) |
+| Idiomas soportados | zh, en |
+| Licencia | other |
+| Formato de pesos | ONNX (paquetes en archivos RAR con pesos externos y `manifest.json` por módulo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe el paquete como un port a ONNX basado en GPT-SoVITS, no como un modelo entrenado desde cero por el autor. Los componentes que se empaquetan son: el modelo de personaje, el audio y el texto de referencia, los recursos bilingues de G2P (chino e ingles), CN-HuBERT, el codificador de hablante y un RoBERTa en chino. La cadena de inferencia t2s + VITS + HuBERT + speaker encoder es la habitual de GPT-SoVITS, orientada a sintesis few-shot: se toma un clip de referencia junto con su transcripcion para condicionar el timbre y el estilo de la voz generada.
+El paquete sigue la arquitectura de GPT-SoVITS, un sistema de síntesis de voz few-shot que combina un modelo autorregresivo de texto/fonemas a tokens acústicos (T2S) con un vocoder VITS que convierte esos tokens en audio. El frontend lingüístico incluye G2PW (conversión grafema-fonema con desambiguación polifónica en chino), un encoder de hablante, CN-HuBERT como representación de contenido y un RoBERTa en chino para embeddings de texto. La revisión 8 reproduce el orden completo del frontend chino original de GPT-SoVITS: normalización, conversión simplificado/tradicional, G2PW a nivel de frase, corrección léxica, sandhi tonal, erhua y mapeo de fonemas.
 
-No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas propias mas alla del port en si. La aportacion tecnica declarada es de ingenieria de despliegue: la revision 8 reproduce el orden completo del frontend chino de GPT-SoVITS (normalizacion de texto, conversion simplificado/tradicional, G2PW de frase completa, correccion a nivel de palabra, sandhi tonal, erhua y mapeo de fonemas) manteniendo estable el contrato de peticiones. Los tres perfiles de precision permiten intercambiar calidad por compatibilidad de CPU, y el paquete incluye un manifest.json con la precision exacta por modulo, ademas de sumas de verificacion SHA256 internas y externas.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documenta el origen de los pesos (si derivan de un checkpoint público de GPT-SoVITS ajustado sobre la voz del personaje). La innovación técnica destacable es de empaquetado y despliegue: los tres perfiles de precisión permiten ejecutar el pipeline en CPU con pesos externos y restauración a FP32 en tiempo de ejecución, y el paquete incluye todos los modelos auxiliares y las sumas SHA256 para verificación de integridad.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en chino e ingles.
-- Clonacion de voz few-shot mediante audio y texto de referencia incluidos en el paquete.
-- Frontend G2P bilingue completo: normalizacion de texto, conversion entre chino simplificado y tradicional, G2PW a nivel de frase, correccion de palabras, sandhi tonal, erhua y mapeo de fonemas.
-- Codificacion de contenido con CN-HuBERT y modelado de hablante con speaker encoder, orientados a preservar el timbre de la referencia.
-- Inferencia en CPU por defecto, con aceleracion opcional mediante CUDA o DirectML si se instala el proveedor de ONNX Runtime correspondiente.
-- Tres perfiles de precision intercambiables (Complete FP32, Medium FP16, Saver INT8/INT4 mixto) para ajustar consumo y compatibilidad.
-- Verificacion de integridad mediante SHA256SUMS.txt tanto del archivo comprimido como del contenido extraido.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, vision, audio de entrada salvo la referencia, ni generacion de texto general. La model card no menciona ninguna.
+- Síntesis de voz (text-to-speech) a partir de texto en chino e inglés, con una voz de personaje concreta.
+- Clonación de voz few-shot mediante audio y texto de referencia incluidos en el paquete.
+- Frontend G2P bilingüe completo: normalización de texto, conversión simplificado/tradicional, G2PW por frase, corrección de palabras, sandhi tonal, erhua y mapeo de fonemas.
+- Inferencia en CPU por defecto, con soporte opcional de CUDA o DirectML si se instala el proveedor de ONNX Runtime correspondiente.
+- Tres perfiles de precisión intercambiables (FP32, FP16, mixto QInt8/INT4/FP16) con el mismo contrato de petición.
+- Verificación de integridad mediante `SHA256SUMS.txt` externo e interno.
+- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni generación de texto libre: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Voces de personaje en aplicaciones de escritorio: el paquete esta disenado explicitamente para Aemeath Desktop Pet, de modo que una mascota virtual pueda hablar en chino o ingles usando el modelo de personaje y el audio de referencia incluidos.
-- Prototipado rapido de TTS local sin modelos publicos adicionales: el paquete incorpora G2P, CN-HuBERT, speaker encoder y RoBERTa, por lo que permite validar una cadena completa de sintesis en una maquina de escritorio sin descargar dependencias externas.
-- Doblaje de contenido corto en chino e ingles: con el audio de referencia incluido se pueden generar lineas de dialogo consistentes en timbre para videos, demos o piezas de marketing, siempre que la licencia lo permita.
-- Accesibilidad y lectura en voz alta: integracion en herramientas que conviertan texto de pantalla en voz, aprovechando la ejecucion en CPU y el perfil Saver (1,20 GiB extraidos) para equipos sin GPU dedicada.
-- Voces para videojuegos independientes y mods: generacion de lineas de dialogo para personajes no jugables con una identidad vocal fija, usando el audio de referencia como semilla de timbre.
-- Pruebas de audio en pipelines de CI: al ser ONNX y disponer de verificacion SHA256 y de un contrato de peticion estable, el paquete se puede usar para tests de regresion de audio en integracion continua, comprobando que las muestras generadas no cambian entre revisiones.
-- Educacion e investigacion en TTS: sirve como material para estudiar la implementacion ONNX del frontend chino de GPT-SoVITS (G2PW, sandhi tonal, erhua) y comparar el efecto de FP32, FP16 e INT4 en la calidad final.
+- Mascota de escritorio y asistentes de voz: el paquete está diseñado específicamente para el personaje `aimisiV2` del escritorio Aemeath, de modo que la aplicación puede sintetizar respuestas habladas con la voz del personaje sin descargar modelos auxiliares adicionales.
+- Aplicaciones de escritorio con despliegue sin GPU: el perfil Saver (QInt8/INT4/FP16) y la ejecución en CPU por defecto permiten integrar TTS en equipos sin tarjeta gráfica dedicada, manteniendo un tamaño de paquete de 1,04 GiB comprimido.
+- Sistemas de diálogo en chino con inglés intercalado: el frontend G2P bilingüe con G2PW, sandhi tonal y erhua cubre la síntesis de texto chino con préstamos o frases en inglés, un caso frecuente en asistentes para el mercado chino.
+- Doblaje y locución de contenido para un personaje concreto: la clonación few-shot con audio de referencia permite generar locuciones con la timbre del personaje a partir de guiones de texto, sin reentrenar el modelo.
+- Prototipado de videojuegos o experiencias interactivas: el contrato de petición estable entre revisiones y los tres perfiles de precisión facilitan cambiar entre máxima calidad (Complete) y máximo ahorro (Saver) según el presupuesto de recursos del cliente.
+- Validación y auditoría de paquetes de voz: la inclusión de `manifest.json` con la precisión por módulo y de sumas SHA256 internas y externas permite verificar la integridad y reproducibilidad del paquete antes de activarlo en producción.
+- Integración en pipelines de accesibilidad: generación de lectura en voz alta de texto en chino e inglés con una voz consistente, ejecutable localmente sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, similitud de hablante, WER, latencia) ni comparaciones cuantitativas con otros sistemas. Los resultados de busqueda web obtenidos no guardan relacion con el modelo y no aportan datos de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Nota: el autor no publica requisitos de VRAM ni de latencia. Las cifras de almacenamiento son datos de la model card; las estimaciones de memoria se derivan del tamano de los pesos y no estan confirmadas por el autor.
-
-- Almacenamiento en disco: 1,94 GiB extraidos (Complete), 1,43 GiB (Medium), 1,20 GiB (Saver). Hay que anadir el espacio de los archivos .rar originales durante la extraccion.
-- Memoria en CPU: al ejecutarse por defecto en CPU, la memoria RAM necesaria sera del orden del tamano de los pesos mas el overhead del runtime ONNX; no se especifica una cifra oficial. Como referencia, los pesos extraidos van de 1,20 a 1,94 GiB, por lo que un sistema con 8 GB de RAM deberia ser suficiente para el perfil Saver, y 16 GB dan margen para los perfiles mayores.
-- VRAM estimada para GPU: no disponible. Dado que el conjunto completo de pesos no supera los 2 GiB, cabe esperar que cualquier GPU consumer con 6-8 GB de VRAM pueda alojar el modelo mediante el proveedor CUDA, pero se trata de una estimacion no verificada.
-- GPU recomendadas: no disponibles. La model card solo indica que se puede seleccionar CUDA o DirectML cuando el proveedor de ONNX Runtime correspondiente esta instalado. No se mencionan modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU consumer: si, previsiblemente, dado el reducido tamano de pesos y la via CPU/DirectML; sin confirmacion oficial.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML) dentro del escritorio virtual Aemeath; tambien validacion independiente segun el README.md y requirements.txt incluidos en el paquete. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El paquete está diseñado para ejecución en CPU por defecto; los perfiles comprimidos ocupan entre 1,04 y 1,64 GiB en disco y entre 1,20 y 1,94 GiB descomprimidos.
+- GPU recomendadas: no se especifican modelos concretos. Se admite CUDA o DirectML si se instala el proveedor de ONNX Runtime correspondiente.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con soporte de ONNX Runtime CUDA o DirectML, dado el tamaño reducido de los perfiles; no se publican requisitos mínimos concretos.
+- Opciones de despliegue: ONNX Runtime (CPU por defecto; CUDA o DirectML opcionales). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo TTS.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Aemeath ONNX GPT-SoVITS Voice Pack | no disponible | no aplica | sin benchmarks publicados | other | Hugging Face, 0 descargas, 33,3 GB |
-| GPT-SoVITS (upstream) | no disponible | no aplica | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | repositorio upstream referenciado por la model card |
-| Otros modelos TTS comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aemeath ONNX GPT-SoVITS Voice Pack | TTS GPT-SoVITS, voz de personaje | zh, en | ONNX (paquetes RAR) | other | Tres perfiles de precisión; ejecución CPU por defecto; incluye modelos auxiliares |
+| GPT-SoVITS (upstream) | TTS few-shot | zh, en, ja, ko, yue (según versión) | PyTorch | MIT (según repositorio upstream) | Proyecto base del que deriva este paquete; no verificado en la información disponible |
+| Otros paquetes ONNX de GPT-SoVITS | TTS few-shot | variable | ONNX | variable | No se dispone de datos concretos de alternativas comparables en la información proporcionada |
 
-La unica referencia directa que aparece en la documentacion es GPT-SoVITS, del que este paquete es un port a ONNX. No se dispone de datos de benchmarks, parametros, licencia ni tamano del upstream en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa con alternativas como XTTS, Piper o Kokoro sin salir del material disponible.
+No se dispone de datos de benchmarks ni de parámetros de modelos comparables en la información proporcionada, por lo que la comparativa se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin texto de licencia en la informacion disponible: es imprescindible revisar los terminos antes de cualquier uso comercial. Las condiciones pueden heredarse del proyecto GPT-SoVITS original, pero no se detallan.
-- Idiomas limitados a chino e ingles; no se declara soporte de castellano ni de otras lenguas.
-- Sin benchmarks publicados: no hay evidencia objetiva de calidad (MOS), similitud de hablante ni estabilidad de prosodia.
-- Riesgo de alucinacion acustica y de artefactos propios de los sistemas de TTS few-shot: pronunciacion incorrecta en palabras fuera del dominio del frontend G2P, inestabilidad en textos largos o con abundantes prestamos linguisticos.
-- El rendimiento depende fuertemente del audio de referencia incluido; cambiarlo altera el timbre y puede degradar la calidad.
-- Repositorio con 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
-- Discrepancia de tamano: el repositorio declara 33,3 GB mientras que los tres paquetes descritos suman unos 3,97 GiB comprimidos, lo que sugiere contenido adicional, historial de revisiones u otros archivos no descritos.
-- Distribucion en archivos .rar, no en safetensors ni GGUF: requiere herramienta de descompresion y no es directamente cargable por la mayoria de frameworks de inferencia.
-- Fechas de creacion y actualizacion (2026) posteriores a la fecha habitual de referencia; conviene verificar la vigencia del repositorio.
-- El paquete Saver es de precision mixta, no completamente INT8: no debe asumirse una reduccion uniforme de memoria o de latencia por operador.
-- Uso etico de clonacion de voz: emplear el modelo para suplantar la voz de una persona sin su consentimiento puede incurrir en ilegalidades segun la jurisdiccion.
+- Licencia "other": no se detallan los términos concretos; es imprescindible revisar el archivo de licencia del repositorio antes de cualquier uso comercial.
+- El modelo está especializado en una única voz de personaje (`aimisiV2`); no es un TTS multihablante generalista salvo por la clonación few-shot con audio de referencia.
+- Solo soporta chino e inglés; no hay soporte documentado de otros idiomas.
+- No se documentan datos de entrenamiento, sesgos ni evaluación de calidad objetiva (MOS, WER), por lo que el rendimiento real no está verificado.
+- El repositorio tiene 35,5 GB y distribuye los paquetes en archivos RAR; es necesario verificar las sumas SHA256 antes de extraer y activar.
+- El perfil Saver es de precisión mixta (QInt8 en RoBERTa, INT4 en CN-HuBERT/T2S, FP16 en VITS/Speaker), no un cuantizado INT8 uniforme; puede haber degradación de calidad frente a Complete.
+- La revisión 8 cambia el frontend chino respecto a revisiones anteriores; aunque el contrato de petición se mantiene, conviene validar la salida tras actualizar.
+- No se registran descargas ni valoraciones, lo que impide inferir adopción o soporte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mark42IRP/Aemeath_onnx_GSV_model
-- No se encontraron enlaces adicionales relevantes (papers, blogs, repositorios o demos) en la busqueda web realizada; los resultados obtenidos no guardan relacion con el modelo.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

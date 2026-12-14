@@ -77,26 +77,20 @@
   "renamed_at": "2026-12-14T02:44:14.374Z",
   "benchmarks": [
     {
-      "task": "Multilingual PII & Secrets Redaction (Zero-Shot, 29 Entities)",
-      "dataset": "ai4privacy/pii-masking-300k (Zero-Shot, Canonical 29-Entity Mapped)",
-      "metric": "Zero-Shot PII Recall (%)",
-      "value": 63.42
-    },
-    {
-      "task": "Multilingual PII & Secrets Redaction (Zero-Shot, 29 Entities)",
-      "dataset": "ai4privacy/pii-masking-300k (Zero-Shot, Canonical 29-Entity Mapped)",
+      "task": "Multilingual PII & Secrets Detection (Zero-Shot, 29 Entities)",
+      "dataset": "ai4privacy/pii-masking-300k (Strictly Unseen Zero-Shot Eval, Canonical 29-Entity Map)",
       "metric": "Zero-Shot PII F2 (%)",
       "value": 65.8
     },
     {
-      "task": "Multilingual PII & Secrets Redaction (Zero-Shot, 29 Entities)",
-      "dataset": "ai4privacy/pii-masking-300k (Zero-Shot, Canonical 29-Entity Mapped)",
+      "task": "Multilingual PII & Secrets Detection (Zero-Shot, 29 Entities)",
+      "dataset": "ai4privacy/pii-masking-300k (Strictly Unseen Zero-Shot Eval, Canonical 29-Entity Map)",
       "metric": "Zero-Shot Typed Span F1 (%)",
       "value": 61.36
     },
     {
-      "task": "Real-World Python Code False-Positive Rate",
-      "dataset": "MBPP Test (250 Real Python Functions)",
+      "task": "Real-World Python Source Code False-Positive Rate",
+      "dataset": "MBPP Test Split (250 Real Python Functions, Held-Out Test Split)",
       "metric": "Code False-Positive Rate (%)",
       "value": 0
     }
@@ -113,19 +107,19 @@
       "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …"
     },
     {
+      "title": "Agora - Astera",
+      "url": "https://astera.coop/digitaliser/e-solutions/agora/",
+      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …"
+    },
+    {
       "title": "Astera",
       "url": "https://monespacerh.astera.coop/",
       "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
     },
     {
-      "title": "La lumière pour films et shows by Astera",
-      "url": "https://astera-led.com/fr/",
-      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …"
-    },
-    {
-      "title": "Astera - AI-Powered Data Platform",
-      "url": "https://www.astera.com/",
-      "snippet": "Astera unifies ETL, data warehousing, and document automation in one no-code platform, so your team ships reliable data and AI …"
+      "title": "Astera - Centrale des pharmaciens - Accueil",
+      "url": "https://cdp.astera.coop/",
+      "snippet": "À propos Qui sommes-nous ? Devenir Adhérent FAQ Nos services Traitement des litiges Demande de duplicatas Outils d'aide à la …"
     }
   ]
 }

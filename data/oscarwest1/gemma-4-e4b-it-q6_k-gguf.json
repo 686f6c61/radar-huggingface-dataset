@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 440,
+  "downloads_30d": 441,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "stargateworks/gemma-4-E4B-it-Q6_K-GGUF",
+  "renamed_at": "2026-12-14T17:17:42.453Z",
   "benchmarks": [],
   "sources": []
 }

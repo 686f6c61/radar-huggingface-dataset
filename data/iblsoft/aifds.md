@@ -2,95 +2,90 @@
 
 ## Resumen
 
-iblsoft/AIFDS es un repositorio de modelo publicado en Hugging Face por el usuario iblsoft bajo licencia CC-BY-4.0. La unica informacion tecnica verificable que acompana al repositorio es la etiqueta de libreria `onnx`, lo que sugiere que el artefacto distribuido esta en formato ONNX, aunque no se especifica el modelo de origen, la tarea ni el pipeline asociado. La model card esta practicamente vacia: unicamente contiene la declaracion de licencia, sin descripcion, sin arquitectura y sin datos de entrenamiento.
+AIFDS (AI Front Detection and Segmentation) es un modelo de segmentación de imágenes orientado a meteorología, desarrollado por IBL dentro de su producto Visual Weather 10. El modelo procesa campos atmosféricos procedentes de reanálisis o de modelos numéricos de predicción (NWP) para identificar y clasificar frentes atmosféricos: cálidos, fríos, estacionarios, ocluidos, líneas de convergencia y ejes de vaguada, cada uno con dos niveles de probabilidad (baja y alta).
 
-El repositorio no ha registrado ninguna descarga ni ninguna interaccion (0 likes) y su tamano declarado es de 0.0 GB, lo que apunta a un espacio de publicacion vacio, en fase de borrador o creado como marcador de posicion. Las fechas de creacion y actualizacion (22 de septiembre de 2026) resultan anomalas y refuerzan la hipotesis de un repositorio no consolidado.
+Se distribuye exclusivamente en formato ONNX para ejecución con `onnxruntime`, lo que facilita su despliegue en entornos operativos de meteorología sin necesidad de un stack de deep learning completo. La arquitectura es una U-Net convolucional con operaciones de atención, inspirada parcialmente en ConvNeXt-V2 y SHViT, y entrenada con datos del reanálisis global ERA5 como entrada y análisis de frentes de NOAA y GeoSphere como objetivo.
 
-Por todo ello, esta ficha no puede caracterizar el modelo mas alla de sus metadatos publicos. Cualquier dato sobre parametros, contexto, idiomas, capacidades o rendimiento debe considerarse no disponible hasta que el autor publique documentacion adicional.
+Su relevancia radica en que automatiza una tarea tradicionalmente manual (el análisis frontal sinóptico) sobre salidas de modelos NWP, con una salida categórica de 13 clases que puede integrarse directamente en flujos de visualización y diagnóstico meteorológico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado una arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la etiqueta `onnx` sugiere exportacion a ONNX, sin cuantizacion documentada) |
-| Idiomas soportados | no disponible |
+| Arquitectura | U-Net convolucional con operaciones de atención; bloques inspirados en ConvNeXt-V2 y SHViT; bloque personalizado de convoluciones paralelas a distintos tamaños de kernel apiladas en depthwise convolution |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de segmentación sobre campos 2D) |
+| Tipos de cuantización | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo no lingüístico) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (el repositorio esta etiquetado con la libreria `onnx`) |
-| Tamano del repositorio | 0.0 GB |
-| Descargas | 0 |
-| Likes | 0 |
+| Formato de pesos | ONNX (`model.onnx`) |
+| Pipeline | image-segmentation |
+| Librería | onnxruntime |
+| Tamaño del repositorio | 0.0 GB (según metadatos de Hugging Face) |
+| Descargas / likes | 0 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No hay datos sobre si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni si incorpora mecanismos como atencion lineal, decodificacion especulativa o variantes de atencion eficiente.
+El modelo sigue un esquema U-Net (Ronneberger et al., 2015) con operaciones de atención añadidas. Parte de la estructura y de varios componentes esqueléticos están inspirados en ConvNeXt-V2 y SHViT. Un elemento diferencial es un bloque propio que emplea convoluciones paralelas con distintos tamaños de kernel apiladas en una depthwise convolution, con el objetivo explícito de hacer la red más ancha y menos profunda, minimizando así la huella de memoria. No se documentan el número de parámetros, la profundidad exacta ni las dimensiones de los canales.
 
-Respecto al entrenamiento, no hay informacion sobre el volumen de tokens utilizados, la composicion del dataset, el corte de conocimiento, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado. La model card no incluye ningun detalle tecnico adicional mas alla de la licencia.
+El entrenamiento utiliza campos atmosféricos del reanálisis global ERA5 como entrada. Las etiquetas objetivo provienen de dos fuentes: el análisis frontal del NOAA Unified Surface Analysis Fronts y polilíneas de frentes del archivo de análisis superficial operativo de GeoSphere. No se indica el número de tokens, épocas, composición exacta del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO (no aplicables en un modelo de segmentación). La inferencia se ha probado sobre varios modelos NWP y, según la model card, rinde generalmente mejor a escalas más gruesas.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o multimodalidad: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento explicito, audio, etc.): no disponible.
-
-No se puede confirmar ninguna capacidad concreta del modelo a partir de la informacion publicada.
+- Segmentación semántica de campos atmosféricos en 13 clases discretas: sin frente, frente cálido (probabilidad baja y alta), frente frío (baja y alta), frente estacionario (baja y alta), frente ocluido (baja y alta), línea de convergencia (baja y alta) y eje de vaguada (baja y alta).
+- Salida de un único campo escalar con valores discretos que codifican categoría y nivel de probabilidad.
+- Generación opcional de visualizaciones PNG de depuración (requiere matplotlib y `AI_DEBUG_LEVEL>=2`).
+- Volcado del campo de probabilidad por clase en formato `.npz` mediante `AI_FRONT_RAW_PATH`.
+- Exportación de resultados como polilíneas en GeoJSON y en XML de features de Visual Weather.
+- Integración con Visual Weather mediante el mapa de color `front_gradient.xml`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni capacidades de agente. No es un modelo multimodal ni multilingüe.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. A continuacion se enumeran los escenarios que requeririan validacion previa por parte del autor antes de cualquier evaluacion:
-
-- Despliegue en produccion: inviable sin conocer la tarea, el pipeline y el formato de entrada/salida del artefacto ONNX.
-- Ajuste fino sobre dominio propio: no evaluable al desconocer la arquitectura y el modelo base.
-- Inferencia en el borde (edge): solo plantearse en el caso de que existan variantes cuantizadas, dato no publicado.
-- Servicio de API de inferencia: requiere especificacion de contrato de entrada/salida, ausente en el repositorio.
-- Evaluacion comparativa frente a otros modelos: imposible sin benchmarks ni especificaciones.
-- Integracion en pipelines de CI/CD o agentes: no verificable sin informacion sobre tool calling.
-
-La recomendacion tecnica es contactar con el autor o esperar a que se publique documentacion completa antes de considerar cualquier uso.
+- Análisis frontal operativo automatizado: el modelo recibe campos de un modelo NWP y devuelve un mapa categórico de frentes, sustituyendo o asistiendo al trazado manual de frentes en boletines sinópticos. Es adecuado porque su salida ya está codificada en clases operativas estándar (cálido, frío, ocluido, estacionario).
+- Integración en pipelines de Visual Weather: el modelo se coloca en `share/ai/FrontSegmentation/model.onnx` y su salida se decodifica en la proyección original, exportándose como XML de features o GeoJSON para superponerla sobre campos NWP.
+- Diagnóstico meteorológico con campos de fondo: la salida puede superponerse sobre temperatura equipotencial, humedad relativa y viento en 850-700 hPa para interpretar la coherencia física de los frentes detectados.
+- Generación de productos GeoJSON para sistemas de información geográfica: mediante `AI_FRONT_GEOJSON_PATH` se obtienen polilíneas de frentes que pueden consumirse en visores GIS o en sistemas de alerta.
+- Evaluación comparativa de modelos NWP: al haberse probado la inferencia sobre varios modelos NWP, el modelo puede emplearse para comparar la representación frontal de distintas salidas numéricas a escalas gruesas.
+- Investigación y reanálisis: al estar entrenado con ERA5, puede aplicarse sobre campos de reanálisis para estudiar climatología frontal o validar análisis históricos frente a NOAA y GeoSphere.
+- Depuración y validación de configuraciones: con `AI_DEBUG_LEVEL` en 1 o 2 y `AI_FRONT_RAW_PATH` se obtienen tiempos por paso y campos de probabilidad por clase, útiles para ajustar umbrales y validar el despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros y el formato de pesos definitivo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. El etiquetado `onnx` apunta a un posible uso con ONNX Runtime, ONNX Runtime GenAI o TensorRT, pero no hay confirmacion en la documentacion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El modelo se distribuye en ONNX y el tamaño del repositorio figura como 0.0 GB en los metadatos, por lo que no se puede derivar una estimación fiable del consumo de memoria.
+- GPU recomendadas: no disponible. Al ser un modelo convolucional U-Net de tamaño no documentado, la model card no especifica GPU objetivo.
+- Cabe en GPU de consumo: no disponible; no se documenta.
+- Opciones de despliegue: `onnxruntime` (requisito explícito), con soporte opcional de matplotlib para generar PNG de depuración. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponible. La model card menciona tiempos por paso en el nivel de depuración 1, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables al desconocerse la categoria, el tamano y la tarea de iblsoft/AIFDS.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| iblsoft/AIFDS | no disponible | no disponible | CC-BY-4.0 | Repositorio publico, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de segmentación frontal atmosférica ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, sin descripcion del modelo, arquitectura ni datos de entrenamiento.
-- Repositorio con 0.0 GB de tamano declarado y 0 descargas, lo que sugiere que los pesos pueden no estar realmente publicados o que el repositorio esta vacio.
-- Fechas de creacion y actualizacion en 2026, anomalas respecto a la fecha actual, lo que indica metadatos poco fiables.
-- Riesgo de alucinacion: no evaluable, al no existir informacion sobre el modelo subyacente.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia CC-BY-4.0: permite uso comercial y obras derivadas siempre que se atribuya la autoria, se incluya un enlace a la licencia y se indique si se han realizado cambios. No se permite aplicar medidas tecnologicas adicionales que restrinjan los derechos otorgados.
-- No debe desplegarse en entornos de produccion sin una evaluacion previa completa por parte del equipo responsable.
+- La distribución de clases esperada está dominada por frentes cálidos, fríos y ocluidos, con ejes de vaguada ocasionales; las clases menos representadas pueden tener peor rendimiento.
+- No se debe interpolar el campo de salida; se recomienda usar "Decode in original projection" dentro de Visual Weather.
+- El rendimiento depende de la escala: la model card indica que funciona generalmente mejor a escalas más gruesas.
+- No se documentan sesgos específicos, pero al entrenarse con ERA5 y análisis de NOAA y GeoSphere, hereda las convenciones y posibles sesgos de esas fuentes.
+- Riesgo de alucinación en el sentido de falsos positivos o negativos en la detección de frentes: no se publican métricas de precisión, recall ni IoU que permitan cuantificarlo.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; es necesario citar al autor y la licencia.
+- El modelo está pensado para el ecosistema Visual Weather y espera rutas y ficheros de configuración concretos (`UNetFrontSegment.json`, `front_gradient.xml`), lo que añade dependencia operativa.
+- No se documentan idiomas ni capacidades lingüísticas porque el modelo no procesa texto.
+- El repositorio registra 0 descargas y 1 like, y el tamaño figura como 0.0 GB, lo que sugiere que los metadatos pueden estar incompletos o que el artefacto no está plenamente publicado; conviene verificar la integridad de `model.onnx` antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iblsoft/AIFDS
-- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- ONNX: https://onnx.ai/
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados a este modelo en la busqueda web realizada.
+- Modelo en Hugging Face: https://huggingface.co/iblsoft/AIFDS
+- U-Net (Ronneberger et al., 2015): https://doi.org/10.1007/978-3-319-24574-4_28
+- ConvNeXt V2 (Woo et al., 2023): referencia citada en la model card, sin URL directa en la información disponible
+- SHViT: referencia citada en la model card, sin URL directa en la información disponible
+- ERA5 global reanalysis: fuente de datos de entrada citada, sin URL directa en la información disponible
+- NOAA Unified Surface Analysis Fronts: fuente de etiquetas citada, sin URL directa en la información disponible
+- GeoSphere operational surface analysis archive: fuente de etiquetas citada, sin URL directa en la información disponible
+- Papers referenciados en los tags: arxiv:2301.00808 y arxiv:2401.16456 (sin título ni URL completa en la información disponible)

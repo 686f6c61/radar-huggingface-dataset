@@ -2,82 +2,103 @@
 
 ## Resumen
 
-`MhamedRayan/devsecops-random-forest` es un artefacto de aprendizaje automatico publicado en Hugging Face por el usuario MhamedRayan. No se trata de un modelo de lenguaje ni de una red neuronal: es un clasificador binario basado en Random Forest, serializado con `joblib`, que predice el riesgo de defectos en codigo fuente a partir de 21 metricas estaticas de complejidad y tamano (LOC, complejidad ciclomatica, conteo de operadores y operandos, densidad de ramas, etc.). Forma parte de un pipeline multiagente de DevSecOps, donde ocupa el rol de "Agent 1 — Structural Risk".
+`MhamedRayan/devsecops-random-forest` es un clasificador tabular binario basado en Random Forest y entrenado con scikit-learn, publicado por el usuario MhamedRayan. Su tarea es estimar el riesgo de defecto de un modulo de software a partir de 21 metricas estaticas de codigo del dataset NASA/PROMISE PC1, a las que el pipeline anade cinco caracteristicas derivadas (densidad de complejidad, esfuerzo por linea, ratio de comentarios, densidad de ramas y reutilizacion de operandos) hasta sumar 26 columnas de entrada.
 
-El modelo se entrena sobre el dataset `data/pc1.csv`, presumiblemente derivado de los repositorios publicos NASA/PROMISE de metricas de codigo (el autor lo cita explicitamente como origen). La salida es un `struct_risk_score` continuo entre 0 y 1, acompanado de un umbral de decision fijo (`0.3183`) y un flag booleano `high_risk`. El artefacto incluye metadatos en `agent1_rf.meta.json` con dataset, semilla, umbral y mejores hiperparametros.
+El modelo forma parte de un auditor DevSecOps de tres agentes (metricas, transformer y gatekeeper) y se presenta como el primer agente, encargado de la senal estructural de riesgo. No es un modelo de lenguaje: no procesa texto libre ni genera contenido, sino vectores numericos. Su relevancia practica esta en que ejemplifica el uso de modelos tabulares ligeros dentro de pipelines de analisis estatico para priorizar revisiones de codigo, aunque el artefacto publicado tiene un alcance muy limitado (0 descargas, 0 likes, licencia sin especificar y un unico snapshot de datos sin versionar).
 
-Su relevancia es acotada y muy especifica: no compite con LLMs ni con modelos fundacionales, sino que resuelve una tarea tabular concreta de analisis estatico de codigo dentro de un sistema mayor de evaluacion de riesgo. El repositorio pesa 0.0 GB (artefacto de pocos KB), no registra descargas ni likes, y no declara licencia ni idiomas, lo que limita su uso en produccion sin revision previa.
+El artefacto es un unico fichero `model.joblib` que empaqueta el estimador, las columnas crudas, las columnas de caracteristicas y el umbral de decision. El umbral es 0,3183, ajustado mediante validacion cruzada con la metrica F2 sobre el conjunto de entrenamiento. El repositorio ocupa 0,0 GB y no incluye pesos en formatos habituales de IA generativa como safetensors o GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (clasificador binario, scikit-learn) |
-| Parametros totales | no disponible (numero de arboles e hiperparametros no publicados) |
+| Arquitectura | Random Forest (scikit-learn), clasificacion tabular binaria |
+| Parametros totales | no disponible (numero de arboles y profundidad no documentados) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 21 caracteristicas) |
-| Tipos de cuantizacion | no aplica (serializacion `joblib`) |
-| Idiomas soportados | no disponible (no procesa texto libre) |
-| Licencia | no disponible |
-| Formato de pesos | `joblib` (bundle con `model`, `raw_cols`, `feature_cols`, `threshold`) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (artefacto joblib; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | other (el autor indica que no esta especificada y pide actualizar el campo antes de publicar) |
+| Formato de pesos | joblib (`model.joblib`, bundle con `model`, `raw_cols`, `feature_cols`, `threshold`) |
+| Version | 1.0.0 (release inicial) |
+| Tarea | Clasificacion tabular binaria (defecto / sin defecto) |
+| Entrada | 21 metricas numericas crudas + 5 derivadas = 26 columnas en orden fijo |
+| Salida | `predict_proba(X)[0, 1]` como puntuacion de riesgo en [0, 1], sin calibrar |
+| Umbral de decision | 0,3183 (`high_risk = score >= 0.3183`) |
+| Semilla | 42 |
+| Datos de entrenamiento | NASA/PROMISE PC1 (`pc1.csv`), snapshot estatico sin hash de revision |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un `RandomForestClassifier` de scikit-learn empaquetado en un diccionario serializado con `joblib`. El bundle contiene cuatro claves: `model` (el estimador entrenado), `raw_cols` (las 21 columnas de entrada originales), `feature_cols` (las columnas finales tras ingenieria de caracteristicas) y `threshold` (umbral de decision, `0.3183`). El modelo consume un diccionario con 21 metricas estaticas de codigo: `loc`, `vg`, `evg`, `ivg`, `n`, `v`, `l`, `d`, `i`, `e`, `b`, `t`, `locode`, `locomment`, `loccodeandcomment`, `loblank`, `uniq_op`, `uniq_opnd`, `total_op`, `total_opnd` y `branchcount`. Las claves se normalizan (minusculas, sin espacios ni parentesis), de modo que `v(g)` e `iv(G)` colapsan a `vg` e `ivg`.
+El modelo es un Random Forest de scikit-learn para clasificacion binaria sobre datos tabulares. No hay informacion sobre el numero de arboles, la profundidad maxima, el criterio de division ni otros hiperparametros; el autor menciona que `metadata.json` refleja el dataset, el umbral y los mejores parametros, pero esos valores no aparecen en la informacion disponible. El preprocesado es determinista y explicito: se exigen las 21 metricas numericas sin valores faltantes (no se imputa nada) y se calculan cinco ratios con denominadores incrementados en uno para evitar divisiones por cero:
 
-Durante el preprocesado se calculan cinco ratios derivados de forma interna (`complexity_density`, `effort_per_loc`, `comment_ratio`, `branch_density`, `operand_reuse`), que el usuario no debe proporcionar. No hay imputacion en inferencia: cualquier clave ausente o valor no numerico provoca un error con `status: "error"` y el detalle en `reason`. El entrenamiento se realiza con `python agents/agent1_metrics.py train --data data/pc1.csv`; la semilla, el umbral y los mejores hiperparametros se documentan en `agent1_rf.meta.json`, aunque sus valores no se han publicado en la model card. No hay evidencia de validacion cruzada, calibracion probabilistica ni evaluacion con metricas (AUC, F1) en la informacion disponible.
+- `complexity_density = vg / (loc + 1)`
+- `effort_per_loc = e / (loc + 1)`
+- `comment_ratio = locomment / (loc + 1)`
+- `branch_density = branchcount / (loc + 1)`
+- `operand_reuse = total_opnd / (uniq_opnd + 1)`
+
+Las 21 metricas de entrada son `loc`, `vg`, `evg`, `ivg`, `n`, `v`, `l`, `d`, `i`, `e`, `b`, `t`, `locode`, `locomment`, `loccodeandcomment`, `loblank`, `uniq_op`, `uniq_opnd`, `total_op`, `total_opnd` y `branchcount`. El orden final de las 26 columnas de `feature_cols` debe coincidir exactamente con el documentado, lo que convierte la consistencia del esquema en un requisito duro de integracion.
+
+El entrenamiento se realizo sobre el conjunto NASA/PROMISE PC1, un corpus historico de metricas de modulos de software con etiquetas de defecto. El autor advierte que las metricas procedentes de otros lenguajes o dominios quedan fuera de distribucion. No se documenta el numero de filas, la particion train/test, el balance de clases, ni si hubo calibracion de probabilidades; de hecho, se indica explicitamente que la salida de `predict_proba` no esta calibrada. El umbral 0,3183 se selecciono optimizando F2 en validacion cruzada sobre entrenamiento, lo que sesga la decision hacia la recuperacion de positivos (defectos) a costa de precisar menos.
 
 ## Capacidades
 
-- Prediccion binaria de riesgo de defectos en codigo fuente a partir de metricas estaticas de complejidad y tamano.
-- Calculo interno de cinco ratios derivados (densidad de complejidad, esfuerzo por LOC, ratio de comentarios, densidad de ramas, reutilizacion de operandos).
-- Salida estructurada en JSON con `struct_risk_score` (float 0-1), `high_risk` (booleano), `threshold` y `status`.
-- Gestion de errores explicita: devuelve `status: "error"` y un `reason` con las caracteristicas ausentes cuando la entrada es invalida.
-- Integracion como primer agente en un pipeline multiagente de DevSecOps (el autor menciona que Agent 3 devuelve `REVIEW` si `status != "ok"`).
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes autonomos ni capacidades multilingues.
+- Clasificacion binaria tabular: estima la probabilidad de defecto de un modulo a partir de metricas estaticas de codigo.
+- Ingenieria de caracteristicas integrada en el flujo de inferencia: cinco ratios derivados calculados a partir de las 21 metricas crudas.
+- Salida con umbral configurable: devuelve la puntuacion cruda y una etiqueta booleana `high_risk` segun el umbral 0,3183.
+- Empaquetado autocontenido: el bundle joblib incluye columnas y umbral, lo que reduce el riesgo de desalineacion si se usa el wrapper de referencia.
+- Formato de salida de referencia en JSON con campos `struct_risk_score`, `high_risk`, `threshold`, `status` y `reason`.
+- Sin soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es un clasificador tabular, no un modelo generativo.
+- Sin capacidades multilingues: las entradas son numericas y no hay procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Priorizacion de revision de codigo en CI/CD: el modelo puntua cada fichero o funcion modificada en un pull request y marca como `high_risk` aquellos con `struct_risk_score >= 0.3183`, permitiendo que el pipeline exija revision manual solo en los casos criticos.
-- Puerta de calidad en pipelines de fusion: integrado como paso previo a la fusion, bloquea cambios con alta densidad de complejidad ciclomatica o bajo ratio de comentarios, reduciendo el riesgo de introducir defectos estructurales.
-- Analisis de deuda tecnica en auditorias: ejecutado sobre un repositorio completo con metricas extraidas por herramientas como `lizard` o `radon`, genera un ranking de ficheros con mayor riesgo estructural para planificar refactorizaciones.
-- Triaje en sistemas multiagente de DevSecOps: como Agent 1, alimenta a agentes posteriores (p. ej. Agent 3) con una senal cuantitativa de riesgo estructural que condiciona la decision final de `REVIEW` o aprobacion.
-- Deteccion temprana en formacion de desarrolladores: aplicado a ejercicios o proyectos academicos, identifica codigo con patrones de complejidad asociados historicamente a defectos en los datasets NASA/PROMISE.
-- Investigacion en prediccion de defectos (defect prediction): sirve como baseline reproducible para comparar con otros clasificadores (regresion logistica, XGBoost, redes neuronales) sobre el mismo conjunto de metricas.
-- Monitorizacion de salud de codigo heredado: ejecuciones periodicas sobre modulos legacy permiten detectar degradacion estructural antes de que se materialice en incidencias.
+- Priorizacion de revisiones de codigo en un pipeline de CI: tras extraer las 21 metricas con una herramienta de analisis estatico, el modelo puntua cada modulo y marca como `high_risk` los que superan 0,3183, de modo que el equipo de revision concentra el esfuerzo en los ficheros con mayor probabilidad de defecto.
+- Gatekeeper en un auditor DevSecOps de varios agentes: el modelo actua como primera senal estructural antes de pasar el codigo a un transformer o a un agente de decision, y su salida JSON encaja en un contrato de mensajes entre agentes.
+- Analisis de regresiones historicas: aplicar el modelo a snapshots de metricas de versiones antiguas para localizar modulos con riesgo persistente y contrastar con los defectos realmente registrados.
+- Screening de candidatos a pruebas unitarias: los modulos con puntuacion alta son buenos candidatos para anadir cobertura antes de un release, dado que el umbral se optimizo con F2 y favorece la recuperacion de defectos.
+- Investigacion academica sobre prediccion de defectos: el artefacto sirve como linea base reproducible (semilla 42, umbral documentado) para comparar con otros clasificadores tabulares sobre NASA/PROMISE PC1.
+- Integracion en dashboards de calidad: exponer `struct_risk_score` como metrica por modulo y seguir su evolucion entre commits, siempre que las metricas de entrada se extraigan con el mismo esquema de 21 columnas.
+- Filtrado previo en pipelines de analisis costoso: descartar o marcar modulos de bajo riesgo antes de ejecutar analisis mas caros (LLM, revision manual, pruebas dinamicas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (accuracy, precision, recall, F1, AUC) ni comparaciones con otros clasificadores sobre el dataset `pc1.csv`.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta que el umbral 0,3183 se ajusto con F2 en validacion cruzada sobre entrenamiento, sin reportar valores de precision, recall, F1, AUC ni matriz de confusion. Tampoco se indica el numero de arboles ni el tiempo de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB. El artefacto es un Random Forest serializado con `joblib` de pocos KB; cabe holgadamente en memoria RAM de cualquier maquina.
-- GPU recomendadas: ninguna. La inferencia se ejecuta en CPU; no requiere aceleracion por hardware.
-- Cabe en cualquier GPU consumer (o en ninguna): el modelo no usa GPU.
-- Opciones de despliegue: script Python con scikit-learn y `joblib` (`predict_struct_risk`), o exposicion como microservicio (FastAPI, Flask) dentro del pipeline DevSecOps.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por la naturaleza del modelo (Random Forest tabular), la latencia esperada por inferencia es del orden de microsegundos a milisegundos en CPU, aunque no se han publicado mediciones.
+- VRAM: no aplica en el sentido habitual; el modelo es un Random Forest de scikit-learn que se ejecuta en CPU. El consumo de memoria depende del numero de arboles y de su profundidad, datos que no se han publicado.
+- GPU recomendadas: no aplica; scikit-learn no acelera Random Forest en GPU de forma nativa.
+- GPU de consumo: irrelevante para este artefacto; cualquier CPU moderna es suficiente para un modelo de este tipo, aunque no se dispone de mediciones de latencia.
+- Opciones de despliegue: carga directa con `joblib.load` en Python, servido mediante un wrapper propio (el autor describe un wrapper de referencia que devuelve JSON), o exposicion como microservicio con FastAPI o similar. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos tabulares de scikit-learn.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de prediccion de defectos sobre metricas NASA/PROMISE, ni datos de rendimiento que permitan una comparacion cuantitativa con alternativas como regresion logistica, XGBoost o redes neuronales tabulares.
+| Modelo | Tipo | Entrada | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MhamedRayan/devsecops-random-forest | Random Forest (scikit-learn) | 26 caracteristicas tabulares | no aplica | other (sin especificar) | Hugging Face, 0 descargas |
+| Clasificadores tabulares de scikit-learn (p. ej. GradientBoostingClassifier, LogisticRegression) | Arboles / lineal | Tabular | no aplica | BSD-3-Clause (scikit-learn) | Libreria estandar, ampliamente disponible |
+| XGBoost / LightGBM sobre NASA/PROMISE PC1 | Gradient boosting | Tabular | no aplica | Apache-2.0 / MIT | Librerias estandar, ampliamente disponibles |
+| Modelos de lenguaje para revision de codigo (p. ej. CodeLlama, Qwen-Coder) | Transformer generativo | Texto de codigo | Miles de tokens | Licencias abiertas variables | Hugging Face |
+
+La comparativa con modelos de lenguaje no es homogenea: este artefacto no lee codigo fuente, solo metricas numericas previamente extraidas. Frente a otros clasificadores tabulares, la diferencia practica es el empaquetado (bundle joblib con columnas y umbral) y el umbral ajustado con F2, no una arquitectura novedosa. No se dispone de datos de rendimiento comparativo con ninguna de las alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay autorizacion explicita de uso comercial; debe contactarse con el autor antes de integrarlo en produccion.
-- Modelo sin calibracion: el autor advierte que `struct_risk_score` es una puntuacion no calibrada, por lo que no debe interpretarse como probabilidad.
-- Dependencia estricta del esquema de entrada: no hay imputacion; cualquier clave ausente o valor no numerico devuelve error, lo que obliga a validar y normalizar las metricas antes de la llamada.
-- Ausencia de metricas de evaluacion publicadas: no se puede verificar su rendimiento real ni su capacidad de generalizacion fuera del dataset de entrenamiento.
-- Riesgo de sesgo de dataset: entrenado sobre `data/pc1.csv` (presumiblemente NASA/PROMISE), cuyos proyectos, lenguajes y epocas pueden no representar codebases modernos (TypeScript, Rust, Go, etc.).
-- Sin mantenimiento ni adopcion: 0 descargas, 0 likes y un unico commit; no hay garantia de soporte, actualizaciones ni correccion de errores.
-- No es un LLM: no procesa lenguaje natural, no genera texto y no debe confundirse con un modelo fundacional; su uso esta limitado a clasificacion tabular de metricas de codigo.
-- Umbral fijo (`0.3183`) sin justificacion publicada: puede no ser adecuado para dominios distintos al de entrenamiento.
+- Licencia sin especificar: el propio autor indica que el campo `license` debe actualizarse antes de publicar. No hay autorizacion explicita para uso comercial, por lo que no debe desplegarse en produccion sin aclarar la licencia.
+- Dominio restringido: entrenado solo con NASA/PROMISE PC1; las metricas de otros lenguajes o dominios quedan fuera de distribucion, segun el propio autor.
+- Snapshot de datos sin versionar: el dataset es una copia estatica de `pc1.csv` sin hash de revision, lo que dificulta la reproducibilidad exacta.
+- Probabilidades sin calibrar: `predict_proba` no esta calibrada, de modo que el valor 0,3183 no debe interpretarse como una probabilidad real de defecto, sino como un punto de corte operativo.
+- Umbral optimizado con F2: favorece el recall sobre la precision; en produccion puede generar falsos positivos y ruido en la revision.
+- Esquema de entrada rigido: exige exactamente 26 columnas en un orden concreto y no imputa valores faltantes; cualquier metrica ausente o no numerica provoca fallo.
+- Sin informacion sobre hiperparametros ni tamano del bosque: no se puede estimar el coste de memoria ni la latencia a partir de la documentacion.
+- Riesgo de alucinacion: no aplica como tal, pero si existe riesgo de extrapolacion silenciosa cuando las metricas de entrada se salen del rango visto en entrenamiento.
+- Senales de baja madurez del artefacto: 0 descargas, 0 likes, repositorio de 0,0 GB, version 1.0.0 inicial y ausencia de tests o evaluacion publicada.
+- Sin soporte multilingue ni de texto: no debe usarse para analizar codigo fuente directamente ni para tareas de generacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MhamedRayan/devsecops-random-forest
-- Codigo de entrenamiento e inferencia (referenciado en la model card): `agents/agent1_metrics.py`
-- Test del agente: `test_agent1.py`
-- Metadatos del modelo: `agent1_rf.meta.json`
-- Dataset de entrenamiento: `data/pc1.csv` (no incluido en el repositorio de Hugging Face)
-- Repositorios NASA/PROMISE (origen citado de las metricas): no disponible enlace directo en la informacion proporcionada
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos.

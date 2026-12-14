@@ -2,118 +2,116 @@
 
 ## Resumen
 
-Karar-4B-GGUF es la versión cuantizada en formato GGUF de Karar-4B, un modelo de lenguaje pequeno (4.205.751.296 parametros) desarrollado por Eschatia Labs, un laboratorio independiente sin animo de lucro liderado por Mert Kaya. A diferencia de un LLM generativo al uso, Karar-4B esta especializado en clasificacion de texto y toma de decisiones estructuradas: recibe un estado (texto de entrada) y un conjunto de preguntas con opciones, y devuelve la opcion seleccionada junto con una distribucion de probabilidad calibrada. Su proposito es actuar como capa de enrutamiento, etiquetado y triaje en turco, ejecutable en CPU.
+Karar-4B-GGUF es la version cuantizada en formato GGUF de Karar-4B, un modelo de lenguaje pequeno (4.205.751.296 parametros) desarrollado por Eschatia Labs, un laboratorio de investigacion independiente sin animo de lucro, y publicado en Hugging Face por el usuario mertkayacs. El modelo esta disenado especificamente para tareas de clasificacion de texto y toma de decisiones ("decisiones" en turco) en turco e ingles, con enfasis en inferencia local sobre CPU mediante llama.cpp.
 
-El modelo forma parte del proyecto JevAlt, que agrupa modelos de decision pequenos para ingles, turco y aleman. La version GGUF esta pensada para inferencia local en llama.cpp, Ollama y LM Studio, con un consumo de RAM de 3,03 GB en la cuantizacion Q4_K_M a 4k de contexto. La licencia Apache-2.0 y su tamano contenido lo hacen adecuado para despliegues on-device y entornos sin GPU.
+El modelo se presenta como un "small language model" orientado a routing, etiquetado y triaje en turco. Su proposito principal es seleccionar entre opciones predefinidas (por ejemplo, asignar un ticket de soporte a un equipo concreto: Facturacion, Soporte tecnico, Ventas o Cuenta) y devolver probabilidades calibradas por opcion. La model card reporta una precision del 96.8% en precision completa sobre decisiones turcas retenidas del pipeline de entrenamiento, frente al 87.1% de Kev-4B.
 
-La relevancia actual reside en la combinacion de tres factores: cuantizacion lista para produccion, un servidor especifico (JevAlt) que expone probabilidades calibradas en lugar de texto generado, y una evaluacion explicita de la concordancia entre cuantizaciones frente al modelo de precision completa. No obstante, el autor advierte que las instrucciones plantadas, el texto largo irrelevante y la aritmetica de fechas siguen siendo casos de fallo.
+La relevancia actual del modelo radica en su enfoque en despliegue on-device: la version Q4_K_M ocupa 2.71 GB y alcanza un pico de 3.03 GB de RAM con contexto de 4k, lo que permite ejecutarlo en maquinas sin GPU dedicada. La licencia Apache-2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Karar-4B; sin detalle de arquitectura en la informacion proporcionada) |
+| Arquitectura | no disponible (modelo base de tipo transformer, detalles no especificados en la informacion proporcionada) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 4k evaluado en las mediciones de RAM; longitud maxima no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 |
-| Idiomas soportados | turco (tr), ingles (en) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 4k (mencionado en las mediciones de RAM: "4k context") |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (GGUF) |
+| Idiomas soportados | Turco (tr), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Karar-4B en la informacion proporcionada: no se especifica si es un transformer denso, el numero de capas, la dimension oculta ni los mecanismos de atencion. Lo que si se documenta es su funcionamiento como modelo de decision: el servidor JevAlt lee las probabilidades del siguiente token a traves de llama-cpp-python y aplica un fichero `calibration.json` para producir decisiones calibradas sobre un conjunto de opciones predefinidas.
+La informacion proporcionada no detalla la arquitectura interna del modelo base Karar-4B (tipo de transformer, atencion, capas, etc.). Se sabe que el modelo tiene 4.205.751.296 parametros y que fue entrenado por Eschatia Labs con datos del dataset `mertkayacs/jevalt-data` (tambien referenciado como `eschatialabs/jevalt-data`). El pipeline declarado es `text-classification` y el proyecto JevAlt se describe como "Small Decision Models for English, Turkish and German", aunque la model card de esta version solo declara soporte para turco e ingles.
 
-El entrenamiento se realizo sobre el dataset `mertkayacs/jevalt-data`, y los resultados de evaluacion se publican en `mertkayacs/jevalt-bench`. El autor indica que la precision del modelo de precision completa es del 96,8% frente al 87,1% de Kev-4B en decisiones turcas retenidas del pipeline de datos de entrenamiento. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se realizo con imatrix, segun los tags del repositorio.
+La innovacion tecnica destacable es el enfoque de "decision model": el servidor JevAlt lee las probabilidades del siguiente token a traves de llama-cpp-python y aplica un fichero `calibration.json` para producir decisiones calibradas. El autor recomienda reajustar la calibracion con datos propios antes de fijar umbrales. No se especifica en la informacion disponible si hubo RLHF, DPO u otras tecnicas de alineacion, ni el numero de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de texto y toma de decisiones estructuradas: selecciona una opcion entre varias a partir de un estado y un conjunto de preguntas con criterios.
-- Salida con probabilidades calibradas por opcion mediante el servidor JevAlt (no disponible en llama.cpp, Ollama o LM Studio en modo chat, que devuelven texto generado).
-- Enrutamiento y triaje: asignacion de tickets o solicitudes a equipos (facturacion, soporte tecnico, ventas, cuenta) segun el ejemplo del widget.
-- Etiquetado de texto en turco e ingles.
-- Modo `reasoning` configurable (activado/desactivado) y opcion de absteccion (`abstain`) en la peticion.
-- Inferencia en CPU sin GPU, con consumo medido de 3,03 GB de RAM en Q4_K_M a 4k de contexto.
-- Integracion con llama.cpp, Ollama (`ollama run mertkayacs/karar-4b`), LM Studio y el servidor JevAlt.
-- No se documentan capacidades de generacion libre, codigo, matematicas, vision, audio ni tool calling.
+- Clasificacion de texto y seleccion entre opciones predefinidas (decisiones de tipo "choice") con probabilidades por opcion.
+- Routing, etiquetado y triaje en turco (caso de uso explicito en la model card).
+- Generacion de texto conversacional (la libreria GGUF y los endpoints de chat de llama.cpp, Ollama y LM Studio devuelven texto generado).
+- Modo de razonamiento configurable: la interfaz de ejemplo incluye un campo `reasoning` con valor "off", lo que sugiere soporte de modo de razonamiento desactivable.
+- Mecanismo de absteccion: la interfaz de ejemplo incluye un campo `abstain` booleano.
+- Soporte multilingue limitado a turco e ingles.
+- No se menciona soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto de la reclamacion y una pregunta de eleccion con criterios por equipo (facturacion, soporte tecnico, ventas, cuenta) y devuelve la opcion con mayor probabilidad. El ejemplo del widget muestra una reclamacion de doble cobro asignada a "Fatura" con 0,9135 de confianza.
-- Enrutamiento en atencion al cliente: clasificacion de mensajes entrantes hacia el departamento correcto antes de que un agente humano los procese, reduciendo el tiempo de primera respuesta.
-- Etiquetado de corpus en turco: clasificacion por lotes de documentos o resenas en categorias predefinidas, ejecutable en CPU y sin dependencia de APIs externas.
-- Moderacion y priorizacion: asignacion de solicitudes a colas de distinta urgencia segun criterios definidos en la pregunta de eleccion.
-- Despliegue on-device: integracion en aplicaciones de escritorio o entornos con recursos limitados gracias a los 3,03 GB de RAM pico en Q4_K_M, sin necesidad de GPU.
-- Clasificacion en pipelines de datos: uso como paso previo de filtrado o enriquecimiento en procesos ETL, con la salida calibrada permitiendo fijar umbrales de confianza.
-- Investigacion sobre calibracion: el modelo y su servidor sirven como banco de pruebas para estudiar la relacion entre cuantizacion y calibracion de probabilidades, dado que el autor publica los gaps de probabilidad por cuantizacion.
+- Triaje de tickets de soporte: el modelo clasifica solicitudes de clientes en categorias como Facturacion, Soporte tecnico, Ventas o Cuenta. La model card incluye un ejemplo real con un ticket en turco sobre un cobro duplicado, donde el modelo asigna 0.913536 de probabilidad a "Fatura". Es adecuado por su entrenamiento especifico en decisiones turcas y su calibracion por opcion.
+- Routing de correos o mensajes en atencion al cliente: con un contexto de 4k tokens y la capacidad de seleccion entre opciones, puede enrutar conversaciones entrantes al departamento correcto en un flujo automatizado.
+- Etiquetado de contenido en turco: clasificacion de documentos o publicaciones en categorias predefinidas, aprovechando que el modelo devuelve probabilidades calibradas para fijar umbrales de confianza.
+- Inferencia local en dispositivos sin GPU: con 3.03 GB de pico de RAM en Q4_K_M y contexto de 4k, puede ejecutarse en portatiles o servidores CPU modestos mediante llama.cpp u Ollama, sin depender de la nube.
+- Clasificacion en pipelines de datos: integracion via el servidor JevAlt (`/v1/systemone`) o mediante llama-cpp-python para procesar lotes de decisiones sobre datos turcos.
+- Prototipado de asistentes de decision en turco: el modelo puede servir como componente de seleccion en flujos multi-paso donde la autorizacion y la logica de negocio se mantienen fuera del modelo, tal como recomienda el autor.
 
 ## Benchmarks y rendimiento
 
+La model card reporta los siguientes datos de rendimiento y verificacion de cuantizacion:
+
 | Metrica | Valor |
 |---|---|
-| Precision, Karar-4B precision completa | 96,8% |
-| Precision, Kev-4B (comparativa del autor) | 87,1% |
-| Concordancia Q4_K_M con precision completa (opcion seleccionada) | 96,7% |
-| Concordancia Q5_K_M con precision completa | 100,0% |
-| Concordancia Q8_0 con precision completa | 100,0% |
-| Gap maximo de probabilidad, Q4_K_M | 0,1430 |
-| Gap maximo de probabilidad, Q5_K_M | 0,1154 |
-| Gap maximo de probabilidad, Q8_0 | 0,0396 |
-| Segundos por peticion, Q4_K_M | 15,74 |
-| Segundos por peticion, Q5_K_M | 28,17 |
-| Segundos por peticion, Q8_0 | 18,56 |
-| RAM pico, Q4_K_M (4k contexto) | 3,03 GB |
-| RAM pico, Q5_K_M | 3,39 GB |
-| RAM pico, Q8_0 | 4,77 GB |
+| Precision completa (Karar-4B) en decisiones turcas retenidas | 96.8% |
+| Precision completa (Kev-4B) en las mismas decisiones | 87.1% |
+| Acuerdo de opcion seleccionada Q4_K_M vs precision completa | 96.7% (sobre 61 decisiones de validacion) |
+| Acuerdo de opcion seleccionada Q5_K_M vs precision completa | 100.0% (sobre 61 decisiones de validacion) |
+| Acuerdo de opcion seleccionada Q8_0 vs precision completa | 100.0% (sobre 61 decisiones de validacion) |
+| Brecha maxima de probabilidad Q4_K_M | 0.1430 |
+| Brecha maxima de probabilidad Q5_K_M | 0.1154 |
+| Brecha maxima de probabilidad Q8_0 | 0.0396 |
+| Segundos por peticion Q4_K_M | 15.74 |
+| Segundos por peticion Q5_K_M | 28.17 |
+| Segundos por peticion Q8_0 | 18.56 |
+| Pico de RAM Q4_K_M | 3.03 GB |
+| Pico de RAM Q5_K_M | 3.39 GB |
+| Pico de RAM Q8_0 | 4.77 GB |
 
-La concordancia se midio sobre 61 decisiones de validacion por cuantizacion, por lo que el autor la describe como una comprobacion de cuantizacion y no como una puntuacion de benchmark. Las mediciones de RAM y velocidad se realizaron en una maquina de Hugging Face con 8 vCPU, 4 hilos, contexto de 4k, sin mmap y con repacking activado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las mediciones de RAM y velocidad se realizaron en una maquina de Hugging Face con 8 vCPU, 4 hilos, contexto de 4k, sin mmap y con repacking activado. El autor advierte que el acuerdo de opcion seleccionada es una comprobacion de cuantizacion, no una puntuacion de benchmark, y que mas precision no garantiza mayor acuerdo en una muestra tan pequena (61 decisiones).
 
 ## Requisitos de hardware
 
-- RAM pico medida: 3,03 GB (Q4_K_M), 3,39 GB (Q5_K_M) y 4,77 GB (Q8_0), con contexto de 4k, sin mmap y repacking activado.
-- Tamano de fichero: 2,71 GB (Q4_K_M), 3,08 GB (Q5_K_M) y 4,48 GB (Q8_0).
-- Inferencia en CPU: las mediciones se realizaron en una maquina de 8 vCPU con 4 hilos; no se requiere GPU.
-- GPU: no se documentan requisitos ni recomendaciones de GPU (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
-- Cabe en cualquier equipo consumer con al menos 4 GB de RAM libre para Q4_K_M; para Q8_0 se recomienda disponer de al menos 5 GB libres.
-- Opciones de despliegue: llama.cpp, Ollama (`ollama run mertkayacs/karar-4b`), LM Studio y el servidor JevAlt (`jevalt serve`), que es el unico que expone la API de decisiones calibradas en `http://127.0.0.1:8000/v1/systemone`.
-- Latencia medida: 15,74 s por peticion en Q4_K_M, 28,17 s en Q5_K_M y 18,56 s en Q8_0, en el hardware descrito. No se documenta throughput.
+- VRAM/RAM estimada para inferencia: Q4_K_M 3.03 GB de pico de RAM, Q5_K_M 3.39 GB, Q8_0 4.77 GB (medido en CPU con contexto de 4k).
+- GPU recomendadas: no se especifican en la informacion disponible; el modelo esta orientado a ejecucion en CPU.
+- Cabe en GPU de consumo: si, por tamano (2.71 GB el fichero Q4_K_M), aunque no hay datos de rendimiento en GPU en la informacion proporcionada.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run mertkayacs/karar-4b`), LM Studio, Docker Hub (`mertkayacs/karar-4b`), y el servidor JevAlt (`pip install "jevalt[serve,gguf]"` y `jevalt serve`). El servidor JevAlt expone `http://127.0.0.1:8000/v1/systemone` y aplica `calibration.json`.
+- Latencia y throughput: 15.74 s por peticion con Q4_K_M, 28.17 s con Q5_K_M y 18.56 s con Q8_0, medido en 8 vCPU con 4 hilos y contexto de 4k.
+- Configuracion de carga recomendada por el autor: sin mmap y con repacking activado ("no mmap, repack on").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision (decisiones turcas) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Karar-4B-GGUF | 4.205.751.296 | 4k evaluado | 96,8% (precision completa) | Apache-2.0 | GGUF |
-| Kev-4B | no disponible | no disponible | 87,1% | no disponible | no disponible |
-| Otros modelos de clasificacion turca | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Karar-4B-GGUF (Q4_K_M) | 4.205.751.296 | 4k | 96.8% precision completa; 96.7% acuerdo de cuantizacion | Apache-2.0 | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
+| Kev-4B | no disponible | no disponible | 87.1% en decisiones turcas retenidas | no disponible | no disponible |
+| Karar-4B (precision completa) | 4.205.751.296 | no disponible | 96.8% en decisiones turcas retenidas | Apache-2.0 | Hugging Face (`eschatialabs/Karar-4B`) |
 
-La unica comparacion publicada por el autor es frente a Kev-4B, con una diferencia de 9,7 puntos porcentuales a favor de Karar-4B en precision completa. No se dispone de informacion sobre otros modelos comparables de la misma categoria y tamano en la informacion proporcionada.
+La unica comparativa directa en la informacion disponible es con Kev-4B, otro modelo del mismo proyecto JevAlt, que obtiene 87.1% frente al 96.8% de Karar-4B en precision completa. No se dispone de datos de otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Las instrucciones plantadas (prompt injection) siguen siendo un caso de fallo documentado; el autor recomienda mantener la autorizacion fuera del modelo.
-- El texto largo irrelevante degrada el rendimiento.
-- La aritmetica de fechas es un caso de fallo reconocido.
-- La calibracion debe reajustarse sobre datos propios antes de fijar umbrales de decision; la calibracion por defecto puede no transferir a otros dominios.
-- La concordancia de cuantizacion se midio sobre solo 61 decisiones por cuantizacion, muestra pequena que el propio autor califica como comprobacion y no como benchmark.
-- Mayor precision no garantiza mayor concordancia en esa muestra pequena (Q4_K_M obtuvo 96,7% y Q5_K_M el 100,0%).
-- El modelo esta orientado a turco e ingles; no se documenta soporte de otros idiomas.
-- En llama.cpp, Ollama y LM Studio en modo chat se obtiene texto generado, no decisiones calibradas; para la API de decisiones es necesario el servidor JevAlt.
-- No se documentan sesgos conocidos en la informacion proporcionada.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda verificar las condiciones del modelo base y del dataset de entrenamiento.
-- No se dispone de informacion sobre la robustez del modelo fuera del dominio de los datos de entrenamiento.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: el autor identifica como casos de fallo las instrucciones plantadas ("planted instructions"), el texto largo irrelevante y la aritmetica de fechas.
+- Limitaciones de contexto o idioma: el contexto es de 4k tokens; el soporte multilingue se limita a turco e ingles.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; el proyecto cita a Mert Kaya (2026) y Eschatia Labs.
+- Caveats para produccion: el autor recomienda reajustar la calibracion con datos propios antes de fijar umbrales; la autorizacion debe mantenerse fuera del modelo; los endpoints de chat de llama.cpp, Ollama y LM Studio devuelven texto generado, por lo que para decisiones calibradas hay que usar el servidor JevAlt.
+- El acuerdo de cuantizacion se midio sobre solo 61 decisiones de validacion, muestra pequena que limita la fiabilidad de la comparativa entre cuantizaciones.
+- El modelo esta orientado a tareas de decision y clasificacion, no a generacion abierta de proposito general.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mertkayacs/Karar-4B-GGUF
-- Modelo base de precision completa: https://huggingface.co/mertkayacs/Karar-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/mertkayacs/jevalt-data
-- Resultados de benchmark: https://huggingface.co/datasets/mertkayacs/jevalt-bench
+- Hugging Face (esta version GGUF): https://huggingface.co/mertkayacs/Karar-4B-GGUF
+- Modelo base en precision completa: https://huggingface.co/eschatialabs/Karar-4B
+- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
+- Dataset de entrenamiento: https://huggingface.co/datasets/eschatialabs/jevalt-data
+- Resultados de benchmark: https://huggingface.co/datasets/eschatialabs/jevalt-bench
 - Pagina de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
-- Repositorio GitHub de JevAlt: https://github.com/mertkayacs/jevalt
 - Pagina del proyecto: https://jevalt.mertkayacs.com/models/karar-4b/
+- Ollama: https://ollama.com/mertkayacs/karar-4b
+- LM Studio: https://lmstudio.ai/mertkayaai/karar-4b
+- Docker Hub: https://hub.docker.com/r/mertkayacs/karar-4b
+- ModelScope: https://www.modelscope.ai/models/mertkayaai/Karar-4B-GGUF
+- Kaggle: https://www.kaggle.com/models/mertilovski/jevalt
 - Demo Emberwick: https://emberwick.mertkayacs.com
-- Pagina del autor: https://mertkayacs.com
 - Eschatia Labs: https://eschatialabs.com
-- Pagina en Ollama: https://ollama.com/mertkayacs/karar-4b
-- Informe de exportacion: https://huggingface.co/mertkayacs/Karar-4B-GGUF/blob/main/export-report.json
+- Sitio del autor: https://mertkayacs.com

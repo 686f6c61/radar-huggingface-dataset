@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "urktv/urktv-align-cmn",
+  "slug": "urktv-urktv-align-cmn",
+  "author": "urktv",
+  "url": "https://huggingface.co/urktv/urktv-align-cmn",
+  "created_at": "2026-12-14T14:07:47.000Z",
+  "updated_at": "2026-12-14T14:15:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "forced-alignment",
+    "lyrics-alignment",
+    "ctc",
+    "singing-voice",
+    "karaoke",
+    "zh",
+    "base_model:csukuangfj/sherpa-onnx-zipformer-ctc-small-zh-2025-07-16",
+    "base_model:finetune:csukuangfj/sherpa-onnx-zipformer-ctc-small-zh-2025-07-16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 429586250,
+  "storage_human": "430 MB",
+  "context_length": null,
+  "base_model": "csukuangfj/sherpa-onnx-zipformer-ctc-small-zh-2025-07-16, csukuangfj/sherpa-onnx-zipformer-ctc-zh-2025-07-03",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,117 +2,116 @@
 
 ## Resumen
 
-TSUMIKI-27B (v2) es un adaptador LoRA de rango 32 (`alpha=64`, `dropout=0.05`) sobre el modelo base denso Qwen/Qwen3.8-27B, desarrollado por el grupo Keio-CSG (Kentaro Yoshioka, Universidad de Keio). No es un modelo de proposito general: esta especializado en generacion de layout de circuitos integrados analogicos sobre el PDK abierto SkyWater SKY130 (1.8 V), una tarea de EDA (Electronic Design Automation) tradicionalmente reservada a herramientas propietarias y a ingenieros humanos.
+TSUMIKI-27B (v3.0) es un adaptador LoRA sobre el modelo base Qwen/Qwen3.8-27B, desarrollado por el grupo Keio-CSG, especializado en la generación de layouts de circuitos integrados analógicos. El adaptador se entrena sobre netlists abiertos de SkyWater SKY130 a 1,8 V mediante un proceso de auto-juego guiado por verificador local y aprendizaje por refuerzo con Dr.GRPO. Resuelve un problema muy concreto: automatizar la síntesis física de celdas y subsistemas analógicos cumpliendo reglas de diseño (DRC), coincidencia de esquemático (LVS) y restricciones eléctricas verificadas con extracción RC y simulación ngspice.
 
-El adaptador se entrena con SFT de 12k ejemplos sin truncamiento, una fase de SFT de "thinking" restringida a reparacion, y RL multi-iteracion con Dr.GRPO usando recompensas de verificadores reales (Magic DRC, Netgen LVS y ngspice con RC-PEX post-layout). Se publica junto a un paper (arXiv:2612.03056), un benchmark abierto de 195 tareas SKY130 y un API v1.0 para evaluacion reproducible.
+El modelo se distribuye como adaptador PEFT (r=32, alpha=64) que debe cargarse junto al base Qwen3.8-27B; el repositorio pesa 1,9 GB y la licencia es Apache-2.0. El autor publica además una variante fusionada en Block-FP8 y una variante compacta de 9B para una sola GPU. La relevancia actual radica en que demuestra que un modelo abierto de 27B con un adaptador especializado puede acercarse a modelos propietarios de primera línea en tareas de EDA analógica, manteniendo el despliegue en local con una o dos GPU.
 
-Su relevancia es doble: por un lado demuestra que un modelo abierto de 27B con un adaptador compacto (1.3 GB) puede acercarse a modelos frontera en una tarea de ingenieria altamente especializada; por otro, ofrece una alternativa que corre en 1-2 GPUs locales, lo que permite desplegarlo "detras del cortafuegos de la fundicion" sin enviar propiedad intelectual a APIs en la nube.
+La evaluación se realiza sobre un benchmark propio de 253 tareas y 154 familias disjuntas, con un verificador unificado que combina Magic DRC, Netgen LVS, densidad de área activa, extracción RC y simulación post-layout, lo que permite comparar de forma reproducible contra modelos en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer denso (modelo base Qwen/Qwen3.8-27B) |
-| Parametros totales | 27B en el modelo base; el adaptador LoRA ocupa 1.3 GB en disco |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.384 tokens (configuracion recomendada en el quickstart de vLLM con `--max-model-len 16384`) |
-| Tipos de cuantizacion | No disponible en la model card; existe una variante FP8 pre-fusionada (`keio-csg/tsumiki-27b-fp8`, 27,6 GiB) |
-| Idiomas soportados | No disponible de forma explicita; la model card menciona edicion de layout en lenguaje natural bilingue (NL_EDIT_16) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder (base Qwen/Qwen3.8-27B) |
+| Parametros totales | 27B (modelo base); adaptador LoRA con r=32, alpha=64 (número exacto de parámetros del adaptador no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16.384 tokens (configuración recomendada en el ejemplo de vLLM; límite nativo del base no disponible) |
+| Tipos de cuantizacion | Block-FP8 en la release fusionada `tsumiki-27b-fp8`; otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); variante FP8 fusionada en safetensors |
+| Formato de pesos | safetensors (PEFT/adapter_model.safetensors); release fusionada en Block-FP8 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.8-27B, un transformer denso de 27B parametros. El LoRA usa rango 32, alpha 64 y dropout 0.05, y se entrena en tres fases: (1) SFT de 12k ejemplos con truncamiento cero sobre circuitos SKY130 1.8 V abiertos; (2) SFT de modo "thinking" restringido exclusivamente a reparacion (el modelo solo razona cuando corrige un layout fallido, no en la generacion inicial); (3) RL multi-iteracion con Dr.GRPO, donde la recompensa proviene de verificadores reales: Magic DRC, Netgen LVS, ngspice con RC-PEX post-layout, sintesis multi-bloque dura y edicion de layout en lenguaje natural bilingue.
+El adaptador se aplica sobre Qwen/Qwen3.8-27B, un transformer decoder de 27.000 millones de parámetros. El LoRA usa rango 32 y alpha 64, lo que concentra la especialización en un subconjunto reducido de pesos sin alterar el modelo base. El entrenamiento se realiza sobre netlists abiertos de SkyWater SKY130 a 1,8 V, con un bucle de auto-juego guiado por verificador local (el propio verificador valida DRC, LVS y restricciones geométricas y eléctricas) combinado con aprendizaje por refuerzo mediante Dr.GRPO. Este esquema permite generar datos de entrenamiento sin anotación humana, usando la corrección del verificador como señal de recompensa.
 
-La innovacion tecnica destacable es el "souping" de checkpoints mediante ΔW-SVD de rango 32 exacto, que combina varios checkpoints de RL en el espacio de la actualizacion de pesos (ΔW) preservando el rango del adaptador. El resultado es un adaptador de 1.3 GB que se sirve con `--enable-lora --max-lora-rank 32` en vLLM sobre el modelo base, sin necesidad de fusionar pesos, y que puede convivir con otros adaptadores sobre la misma instancia base.
+La innovación principal es el acoplamiento estrecho entre generación y verificación física: el modelo aprende a producir layouts que pasan comprobaciones reales de EDA (Magic DRC, Netgen LVS, densidad de área activa, extracción RC de umbral cero y simulación ngspice post-layout). El benchmark asociado consta de 253 tareas repartidas en 154 familias disjuntas, con presupuesto de 4 ejecuciones y hasta 5 rondas por tarea bajo una máscara plana única. El autor indica que el adaptador se evaluó con modo de razonamiento `repair_only` y que existe una variante fusionada Block-FP8 para despliegue autónomo.
 
 ## Capacidades
 
-- Generacion de layout de circuitos analogicos SKY130: produce geometria GDS a partir de una especificacion de tarea (JSON) y documentacion del API v1.0.
-- Razonamiento de reparacion: modo "thinking" activado solo en rondas de reparacion (`--thinking-mode repair_only`), guiado por errores de DRC/LVS/simulacion.
-- Verificacion iterativa: el modelo opera en bucles de hasta 5 rondas con recompensa de verificadores (Magic, Netgen, ngspice), no en generacion de un solo tiro.
-- Sintesis jerarquica multi-bloque: capaz de descomponer subsistemas de 58-110 dispositivos en hojas y coordinar su generacion.
-- Edicion de layout en lenguaje natural bilingue: modificaciones sobre un layout existente descritas en NL (tarea NL_EDIT_16).
-- Post-layout RC-PEX: razona sobre parásitos extraidos y ajusta en consecuencia (track RC-PEX con ngspice).
-- Tool calling / function calling: no documentado de forma explicita en la model card; el API v1.0 actua como interfaz estructurada, pero no se describe soporte generico de function calling.
-- Capacidades multilingues: no disponibles de forma general; solo se documenta edicion bilingue de layout.
+- Generación de código específico de dominio: layouts de circuitos integrados analógicos en SKY130, incluyendo celdas Leaf y subsistemas jerárquicos.
+- Razonamiento multi-paso con reparación iterativa: el modo `repair_only` permite corregir layouts que fallan DRC o LVS en rondas sucesivas.
+- Cumplimiento de restricciones físicas y eléctricas verificables: DRC, LVS, densidad de área activa y simulación post-layout con ngspice.
+- Soporte de tool calling / function calling: no documentado explícitamente en la información disponible.
+- Capacidades de agente autónomo: el bucle de auto-juego y el presupuesto de llamadas por tarea sugieren uso agéntico, aunque no se detalla una API de agentes formal.
+- Capacidades multilingües: no disponibles.
+- Capacidad especial: adaptador especializado en EDA analógica, no un modelo generalista; hereda las capacidades del base Qwen3.8-27B fuera del dominio.
 
 ## Casos de uso
 
-- Generacion de layouts analogicos en SKY130 para prototipado academico: el modelo produce GDS verificables con DRC/LVS a partir de una especificacion, lo que acelera la exploracion de disenos en cursos y proyectos de investigacion con PDK abierto.
-- Reparacion automatica de layouts fallidos: integrado en un bucle con Magic/Netgen/ngspice, el modelo recibe el error de verificacion y propone correcciones en modo "thinking" restringido a reparacion, reduciendo el trabajo manual de depuracion.
-- Sintesis jerarquica de subsistemas: para bloques de 58-110 dispositivos, el modelo descompone en hojas, las genera por separado y las compone, con una tasa de exito del 81,2% (13/16) en el track Hard-16.
-- Edicion de layout por lenguaje natural: un ingeniero describe un cambio ("mueve el par diferencial 0,2 um a la derecha y aumenta el W del espejo") y el modelo aplica la modificacion sobre un GDS existente, util para iteraciones rapidas.
-- Verificacion post-layout con RC-PEX: el modelo ajusta el layout para cumplir restricciones de parásitos extraidos y valida con ngspice, adecuado para disenos sensibles a matching y ruido.
-- Despliegue on-premise en entorno confidencial: al correr en 1-2 GPUs locales con pesos abiertos (Apache-2.0), permite generar layouts de circuitos propietarios sin enviar la especificacion a APIs en la nube, cumpliendo el requisito de "detras del cortafuegos de la fundicion".
-- Evaluacion reproducible de agentes EDA: el benchmark de 195 tareas y el API v1.0 permiten comparar modelos (abiertos o en la nube) bajo un protocolo identico de 4 ejecuciones x 5 rondas.
+- Síntesis automática de celdas analógicas: el modelo genera layouts de celdas Leaf que pasan DRC y LVS, adecuado para bibliotecas de celdas en SKY130 y para reducir el trabajo manual de dibujo.
+- Reparación de layouts existentes: con el modo `repair_only`, se puede integrar en un flujo que detecte violaciones DRC/LVS y pida al modelo correcciones iterativas, aprovechando su entrenamiento con verificador.
+- Exploración de espacio de diseño en subsistemas: la evaluación jerárquica Subsystem-16 (12/16 en Bo4) muestra utilidad para componer bloques de mayor tamaño a partir de celdas verificadas.
+- Verificación eléctrica post-layout asistida: el modelo se evalúa con extracción RC y simulación ngspice, por lo que encaja en pipelines que requieran cerrar signoff eléctrico además del físico.
+- Generación de variantes de layout bajo restricciones de densidad: la evaluación impone densidad de área activa mínima (ρ ≥ 0,10 en Leaf-164 y ρ ≥ 0,09 en Subsystem-16), útil para cumplir reglas de fabricación.
+- Automatización de tareas EDA repetitivas en CI: al desplegarse con vLLM y presupuesto de llamadas acotado (13,4 llamadas por tarea resuelta), puede integrarse en pipelines de integración continua para validar layouts generados.
+- Investigación en RL aplicado a EDA: el código, verificador y benchmark abiertos permiten reproducir el entrenamiento y extenderlo a otros nodos o tecnologías.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark abierto SKY130 (verificador independiente GDS-only: Magic DRC + Netgen LVS + signoff estructural/restricciones/densidad, con ngspice RC-PEX en el track correspondiente). Presupuesto identico para todos: 4 ejecuciones x hasta 5 rondas.
+Resultados del benchmark SKY130 del autor (sin solapamiento de familias), con presupuesto de 4 ejecuciones y hasta 5 rondas:
 
-| Modelo | Despliegue | Easy (108) best-of-4 | Medium (36) best-of-4 | RC-PEX (20) best-of-4 | Pooled (164) single-run | Pooled (164) best-of-4 | Hard (16) jerarquico best-of-4 |
-|---|---|---|---|---|---|---|---|
-| Greedy-Row (no LLM) | Local | 38/108 (35,2%) | 10/36 (27,8%) | 6/20 (30,0%) | 216/656 (32,9%) | 54/164 (32,9%) | 0/16 (0,0%) |
-| claude-haiku | API nube | 75/108 (69,4%) | 25/36 (69,4%) | 14/20 (70,0%) | 347/656 (52,9%) | 114/164 (69,5%) | 3/16 (18,8%) |
-| gpt-6.1-terra (med) | API nube | 101/108 (93,5%) | 34/36 (94,4%) | 19/20 (95,0%) | 519/656 (79,1%) | 154/164 (93,9%) | 10/16 (62,5%) |
-| gpt-6.1-sol (med) | API nube | 103/108 (95,4%) | 35/36 (97,2%) | 19/20 (95,0%) | 583/656 (88,9%) | 157/164 (95,7%) | 15/16 (93,8%) |
-| TSUMIKI-9B (v2) | Local (1 GPU) | 75/108 (69,4%) | 28/36 (77,8%) | 15/20 (75,0%) | 341/656 (52,0%) | 118/164 (72,0%) | 11/16 (68,8%) |
-| TSUMIKI-27B (v2, este modelo) | Local (1-2 GPUs) | 103/108 (95,4%) | 34/36 (94,4%) | 18/20 (90,0%) | 473/656 (72,1%) | 155/164 (94,5%) | 13/16 (81,2%) |
+| Modelo | Despliegue | Easy (108) Bo4 | Medium (36) Bo4 | Electrical (20) RC-PEX Bo4 | Leaf-164 single-run | Leaf-164 Bo4 | Llamadas/resuelta | Subsystem-16 Bo4 |
+|---|---|---|---|---|---|---|---|---|
+| Base-27B (reasoning off) | Local | 28/108 (25,9%) | 11/36 (30,6%) | 5/20 (25,0%) | 10,4% | 44/164 (26,8%) | 71,2 | 0/16 (0,0%) |
+| Base-27B (reasoning on) | Local | 60/108 (55,6%) | 20/36 (55,6%) | 12/20 (60,0%) | 27,4% | 92/164 (56,1%) | 32,1 | 0/16 (0,0%) |
+| claude-haiku-5-5 | API nube | 75/108 (69,4%) | 25/36 (69,4%) | 14/20 (70,0%) | 52,9% | 114/164 (69,5%) | 19,4 | 3/16 (18,8%) |
+| claude-sonnet-5-5 | API nube | 102/108 (94,4%) | 31/36 (86,1%) | 19/20 (95,0%) | 77,7% | 152/164 (92,7%) | 12,4 | 7/16 (43,8%) |
+| gpt-6.1-terra | API nube | 101/108 (93,5%) | 34/36 (94,4%) | 19/20 (95,0%) | 79,1% | 154/164 (93,9%) | 12,5 | 10/16 (62,5%) |
+| gpt-6.1-sol | API nube | 103/108 (95,4%) | 35/36 (97,2%) | 19/20 (95,0%) | 88,9% | 157/164 (95,7%) | 9,4 | 15/16 (93,8%) |
+| TSUMIKI-9B | Local (1 GPU) | 87/108 (80,6%) | 31/36 (86,1%) | 16/20 (80,0%) | 58,1% | 134/164 (81,7%) | 16,3 | 6/16 (37,5%) |
+| TSUMIKI-27B (este modelo) | Local (1–2 GPU) | 100/108 (92,6%) | 34/36 (94,4%) | 18/20 (90,0%) | 69,1% | 152/164 (92,7%) | 13,4 | 12/16 (75,0%) |
 
-Desglose por track de TSUMIKI-27B (v2):
+Resultados adicionales citados por el autor:
 
-| Track SKY130 | First-shot | Single-run (5r) | Best-of-4 (5r) |
-|---|---|---|---|
-| Easy (108 circuitos de bloque unico, 39 familias) | 43,3% | 73,4% | 95,4% (103/108) |
-| Medium (36 macros multi-bloque, 15 familias) | 41,7% | 72,9% | 94,4% (34/36); 41/45 = 91,1% full |
-| RC-PEX post-layout (20 circuitos, ngspice) | 33,8% | 63,8% | 90,0% (18/20) |
-| Pooled leaf blocks (164 tareas) | 41,8% | 72,1% | 94,5% (155/164); estricto 158/164 |
-| Hard-16 jerarquico (16 subsistemas de 58-110 dispositivos) | no disponible | no disponible | 81,2% (13/16 full; 76/80 hojas) |
-
-Mejoras respecto a v1.0 (`-RL10`): Hard-16 pasa de 12/16 (75,0%) a 13/16 (81,2%); Easy-108 de 101/108 (93,5%) a 103/108 (95,4%), igualando a gpt-6.1-sol; Pooled-164 single-run sube a 473/656 (72,1%), con 155/155 best-of-4 pasando KLayout DRC=0; NL_EDIT_16 mejora a 10/16 (62,5%) frente a ~50% en v1.0.
+| Prueba | Resultado |
+|---|---|
+| Blind-Elec-26 (RC-PEX signoff) | 22/26 (84,6%); 24/26 estricto físico; 63,5% single-run; 7,27 llamadas/resuelta |
+| Base-27B en Blind-Elec-26 | 16/26 (61,5%) |
+| Recocido simulado con mismo presupuesto | 19/26 (73,1%) |
+| Confirmation-6 | 2/6 (33,3%) |
+| Hard-12 | 3/12 (4/12 en Block-FP8) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base Qwen3.8-27B en BF16 requiere aproximadamente 54 GB de pesos; con el adaptador LoRA (1,3 GB) y overhead de KV cache para 16.384 tokens, se recomienda 2 GPUs de 40-48 GB en tensor-parallel. La variante FP8 pre-fusionada (`keio-csg/tsumiki-27b-fp8`) ocupa 27,6 GiB y cabe en 1 GPU de 40 GB o en 2 de 24 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB, RTX 6000 Ada 48 GB. Para la variante FP8, A100 40 GB o L40S 48 GB en una sola GPU.
-- Consumer GPU: no cabe en RTX 4090 (24 GB) en BF16 ni en la variante FP8 completa; requeriria cuantizacion adicional a 4-8 bits (no publicada en la model card) o tensor-parallel en 2x RTX 4090 (24 GB cada una) para FP8.
-- Despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules tsumiki-27b=keio-csg/tsumiki-27b-lora --max-model-len 16384 --tensor-parallel-size 2`; la variante FP8 se sirve con `vllm serve` en un solo comando. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la model card. El benchmark reporta rondas de hasta 5 pasos y 4 ejecuciones por tarea, pero no tiempos por token.
+- VRAM estimada para inferencia: el adaptador pesa 1,9 GB, pero requiere cargar el base Qwen3.8-27B. En BF16 el base necesita aproximadamente 54 GB, por lo que se recomienda FP8 o cuantización para reducir huella.
+- GPU recomendadas: 1–2 GPU para el despliegue local según el autor; el ejemplo de vLLM usa `--tensor-parallel-size 2`. A100 80 GB o H100 son adecuadas; con 2 GPU se reparte el base y el adaptador.
+- ¿Cabe en GPU consumer? No en BF16; la variante fusionada Block-FP8 y la variante 9B están pensadas para reducir requisitos. Una RTX 4090 (24 GB) no es suficiente para el 27B en BF16; sería necesario cuantizar agresivamente o usar la variante 9B.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32`, cargando el adaptador como módulo LoRA; también es posible usar la release fusionada `tsumiki-27b-fp8`. Otros motores (llama.cpp, Ollama, TGI) no están documentados en la información disponible.
+- Latencia y throughput: no disponibles. El benchmark reporta 13,4 llamadas por tarea resuelta como métrica de eficiencia, no latencia absoluta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en SKY130 (Pooled best-of-4) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en SKY130 (Leaf-164 Bo4) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TSUMIKI-27B (v2) | 27B + LoRA r=32 | 16.384 | 155/164 (94,5%) | Apache-2.0 | Pesos abiertos en HF |
-| TSUMIKI-9B (v2) | 9B + LoRA | no disponible | 118/164 (72,0%) | Apache-2.0 | Pesos abiertos en HF |
-| gpt-6.1-sol (med) | no disponible | no disponible | 157/164 (95,7%) | Propietaria | Solo API en la nube |
-| gpt-6.1-terra (med) | no disponible | no disponible | 154/164 (93,9%) | Propietaria | Solo API en la nube |
-| claude-haiku | no disponible | no disponible | 114/164 (69,5%) | Propietaria | Solo API en la nube |
+| TSUMIKI-27B (este) | 27B + LoRA r=32 | 16.384 (recomendado) | 152/164 (92,7%) | Apache-2.0 | Hugging Face, local |
+| TSUMIKI-9B | 9B + LoRA | no disponible | 134/164 (81,7%) | Apache-2.0 (según repo del autor) | Hugging Face, 1 GPU |
+| Base Qwen3.8-27B (reasoning on) | 27B | no disponible | 92/164 (56,1%) | según modelo base | Hugging Face |
+| claude-sonnet-5-5 | no disponible | no disponible | 152/164 (92,7%) | propietaria | API nube |
+| gpt-6.1-sol | no disponible | no disponible | 157/164 (95,7%) | propietaria | API nube |
 
-En la misma categoria (generacion de layout analogico SKY130) no hay otros modelos abiertos publicos ademas de la familia TSUMIKI. Frente a modelos de codigo generalistas, la diferencia clave es la verificacion con DRC/LVS/ngspice real, no solo similitud de texto.
+La comparación se limita al benchmark del autor; no se dispone de evaluaciones independientes ni de otros adaptadores EDA comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado exclusivamente sobre SkyWater SKY130 1.8 V; no se garantiza transferencia a otros PDK (TSMC, GF, IHP) ni a nodos avanzados.
-- Dependencia del bucle de verificacion: el rendimiento reportado es best-of-4 con hasta 5 rondas y verificadores externos (Magic, Netgen, ngspice). En single-run baja al 72,1% (Pooled) y al 63,8% en RC-PEX, lo que refleja alta varianza entre ejecuciones.
-- Modo "thinking" restringido: el razonamiento extendido solo esta entrenado para reparacion; usarlo en generacion inicial puede degradar resultados.
-- Riesgo de alucinacion geometrica: como todo LLM, puede producir geometria sintacticamente valida pero electricamente incorrecta; el DRC/LVS es imprescindible antes de cualquier tape-out.
-- Idiomas: no se documenta soporte multilingue general; solo edicion bilingue de layout. El uso en castellano no esta validado.
-- Licencia Apache-2.0 en el adaptador, pero el modelo base Qwen/Qwen3.8-27B tiene su propia licencia que debe verificarse por separado antes de uso comercial.
-- Requisitos de hardware no triviales: BF16 exige 2 GPUs de 40-48 GB; la variante FP8 reduce a 1 GPU pero no se publica cuantizacion de 4 bits para consumer GPU.
-- Madurez: creado en diciembre de 2026, 93 descargas y 4 likes en el momento de la consulta; ecosistema de evaluacion aun pequeno fuera del harness oficial.
-- Reproducibilidad: los resultados dependen del API v1.0 y del harness del repositorio; cambios en el verificador o en el prompt pueden alterar las cifras.
+- Especialización estrecha: el adaptador está entrenado para layouts SKY130 a 1,8 V; su rendimiento fuera de ese nodo o de esa tecnología no está documentado.
+- Dependencia del verificador: el flujo de evaluación y de reparación asume el verificador unificado del autor (Magic DRC, Netgen LVS, ngspice); sin él, el modo `repair_only` pierde sentido.
+- Resultados en pruebas held-out modestos: Confirmation-6 (2/6) y Hard-12 (3/12) muestran que la generalización a tareas más difíciles todavía es limitada.
+- Riesgo de alucinación en código EDA: como todo modelo generativo, puede producir layouts sintácticamente válidos pero físicamente incorrectos; la verificación es obligatoria antes de cualquier signoff.
+- Sesgos conocidos: no documentados en la información disponible.
+- Idiomas: no disponibles; el modelo está orientado a código y no se especifica soporte multilingüe.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.8-27B, que puede imponer condiciones adicionales.
+- El benchmark es del propio autor y no ha sido replicado de forma independiente; los números deben interpretarse con cautela.
+- El despliegue en producción requiere orquestación del bucle de verificación y presupuesto de llamadas; el modelo no sustituye al ingeniero de layout en tareas de signoff.
 
 ## Enlaces
 
-- Hugging Face (adaptador LoRA): https://huggingface.co/keio-csg/tsumiki-27b-lora
-- Variante FP8 fusionada: https://huggingface.co/keio-csg/tsumiki-27b-fp8
-- Variante compacta 9B: https://huggingface.co/keio-csg/tsumiki-9b-lora
-- Checkpoint anterior v1.0: https://huggingface.co/keio-csg/tsumiki-27b-lora/tree/v1.0
-- Paper (arXiv): https://arxiv.org/abs/2612.03056
-- Project page: https://keio-csg.github.io/tsumiki/
-- Demo (Space): https://huggingface.co/spaces/keio-csg/tsumiki-demo
-- Codigo, API v1.0, verificador y benchmark: https://github.com/Keio-CSG/tsumiki
+- Hugging Face del adaptador: https://huggingface.co/keio-csg/tsumiki-27b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Release fusionada Block-FP8: https://huggingface.co/keio-csg/tsumiki-27b-fp8
+- Variante 9B: https://huggingface.co/keio-csg/tsumiki-9b-lora
+- Benchmark SKY130 (253 tareas): https://huggingface.co/datasets/keio-csg/tsumiki-sky130-bench
+- Repositorio de código, compilador y verificador: https://github.com/Keio-CSG/tsumiki
+- Release v3.0 (commit 208901a): https://github.com/Keio-CSG/tsumiki/releases/tag/v3.0
+- Página del proyecto: https://keio-csg.github.io/tsumiki/
+- Preprint arXiv: https://arxiv.org/abs/2612.03056

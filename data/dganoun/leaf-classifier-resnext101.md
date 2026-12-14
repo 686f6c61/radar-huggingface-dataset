@@ -2,111 +2,90 @@
 
 ## Resumen
 
-`dganoun/leaf-classifier-resnext101` es un clasificador de imágenes binario desarrollado por el usuario dganoun que determina la forma del margen de una hoja a partir de una fotografía, distinguiendo entre margen dentado (`dente`) y margen liso (`lisse`). El modelo parte de un backbone ResNeXt-101 32×8d de torchvision preentrenado en ImageNet y sustituye la cabeza final por una capa lineal de dos salidas, afinando únicamente `layer3`, `layer4` y `fc` sobre un conjunto propio de aproximadamente 6.500 imágenes de hojas.
+`leaf-classifier-resnext101` es un modelo de clasificacion de imagenes desarrollado por el usuario de Hugging Face dganoun. Se trata de un ResNeXt-101 32×8d preentrenado en ImageNet y ajustado mediante transfer learning para una tarea binaria muy concreta: determinar si el margen de una hoja es dentado (`dente`) o liso (`lisse`). El modelo devuelve una de esas dos clases a partir de una fotografia RGB de 224×224.
 
-Se trata de un ejemplo típico de transfer learning aplicado a un dominio muy estrecho: el repositorio ocupa 0,3 GB y los pesos se distribuyen como `state_dict` de PyTorch (`resnext101_leaves.pth`), con entrada fija de 224×224 píxeles en RGB y normalización de ImageNet. No es un modelo de lenguaje ni un modelo multimodal generativo: su única salida es una distribución de probabilidad sobre dos clases morfológicas, y no procesa texto, audio ni secuencias.
+El ajuste fino se realizo sobre aproximadamente 6.500 imagenes de hojas, entrenando solo las capas `layer3`, `layer4` y la cabeza `fc` de dos clases, con las capas anteriores congeladas. El repositorio incluye ademas un detector de fuera de distribucion basado en distancia de Mahalanobis sobre las caracteristicas de 2048 dimensiones de la penultima capa, lo que permite rechazar imagenes que no sean hojas en lugar de clasificarlas a la fuerza.
 
-Su relevancia actual es acotada pero clara: sirve como componente de automatización para herbarios digitalizados, aplicaciones de identificación botánica y estudio de rasgos funcionales foliares, con una licencia MIT que permite uso comercial sin restricciones documentadas. El autor declara una precisión del 98,68 % y un F1 de 0,9861 sobre una partición de test de 984 imágenes, si bien estas cifras no están verificadas de forma independiente y corresponden a un conjunto de evaluación interno.
+Es relevante como ejemplo de transfer learning aplicado a botanica con un modelo pequeno (0,4 GB), licencia MIT y metricas declaradas muy altas en un split de test reducido (984 imagenes). No es un modelo de proposito general: su utilidad esta acotada a la clasificacion del margen foliar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNeXt-101 32×8d (torchvision), con cabeza `fc` sustituida por una capa lineal de 2 clases |
-| Parametros totales | No indicado en la model card; la arquitectura ResNeXt-101 32×8d de torchvision tiene del orden de 88,8 millones de parametros |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada fija de 224×224 RGB, tensor 3×224×224) |
-| Tipos de cuantizacion | No disponible; el unico artefacto publicado es un `state_dict` en PyTorch (FP32) |
-| Idiomas soportados | No aplica (clasificacion de imagenes); las etiquetas de clase estan en frances: `dente`, `lisse` |
+| Arquitectura | ResNeXt-101 32×8d (torchvision), cabeza `fc` de 2 clases |
+| Parametros totales | No disponible de forma explicita; ResNeXt-101 32×8d ronda los 88 millones, dato no confirmado en la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (clasificacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `state_dict` en `resnext101_leaves.pth` (cargable con `torch.load(..., weights_only=True)`); no se distribuye en safetensors ni GGUF |
-| Entrada | Imagen RGB 224×224, normalizada con media `[0.485, 0.456, 0.406]` y desviacion `[0.229, 0.224, 0.225]` |
-| Salida | 2 logits; orden de clases `["dente", "lisse"]` |
-| Libreria | pytorch |
-| Tarea (pipeline) | image-classification |
-| Tamano del repositorio | 0,3 GB |
-| Fecha de creacion / actualizacion | 2026-10-14 / 2026-10-14 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | PyTorch `state_dict` (`resnext101_leaves.pth`) |
+| Entrada | Imagen RGB 224×224, normalizacion ImageNet |
+| Clases de salida | `["dente", "lisse"]` |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional ResNeXt-101 con cardinalidad 32 y cuello de botella de 8 dimensiones (`32×8d`), la implementacion disponible en `torchvision.models`. Se inicializa con pesos preentrenados en ImageNet y se reemplaza la capa completamente conectada por `nn.Linear(in_features, 2)`. El ajuste fino es parcial: solo se entrenan `layer3`, `layer4` y `fc`, mientras que las capas anteriores permanecen congeladas. No se documentan en la model card el numero de epocas, el optimizador, la tasa de aprendizaje, el regimen de *scheduler* ni las tecnicas de aumento de datos empleadas; tampoco se menciona el uso de tecnicas de alineamiento tipo RLHF o DPO, que no aplican a un clasificador de vision.
+La arquitectura es una red convolucional ResNeXt-101 con configuracion 32×8d, tomada de torchvision con pesos preentrenados en ImageNet. La cabeza clasificadora original se sustituyo por una capa lineal de dos salidas. Durante el ajuste fino se entrenaron `layer3`, `layer4` y `fc`, manteniendo congeladas las capas iniciales, una estrategia habitual de transfer learning que reduce el coste computacional y el riesgo de sobreajuste con datasets pequenos.
 
-Los datos de entrenamiento consisten en aproximadamente 6.500 imagenes de hojas etiquetadas con dos categorias de margen foliar. La particion de test representa el 15 % del total (984 imagenes) y se utilizo como conjunto *held-out*. No se especifican la procedencia de las imagenes, la distribucion de clases, la composicion taxonomica, el protocolo de anotacion ni si existio separacion por especie o por individuo entre train y test, un detalle critico para valorar el riesgo de fuga de datos. Tampoco se detalla si se aplico *data augmentation* (rotaciones, volteos, cambios de recorte o color), algo habitual y relevante en este tipo de tareas.
+El conjunto de entrenamiento consta de aproximadamente 6.500 imagenes de hojas, de las cuales el 15% (984 imagenes) se reservo como split de test. La model card no detalla la composicion del dataset, el numero de epocas, la tasa de aprendizaje ni si se aplicaron tecnicas de aumento de datos. Como componente adicional, el repositorio incluye `ood_stats.npz`, con medias de clase, una matriz de blanqueo derivada de una covarianza de Ledoit-Wolf y un umbral para un detector de Mahalanobis sobre las caracteristicas de 2048 dimensiones de la penultima capa.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes de hojas segun la forma del margen: `dente` (borde dentado) frente a `lisse` (borde liso).
-- Extraccion de caracteristicas visuales propias de un backbone ResNeXt-101 32×8d preentrenado en ImageNet, reutilizable como extractor congelado para otras tareas de vision.
-- Inferencia sobre imagenes RGB de 224×224 tras redimensionado y normalizacion estandar de ImageNet.
-- Devuelve probabilidades por clase mediante `softmax`, lo que permite fijar umbrales de confianza y descartar predicciones dudosas en un pipeline.
-- Soporte de *tool calling* / *function calling*: no aplica (modelo de vision sin interfaz de texto).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica; las etiquetas estan en frances.
-- Capacidades especiales (modo *thinking*, vision general, audio): no disponibles; no hay descripcion de objetos, OCR ni segmentacion, solo la clasificacion de dos clases.
+- Clasificacion binaria de imagenes de hojas en dos categorias: margen dentado (`dente`) y margen liso (`lisse`).
+- Inferencia sobre imagenes RGB redimensionadas a 224×224 con normalizacion ImageNet.
+- Deteccion de imagenes fuera de distribucion mediante distancia de Mahalanobis sobre caracteristicas internas, con rechazo explicito de imagenes que no son hojas.
+- Integracion con PyTorch y `huggingface_hub` mediante `hf_hub_download` y carga directa del `state_dict`.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso, vision generativa ni capacidades multilingues.
 
 ## Casos de uso
 
-- Digitalizacion de herbarios: clasificar automaticamente el margen foliar de cada pliego escaneado durante el proceso de catalogacion, generando un rasgo morfologico indexable que complemente los metadatos taxonomicos y geograficos.
-- Aplicaciones moviles de identificacion botanica: actuar como filtro previo que descarte o confirme hipotesis basadas en el margen de la hoja antes de invocar un modelo de identificacion de especie mas costoso, reduciendo el computo total del pipeline.
-- Curaduria de conjuntos de datos botanicos: etiquetar a gran escala miles de imagenes para construir *datasets* de rasgos funcionales foliares, con revision humana unicamente de los casos de baja confianza (`softmax` proximo a 0,5).
-- Investigacion en ecologia funcional: caracterizar el margen foliar como rasgo morfologico en estudios de adaptacion climatica, donde disponer de un etiquetado consistente y reproducible reduce la variabilidad entre anotadores humanos.
-- Educacion y practicas de campo: herramienta de apoyo en asignaturas de botanica para que el alumnado contraste su identificacion manual del margen foliar con la prediccion del modelo en el movil o el navegador.
-- Ampelografia y viticultura: el margen de la hoja es un caracter descriptivo utilizado en la identificacion de variedades de vid; el modelo puede precalcular ese rasgo en fotografias de campo para alimentar claves de identificacion varietal.
-- Control de calidad en pipelines de vision existentes: usarse como clasificador auxiliar que valide que una imagen contiene una hoja con el margen esperado antes de pasarla a un modelo aguas abajo.
+- Clasificacion automatizada de especimenes en herbarios digitalizados: el modelo permite etiquetar rapidamente imagenes de hojas escaneadas segun la forma del margen, acelerando la catalogacion de colecciones botanicas.
+- Aplicaciones moviles de identificacion de plantas: sirve como primer filtro para determinar el tipo de margen foliar antes de pasar a un clasificador de especie mas complejo.
+- Investigacion botanica y ecologia: permite procesar lotes de fotografias de campo para estudios morfologicos sobre variabilidad de margenes foliares entre poblaciones.
+- Control de calidad en pipelines de vision: el detector de fuera de distribucion incluido permite descartar imagenes que no son hojas antes de enviarlas al clasificador, evitando predicciones espurias en produccion.
+- Docencia y demostraciones de transfer learning: el codigo del repositorio de GitHub y la demo en Streamlit sirven como ejemplo reproducible de ajuste fino de una CNN con un dataset pequeno.
+- Prototipado rapido en entornos con recursos limitados: al ocupar 0,4 GB y ejecutarse en CPU o GPU consumer, es adecuado para pruebas de concepto sin infraestructura dedicada.
+- Etiquetado asistido de datasets: el modelo puede preanotar imagenes de hojas en un flujo de human-in-the-loop, reduciendo el tiempo de anotacion manual.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (conjunto de test *held-out* de 984 imagenes, aproximadamente el 15 % de las ~6.500 imagenes totales). No verificados de forma independiente.
+Resultados declarados por el autor en el split de test reservado (984 imagenes, 15% de aproximadamente 6.500):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,9868 (98,68 %) |
+| Accuracy | 0,9868 |
 | F1 | 0,9861 |
 | Precision | 0,9935 |
 | Recall | 0,9787 |
 | Balanced accuracy | 0,9864 |
 
-Tarea evaluada: clasificacion del margen foliar (`Leaf margin classification`, pipeline `image-classification`). No se han publicado en la informacion disponible resultados frente a otros benchmarks, ni comparaciones con modelos alternativos en la misma tarea.
+Estos valores no estan verificados de forma independiente (`verified: false` en el model-index). El detector de fuera de distribucion reporta, segun la model card, una aceptacion del 99,2% de las hojas de test y un rechazo del 98,6% de las fotos de Imagenette.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: del orden de 350 MB solo para los pesos en FP32 (88,8 millones de parametros), mas las activaciones. El modelo completo cabe holgadamente en menos de 2 GB de VRAM en FP32 y en torno a 1 GB en FP16 o bfloat16.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de memoria es suficiente. Para lotes grandes en produccion resultan adecuadas tarjetas de gama media como RTX 3060, RTX 4060, T4 o L4. Las A100 y H100 solo tienen sentido para procesar volumenes muy elevados en lote.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU discreta moderna e incluso en iGPU con memoria compartida; el cuello de botella sera el ancho de banda, no la capacidad.
-- Inferencia en CPU: viable para uso interactivo o por lotes pequenos, dado el reducido tamano del modelo.
-- Opciones de despliegue: PyTorch nativo con torchvision, exportacion a TorchScript u ONNX Runtime, TorchServe, FastAPI con batching manual y despliegue en Hugging Face Spaces (el autor mantiene una demo Gradio). Los servidores orientados a LLM (vLLM, TGI, llama.cpp, Ollama) no aplican a este modelo.
-- Latencia y throughput estimados: no se han publicado cifras en la informacion disponible.
+- VRAM estimada para inferencia en precision FP32: alrededor de 1,5-2 GB para el modelo y los tensores intermedios de una imagen de 224×224; en FP16 o con cuantizacion dinamica puede reducirse por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; en entornos de servidor, A100 o H100 no aportan ventaja significativa para una sola imagen.
+- Cabe en GPU consumer y tambien en CPU para inferencia por lotes pequenos, aunque con mayor latencia.
+- Opciones de despliegue: PyTorch nativo, TorchServe, ONNX Runtime tras exportacion, o la demo Streamlit incluida en el proyecto. No se proporcionan pesos en GGUF ni integracion con llama.cpp u Ollama, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks publicados para modelos comparables en la misma tarea concreta (clasificacion de margen foliar en dos clases), por lo que la comparacion de rendimiento figura como no disponible. La tabla recoge alternativas de backbone habituales en clasificacion de imagenes; el numero de parametros de esas alternativas es una referencia de arquitectura y no ha sido medido por el autor de este modelo.
-
-| Modelo | Parametros (referencia) | Tarea | Entrada | Rendimiento en esta tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| leaf-classifier-resnext101 | ~88,8 M | Clasificacion binaria de margen foliar | 224×224 RGB | Accuracy 0,9868 / F1 0,9861 (autor) | MIT | Hugging Face y GitHub |
-| ResNeXt-101 32×8d (torchvision, ImageNet) | ~88,8 M | Clasificacion ImageNet (1.000 clases) | 224×224 RGB | No evaluado en margen foliar | BSD-3-Clause (torchvision) | torchvision |
-| ResNet-50 (torchvision, ImageNet) | ~25,6 M | Clasificacion ImageNet | 224×224 RGB | No evaluado en margen foliar | BSD-3-Clause | torchvision |
-| EfficientNet-B0 (timm) | ~5,3 M | Clasificacion ImageNet | 224×224 RGB | No evaluado en margen foliar | Apache-2.0 | timm |
-
-Observacion: al no existir particiones publicas de referencia para esta tarea ni pesos alternativos entrenados sobre el mismo conjunto, cualquier comparacion de exactitud entre estos modelos requeriria reentrenarlos con la misma particion de datos.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia generica de la misma familia, podrian considerarse otras variantes de ResNet o EfficientNet ajustadas a tareas botanicas, pero no hay cifras verificables para establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. La model card no describe la composicion taxonomica, geografica ni de condiciones de captura del conjunto de entrenamiento, por lo que se desconoce si el modelo generaliza a especies, regiones o iluminaciones no representadas.
-- Riesgo de sobreajuste al dominio de entrenamiento: el modelo se entreno con imagenes de hojas aisladas; el propio autor advierte que la precision sobre fotografias reales con fondos desordenados no ha sido medida.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de predicciones erroneas con alta confianza sobre imagenes fuera de distribucion, ya que no se documenta ningun mecanismo de deteccion de fuera de dominio.
-- Limitaciones de contexto e idioma: la entrada esta fija a 224×224 RGB; no hay ventana de contexto textual y las etiquetas estan en frances (`dente`, `lisse`), lo que exige mapear las salidas si se integra en una interfaz en castellano.
-- Ambiguedad taxonomica: la distincion diente/liso es una simplificacion binaria; los margenes intermedios (crenado, serrado, lobulado) pueden quedar mal representados y no existe clase de rechazo.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene verificar por separado las licencias de torchvision y de las imagenes de entrenamiento, que no se detallan.
-- Caveat para produccion: con 0 descargas y 0 likes, el modelo carece de validacion externa; las metricas declaradas provienen del propio autor y no estan verificadas. La particion de test podria presentar fuga de datos si las imagenes de una misma hoja o especie aparecen en train y test, algo que la model card no aclara.
-- Mantenimiento: el repositorio se creo y actualizo el mismo dia (2026-10-14), sin historial posterior ni issues publicos documentados en la informacion disponible.
-- Detalles de reproducibilidad ausentes: no se documentan hiperparametros, aumentos de datos, semillas ni criterios de seleccion del modelo.
+- Entrenado exclusivamente con imagenes de una sola hoja; la precision en fotografias reales con fondos desordenados no ha sido medida, segun la propia model card.
+- El dataset de entrenamiento es pequeno (aproximadamente 6.500 imagenes) y el split de test tambien (984 imagenes), por lo que las metricas declaradas pueden no generalizar a otras condiciones de iluminacion, resolucion o especies.
+- Las metricas del model-index figuran como no verificadas de forma independiente.
+- Riesgo de clasificacion erronea si se alimenta con imagenes que no son hojas; se recomienda usar el detector de fuera de distribucion incluido (`ood_stats.npz` y `leaf_classifier.ood.analyze`).
+- La model card no documenta sesgos ni la composicion del dataset, por lo que no puede evaluarse el sesgo por especie, origen geografico o condiciones de captura.
+- Licencia MIT: permite uso comercial sin restricciones relevantes, siempre que se conserve el aviso de copyright.
+- No es un modelo de proposito general: no genera texto, no soporta tool calling ni razonamiento, y su salida se limita a dos clases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dganoun/leaf-classifier-resnext101
-- Codigo fuente en GitHub: https://github.com/dihiaganoun/Leaf-Classification
-- Demo en vivo (Hugging Face Spaces): https://huggingface.co/spaces/dganoun/leaf-classifier
-
-Nota sobre la busqueda web: los resultados devueltos corresponden al articulo 4 del Code civil frances y a directorios juridicos (Legifrance, Dalloz, Doctrine), sin ninguna relacion con este modelo. No se han encontrado en la busqueda web papers, blogs ni repositorios adicionales relevantes.
+- Codigo en GitHub: https://github.com/dihiaganoun/Leaf-Classification
+- Demo en Streamlit: https://leaf-margin-classifier.streamlit.app

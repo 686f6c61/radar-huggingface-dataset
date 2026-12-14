@@ -2,92 +2,83 @@
 
 ## Resumen
 
-PRISM es un modelo de reconstruccion 3D a partir de una sola imagen, presentado por el autor microjet378 como "Feed-Forward Single-Image 3D Reconstruction via Geometric Warp-Residual Modeling". A diferencia de los modelos de lenguaje, no procesa texto: su entrada es una imagen RGB y su salida es una representacion 3D en forma de Gaussian splats (3DGS), lo que lo situa en la familia de los reconstructores feed-forward tipo LRM/TripoSR.
+PRISM es un modelo de reconstrucción 3D a partir de una sola imagen, desarrollado por el usuario microjet378 y publicado en Hugging Face bajo el identificador `microjet378/PRISM`. Su propuesta técnica es la reconstrucción 3D feed-forward mediante modelado geométrico de tipo warp-residual: un codificador de residuos que corrige una deformación geométrica inicial para producir una representación 3D coherente. El modelo se asocia a la tarea `image-to-3d` y a técnicas de *gaussian splatting* para síntesis de vistas noveles.
 
-El repositorio de Hugging Face contiene unicamente `prism_stage2.pt`, el codificador de residuos, con 26 millones de parametros. El decodificador 3DGS es un componente congelado que se descarga por separado desde NVIDIA bajo su propia licencia, de modo que el modelo publicado aqui no es autonomo: sin ese decodificador no se puede ejecutar la inferencia completa.
+El repositorio contiene únicamente los pesos del codificador de residuos (`prism_stage2.pt`, 26 millones de parámetros). El decodificador 3DGS congelado se descarga por separado desde NVIDIA bajo su propia licencia, por lo que el despliegue completo requiere ensamblar ambas piezas siguiendo las instrucciones del repositorio de GitHub. El tamaño total del repositorio es de aproximadamente 0,1 GB.
 
-Su relevancia practica esta en el enfoque de "warp-residual": el modelo no predice la geometria desde cero, sino que modela el residuo respecto a una deformacion geometrica (warp) previa, lo que en principio reduce la carga del aprendizaje. El repo ocupa 0,1 GB y los pesos se distribuyen bajo licencia Apache 2.0, aunque el pipeline de Hugging Face no esta definido y no hay descargas ni valoraciones registradas.
+La relevancia del modelo radica en su enfoque feed-forward: a diferencia de métodos de optimización por escena, infiere una representación 3D en una sola pasada, lo que reduce drásticamente los tiempos de reconstrucción y facilita su integración en pipelines de producción. La licencia Apache 2.0 del codificador de residuos favorece su adopción comercial, aunque la dependencia del decodificador de NVIDIA introduce condiciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Feed-forward de reconstruccion 3D de una sola imagen con modelado de warp-residual geometrico; decodificador 3D Gaussian Splatting (3DGS) congelado |
-| Parametros totales | 26 M (solo el codificador de residuos, `prism_stage2.pt`); el decodificador 3DGS es una descarga aparte y su recuento no esta disponible |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No aplica: modelo de vision 3D, no procesa texto; no disponible en terminos de tokens |
-| Tipos de cuantizacion | No disponible (los pesos se publican como `.pt`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponible / no aplica (no es un modelo linguistico) |
-| Licencia | Apache 2.0 para los pesos del codificador; el decodificador 3DGS se rige por la licencia de modelo de NVIDIA |
-| Formato de pesos | PyTorch (`prism_stage2.pt`); no se publican safetensors ni GGUF |
-| Tarea | Reconstruccion 3D y sintesis de vistas noveles (novel-view synthesis) |
-| Entrada / salida | Imagen RGB unica / Gaussian splats 3D |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline en Hugging Face | No definido |
+| Arquitectura | Codificador de residuos geométrico (warp-residual) sobre decodificador 3DGS congelado |
+| Parametros totales | 26 M (solo el codificador de residuos incluido en el repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo lingüístico) |
+| Licencia | Apache 2.0 (codificador); el decodificador 3DGS de NVIDIA tiene licencia propia |
+| Formato de pesos | PyTorch (`prism_stage2.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un reconstructor feed-forward que combina un codificador de residuos con un decodificador 3DGS congelado. El planteamiento central es el "geometric warp-residual modeling": en lugar de regresar directamente los parametros de las gaussianas, el sistema parte de una deformacion geometrica (warp) y el codificador de 26 M de parametros aprende a predecir el residuo sobre esa base. Esto concentra la capacidad aprendida en la correccion de una hipotesis geometrica inicial, no en la geometria completa, y explica que el modelo publicado pueda ser tan pequeno en comparacion con los reconstructores monoliticos.
+PRISM se plantea como un modelo feed-forward para reconstrucción 3D monocular. El componente incluido en el repositorio es un codificador de residuos de 26 millones de parámetros que opera sobre una deformación geométrica inicial (warp) y predice una corrección residual. La salida se acopla a un decodificador de *gaussian splatting* 3D congelado, propiedad de NVIDIA, que convierte la representación intermedia en primitivas gaussianas utilizables para renderizado y síntesis de vistas noveles.
 
-No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el tipo de supervisión (renderizado diferenciable, perdidas de fotoconsistencia, datos multivista sinteticos o reales) ni si hubo etapas de ajuste tipo RLHF/DPO, que en este dominio no aplican. Tampoco se detalla la innovacion de atencion o de muestreo, mas alla del citado esquema warp-residual. El nombre del checkpoint (`stage2`) sugiere un entrenamiento por etapas, pero el contenido de la etapa 1 no se documenta.
+No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO (poco habituales en modelos de reconstrucción 3D). Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal, que no aplican a este tipo de arquitectura. La contribución técnica destacada es el esquema warp-residual, que descompone la reconstrucción en una transformación geométrica base más una corrección aprendida.
 
 ## Capacidades
 
-- Reconstruccion 3D de un objeto o escena a partir de una unica imagen RGB, en una sola pasada hacia delante (sin optimizacion por escena).
-- Representacion de salida mediante Gaussian splats, renderizable en tiempo real con los rasterizadores 3DGS habituales.
-- Sintesis de vistas noveles: generacion de imagenes desde angulos de camara no observados en la entrada.
-- Modelado de residuo geometrico sobre una deformacion warp previa, lo que permite correcciones locales de forma.
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje ni un agente.
-- No dispone de capacidades multilingues, vision semantica (VQA, OCR, deteccion) ni audio.
-- No se documenta un modo "thinking" ni ninguna capacidad de edicion 3D interactiva posterior a la reconstruccion.
+- Reconstrucción 3D a partir de una única imagen (single-image 3D reconstruction).
+- Síntesis de vistas noveles (novel-view synthesis) mediante representaciones de *gaussian splatting*.
+- Predicción de correcciones residuales sobre una deformación geométrica inicial.
+- Generación de representaciones 3DGS a partir de la salida del codificador acoplado al decodificador de NVIDIA.
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, código ni matemáticas.
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documentan capacidades multilingües ni modos de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Digitalizacion de producto para comercio electronico: a partir de una foto de catalogo, generar un activo 3D con splats que pueda renderizarse en un visor web y rotarse 360 grados, evitando el coste de un escaneo fotogrametrico completo.
-- Generacion de assets para videojuegos y prototipado: producir una malla/splat aproximada de un prop desde un concepto 2D para bloquear escenas antes del modelado final por un artista.
-- Realidad aumentada en movil: el formato de Gaussian splats permite renderizado rapido de objetos reconstruidos sobre camara en vivo, util para probadores virtuales de mobiliario o calzado.
-- Datasets sinteticos para vision artificial: reconstruir objetos cotidianos desde una sola imagen y renderizar vistas noveles para aumentar datos de entrenamiento de detectores o estimadores de pose.
-- Robotica y manipulacion: obtener una hipotesis geometrica rapida de un objeto visto por una camara monocular para planificacion de agarre o comprobacion de colision, aceptando baja fidelidad a cambio de latencia.
-- Postproduccion audiovisual: generar vistas adicionales de un elemento de escena a partir de un fotograma, como apoyo a tareas de cleanup o de planeamiento de VFX.
-- Patrimonio y documentacion: captura rapida de piezas en condiciones de campo donde no es viable un rig multivista, con la reconstruccion como borrador previo a un escaneo de alta fidelidad.
+- Digitalización de objetos para comercio electrónico: a partir de una fotografía de producto, PRISM genera una representación 3D que permite renderizar vistas adicionales y visores interactivos, reduciendo la necesidad de sesiones fotográficas multivista.
+- Prototipado rápido en diseño industrial: el modelo permite convertir un boceto o render 2D en una malla o representación gaussiana preliminar para evaluar volumetría y proporciones antes de modelar en CAD.
+- Realidad aumentada en móvil: la inferencia feed-forward en una sola pasada facilita la generación de activos 3D ligeros para superponer objetos virtuales sobre la cámara en aplicaciones de AR.
+- Reconstrucción de patrimonio y escenas: con una sola imagen de archivo se pueden generar vistas noveles de objetos o espacios, útil cuando no es posible volver a capturar la escena.
+- Generación de activos para videojuegos y simulación: la salida 3DGS puede integrarse en motores de renderizado para poblar escenas con objetos reconstruidos a bajo coste.
+- Investigación en visión por computador: el esquema warp-residual sirve como base para experimentar con reconstrucción monocular feed-forward y comparar frente a métodos de optimización por escena.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de reconstruccion (PSNR, SSIM, LPIPS sobre vistas noveles), ni comparaciones con LRM, TripoSR, InstantMesh o SF3D, ni tiempos de inferencia medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el codificador: alrededor de 104 MB en fp32 y 52 MB en fp16, calculado a partir de los 26 M de parametros; esta cifra excluye el decodificador 3DGS y el coste de renderizado, que no se documenta.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano del codificador, cabe en cualquier GPU consumer con al menos 4 GB de VRAM, pero el consumo real dependera del decodificador de NVIDIA y del numero de gaussianas generadas.
-- Cabe en GPU consumer: si para el codificador; el requisito agregado (codificador + decodificador 3DGS + rasterizacion) no esta cuantificado por el autor.
-- Opciones de despliegue: PyTorch con el codigo del repositorio de GitHub; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. El renderizado requiere un rasterizador 3DGS compatible.
-- Latencia y throughput: no disponibles. Al ser feed-forward y de 26 M de parametros, se espera una latencia baja en comparacion con optimizacion por escena, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 26 M de parámetros en el codificador de residuos, el peso en FP32 ronda los 100 MB, pero el decodificador 3DGS de NVIDIA y las representaciones gaussianas intermedias dominan el consumo real.
+- GPU recomendadas: no disponible; por el tamaño del codificador, cualquier GPU con al menos 8 GB podría ser suficiente, pero el decodificador externo puede elevar los requisitos.
+- Compatibilidad con GPU de consumo: probable en tarjetas tipo RTX 3060 o superiores, condicionada al decodificador 3DGS; no confirmado en la documentación.
+- Opciones de despliegue: inferencia en PyTorch cargando `prism_stage2.pt` junto con el decodificador de NVIDIA; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos 3D).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PRISM | 26 M (codificador de residuos) + decodificador 3DGS aparte | Imagen unica | Gaussian splats | Apache 2.0 (pesos); decodificador con licencia NVIDIA | Hugging Face + GitHub del autor |
-| LRM (Large Reconstruction Model) | No disponible en la informacion proporcionada | Imagen unica | NeRF / triplanar | No disponible | Pesos y codigo publicos segun el proyecto original |
-| TripoSR | No disponible en la informacion proporcionada | Imagen unica | Malla / triplanar | No disponible | Repositorio publico |
-| InstantMesh | No disponible en la informacion proporcionada | Imagen unica | Malla | No disponible | Repositorio publico |
+| PRISM | 26 M (codificador) + decodificador 3DGS externo | No aplica | No disponible | Apache 2.0 (codificador); decodificador con licencia NVIDIA | Hugging Face + GitHub |
+| Alternativas de reconstrucción monocular feed-forward | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-No se dispone de datos verificados de parametros, contexto ni rendimiento de las alternativas dentro de la informacion proporcionada, por lo que la comparacion numerica queda pendiente. La diferencia conceptual de PRISM es el esquema warp-residual con un codificador muy pequeno y un decodificador 3DGS reutilizado, frente a los reconstructores monoliticos de mayor tamano.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con modelos concretos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es autosuficiente: solo contiene el codificador de residuos. Sin el decodificador 3DGS de NVIDIA (licencia distinta) no hay inferencia posible.
-- La licencia Apache 2.0 cubre los pesos publicados, pero no el decodificador de terceros; el uso comercial del pipeline completo queda sujeto a la licencia de NVIDIA.
-- Reconstruccion desde una sola vista: las regiones ocluidas se infieren, no se observan, con riesgo alto de geometria inventada en la cara oculta del objeto.
-- No hay metricas publicadas, ni card de evaluacion, ni descargas registradas (0 descargas, 0 likes), por lo que no existe validacion independiente de la calidad.
-- Ausencia total de documentacion sobre datos de entrenamiento: no se puede evaluar sesgo de dominio (categoria de objetos, iluminacion, fondos) ni riesgo de sobreajuste a un dataset concreto.
-- Inconsistencia en los enlaces: el autor en Hugging Face es `microjet378` y la model card apunta a un repositorio de GitHub bajo `microjie372`; conviene verificar cual es la ruta oficial antes de integrar.
-- La fecha de creacion del repositorio en los metadatos es 2026-10-17, posterior a la consulta; tratar la metadata con cautela.
-- No apto para tareas de lenguaje, agentes, tool calling ni comprension semantica de imagenes: es exclusivamente un reconstructor 3D.
-- El formato `.pt` sin safetensors obliga a cargar con PyTorch y a auditar el checkpoint antes de usarlo en produccion.
+- El repositorio solo contiene el codificador de residuos; el decodificador 3DGS debe descargarse por separado desde NVIDIA y está sujeto a su propia licencia, lo que puede restringir el uso comercial del pipeline completo.
+- No hay información sobre sesgos del modelo ni sobre el dominio de entrenamiento, por lo que el rendimiento fuera de la distribución de entrenamiento es incierto.
+- Riesgo de reconstrucciones geométricamente inconsistentes en imágenes con oclusiones severas, superficies especulares o iluminación compleja, algo habitual en métodos monoculares.
+- La licencia Apache 2.0 cubre únicamente los pesos incluidos; cualquier uso en producción debe revisar también los términos del decodificador externo.
+- No se documentan idiomas ni capacidades lingüísticas porque el modelo no es de lenguaje; no debe evaluarse con métricas de texto.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no existe validación comunitaria ni soporte activo conocido.
+- No se han publicado benchmarks, por lo que no es posible verificar afirmaciones de calidad frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/microjet378/PRISM
-- Codigo y setup (segun la model card): https://github.com/microjie372/PRISM
-- Decodificador 3DGS de NVIDIA: no disponible el enlace exacto en la informacion proporcionada (la model card remite al repositorio de GitHub)
+- Paper: https://huggingface.co/papers/2606.25430
+- Código y configuración: https://github.com/microjie372/PRISM

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Ultimate-OCR-6-Autocorrect-GGUF",
+  "slug": "mradermacher-ultimate-ocr-6-autocorrect-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Ultimate-OCR-6-Autocorrect-GGUF",
+  "created_at": "2026-12-14T13:35:56.000Z",
+  "updated_at": "2026-12-14T13:43:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "nl",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "ocr",
+    "nl",
+    "en",
+    "base_model:Lucasgitguy-co/Ultimate-OCR-6-Autocorrect",
+    "base_model:quantized:Lucasgitguy-co/Ultimate-OCR-6-Autocorrect",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 772845888,
+  "parameters_human": "772.8M",
+  "storage_bytes": 8004201856,
+  "storage_human": "8.0 GB",
+  "context_length": 262144,
+  "base_model": "Lucasgitguy-co/Ultimate-OCR-6-Autocorrect",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

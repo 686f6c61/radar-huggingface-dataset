@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "shreku/policyforge-gptoss-20b-m1-3-harmony",
+  "slug": "shreku-policyforge-gptoss-20b-m1-3-harmony",
+  "author": "shreku",
+  "url": "https://huggingface.co/shreku/policyforge-gptoss-20b-m1-3-harmony",
+  "created_at": "2026-12-14T07:50:32.000Z",
+  "updated_at": "2026-12-14T17:26:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "white-circle-halo-competition",
+    "halo-competition",
+    "halo",
+    "ft-gpt-oss",
+    "policyforge",
+    "lora",
+    "smpo",
+    "harmony",
+    "policy-compilation",
+    "tool-use",
+    "execution-verified",
+    "text-generation",
+    "en",
+    "dataset:shreku/policyforge-gptoss-m1-3-harmony-data",
+    "base_model:unsloth/gpt-oss-20b-BF16",
+    "base_model:adapter:unsloth/gpt-oss-20b-BF16",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 440644992,
+  "storage_human": "441 MB",
+  "context_length": null,
+  "base_model": "unsloth/gpt-oss-20b-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Complex Policy Amendment Compilation",
+      "dataset": "PolicyForge dev-hard (J312 M1-3 s303)",
+      "metric": "Family-Macro B1 (+15.00 pp SIG+ p=0.0125 vs Base 24.43%; s101=41.25%)",
+      "value": 39.43
+    },
+    {
+      "task": "Execution-Verified Policy Amendment Compilation",
+      "dataset": "PolicyForge dev 3-seed mean",
+      "metric": "3-Seed Mean B1 (100% exec vs Base 91.38%)",
+      "value": 94.25
+    },
+    {
+      "task": "Tool-Use Harmony Channel Rescue (Tool-Use-80)",
+      "dataset": "PolicyForge Tool-Use-80",
+      "metric": "Overall Accuracy (rescued from M1-1 32.50% / M1-2 53.75%; s101=87.50%, 47-48/48 commentary calls)",
+      "value": 86.25
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 Macro (J312)",
+      "metric": "B6 Macro (+3.03 pp vs Base 78.00%)",
+      "value": 81.03
+    }
+  ],
+  "sources": []
+}

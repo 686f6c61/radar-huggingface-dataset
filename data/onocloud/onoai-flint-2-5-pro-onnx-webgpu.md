@@ -2,85 +2,78 @@
 
 ## Resumen
 
-OnoAI Flint 2.5 Pro (ONNX/WebGPU) es una distribución del modelo de lenguaje OnoAI Flint 2.5 Pro, publicada por OnoCloud en formato ONNX optimizado para ejecución en navegador mediante WebGPU a través de la librería Transformers.js. El modelo está pensado para inferencia en el propio dispositivo del usuario (edge AI), sin necesidad de servidores dedicados ni claves de API externas, lo que permite desplegar asistentes de texto generativo directamente en aplicaciones web.
+OnoAI Flint 2.5 Pro (ONNX-WebGPU) es una distribución del modelo OnoAI Flint 2.5 Pro, desarrollada por onocloud, empaquetada específicamente para su ejecución en navegador mediante ONNX Runtime GenAI y WebGPU. El repositorio apunta a la familia arquitectónica Qwen2 (según los tags del modelo) y está orientado a generación de texto conversacional, con soporte declarado para inglés y árabe. Su relevancia radica en ser una opción de inferencia local en cliente (transformers.js, in-browser) sin depender de servidores externos, algo poco común en modelos de este tamaño.
 
-El repositorio se distribuye bajo la licencia propietaria "onocloud-sovereign-license" y el acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. La información pública disponible no incluye detalles sobre arquitectura interna, número de parámetros, longitud de contexto ni datos de entrenamiento, por lo que varios apartados de esta ficha se marcan explícitamente como "no disponible".
+El paquete ocupa 3,2 GB en el repositorio, lo que sugiere pesos cuantizados o de precisión reducida compatibles con WebGPU, aunque no se especifica el detalle de cuantización en la información disponible. El acceso está restringido (gated): requiere aceptar las condiciones de la licencia propietaria onocloud-sovereign-license antes de descargar. No hay descargas ni likes registrados en el momento de la consulta, y la ficha se creó y actualizó en noviembre de 2026.
 
-Los idiomas declarados son árabe (ar) e inglés (en), lo que posiciona al modelo como una opción bilingüe para mercados de Oriente Medio y aplicaciones globales en inglés. Su relevancia actual radica en el formato ONNX/WebGPU, que facilita la ejecución acelerada por GPU del navegador sin instalación local.
+La información pública disponible es escasa: no se detallan parámetros totales, longitud de contexto, dataset de entrenamiento ni resultados de benchmarks. Esta ficha recoge únicamente lo verificable en los metadatos y marca explícitamente como "no disponible" todo lo demás.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen2 (familia declarada en tags); detalles internos no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; variantes concretas no publicadas) |
-| Idiomas soportados | arabe (ar), ingles (en) |
-| Licencia | onocloud-sovereign-license (propietaria, acceso restringido) |
-| Formato de pesos | ONNX (optimizado para WebGPU via Transformers.js) |
+| Tipos de cuantización | no disponible (repo de 3,2 GB; cuantización concreta no especificada) |
+| Idiomas soportados | inglés (en), árabe (ar) |
+| Licencia | onocloud-sovereign-license (propietaria, acceso restringido/gated) |
+| Formato de pesos | ONNX (onnxruntime-genai), orientado a WebGPU |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (si es un transformer denso, un modelo MoE, una arquitectura hibrida u otra variante), ni sobre el numero de tokens de entrenamiento, la composicion del dataset o las tecnicas de alineacion empleadas (RLHF, DPO, etc.). La unica informacion tecnica verificable es su empaquetado en ONNX para su ejecucion con Transformers.js sobre WebGPU, lo que implica que el modelo ha sido exportado y optimizado para inferencia en navegador.
+Los tags del repositorio indican que el modelo pertenece a la familia Qwen2, lo que implica una arquitectura transformer decoder-only con atención causal estándar. No obstante, no se publican en la información disponible el número de capas, dimensiones ocultas, cabezas de atención, ni si se aplicaron modificaciones como atención lineal o decodificación especulativa. Tampoco se especifica el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación.
 
-Tampoco se detalla si el modelo base Flint 2.5 Pro dispone de innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento extendido, etc.). Cualquier afirmacion al respecto debe considerarse no verificada.
+El elemento diferencial del paquete es el runtime: se distribuye como modelo ONNX para onnxruntime-genai con soporte WebGPU, pensado para ejecutarse en el navegador vía transformers.js. El tag "fast-routing" sugiere algún mecanismo de enrutamiento optimizado para la inferencia en cliente, pero no se documenta su funcionamiento. El tamaño de 3,2 GB es coherente con pesos cuantizados para un modelo de tamaño medio, aunque no se confirma la precisión (INT8, INT4, FP16 u otra).
 
 ## Capacidades
 
-- Generacion de texto en arabe e ingles, segun los idiomas declarados en la model card.
-- Inferencia en navegador mediante Transformers.js y WebGPU, sin dependencia de servidores backend.
-- Integracion con el pipeline `text-generation` de Hugging Face.
-- Soporte de tool calling / function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto conversacional en inglés y árabe.
+- Inferencia en navegador mediante WebGPU y ONNX Runtime GenAI (transformers.js).
+- Enrutamiento rápido ("fast-routing") declarado en los tags, sin documentación técnica disponible.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multimodales (visión, audio): no disponible en la información.
+- Modo thinking explícito: no disponible en la información.
 
 ## Casos de uso
 
-- Asistentes de escritura en aplicaciones web: el modelo puede integrarse en editores o formularios para generar, reescribir o resumir texto en ingles y arabe directamente en el cliente, evitando enviar datos del usuario a un servidor.
-- Chatbots embebidos en sitios web: al ejecutarse con WebGPU en el navegador, permite ofrecer atencion al cliente bilingue sin costes de inferencia en la nube, siempre que el hardware del visitante lo soporte.
-- Herramientas de traduccion o adaptacion de contenido entre ingles y arabe en entornos con requisitos de privacidad, ya que el procesamiento ocurre en el dispositivo.
-- Prototipado rapido de aplicaciones de IA generativa: Transformers.js permite cargar el modelo con pocas lineas de JavaScript, lo que agiliza demos y pruebas de concepto.
-- Aplicaciones educativas offline o con conectividad limitada, donde el modelo puede empaquetarse junto con la aplicacion web y funcionar sin red una vez descargado.
-- Procesamiento de documentos sensibles en el navegador (resumen, extraccion de entidades, reescritura) en sectores regulados que no permiten enviar datos a APIs externas.
-- Distribucion de asistentes de texto en regiones donde el arabe es idioma principal, aprovechando el soporte bilingue declarado.
+- Asistentes conversacionales en navegador sin backend: el modelo puede ejecutarse íntegramente en el cliente vía WebGPU, lo que permite desplegar un chat en una aplicación web sin enviar datos a servidores externos, útil en escenarios de privacidad o entornos con conectividad limitada.
+- Aplicaciones web con requisitos de soberanía de datos: la licencia onocloud-sovereign-license y el despliegue local encajan en organizaciones que exigen que el texto del usuario no salga del dispositivo.
+- Soporte bilingüe inglés-árabe en interfaces web: el modelo declara ambos idiomas, por lo que puede emplearse en formularios, chats de ayuda o asistentes para usuarios arabófonos dentro de una aplicación web.
+- Prototipado rápido de funcionalidades de IA en front-end: al integrarse con transformers.js, un equipo puede añadir generación de texto a una SPA sin montar infraestructura de GPU en servidor.
+- Procesamiento de texto en dispositivos con GPU integrada: WebGPU permite aprovechar la GPU del equipo del usuario, reduciendo costes de cómputo en la nube para cargas moderadas.
+- Filtrado y enrutamiento de consultas ("fast-routing"): el tag sugiere uso en la clasificación o direccionamiento rápido de peticiones dentro de un pipeline mayor, aunque la capacidad no está documentada y requeriría validación propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no conocerse el numero de parametros ni las variantes de cuantizacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano del modelo y de la implementacion WebGPU del navegador (Chrome/Edge con soporte WebGPU habilitado).
-- Opciones de despliegue: Transformers.js en navegador con WebGPU; el formato ONNX tambien podria ejecutarse con ONNX Runtime en otros entornos, aunque no se documenta oficialmente.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. El repositorio pesa 3,2 GB, lo que da una cota inferior aproximada del espacio de pesos en memoria, pero se desconoce el overhead de activaciones y del runtime WebGPU.
+- GPU recomendadas: no disponible. Al ejecutarse vía WebGPU, depende del soporte del navegador y del driver; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la información; el requisito real es un navegador con WebGPU habilitado (Chrome, Edge u otros) y una GPU compatible.
+- Opciones de despliegue: onnxruntime-genai y transformers.js en navegador con WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato navegador |
-|---|---|---|---|---|---|
-| OnoAI Flint 2.5 Pro (ONNX/WebGPU) | no disponible | no disponible | ar, en | Propietaria (acceso restringido) | ONNX + WebGPU |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros modelos de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas de la misma categoría (modelos Qwen2 cuantizados o modelos ejecutables en navegador).
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario solicitar acceso y aceptar la licencia "onocloud-sovereign-license" en Hugging Face antes de descargar los pesos.
-- Licencia propietaria: las condiciones de uso comercial no estan detalladas en la informacion disponible; deben revisarse en el repositorio antes de cualquier despliegue en produccion.
-- Ausencia de datos tecnicos publicos: no se conocen parametros, contexto, datos de entrenamiento ni evaluaciones, lo que dificulta estimar calidad, sesgos o riesgos de alucinacion.
-- Cobertura linguistica limitada a arabe e ingles; no se declara soporte para castellano ni otros idiomas.
-- Ejecucion en navegador sujeta a la disponibilidad de WebGPU, que varia segun navegador, sistema operativo y hardware del usuario.
-- Riesgo de sesgos y alucinaciones: no evaluado en la informacion disponible.
-- Sin descargas ni interacciones registradas en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- Acceso restringido (gated): es necesario aceptar la licencia onocloud-sovereign-license en Hugging Face antes de descargar los pesos.
+- Licencia propietaria: no es una licencia open source estándar; las condiciones de uso comercial deben revisarse en el texto de la licencia antes de integrar el modelo en producción.
+- Idiomas limitados: solo se declaran inglés y árabe; no hay soporte documentado para castellano ni otros idiomas.
+- Ausencia de datos técnicos: no se publican parámetros, contexto, cuantización ni proceso de entrenamiento, lo que dificulta evaluar su idoneidad sin pruebas propias.
+- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo generativo, requiere validación en producción.
+- Sesgos: no documentados.
+- Dependencia del navegador y del driver WebGPU: el rendimiento y la compatibilidad pueden variar según el cliente y la GPU del usuario final.
+- Sin benchmarks ni métricas de latencia publicadas: no es posible estimar throughput ni calidad frente a alternativas.
+- Repositorio sin tracción registrada (0 descargas, 0 likes en el momento de la consulta): ecosistema y soporte comunitario muy limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/onocloud/onoai-flint-2.5-pro-ONNX-WebGPU
-- Transformers.js: https://github.com/huggingface/transformers.js
-- WebGPU (MDN): https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API
-- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/

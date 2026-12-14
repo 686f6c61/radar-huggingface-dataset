@@ -5,7 +5,7 @@
   "author": "zlaabsi",
   "url": "https://huggingface.co/zlaabsi/Gemma-4-26B-A4B-Crypto-Frontier-Audit",
   "created_at": "2026-12-10T19:21:25.000Z",
-  "updated_at": "2026-12-13T01:05:18.000Z",
+  "updated_at": "2026-12-14T01:56:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",

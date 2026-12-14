@@ -2,49 +2,60 @@
 
 ## Resumen
 
-`WUrbane/igsm-finetune-300m` es un repositorio de modelos de lenguaje de aproximadamente 300 millones de parámetros publicados por el usuario WUrbane en Hugging Face. No se trata de un modelo único, sino de una colección de directorios independientes, cada uno de los cuales contiene un checkpoint completo resultante de un proceso de ajuste fino (*fine-tuning*) sobre un modelo base preentrenado de la familia `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`. El propósito declarado es el estudio comparativo de optimizadores durante el ajuste fino, en concreto AdamW frente a Muon.
+`WUrbane/igsm-finetune-300m` es un repositorio de modelos de lenguaje de aproximadamente 300 millones de parametros, publicados por el usuario WUrbane como parte de un estudio comparativo de optimizadores de entrenamiento. El repositorio agrupa cuatro subcarpetas, cada una con un modelo completo afinado (fine-tuned) sobre la tarea sintetica iGSM (instruction-following Grade School Math), partiendo de modelos base preentrenados con AdamW o Muon (`OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`).
 
-El modelo se enmarca en la línea de trabajo iGSM (*improved Grade School Math*), un conjunto de tareas sintéticas de razonamiento matemático de varios pasos diseñado para estudiar capacidades de razonamiento en modelos pequeños. La nomenclatura de los subdirectorios (`rrsurf-v5300m-A-adamw-lr3e-4-k0-o23`) codifica el optimizador, la tasa de aprendizaje, el número de pasos (682), la rotación y la semilla (20261023), lo que sugiere un experimento reproducible y controlado.
+El interes del proyecto no reside en las capacidades practicas del modelo, sino en su valor como experimento controlado: cruza dos preentrenamientos (AdamW y Muon) con dos optimizadores de fine-tuning (AdamW y Muon) y varias tasas de aprendizaje, manteniendo constante la semilla de rotacion de bloques (`k0 / 20261023`) y el numero de pasos (682). Esto permite estudiar el efecto del optimizador en la fase de ajuste fino sobre un modelo pequeno y una tarea acotada.
 
-La relevancia de este repositorio es fundamentalmente investigadora: permite comparar el efecto de distintos optimizadores sobre un mismo modelo base y un mismo conjunto de datos, con hiperparámetros documentados en ficheros `EXPORT.json`. No obstante, la información pública disponible es muy limitada: no se declaran licencia, idiomas, pipeline ni resultados de evaluación, y el repositorio no registra descargas ni interacciones.
+Se trata de un modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta, sin licencia ni idiomas declarados, y con un tamano de repositorio de 8.0 GB que incluye los cuatro checkpoints en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada del modelo base `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`); detalles internos no disponibles |
-| Parametros totales | Aproximadamente 300 millones (según el nombre del repositorio) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (compatible con `transformers`) |
+| Arquitectura | Transformer causal (derivada de `AutoModelForCausalLM`); detalles internos no disponibles |
+| Parametros totales | ~300 millones (segun el nombre del repositorio) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Variantes incluidas | 4 subcarpetas (A-adamw, A-muon, M-adamw, M-muon) |
+| Precision de entrenamiento | tf32 |
+| Hardware de entrenamiento | A100 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only de aproximadamente 300 millones de parámetros, heredado de los modelos base de la organización `OptimizerStudy`. El repositorio no documenta el número de capas, dimensiones ocultas, número de cabezas de atención ni la longitud de contexto del modelo base, por lo que estos datos deben considerarse no disponibles. El ajuste fino se realizó sobre el conjunto de datos iGSM, orientado a tareas de razonamiento matemático de varios pasos.
+El modelo sigue la interfaz estandar de `AutoModelForCausalLM` de la libreria `transformers`, lo que implica una arquitectura transformer autorregresiva. La model card no detalla el numero de capas, dimensiones de atencion, tipo de normalizacion ni mecanismo de atencion empleado. El tamano declarado en el nombre del repositorio es de 300 millones de parametros.
 
-El aspecto técnico más destacable es el diseño experimental: cada subdirectorio corresponde a una ejecución de ajuste fino con un optimizador distinto (AdamW con tasa de aprendizaje 3e-4, o Muon con tasa de aprendizaje 1e-3), manteniendo constantes el modelo base, la semilla (20261023), la rotación (k0) y el número de pasos (682). El entrenamiento se ejecutó en GPUs A100 con precisión de matmul TF32, según la tabla de la model card. Cada checkpoint incluye un fichero `EXPORT.json` con hiperparámetros, hashes y referencia al modelo base, lo que facilita la reproducibilidad. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
+El entrenamiento se estructura en dos fases. Primero, un preentrenamiento base realizado con AdamW o con Muon (`OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`). Despues, un fine-tuning de 682 pasos sobre la tarea iGSM, con rotacion de bloques identificada por la semilla `20261023` y el indice `k0`. Las cuatro variantes combinan:
+
+- Base AdamW + fine-tuning AdamW, LR 3e-4 (`rrsurf-v5300m-A-adamw-lr3e-4-k0-o23`)
+- Base AdamW + fine-tuning Muon, LR 1e-3 (`rrsurf-v5300m-A-muon-lr1e-3-k0-o23`)
+- Base Muon + fine-tuning AdamW, LR 1e-5 (`rrsurf-v5300m-M-adamw-lr1e-5-k0-o23`)
+- Base Muon + fine-tuning Muon, LR 1e-4 (`rrsurf-v5300m-M-muon-lr1e-4-k0-o23`)
+
+Cada subcarpeta incluye su propia model card y un fichero `EXPORT.json` con hiperparametros, hashes y modelo base. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante `AutoModelForCausalLM` de la librería `transformers`.
-- Razonamiento matemático de varios pasos, presumiblemente orientado al estilo de las tareas iGSM, aunque no se aportan evaluaciones que lo confirmen.
-- Ajuste fino específico sobre un dominio sintético de razonamiento, lo que limita su generalización fuera de ese dominio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso orquestado más allá de la generación interna.
-- Capacidades multilingües: no disponibles.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (*thinking mode*).
+- Generacion de texto autorregresiva mediante la interfaz `AutoModelForCausalLM`.
+- Resolucion de problemas matematicos de nivel escolar en el dominio sintetico iGSM, que es la tarea objetivo del fine-tuning.
+- Seguimiento de instrucciones en el contexto de la tarea iGSM (instruction-following Grade School Math).
+- Capacidad multilingue: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; la tarea iGSM implica razonamiento aritmetico encadenado, pero no se documenta soporte de agentes.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre optimizadores: comparar directamente los checkpoints ajustados con AdamW y con Muon sobre el mismo modelo base y la misma semilla para medir diferencias de convergencia y calidad final.
-- Reproducción de experimentos: el fichero `EXPORT.json` de cada subdirectorio permite reconstruir hiperparámetros, hashes y modelo base, lo que facilita replicar el ajuste fino en un entorno propio.
-- Estudio de razonamiento en modelos pequeños: servir como punto de partida para analizar hasta qué punto un modelo de 300 millones de parámetros puede resolver tareas de matemáticas de varios pasos del estilo iGSM.
-- Docencia y formación: utilizar los checkpoints como ejemplo práctico de ajuste fino con `transformers` y de organización de experimentos por subdirectorios.
-- Evaluación comparativa de tasas de aprendizaje: los dos checkpoints publicados permiten estudiar el efecto de 3e-4 frente a 1e-3 en función del optimizador empleado.
-- Base para experimentos propios: al ser un modelo pequeño, puede ajustarse de nuevo o evaluarse en GPUs de gama media, sirviendo de banco de pruebas para metodologías de entrenamiento.
+- Estudio comparativo de optimizadores: el repositorio permite reproducir y analizar el efecto de AdamW frente a Muon en la fase de fine-tuning sobre un modelo de 300M y una tarea sintetica controlada, manteniendo constantes semilla, pasos y precision (tf32).
+- Investigacion sobre transferencia de preentrenamiento: comparar si un modelo base preentrenado con Muon se adapta mejor o peor a un fine-tuning con AdamW o Muon que uno preentrenado con AdamW.
+- Reproduccion de experimentos academicos: los ficheros `EXPORT.json` con hiperparametros, hashes y modelo base permiten reconstruir exactamente las condiciones de cada variante.
+- Evaluacion de tasas de aprendizaje en modelos pequenos: las cuatro variantes cubren LR de 1e-5, 1e-4, 3e-4 y 1e-3, lo que sirve para calibrar rangos de LR en fine-tuning de modelos de ~300M.
+- Punto de partida para fine-tuning posterior en dominios matematicos: al estar afinado sobre iGSM, puede servir como inicializacion para tareas de aritmetica o razonamiento simbolico de baja complejidad.
+- Docencia y formacion: el modelo es lo bastante pequeno para ejecutarse en hardware modesto y permite ilustrar el ciclo completo de preentrenamiento, fine-tuning y exportacion en `transformers`.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +63,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,2 GB solo para pesos, más memoria para activaciones y caché KV.
-- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB para pesos, más overhead de runtime.
-- GPU recomendadas para inferencia: cualquier GPU con al menos 4-8 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, con margen amplio, incluso en modelos de gama de entrada.
-- Opciones de despliegue: `transformers` (soporte nativo confirmado por la model card); vLLM, llama.cpp, Ollama o TGI no están documentados para este repositorio y requerirían conversión o verificación previa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 600 MB para los pesos de un modelo de 300M (2 bytes por parametro), mas el overhead de activaciones y cache KV.
+- VRAM estimada en fp32: aproximadamente 1.2 GB solo para pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM puede cargar el modelo en fp16; el entrenamiento se realizo en A100 con precision tf32.
+- Cabe en GPU consumer: si, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores.
+- Opciones de despliegue: `transformers` (soporte nativo, con `subfolder` para seleccionar variante), y en principio cualquier runtime que cargue safetensors de `transformers` como vLLM o TGI; no se documenta soporte de GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| `WUrbane/igsm-finetune-300m` | ~300 M | No disponible | No disponible | Hugging Face | Ajuste fino experimental sobre iGSM con AdamW y Muon |
-| `OptimizerStudy/adamw_*` (modelo base) | No disponible | No disponible | No disponible | Hugging Face | Modelo base preentrenado del que parten los checkpoints |
-| `OptimizerStudy/muon_*` (modelo base) | No disponible | No disponible | No disponible | Hugging Face | Modelo base preentrenado alternativo citado en la model card |
+No se dispone de datos de rendimiento de este modelo ni de modelos comparables en la informacion proporcionada. Como referencia estructural, los modelos de ~300M de la familia GPT-2 (124M y 355M) o Qwen2.5-0.5B ocupan una categoria de tamano similar, pero no hay datos que permitan comparar rendimiento, contexto o licencia con `igsm-finetune-300m`.
 
-No se dispone de información suficiente para comparar con modelos públicos de propósito general de tamaño similar (por ejemplo, Qwen2.5-0.5B o SmolLM2-360M), ya que no se han publicado métricas de rendimiento de este repositorio.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `WUrbane/igsm-finetune-300m` | ~300M | no disponible | no disponible | Hugging Face, 4 variantes |
+| GPT-2 (355M) | 355M | 1024 | MIT (segun publicacion original) | Amplia |
+| Qwen2.5-0.5B | ~500M | 32K | Apache 2.0 (segun publicacion) | Amplia |
+
+Los datos de GPT-2 y Qwen2.5-0.5B se incluyen solo como referencia de categoria; no provienen de la informacion proporcionada sobre este modelo y no se ha realizado comparacion de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no puede asumirse permiso para uso comercial ni para redistribución; es imprescindible contactar con el autor antes de cualquier uso en producción.
-- No se documentan idiomas soportados, por lo que no puede garantizarse un comportamiento correcto en castellano ni en ningún otro idioma.
-- El ajuste fino sobre un conjunto sintético de razonamiento matemático (iGSM) puede inducir sobreajuste a ese formato y degradar la calidad en conversación general.
-- Riesgo elevado de alucinación fuera del dominio de entrenamiento, especialmente en un modelo de 300 millones de parámetros.
-- No hay evaluaciones publicadas: se desconoce la calidad real de los checkpoints frente al modelo base.
-- El repositorio tiene cero descargas y cero interacciones, lo que reduce la validación externa de su funcionamiento.
-- La longitud de contexto no está documentada; asumir contextos largos puede provocar fallos silenciosos.
-- Cada subdirectorio debe cargarse especificando el parámetro `subfolder`; una carga directa del repositorio raíz probablemente falle.
-- No se documentan sesgos conocidos, pero al no haber información sobre los datos de preentrenamiento del modelo base, no pueden descartarse.
+- Modelo de investigacion sin uso practico documentado: 0 descargas y 0 likes, sin model card detallada de capacidades.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas no declarados: se desconoce si el modelo maneja castellano u otros idiomas distintos del dominio de entrenamiento.
+- Entrenado y afinado sobre una tarea sintetica (iGSM): es probable que su rendimiento fuera de ese dominio sea muy limitado.
+- Riesgo de alucinacion: no evaluado; al ser un modelo de 300M sin datos de benchmarks, la fiabilidad en generacion abierta es incierta.
+- Contexto desconocido: no se especifica la longitud de contexto, lo que impide planificar usos con ventanas largas.
+- Sin datos de sesgos: no hay informacion sobre sesgos conocidos.
+- Repositorio de 8.0 GB para cuatro checkpoints de 300M: el peso por checkpoint es mayor de lo esperado para safetensors en fp16, lo que sugiere posible almacenamiento en fp32 o inclusion de estados adicionales; conviene verificar antes de descargar.
+- No se documenta soporte de cuantizacion ni formatos GGUF, lo que limita el despliegue en entornos sin `transformers`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WUrbane/igsm-finetune-300m
-- Modelo base citado (AdamW): https://huggingface.co/OptimizerStudy/adamw_ (referencia genérica; la ruta exacta no está especificada)
-- Modelo base citado (Muon): https://huggingface.co/OptimizerStudy/muon_ (referencia genérica; la ruta exacta no está especificada)
+- Hugging Face: https://huggingface.co/WUrbane/igsm-finetune-300m
+- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs directas en la informacion disponible)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

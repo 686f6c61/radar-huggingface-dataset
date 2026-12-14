@@ -5,7 +5,7 @@
   "author": "paboagye",
   "url": "https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b",
   "created_at": "2026-12-03T21:59:33.000Z",
-  "updated_at": "2026-12-13T13:02:27.000Z",
+  "updated_at": "2026-12-13T15:52:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 86,
+  "downloads_30d": 153,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

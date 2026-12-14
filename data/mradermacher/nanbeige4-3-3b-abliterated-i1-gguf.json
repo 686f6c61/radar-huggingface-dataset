@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Nanbeige4.3-3B-Abliterated-i1-GGUF",
   "created_at": "2026-12-10T13:02:18.000Z",
-  "updated_at": "2026-12-10T16:15:20.000Z",
+  "updated_at": "2026-12-13T14:22:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,14 +29,14 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3539,
+  "downloads_30d": 4827,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",
   "storage_bytes": 50762887552,
   "storage_human": "50.8 GB",
   "context_length": 524288,
-  "base_model": "alfiwillianz/Nanbeige4.3-3B-Abliterated",
+  "base_model": "shima-ai/Nanbeige4.3-3B-Abliterated",
   "formats": [
     "gguf"
   ],

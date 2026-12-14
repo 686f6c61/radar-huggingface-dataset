@@ -2,74 +2,82 @@
 
 ## Resumen
 
-`Snapkitty/agentos` es, según la información disponible, el repositorio de producción del "SnapKitty Agent OS", un sistema de orquestación de cómputo soberano presentado como la infraestructura que mantiene unida una constelación de repositorios de agentes. No se trata de un modelo de lenguaje o de IA en el sentido convencional, sino de un conjunto de herramientas de software: un demonio en Go, una consola de operador en Next.js, módulos de empaquetado reproducibles con Nix, políticas de confianza ejecutables en Prolog y pipelines de CI/CD. El proyecto enfatiza conceptos como la verificación criptográfica de artefactos (Bifrost WORM Chain), una "Plasma Gate" con Ed25519 y un modelo de resolución de problemas denominado "P/NP Swarm".
+`Snapkitty/agentos` es un repositorio de infraestructura publicado en Hugging Face bajo el identificador `Snapkitty/agentos`, asociado al proyecto SnapKitty Agent OS. No se trata de un modelo de lenguaje con pesos entrenados, sino de un paquete de orquestación de cómputo y agentes que incluye un daemon escrito en Go, una consola de operador en Next.js, módulos de empaquetado reproducible en Nix, políticas en Prolog y pipelines de CI. El repositorio se describe como el núcleo de confianza y entrega de una constelación de repositorios de "sovereign compute".
 
-El autor es Ahmad Ali Parr, bajo el colectivo "SnapKitty Collective". La fecha de creación en Hugging Face es el 3 de septiembre de 2026, aunque el repositorio parece ser un proyecto de software más que un modelo con pesos. Dado que no hay parámetros, arquitectura neuronal ni datos de entrenamiento, su relevancia reside en su propuesta de infraestructura para agentes de IA verificables y reproducibles, más que en capacidades de inferencia. La licencia declarada en el README es Apache-2.0, aunque la ficha de Hugging Face indica "no disponible".
+La relevancia de este paquete radica en su propuesta de infraestructura para sistemas multiagente: define un daemon con endpoints HTTP y socket Unix para validar entornos, ejecutar pipelines y firmar artefactos, junto con un modelo de verificación denominado P/NP Swarm y una cadena de auditoría WORM (Bifrost WORM Chain). No obstante, la información disponible no incluye datos de arquitectura de red neuronal, parámetros, contexto ni benchmarks, por lo que esta ficha documenta el componente como lo que es: un repositorio de software, no un modelo fundacional.
+
+La licencia declarada en la model card es Apache-2.0, mientras que los metadatos de Hugging Face indican AGPL-3.0; esta discrepancia debe resolverse antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; es un repositorio de software (Go daemon, Next.js, Nix, Prolog) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplicable (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (segun README; Hugging Face indica "no disponible") |
-| Formato de pesos | No aplicable (no hay pesos; codigo fuente, modulos Nix, scripts) |
+| Arquitectura | No es un modelo neuronal; repositorio de orquestación con daemon en Go, frontend Next.js 14, módulos Nix y políticas Prolog |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 en la model card; AGPL-3.0 en los metadatos de Hugging Face (discrepancia) |
+| Formato de pesos | no disponible (no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe un proceso de entrenamiento en el sentido de aprendizaje automatico. El proyecto se compone de varios modulos de software independientes: el "Sovereign Daemon" (escrito en Go) expone endpoints HTTP y un socket Unix para validacion de entornos, ejecucion de pipelines, firma de artefactos y consulta de catalogos de modelos (Ollama y vLLM). La consola "agentos-frontend" usa Next.js 14, React 18 y Tailwind para visualizar el estado del sistema. Los modulos Nix garantizan construcciones reproducibles, mientras que las politicas en Prolog (`trust_deed.pl`, `snapkitty_bom.pl`, `pipeline_policy.pl`) implementan compuertas de confianza y generacion de Bill of Materials. La logica de resolucion se describe como un "P/NP Swarm": los agentes reclaman problemas, proponen soluciones y un verificador en tiempo polinomial determina si convergen. El sistema integra verificacion de artefactos mediante una cadena WORM (Write Once Read Many) llamada Bifrost y una "Plasma Gate" basada en Ed25519.
+El repositorio no describe un modelo entrenado ni un proceso de entrenamiento. Su arquitectura es de software: un daemon (`src/sovereign-daemon`, Go) que expone los endpoints `/v1/env/validate`, `/v1/pipeline/execute`, `/v1/artifact/sign`, `/v1/daemon/status` y catálogos de modelos (`/v1/ollama/models`, `/v1/vllm/models`) sobre socket Unix y `localhost:8080`; una consola de operador (`agentos-frontend`, Next.js 14, React 18, Tailwind 3, TypeScript 5); módulos Nix para empaquetado reproducible (`bifrost.nix`, `daemon.nix`, `prolog.nix`, `gitbash-meta.nix`, `sovereign-overlay.nix`); políticas Prolog (`trust_deed.pl`, `snapkitty_bom.pl`, `pipeline_policy.pl`); scripts de build y verificación (`build-all.sh`, `generate-sbom.sh`, `verify-worm.sh`); y workflows de CI (`verify.yml`, `extract.yml`, `pnp_verify.yml`, `audit.yml`).
+
+Los mecanismos técnicos destacados son la verificación de integridad mediante Plasma Gate con Ed25519, la cadena de auditoría WORM Bifrost (con identificador de auditoría `4b565498-9afc-4782-af4a-c6b11a5d0058`), el verificador P/NP Swarm que comprueba en tiempo P las soluciones propuestas por agentes, y un sistema de "inverted skills memory" donde las habilidades se almacenan como memorias selladas con una función de verificación en lugar de código. No se proporcionan datos sobre conjuntos de entrenamiento, tokens procesados ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Orquestacion de agentes: gestiona un enjambre de agentes que resuelven problemas de forma coordinada.
-- Verificacion de artefactos: firma y valida artefactos mediante Ed25519 y una cadena WORM.
-- Generacion de SBOM (Software Bill of Materials) a partir de modulos Prolog.
-- Integracion con modelos de IA locales: expone endpoints para consultar catalogos de modelos en Ollama y vLLM.
-- Ejecucion de pipelines: permite ejecutar pipelines de validacion y extraccion de datos.
-- Reproducibilidad: usa Nix para empaquetar y reproducir entornos de construccion.
-- Politicas de confianza: compuertas ejecutables en Prolog que determinan que agentes o artefactos son fiables.
-- Frontend de operador: consola web para supervisar el estado del sistema y la memoria de los agentes.
+- Orquestación de agentes: el daemon valida entornos, ejecuta pipelines y firma artefactos mediante endpoints HTTP y socket Unix.
+- Verificación criptográfica: Plasma Gate con Ed25519 para autenticar artefactos antes de confiar en ellos.
+- Verificación determinista de soluciones: el verificador P/NP comprueba en tiempo P los testigos NP generados por agentes antes de que un problema converja.
+- Auditoría e integridad: cadena WORM Bifrost y scripts de verificación (`verify-worm.sh`) para sellar artefactos y memorias.
+- Generación de SBOM: módulo Prolog `snapkitty_bom.pl` que emite JSON para el runtime MSYS2/MinGW/SWI-Prolog.
+- Políticas de confianza y cadena de suministro: gates ejecutables en Prolog (`trust_deed.pl`, `pipeline_policy.pl`).
+- Consola de operador: interfaz web Next.js para visualizar estado soberano, buckets de memoria y estado del enjambre.
+- Catálogo de modelos: consulta de modelos disponibles en Ollama y vLLM a través del daemon.
+- Empaquetado reproducible: módulos Nix para construir el daemon y el instalador.
+- No se documentan capacidades de generación de texto, visión, audio, tool calling genérico ni razonamiento multilingüe propias de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Despliegue de agentes de IA verificables en produccion: el "Sovereign Daemon" valida el entorno y firma los artefactos antes de que un agente se ejecute, lo que permite auditar cada paso del ciclo de vida.
-- Auditoria de cadena de suministro de software: los scripts `generate-sbom.sh` y las politicas Prolog generan un SBOM en JSON que puede integrarse en sistemas de cumplimiento normativo.
-- Orquestacion de multiples modelos locales: los endpoints `/v1/ollama/models` y `/v1/vllm/models` permiten a un operador gestionar y enrutar peticiones entre distintos modelos servidos localmente.
-- Entornos de investigacion reproducibles: los modulos Nix garantizan que el entorno de desarrollo y ejecucion sea identico en cualquier maquina, reduciendo problemas de "funciona en mi maquina".
-- Validacion automatizada de contribuciones: los workflows de GitHub Actions (`verify.yml`, `pnp_verify.yml`, `audit.yml`) actuan como compuertas de calidad que verifican firmas, politicas y pruebas antes de fusionar codigo.
-- Infraestructura para equipos que necesitan trazabilidad completa: cada artefacto sellado referencia un hash en la cadena Bifrost, lo que facilita la auditoria forense de decisiones tomadas por agentes.
+- Orquestación de enjambres de agentes: el daemon actúa como espina dorsal de runtime que valida el entorno de cada nodo solver y firma los artefactos producidos, lo que permite coordinar repositorios hermanos (resonance-math, qec-discovery, math-skills, prism-skills, axiom-proof) bajo un contrato de confianza común.
+- Verificación de soluciones en pipelines de investigación: el workflow `pnp_verify.yml` ejecuta el verificador en tiempo P sobre cada push a `solution_pool`, de modo que solo convergen problemas con testigos verificables; es adecuado para entornos donde la corrección debe ser demostrable y no solo estadística.
+- Auditoría de cadena de suministro: los scripts `generate-sbom.sh` y `verify-worm.sh` junto con `snapkitty_bom.pl` permiten emitir un bill of materials y comprobar la integridad WORM de artefactos sellados, útil en entornos regulados que exigen trazabilidad.
+- Consola de operación para equipos: `agentos-frontend` renderiza el estado del enjambre, los buckets de memoria y el estado soberano, lo que facilita la supervisión humana de sistemas multiagente sin acceso directo a la línea de comandos.
+- Gate de confianza en CI/CD: los workflows `verify.yml`, `extract.yml` y `audit.yml` más las políticas Prolog permiten bloquear merges que no superen la verificación Ed25519 o las reglas de confianza, integrándose en el flujo de desarrollo como control obligatorio.
+- Despliegue reproducible en infraestructura propia: los módulos Nix (`daemon.nix`, `bifrost.nix`, `sovereign-overlay.nix`) permiten construir el daemon y el instalador de forma determinista, adecuado para entornos air-gapped o de cómputo soberano.
+- Selección de modelos en runtime: los endpoints `/v1/ollama/models` y `/v1/vllm/models` permiten al operador descubrir qué modelos locales están disponibles para asignarlos a nodos solver sin configuración manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de latencia, throughput ni metricas de calidad para comparar con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No hay requisitos de VRAM ni GPU: al ser un repositorio de software, no requiere tarjetas graficas para funcionar.
-- Requiere Node.js (para el frontend y las pruebas), Go (para el demonio) y Nix (para el empaquetado).
-- El demonio puede ejecutarse en cualquier maquina con Go instalado; el frontend requiere un entorno Node.js.
-- Para usar los catalogos de modelos, se necesita una instalacion funcional de Ollama o vLLM, que si pueden requerir GPU dependiendo de los modelos servidos.
-- El despliegue puede hacerse en un servidor basico (2-4 GB de RAM) si solo se usa el daemon y las politicas; el frontend Next.js puede requerir algo mas de recursos.
-- No hay estimaciones de latencia o throughput publicadas para el daemon.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos de modelo; el consumo dependerá de los modelos que se sirvan a través de Ollama o vLLM).
+- GPU recomendadas: no disponible; el daemon en Go y la consola Next.js no requieren GPU, pero los modelos consultados vía Ollama/vLLM sí dependerán de la GPU del host.
+- Cabe en consumer GPU: no aplica al repositorio en sí; aplica a los modelos que orqueste.
+- Opciones de despliegue: daemon Go ejecutable con `go run . serve --socket /run/user/1000/snapkitty.sock`; frontend Next.js 14; empaquetado mediante Nix (`snapkitty-daemon`, `snapkitty-installer`); integración con Ollama y vLLM a través de los endpoints de catálogo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente para comparar este proyecto con otros sistemas de orquestacion de agentes. A diferencia de frameworks como LangChain o AutoGen, `agentos` no es un framework de agentes, sino un repositorio de infraestructura con un enfoque particular en verificacion criptografica y reproducibilidad. No se han encontrado datos objetivos de rendimiento o adopcion que permitan una comparacion cuantitativa.
+No disponible. El repositorio no es un modelo de lenguaje y no se han identificado alternativas comparables en la información proporcionada. Como referencia de categoría, podría compararse con frameworks de orquestación de agentes (por ejemplo, LangGraph o AutoGen), pero no se dispone de datos de esos proyectos en la información suministrada para establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, codigo ni realizar inferencias; es un conjunto de herramientas de orquestacion.
-- La documentacion disponible es escasa y esta redactada con una terminologia muy particular ("sovereign compute", "Bifrost WORM Chain", "P/NP swarm") que puede dificultar su evaluacion por parte de terceros.
-- No hay evidencia de uso en produccion ni de una comunidad activa mas alla del autor y el colectivo SnapKitty.
-- La licencia Apache-2.0 permite uso comercial, pero el proyecto depende de herramientas externas (Nix, Prolog, Go, Next.js) cuya integracion puede requerir conocimientos especializados.
-- La fecha de creacion (septiembre de 2026) y la ausencia de descargas o likes en Hugging Face sugieren que es un proyecto muy reciente o poco difundido.
-- No se especifican garantias de seguridad ni de soporte; el modelo de confianza basado en Ed25519 y WORM es interesante, pero no hay auditorias independientes publicadas.
+- Discrepancia de licencia: la model card declara Apache-2.0, pero los metadatos de Hugging Face indican AGPL-3.0. AGPL-3.0 impone obligaciones de copyleft sobre el software distribuido y sobre el uso en red; debe aclararse antes de cualquier uso comercial.
+- No es un modelo de lenguaje: no contiene pesos, tokenizador ni capacidades de generación; etiquetarlo o buscarlo como modelo puede llevar a confusión.
+- Documentación incompleta: la model card está truncada en la sección de build/usage y no se documentan idiomas, dependencias exactas ni versiones de runtime.
+- Dependencias externas no verificadas: el funcionamiento depende de repositorios hermanos de la constelación SnapKitty y de la cadena Bifrost WORM, cuya disponibilidad y mantenimiento no se detallan.
+- Madurez del proyecto: el repositorio registra 0 descargas y 0 likes en Hugging Face, lo que sugiere ausencia de validación comunitaria; no hay evidencia pública de pruebas en producción.
+- Riesgo de seguridad: el daemon expone endpoints en `localhost:8080` y socket Unix; sin una revisión de seguridad independiente, su despliegue en entornos compartidos debe evaluarse con cautela.
+- Afirmaciones no verificables: términos como "P/NP Swarm", "inverted skills memory" o "sovereign compute" no cuentan con respaldo empírico en la información disponible; deben tratarse como propuestas de diseño, no como garantías.
+- Ausencia de benchmarks: no hay métricas de rendimiento, latencia ni fiabilidad que permitan evaluar el sistema frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/agentos
-- Sitio web del colectivo: http://collectivekitty.com/
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/agentos

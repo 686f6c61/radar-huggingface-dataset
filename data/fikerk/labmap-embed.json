@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Fikerk/labmap-embed",
+  "slug": "fikerk-labmap-embed",
+  "author": "Fikerk",
+  "url": "https://huggingface.co/Fikerk/labmap-embed",
+  "created_at": "2026-12-14T20:37:01.000Z",
+  "updated_at": "2026-12-14T20:41:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "bert",
+    "feature-extraction",
+    "biomedical",
+    "loinc",
+    "embedding",
+    "en",
+    "base_model:cambridgeltl/SapBERT-from-PubMedBERT-fulltext",
+    "base_model:quantized:cambridgeltl/SapBERT-from-PubMedBERT-fulltext",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 110080974,
+  "storage_human": "110 MB",
+  "context_length": null,
+  "base_model": "cambridgeltl/SapBERT-from-PubMedBERT-fulltext",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

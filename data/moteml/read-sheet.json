@@ -5,7 +5,7 @@
   "author": "moteml",
   "url": "https://huggingface.co/moteml/read-sheet",
   "created_at": "2026-12-06T16:50:27.000Z",
-  "updated_at": "2026-12-06T17:05:08.000Z",
+  "updated_at": "2026-12-14T01:12:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,5 +44,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "BNP Paribas Wealth Management presents its six most relevant …",
+      "url": "https://group.bnpparibas/en/press-release/bnp-paribas-wealth-management-presents-its-six-most-relevant-investment-themes-for-2027",
+      "snippet": "4 days ago · In 2027, investors will need to navigate an evolving economic environment while balancing resilience and long-term …Read more"
+    },
+    {
+      "title": "BNP PARIBAS Easy ICAV - BNP Paribas Easy MSCI World Equal …",
+      "url": "https://global.morningstar.com/en-eu/investments/etfs/0P0001VEI1/quote",
+      "snippet": "Get a detailed summary of BNP PARIBAS Easy ICAV - BNP Paribas Easy MSCI World Equal Weight Select UCITS ETF EUR …Read more"
+    },
+    {
+      "title": "1976-1980 Plymouth Arrow Passenger Side Door Glass|GlassRack",
+      "url": "https://www.glassrack.net/mgdoor-fs01167-btn-npn.html",
+      "snippet": "Product Description 1976-1980 Plymouth Arrow 2 Door Hatchback/Coupe Passenger Side Door Glass (Blue tint - Nippon Sheet …Read more"
+    },
+    {
+      "title": "Funds | BNPP AM for AXA Clients",
+      "url": "https://select.axa-im.com/funds",
+      "snippet": "Französische Fonds, die zum Verkauf an Kunden in Deutschland registriert sind (French funds registered for sale to clients in …Read more"
+    },
+    {
+      "title": "Jupiter Merian World Equity Fund - I USD ACC",
+      "url": "https://www.jupiteram.com/uk/en/professional/fund-centre/?r=%2Ffund%2FJAM_IE00B42HMS87",
+      "snippet": "Sep 2, 2013 · The Jupiter Merian World Equity Fund is actively managed, which means the Investment Manager has freedom to …Read more"
+    }
+  ]
 }

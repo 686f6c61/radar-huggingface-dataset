@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Lucasgitguy-co/LvW-Music-RT",
+  "slug": "lucasgitguy-co-lvw-music-rt",
+  "author": "Lucasgitguy-co",
+  "url": "https://huggingface.co/Lucasgitguy-co/LvW-Music-RT",
+  "created_at": "2026-12-14T13:47:15.000Z",
+  "updated_at": "2026-12-14T14:10:29.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "music-m",
+  "languages": [],
+  "tags": [
+    "music-m",
+    "tflite",
+    "safetensors",
+    "music",
+    "music-generation",
+    "accompaniment",
+    "magenta",
+    "lora",
+    "mlx",
+    "rust",
+    "real-time",
+    "audio-to-audio",
+    "base_model:google/magenta-realtime-3",
+    "base_model:finetune:google/magenta-realtime-3",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9675928078,
+  "storage_human": "9.7 GB",
+  "context_length": null,
+  "base_model": "google/magenta-realtime-3",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Accompany a singer (release gate, FAILED)",
+      "dataset": "Jamendo held-out (15 songs by held-out artists)",
+      "metric": "G1 cross-entropy of the real band given vocals (base 5.151)",
+      "value": 4.32
+    },
+    {
+      "task": "Accompany a singer (release gate, FAILED)",
+      "dataset": "Jamendo held-out (15 songs by held-out artists)",
+      "metric": "G2 MusicCoCa similarity to the real band, no style (base 0.160)",
+      "value": 0.198
+    },
+    {
+      "task": "Accompany a singer (release gate, FAILED)",
+      "dataset": "Jamendo held-out (15 songs by held-out artists)",
+      "metric": "G3 MusicCoCa similarity to a text prompt (base 0.286, bar 0.256)",
+      "value": 0.235
+    }
+  ],
+  "sources": []
+}

@@ -47,29 +47,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "sim-square-narrow-c03-baseline-policy-rollouts - Physical AI Dataset ...",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-narrow-c03-baseline-policy-rollouts",
-      "snippet": "Policy rollout dataset from the Mulligan project for the sim-square-narrow task, containing 100 episodes of baseline uniform policy executions in simulation."
+      "title": "Mulligan (games) - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Mulligan_(games)",
+      "snippet": "Mulligan (games) A mulligan is a second chance to perform an action, usually after the first chance went wrong through bad luck or a …"
     },
     {
-      "title": "mulligan/sim-square-narrow-c03-mulligan-policy-rollouts at refs/convert ...",
-      "url": "https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-mulligan-policy-rollouts/tree/refs%2Fconvert%2Fparquet/default",
-      "snippet": "Datasets: Duplicated from ankile/square-01a-ours-mining-shape-beta05-r3-diagnostic-rollouts mulligan / sim-square-narrow-c03-mulligan-policy-rollouts Like 0 Follow Mulligan 1 Tasks: Robotics Modalities: Tabular Time-series Formats: parquet Size: 10K - 100K Tags: robotics lerobot mulligan sim-square-narrow Libraries: Datasets pandas Polars + 2 License: apache-2.0 Dataset card Data Studio ..."
+      "title": "Qu’est-ce qu’un Mulligan au golf ? Définition, origines et règles",
+      "url": "https://swingtalks.com/fr/quest-ce-quun-mulligan-au-golf/",
+      "snippet": "Jan 23, 2024 · Découvrez la définition et les origines d’un Mulligan au golf, les règles officielles, les alternatives telles que les balles …"
     },
     {
-      "title": "LLM Leaderboard & AI Model Benchmarks — September 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "Compare 512 AI models across 486 benchmarks, with 209 ranked scores, source evidence, API pricing, context windows, runtime, and head-to-head pages."
+      "title": "MulliganTV.fr",
+      "url": "https://www.mulligantv.fr/fr",
+      "snippet": "La reférence pour tous les tournois Lorcana en France et dans le monde, Site de la Mulligan French League"
     },
     {
-      "title": "sim-square-narrow-c03-dagger-mixed - Hugging Face",
-      "url": "https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-dagger-mixed",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Mulligan — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Mulligan",
+      "snippet": "Jock Mulligan, personnage de SOS Fantômes, le jeu vidéo ; Patrick \"Pat\" Mulligan, véritable identité de Toxin, personnage de …"
     },
     {
-      "title": "Grok - GPT",
-      "url": "https://grok.com/",
-      "snippet": "Grok is an AI assistant built by SpaceXAI. Chat, create images, write code, and get real-time answers from the web and X."
+      "title": "Mulligan Concept - Manual Therapy",
+      "url": "https://bmulligan.com/",
+      "snippet": "First developed by Brian Mulligan ONZM, F.N.Z.S.P. (Hon), Dip. M.T., in Wellington, New Zealand, this simple yet effective manual …"
     }
   ]
 }

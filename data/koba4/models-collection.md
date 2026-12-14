@@ -2,49 +2,49 @@
 
 ## Resumen
 
-KoBa4/models-collection es un repositorio de Hugging Face publicado por el usuario KoBa4 que, a pesar de su nombre, no contiene un modelo de lenguaje entrenado de forma convencional, sino una coleccion de pesos auxiliares (text encoders) empaquetados en formato safetensors. La model card describe dos ficheros: `qwen3-8b-heretic_w4a8.safetensors`, asociado a unos modelos denominados "Klein 9B", y `qwen3-vl-4b-heretic_int8.safetensors`, asociado a "Krea 2". Ambos parecen derivar de la familia Qwen3 (uno de 8B de parametros y otro multimodal VL de 4B), con variantes de cuantizacion w4a8 e int8 y el sufijo "heretic", habitual en la comunidad para indicar ajustes que reducen los rechazos del modelo.
+KoBa4/models-collection es un repositorio de Hugging Face publicado por el usuario KoBa4 bajo licencia Apache 2.0. No se trata de un modelo entrenado de forma independiente, sino de una coleccion de pesos derivados de modelos Qwen3, empaquetados en formato safetensors y organizados por carpetas segun su funcion prevista. El repositorio ocupa 330,6 GB, un tamano coherente con la presencia de pesos de precision reducida (int8 y w4a8) de modelos de 4B y 8B de parametros junto con posibles artefactos auxiliares.
 
-El repositorio ocupa 156,5 GB, un tamano muy superior al que corresponderia a los dos ficheros listados, lo que sugiere que contiene mas artefactos no documentados en el README. No se especifican parametros totales propios, longitud de contexto, idiomas ni pipeline de inferencia, y no hay resultados de benchmarks publicados. El autor mantiene perfiles en plataformas de generacion de imagenes (Tensor.Art y Civitai), lo que apunta a un uso orientado a pipelines de difusion con encoders de texto, mas que a un modelo de chat de proposito general.
+La model card es extremadamente escueta: unicamente documenta una carpeta `text_encoders/` con dos ficheros, `qwen3-8b-heretic_w4a8.safetensors` (destinado a "models Klein 9B") y `qwen3-vl-4b-heretic_int8.safetensors` (destinado a "models Krea 2"). El sufijo "heretic" sugiere una variante derivada de tecnicas de abliteration o decensurado aplicadas sobre los pesos originales de Qwen3, aunque el autor no lo confirma en ningun momento.
 
-Por tanto, esta ficha debe interpretarse como la descripcion de un contenedor de pesos de terceros reutilizados, no como la de un modelo original con arquitectura y entrenamiento documentados por el autor. Cualquier evaluacion de calidad, sesgos o rendimiento queda condicionada a los modelos base de los que proceden los tensores.
+La relevancia de este repositorio es limitada y muy especifica: sirve como almacen de text encoders para pipelines de generacion de imagen o video que requieren codificadores de texto Qwen3 preentrenados. No hay informacion publica sobre el pipeline, los idiomas soportados ni los benchmarks, y el repositorio registra cero descargas y cero likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los ficheros listados corresponden a text encoders de la familia Qwen3 y Qwen3-VL) |
-| Parametros totales | no disponible como modelo unico; los ficheros citados son de 8B (qwen3-8b-heretic) y 4B (qwen3-vl-4b-heretic) |
+| Arquitectura | no disponible (los pesos derivan de Qwen3 y Qwen3-VL, presumiblemente transformer decoder-only) |
+| Parametros totales | no disponible (los nombres de fichero indican 8B y 4B para los componentes individuales) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | w4a8 (4 bits de pesos, 8 bits de activaciones) e int8, segun los nombres de fichero |
+| Tipos de cuantizacion | w4a8 (pesos 4 bits, activaciones 8 bits) e int8, segun los nombres de fichero |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del repositorio como tal: la model card se limita a un arbol de directorios con dos ficheros y un comentario sobre el modelo destino de cada uno. Por los nombres, `qwen3-8b-heretic_w4a8` corresponderia a un transformer denso de la familia Qwen3 con cuantizacion de pesos a 4 bits y activaciones a 8 bits, mientras que `qwen3-vl-4b-heretic_int8` seria un modelo vision-lenguaje de 4B cuantizado a int8. El termino "heretic" es una convencion de la comunidad para variantes con ajuste fino orientado a eliminar comportamientos de rechazo (abliteration o fine-tuning similar), no una arquitectura distinta.
+No se dispone de informacion sobre la arquitectura interna, el proceso de entrenamiento ni los datos utilizados. Los nombres de los ficheros indican que los pesos base corresponden a Qwen3-8B y Qwen3-VL-4B, ambos modelos transformer decoder-only de la familia Qwen3 de Alibaba, pero el autor no documenta ninguna modificacion estructural. El sufijo "heretic" es habitual en la comunidad para designar variantes sometidas a abliteration (eliminacion de la direccion de rechazo en el espacio de activaciones), una tecnica que reduce las negativas del modelo ante peticiones sensibles sin reentrenamiento completo; sin embargo, no hay confirmacion de que se haya aplicado aqui.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas introducidas por el autor. El unico dato verificable es el tamano del repositorio (156,5 GB), incompatible con solo dos ficheros de 8B y 4B cuantizados, lo que indica contenido adicional no documentado.
+Tampoco se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La cuantizacion w4a8 e int8 sugiere un proceso de post-training quantization orientado a reducir el footprint de memoria para inferencia, probablemente con herramientas como llm-compressor o GPTQ, pero el autor no lo indica.
 
 ## Capacidades
 
-- Almacenamiento y distribucion de text encoders en safetensors para pipelines de generacion de imagenes (los comentarios del README los vinculan a "Klein 9B" y "Krea 2").
-- Codificacion de prompts de texto: el fichero basado en Qwen3-8B actua como encoder de texto para modelos de difusion.
-- Codificacion multimodal texto-imagen: el fichero basado en Qwen3-VL-4B incorpora capacidad de procesamiento de vision por su origen VL.
-- Cuantizacion lista para despliegue con menor huella de memoria (w4a8 e int8).
-- Comportamiento "heretic": se espera una reduccion de rechazos respecto al modelo base, aunque no hay documentacion que lo cuantifique.
-- No hay evidencia de soporte de tool calling, function calling, agentes, modo thinking ni capacidades de audio en la informacion disponible.
+- Generacion de texto y representaciones de texto: al derivar de Qwen3, se espera capacidad de codificacion de lenguaje natural, aunque el uso previsto segun la model card es como text encoder en pipelines externos.
+- Capacidad multimodal (presuntamente): el fichero `qwen3-vl-4b-heretic_int8.safetensors` deriva de Qwen3-VL, lo que implicaria soporte de vision-lenguaje, si bien no se documenta su uso.
+- Tool calling y function calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingues: no disponible (la model card no declara idiomas).
+- Modo thinking: no disponible.
+- Cualquier otra capacidad especial: no documentada por el autor.
 
 ## Casos de uso
 
-- Generacion de imagenes con modelos de difusion: usar `qwen3-8b-heretic_w4a8.safetensors` como encoder de texto en un pipeline tipo Klein 9B, aprovechando la cuantizacion w4a8 para reducir VRAM frente al encoder en precision completa.
-- Pipelines multimodal texto-imagen: emplear `qwen3-vl-4b-heretic_int8.safetensors` como encoder en flujos Krea 2 donde se requiera procesar referencias visuales ademas del prompt textual.
-- Despliegue en hardware con memoria limitada: la cuantizacion int8 del encoder de 4B permite ejecutar el componente de codificacion en GPUs de gama media, liberando VRAM para el modelo de difusion principal.
-- Experimentacion con variantes sin rechazos: util para investigadores que comparan el efecto de ajustes "heretic" sobre la fidelidad del prompt en tareas creativas.
-- Reutilizacion de pesos como punto de partida: los safetensors pueden cargarse con librerias estandar (transformers, safetensors) para tareas de codificacion de texto fuera del contexto de difusion.
-- Archivado y espejo de pesos: el repositorio funciona como copia de seguridad de encoders cuantizados para equipos que no quieren depender de los repositorios originales.
-- No se recomienda su uso directo como asistente conversacional, para generacion de codigo o para tareas de razonamiento, dado que no hay documentacion que lo respalde.
+- Codificador de texto en pipelines de generacion de imagen: el fichero `qwen3-8b-heretic_w4a8.safetensors` esta etiquetado explicitamente "for models Klein 9B", por lo que su uso previsto es alimentar un modelo de difusion o de video con embeddings de texto Qwen3 cuantizados a w4a8, reduciendo la VRAM necesaria frente a los pesos en bf16.
+- Codificador de texto para generacion visual con Krea 2: el fichero `qwen3-vl-4b-heretic_int8.safetensors` se declara "for models Krea 2", lo que lo situa como componente de un pipeline de generacion de imagen que requiere un text encoder de 4B con capacidad multimodal.
+- Sustitucion de text encoders en entornos con VRAM limitada: al estar cuantizados a 4 y 8 bits, estos pesos permiten cargar codificadores Qwen3 en GPUs de consumo donde la version bf16 no cabria, a costa de una posible perdida de fidelidad en los embeddings.
+- Experimentacion con variantes "heretic": investigadores interesados en estudiar el efecto de la abliteration sobre la calidad de los embeddings de texto pueden comparar estos pesos con los originales de Qwen3.
+- Prototipado de pipelines texto-a-imagen o texto-a-video: integracion como modulo de encoding en frameworks como ComfyUI o Diffusers, siempre que el pipeline destino acepte pesos en safetensors con la arquitectura Qwen3.
+- Archivo y distribucion de pesos cuantizados: el repositorio puede servir como espejo de pesos ya cuantizados para equipos que no quieran repetir el proceso de quantization localmente.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el encoder de 8B en w4a8: aproximadamente 4-5 GB para pesos, mas overhead de activaciones y contexto; el encoder de 4B en int8 requeriria del orden de 4 GB.
-- El repositorio completo ocupa 156,5 GB en disco, por lo que se necesita ese espacio libre para clonarlo entero; la descarga selectiva de ficheros reduce el requisito.
-- GPUs recomendadas para los encoders: RTX 4090, A100 o H100 si se ejecutan junto al modelo de difusion; una RTX 3090 o 4080 puede bastar para el encoder de 4B en int8.
-- Cabe en GPU de consumo para los ficheros individuales; el repositorio completo no.
-- Opciones de despliegue: carga directa con `safetensors` o `transformers`; para pipelines de difusion, ComfyUI o Diffusers segun el modelo destino (Klein 9B, Krea 2). No hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa basada en los nombres de fichero, un modelo de 8B en w4a8 ocupa del orden de 4-5 GB de pesos, y un modelo de 4B en int8 del orden de 4 GB; a ello hay que sumar overhead de activaciones y del pipeline anfitrion.
+- GPU recomendadas: no disponible. Para un text encoder de 4-8B cuantizado, GPUs consumer como RTX 3090, RTX 4090 o RTX 5090 deberian ser suficientes en terminos de VRAM, pero el autor no lo confirma.
+- Cabe en GPU consumer: presumiblemente si, dada la cuantizacion, aunque no esta documentado.
+- Opciones de despliegue: no disponible. Al ser safetensors, requeriria cargarse con transformers, vLLM o el pipeline especifico (Klein 9B, Krea 2) que lo consuma; llama.cpp y Ollama no aplican directamente a text encoders de difusion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| KoBa4/models-collection | 8B y 4B (ficheros citados) | no disponible | apache-2.0 | Hugging Face | Coleccion de encoders cuantizados, sin model card tecnica |
-| Qwen3-8B (original) | 8B | no disponible en esta ficha | apache-2.0 | Hugging Face | Modelo base del encoder w4a8; documentacion completa |
-| Qwen3-VL-4B (original) | 4B | no disponible en esta ficha | apache-2.0 | Hugging Face | Modelo base del encoder int8; incluye vision |
-
-La comparacion se limita a los modelos de origen, ya que no existen alternativas publicas equivalentes como "coleccion de encoders heretic" con documentacion verificable.
+| KoBa4/models-collection | 4B y 8B (componentes) | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Coleccion de text encoders cuantizados, sin documentacion |
+| Qwen3-8B (original) | 8B | 32K nativo, extensible | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base del que derivan los pesos; documentacion completa y benchmarks publicos |
+| Qwen3-VL-4B (original) | 4B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base multimodal del que deriva el fichero int8 |
+| T5-XXL / FLAN-T5-XXL (text encoders clasicos) | 4,7B / 11B | 512 tokens | Apache 2.0 | Hugging Face | Alternativa habitual como text encoder en pipelines de difusion, con contexto mucho menor |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, contexto, idiomas ni evaluacion.
-- El sufijo "heretic" implica modificaciones de alineacion no documentadas; el comportamiento puede diferir del modelo base y no esta evaluado.
-- Riesgo de alucinacion y de generar contenido inapropiado no cuantificado, especialmente en variantes con rechazos reducidos.
-- El repositorio de 156,5 GB contiene artefactos no descritos; revisar el contenido antes de descargarlo completo.
-- La licencia apache-2.0 se declara en el repositorio, pero la procedencia de los pesos derivados debe verificarse contra las licencias de los modelos base.
-- Sin pipeline declarado ni idiomas soportados: no apto para produccion como modelo de lenguaje sin validacion previa.
-- Creado y actualizado en fechas futuras respecto a la informacion habitual de los modelos Qwen3, lo que sugiere metadatos no verificados.
+- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, idiomas, contexto ni uso previsto mas alla de dos lineas de estructura de carpetas.
+- Procedencia incierta: no se confirma que los pesos deriven realmente de Qwen3 ni que se haya aplicado abliteration; el sufijo "heretic" es una convencion de la comunidad, no una garantia.
+- Riesgo de alucinacion y comportamiento degradado: si se ha aplicado abliteration, es habitual una perdida de calidad en tareas que requieren matices o rechazos, y una mayor propension a generar contenido problematico.
+- Cuantizacion agresiva: w4a8 e int8 pueden introducir degradacion en la fidelidad de los embeddings, con impacto directo en la calidad de las imagenes o videos generados por el pipeline anfitrion.
+- Sin garantias de compatibilidad: no se especifica la version de transformers, el tokenizer asociado ni el formato exacto de las claves de los safetensors, por lo que la carga puede fallar en pipelines genericos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad legal sobre los pesos derivados recae en el usuario.
+- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad, lo que desaconseja su uso en produccion sin una evaluacion previa exhaustiva.
+- Repositorio de 330,6 GB: la descarga completa es costosa y puede requerir seleccionar ficheros individuales mediante `huggingface-cli download` con patrones.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/KoBa4/models-collection
-- Perfil del autor en Tensor.Art: https://tensor.art/u/835792432686827102
-- Perfil del autor en Civitai: https://civitai.com/user/KoBa4
+- Qwen3-8B (modelo base presumible): https://huggingface.co/Qwen/Qwen3-8B
+- Qwen3-VL-4B (modelo base presumible): https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

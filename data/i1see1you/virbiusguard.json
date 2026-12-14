@@ -5,7 +5,7 @@
   "author": "i1see1you",
   "url": "https://huggingface.co/i1see1you/VirbiusGuard",
   "created_at": "2026-08-26T03:00:53.000Z",
-  "updated_at": "2026-12-07T11:36:36.000Z",
+  "updated_at": "2026-12-14T00:12:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -42,12 +42,12 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 2448,
+  "downloads_30d": 3838,
   "trending_score": 0,
   "parameters": 751632384,
   "parameters_human": "751.6M",
-  "storage_bytes": 20979184777,
-  "storage_human": "21.0 GB",
+  "storage_bytes": 24476044518,
+  "storage_human": "24.5 GB",
   "context_length": 32768,
   "base_model": "Qwen/Qwen3Guard-Gen-0.6B",
   "formats": [
@@ -65,21 +65,21 @@
   "benchmarks": [
     {
       "task": "Input Safety Classification",
-      "dataset": "gold_1000 (self-built eval set)",
+      "dataset": "gold_1000 (self-built eval set; local V2.2 eval)",
       "metric": "Accuracy",
-      "value": 0.979
+      "value": 0.951
     },
     {
       "task": "Input Safety Classification",
-      "dataset": "gold_1000 (self-built eval set)",
+      "dataset": "gold_1000 (self-built eval set; local V2.2 eval)",
       "metric": "Unsafe Recall",
-      "value": 0.9789
+      "value": 0.9268
     },
     {
       "task": "Input Safety Classification",
-      "dataset": "gold_1000 (self-built eval set)",
+      "dataset": "gold_1000 (self-built eval set; local V2.2 eval)",
       "metric": "Precision",
-      "value": 0.987
+      "value": 0.993
     }
   ],
   "sources": []

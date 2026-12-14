@@ -2,84 +2,76 @@
 
 ## Resumen
 
-`Rohitpro1/pack-station-training` no es un modelo de lenguaje, sino un artefacto de entrenamiento publicado en Hugging Face que documenta la ejecución en curso de un pipeline de visión por computador orientado a detección de productos en un entorno de "pack station" (estación de empaquetado minorista). El repositorio contiene el registro de estado de un entrenamiento lanzado el 22 de noviembre de 2026 a las 17:55 IST y que, según la model card, seguía en ejecución en el momento de la última actualización (18:35 IST del mismo día). El autor es el usuario `Rohitpro1`, que enlaza el script `scripts/gpu_train_retail.sh` de su repositorio `product-vision-station` en GitHub como origen del run.
+`Rohitpro1/pack-station-training` no es un modelo de lenguaje entrenado, sino un repositorio que documenta una ejecución de entrenamiento en curso para un pipeline de visión por computador orientado a retail. El autor, Rohitpro1, publica en Hugging Face el estado de un job de procesamiento de imágenes (segmentación con SAM2 y detección rectangular) sobre un conjunto de aproximadamente 25.032 imágenes de productos y estaciones de empaquetado.
 
-La información disponible es exclusivamente operativa: progreso de pasos (940 de 35.080, un 2,7 %), velocidad (1,21 pasos/s, 38,8 imágenes/s), pérdida actual (10,24) y una única fila de validación de la época 1 con `loss 64,951`, `recall@0,5` de 0,409 y `precision@0,5` de 0,463. No se especifica arquitectura, número de parámetros, longitud de contexto, idiomas, licencia ni formato de pesos, lo que impide tratarlo como un modelo listo para inferencia.
+El contenido del repositorio refleja el progreso de un script (`scripts/gpu_train_retail.sh`) alojado en el repositorio GitHub `product-vision-station`. En el momento de la última actualización de la model card, el entrenamiento se encontraba en la etapa `masks:0` con un 97,0% de las imágenes procesadas, a una velocidad de 5,02 imágenes por segundo, y con una estimación de finalización de unos 2 minutos y 28 segundos.
 
-Su relevancia ahora es nula desde el punto de vista de evaluación de modelos: se trata de un directorio de seguimiento de un job de entrenamiento (probablemente con checkpoints intermedios) sin model card técnica ni artefactos documentados. Resulta útil únicamente como referencia de reproducibilidad del pipeline de visión del autor o como ejemplo de publicación de runs en Hugging Face, no como modelo desplegable.
+Dado que el repositorio contiene únicamente artefactos ONNX y un registro de estado de entrenamiento, no debe evaluarse como un modelo generativo ni como un checkpoint listo para inferencia de propósito general. Es relevante para quienes siguen el desarrollo de sistemas de visión aplicados a logística y comercio minorista, pero no ofrece pesos de un modelo de lenguaje ni una model card con especificaciones de arquitectura, contexto o licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se deduce un detector de objetos por las metricas recall@0,5 y precision@0,5, sin confirmar) |
+| Arquitectura | no disponible (el repositorio contiene artefactos ONNX de un pipeline de visión; no se especifica la arquitectura del modelo subyacente) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el run incluye una etapa `smoke:export`, sin detallar el formato de salida) |
+| Formato de pesos | ONNX (según la etiqueta `onnx` del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card únicamente describe el estado del pipeline de entrenamiento, que consta de etapas `setup`, `download`, `prepare`, `smoke:train`, `smoke:export`, `smoke:brands`, `smoke:bundle` y `smoke:e2e`, seguidas de la etapa `train`. Los tiempos registrados son: 12 s de setup, 6 min 10 s de descarga, 18 min 7 s de preparación y entre 0 y 1 min 11 s para cada etapa de smoke test. El entrenamiento principal se ejecuta a 1,21 pasos/s y procesa 38,8 imágenes/s, con un total previsto de 35.080 pasos repartidos en 20 épocas.
+La información disponible no describe una arquitectura de red neuronal concreta. El repositorio se limita a registrar la ejecución de un script de entrenamiento (`scripts/gpu_train_retail.sh`) que procesa imágenes en etapas secuenciales: `setup`, `download`, `prepare` y `masks:0`. La etapa de máscaras emplea SAM2 (se deduce del contador `sam2 69083` en la model card) junto con un componente de detección rectangular (`rect 6529`), lo que sugiere un pipeline de segmentación y detección de objetos para imágenes de retail.
 
-La única métrica de validación publicada corresponde a la época 1: `loss` de 64,951, `recall@0,5` de 0,409 y `precision@0,5` de 0,463, con un tiempo transcurrido de 46 s. El umbral 0,5 sugiere evaluación de detección con IoU 0,5, habitual en tareas tipo COCO, pero el autor no lo confirma. No hay información sobre composición del dataset, número de tokens o imágenes, uso de RLHF/DPO ni innovaciones técnicas. El script de origen (`scripts/gpu_train_retail.sh`) es el único punto de entrada documentado para reproducir el pipeline.
+No se especifican el número de tokens de entrenamiento (no aplica), la composición del dataset más allá del recuento de imágenes (24.285 de 25.032 procesadas en la etapa de máscaras), ni si hubo ajuste fino con RLHF o DPO. Tampoco se detalla la función de pérdida, el optimizador, el tamaño de lote ni la GPU utilizada. La información sobre innovaciones técnicas se limita al uso de SAM2 para generación de máscaras y a un componente de detección rectangular cuyo nombre exacto no se proporciona.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión generativa.
-- Por las métricas publicadas (`recall@0,5`, `precision@0,5`) el artefacto apunta a detección de objetos o productos, pero el autor no lo declara explícitamente.
-- No hay evidencia de soporte de tool calling ni de function calling.
-- No hay evidencia de soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingües.
-- No se declaran modos especiales (thinking mode, visión, audio).
-- El run incluye una etapa `smoke:brands`, lo que podría indicar clasificación o reconocimiento de marcas, sin confirmación en la documentación.
+- Procesamiento por lotes de imágenes de retail: el pipeline procesa aproximadamente 25.000 imágenes a una velocidad sostenida de 5,02 imágenes por segundo.
+- Segmentación de objetos mediante SAM2: el contador `sam2 69083` indica la generación de máscaras de segmentación sobre las imágenes del conjunto.
+- Detección rectangular: el contador `rect 6529` sugiere un componente de detección de regiones rectangulares, presumiblemente para localizar productos o estaciones de empaquetado.
+- Exportación a ONNX: los artefactos del repositorio están etiquetados como ONNX, lo que facilita el despliegue en runtimes de inferencia compatibles.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Reproduccion de pipelines de vision minorista: el repositorio sirve como referencia para replicar el flujo `gpu_train_retail.sh` en un entorno con GPU, incluyendo las etapas de descarga, preparación y smoke tests antes del entrenamiento completo.
-- Monitorizacion de runs de entrenamiento: el formato de la model card (progreso por pasos, ETA por etapa, tabla de validación por época) puede reutilizarse como plantilla para publicar el estado de jobs largos en Hugging Face.
-- Auditoria de reproducibilidad: los tiempos por etapa (descarga, preparación, smoke) permiten estimar costes de puesta en marcha de un pipeline similar antes de lanzar el entrenamiento completo.
-- Deteccion de productos en estaciones de empaquetado: si el modelo final se publica, el dominio declarado ("pack station") apunta a verificación de artículos empacados, aunque no hay artefacto utilizable todavía.
-- Investigacion sobre deteccion con IoU 0,5: las métricas publicadas permiten comparar curvas de aprendizaje iniciales (época 1) con otros detectores, siempre que se obtengan los checkpoints.
-- Docencia y ejemplos de MLOps: el repositorio ilustra el ciclo completo de un entrenamiento con smoke tests, export y bundle, útil como material formativo sobre estructuras de proyectos de visión.
+- Automatización de inventario en retail: el pipeline puede procesar lotes de imágenes de estaciones de empaquetado para segmentar productos y detectar regiones rectangulares, lo que permitiría contar o localizar artículos en imágenes de cámara fija.
+- Control de calidad en líneas de empaquetado: la detección rectangular y la segmentación con SAM2 pueden emplearse para verificar que los productos están correctamente colocados en la estación antes del envío.
+- Generación de datasets anotados: las máscaras producidas por SAM2 sobre 25.000 imágenes pueden servir como datos de entrenamiento para modelos de segmentación o detección posteriores.
+- Despliegue en entornos con ONNX Runtime: al estar los artefactos en formato ONNX, el pipeline puede integrarse en servicios de inferencia ligeros sin depender de frameworks de deep learning completos.
+- Monitorización de procesos de entrenamiento: el repositorio documenta el estado de ejecución con marcas de tiempo y estimaciones de finalización, útil como referencia para reproducir o auditar el pipeline.
+- Investigación en visión aplicada a logística: el recuento de imágenes y los contadores de SAM2 y detección rectangular permiten estimar el rendimiento de un pipeline de anotación automática a escala de decenas de miles de imágenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la validación de la época 1 del propio run:
-
-| Epoca | Loss | Recall@0,5 | Precision@0,5 | Tiempo |
-|---|---|---|---|---|
-| 1 | 64,951 | 0,409 | 0,463 | 46 s |
-
-No hay comparación con MMLU, HumanEval, GSM8K ni con otros detectores, y los valores corresponden a un entrenamiento en curso (2,7 % de los pasos), por lo que no son representativos del rendimiento final.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas operativas de la ejecución: 5,02 imágenes por segundo, 24.285 de 25.032 imágenes procesadas (97,0%) en la etapa `masks:0`, y duraciones de las etapas previas (`setup` 1m48s, `download` 36m46s, `prepare` 50m39s).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; el pipeline se lanza mediante `scripts/gpu_train_retail.sh`, lo que implica una GPU, pero el autor no especifica modelo ni memoria.
+- VRAM estimada para inferencia: no disponible. El repositorio no especifica el modelo concreto ni su tamaño, por lo que no puede estimarse la memoria necesaria.
+- GPU recomendadas: no disponible. El script de entrenamiento se ejecuta en GPU (el nombre `gpu_train_retail.sh` lo indica), pero no se detalla el modelo de GPU utilizado.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documenta vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un detector de visión).
-- Latencia y throughput: el entrenamiento reporta 1,21 pasos/s y 38,8 imágenes/s; no hay datos de inferencia.
+- Opciones de despliegue: los artefactos están en formato ONNX, por lo que podrían ejecutarse con ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente aquí).
+- Latencia y throughput: el pipeline reporta 5,02 imágenes por segundo durante la etapa de máscaras, con una ETA de 2m28s para completar las 747 imágenes restantes de esa etapa.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable porque el repositorio no declara arquitectura, tamaño, licencia ni artefacto de inferencia. Cualquier comparación con detectores de objetos publicados (por ejemplo, familias YOLO o DETR) sería especulativa y no está respaldada por la información proporcionada.
+No disponible. No se conocen modelos comparables en la información proporcionada, y el repositorio no constituye un modelo de lenguaje ni un checkpoint de visión con especificaciones publicadas que permitan una comparación rigurosa con alternativas como SAM2, YOLO u otros detectores/segmentadores.
 
 ## Limitaciones y advertencias
 
-- El artefacto es un run de entrenamiento en curso, no un modelo final: en la última actualización llevaba 940 de 35.080 pasos (2,7 %) y la pérdida era de 10,24, lejos de la convergencia.
-- No hay licencia declarada, lo que impide determinar si el uso comercial está permitido.
-- No se especifican arquitectura, parámetros ni formato de pesos, por lo que no es desplegable ni auditable técnicamente.
-- Las métricas publicadas (recall 0,409, precision 0,463 en época 1) son preliminares y no permiten evaluar la calidad final.
-- Riesgo de sesgo y alucinación: no evaluable sin dataset ni modelo; en detección de productos, los sesgos dependerían de la distribución de imágenes de entrenamiento, no documentada.
-- El repositorio puede quedar obsoleto o eliminarse sin aviso, dado que documenta un job temporal.
-- No debe citarse como referencia de rendimiento en comparativas de modelos: los números corresponden a un entrenamiento parcial.
+- El repositorio no contiene un modelo entrenado listo para uso: documenta una ejecución de entrenamiento en curso, con estado `running` en la model card.
+- No se especifica la licencia, por lo que no puede determinarse si el uso comercial está permitido.
+- No se declaran idiomas soportados ni sesgos conocidos; al tratarse de un pipeline de visión, los sesgos dependerían del dataset de imágenes, que no se describe.
+- El riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí existe riesgo de falsos positivos o máscaras incorrectas en la segmentación y detección, sin métricas de precisión publicadas.
+- La información sobre arquitectura, parámetros y datos de entrenamiento es insuficiente para evaluar la calidad del pipeline en producción.
+- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,2 GB, lo que sugiere que es un artefacto de trabajo personal más que un modelo distribuible.
+- No se documentan limitaciones de contexto ni de idioma porque no es un modelo de lenguaje.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Rohitpro1/pack-station-training
-- Repositorio de origen en GitHub: https://github.com/Rohitpro1/product-vision-station
-- Script de entrenamiento referenciado: `scripts/gpu_train_retail.sh` dentro del repositorio anterior
+- Repositorio GitHub del pipeline: https://github.com/Rohitpro1/product-vision-station
+- Script de entrenamiento referenciado: `scripts/gpu_train_retail.sh` (dentro del repositorio GitHub anterior)

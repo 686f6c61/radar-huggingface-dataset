@@ -2,82 +2,85 @@
 
 ## Resumen
 
-El modelo **Tohirju/ecapa-tdnn-uzbek** es un sistema de verificación de hablante (speaker verification) específico para el idioma uzbeko, desarrollado por el usuario Tohirju sobre la arquitectura ECAPA-TDNN. Se trata de un fine-tune del modelo base `speechbrain/spkrec-ecapa-voxceleb`, adaptado para extraer embeddings de voz y clasificar audio en el contexto del uzbeko. Su relevancia radica en que cubre un hueco importante: los recursos de biometría de voz para lenguas de Asia Central son escasos, y este modelo ofrece una solución ligera (0,1 GB) y de código abierto bajo licencia Apache 2.0.
+`ecapa-tdnn-uzbek` es un modelo de verificación de hablante (speaker verification) y extracción de embeddings de voz desarrollado por el usuario Tohirju y publicado en Hugging Face bajo la librería SpeechBrain. Se trata de un ajuste fino (finetune) del modelo base `speechbrain/spkrec-ecapa-voxceleb`, adaptado específicamente al idioma uzbeko (`uz`). Su propósito es generar representaciones vectoriales (embeddings) que permitan identificar o verificar la identidad de un hablante a partir de segmentos de audio.
 
-La arquitectura ECAPA-TDNN, presentada en Interspeech 2020, incorpora bloques de atención de canal enfatizada (SE-block), bloques Res2 y pooling estadístico atento, lo que la convierte en una de las referencias en verificación de hablante. El modelo está disponible en Hugging Face con acceso restringido (gated), lo que implica que los usuarios deben aceptar condiciones antes de descargarlo. Su pipeline es `audio-classification` y se integra con la librería SpeechBrain.
+El modelo emplea la arquitectura ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation Time Delay Neural Network), un diseño de red neuronal convolucional con mecanismos de atención por canales que se ha consolidado como referencia en tareas de reconocimiento de hablante. Con un tamaño de repositorio de aproximadamente 0,1 GB, es un modelo ligero orientado a producción y despliegue en entornos con recursos limitados.
 
-## Especificaciones técnicas
+Su relevancia radica en que cubre un nicho poco atendido: la verificación biométrica de voz en uzbeko, un idioma con escasa representación en los corpus de habla habituales (como VoxCeleb). El modelo está etiquetado como `audio-classification` y `speaker-embedding`, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (Emphasized Channel Attention, Propagation and Aggregation in TDNN) |
-| Parametros totales | no disponible (repo de 0,1 GB) |
+| Arquitectura | ECAPA-TDNN (red neuronal convolucional con atención por canales) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de audio, no texto) |
+| Longitud de contexto | no aplica (modelo de audio; ventana dependiente de la duración del segmento de entrada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | uzbeko (uz) |
+| Idiomas soportados | uzbeko (`uz`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors o checkpoint de SpeechBrain) |
+| Formato de pesos | no disponible (repositorio SpeechBrain, ~0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura ECAPA-TDNN, descrita en el paper "ECAPA-TDNN: Emphasized Channel Attention, Propagation and Aggregation in TDNN Based Speaker Verification" (Desplanques et al., Interspeech 2020). Esta arquitectura mejora los TDNN tradicionales mediante tres innovaciones clave: bloques de atención de canal (SE-block) que recalibran las características, bloques Res2 que aumentan la capacidad de representación sin incrementar excesivamente el número de parámetros, y un pooling estadístico atento que agrega información temporal de forma ponderada. El resultado es un modelo robusto para verificación de hablante, con buen rendimiento en condiciones de ruido y variabilidad de canal.
+El modelo se basa en ECAPA-TDNN, una arquitectura diseñada para el reconocimiento de hablante que combina bloques convolucionales con mecanismos de atención por canales (SE-Res2Block), agregación estadística multicapa (MFA) y una capa de pooling que produce un embedding de dimensión fija a partir de mapas de características temporales. Esta arquitectura es especialmente adecuada para capturar características de timbre y prosodia relevantes para la identidad del hablante.
 
-El modelo es un fine-tune de `speechbrain/spkrec-ecapa-voxceleb`, que fue entrenado originalmente en el dataset VoxCeleb2. El ajuste fino se ha realizado específicamente para el uzbeko, aunque no se han publicado detalles sobre el dataset de entrenamiento utilizado, el número de hablantes ni el volumen de horas de audio. Tampoco se especifica si se aplicaron técnicas de aumentación de datos o estrategias de regularización adicionales. La ausencia de esta información limita la reproducibilidad del proceso de entrenamiento.
+El entrenamiento parte del checkpoint preentrenado `speechbrain/spkrec-ecapa-voxceleb`, entrenado originalmente sobre VoxCeleb, y se ha ajustado (finetune) para el idioma uzbeko. No se dispone de información sobre el número de tokens de audio, la composición del dataset de ajuste, el uso de técnicas como RLHF/DPO (no aplicables en este dominio) ni detalles del proceso de entrenamiento o validación. Tampoco se documentan innovaciones técnicas adicionales más allá de las inherentes a ECAPA-TDNN.
 
 ## Capacidades
 
-- **Verificación de hablante**: determina si dos muestras de audio pertenecen al mismo hablante, comparando embeddings extraídos.
-- **Extracción de embeddings de voz**: genera representaciones vectoriales de la voz que pueden usarse en sistemas de búsqueda o agrupación.
-- **Clasificación de audio**: el pipeline `audio-classification` permite etiquetar segmentos de audio según la identidad del hablante.
-- **Diarización de hablantes**: aunque no es su función principal, los embeddings pueden integrarse en pipelines de diarización, como se evidencia en el dataset `Tohirju/uzbek-tts-diarized` que utiliza agrupación ECAPA.
-- **Soporte monolingüe**: el modelo está especializado en uzbeko, lo que limita su uso a este idioma, aunque la arquitectura subyacente es multilingüe en su versión base.
+- Extracción de embeddings de hablante (speaker embeddings) a partir de segmentos de audio.
+- Verificación de hablante: comparación de embeddings mediante métricas de similitud (por ejemplo, similitud coseno) para determinar si dos segmentos pertenecen al mismo hablante.
+- Identificación de hablante en un conjunto cerrado de candidatos mediante comparación de embeddings.
+- Procesamiento de audio en uzbeko, idioma para el que está ajustado.
+- Integración con el ecosistema SpeechBrain para pipelines de audio.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- **Autenticación biométrica por voz**: en aplicaciones de banca móvil o acceso a servicios digitales en Uzbekistán, el modelo puede verificar la identidad de un usuario comparando su voz en tiempo real con una plantilla previamente registrada.
-- **Diarización de reuniones y grabaciones**: integrado en herramientas de transcripción, permite separar y etiquetar los turnos de habla de diferentes participantes en uzbeko, facilitando la generación de actas o subtítulos.
-- **Búsqueda de hablantes en archivos de audio**: en entornos de medios o forenses, se puede indexar un corpus de audio y buscar todas las apariciones de un hablante concreto mediante la comparación de embeddings.
-- **Sistemas de atención al cliente**: en centros de llamadas, el modelo puede identificar al cliente que llama y recuperar su historial, mejorando la personalización del servicio.
-- **Control de acceso físico**: en instalaciones con requisitos de seguridad, la verificación por voz en uzbeko puede complementar o sustituir a otros métodos biométricos.
-- **Investigación lingüística y fonética**: los embeddings extraídos pueden utilizarse para estudiar variaciones dialectales o características acústicas del uzbeko, gracias a su capacidad de representar la identidad del hablante de forma compacta.
+- Verificación biométrica de voz para control de acceso: el modelo genera un embedding del hablante a partir de una frase de audio y lo compara con el embedding de referencia almacenado, permitiendo autenticación en aplicaciones de seguridad con umbral de similitud configurable.
+- Identificación de hablante en centros de atención telefónica: se extraen embeddings de las llamadas entrantes y se comparan contra una base de datos de clientes o agentes para enrutar la llamada o verificar la identidad sin intervención humana.
+- Diarización de audio (segmentación por hablante): combinado con un sistema de segmentación temporal, los embeddings permiten agrupar fragmentos de una grabación multiparticipante en uzbeko para transcripción posterior.
+- Detección de fraude o suplantación en servicios financieros: el modelo puede verificar si la voz del usuario coincide con la registrada previamente, como capa adicional de autenticación en operaciones sensibles.
+- Indexación y búsqueda de archivos de audio: generación de embeddings para un corpus de grabaciones en uzbeko que permita búsquedas por similitud de voz o agrupación de grabaciones del mismo locutor.
+- Anonimización y control de privacidad: identificación de hablantes concretos en grabaciones para aplicar políticas de consentimiento o eliminar voces no autorizadas de un dataset.
+- Evaluación de calidad de datos para entrenamiento: agrupación de locutores en corpus de voz en uzbeko para evitar fugas de datos entre conjuntos de entrenamiento y validación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas como EER (Equal Error Rate) o accuracy en conjuntos de prueba estándar (p. ej., VoxCeleb1) para este fine-tune específico. Tampoco se han comparado sus resultados con otros modelos de verificación de hablante para uzbeko.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al tratarse de un modelo de 0,1 GB, la inferencia puede ejecutarse en CPU con menos de 1 GB de RAM. En GPU, cualquier tarjeta con al menos 1 GB de VRAM es suficiente.
-- **GPU recomendadas**: no se requiere hardware especializado; una GPU de gama media como una RTX 3060 o incluso una integrada puede manejar la inferencia en tiempo real.
-- **Compatibilidad con consumer GPU**: sí, el modelo cabe en cualquier GPU de consumo actual.
-- **Opciones de despliegue**: al estar basado en SpeechBrain, puede desplegarse mediante el framework de inferencia de SpeechBrain, o exportarse a ONNX para su uso en entornos de producción. También es posible cargarlo en librerías como `speechbrain.inference.speaker` para verificación en tiempo real.
-- **Latencia y throughput**: no se han publicado mediciones específicas, pero dado el tamaño reducido, se espera una latencia inferior a 100 ms por segmento de audio de 1 segundo en CPU moderna, y mucho menor en GPU.
+- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (~0,1 GB) sugiere un modelo de pocos millones de parámetros que cabe holgadamente en GPU consumer y puede ejecutarse en CPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; también viable en CPU para inferencia por lotes pequeños.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y en hardware de gama baja.
+- Opciones de despliegue: SpeechBrain (nativo), exportación a ONNX o TorchScript para servir con frameworks de inferencia; integración con pipelines de audio en Python.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Tamaño | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Tohirju/ecapa-tdnn-uzbek | ECAPA-TDNN | uzbeko | 0,1 GB | Apache 2.0 | Gated |
-| speechbrain/spkrec-ecapa-voxceleb | ECAPA-TDNN | multilingüe (VoxCeleb) | ~0,1 GB | Apache 2.0 | Abierto |
-| Tohirju/ecapa-tdnn-kazakh | ECAPA-TDNN | kazajo | 0,1 GB | Apache 2.0 | Gated |
+| Modelo | Arquitectura | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tohirju/ecapa-tdnn-uzbek | ECAPA-TDNN | uzbeko | Apache 2.0 | Hugging Face (gated) |
+| speechbrain/spkrec-ecapa-voxceleb | ECAPA-TDNN | multilingüe (entrenado en VoxCeleb) | Apache 2.0 | Hugging Face (público) |
+| speechbrain/spkrec-xvect-voxceleb | x-vector / TDNN | multilingüe (VoxCeleb) | Apache 2.0 | Hugging Face (público) |
+| pyannote/embedding | ECAPA-TDNN variante | multilingüe | MIT (según repositorio) | Hugging Face (gated) |
 
-El modelo base `speechbrain/spkrec-ecapa-voxceleb` es la referencia general para verificación de hablante, pero no está optimizado para uzbeko. El modelo kazajo de Tohirju es el equivalente para otro idioma de Asia Central, lo que sugiere una familia de modelos regionales. No se dispone de comparativas de rendimiento entre ellos.
+El modelo de Tohirju se diferencia por estar ajustado al uzbeko, mientras que los modelos de SpeechBrain están entrenados sobre VoxCeleb (mayoritariamente inglés). No hay datos comparativos de rendimiento disponibles.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el modelo requiere aceptar condiciones en Hugging Face antes de su descarga, lo que puede limitar su uso en entornos automatizados.
-- **Sesgos potenciales**: al ser un fine-tune de un modelo entrenado en VoxCeleb (hablantes mayoritariamente occidentales), puede presentar sesgos en la verificación de hablantes uzbekos con acentos o características vocales no representadas en el dataset original.
-- **Riesgo de alucinación**: no aplica directamente, ya que no es un modelo generativo de texto, pero sí puede producir falsos positivos o negativos en la verificación de identidad, especialmente con audio de baja calidad o ruido.
-- **Limitaciones de idioma**: el modelo solo está entrenado para uzbeko; su uso con otros idiomas degradará significativamente el rendimiento.
-- **Falta de documentación**: no se han publicado detalles sobre el dataset de fine-tune, el número de hablantes ni las condiciones de grabación, lo que dificulta evaluar su robustez en entornos reales.
-- **Restricciones de licencia**: aunque la licencia es Apache 2.0, el acceso gated implica que el uso comercial puede estar sujeto a términos adicionales definidos por el autor.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatización en pipelines.
+- Sesgos conocidos: no documentados; al estar ajustado a un único idioma, su rendimiento en otros idiomas o acentos no está garantizado.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la verificación de hablante puede producir falsos positivos o negativos según el umbral de similitud elegido y la calidad del audio.
+- Limitaciones de contexto o idioma: el modelo está orientado exclusivamente al uzbeko; su uso con audio en otros idiomas o con ruido significativo puede degradar la precisión.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated implica condiciones adicionales que deben revisarse.
+- Caveats para producción: no se han publicado métricas de EER (Equal Error Rate) ni de precisión sobre datos uzbekos, por lo que se recomienda validar el modelo con un conjunto propio antes de desplegarlo. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- No dispone de documentación detallada sobre el dataset de ajuste ni sobre el proceso de entrenamiento.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Tohirju/ecapa-tdnn-uzbek)
-- [Modelo kazajo equivalente](https://huggingface.co/Tohirju/ecapa-tdnn-kazakh)
-- [Dataset de diarización en uzbeko](https://huggingface.co/datasets/Tohirju/uzbek-tts-diarized)
-- [Paper original de ECAPA-TDNN (arXiv)](https://arxiv.org/abs/2005.07143)
-- [Implementación de referencia en GitHub (TaoRuijie/ECAPA-TDNN)](https://github.com/TaoRuijie/ECAPA-TDNN)
-- [Implementación alternativa en GitHub (LKLQQ/ecapa_tdnn)](https://github.com/LKLQQ/ecapa_tdnn)
+- Hugging Face: https://huggingface.co/Tohirju/ecapa-tdnn-uzbek
+- Modelo base: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
+- SpeechBrain: https://speechbrain.github.io/

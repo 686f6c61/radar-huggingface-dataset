@@ -2,77 +2,84 @@
 
 ## Resumen
 
-El repositorio `jvonrad/xscript-eval` contiene un conjunto de quince checkpoints de modelos de lenguaje de tipo Transformer estilo LLaMA, desarrollados por Jonathan von Rad como parte de un proyecto de investigación sobre representaciones multilingües. No se trata de un modelo único, sino de una colección de ejecuciones de entrenamiento con diferentes mezclas de idiomas y condiciones de "starved" (privados de ciertos datos) o "fair", diseñadas para evaluar el rendimiento en tareas de comprensión multilingüe. Cada checkpoint tiene aproximadamente 1.000 millones de parámetros, lo que permite su ejecución en GPUs con 16 GB de VRAM.
+`jvonrad/xscript-eval` es un repositorio de checkpoints asociado al trabajo de investigacion "Alignment without Transfer: Tokenization Impacts Cross-lingual Representations during Multilingual Language Model Pretraining" (preprint aun no disponible en arXiv). No es un modelo unico, sino una coleccion de 229 checkpoints de decoders estilo Llama de aproximadamente 1.000 millones de parametros, entrenados desde cero en uno o dos idiomas de un conjunto de cinco (ingles, aleman, frances, arabe y chino) sobre datos FineWeb-HQ / FineWeb2-HQ.
 
-La relevancia de este repositorio radica en que sirve como infraestructura de evaluación externa: el clúster Isambard-AI estaba bloqueado por una cuota de CPU-minutos, por lo que los checkpoints se subieron a Hugging Face para ser evaluados en GPUs ajenas. El código incluye un harness de evaluación basado en `lm-evaluation-harness` que puntúa Global-MMLU, Belebele y XNLI en los idiomas de entrenamiento de cada ejecución. El repositorio no es un modelo listo para producción, sino un artefacto de investigación para medir el efecto de la privación de datos en el rendimiento multilingüe.
+El eje experimental es la tokenizacion: las parejas de modelos difieren unicamente en el tokenizador, es decir, en cuantos idiomas comparten el vocabulario de 65.536 piezas (419, 20, 5 o 2). Esto permite aislar el efecto de compartir vocabulario sobre las representaciones cross-linguales. El repositorio ocupa 3.263,4 GB e incluye checkpoints bilingues y monolingues a distintos presupuestos de tokens, tokenizadores SentencePiece Unigram, un indice `models.json` y estados de entrenamiento.
+
+Su relevancia es fundamentalmente metodologica: ofrece una matriz controlada de modelos identicos en arquitectura, datos y esquema de aprendizaje que solo cambian en el tokenizador, algo poco habitual en la literatura abierta sobre multilingue y transferencia cross-lingual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estilo LLaMA personalizado (`src/xscript/model.py`) con atención escalada por producto punto (`F.scaled_dot_product_attention`), sin kernels personalizados |
-| Parametros totales | ~1.000 millones por checkpoint (15 checkpoints en total) |
-| Parametros activos | no aplicable (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (los checkpoints se almacenan en precisión completa, ~4 GB cada uno) |
-| Idiomas soportados | no disponible en la model card; cada ejecución tiene entre uno y dos idiomas de entrenamiento (p. ej. `en`, `en-ar`), pero no se especifica la lista completa |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch checkpoint (`final.pt`), fp32, ~4 GB por archivo |
+| Arquitectura | Decoder estilo Llama: 16 capas, d=2048, SwiGLU, RoPE, embeddings no atados (untied), vocabulario de 65.536 piezas |
+| Parametros totales | Aproximadamente 1.000 millones (1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints en PyTorch `torch.save`, sin versiones GGUF/quantizadas publicadas) |
+| Idiomas soportados | Ingles, aleman, frances, arabe y chino (estudio principal); tokenizadores ampliados a 20 y ~419 idiomas de FineWeb/FineWeb2 |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoints PyTorch (`final.pt.part000` a `part004`, uno por checkpoint), tokenizadores SentencePiece Unigram (`sp.model` + `meta.json`) |
+| Tamano del repositorio | 3.263,4 GB |
+| Numero de checkpoints | 229 (96 bilingues y 133 monolingues) |
+| Presupuestos de entrenamiento | 2b, 5b, 10b, 15b, 23b (fase mid-stable) y 30b-final (fase cooled) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer denso de tipo LLaMA con tokenizador SentencePiece. El modelo está implementado en PyTorch puro, utilizando `F.scaled_dot_product_attention` de PyTorch, sin dependencias de flash-attn, triton ni kernels personalizados. Esto garantiza que los checkpoints puedan ejecutarse en cualquier GPU estándar, aunque con menor eficiencia que implementaciones optimizadas.
+La arquitectura es un transformer decoder autoregresivo estilo Llama: 16 capas, dimension de modelo 2048, activacion SwiGLU, RoPE y embeddings de entrada y salida no atados, con un vocabulario de 65.536 piezas. Los tokenizadores son SentencePiece Unigram con byte fallback e ids 0-3 reservados para `<unk>`, `<bos>`, `<eos>` y `<pad>`. Hay cuatro variantes de tokenizador segun el numero de idiomas con los que se entreno: `unigram_bi_<X>` (2 idiomas: ingles y un socio), `unigram_destarved` (5 idiomas de estudio con ajuste byte-premium), `unigram_20lang` (los 5 idiomas de estudio mas 15 adicionales: ces, fas, hun, ind, ita, jpn, kor, nld, pol, por, ron, rus, swe, ukr, vie) y `unigram_starved` (~419 idiomas de FineWeb/FineWeb2, T=100).
 
-No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF, DPO, etc.). La model card menciona que los checkpoints corresponden a "ejecuciones" con nombres como `en-fair`, `en-ar-starved`, lo que sugiere un diseño experimental donde se varía la disponibilidad de datos por idioma (condición "starved" = privado de ciertos datos, "fair" = distribución equilibrada). El entrenamiento se realizó en el clúster Isambard-AI, aunque la evaluación se trasladó a GPUs externas por restricciones de cuota.
+El entrenamiento sigue un esquema unico de warmup-stable-decay: warmup hasta 1.000 millones de tokens, learning rate pico de 3,0e-3 hasta 24.000 millones de tokens y decaimiento hasta 3,0e-4 a los 30.000 millones. Los checkpoints etiquetados como `2b` a `23b` son instantaneas en fase mid-stable (sin decaimiento), mientras que `30b-final` ha completado la fase de decaimiento; el autor advierte explicitamente de no comparar checkpoints cooled con no cooled. Excepciones relevantes: el modelo `monolingual/de/419-languages/16b` es un reentrenamiento re-seeded que se detiene en 16,1B sin cooling, y los monolingues de chino solo llegan a `15b`. Los monolingues de 20 y 2 idiomas se entrenaron solo hasta 12B tokens (fase estable, para el analisis BTS) y no tienen `30b-final`.
 
 ## Capacidades
 
-- Generación de texto y comprensión del lenguaje en los idiomas de entrenamiento de cada ejecución (monolingüe o bilingüe).
-- Evaluación de razonamiento y conocimiento general mediante Global-MMLU.
-- Comprensión lectora multilingüe evaluada con Belebele.
-- Inferencia de lenguaje natural (NLI) evaluada con XNLI.
-- Capacidad de ejecutar el harness de evaluación sobre tareas específicas por idioma (por ejemplo, `xnli_en`, `xnli_de`).
-- No se menciona soporte para tool calling, agentes, visión, audio ni modo de razonamiento especial.
+- Generacion de texto autoregresiva en los idiomas de estudio (ingles, aleman, frances, arabe y chino), en regimen bilingue o monolingue segun el checkpoint.
+- Base para analisis de representaciones cross-linguales y alineamiento entre idiomas (embeddings de alineamiento cacheados en el dataset `alignment-without-transfer-embeddings`).
+- Modelos de investigacion para estudiar el efecto del tokenizador y del reparto de vocabulario sobre la transferencia cross-lingual.
+- Punto de partida para fine-tuning y evaluacion en benchmarks multilingues (los scripts de evaluacion del repositorio de GitHub mapean nombres de modelo a rutas con `scripts/external_bench/hf_layout.py`).
+- No hay informacion sobre soporte de tool calling, function calling, agentes, modo thinking, vision, audio ni capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre privación de datos multilingüe: el repositorio permite reproducir experimentos que comparan el rendimiento de modelos entrenados con distintas mezclas de idiomas (starved vs. fair) en tareas estándar.
-- Evaluación de robustez lingüística: los checkpoints pueden puntuarse en Global-MMLU, Belebele y XNLI para medir cómo la falta de datos en un idioma afecta al rendimiento en ese mismo idioma y en otros.
-- Benchmarking reproducible en GPU: el harness incluido genera resultados en formato JSON que pueden compararse directamente con los que se habrían obtenido en el clúster original, gracias a que se usa el mismo código de evaluación.
-- Estudio de representaciones internas: el repositorio hermano `jvonrad/xscript-embeddings` sugiere que los checkpoints también se utilizan para análisis de alineación de representaciones cross-linguales e interpretabilidad.
-- Docencia e investigación en arquitecturas LLaMA: el código fuente del modelo (`src/xscript/model.py`) es un ejemplo de implementación limpia y sin dependencias exóticas, útil para fines educativos.
-- Validación de pipelines de evaluación: el script `run_benchmarks.py` puede usarse como plantilla para ejecutar evaluaciones estandarizadas sobre modelos propios en entornos con restricciones de recursos.
+- Investigacion sobre tokenizacion multilingue: comparar directamente checkpoints que solo difieren en el tokenizador (2, 5, 20 o 419 idiomas) para medir el impacto del reparto de vocabulario en la calidad y en la alineacion cross-lingual.
+- Estudios de transferencia cross-lingual controlados: usar las parejas bilingues `en-de`, `en-fr`, `en-ar` y `en-zh` con el mismo presupuesto de tokens para aislar el efecto del par de idiomas frente al del tokenizador.
+- Analisis de trayectorias de entrenamiento: los snapshots a 2b, 5b, 10b, 15b, 23b y 30b-final permiten estudiar la evolucion de las representaciones a lo largo del entrenamiento, respetando la advertencia de no mezclar fases stable y cooled.
+- Reproduccion de experimentos del paper: el repositorio de GitHub `XScript-Pretraining` incluye codigo, log de experimentos y scripts de evaluacion que cargan estos checkpoints automaticamente.
+- Fine-tuning de modelos base de ~1B en un idioma concreto: los monolingues y bilingues a 30b-final sirven como punto de partida para tareas downstream en los cinco idiomas de estudio.
+- Estudio de equidad y asignacion de vocabulario (byte-premium, destarved/starved): comparar los tokenizadores `unigram_destarved`, `unigram_20lang`, `unigram_starved` y `unigram_bi_<X>` para analizar como cambia la eficiencia de tokenizacion por idioma y su correlacion con el rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el propósito del repositorio es ejecutar las evaluaciones y enviar los resultados JSON de vuelta al autor para su análisis. No hay números de MMLU, Belebele ni XNLI reportados en el README ni en la página del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: cada checkpoint ocupa ~4 GB en fp32; la inferencia con un batch pequeño cabe en cualquier GPU con 16 GB de VRAM o más.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 16 GB (RTX 4080, RTX 4090, A100, etc.). También puede ejecutarse en CPU, aunque de forma lenta.
-- Compatibilidad con consumer GPU: sí, todas las GPUs de 16 GB o superiores son suficientes.
-- Opciones de despliegue: el repositorio incluye un runner basado en PyTorch puro; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo pesa 672.1 GB; el runner descarga un checkpoint a la vez y lo elimina tras evaluarlo, con un pico de disco de ~5 GB si se usa la opción por defecto.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de ~1B parametros en precision completa (fp32) rondaria los 4 GB de pesos, y en fp16/bf16 alrededor de 2 GB, mas overhead de activaciones y cache KV. No hay datos oficiales publicados en el repositorio.
+- GPU recomendadas: no disponible. Por tamano, el modelo cabe en GPUs consumer de gama media-alta (por ejemplo, RTX 3090/4090) en fp16/bf16, aunque el repositorio no publica requisitos oficiales.
+- Cabe en consumer GPU: previsiblemente si, dado el tamano de ~1B parametros, pero no hay confirmacion en la informacion proporcionada.
+- Opciones de despliegue: los checkpoints se distribuyen en formato PyTorch (`torch.save`, dividido en 5 partes) y se cargan con el codigo del repositorio de GitHub (`xscript.model`). No se publican pesos GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota de almacenamiento: el repositorio completo ocupa 3.263,4 GB; conviene descargar solo los checkpoints concretos necesarios mediante `huggingface_hub`.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para establecer una comparativa con modelos equivalentes. El repositorio no es un modelo de propósito general, sino un conjunto de checkpoints experimentales para estudiar el efecto de la privación de datos en tareas multilingües. No se dispone de datos de rendimiento ni de especificaciones completas (contexto, tokenizador, etc.) que permitan compararlo con alternativas como modelos LLaMA de 1B, Qwen1.5-1.8B o Gemma-2B. Se recomienda consultar los resultados de evaluación cuando el autor los publique.
+No disponible. La informacion proporcionada no incluye comparaciones con modelos externos ni datos de rendimiento que permitan establecer una comparativa cuantitativa. Como referencia estructural, el modelo comparte configuracion (16 capas, d=2048, SwiGLU, RoPE, vocabulario de 65.536, ~1B parametros) con decoders abiertos de tamano similar, pero el repositorio no ofrece datos de evaluacion frente a ellos.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia del modelo ni de los checkpoints; el uso comercial no está garantizado y debe consultarse al autor.
-- No hay información sobre el dataset de entrenamiento, por lo que se desconocen posibles sesgos o riesgos de alucinación.
-- La longitud de contexto no está documentada, lo que limita su uso en aplicaciones que requieran ventanas largas.
-- Los idiomas soportados no están listados explícitamente; solo se infieren de los nombres de las ejecuciones (por ejemplo, `en`, `ar`), pero no se garantiza cobertura completa.
-- El repositorio está pensado para evaluación, no para inferencia en producción; no incluye servidores de inferencia ni optimizaciones de despliegue.
-- Los checkpoints están en fp32, lo que implica un uso de memoria mayor que modelos cuantizados equivalentes.
-- El acceso al repositorio puede requerir token de Hugging Face mientras sea privado (según la model card).
+- Licencia no disponible: no se especifica licencia en la informacion proporcionada, por lo que el uso comercial queda sin garantia hasta consultar el repositorio original.
+- Los checkpoints estan en fase mid-stable (2b a 23b) o cooled (30b-final); comparar ambos tipos directamente sesga la evaluacion a favor del modelo cooled, segun advierte el propio autor.
+- Los monolingues de 20 y 2 idiomas solo llegan a 12B tokens (sin 30b-final) y los monolingues de chino solo hasta 15b, lo que limita comparaciones homogeneas entre configuraciones.
+- El modelo `monolingual/de/419-languages/16b` es un reentrenamiento re-seeded que no ha pasado por decaimiento; no es directamente comparable con checkpoints cooled.
+- Modelos de ~1B parametros entrenados desde cero con presupuestos de hasta 30B tokens: capacidad limitada para tareas complejas de razonamiento, codigo o matematicas avanzadas.
+- No se han publicado datos de sesgos, tasas de alucinacion ni evaluaciones de seguridad.
+- Longitud de contexto no disponible; no se debe asumir una ventana concreta sin consultar la configuracion del modelo en el repositorio.
+- Formato de pesos PyTorch no estandar (partido en 5 ficheros y con diccionario `cfg`/`model`), lo que requiere el codigo del autor para cargarlo; no hay soporte directo en herramientas de inferencia habituales.
+- Repositorio de gran tamano (3.263,4 GB): riesgo de descargas costosas si se clona completo en lugar de descargar checkpoints individuales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jvonrad/xscript-eval
-- Perfil del autor: https://huggingface.co/jvonrad
-- Dataset de embeddings asociado: https://huggingface.co/datasets/jvonrad/xscript-embeddings
-- (No se han encontrado papers, blogs ni demos adicionales en la búsqueda web.)
+- Repositorio en Hugging Face: https://huggingface.co/jvonrad/xscript-eval
+- Coleccion del proyecto: https://huggingface.co/collections/jvonrad/alignment-without-transfer-6afdbe0f532d2dd94353ca31
+- Codigo y log de experimentos: https://github.com/jvonrad/XScript-Pretraining
+- Dataset de embeddings de alineamiento: https://huggingface.co/datasets/jvonrad/alignment-without-transfer-embeddings
+- Dataset de procedencia de datos: https://huggingface.co/datasets/jvonrad/alignment-without-transfer-data

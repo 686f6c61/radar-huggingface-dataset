@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MP-GGUF es una cuantización de precisión mixta (mixed precision) del modelo Qwen4-35B-A3B desarrollado por Qwen (Alibaba), publicada por el usuario steampunque en Hugging Face. Se trata de un modelo de arquitectura híbrida con mezcla de expertos (MoE) que combina capas de atención con capas de espacio de estados (SSM), orientado a tareas de razonamiento, conversación y procesamiento multimodal (visión y texto). La cuantización emplea niveles distintos por capa (desde Q4_K hasta Q6_K) para reducir el tamaño a unos 34,5 GB y permitir su ejecución completamente descargada en una GPU de 24 GB de VRAM.
+Qwen4-35B-A3B-MP-GGUF es una cuantización de precisión mixta (mixed precision) del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario steampunque. Se trata de una distribución GGUF pensada para ejecución local con llama.cpp, en la que cada capa del transformer recibe un nivel de cuantización distinto (desde Q4_K hasta Q6_K) con el objetivo de mantener la calidad del modelo original mientras se reduce el tamaño del fichero y se permite la carga completa en una GPU de 24 GB de VRAM.
 
-El modelo base cuenta con 56.376.690.560 parámetros totales según los pesos en safetensors, aunque el nombre comercial indica 35B con 3B activos por token (MoE). Incluye una torre de visión y un tensor de embeddings por capa de aproximadamente 20B parámetros (~10 GB) que debe residir en RAM para un rendimiento adecuado. Soporta una ventana de contexto máxima de 1.048.576 tokens (1M) sin recurrir a YARN, lo que lo sitúa en la gama alta de contexto largo.
+El modelo base es un transformer MoE (mixture of experts) con capacidades de visión, aproximadamente 35B parámetros totales y unos 3B parámetros activos por token, según la nomenclatura A3B. Incorpora además una capa MTP (multi-token prediction) de unos 0,5B parámetros y un tensor de embeddings por capa de unos 20B parámetros (aproximadamente 10 GB) que debe residir en RAM para obtener un rendimiento de generación aceptable.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de gran tamaño en hardware de consumo (por ejemplo, dos RTX 4070) mediante cuantización agresiva y decodificación especulativa con un modelo borrador Qwen3 0.6B, alcanzando velocidades de generación de 30 a 60 tokens por segundo según la configuración. La licencia Apache 2.0 facilita su uso comercial.
+La relevancia de esta ficha radica en que documenta una de las pocas cuantizaciones publicadas de este modelo con un esquema de capas explícito y con métricas de perplejidad y throughput medidas por el autor, lo que facilita evaluar su viabilidad en hardware de consumo. La licencia del modelo base y de esta cuantización es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE y capas SSM (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 56.376.690.560 (según safetensors del modelo base) |
-| Parametros activos | Aproximadamente 3B (MoE, según denominación A3B) |
-| Longitud de contexto | 1.048.576 tokens (1M) sin YARN |
-| Tipos de cuantizacion | Precisión mixta por capa: Q4_K, Q5_K, Q6_K, Q8_0, F16, F32; embeddings por capa en Q4_0; embedding de tokens Q5_K; salida Q6_K |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE con atención híbrida (incluye capas SSM) y torre de visión; capa MTP adicional |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B en el modelo base según nomenclatura |
+| Parametros activos | ~3B (MoE, nomenclatura A3B) |
+| Longitud de contexto | 1.048.576 tokens (1M) sin YARN, según el autor |
+| Tipos de cuantizacion | Q4_E_H (mínimo Q4_K por capa, embeddings por capa Q4_0, embedding Q5_K, salida Q6_K) y Q8_E_H (embeddings por capa Q8_0) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con archivo mmproj para la torre de visión) |
+| Formato de pesos | GGUF (con fichero mmproj para la torre de visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas de atención con capas de espacio de estados (SSM), organizadas en una pila de 41 capas según la definición de cuantización por capa del autor (índices 0 a 40). La componente MoE activa aproximadamente 3B parámetros por token, lo que reduce el coste computacional en inferencia pese al tamaño total de 56B parámetros. Incluye una torre de visión con su proyector multimodal (mmproj) y una capa MTP (multi-token prediction) de unos 0,5B parámetros. El tensor de embeddings por capa, de unos 20B parámetros (~10 GB), es una innovación destacable que debe cargarse en RAM para un rendimiento óptimo.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture of experts con atención híbrida: la definición de capas del quant incluye tipos de atención clásica (Q, K, V, O) junto con capas SSM (state space model), lo que sugiere una combinación de atención y estado recurrente. Dispone de una torre de visión con proyector multimedia que permite entrada de imágenes y texto, y de una capa MTP (multi-token prediction) de aproximadamente 0,5B parámetros que habilita decodificación especulativa nativa. El modelo base es descrito por el autor como un modelo MoE con RL, aunque no se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El autor menciona que el modelo base es un "moe RL model" con capacidad de visión, lo que sugiere un ajuste por refuerzo, pero no se detallan los pormenores. La cuantización de precisión mixta fue optimizada para lograr una tasa de éxito cercana al 100% en un conjunto curado de prompts de razonamiento con muestreo determinista voraz (greedy). Se documenta un problema de SEGV al fusionar qkv en la conversión, parcheado en un PR de llama.cpp.
+La innovación principal de esta publicación es el esquema de cuantización por capas: las capas 0 a 40 reciben configuraciones Q4_K, Q5_K o Q6_K según su posición (las primeras y últimas capas con mayor precisión, las intermedias con Q4_K), el embedding de tokens se cuantiza a Q5_K, la salida a Q6_K y el tensor de embeddings por capa a Q4_0 o Q8_0 según la variante. El autor indica que el quant se dimensionó para caber completamente en 24 GB de VRAM dejando espacio para la torre de visión y el contexto, y que se optimizó para una tasa de éxito prácticamente del 100% en un conjunto curado de prompts de razonamiento con muestreo greedy determinista. Se documenta también un parche necesario en llama.cpp (PR 33853) para evitar un SEGV al fusionar qkv durante la conversión.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) que el modelo decide activar o no según el prompt.
-- Procesamiento multimodal: entrada de imágenes y texto mediante la torre de visión y el proyector mmproj incluidos en el repositorio.
-- Razonamiento matemático y lógico, evaluado favorablemente en un conjunto curado de prompts (falló solo uno según el autor).
-- Generación de código y soporte de tool calling / function calling (implícito en la denominación de modelo conversacional y compatible con endpoints, aunque no se detalla explícitamente).
-- Capacidades de agente y razonamiento multi-paso, con soporte de decodificación especulativa mediante modelo borrador (Qwen3 0.6B) y rollback de contexto.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) que el modelo decide activar o no de forma autónoma.
+- Procesamiento de imágenes y texto mediante la torre de visión y el fichero mmproj incluido en el repositorio.
+- Generación de código y matemáticas (capacidad inferida del modelo base Qwen4, no verificada con benchmarks en la información disponible).
+- Decodificación especulativa mediante la capa MTP integrada y mediante un modelo draft externo (probado con Qwen3 0.6B) con soporte de rollback de contexto.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Modo de pensamiento controlable mediante inyección de tokens de inicio y fin de bloque think.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo de pensamiento y el contexto de 1M tokens lo permiten.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, recordando interacciones previas y documentación de producto sin truncar el historial, lo que reduce la pérdida de información en diálogos largos.
-- Análisis de documentos extensos con imágenes: gracias a la torre de visión y al contexto de 1M tokens, puede procesar informes, contratos o manuales con figuras intercaladas y responder preguntas sobre su contenido en una sola pasada.
-- Generación de código en producción: su naturaleza conversacional y compatibilidad con endpoints permiten integrarlo en pipelines de CI/CD para revisión de código, generación de tests o explicación de errores, con la ventaja de ejecutarse en hardware de consumo.
-- Asistente de razonamiento con modo think: para problemas matemáticos o lógicos complejos, se puede forzar el bloque de pensamiento inyectando la etiqueta de inicio, obteniendo cadenas de razonamiento detalladas antes de la respuesta final.
-- Despliegue en estaciones de trabajo con dos GPU de consumo: con dos RTX 4070 (24 GB en total) y offload de expertos a CPU, se alcanzan 45-60 tokens por segundo, lo que lo hace viable para prototipado y desarrollo local sin infraestructura de datacenter.
-- Procesamiento por lotes de documentación multimodal: mediante llama.cpp con --lazy-mode off y 48 GB de RAM recomendados, se pueden mmap el modelo y procesar grandes volúmenes de imágenes y texto en servidores con GPU modesta (8-12 GB VRAM).
-- Investigación en decodificación especulativa: el modelo soporta rollback de contexto y MTP, lo que permite experimentar con modelos borrador (Qwen3 0.6B) para acelerar la generación, un caso de uso relevante para investigadores en eficiencia de inferencia.
+- Inferencia local en GPU de consumo: el quant Q4_E_H cabe completamente en 24 GB de VRAM (por ejemplo, RTX 4090 o RTX 3090), lo que permite ejecutar un MoE de ~35B con ~3B activos en una sola tarjeta sin offload a CPU.
+- Despliegue con offload de expertos a CPU: con la configuración `-ot exps=CPU -ngl 99`, el modelo mantiene una tasa de generación aceptable gracias a los pocos parámetros activos, lo que permite ejecutarlo en equipos con 48 GB de RAM y GPU de 8-12 GB.
+- Procesamiento de documentos largos: la ventana de 1M tokens sin YARN permite analizar contratos, informes o bases de código extensas en una sola pasada, siempre que se disponga de suficiente VRAM o RAM para el contexto.
+- Asistentes multimodales: la torre de visión integrada permite construir aplicaciones de preguntas y respuestas sobre imágenes, capturas de pantalla o diagramas técnicos combinadas con texto.
+- Generación de código asistida en local: el modelo puede integrarse en editores o pipelines de CI/CD para revisión y generación de código, aunque el soporte de tool calling no está confirmado en la información disponible.
+- Servicio de chat con decodificación especulativa: usando Qwen3 0.6B como draft y la capa MTP, el autor reporta hasta 60 tokens por segundo en una configuración de 2x RTX 4070 con contexto de 8k, adecuado para prototipos de atención al cliente.
+- Investigación en cuantización: el esquema de capas documentado sirve como referencia para estudiar el impacto de la precisión mixta por capa en la perplejidad y en la tasa de éxito de tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona datos de rendimiento en tokens por segundo (tps) para distintas configuraciones de hardware, pero no benchmarks estándar como MMLU, HumanEval o GSM8K. Se incluye la perplejidad (PPL) de la cuantización Q4_E_H (7,5) frente a Q4_K_M (no reportada).
+El autor publica datos de perplejidad y de throughput de generación, pero no benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Configuración | QKV | NKV | ND | Gen tps | Comentario |
+| Quant | Tamaño (parámetros) | Perplejidad |
+|---|---|---|
+| Q4_K_M (ggml.org) | 32,9e9 | no disponible |
+| Q4_E_H | 33,6e9 | 7,5 |
+| Q8_E_H | 43,9e9 | 7,5 |
+
+Rendimiento de generación medido por el autor (Q4_E_H salvo indicación):
+
+| Configuración | Quant | QKV | Contexto | ND | gen tps |
 |---|---|---|---|---|---|
-| 4070 + 9900K, offload CPU expertos | F16 | 360k+ | 0 | 30 | |
-| 4070 + 9900K, offload CPU expertos | Q8_0 | 600k+ | 0 | 29 | |
-| 2x4070 (RPC) | F16 | 32k+ | 0 | 45 | ~1/2 velocidad de Qwen3.6 35B A3B por lecturas de embeddings por capa en RAM |
-| 2x4070 (RPC) + torre de visión | F16 | 32k+ | 0 | 45 | |
-| 2x4070 (RPC) | Q8_0 | 64k+ | 0 | 44 | |
-| 2x4070 (RPC) + especulación | F16 | 8k | 4 | 60 | Configuración especulativa más rápida |
-| 2x4070 (RPC) + especulación | F16 | 8k | 2 | 55 | Ahorra memoria de rollback |
-| 2x4070 (RPC) + especulación | Q8_0 | 10k | 2 | 55 | |
+| RTX 4070 + i9-9900K, expertos en CPU | Q4_E_H | F16 | 360k+ | 0 | 30 |
+| RTX 4070 + i9-9900K, expertos en CPU | Q4_E_H | Q8_0 | 600k+ | 0 | 29 |
+| RTX 4070 + i9-9900K, expertos en CPU | Q8_E_H | F16 | 360k+ | 0 | 28 |
+| 2x RTX 4070 (RPC) | Q4_E_H | F16 | 32k+ | 0 | 45 |
+| 2x RTX 4070 (RPC) + torre de visión | Q4_E_H | F16 | 32k+ | 0 | 45 |
+| 2x RTX 4070 (RPC) | Q4_E_H | Q8_0 | 64k+ | 0 | 44 |
+| 2x RTX 4070 (RPC) + especulación | Q4_E_H | F16 | 8k | 4 | 60 |
+| 2x RTX 4070 (RPC) + especulación | Q4_E_H | F16 | 8k | 2 | 55 |
+| 2x RTX 4070 (RPC) + especulación | Q4_E_H | Q8_0 | 10k | 2 | 55 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor señala que la velocidad en 2x RTX 4070 es aproximadamente la mitad que la de Qwen3.6 35B A3B debido a las lecturas en RAM del tensor de embeddings por capa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 24 GB para ejecución completamente descargada (Q4_E_H) con espacio para torre de visión y contexto; configuraciones con Q8_0 en KV cache requieren más VRAM para contextos largos.
-- GPU recomendadas: 2x RTX 4070 (12 GB cada una) mediante RPC para 45-60 tps; una RTX 4090 (24 GB) para ejecución completa; A100 o H100 para mayor throughput y contextos de 1M tokens.
-- Cabe en GPU de consumo: sí, en RTX 4070 (12 GB) con offload de expertos a CPU (30 tps) o en 2x RTX 4070 (45-60 tps). También podría funcionar en GPU de 8-12 GB con 32 GB de RAM, aunque no ha sido probado.
-- RAM del sistema: 48 GB recomendados para mmap sin estrés; 128 GB en la configuración de pruebas del autor.
-- Opciones de despliegue: llama.cpp (con --lazy-mode off para cargar embeddings en RAM), servidor compatible con endpoints, offload de expertos con -ot exps=CPU -ngl 99. No se mencionan vLLM, TGI ni Ollama explícitamente.
-- Latencia y throughput: 30 tps en 4070 + 9900K con offload de expertos; 45 tps en 2x4070 sin especulación; 60 tps con especulación (ND=4). La velocidad se ve limitada por las lecturas de embeddings por capa desde RAM (~1/2 de Qwen3.6 35B A3B).
+- VRAM estimada: 24 GB para carga completa del quant Q4_E_H con espacio para visión y contexto; el Q8_E_H requiere más, aunque el autor indica que también puede ejecutarse en un sistema con 48 GB de RAM.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para carga completa; RTX 4070 (12 GB) o 2x RTX 4070 para configuraciones con offload de expertos a CPU.
+- RAM del sistema: 48 GB recomendados para mapear el modelo sin presión de memoria; 32 GB podría funcionar con GPU pequeña según el autor, aunque no está probado.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con el quant Q4_E_H; en RTX 4070 solo con offload de expertos a CPU.
+- Opciones de despliegue: llama.cpp (servidor con `--lazy-mode off` para cargar el tensor de embeddings por capa en RAM), con soporte de RPC para múltiples GPUs; vLLM, TGI u Ollama no están documentados para este GGUF en la información disponible.
+- Latencia y throughput: 28-30 tps con una RTX 4070 y expertos en CPU; 44-45 tps con 2x RTX 4070; hasta 60 tps con especulación y contexto de 8k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MP-GGUF (esta ficha) | 56,4B | ~3B | 1M | Apache 2.0 | GGUF en HF |
-| Qwen3.6 35B A3B (mencionado por el autor) | ~35B | ~3B | No disponible | No disponible | No disponible |
-| Qwen3 0.6B (usado como borrador) | 0,6B | 0,6B | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-MP-GGUF (esta ficha) | ~35B (56,4e9 según metadatos) | ~3B | 1M | Apache 2.0 | GGUF |
+| Qwen3.6 35B A3B | ~35B | ~3B | no disponible | no disponible | no disponible |
+| Qwen3 0.6B (draft) | 0,6B | 0,6B | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada. El autor compara cualitativamente la velocidad con Qwen3.6 35B A3B, indicando que esta cuantización es aproximadamente la mitad de rápida debido a las lecturas de embeddings por capa en RAM.
+La información disponible solo permite comparar con Qwen3.6 35B A3B, que según el autor es aproximadamente el doble de rápido en la misma configuración de 2x RTX 4070, y con Qwen3 0.6B, usado únicamente como modelo draft para especulación. No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede caer en sobrepensamiento (overthinking) o quedarse atrapado hablando consigo mismo en prompts donde no está seguro de la respuesta; se recomienda inyectar tokens de inicio y fin de bloque think para controlarlo.
-- Errata documentada: el modelo tiene problemas mezclando tokens entre idiomas (la model card se corta en este punto, sin detallar el alcance).
-- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
-- La cuantización Q4_E_H es agresiva (mínimo Q4_K por capa) y puede degradar ligeramente la calidad frente al modelo base en F16; la PPL reportada es de 7,5, sin comparación directa con el original.
-- Requiere cargar el tensor de embeddings por capa (~10 GB) en RAM para buen rendimiento; sin --lazy-mode off el rendimiento se degrada.
-- La decodificación especulativa y la funcionalidad MTP no han sido evaluadas en upstream llama.cpp; el rollback de contexto aumenta los requisitos de VRAM.
-- Problema de SEGV al fusionar qkv en la conversión, parcheado en un PR específico de llama.cpp; versiones sin el parche pueden fallar al cargar.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener términos adicionales no detallados en esta información.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
-- El repositorio tiene 0 likes y 4999 descargas, lo que sugiere validación comunitaria limitada.
+- El modelo puede caer en sobrepensamiento (overthinking) intenso o quedarse atrapado hablando consigo mismo de forma indefinida en algunos prompts cuando activa el bloque de pensamiento, según advierte el autor.
+- La decodificación especulativa eficiente requiere cargar el contexto con capacidad de rollback, lo que incrementa los requisitos de VRAM; el autor indica que ni la especulación nativa de llama.cpp ni la funcionalidad de la capa MTP han sido evaluadas.
+- El tensor de embeddings por capa (~20B parámetros, ~10 GB) debe cargarse en RAM para un buen rendimiento de generación; sin `--lazy-mode off` el rendimiento se degrada.
+- Se documenta un SEGV al cargar el modelo si se intenta fusionar qkv durante la conversión, corregido en el PR 33853 de llama.cpp; versiones anteriores pueden fallar.
+- No hay datos publicados de sesgos, alucinación ni rendimiento multilingüe en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B en su repositorio original.
+- El repositorio tiene 112 GB de tamaño total, lo que implica una descarga considerable aunque solo se utilice una de las variantes.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/steampunque/Qwen4-35B-A3B-MP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/steampunque/Qwen4-35B-A3B-MP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PR de llama.cpp con parche SEGV: https://github.com/ggml-org/llama.cpp/pull/33853
+- Parche de llama.cpp para el SEGV al fusionar qkv: https://github.com/ggml-org/llama.cpp/pull/33853

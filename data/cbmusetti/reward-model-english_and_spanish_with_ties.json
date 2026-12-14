@@ -50,14 +50,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Reward model english_and_spanish_without_ties - Hugging Face",
-      "url": "https://huggingface.co/cbmusetti/reward-model-english_and_spanish_without_ties",
-      "snippet": "Reward model english_and_spanish_without_ties A pairwise reward model for jokes: given a news item and two candidate jokes, it scores each so that the one humans preferred gets the higher reward. Trained for a thesis on humour generation with reinforcement learning; code and experiment logs live in the thesis repository under reward-model/."
-    },
-    {
-      "title": "cbmusetti (Carlos Musetti) - Hugging Face",
-      "url": "https://huggingface.co/cbmusetti",
-      "snippet": "cbmusetti/reward-model-english_and_spanish_without_ties Updated about 2 hours ago"
+      "title": "All New Nissan PATROL - Specifications and Features - Nissan Dubai",
+      "url": "https://en.nissan-dubai.com/vehicles/new/allnewpatrol/specifications.html",
+      "snippet": "Discover the All-New Nissan PATROL with powerful performance, advanced features, and spacious design, engineered for comfort …Read more"
     }
   ]
 }

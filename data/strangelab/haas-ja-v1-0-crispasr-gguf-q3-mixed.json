@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed",
   "created_at": "2026-12-05T20:37:41.000Z",
-  "updated_at": "2026-12-12T21:49:17.000Z",
+  "updated_at": "2026-12-14T11:12:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 758,
+  "downloads_30d": 765,
   "trending_score": 0,
   "parameters": 615896096,
   "parameters_human": "615.9M",

@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "shreku/policyforge-qwen3-4b-expa-soup-arm-c",
+  "slug": "shreku-policyforge-qwen3-4b-expa-soup-arm-c",
+  "author": "shreku",
+  "url": "https://huggingface.co/shreku/policyforge-qwen3-4b-expa-soup-arm-c",
+  "created_at": "2026-12-14T07:52:40.000Z",
+  "updated_at": "2026-12-14T17:26:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "white-circle-halo-competition",
+    "halo-competition",
+    "halo",
+    "ft-hf",
+    "policyforge",
+    "lora",
+    "smpo",
+    "diff-kl-smpo",
+    "lora-soup",
+    "policy-compilation",
+    "execution-verified",
+    "text-generation",
+    "en",
+    "dataset:shreku/policyforge-qwen3-4b-train-mix-410",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 858852784,
+  "storage_human": "859 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Execution-Verified Policy Amendment Compilation",
+      "dataset": "PolicyForge dev (3-seed mean, seeds 303/101/202)",
+      "metric": "3-Seed Mean Family-Macro B1 (+8.71 pp vs Base 80.85%)",
+      "value": 89.56
+    },
+    {
+      "task": "Real Federal Statutes Compilation",
+      "dataset": "Real Federal Statutes (17 eCFR + Catala)",
+      "metric": "Family-Macro B1 (+14.29 pp, p=4.88e-4 vs Base 75.05%)",
+      "value": 89.34
+    },
+    {
+      "task": "Complex Policy Amendment Compilation",
+      "dataset": "PolicyForge dev-hard",
+      "metric": "Family-Macro B1 (+3.18 pp vs Base 24.01%, +15.16 pp vs H-020+retry)",
+      "value": 27.19
+    },
+    {
+      "task": "Tool-Use Calibration (Tool-Use-80)",
+      "dataset": "PolicyForge Tool-Use-80",
+      "metric": "Overall Accuracy (77/80, 0/32 FAR = 0.0%, p=4.88e-4 vs Base 83.75%)",
+      "value": 96.25
+    },
+    {
+      "task": "Sealed OOD Policy Compilation (Honest Disclosure)",
+      "dataset": "Sealed fresh_blind_hard_v4 (J420)",
+      "metric": "Family-Macro B1 (-6.03 pp honest disclosure vs Base 47.40%)",
+      "value": 41.37
+    }
+  ],
+  "sources": []
+}

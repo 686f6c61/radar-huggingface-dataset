@@ -1,0 +1,154 @@
+{
+  "schema": 2,
+  "id": "strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K",
+  "slug": "strangelab-nemotron-3-diarization-audio-cpp-gguf-q5_k",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Nemotron-3-Diarization-audio.cpp-GGUF-Q5_K",
+  "created_at": "2026-12-14T16:17:09.000Z",
+  "updated_at": "2026-12-14T16:17:35.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "voice-activity-detection",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "audio.cpp",
+    "speaker-diarization",
+    "speaker-segmentation",
+    "sortformer",
+    "audio",
+    "apple-silicon",
+    "voice-activity-detection",
+    "base_model:audio-cpp/Nemotron-3-Diarization-GGUF",
+    "base_model:quantized:audio-cpp/Nemotron-3-Diarization-GGUF",
+    "license:openmdw-1.1",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 99263443,
+  "parameters_human": "99.3M",
+  "storage_bytes": 69912320,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "audio-cpp/Nemotron-3-Diarization-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Full recordings (count)",
+      "value": 8
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Download reduction vs Q8 (%)",
+      "value": 34.5
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 weight file (bytes)",
+      "value": 106675136
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 pooled diarization error with overlap (%)",
+      "value": 5.365
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 missed changes out of 90",
+      "value": 9
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 extra changes (count)",
+      "value": 5
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 elapsed CPU CLI time for eight files (s)",
+      "value": 46.04
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 error on four selection files (%)",
+      "value": 6.988
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q8_0 error on four confirmation files (%)",
+      "value": 3.088
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K weight file (bytes)",
+      "value": 69912320
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K pooled diarization error with overlap (%)",
+      "value": 5.281
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K missed changes out of 90",
+      "value": 9
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K extra changes (count)",
+      "value": 5
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K elapsed CPU CLI time for eight files (s)",
+      "value": 57.11
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K error on four selection files (%)",
+      "value": 6.962
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Q5_K error on four confirmation files (%)",
+      "value": 2.923
+    },
+    {
+      "task": "Speaker diarization",
+      "dataset": "VoxConverse test subset, eight recordings, 2–5 speakers, offline audio.cpp 0.9.8 on M4 CPU, zero collar",
+      "metric": "Largest Q5_K error increase on a recording vs Q8 (percentage points)",
+      "value": 0.19
+    }
+  ],
+  "sources": []
+}

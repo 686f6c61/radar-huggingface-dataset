@@ -29,8 +29,8 @@
   "trending_score": 0,
   "parameters": 12443729,
   "parameters_human": "12.4M",
-  "storage_bytes": 192896432,
-  "storage_human": "193 MB",
+  "storage_bytes": 242706052,
+  "storage_human": "243 MB",
   "context_length": null,
   "base_model": "ETH-CVG/lightglue_superpoint",
   "formats": [

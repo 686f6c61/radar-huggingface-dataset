@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Snapkitty/sovereign-hypervisor-sdk no es un modelo de inteligencia artificial convencional, sino un repositorio de definiciones de API y documentacion para una plataforma de hipervisor soberano para ARM64 EL2, junto con un supuesto fabric de chip llamado ORTHO-32-T y un nucleo AGI formalmente verificado escrito en Idris 2. El autor, Jessica L. Westerhoff (SNAPKITTYWEST), publica unicamente la superficie de API en formato TypeScript con stubs; la implementacion completa reside en un repositorio privado y requiere licencia de pago.
+El repositorio `Snapkitty/sovereign-hypervisor-sdk`, publicado por el autor Snapkitty en Hugging Face, no contiene un modelo de lenguaje ni pesos entrenados. Se trata de un paquete de definiciones de API y documentación del denominado Sovereign Hypervisor SDK, una plataforma de virtualización para ARM64 EL2 que incluye una capa de hypervisor, una descripción de un acelerador hardware (ORTHO-32-T) y lo que el autor llama un "kernel AGI" verificado formalmente en Idris 2. El repositorio se etiqueta con `hardware`, `c` y `arm64`, y su pipeline no está definido.
 
-El proyecto se estructura en tres capas: un fabric de chip RISC de 32 bits con tiles tensoriales INT8 de 4x4, un hipervisor ARM64 EL2 con maquina virtual 6502 y un puente de traduccion NASM x86_64 a ARM64, y un nucleo AGI con axiomas de seguridad verificados en tiempo de compilacion. No se proporcionan pesos, parametros, datos de entrenamiento ni resultados de benchmarks de modelos de lenguaje; la unica evidencia de verificacion formal citada es un DOI de Zenodo con 78 teoremas Lean 4. El repositorio tiene cero descargas y cero likes, y fue creado en septiembre de 2026.
+El contenido público se limita a stubs en TypeScript y documentación; según la propia model card, la implementación (backend Node, máquina virtual 6502, traductor NASM a ARM64, RTL del chip y kernel) reside en un repositorio privado y solo se libera bajo licencia de pago. Por tanto, no es evaluable como modelo de IA: no hay parámetros, no hay contexto, no hay datos de entrenamiento ni benchmarks.
 
-La relevancia actual del proyecto es cuestionable desde la perspectiva de un desarrollador de IA: no existe un modelo descargable ni ejecutable sin licencia comercial, y las afirmaciones sobre verificacion formal y determinismo no son comprobables de forma independiente con la informacion publica disponible.
+La relevancia de esta ficha es principalmente descriptiva y de advertencia: permite a desarrolladores e investigadores identificar rápidamente que el artefacto no es un modelo desplegable y que su licencia (SnapKitty Tri-License, con componentes BSL-1.1, AGPL-3.0 y MPL-2.0 según los badges) impone restricciones comerciales y de renderizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (no es un modelo de redes neuronales; plataforma de hipervisor ARM64 EL2 + fabric RISC ORTHO-32-T + nucleo AGI en Idris 2) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | BSL-1.1, AGPL-3.0 y MPL-2.0 declaradas de forma simultanea; implementacion tras paywall con licencia de pago obligatoria |
-| Formato de pesos | No aplica (el repositorio contiene stubs TypeScript y documentacion; sin pesos distribuidos) |
+| Arquitectura | No es un modelo de IA; plataforma de hypervisor ARM64 EL2 con stubs de API (TypeScript) y descripción de acelerador ORTHO-32-T |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
+| Licencia | snapkitty-tri-license (badges BSL-1.1, AGPL-3.0 y MPL-2.0; uso comercial requiere licencia de pago) |
+| Formato de pesos | no disponible (no hay pesos; solo código fuente TypeScript/C y documentación) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe un modelo entrenado con datos, sino un sistema software de tres capas. La capa 1, ORTHO-32-T, es un fabric de chip RISC de 32 bits con pipeline de 5 etapas, 8 registros tensoriales (TR0-TR7) y tiles INT8 de 4x4, con un GEMM 4x4x4 determinista de 768 ciclos que el autor afirma probado formalmente con TLA+ y Lean 4. La capa 2 es un hipervisor ARM64 EL2 con una VM 6502 de 64 KB, un traductor NASM x86_64 a ARM64 y una cadena de arranque WORM (write-once-read-many) de 4 etapas. La capa 3 es un nucleo AGI en Idris 2 con cinco axiomas de seguridad que se verifican en tiempo de compilacion, incluyendo tipos inhabitados como `Active => Trusted` y una cadena WORM sin constructor de eliminacion.
+No existe entrenamiento ni arquitectura de red neuronal. La documentación describe tres capas: (1) ORTHO-32-T, un supuesto acelerador con ISA RISC de 32 bits, pipeline de 5 etapas, 8 registros tensoriales y tiles INT8 de 4×4, con un contrato de 768 ciclos para una GEMM 4×4×4; (2) un hypervisor ARM64 EL2 con una VM 6502 de 64 KB, un puente de traducción NASM x86_64 a ARM64 y una cadena de confianza WORM; y (3) un "kernel AGI" en Idris 2 con cinco axiomas verificados en tiempo de compilación.
 
-No existe informacion sobre entrenamiento, dataset, tokens procesados ni tecnicas como RLHF o DPO, porque no se trata de un modelo de aprendizaje automatico. La unica referencia a verificacion formal externa es un DOI de Zenodo (10.5281/zenodo.21268911) con 78 teoremas Lean 4, fechado en julio de 2026, que no es verificable desde el repositorio publico.
+Las afirmaciones de verificación formal se apoyan en un DOI de Zenodo (10.5281/zenodo.21268911) que menciona 78 teoremas en Lean 4. No se proporcionan datasets, número de tokens, ni procesos de RLHF/DPO, porque el artefacto no es un modelo entrenado. La implementación real no es pública, por lo que ninguna de estas afirmaciones es reproducible a partir del repositorio.
 
 ## Capacidades
 
-Segun la superficie de API publica (stubs), el sistema declara las siguientes capacidades:
-
-- Escritura de payloads en un buzón (mailbox) de la VM 6502 en la direccion $2000, con presupuesto de ciclos y identificador de guest.
-- Traduccion de codigo fuente NASM x86_64 a ARM64 de Apple mediante un puente de traduccion.
-- Ejecucion de tiles GEMM deterministas de 4x4x4 con contrato de temporizacion de 768 ciclos.
-- Verificacion de afirmaciones de razonamiento a traves de un nucleo AGI con puerta de verificacion.
-- Consulta de estado de la plataforma (status).
-- Arranque en modo compatibilidad en el puerto :8788, con destino EL2 en vivo que requiere un endpoint conectado.
-
-No se documentan capacidades de generacion de texto, razonamiento de lenguaje natural, codigo, matematicas, vision, tool calling, agentes ni soporte multilingue, al no ser un modelo de lenguaje.
+- No ofrece generación de texto, razonamiento, código, matemáticas ni visión: no hay modelo.
+- Expone stubs de API en TypeScript: `mailboxWrite`, `translateNasm`, `status`, `gemmTile`, `timingContract` y `verifyClaim`.
+- No soporta tool calling ni function calling en el sentido de un LLM; los stubs son interfaces sin implementación.
+- No soporta agentes ni razonamiento multi-paso.
+- No hay capacidades multilingües declaradas.
+- Capacidad especial declarada (no verificable): kernel con axiomas de seguridad en Idris 2 y cadena WORM sellada con Ed25519 y Blake3.
 
 ## Casos de uso
 
-Dado que la implementacion no es publica y requiere licencia de pago, los casos de uso son especulativos y se derivan exclusivamente de la documentacion:
-
-- Despliegue de hipervisor en hardware ARM64 EL2: el sistema declara un hipervisor con cadena de confianza WORM, orientado a entornos con requisitos de integridad de arranque verificable.
-- Computacion tensorial determinista en ASIC: el fabric ORTHO-32-T podria utilizarse en entornos donde se requiera latencia determinista y verificacion formal, como alternativa declarada a Intel AMX.
-- Verificacion de invariantes de seguridad en tiempo de compilacion: el nucleo AGI en Idris 2 impide por tipos la eliminacion de entradas WORM o la existencia de estados activos no confiables, lo que podria aplicarse a sistemas de control de acceso.
-- Traduccion de ensamblador x86_64 a ARM64: el puente NASM podria servir para migrar codigo de bajo nivel entre arquitecturas, aunque no hay evidencias de su funcionamiento.
-- Auditoria de cadena de suministro de firmware: la cadena de arranque WORM sellada con Ed25519 y Blake3 podria integrarse en pipelines de firmware con requisitos de no repudio.
-- Investigacion academica sobre verificacion formal de hipervisores: los 78 teoremas Lean 4 publicados en Zenodo podrian servir como referencia para otros proyectos de verificacion, si son accesibles.
-
-En todos los casos, el acceso a la implementacion real esta restringido por licencia, por lo que ninguno de estos escenarios es reproducible sin contacto comercial con el autor.
+- Evaluación de licencias: inspeccionar los términos de la SnapKitty Tri-License antes de integrar cualquier componente en un producto comercial.
+- Estudio de interfaces: usar los stubs TypeScript como referencia de una API hipotética de hypervisor y acelerador tensorial.
+- Docencia sobre verificación formal: analizar el enfoque de axiomas en Idris 2 descrito, siempre con la cautela de que la implementación no es pública.
+- Investigación de mercado: contrastar las afirmaciones de rendimiento determinista del ORTHO-32-T con alternativas reales como Intel AMX.
+- Auditoría de repositorios: identificar artefactos de Hugging Face que no son modelos y evitar incluirlos en pipelines de inferencia.
+- Prototipado de integración: escribir código contra los stubs para planificar una futura integración, sabiendo que no ejecutarán lógica real sin licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones comparativas contra otros sistemas, ni metricas de rendimiento de inferencia, latencia o throughput medidos de forma independiente. Las unicas cifras declaradas son internas del autor: 9 ciclos por tile y 768 ciclos para el GEMM 4x4x4, sin metodologia publica de medicion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita un contrato de 768 ciclos para una GEMM 4×4×4 y 9 ciclos por tile, pero son afirmaciones del autor sin datos reproducibles ni comparativas medidas.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM, GPU ni memoria para inferencia, al no ser un modelo de redes neuronales.
-- El destino declarado para el fabric ORTHO-32-T es una ASIC en TSMC 28nm o SkyWater 130nm, segun la documentacion.
-- La capa de hipervisor se orienta a ARM64 EL2, con un modo compatibilidad en AMD64 (UEFI, GDT/IDT/paging/TSS) para arranque bare-metal.
-- No se mencionan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de software.
-- No se proporcionan datos de latencia ni throughput verificables.
+- VRAM estimada: no aplica; no hay modelo que cargar en GPU.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Despliegue: no procede vLLM, llama.cpp, Ollama ni TGI. El autor menciona un servicio en el puerto 8788 en modo compatibilidad y un objetivo EL2 que requiere un endpoint conectado.
+- Latencia y throughput: no disponibles; las cifras de ciclos son declaraciones del autor no verificadas.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de lenguaje ni un sistema de IA comparable con alternativas como Llama, Mistral, Qwen o DeepSeek. La unica comparativa incluida en la documentacion es la tabla contra Intel AMX, que enfrenta el fabric ORTHO-32-T con la extension AMX de Intel en terminos de latencia determinista, verificacion formal, dependencia de proveedor y estado de patentes. Esa comparativa es una afirmacion del autor y no ha sido validada de forma independiente.
+| Criterio | sovereign-hypervisor-sdk | Modelo LLM open source típico (p. ej. Llama) | Framework de virtualización (p. ej. KVM/Xen) |
+|---|---|---|---|
+| Naturaleza | Stubs de API y documentación | Pesos y código de inferencia | Software de virtualización |
+| Parámetros | no disponible (no aplica) | Miles de millones | no aplica |
+| Contexto | no disponible | Decenas de miles de tokens | no aplica |
+| Licencia | Tri-license con pago para uso comercial | Comunitaria con restricciones variables | GPL/LGPL |
+| Disponibilidad | Solo API pública; implementación privada | Pesos descargables | Código abierto |
+
+No existe un modelo comparable en la misma categoría porque el artefacto no es un modelo de IA.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene exclusivamente stubs de API y documentacion; no hay software ejecutable sin licencia de pago.
-- La licencia declarada es confusa: se citan simultaneamente BSL-1.1, AGPL-3.0 y MPL-2.0, ademas de un aviso de paywall y patente pendiente. Esto genera incertidumbre juridica sobre los terminos reales de uso, incluso para lectura.
-- No hay evidencias publicas de que el sistema funcione: cero descargas, cero likes y sin demos accesibles.
-- Las afirmaciones de verificacion formal (TLA+, Lean 4, Idris 2) no son comprobables desde el repositorio; el DOI de Zenodo no esta enlazado directamente.
-- No es un modelo de IA: cualquier expectativa de capacidades de generacion de texto, razonamiento o codigo es incorrecta.
-- El proyecto menciona una entidad fiduciaria (Bel Esprit D'Accord Irrevocable Trust) y un estado de patente pendiente, lo que anade restricciones adicionales de uso comercial y reproduccion.
-- Riesgo alto de que las afirmaciones tecnicas no sean verificables ni reproducibles en entornos de produccion sin acceso al codigo privado.
+- No es un modelo de lenguaje: no puede usarse para inferencia, generación ni evaluación de calidad.
+- La implementación está detrás de un paywall; los stubs no ejecutan lógica funcional.
+- Las afirmaciones de verificación formal y rendimiento determinista no son reproducibles desde el repositorio público.
+- La licencia Tri-License mezcla BSL-1.1, AGPL-3.0 y MPL-2.0 y exige licencia comercial para productos propietarios; el uso comercial sin licencia puede infringir los términos.
+- Riesgo de confusión: las etiquetas de Hugging Face pueden llevar a incluirlo por error en catálogos de modelos.
+- No hay datos de sesgos, alucinación ni idioma porque no hay modelo; cualquier expectativa en ese sentido es infundada.
+- La fecha de creación indicada (2026-09-03) es posterior a la actual, lo que sugiere metadatos inconsistentes que conviene verificar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sovereign-hypervisor-sdk
-- Pagina de licencia: https://snapkittywest.dev/license
-- Organizacion GitHub declarada: https://github.com/SNAPKITTYWEST
-- DOI Zenodo citado (no verificado): 10.5281/zenodo.21268911
+- Hugging Face: https://huggingface.co/Snapkitty/sovereign-hypervisor-sdk
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/sovereign-hypervisor-sdk
+- Licencia: https://huggingface.co/Snapkitty/sovereign-hypervisor-sdk/blob/main/LICENSE
+- Página de licencia del autor: https://snapkittywest.dev/license
+- DOI Zenodo citado: 10.5281/zenodo.21268911
 - Contacto de licencias: licensing@snapkittywest.dev
+- Contacto comercial: A.parr@belespritdaccord.uk

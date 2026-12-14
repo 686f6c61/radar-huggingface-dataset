@@ -5,7 +5,7 @@
   "author": "toramon",
   "url": "https://huggingface.co/toramon/Qwen4-35b-ja-toramon-merge",
   "created_at": "2026-12-11T23:37:56.000Z",
-  "updated_at": "2026-12-12T05:01:43.000Z",
+  "updated_at": "2026-12-13T11:40:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 220,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

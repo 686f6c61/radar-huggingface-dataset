@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "junxi-li/distilbert-emotion-assignment",
+  "slug": "junxi-li-distilbert-emotion-assignment",
+  "author": "junxi-li",
+  "url": "https://huggingface.co/junxi-li/distilbert-emotion-assignment",
+  "created_at": "2026-12-14T15:20:54.000Z",
+  "updated_at": "2026-12-14T15:20:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66958086,
+  "parameters_human": "67.0M",
+  "storage_bytes": 133928580,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

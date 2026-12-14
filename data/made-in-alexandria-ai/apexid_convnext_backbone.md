@@ -2,85 +2,112 @@
 
 ## Resumen
 
-ApexID_ConvNext_Backbone es un modelo publicado en Hugging Face por el colectivo Made-In-Alexandria-AI. Por su nombre y por el tamano del repositorio (0,2 GB), se trata de un backbone basado en la arquitectura ConvNeXt, probablemente destinado a tareas de vision por computador como extraccion de caracteristicas o reconocimiento de identidad (el sufijo "ID" sugiere identificacion de personas o entidades). No es un modelo de lenguaje: no procesa texto ni genera tokens, sino que produce representaciones visuales.
+ApexID_ConvNeXt_Backbone es el codificador de imagen ConvNeXt-Small del sistema ApexID, un marco de aprendizaje jerarquico para la re-identificacion de individuos de multiples especies animales. Lo desarrolla el equipo Made-In-Alexandria-AI y se publica junto al articulo arXiv 2611.29723. El modelo resuelve un problema concreto: dado un recorte segmentado de un animal, produce una representacion vectorial que permite emparejar al mismo individuo contra una galeria de imagenes conocidas o agrupar avistamientos de individuos no vistos previamente.
 
-La model card publicada es practicamente vacia: solo declara la licencia MIT. No incluye informacion sobre el dataset de entrenamiento, el numero de parametros, la resolucion de entrada, las tareas evaluadas ni los resultados de benchmarks. Tampoco se especifican los idiomas ni el pipeline de Hugging Face, lo que impide confirmar la tarea exacta mediante metadatos estandar.
+A diferencia de los modelos de re-identificacion de personas, el reto aqui es la heterogeneidad entre especies (elefantes, gorilas, jaguares, etc.), donde los patrones discriminativos varian drasticamente. ApexID aborda esto con una perdida jerarquica entrenada sobre un corpus de 132.533 imagenes y 13.348 identidades procedentes de 19 conjuntos de datos publicos. El codificador parte de pesos ImageNet-1k de TorchVision y se ajusta con aprendizaje metrico.
 
-Su relevancia actual es limitada y condicionada: el modelo tiene cero descargas y cero likes en el momento de la consulta, y el repositorio se creo y actualizo el mismo dia (21 de noviembre de 2026). Es, por tanto, un artefacto reciente y sin validacion externa conocida, que debe evaluarse con cautela antes de cualquier uso en produccion.
+El modelo es relevante para investigadores en vision por computador y conservacion de fauna: ofrece un backbone ligero (49,45 M de parametros, 0,2 GB) con licencia MIT, embeddings L2-normalizados de 2048 dimensiones y un rendimiento Rank-1 medio del 64,89 % en cuatro conjuntos externos, superior a las alternativas de perdida (ArcFace, SphereFace2) evaluadas en el mismo articulo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt (backbone de vision; variante concreta no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; no procesa lenguaje) |
+| Arquitectura | ConvNeXt-Small (red convolucional) |
+| Parametros totales | 49,45 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 440 × 440 RGB) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch state dict, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | no aplica (modelo de imagen); no disponible en la model card |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0,2 GB; el formato exacto no se especifica) |
+| Formato de pesos | PyTorch state dict (`best_backbone.pt`) |
+| Dimension del embedding | 2048-d, L2-normalizado |
+| Inicializacion | ImageNet-1k de TorchVision (`ConvNeXt_Small_Weights.IMAGENET1K_V1`) |
+| Normalizacion de entrada | media (0.485, 0.456, 0.406), desviacion (0.229, 0.224, 0.225) |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo indica que se basa en ConvNeXt, una familia de redes convolucionales modernizadas que incorporan elementos propios de los transformers (convoluciones depthwise de gran kernel, normalizacion LayerNorm, activacion GELU y una estructura de stages con ratios de reduccion 4:1). ConvNeXt se diseno como alternativa competitiva a los Vision Transformers manteniendo la simplicidad y eficiencia de las CNN puras.
+El backbone es un ConvNeXt-Small estandar, una red convolucional pura con bloques estilo transformer (convoluciones depthwise de 7×7, LayerNorm y MLP invertida), inicializada con pesos ImageNet-1k de TorchVision. Sobre esa base se aplica un ajuste fino con la ApexID Hierarchical Loss, una perdida de aprendizaje metrico disenada para explotar la estructura taxonomica de las especies y las identidades. La salida es un vector de 2048 dimensiones normalizado en norma L2, de modo que la similitud coseno entre dos embeddings sirve directamente como medida de parecido entre individuos.
 
-Sin embargo, no se dispone de informacion sobre la variante concreta (T, S, B, L o XL), el numero de tokens de entrenamiento, la composicion del dataset, la resolucion de las imagenes de entrada, si se aplico preentrenamiento en ImageNet-21k o ImageNet-1k, ni si hubo etapas de ajuste fino supervisado o contrastivo. Tampoco se documenta ninguna innovacion tecnica adicional mas alla de la propia arquitectura ConvNeXt. Toda esta informacion debe considerarse no disponible.
+El entrenamiento utiliza el corpus ApexID: 132.533 imagenes curadas de 13.348 identidades provenientes de 19 conjuntos de datos publicos de re-identificacion animal. La model card no detalla el numero de tokens (no aplica), la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no disponibles). La evaluacion se realiza en regimen closed-set con particiones disjuntas por observacion y cinco semillas, ademas de una prueba de transferencia a ELPephants, una categoria ausente del entrenamiento.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales: al ser un backbone ConvNeXt, puede emplearse para generar embeddings de imagenes para tareas posteriores (clasificacion, recuperacion, verificacion).
-- Reconocimiento o identificacion (presunto): el sufijo "ID" sugiere un uso orientado a identificacion, pero no se documenta la tarea exacta ni el dominio (rostros, productos, documentos, etc.).
-- No soporta generacion de texto, razonamiento linguistico, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo thinking, vision, audio): unicamente vision, y sin especificacion de modalidades adicionales.
+- Extraccion de caracteristicas de imagen: convierte un recorte de animal en un embedding de 2048 dimensiones listo para comparacion por similitud coseno.
+- Re-identificacion closed-set: ordena una galeria de individuos conocidos frente a una imagen de consulta.
+- Agrupamiento open-set: permite clusterizar imagenes de individuos no vistos previamente.
+- Generalizacion entre especies: entrenado sobre 19 conjuntos de datos de fauna, cubre una amplia variedad de especies.
+- Transferencia a categorias no vistas: evaluado en ELPephants, con Rank-1 del 17,69 % y mAP del 6,63 %.
+- Entrada: imagenes RGB de 440 × 440; funciona mejor con primer plano segmentado del animal.
+- No soporta tool calling, agentes, texto, audio ni razonamiento multi-paso: es exclusivamente un codificador visual.
 
 ## Casos de uso
 
-- Extraccion de embeddings para busqueda visual: el backbone puede generar vectores de imagen que se indexen en una base vectorial para recuperacion por similitud; es adecuado por su naturaleza convolucional y su tamano reducido (0,2 GB), aunque la calidad real no esta validada.
-- Clasificacion de imagenes por transferencia: congelar el backbone y entrenar una cabeza de clasificacion ligera sobre un dataset propio; util cuando se dispone de pocos datos y se necesita un extractor preentrenado.
-- Verificacion de identidad en pipelines internos: si el modelo fue entrenado para identificacion, podria comparar embeddings de dos imagenes para decidir si corresponden a la misma entidad; requiere validacion previa con datos propios.
-- Deteccion de duplicados o near-duplicates en catalogos de imagenes: los embeddings permiten agrupar imagenes visualmente similares en tareas de deduplicacion de inventarios o moderacion.
-- Prototipado rapido en vision: su tamano (0,2 GB) permite cargarlo en entornos con recursos limitados para experimentos de investigacion o pruebas de concepto.
-- Base para ajuste fino en dominios especificos: al ser un backbone, puede adaptarse con fine-tuning a dominios como inspeccion industrial, agricultura o imagen medica, siempre que se valide su rendimiento base.
+- Monitorizacion de fauna con camaras trampa: el codificador genera embeddings de cada avistamiento y permite emparejarlos contra un catalogo de individuos conocidos, facilitando el seguimiento de poblaciones sin identificacion manual.
+- Conservacion de especies amenazadas: en estudios de elefantes, gorilas o jaguares, el modelo ayuda a estimar tamanos poblacionales y patrones de movimiento agrupando avistamientos del mismo individuo.
+- Catalogacion automatica de bases de datos fotograficas: integrado en un pipeline de ingesta, ordena y agrupa miles de imagenes por identidad, reduciendo el trabajo de curaduria manual.
+- Verificacion de individuos en programas de reintroduccion: compara una nueva imagen con la galeria historica de un ejemplar para confirmar su identidad antes de tomar decisiones de gestion.
+- Investigacion en aprendizaje metrico: sirve como backbone de referencia para experimentar con perdidas jerarquicas y comparar frente a ArcFace, SphereFace2 o Dynamic ArcFace sobre el mismo corpus.
+- Deteccion de recapturas en estudios de marca-recaptura: al emparejar avistamientos por similitud coseno, permite estimar tasas de recaptura y supervivencia con menor esfuerzo de campo.
+- Preprocesado para modelos de segmentacion o clasificacion: sus embeddings pueden alimentar clasificadores descendentes de especie o estado de salud a partir de recortes segmentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Recuperacion closed-set promediada sobre cuatro conjuntos externos (ELPephants, GCN-ID, Bristol Gorillas y datos privados de jaguares) y cinco semillas de particion disjunta por observacion, en porcentaje. Todas las filas usan el backbone ConvNeXt-Small.
+
+| Modelo | Rank-1 | mAP | mINP |
+|---|---:|---:|---:|
+| ArcFace | 62,24 | 29,54 | 14,57 |
+| Dynamic ArcFace | 61,75 | 29,23 | 14,51 |
+| SphereFace2 | 63,60 | 30,24 | 15,31 |
+| ApexID Hierarchical (este modelo) | 64,89 | 30,84 | 15,71 |
+
+Transferencia a ELPephants, categoria ausente de todo el entrenamiento de re-identificacion animal, en porcentaje:
+
+| Modelo | Rank-1 | mAP |
+|---|---:|---:|
+| ApexID Hierarchical (este modelo) | 17,69 | 6,63 |
+
+La pagina del proyecto incluye la comparacion completa de las catorce configuraciones, la evaluacion open-set y los mapas ScoreCAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; con un repositorio de 0,2 GB, el modelo cabe holgadamente en GPUs consumer, pero el numero de parametros y la resolucion de entrada no se documentan.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM deberia ser suficiente para inferencia en precision completa o media, dado el tamano del repositorio; no se dispone de datos de rendimiento especificos.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no se confirma.
-- Opciones de despliegue: al ser un backbone de vision, el despliegue tipico seria mediante PyTorch, TorchScript, ONNX Runtime o TensorRT; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 2 GB en FP32 para un unico lote de 440 × 440 (49,45 M de parametros, ~0,2 GB de pesos); en FP16 o bfloat16 baja a ~0,1 GB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. Tambien es viable en CPU para inferencia por lotes pequenos.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2 GB de VRAM, incluidas GTX 1650, RTX 3050 o superiores.
+- Opciones de despliegue: el repositorio oficial de ApexID (adaptador `ApexIDModelAdapter`), PyTorch nativo, TorchScript o exportacion a ONNX (no se publican artefactos listos para vLLM, llama.cpp u Ollama, que no aplican a un modelo de vision).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rank-1 (media 4 datasets) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ApexID_ConvNext_Backbone | no disponible | no aplica | no disponible | MIT | Hugging Face, 0 descargas |
-| ConvNeXt (original, facebook) | 28M-350M segun variante | no aplica | Benchmarks publicados en ImageNet | MIT | Hugging Face, ampliamente usado |
-| ResNet-50 (referencia clasica) | 25,6M | no aplica | Benchmarks publicados en ImageNet | BSD-3 | Amplia |
-| ViT-B/16 (referencia transformer) | 86M | no aplica | Benchmarks publicados en ImageNet | Apache 2.0 | Amplia |
+| ApexID ConvNeXt-Small (este) | 49,45 M | 440 × 440 RGB | 64,89 | MIT | Hugging Face |
+| ApexID MiewID Backbone | no disponible | no disponible | no disponible | MIT (segun repo) | Hugging Face |
+| ApexID MegaDescriptor Backbone | no disponible | no disponible | no disponible | MIT (segun repo) | Hugging Face |
+| ArcFace (backbone ConvNeXt-Small) | 49,45 M | 440 × 440 RGB | 62,24 | no disponible | referencia en el paper |
+| SphereFace2 (backbone ConvNeXt-Small) | 49,45 M | 440 × 440 RGB | 63,60 | no disponible | referencia en el paper |
 
-La comparativa es estructural: el modelo evaluado no publica metricas, por lo que no puede contrastarse su rendimiento con las alternativas. Las variantes oficiales de ConvNeXt y las referencias clasicas cuentan con evaluaciones reproducibles que este repositorio no ofrece.
+Los otros dos codificadores ApexID (MiewID y MegaDescriptor) forman parte del mismo articulo y comparten la perdida jerarquica; la model card no detalla sus especificaciones ni sus resultados individuales en esta pagina.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, tarea objetivo ni evaluacion, lo que impide conocer sesgos y limitaciones reales.
-- Riesgo de alucinacion: no aplica en el sentido linguistico, pero existe riesgo de falsos positivos o negativos en tareas de identificacion si el modelo se usa sin validacion.
-- Sesgos conocidos: no documentados; al desconocerse el dataset, no puede descartarse sesgo demografico, de dominio o de iluminacion, especialmente relevante en identificacion de personas.
-- Limitaciones de contexto o idioma: no aplica a texto; en vision, se desconoce la resolucion de entrada soportada y el rango de condiciones de imagen.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni asume responsabilidad; conviene conservar el aviso de copyright.
-- Caveat para produccion: cero descargas y cero likes indican ausencia de validacion por la comunidad; no se recomienda su uso en produccion sin una evaluacion propia exhaustiva.
-- Fecha de creacion futura (2026) y actualizacion el mismo dia: el repositorio es muy reciente y puede cambiar sin aviso.
+- Funciona mejor con primeros planos segmentados del animal; con fondos sin segmentar o recortes deficientes el rendimiento puede degradarse.
+- Los resultados open-set varian segun el conjunto de datos y las puntuaciones absolutas en especies no vistas son bajas (17,69 % Rank-1 en ELPephants); conviene verificar los emparejamientos con un experto antes de actuar.
+- Riesgo de falsos positivos en especies visualmente similares o con individuos poco discriminativos; la similitud coseno no garantiza identidad.
+- No es un modelo de lenguaje ni de proposito general: no genera texto, no soporta tool calling ni agentes.
+- No se han documentado sesgos especificos, pero el corpus de 19 conjuntos publicos puede sobrerrepresentar ciertas especies, regiones geograficas o condiciones de captura.
+- Licencia MIT permite uso comercial, pero el dataset subyacente tiene sus propias licencias por fuente; conviene revisar la dataset card antes de reutilizar los datos.
+- No se publican versiones cuantizadas, ONNX ni artefactos listos para despliegue en servidores de inferencia estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Made-In-Alexandria-AI/ApexID_ConvNext_Backbone
-- Paper original de ConvNeXt (referencia de arquitectura): https://arxiv.org/abs/2201.03545
-- Repositorio oficial de ConvNeXt en GitHub: https://github.com/facebookresearch/ConvNeXt
+- Modelo en Hugging Face: https://huggingface.co/Made-In-Alexandria-AI/ApexID_ConvNext_Backbone
+- Dataset ApexID: https://huggingface.co/datasets/Made-In-Alexandria-AI/ApexID-Dataset
+- Pagina del proyecto: https://mia-ai-team.github.io/ApexID-Hierarchical-Learning-for-Multi-Species-Animal-Re-Identification-Official-Repo/
+- Codigo: https://github.com/MIA-AI-Team/ApexID-Hierarchical-Learning-for-Multi-Species-Animal-Re-Identification-Official-Repo
+- Articulo arXiv: https://arxiv.org/abs/2611.29723
+- HF Papers: https://huggingface.co/papers/2611.29723
+- Codificador MiewID: https://huggingface.co/Made-In-Alexandria-AI/ApexID_MiewID_Backbone
+- Codificador MegaDescriptor: https://huggingface.co/Made-In-Alexandria-AI/ApexID_MegaDescriptor_Backbone
+- Configuracion de emparejamiento: https://github.com/MIA-AI-Team/ApexID-Hierarchical-Learning-for-Multi-Species-Animal-Re-Identification-Official-Repo/blob/main/configs/default.yaml

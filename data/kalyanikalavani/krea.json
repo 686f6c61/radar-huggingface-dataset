@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Model Library - krea.ai",
-      "url": "https://www.krea.ai/models",
-      "snippet": "Explore Krea&#x27;s AI model library across image, video, audio, enhancer, edit, 3D, video restyle, motion transfer, and lipsync tools."
-    },
-    {
-      "title": "Krea: AI Creative Suite for Images, Video & 3D",
-      "url": "https://www.krea.ai/",
-      "snippet": "Generate, edit, and enhance images, videos, and 3D with Krea&#x27;s AI creative suite. Start free with real-time tools and the best generative models."
-    },
-    {
-      "title": "Kalyani AI ⚡︎ (@kalyaani.ai) • Instagram photos and videos",
-      "url": "https://www.instagram.com/kalyaani.ai/",
-      "snippet": "28K Followers, 15 Following, 63 Posts - Kalyani AI ⚡︎ (@kalyaani.ai) on Instagram: \"High-Quality AI Reels l SM Posters l Banners For Brands • Creators • Businesses Ads | Promotions | Visual Stories 📩 DM to work together\""
-    },
-    {
-      "title": "Kalyanikalavani/Aipotionsstyle · Hugging Face",
-      "url": "https://huggingface.co/Kalyanikalavani/Aipotionsstyle",
-      "snippet": "Kalyanikalavani / Aipotionsstyle Like 0 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Kalyanikalavani/college-besties · Hugging Face",
-      "url": "https://huggingface.co/Kalyanikalavani/college-besties",
-      "snippet": "Inference Inference Providers Notebooks Google Colab Kaggle Local AppsSettings Draw Things DiffusionBee College besties Trigger words Download model and use it with ComfyUI, AUTOMATIC1111, SD.Next, Invoke AI, Forge, etc."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "knowledgator",
   "url": "https://huggingface.co/knowledgator/OmniDeBERTa-300M-A115M-Base",
   "created_at": "2026-11-06T19:45:02.000Z",
-  "updated_at": "2026-12-10T13:03:54.000Z",
+  "updated_at": "2026-12-13T18:15:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -16,6 +16,7 @@
   "tags": [
     "transformers",
     "safetensors",
+    "gguf",
     "omni_deberta",
     "fill-mask",
     "omnideberta",
@@ -47,15 +48,16 @@
     "region:us"
   ],
   "likes": 13,
-  "downloads_30d": 174,
+  "downloads_30d": 535,
   "trending_score": 13,
   "parameters": 301441064,
   "parameters_human": "301.4M",
-  "storage_bytes": 1809175179,
-  "storage_human": "1.8 GB",
+  "storage_bytes": 3971313867,
+  "storage_human": "4.0 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": false,

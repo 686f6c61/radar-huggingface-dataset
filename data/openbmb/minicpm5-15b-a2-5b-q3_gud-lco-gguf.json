@@ -5,7 +5,7 @@
   "author": "openbmb",
   "url": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q3_gud-LCO-GGUF",
   "created_at": "2026-11-26T10:17:56.000Z",
-  "updated_at": "2026-12-05T12:28:45.000Z",
+  "updated_at": "2026-12-14T09:06:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "conversational"
   ],
   "likes": 24,
-  "downloads_30d": 17805,
+  "downloads_30d": 18416,
   "trending_score": 13,
   "parameters": 7269964000,
   "parameters_human": "7.27B",

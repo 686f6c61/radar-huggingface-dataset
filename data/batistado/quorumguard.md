@@ -2,78 +2,89 @@
 
 ## Resumen
 
-QuorumGuard es un controlador de consenso agnóstico al modelo y un planificador de preempción por prioridad en GPU para comités asíncronos de agentes LLM. Lo desarrolla el usuario batistado y se publica bajo licencia Apache 2.0 en Hugging Face. No se trata de un modelo de lenguaje con pesos propios: según la model card, no modifica ningún peso y opera directamente sobre los logits de opciones de pre-commitment, los DAG de procedencia (provenance DAGs) y las prioridades de petición de vLLM. El repositorio de Hugging Face tiene un tamaño de 0,0 GB, lo que es coherente con un artefacto de orquestación más que con un checkpoint de parámetros.
+QuorumGuard es un controlador de consenso agnostico al modelo y un planificador de prioridades con preemption cuantica para comites multi-agente de LLM asincronos. Lo desarrolla el usuario batistado y se publica bajo licencia Apache 2.0 en Hugging Face. No es un modelo de lenguaje entrenado desde cero: es un componente de orquestacion que opera sobre logits pre-compromiso, DAG de procedencia y cuantos de decodificacion con prioridad, sin modificar los pesos de los modelos subyacentes.
 
-El problema que aborda es el de las latencias de cola (tail latency) y la fiabilidad en sistemas multi-agente: cuando varios LLM actúan como comité, una minoría disidente puede bloquear o degradar el consenso, y las peticiones de baja prioridad pueden competir por GPU con las críticas. QuorumGuard introduce mecanismos de "hedged quorums" condicionados por genealogía de afirmaciones y de preempción de disidencias en vLLM para acotar esos efectos.
+El proyecto se apoya en un benchmark propio, QuorumBench, y en un paper de 8 paginas presentado en IEEE SysCon 2027. La model card declara como modelos base a Qwen2.5-3B-Instruct, Qwen2.5-7B-Instruct, Qwen2.5-Coder-14B-Instruct, SmolLM2-1.7B-Instruct y Granite-3.1-8B-Instruct, lo que indica que el sistema se ha evaluado con varios modelos de distintos tamanos en lugar de con un unico backbone.
 
-La relevancia actual viene de la adopción creciente de arquitecturas de agentes con múltiples modelos y del uso de vLLM como servidor de inferencia en producción. La model card lo vincula a Qwen2.5-3B-Instruct, Qwen2.5-7B-Instruct y Qwen2.5-Coder-14B-Instruct como modelos base de referencia para sus experimentos, aunque el controlador es agnóstico y no depende de ninguno de ellos.
+Su relevancia actual radica en que aborda dos problemas practicos de los sistemas multi-agente: la latencia de cola (tail latency) cuando varios agentes compiten por el mismo servidor de inferencia, y la agregacion de respuestas divergentes mediante entropia semantica y mecanismos de quorum con hedging. Al ser agnostico al modelo y compatible con vLLM, puede integrarse en infraestructuras existentes sin reentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo de lenguaje; controlador de consenso y planificador de preempción sobre vLLM (agnóstico al modelo) |
-| Parametros totales | No aplica (no modifica pesos; repo de 0,0 GB) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (depende de los modelos subyacentes del comité) |
-| Tipos de cuantizacion | No disponible (no aplica al controlador; depende de los modelos servidos) |
+| Arquitectura | Controlador de consenso y planificador de prioridades agnostico al modelo; opera sobre modelos transformer subyacentes (Qwen2.5, SmolLM2, Granite 3.1) |
+| Parametros totales | No disponible (no es un modelo con pesos propios; hereda los del modelo base) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (no hay pesos; integración vía `pip install` del repositorio) |
+| Formato de pesos | No disponible (el repositorio tiene 0.0 GB; se distribuye como paquete Python via pip) |
 
 ## Arquitectura y entrenamiento
 
-Según la model card, QuorumGuard no es un transformer ni un modelo con parámetros entrenados: es una capa de control que se sitúa por encima de un comité de agentes LLM servidos con vLLM. Su funcionamiento se apoya en tres señales: los logits de opciones de pre-commitment, los DAG de procedencia de afirmaciones (claim genealogy) y las prioridades de petición de vLLM. Sobre esas señales aplica "hedged quorums" condicionados por la genealogía de las afirmaciones y una política de preempción de disidencias (dissent preemption) que reordena o interrumpe peticiones en GPU.
+QuorumGuard no entrena pesos nuevos ni aplica fine-tuning sobre los modelos base. Su mecanismo se compone de tres piezas: un controlador de consenso basado en "claim-genealogy-gated hedged quorums", que utiliza DAG de procedencia para decidir cuando un quorum de agentes es valido; un mecanismo de "priority dissent preemption" que permite interrumpir la decodificacion de agentes de baja prioridad cuando un agente disidente de mayor prioridad necesita recursos; y un planificador de cuantos de decodificacion con prioridad (Priority = -10) implementado tanto en un servidor PyTorch MPS con DynamicCache como en planificadores compatibles con vLLM.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO, porque el artefacto no es un modelo entrenado con pesos. La innovación técnica declarada es doble: el uso de la genealogía de afirmaciones para decidir cuándo ampliar el quórum (hedging) y la integración de esa decisión con el planificador de prioridades de vLLM para reducir latencia de cola en comités asíncronos. El dataset asociado, `batistado/QuorumBench`, se presenta como el benchmark de evaluación del sistema.
+La agregacion de respuestas se apoya en entropia semantica y en logits pre-compromiso, es decir, se toman decisiones de consenso antes de que cada agente fije su token de salida. El proyecto incluye un benchmark propio (QuorumBench) y un paper de 8 paginas para IEEE SysCon 2027. No se dispone de datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF o DPO, porque el sistema no se entrena en el sentido convencional.
 
 ## Capacidades
 
-- Control de consenso en comités multi-agente de LLM, con quórums ampliados condicionados por la procedencia de las afirmaciones.
-- Preempción de peticiones en vLLM basada en prioridad, orientada a reducir latencias de cola en cargas asíncronas.
-- Integración con vLLM como servidor de inferencia (tag `vllm` y `endpoints_compatible`).
-- Funcionamiento agnóstico al modelo: no requiere modificar pesos y puede aplicarse sobre distintos modelos base del comité.
-- Evaluación mediante el dataset `QuorumBench` y un simulador interactivo (`QuorumGuard-Explorer`).
-- No se declaran capacidades de generación de texto, visión, audio, tool calling ni razonamiento por sí mismo; esas capacidades corresponden a los modelos del comité.
+- Orquestacion de comites multi-agente con agregacion por quorum y hedging.
+- Control de consenso basado en DAG de procedencia y entropia semantica.
+- Planificacion de prioridades con preemption cuantica durante la decodificacion.
+- Compatibilidad con servidores vLLM y con un servidor PyTorch MPS propio.
+- Agnostico al modelo: funciona con Qwen2.5 (3B, 7B, 14B Coder), SmolLM2-1.7B-Instruct y Granite-3.1-8B-Instruct.
+- Integracion via paquete Python instalable con pip desde el repositorio GitHub.
+- No se documentan capacidades de vision, audio, tool calling nativo ni modo de razonamiento extendido propias del controlador.
 
 ## Casos de uso
 
-- Comités de agentes para verificación de hechos: varios LLM proponen respuestas y QuorumGuard amplía el quórum solo cuando la genealogía de afirmaciones muestra desacuerdo relevante, evitando coste innecesario en casos claros.
-- Moderación o revisión con múltiples modelos: se usa la preempción de disidencias para que las peticiones de revisión crítica no queden bloqueadas por tareas de baja prioridad en la misma GPU.
-- Serving de agentes en producción con vLLM: el planificador de prioridades permite acotar la latencia de cola de las peticiones críticas frente a cargas batch concurrentes.
-- Investigación en sistemas multi-agente: el simulador `QuorumGuard-Explorer` y `QuorumBench` permiten reproducir experimentos de consenso y latencia sin entrenar modelos.
-- Orquestación de comités heterogéneos (por ejemplo, Qwen2.5-3B, 7B y Coder-14B): el controlador decide cuándo escalar a modelos mayores según la disidencia observada.
-- Evaluación comparativa de políticas de consenso: útil para medir compromisos entre coste computacional y fiabilidad en pipelines de agentes.
+- Comites de revision de codigo multi-agente: varios agentes (por ejemplo, Qwen2.5-Coder-14B y Qwen2.5-7B) revisan un mismo pull request y QuorumGuard agrega sus veredictos mediante quorum con hedging, evitando que una minoria ruidosa bloquee la decision.
+- Sistemas de atencion al cliente con varios especialistas: un agente generalista y otro de escalado compiten por el mismo servidor; la preemption por prioridad garantiza que las consultas urgentes no queden detras de tareas de baja prioridad en la cola de decodificacion.
+- Moderacion de contenido con consenso: se consulta a modelos de distinto tamano y se exige quorum antes de marcar contenido como infractor, reduciendo falsos positivos por alucinacion de un unico agente.
+- Pipelines de generacion aumentada con verificacion cruzada: un agente redacta y otros verifican; el DAG de procedencia registra que afirmacion proviene de que agente y permite auditar la cadena de decision.
+- Investigacion academica sobre sistemas multi-agente: QuorumBench y el simulador QuorumGuard-Explorer permiten reproducir experimentos de consenso, latencia de cola y entropia semantica con modelos de 1.7B a 14B.
+- Despliegue en entornos con recursos limitados: al funcionar con SmolLM2-1.7B-Instruct, el sistema puede ejecutarse en una unica GPU consumer mientras se mantiene la logica de consenso y prioridades.
+- Evaluacion de tail latency en servidores compartidos: el planificador de prioridades permite medir y reducir la latencia p99 cuando multiples agentes comparten el mismo motor de inferencia vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el dataset `batistado/QuorumBench` como benchmark asociado, pero no incluye cifras de rendimiento, latencia ni comparativas numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona QuorumBench y un paper de IEEE SysCon 2027, pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni metricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- No aplica VRAM propia para el controlador: no contiene pesos y se ejecuta como capa de orquestación sobre vLLM.
-- La VRAM necesaria la determinan los modelos del comité (por ejemplo, Qwen2.5-3B-Instruct, Qwen2.5-7B-Instruct y Qwen2.5-Coder-14B-Instruct), no QuorumGuard.
-- GPU recomendadas: no disponibles en la información proporcionada; depende de los modelos servidos con vLLM.
-- Despliegue: vLLM como servidor de inferencia, con QuorumGuard instalado mediante `pip install git+https://github.com/batistado/quorumguard.git`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: depende del modelo base elegido. SmolLM2-1.7B-Instruct puede ejecutarse en torno a 4-6 GB en cuantizacion de 8 bits; Qwen2.5-7B-Instruct requiere aproximadamente 14-16 GB en FP16 o 8-10 GB en 8 bits; Qwen2.5-Coder-14B-Instruct necesita alrededor de 28-32 GB en FP16.
+- GPU recomendadas: A100 o H100 para los modelos de 7B a 14B en produccion; RTX 4090 para 7B en FP16 o 14B cuantizado; RTX 3090 o 4080 para 7B cuantizado; GPUs consumer de 8-12 GB para SmolLM2-1.7B.
+- Cabe en GPU consumer: si, con SmolLM2-1.7B-Instruct y con Qwen2.5-7B-Instruct cuantizado.
+- Opciones de despliegue: vLLM (planificadores compatibles con prioridad), servidor PyTorch MPS propio con DynamicCache, e integracion via pip desde el repositorio GitHub.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. QuorumGuard no es un modelo de lenguaje y la información proporcionada no incluye alternativas comparables de controladores de consenso o planificadores de preempción para comités de agentes LLM.
+| Sistema | Tipo | Modelos base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| QuorumGuard | Controlador de consenso y planificador de prioridades | Qwen2.5 (3B, 7B, 14B), SmolLM2-1.7B, Granite-3.1-8B | Apache 2.0 | Hugging Face, GitHub, Space |
+| AutoGen (Microsoft) | Framework multi-agente | Agnostico | MIT | GitHub, PyPI |
+| LangGraph | Framework de grafos de agentes | Agnostico | MIT | GitHub, PyPI |
+| CrewAI | Framework de agentes por roles | Agnostico | MIT | GitHub, PyPI |
+
+No se dispone de datos de rendimiento comparativo entre QuorumGuard y estos frameworks en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene pesos (0,0 GB); no debe tratarse como un modelo descargable para inferencia directa.
-- No hay información publicada sobre sesgos, tasas de alucinación ni comportamiento multilingüe del sistema.
-- El rendimiento depende críticamente de la implementación de vLLM y de las prioridades configuradas; no se documentan garantías de latencia.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el repositorio de código para condiciones adicionales de las dependencias.
-- No se han publicado benchmarks ni métricas reproducibles en la información disponible; la evaluación queda pendiente de `QuorumBench`.
-- Al ser un proyecto con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de adopción ni validación externa.
+- El repositorio de Hugging Face tiene 0.0 GB, por lo que no contiene pesos descargables; el uso real requiere clonar el codigo desde GitHub e instalar via pip.
+- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un nivel de adopcion muy bajo y poca validacion externa.
+- No se documentan sesgos conocidos, pero al heredar el comportamiento de los modelos base, arrastra los sesgos de Qwen2.5, SmolLM2 y Granite 3.1.
+- Riesgo de alucinacion: el controlador no elimina las alucinaciones de los agentes; solo agrega sus respuestas mediante quorum, por lo que un quorum de agentes equivocados puede consolidar un error.
+- No se especifican limitaciones de contexto o idioma propias; dependen del modelo base seleccionado.
+- La licencia Apache 2.0 permite uso comercial, pero el paper esta asociado a IEEE SysCon 2027 y conviene verificar los terminos de publicacion antes de reutilizar figuras o resultados.
+- La compatibilidad con vLLM se menciona para planificadores de prioridad, pero no se detalla la version minima ni el grado de soporte oficial.
+- El proyecto se presenta como trabajo academico en curso; no hay evidencia de uso en produccion ni de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/batistado/QuorumGuard
+- Hugging Face del modelo: https://huggingface.co/batistado/QuorumGuard
 - Dataset QuorumBench: https://huggingface.co/datasets/batistado/QuorumBench
-- Simulador interactivo: https://huggingface.co/spaces/batistado/QuorumGuard-Explorer
-- Código y paper: https://github.com/batistado/quorumguard
-- Modelos base de referencia: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct, https://huggingface.co/Qwen/Qwen2.5-7B-Instruct, https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct
+- Space interactivo QuorumGuard-Explorer: https://huggingface.co/spaces/batistado/QuorumGuard-Explorer
+- Repositorio GitHub: https://github.com/batistado/quorumguard
+- Paper PDF (referenciado en la model card): paper/main.pdf del repositorio GitHub

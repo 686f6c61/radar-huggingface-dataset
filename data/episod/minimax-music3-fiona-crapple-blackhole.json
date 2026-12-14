@@ -47,17 +47,12 @@
     {
       "title": "EPISOD SPORTS STUDIOS",
       "url": "https://www.episod.com/",
-      "snippet": "OFFRES ENTREPRISES ON DEMAND EPISOD Rules FAQ Conditions Devenir trainer Contacter la team"
+      "snippet": "8 sports dans 29 studios sportifs au coeur de Paris et Levallois : Bootcamp, Athletic, Reformer, Cycling, Boxing, Heat, Lift, Flow & …"
     },
     {
       "title": "Planning - Episod",
       "url": "https://www.episod.com/planning/",
-      "snippet": "GIRLS CAN LIFT - OCTOBRE ROSE - FULL BODY Kim"
-    },
-    {
-      "title": "Nos tarifs abonnements - Episod",
-      "url": "https://www.episod.com/nos-tarifs-abonnements-2/",
-      "snippet": "Nos abonnés profitent d’un accès exclusif au planning 48h avant tout le monde pour réserver en priorité !"
+      "snippet": "Place de Clichy Studio Bootcamp réserver"
     },
     {
       "title": "Les studios - EPISOD",
@@ -65,8 +60,13 @@
       "snippet": "Découvrez nos 8 sports dans 27 studios sportifs : Boxing, Bootcamp, Athletic, Flow, Cycling, Reformer, Heat et Lift."
     },
     {
-      "title": "Levallois Reformer - Episod",
-      "url": "https://www.episod.com/les-hubs/levallois-reformer/",
+      "title": "Nos tarifs abonnements - Episod",
+      "url": "https://www.episod.com/nos-tarifs-abonnements-2/",
+      "snippet": "Sessions illimitées 1 session/jour, accès à tous les studios EPISOD. Sessions supplémentaires au tarif exclusif de 21€/session …"
+    },
+    {
+      "title": "Expérience - EPISOD",
+      "url": "https://www.episod.com/lexperience/",
       "snippet": "Basé sur la méthodologie pilates et l’engagement des muscles profonds, notre Pilates Reformer pousse les curseurs de l’immersion …"
     }
   ]

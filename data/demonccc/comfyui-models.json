@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Comfy",
-      "url": "https://comfy.org/models/",
-      "snippet": "Run the world&#x27;s leading AI models in ComfyUI. Browse every supported model with community workflow templates ready to run."
-    },
-    {
-      "title": "comfyui AI Models | Civitai",
-      "url": "https://civitai.com/tag/comfyui",
-      "snippet": "Browse 2,232 Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings tagged with comfyui."
-    },
-    {
-      "title": "Models - ComfyUI",
-      "url": "https://docs.comfy.org/basic-concepts/models",
-      "snippet": "Supported models in ComfyUI Built-in / first-party coverage is intentionally limited but grows over time as ComfyUI and the open-source ecosystem evolve. When a model gains first-class support, you will usually see a new entry in the workflow template library that shows the expected graph and model pairing."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=ComfyUI",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": "ComfyUI Resources — Free AI Model Downloads for Stable Diffusion & Flux",
-      "url": "https://comfyuiweb.com/resources",
-      "snippet": "Curated collection of the best AI models for ComfyUI — Stable Diffusion checkpoints, Flux models, LoRA, ControlNet, VAE & upscale models. Free downloads with verified links."
-    }
-  ]
+  "sources": []
 }

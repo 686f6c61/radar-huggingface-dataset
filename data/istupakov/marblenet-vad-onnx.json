@@ -5,11 +5,11 @@
   "author": "istupakov",
   "url": "https://huggingface.co/istupakov/marblenet-vad-onnx",
   "created_at": "2026-12-09T02:40:58.000Z",
-  "updated_at": "2026-12-12T01:10:40.000Z",
+  "updated_at": "2026-12-13T10:41:48.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "voice-activity-detection",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "en",
     "es",
@@ -19,11 +19,11 @@
     "zh"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "nemo-marblenet-vad",
     "voice-activity-detection",
     "vad",
-    "onnx-asr",
     "en",
     "es",
     "fr",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 291,
+  "downloads_30d": 304,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

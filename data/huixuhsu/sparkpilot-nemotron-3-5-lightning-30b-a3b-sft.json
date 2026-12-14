@@ -5,7 +5,7 @@
   "author": "huixuhsu",
   "url": "https://huggingface.co/huixuhsu/SparkPilot-Nemotron-3.5-Lightning-30B-A3B-SFT",
   "created_at": "2026-12-12T03:10:35.000Z",
-  "updated_at": "2026-12-12T03:14:31.000Z",
+  "updated_at": "2026-12-14T02:03:19.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 31577940288,

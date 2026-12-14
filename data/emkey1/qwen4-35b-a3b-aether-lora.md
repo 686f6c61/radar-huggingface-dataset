@@ -2,56 +2,54 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Aether-LoRA es un adaptador LoRA (PEFT) publicado por el usuario emkey1 sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 256 expertos enrutados y 8 activos por token. El adaptador especializa el modelo en la generacion de programas en Aether, un lenguaje de programacion pequeno, de tipado estatico, con efectos explicitos (`fx { }`), contratos (`@pre` / `@post`), registros con metodos, arrays bidimensionales, mapas (`Map[Text, T]`) y una API integrada de JSON/TOON. El objetivo es que el modelo escriba Aether sin necesidad de incluir una guia del lenguaje de unos 14.000 tokens en cada prompt.
+Qwen4-35B-A3B-Aether-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario emkey1 sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 256 expertos enrutados y 8 activos por token. El adaptador especializa el modelo base en la generacion de programas en Aether, un lenguaje de programacion pequeno y tipado estaticamente con efectos explicitos, contratos y una API integrada de JSON/TOON, que los modelos generales no conocen.
 
-El modelo base almacena unos 57.000 millones de parametros, de los cuales aproximadamente 20.000 millones corresponden a una tabla de embeddings de n-gramas. El adaptador tiene un tamano de repositorio de 7,8 GB y se distribuye bajo licencia Apache 2.0. La model card indica que esta entrenado sobre Aether 1.2 (lenguaje 2026-12-08-11) y que es un especialista estricto: su rendimiento en Python no se ha medido y el autor recomienda usar el modelo base para cualquier tarea que no sea Aether.
+El repositorio contiene unicamente el adaptador LoRA (7,8 GB en safetensors), no los pesos completos. El autor indica que la via practica para ejecutarlo localmente es la version GGUF de 4 bits que publica en un repositorio hermano, disenada para tarjetas graficas de 24 GB de VRAM. El modelo fue entrenado sobre Aether 1.2 (version de lenguaje 2026-12-08-11) y esta pensado como especialista de un solo dominio.
 
-La relevancia actual del adaptador reside en su enfoque de destilacion de conocimiento de un lenguaje nuevo en los pesos del modelo, evitando el coste en tokens de contexto de inyectar una guia completa en cada peticion. El autor publica resultados medidos con el compilador de Aether 1.2 sobre el GGUF de 4 bits derivado del adaptador, con 105 de 126 tareas resueltas en el primer intento y 120 de 126 tras rondas de reparacion.
+Es relevante ahora porque demuestra el patron de especializacion por LoRA en lenguajes nuevos: en lugar de inyectar una guia de ~14K tokens en cada prompt, el conocimiento del lenguaje se destila en los pesos. El autor advierte explicitamente de que el modelo es un especialista de Aether y que su rendimiento en Python no se midio, recomendando el modelo base para cualquier otra tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) sobre el modelo base Qwen4-35B-A3B; adaptador LoRA (PEFT) |
-| Parametros totales | Aproximadamente 57.000 millones en el modelo base (incluye unos 20.000 millones en una tabla de embeddings de n-gramas); el adaptador LoRA tiene 7,8 GB |
-| Parametros activos | 8 de 256 expertos enrutados activos por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (4 bits) publicado en el repositorio derivado; el adaptador se distribuye en safetensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF de 4 bits en el repositorio emkey1/Qwen4-35B-A3B-Aether-GGUF |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer; 256 expertos enrutados, 8 activos por token |
+| Parametros totales | ~57 mil millones en el modelo base (~20 mil millones corresponden a una tabla de embeddings de n-gramas) |
+| Parametros activos | No disponible de forma explicita; el sufijo A3B del nombre sugiere ~3B activos, sin confirmar en la informacion proporcionada |
+| Longitud de contexto | No disponible en la model card; la medicion con guia se hizo con 32K de contexto |
+| Tipos de cuantizacion | GGUF Q4_K_M (4 bits) publicado en repositorio hermano; el adaptador se distribuye en safetensors de 16 bits |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PEFT LoRA en safetensors (adaptador); GGUF Q4_K_M en el repositorio hermano |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un transformer de mezcla de expertos con 256 expertos enrutados de los que se activan 8 por token. El modelo base almacena aproximadamente 57.000 millones de parametros, de los cuales unos 20.000 millones pertenecen a una tabla de embeddings de n-gramas. El adaptador LoRA se entrena para inculcar en los pesos el conocimiento del lenguaje Aether que de otro modo requeriria una guia de unos 14.000 tokens en cada prompt.
+El modelo base es un transformer de mezcla de expertos con 256 expertos enrutados, de los cuales 8 se activan por token. Almacena aproximadamente 57.000 millones de parametros, de los cuales unos 20.000 millones son una tabla de embeddings de n-gramas. El adaptador LoRA se entrena sobre los pesos del modelo base y se fusiona con ellos en 16 bits antes de cuantizar a GGUF Q4_K_M para las evaluaciones.
 
-El entrenamiento se realizo sobre Aether 1.2 (lenguaje 2026-12-08-11) durante tres epocas, con 975 pasos totales. Se conservaron los puntos de control al final de cada epoca y se libero el ultimo paso (975) siguiendo una regla fijada antes de la evaluacion: se compara cada punto de control en la forma en que se distribuye (GGUF de 4 bits servido por llama.cpp, sin guia) y se publica el mas reciente que no pierde frente a uno anterior en los conjuntos principales. Los datos de entrenamiento se destilaron a partir de pares de tareas con una rotacion de categorias, y los conjuntos held-out nunca se usaron para escribir datos de entrenamiento ni para minar fallos. La model card no detalla el numero total de tokens de entrenamiento ni la composicion completa del dataset, ni menciona tecnicas de RLHF o DPO.
+El entrenamiento se realizo sobre Aether 1.2, con datos que, segun el autor, contienen casi ningun bloque `par`, escrituras de fichero, contratos o metodos dentro de un tipo, y ninguna de las formas anadidas en Aether 1.1 y 1.2. Esta carencia se refleja en los resultados: sin guia en el prompt, el modelo tiende a inventar nombres inexistentes (`rename`, `create_file`, `json_parse`) o a romper las reglas de `par`. El autor indica que un modelo reentrenado con datos que cubran estas caracteristicas esta en curso. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de programas en Aether sin guia del lenguaje en el prompt: efectos explicitos, contratos, registros con metodos, arrays y arrays bidimensionales, mapas y API de JSON/TOON.
-- Procesamiento de datos TOON y flujos de memoria (memory streams), con 12 de 14 tareas resueltas en el primer intento en el conjunto hard de TOON.
-- Razonamiento algoritmico: 19 de 19 tareas del conjunto de algoritmos resueltas en el primer intento.
-- Reparacion iterativa de codigo: el modelo puede usar los diagnosticos del compilador y la salida observada para corregir programas en hasta dos rondas de reparacion.
-- Generacion de texto y conversacion (pipeline text-generation, etiqueta conversational).
-- Capacidad multilingue limitada al ingles segun la model card.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de codigo en Aether, lenguaje tipado estaticamente con efectos explicitos (`fx { }`), contratos (`@pre` / `@post`), registros con metodos, arrays y arrays 2D, mapas (`Map[Text, T]`) y API integrada de JSON/TOON.
+- Generacion de texto conversacional y de codigo en general, segun los tags del repositorio.
+- Reparacion iterativa de codigo: el modelo puede leer el diagnostico del compilador y la salida observada y corregir el programa en rondas sucesivas (hasta dos rondas en las mediciones).
+- Especializacion en un dominio concreto (Aether), no un modelo de proposito general.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion de codigo Aether en produccion: el adaptador escribe programas en Aether sin necesidad de incluir la guia del lenguaje en el prompt, lo que reduce el consumo de tokens de contexto y simplifica la integracion en pipelines de generacion de codigo.
-- Asistentes de programacion especializados: integrado en un IDE o en un servicio de autocompletado, el modelo puede generar funciones y modulos Aether completos a partir de descripciones en lenguaje natural.
-- Reparacion automatica de codigo: el modelo puede recibir el diagnostico del compilador de Aether 1.2 y la salida observada para corregir programas defectuosos en rondas de reparacion, lo que lo hace adecuado para bucles de CI/CD con compilacion y test automatizados.
-- Procesamiento de datos TOON: el modelo resuelve tareas de procesamiento de datos TOON (12 de 14 en el primer intento en el conjunto hard), por lo que puede emplearse en pipelines de transformacion y validacion de datos estructurados.
-- Generacion de codigo algoritmico: con 19 de 19 tareas de algoritmos resueltas en el primer intento, es adecuado para generar implementaciones de algoritmos en Aether en entornos educativos o de prototipado.
-- Migracion o traduccion de especificaciones a Aether: dado su conocimiento del lenguaje y de sus contratos y efectos, puede emplearse para convertir especificaciones formales o pseudocodigo en programas Aether con contratos `@pre` / `@post`.
-- Evaluacion y ensenanza del lenguaje Aether: al ser un especialista entrenado sobre Aether 1.2, puede usarse como referencia para generar ejemplos y soluciones de referencia en entornos de formacion.
+- Generacion de programas Aether en pipelines de desarrollo: el modelo escribe programas que compilan con el compilador de Aether 1.2, por lo que puede integrarse en un flujo que genere codigo, lo compile y reinyecte el diagnostico para una segunda pasada de reparacion, tal como se midio en las evaluaciones.
+- Asistente de codigo dentro de un IDE para Aether: con la guia media (~13.500 tokens) en el prompt y una ventana de 32K, el modelo puede completar y corregir programas Aether en el editor, aprovechando que el conocimiento del lenguaje ya reside en los pesos.
+- Migracion o traduccion de especificaciones a Aether: el modelo puede generar programas a partir de especificaciones en lenguaje natural, como demuestran las pruebas de "programas abiertos que especifico el mismo" (118 de 140 compilan con guia media).
+- Procesamiento de datos TOON y flujos de memoria: el modelo tiene capacidad especifica para tareas de procesamiento de datos TOON y flujos de memoria, aunque es su punto debil en primer intento (5 de 12 en held-out con TOON/flujos de memoria sin guia).
+- Evaluacion y benchmarking de lenguajes nuevos: el adaptador sirve como referencia para comparar como un modelo MoE de ~57B parametros aprende un lenguaje de programacion nuevo mediante LoRA frente a inyeccion de guia en el prompt.
+- Despliegue local en estacion de trabajo con GPU de 24 GB: la version GGUF Q4_K_M esta disenada para tarjetas de 24 GB, lo que permite ejecutar el especialista en una RTX 4090 o similar mediante llama.cpp, sin necesidad de infraestructura de servidor.
+- Generacion de codigo con bucle de compilacion en CI: el modelo puede usarse en un pipeline que genere, compile y repare programas Aether automaticamente, con el compilador como juez.
 
 ## Benchmarks y rendimiento
 
-Los resultados se midieron sin guia en el prompt, temperatura 0, semilla 42, una muestra por tarea y hasta dos rondas de reparacion con el compilador de Aether 1.2. Todas las cifras corresponden al GGUF de 4 bits (Q4_K_M) derivado del adaptador y servido por llama.cpp; el adaptador por si solo no se evaluo. La columna muestra el primer intento y, entre parentesis, el resultado tras reparacion.
+Las puntuaciones se obtuvieron sin guia en el prompt, temperatura 0, semilla 42, una muestra por tarea y hasta dos rondas de reparacion con el diagnostico del compilador y la salida observada. Todas las cifras corresponden al GGUF de 4 bits (Q4_K_M) generado a partir de este adaptador y servido con llama.cpp; el adaptador por si solo no se puntuo. La columna muestra primer intento (tras reparacion).
 
-| Conjunto | Tareas | Primer intento (tras reparacion) |
+| Suite | Tareas | 4-bit GGUF, sin guia |
 |---|---:|---:|
 | core | 35 | 35 (35) |
 | hard: procesamiento de datos TOON | 14 | 12 (13) |
@@ -61,70 +59,59 @@ Los resultados se midieron sin guia en el prompt, temperatura 0, semilla 42, una
 | held-out: superficie | 15 | 12 (14) |
 | held-out: algoritmico | 14 | 9 (12) |
 | held-out: especificacion | 12 | 9 (12) |
-| held-out: TOON / memory streams | 12 | 5 (11) |
+| held-out: TOON / flujos de memoria | 12 | 5 (11) |
 | **total held-out** | **53** | **35 (49)** |
 | **total** | **126** | **105 (120)** |
 
-En 196 tareas nuevas no vistas en entrenamiento, solo primer intento y sin guia, el GGUF derivado del adaptador resolvio 183. El autor senala que estas tareas son cercanas a los pares de entrenamiento y que el benchmark anterior es la prueba mas dura.
+Con guia media en el prompt (medido con el GGUF de 4 bits, primer intento, compilador de Aether 1.2):
 
-Comparacion con otros fine-tunes de la misma serie, con el mismo compilador y sin guia:
+| Prueba | Sin guia | Guia media |
+|---|---:|---:|
+| Suite de caracteristicas Aether 1.1/1.2, 124 tareas: aprobadas | 76 | 100 |
+| Programas abiertos especificados por el modelo, 140: compilan | 75 | 118 |
+| ... los 20 programas `par`: compilan | 0 | 12 |
+| ... los programas de fichero: compilan | 5 de 19 | 19 de 20 |
 
-| Modelo | Total (126) |
-|---|---:|
-| Qwen3.8-Flash-Next-Aether (GGUF 4 bits, 101,7 GB) | 102 (122) |
-| Qwen3.8-Flash-Next-Aether (adaptador) | 107 (123) |
-| Qwen3.8-27B-Aether | 106 (123) |
-| Qwen3.6-35B-A3B-Aether (int8) | 102 (111) |
-| **Qwen4-35B-A3B-Aether-LoRA (GGUF 4 bits)** | **105 (120)** |
-
-Seleccion de punto de control:
-
-| Punto de control | Conjuntos principales (73) | Conjuntos held-out (53) | Total (126) |
-|---|---:|---:|---:|
-| fin de epoca 1 (paso 325) | 64 (69) | 28 (40) | 92 (109) |
-| fin de epoca 2 (paso 650) | 68 (73) | 37 (44) | 105 (117) |
-| ultimo paso (975), publicado | 70 (71) | 35 (49) | 105 (120) |
-
-El autor advierte que las cifras provienen de una sola ejecucion de entrenamiento con una sola semilla, y que en esta serie una segunda semilla ha desplazado los resultados held-out en varias tareas, por lo que las diferencias pequenas describen este conjunto de pesos y no la receta. Las columnas de referencia (modelo base con y sin guia, GGUF con guia y base escribiendo Python) seguian midiendose en la fecha de la model card (2026-12-11).
+Comparacion con otros fine-tunes de la misma serie, mismo compilador y sin guia: Qwen3.8-Flash-Next-Aether 102 (122) como GGUF de 4 bits de 101,7 GB y 107 (123) como adaptador; Qwen3.8-27B-Aether 106 (123); Qwen3.6-35B-A3B-Aether en int8 102 (111). El GGUF de este adaptador esta a la par con ellos con aproximadamente un tercio del tamano del fichero de Flash-Next. El autor indica que las columnas de referencia (modelo base sin entrenar con y sin guia, GGUF con guia, base escribiendo Python) estaban aun midiendose en la fecha de la model card y no se incluyen.
 
 ## Requisitos de hardware
 
-- El GGUF de 4 bits esta disenado para tarjetas graficas de 24 GB de VRAM, que es la forma en que se midieron todas las puntuaciones.
-- El adaptador LoRA en safetensors ocupa 7,8 GB y requiere cargar el modelo base Qwen4-35B-A3B, de aproximadamente 57.000 millones de parametros.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el requisito declarado es una GPU de 24 GB para el GGUF de 4 bits.
-- Cabe en GPU de consumo con 24 GB de VRAM (por ejemplo, la clase de las RTX 4090) usando el GGUF de 4 bits; para el adaptador sobre el modelo base en 16 bits se necesita mucha mas memoria, no cuantificada en la model card.
-- Opciones de despliegue: llama.cpp para el GGUF de 4 bits (usado en la evaluacion); PEFT para cargar el adaptador sobre el modelo base. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: la version GGUF Q4_K_M esta disenada para tarjetas de 24 GB de VRAM, segun el autor. El adaptador LoRA en safetensors ocupa 7,8 GB, pero requiere cargar el modelo base (~57B parametros) para ejecutarse.
+- GPU recomendadas: RTX 4090 (24 GB) o equivalente para el GGUF de 4 bits; para el modelo base en 16 bits o el adaptador sin cuantizar se necesitarian GPUs de mayor memoria (A100, H100), aunque no se especifican requisitos exactos en la informacion disponible.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB con la cuantizacion Q4_K_M.
+- Opciones de despliegue: llama.cpp (usado en las mediciones), con el GGUF de 4 bits; el adaptador PEFT puede cargarse con las librerias de PEFT/Hugging Face sobre el modelo base, aunque no se documenta el procedimiento exacto en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado (126 tareas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Aether-LoRA (GGUF 4 bits) | ~57B en el base (adaptador 7,8 GB) | no disponible | 105 (120) | apache-2.0 | Hugging Face (adaptador y GGUF) |
-| Qwen3.8-Flash-Next-Aether | no disponible | no disponible | 102 (122) como GGUF 4 bits de 101,7 GB; 107 (123) como adaptador | no disponible | Hugging Face (GGUF) |
-| Qwen3.8-27B-Aether | 27B (segun nombre) | no disponible | 106 (123) | no disponible | Hugging Face |
-| Qwen3.6-35B-A3B-Aether | ~35B (segun nombre) | no disponible | 102 (111) a int8 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (Aether, sin guia) | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Qwen4-35B-A3B-Aether-LoRA (este) | ~57B totales (MoE, 256 expertos, 8 activos) | No disponible (medido con 32K) | 105 (120) de 126 | Apache 2.0 | Adaptador PEFT + GGUF 4-bit |
+| Qwen3.8-Flash-Next-Aether | No disponible | No disponible | 102 (122) GGUF 4-bit (101,7 GB); 107 (123) adaptador | No disponible | GGUF y adaptador |
+| Qwen3.8-27B-Aether | No disponible | No disponible | 106 (123) | No disponible | Adaptador |
+| Qwen3.6-35B-A3B-Aether | No disponible | No disponible | 102 (111) en int8 | No disponible | Adaptador |
 
-El autor senala que el GGUF derivado de este adaptador esta a la altura de los otros fine-tunes de la serie con aproximadamente un tercio del tamano del archivo de Flash-Next, y que unas pocas tareas de diferencia sobre 126 no separan dos modelos.
+Los cuatro modelos pertenecen a la misma serie de fine-tunes de emkey1 y se evaluaron con el mismo compilador de Aether 1.2 y sin guia. El de este repositorio iguala a los demas con aproximadamente un tercio del tamano del fichero GGUF de Flash-Next. El autor senala que diferencias de unas pocas tareas sobre 126 no son significativas.
 
 ## Limitaciones y advertencias
 
-- Es un especialista estricto en Aether: su rendimiento en Python no se ha medido y el autor recomienda usar el modelo base para cualquier tarea que no sea Aether.
-- El punto debil son los primeros intentos en los conjuntos held-out: 35 de 53, y 5 de 12 en las tareas de TOON y memory streams; la reparacion eleva el total held-out a 49, por lo que conviene mantener el compilador en el bucle.
-- Los resultados provienen de una sola ejecucion de entrenamiento con una sola semilla; en esta serie una segunda semilla ha desplazado los resultados held-out en varias tareas.
-- No se evaluo el adaptador por si solo ni sobre una carga de 4 o 16 bits del modelo base, ni el modelo fusionado en 16 bits; todas las cifras corresponden al GGUF Q4_K_M de 4 bits servido por llama.cpp.
-- Las columnas de referencia frente al modelo base no estaban disponibles en la fecha de publicacion de la model card.
-- Idioma limitado al ingles segun la model card.
-- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
-- Licencia Apache 2.0, que permite uso comercial; no se detallan restricciones adicionales.
-- El modelo base es de gran tamano (aproximadamente 57.000 millones de parametros), lo que limita su despliegue a entornos con recursos suficientes.
+- Es un especialista de Aether: el autor advierte de que su Python no se midio y que los fine-tunes anteriores de la serie perdieron buena parte del suyo, por lo que recomienda el modelo base para cualquier tarea que no sea Aether.
+- Sin guia en el prompt, el modelo tiende a inventar nombres inexistentes (`rename`, `create_file`, `json_parse`) y a romper las reglas de `par`; el autor recomienda usar la guia media (~13.500 tokens) hasta que un modelo reentrenado lo sustituya.
+- Punto debil en el primer intento sobre las suites held-out: 35 de 53, y solo 5 de 12 en TOON y flujos de memoria; la reparacion con el compilador eleva el total held-out a 49, por lo que conviene mantener el compilador en el bucle.
+- Los datos de entrenamiento no cubren las formas anadidas en Aether 1.1 y 1.2 (bloques `par`, escrituras de fichero, contratos, metodos dentro de un tipo), lo que explica el bajo rendimiento en esas areas.
+- Solo soporta ingles como idioma declarado.
+- No se han publicado comparaciones medidas con el modelo base (sin entrenar) en la model card; las columnas de referencia estaban pendientes en la fecha de publicacion.
+- Las mediciones se hicieron unicamente con el GGUF Q4_K_M servido por llama.cpp; ni el adaptador sobre el base en 4 o 16 bits ni el modelo fusionado en 16 bits se puntuaron, por lo que el rendimiento en otras configuraciones es desconocido.
+- Riesgo de alucinacion en API y nombres de funciones del lenguaje cuando no se proporciona la guia, dado que Aether es un lenguaje nuevo y poco representado en los datos de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; no se documentan restricciones adicionales en la informacion disponible.
 
 ## Enlaces
 
-- Adaptador LoRA: https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-LoRA
-- GGUF de 4 bits: https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-GGUF
+- Repositorio del adaptador: https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-LoRA
+- Repositorio GGUF 4-bit: https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio del lenguaje Aether: https://github.com/emkey1/aether
-- Otro fine-tune de la serie (GGUF): https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-GGUF
-- Otro fine-tune de la serie: https://huggingface.co/emkey1/Qwen3.8-27B-Aether
-- Otro fine-tune de la serie: https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether
+- Guia media para LLMs (tag 1.2): https://github.com/emkey1/aether/blob/1.2/docs/aether_for_llms_medium_contexts.md
+- Fine-tune hermano Qwen3.8-Flash-Next-Aether-GGUF: https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-GGUF
+- Fine-tune hermano Qwen3.8-27B-Aether: https://huggingface.co/emkey1/Qwen3.8-27B-Aether
+- Fine-tune hermano Qwen3.6-35B-A3B-Aether: https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether

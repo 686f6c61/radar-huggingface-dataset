@@ -2,54 +2,58 @@
 
 ## Resumen
 
-Uirapuru-U2-Preview-i1-GGUF es la versión cuantizada con imatrix del modelo Uirapuru-U2-Preview, desarrollado originalmente por SynastriaNetworks y convertido a formato GGUF por mradermacher. Se trata de un modelo de aproximadamente 56.380 millones de parámetros (56,4 B) orientado a generación de código, uso como agente y conversación, con especial atención al portugués. La cuantización con imatrix permite ejecutar un modelo de este tamaño en hardware más modesto manteniendo una calidad superior a las cuantizaciones estáticas equivalentes.
+Uirapuru-U2-Preview-i1-GGUF es la distribución cuantizada en formato GGUF del modelo Uirapuru-U2, un modelo de lenguaje de gran tamaño (56.376.690.560 parámetros, aproximadamente 56,4 mil millones) desarrollado por SynastriaNetworks. Esta versión ha sido generada por mradermacher mediante cuantización con matriz de importancia (imatrix), lo que permite ejecutar el modelo en hardware con recursos más limitados que los necesarios para los pesos completos en precisión original.
 
-El modelo base está etiquetado como "preview", lo que indica que se trata de una versión preliminar sujeta a cambios. La información pública disponible sobre arquitectura, datos de entrenamiento y benchmarks es muy limitada: la model card del repositorio cuantizado se limita a describir el proceso de cuantización y no detalla las características técnicas del modelo original. Esto obliga a tratar muchos parámetros como "no disponible" en esta ficha.
+El modelo está etiquetado para usos de código, agentes y conversación, con soporte declarado únicamente para portugués (pt). La model card indica además que se trata de un modelo con capacidades de visión, aunque los ficheros mmproj correspondientes se distribuyen en el repositorio estático asociado y no en este repositorio de cuantizaciones dinámicas i1.
 
-La relevancia de esta ficha radica en que documenta una de las pocas vías prácticas de ejecutar un modelo de 56 B en local mediante llama.cpp u otros motores compatibles con GGUF, con cuantizaciones que van desde IQ1_S hasta Q6_K. El repositorio fue creado en diciembre de 2026 y, en el momento de la consulta, no registra descargas ni "likes".
+Su relevancia actual radica en que ofrece una alternativa cuantizada de un modelo de ~56B con etiquetas de agente y código, publicada en un repositorio con casi 700 GB de cuantizaciones que cubren desde IQ1_S (20,8 GB) hasta Q6_K (52,0 GB), facilitando el despliegue local con llama.cpp u Ollama en GPUs de consumo y profesionales. El modelo se encuentra en estado preview y no se dispone de licencia declarada en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, segun el ecosistema transformers; sin confirmar) |
-| Parametros totales | 56.376.690.560 (56,4 B) |
+| Arquitectura | no disponible (modelo de tipo transformer según la librería `transformers`; detalles internos no publicados) |
+| Parametros totales | 56.376.690.560 (~56,4B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, IQ4_XS, IQ4_NL (small), Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | portugues (pt) |
+| Tipos de cuantizacion | GGUF con cuantizaciones i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_S, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; también existe repositorio de cuantizaciones estáticas |
+| Idiomas soportados | portugués (pt) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix); pesos originales en safetensors en el repositorio base |
-| Tamano del repositorio | 54,1 GB |
-| Modelo base | SynastriaNetworks/Uirapuru-U2-Preview |
-| Cuantizador | mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Formato de pesos | GGUF (cuantizado); pesos originales del modelo base en formato Hugging Face/transformers |
+| Modelo base | SynastriaNetworks/Uirapuru-U2 |
+| Tamano del repositorio | 697,8 GB |
+| Descargas | 9.474 |
+| Libreria | transformers (metadatos); GGUF para inferencia |
+| Fecha de creacion | 2026-12-11 |
+| Fecha de actualizacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Uirapuru-U2-Preview: la model card del repositorio cuantizado no describe si se trata de un transformer denso, un MoE o una arquitectura hibrida. El unico dato estructural fiable es el recuento de parametros en safetensors (56.376.690.560), que situa al modelo en la franja de 56 B, un tamano tipico de modelos densos de gran escala. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste por preferencias.
+No se dispone de información detallada sobre la arquitectura interna del modelo base Uirapuru-U2. Los metadatos lo etiquetan como `transformers`, lo que sugiere una arquitectura de tipo transformer, pero no se especifican número de capas, dimensiones ocultas, mecanismo de atención, ni si emplea técnicas como atención lineal o decodificación especulativa. Tampoco se indica si es un modelo denso o de mezcla de expertos (MoE); el recuento de parámetros totales (56,4B) no viene acompañado de parámetros activos, lo que apunta a un modelo denso, aunque no puede confirmarse.
 
-En cuanto al proceso de cuantizacion, el repositorio aplica cuantizaciones ponderadas con imatrix (matriz de importancia) generadas a partir del propio modelo, lo que mejora la calidad de las cuantizaciones de baja precision frente a las estaticas. El repositorio incluye un fichero imatrix (0,5 GB) para que terceros puedan generar sus propias cuantizaciones. La model card menciona que se trata de un modelo de vision y que los ficheros mmproj, si existen, estarian en el repositorio estatico (mradermacher/Uirapuru-U2-Preview-GGUF). No se confirma en la informacion disponible que el modelo incluya realmente capacidades multimodales mas alla de esa nota generica del cuantizador.
+Respecto al entrenamiento, la información disponible no incluye el número de tokens utilizados, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. La model card únicamente declara etiquetas de código, agente, portugués y preview, además de la mención a capacidades de visión. Esta versión concreta es una cuantización con imatrix generada por mradermacher a partir del modelo base, por lo que su proceso de producción consiste en la cuantización de los pesos originales, no en un entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto conversacional en portugues, segun las etiquetas del repositorio ("conversational", "portuguese").
-- Generacion y asistencia en codigo, segun la etiqueta "code".
-- Uso como agente, segun la etiqueta "agent".
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible" en los tags de Hugging Face).
-- Capacidad de vision: la model card del cuantizador indica que es un modelo de vision y remite a los ficheros mmproj del repositorio estatico; no se confirma en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingues: solo portugues confirmado; el resto no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generación de texto conversacional en portugués, según la etiqueta `conversational`.
+- Capacidades de código, según la etiqueta `code`.
+- Capacidades orientadas a agentes, según la etiqueta `agent`.
+- Capacidades de visión declaradas en la model card ("This is a vision model"), con ficheros mmproj en el repositorio estático asociado.
+- Soporte de tool calling / function calling: no disponible (no se documenta explícitamente).
+- Razonamiento multi-paso y agentes: etiqueta `agent` presente, pero sin detalles sobre implementación.
+- Capacidades multilingües: limitadas al portugués según los metadatos (`language: pt`).
+- Modo de razonamiento extendido (thinking): no disponible.
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional en portugues: el modelo puede mantener dialogos multi-turno en portugues gracias a su naturaleza conversacional y a su volumen de parametros, adecuado para respuestas matizadas en atencion al usuario de habla portuguesa.
-- Generacion de codigo en flujos de desarrollo: con la etiqueta "code", puede emplearse para autocompletar funciones, generar tests o explicar fragmentos de codigo dentro de un IDE o pipeline, siempre que se valide la salida.
-- Agentes automatizados de proposito general: la etiqueta "agent" sugiere su uso en bucles de razonamiento multi-paso y orquestacion de herramientas, aunque la ausencia de documentacion sobre tool calling obliga a validar esta capacidad empiricamente.
-- Despliegue local con llama.cpp u Ollama: las cuantizaciones IQ2/IQ3 permiten ejecutar el modelo en equipos con 16-24 GB de VRAM o incluso en CPU con suficiente RAM, lo que facilita prototipado sin infraestructura de GPU dedicada.
-- Traduccion y redaccion en portugues: util para equipos que necesitan generar o revisar contenido en portugues (Brasil o Portugal) con un modelo autoalojado y sin dependencia de APIs externas.
-- Investigacion sobre cuantizacion: el fichero imatrix incluido y la amplia gama de cuantizaciones lo convierten en un caso de estudio para medir la degradacion de calidad entre IQ1 y Q6_K en un modelo de 56 B.
-- Fine-tuning o evaluacion comparativa: al estar disponible el modelo base en safetensors, puede servir como punto de partida para ajuste fino o para comparativas de rendimiento entre cuantizaciones.
+- Atención al cliente en portugués: el modelo puede gestionar conversaciones multi-turno en portugués gracias a su etiqueta `conversational`; su tamaño de ~56B permite mantener coherencia en diálogos largos, aunque la longitud de contexto no está documentada y debe verificarse antes de producción.
+- Generación de código asistida en portugués: con la etiqueta `code`, puede emplearse para autocompletado, generación de funciones y explicación de código en entornos de desarrollo lusófonos, desplegado localmente mediante llama.cpp u Ollama.
+- Agentes autónomos con herramientas: la etiqueta `agent` sugiere capacidad para flujos de agente; puede integrarse en pipelines que requieran planificación y ejecución de pasos, aunque el soporte de tool calling no está documentado y debe validarse empíricamente.
+- Procesamiento de documentos con imágenes en portugués: al ser un modelo con capacidades de visión (mmproj en el repositorio estático), puede usarse para extracción de información de capturas, formularios o documentos escaneados en portugués.
+- Despliegue en hardware limitado: las cuantizaciones IQ2/IQ3 (22,8–31,5 GB) permiten ejecutar el modelo en GPUs de 24–32 GB, y las Q4_K_M (37 GB) en GPUs de 48 GB, facilitando inferencia local sin infraestructura de datacenter.
+- Investigación y evaluación de modelos en portugués: útil como base para experimentos de ajuste fino (LoRA) o evaluación comparativa en tareas de código y agentes en portugués, aprovechando la disponibilidad de múltiples niveles de cuantización.
+- Prototipado de asistentes de visión en portugués: combinando el modelo con los ficheros mmproj del repositorio estático, se pueden construir prototipos de asistente multimodal para usuarios lusófonos.
 
 ## Benchmarks y rendimiento
 
@@ -57,40 +61,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Como referencia orientativa para 56 B: Q2_K en torno a 20-22 GB, Q3_K_M en torno a 26-28 GB, Q4_K_M en torno a 33-35 GB, Q5_K_M en torno a 39-41 GB y Q6_K en torno a 46-48 GB (estimaciones aproximadas, no confirmadas por el autor).
-- GPU recomendadas: A100 80 GB o H100 para cuantizaciones altas (Q5/Q6) con contexto largo; A100 40 GB o RTX 6000 Ada para Q4_K_M; RTX 4090 (24 GB) solo para cuantizaciones IQ2/IQ3 o Q4 con contexto reducido y offload parcial.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones IQ2/IQ3 o Q4_K_S con offload de capas a CPU; en GPUs de 16 GB solo con cuantizaciones IQ1/IQ2 muy agresivas y calidad degradada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF; el repositorio base en safetensors permite vLLM o TGI, pero esta version cuantizada esta pensada para llama.cpp.
+- VRAM estimada para inferencia según cuantización (tamaño de fichero GGUF, más overhead de contexto y KV cache):
+  - IQ1_S: ~20,8 GB
+  - IQ2_M: ~25,0 GB
+  - IQ3_M: ~28,2 GB
+  - IQ4_XS: ~32,0 GB
+  - Q4_K_M: ~37,0 GB (recomendada por el cuantizador)
+  - Q5_K_M: ~41,9 GB
+  - Q6_K: ~52,0 GB
+- GPU recomendadas: no disponible de forma explícita; por tamaño, las cuantizaciones Q4_K_M y superiores requieren GPUs de 48 GB o más (A6000, A100 80GB, H100). Las cuantizaciones IQ2/IQ3 pueden caber en GPUs de 24–32 GB (RTX 3090/4090 con offload parcial, o A10/L40S de 48 GB para Q4).
+- Cabe en consumer GPU: parcialmente; las cuantizaciones IQ1/IQ2 (20,8–25 GB) pueden ejecutarse en RTX 3090/4090 de 24 GB con contexto reducido y offload de capas a CPU; las Q4_K_M (37 GB) no caben en una única GPU de consumo.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio incluye ficheros imatrix para generar cuantizaciones propias. Para el modelo base en transformers, vLLM o TGI serían opciones, aunque no se documentan.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Uirapuru-U2-Preview-i1-GGUF | 56,4 B | no disponible | no disponible | GGUF (imatrix) | Enfoque en portugues, codigo y agentes; version preview |
-| Uirapuru-U2-Preview (base) | 56,4 B | no disponible | no disponible | safetensors | Modelo original de SynastriaNetworks |
-| Uirapuru-U2-Preview-GGUF (estatico) | 56,4 B | no disponible | no disponible | GGUF (estatico) | Cuantizaciones sin imatrix del mismo modelo |
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (modelos de ~56B orientados a código, agentes y portugués) en la información proporcionada. Los datos de benchmarks y licencia del modelo base no están publicados, lo que impide una comparación rigurosa.
 
-No se dispone de informacion suficiente para comparar con modelos de otros desarrolladores (por ejemplo, alternativas de 50-70 B en portugues) sin inventar datos. La comparativa se limita, por tanto, a las variantes del propio modelo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Uirapuru-U2-Preview-i1-GGUF | ~56,4B | no disponible | no disponible | GGUF en HF (mradermacher) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Version "preview": el modelo base esta etiquetado como preliminar y puede cambiar o retirarse sin aviso.
-- Idiomas: solo el portugues esta confirmado; el rendimiento en castellano, ingles u otros idiomas no esta documentado.
-- Licencia no disponible: no puede confirmarse el uso comercial; es imprescindible verificar la licencia del modelo base (SynastriaNetworks/Uirapuru-U2-Preview) antes de desplegarlo en produccion.
-- Riesgo de alucinacion: sin benchmarks publicados ni documentacion de entrenamiento, no es posible estimar la fiabilidad factual del modelo.
-- Cuantizaciones agresivas: las variantes IQ1/IQ2 degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- Capacidades de vision y tool calling no verificadas: las etiquetas las sugieren, pero no hay documentacion que las confirme.
-- Sin adopcion comunitaria: cero descargas y cero "likes" en el momento de la consulta, lo que implica ausencia de validacion independiente.
-- Contexto desconocido: no se puede planificar el uso con documentos largos sin conocer la ventana de contexto real.
+- Sesgos conocidos: no disponibles; el modelo solo declara portugués como idioma, lo que puede degradar el rendimiento en otros idiomas.
+- Riesgo de alucinación: inherente a modelos de lenguaje de este tamaño; no se han publicado evaluaciones de fiabilidad.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el soporte multilingüe se limita al portugués según los metadatos.
+- Restricciones de licencia: la licencia no está disponible en los metadatos, por lo que no puede confirmarse el uso comercial; debe consultarse el repositorio del modelo base (SynastriaNetworks/Uirapuru-U2) antes de desplegarlo en producción.
+- Estado preview: el modelo se etiqueta como `preview`, lo que sugiere que puede cambiar o ser reemplazado; no es recomendable para producción sin validación.
+- Cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, Q2_K_S) tienen calidad degradada según las notas del cuantizador ("for the desperate", "very low quality").
+- Capacidades de visión: los ficheros mmproj no están en este repositorio, sino en el repositorio estático; es necesario descargarlos por separado para usar la modalidad de visión.
+- Soporte de tool calling y agentes: no documentado explícitamente; la etiqueta `agent` no garantiza compatibilidad con protocolos estándar de function calling.
+- Repositorio de gran tamaño (697,8 GB): la descarga completa es inviable en la mayoría de entornos; debe seleccionarse únicamente la cuantización deseada.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizado imatrix): https://huggingface.co/mradermacher/Uirapuru-U2-Preview-i1-GGUF
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Uirapuru-U2-Preview-GGUF
-- Modelo base: https://huggingface.co/SynastriaNetworks/Uirapuru-U2-Preview
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Uirapuru-U2-Preview-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Uirapuru-U2-Preview-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Uirapuru-U2-Preview-GGUF
+- Modelo base: https://huggingface.co/SynastriaNetworks/Uirapuru-U2
+- Página de resumen del modelo (hf.tst.eu): https://hf.tst.eu/model#Uirapuru-U2-Preview-i1-GGUF
+- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

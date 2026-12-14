@@ -2,86 +2,106 @@
 
 ## Resumen
 
-BioFacts 520m es un modelo de lenguaje de tipo causal (arquitectura transformer, segun la libreria `transformers` y la clase `AutoModelForCausalLM` empleada en la model card) desarrollado por el usuario WUrbane. Se trata de un ajuste fino (fine-tuning) sobre un modelo base preentrenado, identificado en la documentacion como `OptimizerStudy/muon_*`, y entrenado con el optimizador AdamW durante 682 pasos con una tasa de aprendizaje principal de 3e-05. El nombre del repositorio y del subdirectorio (`rrbf-520m-M-adamw-lr3e-5-k1-o22`) sugiere un experimento sistematico de comparacion de optimizadores y configuraciones de entrenamiento.
+`WUrbane/biofacts-520m` es un repositorio que agrupa cuatro modelos de lenguaje de 520 millones de parámetros afinados sobre el conjunto de datos BioFacts, un corpus de datos biomédicos. Lo desarrolla el usuario WUrbane y cada subcarpeta del repositorio corresponde a un modelo completo con su propia model card y un fichero `EXPORT.json` que documenta hiperparámetros, hashes y modelo base.
 
-El modelo se publica como una coleccion de subcarpetas, cada una de las cuales constituye un directorio de modelo completo con su propia model card y un fichero `EXPORT.json` que recoge hiperparametros, hashes y el modelo base empleado. En el momento de la consulta solo aparece documentada una variante. El tamano del repositorio es de 3,2 GB y los pesos se distribuyen en formato `safetensors`.
+El objetivo del proyecto parece ser un estudio sistemático del efecto del optimizador durante el preentrenamiento (AdamW frente a Muon) y durante el ajuste fino (AdamW frente a Muon), combinando ambos ejes en cuatro variantes con tasas de aprendizaje ajustadas para cada caso. Todos los modelos se entrenaron en GPUs A100 con precisión de matmul tf32, durante 682 pasos de fine-tuning y con una semilla fija (20261022).
 
-La relevancia de este modelo es fundamentalmente experimental: no se trata de un lanzamiento comercial ni de un modelo de proposito general con benchmarks publicados, sino de un artefacto de investigacion sobre optimizacion de entrenamiento. No se dispone de informacion sobre el dataset de ajuste fino, los idiomas soportados, la licencia ni el pipeline de inferencia.
+Es relevante como ejemplo reproducible de experimentación controlada en modelos pequeños: el repositorio expone explícitamente la matriz de hiperparámetros y permite comparar directamente el impacto de AdamW y Muon en un mismo corpus y presupuesto de cómputo. La información pública disponible es escasa: no se publican resultados de benchmarks, idiomas, licencia ni pipeline.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (inferida de `AutoModelForCausalLM`); detalles no disponibles |
-| Parametros totales | Aproximadamente 520M (segun el nombre del modelo); no confirmado en la model card |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF documentadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer causal (deducida de `AutoModelForCausalLM`; detalles no disponibles) |
+| Parámetros totales | 520 millones (según el nombre del repositorio; no confirmado en la model card) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; cuantizaciones derivadas no documentadas) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Librería | transformers |
+| Tamaño del repositorio | 12,8 GB (cuatro subcarpetas de modelo) |
+| Variantes | 4 subcarpetas: `rrbf-520m-A-adamw-lr1e-4-k1-o22`, `rrbf-520m-A-muon-lr1e-3-k1-o22`, `rrbf-520m-M-adamw-lr3e-5-k1-o22`, `rrbf-520m-M-muon-lr3e-4-k1-o22` |
+| Precisión de entrenamiento | tf32 (matmul) |
+| Hardware de entrenamiento | A100 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base mas alla de su uso como modelo causal de lenguaje. El modelo base fue preentrenado con el optimizador Muon (referenciado como `OptimizerStudy/muon_*`), mientras que el ajuste fino publicado se realizo con AdamW, tasa de aprendizaje principal de 3e-05, 682 pasos, semilla 20261022 y rotacion k1. La variante documentada se entreno con precision de matmul tf32 en GPU de clase A100.
+La model card no describe la arquitectura interna más allá de la clase `AutoModelForCausalLM` de transformers, lo que implica un modelo de lenguaje causal autorregresivo. El nombre `520m` sugiere 520 millones de parámetros, aunque no se detalla la configuración de capas, dimensiones ni cabezas de atención.
 
-No se especifica el numero de tokens de ajuste fino, la composicion del dataset (pese a que el nombre "BioFacts" sugiere un corpus de hechos sobre biologia), ni si se aplicaron tecnicas de RLHF, DPO o instruccion. El fichero `EXPORT.json` de cada subcarpeta contiene hashes e hiperparametros, pero su contenido no se detalla en la informacion disponible. El experimento parece centrado en estudiar el efecto del optimizador y la configuracion de entrenamiento sobre un modelo de 520M, mas que en optimizar capacidades de proposito general.
+El entrenamiento se organiza en dos etapas. En la primera, cada modelo base se preentrena con un optimizador concreto (`OptimizerStudy/adamw_*` u `OptimizerStudy/muon_*`). En la segunda, cada base se afina sobre BioFacts con AdamW o Muon, generando las cuatro combinaciones:
+
+| Subcarpeta | Base preentrenada con | Optimizador de fine-tuning | LR principal | Pasos | Semilla |
+|---|---|---|---|---|---|
+| `rrbf-520m-A-adamw-lr1e-4-k1-o22` | AdamW | AdamW | 1e-4 | 682 | 20261022 |
+| `rrbf-520m-A-muon-lr1e-3-k1-o22` | AdamW | Muon | 1e-3 | 682 | 20261022 |
+| `rrbf-520m-M-adamw-lr3e-5-k1-o22` | Muon | AdamW | 3e-5 | 682 | 20261022 |
+| `rrbf-520m-M-muon-lr3e-4-k1-o22` | Muon | Muon | 3e-4 | 682 | 20261022 |
+
+No se documentan el número de tokens de entrenamiento, la composición del dataset BioFacts, ni si hubo RLHF, DPO u otras etapas de alineamiento. Tampoco se mencionan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como modelo causal de lenguaje.
-- Ajuste fino orientado, segun el nombre, a conocimiento factual de biologia ("BioFacts"); el alcance real no esta documentado.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto autorregresiva mediante `AutoModelForCausalLM`.
+- Ajuste específico sobre BioFacts, orientado presumiblemente a contenido biomédico o factual (la model card no detalla la naturaleza del corpus).
+- Carga directa con `transformers` mediante el parámetro `subfolder`.
+- Soporte de cuantización: no documentado explícitamente, aunque al estar en safetensors es compatible con herramientas estándar de cuantización (llama.cpp, bitsandbytes, GPTQ) siempre que la arquitectura sea compatible; no confirmado.
+- Tool calling / function calling: no disponible en la documentación.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre optimizadores: comparar el efecto de AdamW frente a Muon en el ajuste fino de un modelo de 520M, usando las subcarpetas del repositorio como puntos de comparacion controlados.
-- Reproducibilidad de experimentos: el fichero `EXPORT.json` con hiperparametros y hashes permite replicar el entrenamiento y verificar la integridad de los pesos.
-- Prototipado de bajo coste: un modelo de 520M puede ejecutarse en hardware modesto para pruebas de pipeline de generacion de texto antes de escalar a modelos mayores.
-- Generacion de texto sobre dominio biologico: si el ajuste fino cumple lo que sugiere su nombre, podria emplearse para redactar o resumir contenido factual de biologia, siempre con verificacion humana dada la ausencia de benchmarks.
-- Evaluacion de tecnicas de entrenamiento en entornos academicos: servir como caso de estudio de configuraciones de learning rate y pasos en modelos pequenos.
-- Base para nuevos ajustes finos: al ser un modelo pequeno y con pesos en safetensors, puede reutilizarse como punto de partida para tareas especificas posteriores.
+- Evaluación comparativa de optimizadores: los cuatro checkpoints permiten medir en igualdad de condiciones el efecto de AdamW y Muon en preentrenamiento y fine-tuning sobre un mismo corpus; útil para investigación en optimización de modelos pequeños.
+- Fine-tuning posterior sobre dominios biomédicos: al estar ya ajustado sobre BioFacts, puede servir como punto de partida para tareas de extracción de entidades, clasificación o generación de resúmenes en texto biomédico, siempre que se valide su calidad empíricamente.
+- Experimento de laboratorio con recursos moderados: 520 millones de parámetros caben en una única GPU consumer de gama alta en cuantización de 8 o 4 bits, lo que permite reproducir el flujo de carga y evaluación en local.
+- Base para destilación o adaptación con LoRA: el tamaño reducido y el formato safetensors facilitan aplicar adaptadores de bajo rango para tareas específicas sin reentrenar el modelo completo.
+- Estudio de sensibilidad a la tasa de aprendizaje: las cuatro variantes usan LR distintas (1e-4, 1e-3, 3e-5, 3e-4), lo que permite analizar la interacción entre optimizador y LR en un régimen controlado.
+- Benchmark interno de pipelines de entrenamiento: el fichero `EXPORT.json` de cada subcarpeta documenta hiperparámetros y hashes, útil para auditar reproducibilidad en flujos MLOps.
+- Docencia y formación: caso práctico para explicar diferencias entre optimizadores de primer orden y métodos tipo Muon en modelos de escala media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 2,1 GB solo para pesos, mas overhead de activaciones y cache KV.
-- VRAM estimada en fp16/bf16: aproximadamente 1,1 GB para pesos, mas overhead; cabe holgadamente en GPUs consumer.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en fp16; el entrenamiento documentado se realizo en A100.
-- Cabe en GPU consumer: si, con margen amplio dada la escala de 520M parametros.
-- Opciones de despliegue: la libreria indicada es `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y no se publican pesos GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,1 GB solo para pesos (520 M × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 2 y 4 GB según longitud de contexto.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,6 GB de pesos; en 4 bits, alrededor de 0,3 GB.
+- GPU recomendadas para entrenamiento: A100, según indica la model card (host class `a100`, matmul tf32).
+- GPU para inferencia: cabe holgadamente en cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.), siempre que la arquitectura sea compatible con los kernels disponibles.
+- Opciones de despliegue: `transformers` está confirmado. vLLM, llama.cpp, Ollama o TGI no están documentados; su viabilidad depende de la arquitectura concreta, que no se detalla.
+- Latencia y throughput: no disponibles.
+- Nota sobre el repositorio: el tamaño total es de 12,8 GB para cuatro modelos de 520 M, lo que sugiere pesos en precisión alta o múltiples ficheros por subcarpeta; conviene descargar solo la subcarpeta necesaria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| BioFacts 520m | ~520M | no disponible | no disponible | Hugging Face (WUrbane) | Ajuste fino experimental, sin benchmarks |
-| GPT-2 (OpenAI) | 124M–1.5B | 1024 tokens | MIT | Hugging Face | Modelo causal de referencia en esta escala |
-| Pythia (EleutherAI) | 70M–12B | 2048 tokens | Apache 2.0 | Hugging Face | Suite de investigacion con checkpoints intermedios |
-| SmolLM2 (Hugging Face) | 135M–1.7B | hasta 8192 tokens | Apache 2.0 | Hugging Face | Modelo pequeno moderno con benchmarks publicados |
+No se dispone de datos de rendimiento del modelo, por lo que la comparación se limita a características estructurales con alternativas de escala similar ampliamente conocidas.
 
-La comparacion es orientativa: BioFacts 520m carece de datos publicos de contexto, licencia y rendimiento, por lo que no puede contrastarse en igualdad de condiciones con las alternativas citadas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `WUrbane/biofacts-520m` | 520 M (según nombre) | No disponible | No disponible | Hugging Face (4 subcarpetas) |
+| GPT-2 medium | 355 M | 1024 tokens | MIT | Hugging Face |
+| GPT-2 large | 774 M | 1024 tokens | MIT | Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32 768 tokens | Apache 2.0 | Hugging Face |
+
+La comparación de rendimiento con estos modelos no está disponible porque no se han publicado benchmarks para `biofacts-520m`.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en tareas de generacion, razonamiento o conocimiento factual.
-- Licencia no especificada: no puede asumirse uso comercial; es necesario contactar con el autor antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce si el modelo esta entrenado principalmente en ingles u otras lenguas.
-- Longitud de contexto desconocida: no es posible planificar aplicaciones que requieran ventanas largas.
-- Riesgo de alucinacion: al ser un modelo pequeno y de ajuste fino acotado, la fiabilidad factual es incierta; el nombre "BioFacts" no garantiza correccion en dominios cientificos.
-- Sesgos: no documentados; los modelos de esta escala suelen heredar sesgos de sus corpus de preentrenamiento.
-- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- Pipeline no definido en Hugging Face: la integracion automatica con herramientas puede requerir configuracion manual.
+- No se documenta la licencia, lo que impide confirmar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue en producción.
+- No se publican idiomas soportados; el ajuste sobre BioFacts sugiere un sesgo hacia contenido biomédico en inglés, pero no está confirmado.
+- No hay benchmarks ni evaluación de calidad, por lo que no se puede garantizar el rendimiento en tareas downstream.
+- Al ser un modelo de 520 M ajustado sobre un corpus especializado, es esperable un riesgo elevado de alucinación fuera del dominio de BioFacts; no se ha medido.
+- La longitud de contexto no está documentada; no debe asumirse más allá de lo que permita la arquitectura base, que tampoco se detalla.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- El tamaño del repositorio (12,8 GB) es desproporcionado para cuatro modelos de 520 M; conviene verificar el contenido antes de descargarlo completo.
+- No se documenta si los modelos incluyen capas de seguridad, filtros de contenido o alineamiento; no deben usarse en aplicaciones sensibles sin evaluación previa.
+- El proyecto parece orientado a investigación sobre optimizadores, no a uso en producción; la model card no incluye garantías de estabilidad ni soporte.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/WUrbane/biofacts-520m
-- Modelo base referenciado (no verificado): `OptimizerStudy/muon_*` en Hugging Face
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs directas en la información disponible)

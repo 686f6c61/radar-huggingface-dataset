@@ -2,97 +2,104 @@
 
 ## Resumen
 
-VoxHOD (publicado en Hugging Face como `inviolus/voxOCR`) es un detector de personas de tipo TinyML disenado especificamente para imagenes aereas captadas por drones. Lo desarrolla el autor independiente inviolus, y su proposito es identificar personas desde el aire en escenarios de busqueda y rescate, con un modelo lo bastante pequeno como para ejecutarse en un microcontrolador ESP32-S3. La variante principal tiene 136.547 parametros y un fichero TensorFlow Lite int8 de 197 KB; la variante nano baja a 37.363 parametros y 75 KB.
+VoxHOD (publicado en Hugging Face como `inviolus/voxOCR`) es un detector de personas de muy pequeño tamaño diseñado específicamente para imágenes aéreas captadas por drones. Lo desarrolla el autor independiente inviolus y está pensado para ejecutarse en microcontroladores de la clase ESP32-S3, con un tamaño de fichero TFLite int8 de 197 KB y 136.547 parámetros en su variante principal, o 75 KB y 37.363 parámetros en la variante nano. El modelo resuelve el problema de la detección de personas en escenarios de búsqueda y rescate desde el aire, donde el cómputo y la energía disponibles a bordo son extremadamente limitados.
 
-El modelo procesa teselas RGB de 160x160 pixeles procedentes de una camara cenital y devuelve un mapa de calor de 40x40 que marca los centros de las personas detectadas, junto con las dimensiones de la caja en canales adicionales. Es un modelo hermano de InviolusOCR (OCR de lineas en turco) y comparte con el su cadena de herramientas, pero no lee texto: texto y personas se mantienen en modelos separados para que cada uno siga siendo minimo.
+Arquitectónicamente sigue el enfoque CenterNet, anchor-free, con una backbone depthwise-separable que baja hasta stride 16 y una pequeña FPN que vuelve a subir hasta stride 4. La entrada es un tile RGB de 160×160 píxeles normalizado a `[-1, 1]` y la salida es una rejilla de 40×40×3 (heatmap de centros más `log(width)` y `log(height)`). Está entrenado desde cero sobre el conjunto HERIDAL de fotografías aéreas de terreno croata.
 
-Su relevancia actual radica en que demuestra que la deteccion de personas en imagenes aereas es viable en hardware de muy bajo consumo, sin GPU ni conexion a la nube, lo que abre la puerta a payloads de dron ultraligeros con inferencia a bordo. El estado del proyecto es experimental: medido sobre el conjunto de test de HERIDAL y verificaciones externas, pero aun no probado en vuelo real.
+Su relevancia actual radica en que demuestra que la detección de personas en imágenes aéreas es viable en el extremo de la TinyML: el modelo cabe en un microcontrolador y se ha medido en una placa ESP32-P4 real, con latencias de 155,1 ms por tile (variantes heat-only) y 335,7 ms por tile (variantes con tamaño). No se ha probado aún en vuelo, según indica el propio autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CenterNet-style, anchor-free, con backbone depthwise-separable y FPN ligera (estilo PP-PicoDet) |
-| Parametros totales | 136.547 (variante v3); 37.363 (variante nano) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija de 160x160 RGB) |
-| Tipos de cuantizacion | int8 completo (QAT); ficheros TFLite int8 de 197 KB (v3) y 75 KB (nano) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Arquitectura | CenterNet anchor-free con backbone depthwise-separable y FPN ligera (estilo PP-PicoDet) |
+| Parámetros totales | 136.547 (variante principal v3); 37.363 (nano) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, entrada 160×160 RGB) |
+| Tipos de cuantización | Float y full-int8 (QAT); ficheros TFLite int8 |
+| Idiomas soportados | No aplica (modelo de visión) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | TensorFlow Lite (.tflite), Keras (.keras, .h5) |
+| Formato de pesos | Keras (.keras, .h5) y TensorFlow Lite (.tflite, int8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un detector anchor-free de estilo CenterNet. El backbone usa convoluciones depthwise-separables hasta stride 16 y una FPN pequena que vuelve a subir hasta stride 4, produciendo una salida de 40x40x3: canal 0 con el mapa de calor de centros de persona (sigmoide), canales 1 y 2 con `log(width)` y `log(height)` de la caja en celdas de la rejilla. Solo emplea operaciones que cuantizan limpiamente y existen en TFLite Micro: Conv2D, DepthwiseConv2D, batch norm, ReLU, Add y upsampling por vecino mas cercano. Las detecciones se extraen como maximos locales del mapa de calor (max-pool 3x3) por encima de un umbral. Existen variantes "heat-only" con salida 40x40x1 que prescinden de los canales de tamano de caja.
+La arquitectura es un detector CenterNet anchor-free. La backbone usa convoluciones depthwise-separables y reduce la resolución hasta stride 16; después una FPN pequeña vuelve a subir hasta stride 4. Solo emplea operaciones que cuantizan limpiamente y existen en TFLite Micro: Conv2D, DepthwiseConv2D, batch norm, ReLU, Add y upsampling por vecino más cercano. La salida es una rejilla de 40×40×3 donde el canal 0 es el heatmap de centros de persona (sigmoid) y los canales 1 y 2 son `log(width)` y `log(height)` de la caja en celdas de la rejilla. Las detecciones se obtienen como máximos locales del heatmap (max-pool 3×3) por encima de un umbral. Existen variantes "heat-only" con salida 40×40×1 que prescinden de los canales de tamaño.
 
-El entrenamiento parte del dataset HERIDAL (CC BY 3.0): 4.000x3.000 fotos aereas de personas en terreno croata, con split oficial de 1391/155/101 imagenes. Las teselas se cortan a 320, 480 y 640 px y se redimensionan a 160 para imitar distintas alturas de vuelo; se usan teselas centradas en personas, teselas aleatorias (mayormente terreno vacio) y teselas CopyPaste con personas pegadas sobre otros fondos. La validacion y el test cubren cada foto con una rejilla regular de recortes de 640 px: 5.425 teselas de validacion (317 personas) y 3.507 de test (372 personas), con personas de aproximadamente 10 a 28 px de altura. La perdida combina focal loss sobre el mapa de calor mas 0,1 x L1 sobre el logaritmo del tamano en los centros. La aumentacion incluye volteos, giros de 90 grados, color, contraste, neblina, desenfoque y ruido de sensor. El entrenamiento es en flotante con decaimiento coseno del learning rate y despues QAT. El proyecto incluye tecnicas adicionales como self-distillation con ensemble de tres modelos (HSD) y Model Soup, ademas de poda a 70 por ciento de ancho con reentrenamiento.
+El entrenamiento se realizó desde cero sobre HERIDAL (CC BY 3.0), con 1.391 fotos de entrenamiento, 155 de validación y 101 de test. Los tiles se cortan a 320, 480 y 640 px y se redimensionan a 160 para imitar distintas alturas de vuelo; se usan tiles centrados en personas, tiles aleatorios (mayoritariamente terreno vacío) y tiles CopyPaste con personas pegadas sobre otros fondos. La validación y el test cubren cada foto con una rejilla regular de recortes de 640 px: 5.425 tiles de validación (317 personas) y 3.507 de test (372 personas), con personas de unos 10 a 28 px de altura en el tile. La función de pérdida combina focal loss sobre el heatmap y 0,1 × L1 sobre el logaritmo del tamaño en los centros. La aumentación incluye volteos, giros de 90°, cambios de color, contraste, neblina, desenfoque y ruido de sensor. El entrenamiento es en float con decaimiento coseno del learning rate, seguido de entrenamiento consciente de cuantización (QAT). El autor documenta también recetas de poda (70% de ancho), self-distillation con ensemble de tres modelos (HSD) y Model Soup.
 
 ## Capacidades
 
-- Deteccion de personas en imagenes aereas cenitales, devolviendo centro y tamano de caja en la rejilla de salida.
-- Inferencia en microcontrolador: ejecutable en ESP32-S3 y ESP32-P4 con ficheros int8 de 75 a 197 KB.
-- Funcionamiento offline completo, sin dependencia de GPU ni de nube.
-- Salida heat-only opcional (40x40x1) para aplicaciones que solo necesitan localizar, sin estimar tamano de caja.
-- Soporte de cuantizacion int8 con QAT, lo que permite desplegar en aceleradores de bajo consumo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual.
-- No lee texto (esa tarea corresponde a InviolusOCR).
+- Detección de personas en imágenes aéreas cenitales (cámara mirando hacia abajo) sobre tiles de 160×160 RGB.
+- Localización de centros de persona mediante heatmap y estimación del tamaño de la caja en las variantes con canales de tamaño.
+- Ejecución en microcontroladores de la clase ESP32-S3 y ESP32-P4 gracias a su tamaño (75–197 KB en int8).
+- Inferencia en navegador mediante WebAssembly (demo en Hugging Face Spaces).
+- Diseño orientado a búsqueda y rescate (search and rescue) desde dron.
+- No lee texto: el OCR se mantiene en un modelo hermano separado (InviolusOCR).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual de detección de objetos.
 
 ## Casos de uso
 
-- Busqueda y rescate con dron: el modelo procesa teselas de 160x160 de la camara cenital y marca donde hay personas, de modo que el dron pueda senalar zonas que merecen una inspeccion mas cercana sin transmitir video a una estacion en tierra.
-- Payload de dron ultraligero: al ocupar 75-197 KB y requerir solo un ESP32-S3 o ESP32-P4, puede integrarse en drones de bajo coste donde no cabe una GPU ni un enlace de datos fiable.
-- Deteccion en tiempo real a bordo: con 155,1 ms/tesela (FN_HSD) y 335,7 ms/tesela (FV_HSD) en ESP32-P4, permite barridos periodicos de la escena durante el vuelo.
-- Vigilancia de areas remotas: desplegado en estaciones fijas con camara cenital y microcontrolador, puede alertar de presencia de personas en zonas de acceso restringido o peligroso.
-- Monitorizacion de multitudes o aforo en recintos al aire libre, usando la salida heat-only para contar personas sin necesidad de estimar cajas.
-- Investigacion en TinyML aplicada a vision aerea: sirve como referencia reproducible (cadena de scripts de preparacion, entrenamiento, QAT, poda y evaluacion) para experimentos de deteccion en microcontroladores.
-- Prototipado de sistemas de rescate en montana o costa: con el split de HERIDAL como base de validacion, permite evaluar rapidamente variantes de cuantizacion y umbral antes de un despliegue de campo.
+- Búsqueda y rescate con dron: el modelo procesa tiles de 160×160 de una cámara cenital y marca los puntos donde hay personas, de modo que el dron pueda señalizar zonas que merecen una inspección más cercana. Es el uso para el que se ha entrenado y medido.
+- Vigilancia de áreas remotas con cómputo a bordo: al caber en un ESP32-S3/P4, permite detectar personas sin enviar vídeo a la nube, reduciendo consumo de energía y ancho de banda.
+- Triaje previo en pipelines de imágenes aéreas: actuar como primer filtro barato que descarta tiles vacíos antes de pasar los candidatos a un modelo mayor como VoxScout (EfficientNet-B0).
+- Monitorización de zonas costeras y offshore: existe una variante específica (VoxHOD-Offshore) para este dominio.
+- Aplicaciones subacuáticas en fase alfa: la variante VoxHOD-Subsea amplía el enfoque a entornos submarinos.
+- Demostraciones educativas de TinyML: el modelo y su toolchain (preparación de datos, entrenamiento, QAT, exportación y barrido de umbrales) sirven como ejemplo completo de despliegue de detección de objetos en microcontrolador.
+- Procesamiento en navegador sin servidor: la demo en WASM permite probar la detección localmente en el cliente, útil para validación rápida o herramientas de campo.
 
 ## Benchmarks y rendimiento
 
-La model card indica que el modelo esta medido sobre el test de HERIDAL y verificaciones externas (un clip de WiSARD y 4.000 teselas vacias de NOMAD de otra camara), con metrica de recall y precision, pero los valores numericos concretos no aparecen en la informacion proporcionada. Los unicos datos numericos de rendimiento disponibles son de velocidad y memoria en ESP32-P4 (rev v1.3):
+El autor reporta evaluación en el conjunto de test de HERIDAL, así como comprobaciones externas en un clip de WiSARD y en 4.000 tiles vacíos de NOMAD de otra cámara. También reporta medidas de velocidad y memoria en una placa ESP32-P4 (rev v1.3):
 
-| Variante | Tiempo por tesela | Arena |
-|---|---|---|
-| FN_HSD (heat-only) | 155,1 ms | 211,9 KB |
-| FV_HSD (heat-only) | 335,7 ms | 323,4 KB |
+| Métrica | Valor |
+|---|---|
+| Latencia por tile (FN_HSD, heat-only) | 155,1 ms |
+| Arena de memoria (FN_HSD) | 211,9 KB |
+| Latencia por tile (FV_HSD) | 335,7 ms |
+| Arena de memoria (FV_HSD) | 323,4 KB |
+| Tamaño del fichero int8 (v3) | 197 KB |
+| Tamaño del fichero int8 (nano) | 75 KB |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a este tipo de modelo.
+No se han publicado en la información disponible cifras de precisión (mAP, recall, precisión) sobre HERIDAL ni comparaciones numéricas con otros detectores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo corre en CPU y microcontroladores, no requiere GPU.
-- Hardware de referencia validado: ESP32-P4 (rev v1.3), con arena de 211,9-323,4 KB para las variantes heat-only.
-- Hardware objetivo: ESP32-S3 (clase microcontrolador) para las variantes de 75-197 KB.
-- Cabe en GPU consumer y en cualquier CPU moderna, pero su diseno esta orientado a microcontroladores y dispositivos de borde.
-- Opciones de despliegue: TensorFlow Lite y TFLite Micro (formato nativo), Keras para entrenamiento y reentrenamiento; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo.
-- Latencia estimada: 155,1 ms/tesela (FN_HSD) y 335,7 ms/tesela (FV_HSD) en ESP32-P4; no se proporcionan datos de throughput en otros dispositivos.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo está pensado para ejecutarse en microcontrolador. En GPU, el consumo de memoria es mínimo (fichero de 75–197 KB más buffers de activación).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU, en navegador vía WASM y en microcontroladores ESP32-S3/ESP32-P4.
+- Cabe en consumer GPU y en cualquier CPU moderna; el objetivo declarado es caber en un microcontrolador de la clase ESP32-S3.
+- Opciones de despliegue: TensorFlow Lite / TFLite Micro, Keras, WebAssembly (demo en Hugging Face Spaces). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 155,1 ms por tile (FN_HSD) y 335,7 ms por tile (FV_HSD) medidos en ESP32-P4 rev v1.3, con arenas de 211,9 KB y 323,4 KB respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| VoxHOD (v3) | 136.547 | 160x160 RGB | TFLite int8 (197 KB) | CC BY 4.0 | Deteccion de personas aereas en microcontrolador |
-| VoxHOD nano | 37.363 | 160x160 RGB | TFLite int8 (75 KB) | CC BY 4.0 | Variante minima del mismo detector |
-| VoxScout | no disponible | no disponible | no disponible | no disponible | Hermano mayor basado en EfficientNet-B0, proyecto separado |
-| InviolusOCR | no disponible | no disponible | no disponible | no disponible | OCR de lineas en turco, mismo toolchain, otra tarea |
+| Modelo | Parámetros | Entrada | Licencia | Despliegue objetivo |
+|---|---|---|---|---|
+| VoxHOD (v3) | 136.547 | 160×160 RGB | CC BY 4.0 | ESP32-S3/P4, TFLite int8 |
+| VoxHOD nano | 37.363 | 160×160 RGB | CC BY 4.0 | ESP32-S3/P4, TFLite int8 |
+| VoxScout | No disponible | No disponible | No disponible | EficienteNet-B0, mayor capacidad |
+| InviolusOCR | No disponible | No disponible | No disponible | OCR de líneas en turco |
 
-No se dispone de datos de benchmarks comparables entre estos modelos en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de parámetros, contexto ni rendimiento de VoxScout e InviolusOCR más allá de su existencia y su enfoque; se citan como proyectos hermanos del mismo autor. No hay comparación numérica con otros detectores aéreos de la literatura.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con HERIDAL (terreno croata); el rendimiento en otros entornos, camaras o condiciones de iluminacion puede degradarse y solo se ha comprobado de forma limitada con WiSARD y NOMAD.
-- No probado en vuelo real: todas las medidas son en banco con ESP32-P4, por lo que el comportamiento con vibracion, movimiento y cambios de altura no esta validado.
-- Escala muy concreta: las personas ocupan aproximadamente 10-28 px de altura en la tesela; fuera de ese rango el detector puede fallar.
-- Riesgo de falsos positivos y negativos inherente a un modelo de 136.547 parametros; la model card prioriza recall sobre precision, lo que implica mas falsas alarmas.
-- No procesa texto ni lenguaje; no debe usarse para tareas de OCR, VQA ni razonamiento.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero conviene revisar los terminos del dataset HERIDAL (CC BY 3.0) si se redistribuyen pesos derivados.
-- El repositorio de Hugging Face figura con 0,0 GB, por lo que la disponibilidad efectiva de los ficheros de pesos debe verificarse antes de integrarlo en produccion.
-- Estado experimental: la model card indica explicitamente que aun no se ha ejecutado en vuelo y que el proyecto sigue en evolucion (versiones v3, nano, heat-only, verificacion v1.0).
+- El modelo está entrenado exclusivamente sobre HERIDAL (terreno croata); su generalización a otros terrenos, altitudes o cámaras no está cuantificada en la información disponible, aunque el autor reporta comprobaciones externas en WiSARD y NOMAD.
+- No se ha probado en vuelo: todas las medidas son en banco con una placa ESP32-P4.
+- El tamaño de persona esperado en el tile es de unos 10 a 28 px; personas mucho más grandes o más pequeñas pueden quedar fuera del régimen de entrenamiento.
+- No detecta texto ni realiza OCR; para texto hay que usar el modelo hermano InviolusOCR.
+- No tiene capacidades de lenguaje, razonamiento, tool calling ni agentes.
+- Riesgo de falsos positivos en terrenos con formas que recuerden a personas; el autor incluye validación con miles de tiles vacíos de NOMAD, pero no se ofrecen cifras de tasa de falsos positivos en la información disponible.
+- Licencia CC BY 4.0: permite uso comercial con atribución; conviene revisar los términos exactos antes de integrarlo en producción.
+- Las variantes Subsea están marcadas como alfa.
+- El repositorio en Hugging Face figura con tamaño 0.0 GB y muy pocas descargas (1.579) y likes (1), lo que sugiere un proyecto joven y con poca validación externa por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/inviolus/voxOCR
-- Modelo hermano en Hugging Face: https://huggingface.co/inviolus/VoxHOD
+- Modelo en Hugging Face: https://huggingface.co/inviolus/voxOCR
+- Demo en navegador (Hugging Face Space): https://huggingface.co/spaces/inviolus/voxhod-demo
+- Variante Terra: https://huggingface.co/inviolus/VoxHOD
+- Variante Offshore: https://huggingface.co/inviolus/VoxHOD-Offshore
+- Variante Subsea (alfa): https://huggingface.co/inviolus/VoxHOD-Subsea
 - Repositorio InviolusOCR: https://github.com/ErdemWilkinson/InviolusOCR
 - Proyecto VoxScout: https://github.com/ErdemWilkinson/VoxScout
-- Dataset HERIDAL: https://zenodo.org/records/5662351
+- Conjunto de datos HERIDAL: https://zenodo.org/records/5662351

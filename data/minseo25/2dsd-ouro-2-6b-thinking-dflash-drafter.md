@@ -2,106 +2,97 @@
 
 ## Resumen
 
-El 2DSD DFlash drafter para Ouro-2.6B-Thinking es un modelo auxiliar de decodificacion especulativa disenado para acelerar la inferencia de un modelo objetivo concreto: ByteDance/Ouro-2.6B-Thinking, un modelo de lenguaje con arquitectura de bucles recurrentes (looped language model). Lo desarrolla el grupo de investigacion SqueezeAILab, vinculado a UC Berkeley, como parte del trabajo "2DSD: Two-Dimensional Speculative Decoding for Looped Language Models". No es un modelo de proposito general: es un componente de un sistema de decodificacion especulativa de dos dimensiones (profundidad y tiempo) que predice multiples tokens candidatos que el modelo objetivo verifica despues.
+El modelo `minseo25/2dsd-ouro-2.6b-thinking-dflash-drafter` es un drafter de decodificación especulativa (DFlash) desarrollado por Minseo Kim y colaboradores (SqueezeAILab), diseñado para acelerar la inferencia del modelo base `ByteDance/Ouro-2.6B-Thinking`, un modelo de lenguaje con arquitectura de bucles (looped language model). El drafter implementa la técnica 2DSD (Two-Dimensional Speculative Decoding), que permite proponer tokens candidatos de forma especulativa a lo largo de las distintas profundidades de bucle del modelo objetivo, manteniendo la distribución de salida del modelo original.
 
-Tecnicamente es un drafter de 5 capas Transformer con ancho oculto de 2048 (igual que el modelo objetivo), tamano de bloque k = 16 y 378,5 millones de parametros totales. Reutiliza los embeddings congelados y la cabeza LM del modelo objetivo, y anade una mascara de embedding aprendida. Su innovacion clave es que un unico drafter sirve para todas las profundidades de bucle del modelo objetivo (r = 1 a 4), combinando caracteristicas de contexto de cinco capas del target por cada bucle.
+El modelo tiene 378.561.792 parámetros y consta de 5 capas Transformer con la misma anchura oculta que el objetivo (2048) y un tamaño de bloque k = 16. Un único drafter sirve para todas las profundidades de bucle r = 1, ..., R (con R = 4). Su relevancia radica en que logra aceleraciones de hasta 10× en tareas de código y matemáticas sobre la decodificación autoregresiva del modelo base, sin alterar las salidas greedy ni la distribución de muestreo del objetivo.
 
-Su relevancia practica es alta para quien despliegue Ouro-2.6B-Thinking: el paper reporta aceleraciones de entre 5,85x y 9,02x en throughput de decodificacion sobre H100 NVL, manteniendo las salidas greedy y la distribucion de muestreo del modelo objetivo. La licencia Apache 2.0 facilita su integracion en produccion, aunque el modelo solo es util en conjuncion con el repositorio 2DSD y el modelo base especifico.
+Se distribuye bajo licencia Apache 2.0, en formato safetensors, y está pensado para usarse junto con el repositorio de código 2DSD y el modelo objetivo `ByteDance/Ouro-2.6B-Thinking`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 5 capas (drafter de decodificacion especulativa) con ancho oculto 2048 |
+| Arquitectura | Transformer (5 capas, anchura oculta 2048, drafter de decodificación especulativa DFlash) |
 | Parametros totales | 378.561.792 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (heredados del modelo objetivo, no declarados) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones no especificadas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del bloque especulativo (k) | 16 |
-| Profundidades de bucle soportadas (R) | 4 (r = 1, 2, 3, 4) |
-| Capas del target usadas como contexto | 5 (indices 0-based 1, 12, 23, 34 y 45 de 48) |
-| Modelo objetivo | ByteDance/Ouro-2.6B-Thinking |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un Transformer de 5 capas con el mismo ancho oculto que el modelo objetivo (2048). Funciona como un cabezal de prediccion especulativa condicionado por profundidad: en lugar de tener un drafter distinto por cada bucle del modelo objetivo, un unico modelo aprende a predecir el siguiente bloque de 16 tokens para cualquier profundidad de bucle r entre 1 y 4. Para ello, en cada paso de borrador combina caracteristicas del bucle R (el ultimo) de los tokens ya confirmados con caracteristicas del bucle r de los tokens en vuelo, extraidas de cinco capas concretas del target (indices 1, 12, 23, 34 y 45 de las 48 totales).
+El drafter es un Transformer de 5 capas con anchura oculta 2048 (igual que el modelo objetivo) y tamaño de bloque k = 16. Utiliza los embeddings congelados y la LM head del modelo objetivo `ByteDance/Ouro-2.6B-Thinking`, mientras que el mask embedding es aprendido. Un único drafter sirve para todas las profundidades de bucle r = 1, ..., R (R = 4).
 
-Reutiliza los embeddings congelados y la cabeza LM del modelo Ouro-2.6B-Thinking (de ahi que el repo incluya una copia de esa cabeza), y solo aprende una mascara de embedding adicional. El entrenamiento se realizo sobre rollouts de 13.000 prompts durante seis epocas con tamano de bloque 16, muestreando las profundidades de entrenamiento r en {1, 2, 3, 4} con probabilidades (0,5; 0,125; 0,125; 0,25). El sistema de decodificacion verifica con el ultimo bucle del target, lo que garantiza que se preservan las salidas greedy y la distribucion de muestreo del modelo original.
+Las entradas de contexto de bucle provienen de cinco capas del objetivo por cada bucle (índices 0-based 1, 12, 23, 34 y 45 de 48): al hacer drafting en el bucle r, el contexto combina características del bucle R de los tokens confirmados con características del bucle r de los tokens en vuelo. El entrenamiento se realizó sobre rollouts de 13K prompts durante seis épocas con tamaño de bloque 16, muestreando las profundidades de entrenamiento r en {1, 2, 3, 4} con probabilidades (0.5, 0.125, 0.125, 0.25).
 
 ## Capacidades
 
-- Generacion de borradores especulativos de tokens para el modelo Ouro-2.6B-Thinking, con bloques de 16 tokens por paso.
-- Prediccion condicionada por profundidad de bucle: un unico drafter cubre r = 1, 2, 3 y 4.
-- Preservacion exacta de las salidas del modelo objetivo en decodificacion greedy (verificacion con el ultimo bucle).
-- Compatibilidad con muestreo (temperatura 0,6 y top-p 0,95 en el ejemplo de la model card), manteniendo la distribucion del target.
-- No es un modelo autonomo: no genera texto por si mismo ni responde prompts sin el modelo objetivo y el codigo de 2DSD.
-- No soporta tool calling, agentes ni vision por si mismo; esas capacidades, si existen, pertenecen al modelo objetivo.
-- Aceleracion de tareas de razonamiento, matematicas y codigo (GSM8K, MATH-500, HumanEval+, MBPP+, AIME, GPQA, OlympiadBench) segun los datos de throughput del autor.
+- Decodificación especulativa para el modelo objetivo Ouro-2.6B-Thinking, acelerando la generación de tokens sin alterar las salidas greedy ni la distribución de muestreo del objetivo.
+- Soporte de verificación mediante el último bucle del modelo objetivo (2DSD verifica con el último bucle).
+- Funcionamiento con decodificación greedy por defecto y opción de muestreo con `--temperature 0.6 --top-p 0.95`.
+- Capacidad de servir a múltiples profundidades de bucle (r = 1 a 4) con un único conjunto de pesos.
+- No es un modelo generativo autónomo: requiere el modelo objetivo y el repositorio 2DSD para funcionar.
+- Capacidades multilingües, tool calling, agentes o visión: no disponibles (el drafter hereda las capacidades del modelo objetivo, pero no se documentan en esta ficha).
 
 ## Casos de uso
 
-- Despliegue de Ouro-2.6B-Thinking con baja latencia: integrar el drafter mediante el repositorio 2DSD para multiplicar por 5-9 el throughput de decodificacion en tareas de razonamiento, manteniendo las mismas salidas que el modelo autoregresivo.
-- Servicio de matematicas paso a paso: usar el drafter para acelerar la generacion de cadenas de razonamiento en GSM8K o MATH-500, donde el autor reporta 375,4 y 392,1 tok/s respectivamente frente a 64,2 y 60,6 del modelo autoregresivo.
-- Generacion de codigo en pipelines: acelerar la produccion de codigo en HumanEval+ y MBPP+ (563,0 y 565,0 tok/s reportados) en entornos de CI/CD o asistentes de programacion que ya usen Ouro-2.6B-Thinking.
-- Evaluacion de razonamiento cientifico: servir respuestas a preguntas de GPQA-Diamond o OlympiadBench con mayor throughput (343,6 y 401,4 tok/s) para bancos de pruebas a gran escala.
-- Investigacion en decodificacion especulativa: usar el drafter como referencia reproducible para estudiar decodificacion especulativa bidimensional en modelos con bucles, comparando profundidades r1 y r2.
-- Reduccion de coste de GPU en produccion: al multiplicar el throughput por 7,3 de media, se puede atender la misma carga con menos GPUs o con GPUs de menor gama, siempre que se cumplan los requisitos del modelo objetivo.
+- Aceleración de inferencia en producción para matemáticas y razonamiento: el drafter permite generar respuestas a problemas de GSM8K, MATH-500 o AIME a velocidades de 374-432 tok/s frente a 50-65 tok/s del modelo autoregresivo, lo que reduce la latencia en servicios de resolución de problemas matemáticos.
+- Generación de código de alta velocidad: en tareas HumanEval+ y MBPP+ alcanza 632-634 tok/s (aceleración de ~10×), adecuado para asistentes de código que necesitan respuestas rápidas en entornos interactivos.
+- Evaluación y benchmarking de modelos de razonamiento: al mantener las salidas greedy del objetivo, permite ejecutar suites de evaluación (GPQA-Diamond, OlympiadBench) mucho más rápido sin cambiar los resultados.
+- Investigación en decodificación especulativa: sirve como referencia práctica para estudiar técnicas de drafting en modelos con arquitectura de bucles, comparando DFlash con DFlash-2.
+- Despliegue en entornos con GPU H100 NVL: el rendimiento medido (464,3 tok/s de media geométrica) lo hace viable para servidores de inferencia con concurrencia 1.
+- Integración en pipelines de generación de código en CI/CD: la aceleración de ~10× en HumanEval+/MBPP+ permite ejecutar verificaciones de código generado en tiempos compatibles con pipelines automatizados.
+- Experimentación con muestreo controlado: con `--temperature 0.6 --top-p 0.95` se puede usar en aplicaciones que requieren diversidad de respuestas manteniendo la distribución del objetivo.
 
 ## Benchmarks y rendimiento
 
-Datos de throughput del autor (tok/s de salida, concurrencia 1, decodificacion greedy, R = 4, H100 NVL, respuestas repetitivas filtradas):
+Rendimiento de decodificación en output tok/s (aceleración frente a autoregresivo), con respuestas repetitivas filtradas. Media geométrica sobre las siete tareas. Concurrencia 1, decodificación greedy, R = 4, GPU H100 NVL.
 
-| Tarea | Autoregresivo | 2DSD | Aceleracion |
-|---|---:|---:|---:|
-| GSM8K | 64,2 | 375,4 | 5,85x |
-| MATH-500 | 60,6 | 392,1 | 6,47x |
-| HumanEval+ | 63,5 | 563,0 | 8,87x |
-| MBPP+ | 62,6 | 565,0 | 9,02x |
-| AIME24/25 | 49,7 | 371,1 | 7,47x |
-| GPQA-Diamond | 52,6 | 343,6 | 6,53x |
-| OlympiadBench | 53,5 | 401,4 | 7,50x |
-| Media | 58,1 | 430,2 | 7,30x |
+| Tarea | Autoregresivo | 2DSD |
+|---|---:|---:|
+| GSM8K | 64,3 | 421,0 (6,55×) |
+| MATH-500 | 60,6 | 432,2 (7,13×) |
+| HumanEval+ | 63,6 | 632,9 (9,95×) |
+| MBPP+ | 62,7 | 633,6 (10,10×) |
+| AIME24/25 | 49,7 | 394,6 (7,94×) |
+| GPQA-Diamond | 52,6 | 374,5 (7,12×) |
+| OlympiadBench | 53,5 | 431,3 (8,06×) |
+| Media | 57,9 | 464,3 (8,02×) |
 
-No se han publicado en la informacion disponible resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K en porcentaje de acierto) para el drafter; los datos anteriores son exclusivamente de velocidad. La calidad de las salidas es la del modelo objetivo, ya que 2DSD verifica con el ultimo bucle.
+El autoregresivo corresponde al modelo base en vLLM; 2DSD usa r1 = 1 y r2 = 2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el drafter: aproximadamente 0,8 GB en safetensors (378,5 M de parametros en fp32/bf16), mas la copia de la cabeza LM del target incluida en el repo.
-- Requiere ademas cargar el modelo objetivo Ouro-2.6B-Thinking (unos 2,6B de parametros), por lo que el consumo total depende de la precision y del backend del target.
-- GPU recomendadas: el autor reporta resultados en H100 NVL; no se han publicado mediciones en otras GPU.
-- Cabe en GPU de consumo: si, el drafter por si solo ocupa menos de 1 GB, pero el sistema completo necesita alojar tambien el modelo objetivo (viable en GPUs de 24 GB como la RTX 4090, aunque sin datos de rendimiento publicados).
-- Opciones de despliegue: exclusivamente mediante el repositorio SqueezeAILab/2DSD (script `scripts/generate.py`); no se menciona soporte para vLLM, llama.cpp, Ollama o TGI para el drafter.
-- Latencia y throughput: 430,2 tok/s de media en H100 NVL con concurrencia 1 y decodificacion greedy, segun el autor.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 0,8 GB en safetensors, pero el drafter debe ejecutarse junto al modelo objetivo Ouro-2.6B-Thinking, por lo que la VRAM total depende de este último.
+- GPU recomendadas: H100 NVL (configuración usada en los benchmarks de throughput).
+- Cabe en GPU consumer: no disponible (no se documenta).
+- Opciones de despliegue: repositorio SqueezeAILab/2DSD mediante `scripts/generate.py` con `--model ouro-2.6b-thinking --target original --drafter-type dflash`; el modelo base autoregresivo se ejecuta en vLLM.
+- Latencia y throughput estimados: 464,3 tok/s de media geométrica en H100 NVL con concurrencia 1 y decodificación greedy (ver tabla de benchmarks).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de otros drafters de decodificacion especulativa para Ouro-2.6B-Thinking en la informacion proporcionada. La comparacion mas directa es contra la inferencia autoregresiva del propio modelo objetivo:
-
-| Sistema | Parametros del drafter | Contexto | Throughput medio (H100 NVL) | Licencia |
-|---|---|---:|---:|---|
-| Ouro-2.6B-Thinking autoregresivo (vLLM) | no aplica | no disponible | 58,1 tok/s | Apache 2.0 |
-| 2DSD DFlash drafter + Ouro-2.6B-Thinking | 378,5 M | no disponible | 430,2 tok/s | Apache 2.0 |
-
-No se conocen alternativas comparables de otros autores para este modelo objetivo; indicar "no disponible" para drafters de terceros.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 2DSD DFlash drafter (Ouro-2.6B-Thinking) | 378.561.792 | No disponible | 464,3 tok/s media (8,02×) en H100 NVL | Apache 2.0 | Hugging Face |
+| DFlash-2 drafter (Ouro-2.6B-Thinking) | No disponible | No disponible | No disponible | No disponible | Hugging Face (`minseo25/2dsd-ouro-2.6b-thinking-dflash2-drafter`) |
+| Ouro-2.6B-Thinking (modelo objetivo) | 2.600.000.000 (según nombre) | No disponible | 57,9 tok/s media autoregresivo en H100 NVL | Apache 2.0 | Hugging Face (`ByteDance/Ouro-2.6B-Thinking`) |
 
 ## Limitaciones y advertencias
 
-- Modelo no autonomo: no puede usarse sin el modelo objetivo ByteDance/Ouro-2.6B-Thinking ni sin el codigo de 2DSD; cargarlo aislado no produce texto util.
-- Dependencia estricta de la version del target: los indices de capa (1, 12, 23, 34, 45) y la profundidad R = 4 estan fijados al modelo Ouro-2.6B-Thinking concreto; cambios en el target invalidan el drafter.
-- Sin datos de calidad propios: la calidad de salida hereda la del target, pero no se han publicado evaluaciones independientes de fidelidad del drafter mas alla de la verificacion descrita.
-- Sesgos y alucinaciones: no documentados para el drafter; los del modelo objetivo no se detallan en la model card.
-- Idiomas: no declarados; el soporte multilingue depende del target y no esta verificado.
-- Contexto: no se especifica la longitud de contexto soportada por el drafter.
-- Licencia: Apache 2.0 permite uso comercial, pero el repo incluye una copia de la cabeza LM del target, por lo que se deben respetar tambien las condiciones de Ouro-2.6B-Thinking.
-- Rendimiento medido solo en H100 NVL con concurrencia 1 y decodificacion greedy; no hay datos de latencia en otros entornos ni con mayor concurrencia.
-- Fecha de creacion del repo (2026-11-16) y bajo numero de descargas (62) y likes (0): ecosistema y validacion externa muy limitados.
+- No es un modelo autónomo: requiere el modelo objetivo `ByteDance/Ouro-2.6B-Thinking` y el repositorio 2DSD para funcionar.
+- Hereda los sesgos y riesgos de alucinación del modelo objetivo, ya que está entrenado para replicar sus predicciones.
+- La longitud de contexto, los idiomas soportados y las cuantizaciones disponibles no están documentados.
+- El rendimiento medido se limita a concurrencia 1 y decodificación greedy en H100 NVL; no se documentan resultados con mayor concurrencia ni en otras GPU.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar del modelo objetivo e incluir una copia de su LM head, deben respetarse también las condiciones de la licencia del modelo base.
+- Los benchmarks filtran respuestas repetitivas, lo que puede no reflejar el comportamiento en casos con generaciones repetitivas.
+- El modelo tiene 99 descargas y 0 likes en el Hub, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/minseo25/2dsd-ouro-2.6b-thinking-dflash-drafter
+- Hugging Face: https://huggingface.co/minseo25/2dsd-ouro-2.6b-thinking-dflash-drafter
 - Modelo base: https://huggingface.co/ByteDance/Ouro-2.6B-Thinking
-- Paper 2DSD: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf
-- Codigo 2DSD: https://github.com/SqueezeAILab/2DSD
+- Drafter DFlash-2: https://huggingface.co/minseo25/2dsd-ouro-2.6b-thinking-dflash2-drafter
+- Repositorio de código: https://github.com/SqueezeAILab/2DSD
+- Paper: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf

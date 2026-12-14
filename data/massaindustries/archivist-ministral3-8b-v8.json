@@ -5,7 +5,7 @@
   "author": "massaindustries",
   "url": "https://huggingface.co/massaindustries/archivist-ministral3-8b-v8",
   "created_at": "2026-12-13T00:18:33.000Z",
-  "updated_at": "2026-12-13T11:40:02.000Z",
+  "updated_at": "2026-12-13T14:59:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 162,
+  "downloads_30d": 284,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

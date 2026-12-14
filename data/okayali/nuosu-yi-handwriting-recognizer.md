@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Nuosu-Yi-handwriting-recognizer es un modelo de reconocimiento de escritura manuscrita publicado por el usuario OkayAli en Hugging Face. Está especializado en la lengua nuosu yi de Liangshan (código ISO 639-1 «ii»), la variante estandarizada del yi que se habla en la prefectura autónoma yi de Liangshan, en la provincia china de Sichuan. El repositorio distribuye tres modelos en formato ONNX acompañados de sendos scripts de prueba en Python, y uno de ellos, `yi_resnet18_best_shrunk.onnx`, es el que emplea la aplicación oficial de método de entrada (IME) publicada en GitHub.
+Nuosu-Yi-handwriting-recognizer es un modelo de reconocimiento de escritura manual desarrollado por OkayAli (autores Aleezizhe y Aliwonfun) y especializado en la lengua nuosu yi (yi de Liangshan), una variante del yi hablada en la región de Liangshan, en Sichuan (China). El modelo resuelve el problema de la transcripción automática de caracteres yi escritos a mano, un caso de uso poco cubierto por los sistemas OCR convencionales, orientados casi exclusivamente a alfabetos latinos y CJK.
 
-El proyecto resuelve un problema muy concreto: la entrada de texto en nuosu yi en dispositivos móviles. A diferencia de las lenguas con alfabeto latino, el yi utiliza un silabario de más de mil caracteres, lo que hace que los teclados fonéticos sean lentos e impracticables; el reconocimiento de trazos manuscritos permite escribir a mano alzada y que el modelo transcriba el glifo. El tamaño total del repositorio, 0,1 GB para los tres modelos, confirma que se trata de pesos compactos pensados para inferencia en el propio dispositivo.
+La relevancia del proyecto es práctica: está pensado para integrarse en aplicaciones móviles de método de entrada (IME). De hecho, el autor publica una aplicación Android oficial, el 819彝文输入法, que consume el modelo `yi_resnet18_best_shrunk.onnx`. El repositorio distribuye tres modelos, cada uno con su script de prueba en Python, y el conjunto de pesos ocupa aproximadamente 0,1 GB.
 
-La relevancia del proyecto es doble: cubre una lengua minoritaria con recursos digitales escasos y demuestra un patrón de despliegue real (ONNX Runtime dentro de una aplicación Android) en lugar de limitarse a pesos de investigación. Como contrapartida, la documentación publicada es muy escasa: no se declaran parámetros, composición del dataset de entrenamiento ni resultados de benchmarks.
+A diferencia de los modelos de lenguaje generativos, se trata de un clasificador de imágenes basado en una CNN de tipo ResNet-18, exportado a ONNX para inferencia ligera. Su licencia Apache-2.0 permite uso comercial sin restricciones adicionales, lo que facilita su incorporación en productos de terceros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con bloques residuales tipo ResNet-18, según el nombre de archivo `yi_resnet18_best_shrunk.onnx`; el repositorio incluye tres modelos ONNX distintos |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; procesa una imagen de trazo por inferencia) |
-| Tipos de cuantización | no disponible; el sufijo «shrunk» del nombre sugiere algún tipo de reducción o compresión, sin especificar el esquema |
-| Idiomas soportados | nuosu yi (`ii`) e inglés (`en`) |
-| Licencia | Apache 2.0 |
+| Arquitectura | CNN ResNet-18 (clasificador de imagenes) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; se distribuye un modelo "shrunk" (`yi_resnet18_best_shrunk.onnx`) |
+| Idiomas soportados | ii (nuosu yi), en |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La única referencia arquitectónica explícita es el nombre del archivo principal, `yi_resnet18_best_shrunk.onnx`, que apunta a una red convolucional con conexiones residuales del tipo ResNet-18 (18 capas con pesos). Se trata, por tanto, de un clasificador o extractor de características de imagen adaptado a glifos manuscritos, no de un transformer generativo. La model card indica que el proyecto contiene tres modelos con sus respectivos scripts de prueba en Python, pero no detalla la arquitectura de los otros dos ni la relación entre ellos. Tampoco se especifica la forma de la salida (clase única de carácter, secuencia de símbolos o mapa de probabilidades), aunque la presencia de la librería `tokenizers` entre las dependencias de prueba sugiere algún tipo de post-procesado textual.
+El modelo se basa en ResNet-18, una red neuronal convolucional residual de 18 capas, adaptada a la clasificación de caracteres manuscritos del silabario yi. La variante distribuida como `yi_resnet18_best_shrunk.onnx` sugiere un proceso de reducción del grafo o de los pesos para disminuir el tamaño y el coste de inferencia, algo coherente con su uso previsto en dispositivos móviles.
 
-No hay información sobre el conjunto de entrenamiento: se desconoce el número de muestras, si los trazos proceden de escritores nativos, la cobertura del silabario, el preprocesado aplicado ni si hubo aumento de datos. Tampoco se documenta ningún proceso de ajuste fino con retroalimentación humana (RLHF, DPO) ni técnicas de decodificación especulativa; en un modelo de reconocimiento de trazos estos mecanismos no son habituales. La model card atribuye la autoría del proyecto a Aleezizhe y Aliwonfun.
+El entrenamiento se realizó en Python 3.12.10 sobre una GPU RTX 4060. La model card detalla las versiones de las dependencias empleadas (torch 2.13.0, transformers 4.30.2, onnxruntime 1.27.0, torchvision 0.20.1+cu121, tokenizers 0.13.3, numpy 2.4.6, pillow 12.2.0), pero no especifica el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de aumento de datos, destilación o ajuste fino. Tampoco se documenta ningún proceso de RLHF ni de alineación, lo que es esperable en un clasificador de visión.
 
 ## Capacidades
 
-- Reconocimiento de escritura manuscrita del silabario nuosu yi, orientado a la transcripción de glifos trazados sobre pantalla táctil.
-- Integración como motor de reconocimiento dentro de una aplicación de teclado móvil (IME) para Android; la aplicación oficial de referencia está publicada en GitHub.
-- Ejecución en formato ONNX, lo que permite desplegarlo con ONNX Runtime tanto en servidor como en dispositivos de borde.
-- Modelos de tamaño reducido: el conjunto del repositorio ocupa 0,1 GB, lo que favorece la inferencia en el dispositivo sin conexión.
-- Cobertura lingüística declarada de nuosu yi (`ii`) e inglés (`en`).
-- No se documenta soporte de *tool calling* ni de *function calling*.
-- No se documenta capacidad de agentes ni de razonamiento en varios pasos.
-- No se documenta modo de razonamiento explícito (*thinking*), visión general, audio ni generación de texto libre.
+- Reconocimiento de escritura manual de caracteres nuosu yi, orientado a la región de Liangshan.
+- Clasificación de imágenes de glifos manuscritos mediante inferencia ONNX.
+- Ejecución ligera apta para integración en aplicaciones móviles Android (IME).
+- Soporte declarado de los idiomas ii y en.
+- No dispone de generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No implementa agentes ni razonamiento multi-paso.
+- No incluye modo thinking, visión general, audio ni otras capacidades multimodales más allá del reconocimiento de glifos.
 
 ## Casos de uso
 
-- Teclado móvil para nuosu yi: el modelo actúa como motor de reconocimiento de trazos dentro de una aplicación IME, de modo que el usuario escribe el glifo con el dedo y el sistema lo convierte en el carácter correspondiente. Es el escenario para el que fue diseñado y el único con una implementación pública de referencia.
-- Digitalización de documentos manuscritos: digitalización de cartas, actas y notas redactadas a mano en yi para incorporarlas a archivos electrónicos buscables.
-- Preservación de patrimonio documental: catalogación de manuscritos históricos en lengua yi conservados en bibliotecas y archivos regionales, donde el reconocimiento automático reduce el coste de transcripción manual.
-- Enseñanza del silabario: aplicación educativa que permite a estudiantes practicar la escritura de caracteres yi y recibir corrección automática del trazo.
-- Recogida de datos en campo: formularios y censos en zonas rurales de Liangshan donde la entrada manuscrita resulta más rápida que la selección en un teclado silábico.
-- Accesibilidad: entrada de texto para personas con dificultades para manejar teclados densos en caracteres, sustituyendo la selección múltiple por el trazo directo.
-- Investigación lingüística y corpus: transcripción asistida de grabaciones anotadas a mano para construir corpus digitales de nuosu yi.
-- Digitalización de señalización y carteles manuscritos: lectura de rótulos escritos a mano en entornos con baja alfabetización digital.
+- Teclado móvil para yi: integración del ONNX en una IME Android para que el usuario escriba caracteres yi a mano y el modelo los transcriba en tiempo real; es el caso de uso principal y ya está implementado en la aplicación 819彝文输入法.
+- Digitalización de documentos manuscritos en yi: procesamiento por lotes de imágenes escaneadas para convertirlas en texto editable, útil en archivos y administraciones de la región de Liangshan.
+- Preservación lingüística: construcción de corpus digitales de nuosu yi a partir de material manuscrito para investigación lingüística y docencia.
+- Aplicaciones educativas: ejercicios de escritura con corrección automática, donde el modelo valida si el trazo del alumno corresponde al carácter objetivo.
+- Formularios y registros rurales: transcripción de campos manuscritos en yi en digitalización de censos o registros administrativos, con revisión humana posterior.
+- Accesibilidad: entrada de texto para usuarios que no dominan la disposición del teclado yi, permitiéndoles escribir a mano en lugar de seleccionar glifos en pantalla.
+- Integración en pipelines de OCR multilingües: uso como módulo especializado cuando el sistema detecta un bloque de texto en yi.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, tasa de error por carácter, cobertura del silabario ni comparaciones con otros sistemas, y el repositorio no registra descargas ni valoraciones de la comunidad que permitan inferir un rendimiento validado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Con una arquitectura de tipo ResNet-18 y un repositorio de 0,1 GB para tres modelos, es razonable esperar que el modelo activo ocupe del orden de decenas de megabytes y que la inferencia completa quepa holgadamente por debajo de 1 GB de memoria; no hay cifras oficiales publicadas.
-- GPU recomendadas: no se especifica ninguna. Por tamaño, el modelo puede ejecutarse en CPU y en cualquier GPU de consumo.
-- ¿Cabe en GPU de consumo? Sí, con toda probabilidad en cualquier tarjeta con al menos 4 GB de VRAM, e incluso en GPU integradas. El despliegue de referencia es móvil (Android), no de servidor.
-- Opciones de despliegue: ONNX Runtime es la vía natural, dado el formato de los pesos. Es compatible con el runtime móvil de Android empleado por la aplicación de referencia. No procede usar vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles. Para un IME, la latencia objetivo habitual sería inferior a 100 ms por trazo para resultar imperceptible, pero no hay mediciones publicadas.
-- Entorno de prueba declarado por el autor: Python 3.12.10 con `tokenizers==0.13.3`, `torch==2.13.0`, `transformers==4.30.2`, `numpy==2.4.6`, `onnxruntime==1.27.0`, `pillow==12.2.0` y `torchvision==0.20.1+cu121`.
+- VRAM estimada para inferencia: muy baja; un ResNet-18 en ONNX requiere del orden de cientos de MB o menos, aunque no se especifica una cifra exacta.
+- GPU recomendadas: el autor entrenó e infirió en una RTX 4060; para producción en servidor basta con GPUs de gama baja o incluso CPU.
+- Cabe en cualquier GPU consumer actual e incluso en dispositivos móviles mediante onnxruntime.
+- Opciones de despliegue: onnxruntime (versión 1.27.0 usada por el autor), integración nativa en Android, o cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles; por el tamaño del modelo y su uso en IME, se espera una latencia de milisegundos en dispositivos modernos, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado información sobre modelos directamente comparables en el mismo dominio (reconocimiento manuscrito del silabario nuosu yi). La tabla siguiente recoge una comparación cualitativa con soluciones genéricas de reconocimiento de escritura, marcando como «no disponible» los datos no verificables a partir de la información facilitada.
-
-| Modelo | Tipo | Idiomas o scripts cubiertos | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Nuosu-Yi-handwriting-recognizer | CNN tipo ResNet-18 en ONNX | nuosu yi (`ii`), inglés | Apache 2.0 | Hugging Face; aplicación Android de referencia |
-| TrOCR (Microsoft) | Transformer codificador-decodificador | Principalmente escritura latina; variantes para otros scripts | Varía según la variante (MIT en las versiones base) | Hugging Face Transformers |
-| PaddleOCR | CNN + transformer (CRNN, SVTR y variantes) | Chino, latino y otras escrituras | Apache 2.0 | Repositorio propio y Hugging Face |
-| EasyOCR | CRNN | Más de 80 idiomas | Apache 2.0 | Repositorio propio y paquete pip |
+| Nuosu-Yi-handwriting-recognizer | ResNet-18 ONNX para escritura yi | ii, en | Apache-2.0 | Hugging Face, 0 descargas |
+| Tesseract OCR | OCR clásico LSTM | multilingüe (sin yi) | Apache-2.0 | Muy extendido |
+| PaddleOCR | OCR profundo (detección + reconocimiento) | multilingüe (sin yi) | Apache-2.0 | Muy extendido |
+| TrOCR | Transformer encoder-decoder para texto manuscrito | principalmente latino | MIT | Hugging Face |
 
-La diferencia principal es de cobertura: las alternativas citadas son sistemas generalistas y no documentan soporte del silabario nuosu yi, mientras que este modelo está especializado en esa escritura concreta. Los datos de parámetros y rendimiento de esas alternativas no se han verificado en la información proporcionada.
+Los sistemas OCR generalistas no cubren el silabario yi de Liangshan, por lo que la comparación directa en esa tarea no está disponible. No se conocen otros modelos públicos especializados en escritura manual nuosu yi en la información consultada.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no incluye métricas, arquitectura detallada, composición del dataset ni forma de la salida, lo que dificulta evaluar su idoneidad antes de desplegarlo.
-- Cero validación comunitaria: el repositorio registra 0 descargas y 0 valoraciones en el momento de la consulta, por lo que no existe evidencia externa de funcionamiento correcto.
-- Cobertura del silabario desconocida: el silabario yi estandarizado supera los mil caracteres, pero no se especifica cuántos reconoce el modelo ni si cubre variantes dialectales o glifos poco frecuentes.
-- Sesgos no documentados: al no conocerse la procedencia de los datos de entrenamiento, se ignoran posibles sesgos por estilo de escritura, edad, nivel educativo, región o dispositivo de captura (tableta frente a móvil).
-- Riesgo de error de clasificación: no es un modelo generativo y por tanto no «alucina» texto, pero sí puede asignar un carácter incorrecto ante trazos ambiguos, incompletos o con caligrafía atípica.
-- Entrada limitada a trazos manuscritos: no procesa texto impreso ni imágenes fotográficas de documentos, salvo que los modelos no documentados del repositorio cubran ese caso.
-- Idiomas limitados a `ii` y `en`, según las etiquetas del repositorio; no se declara soporte de chino ni de otras lenguas vecinas.
-- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución con conservación del aviso de licencia y del archivo NOTICE; conviene revisar si el uso de la aplicación de referencia añade condiciones propias.
-- Entorno de prueba inusual: las versiones fijadas en la model card (`torch==2.13.0`, `numpy==2.4.6`, `onnxruntime==1.27.0`) son superiores a las distribuciones habituales y `torchvision==0.20.1+cu121` no guarda correspondencia con `torch==2.13.0`; es probable que haya que ajustar el entorno para reproducir las pruebas.
-- Las fechas de creación y actualización del repositorio (septiembre de 2026) son posteriores al momento de redacción de esta ficha, un detalle que conviene verificar en la página del modelo.
+- Ámbito restringido: solo reconoce escritura nuosu yi de Liangshan; no es un OCR general ni un modelo de lenguaje.
+- Sin métricas publicadas: no hay datos de precisión, tasa de error por carácter ni evaluación sobre conjuntos de test independientes.
+- Datos de entrenamiento no documentados: se desconoce el tamaño y la diversidad del corpus, lo que impide estimar su robustez ante estilos de escritura, calidades de imagen o condiciones de iluminación distintas de las de entrenamiento.
+- Riesgo de error en glifos visualmente similares: en un silabario con caracteres próximos entre sí, la confusión entre clases es un riesgo inherente que debería mitigarse con revisión humana en aplicaciones críticas.
+- Idiomas declarados limitados a ii y en; no se garantiza soporte de otras lenguas.
+- Licencia Apache-2.0: permite uso comercial, pero conviene conservar los avisos de copyright y la atribución correspondientes.
+- Proyecto con muy poca tracción (0 descargas, 1 like en el momento de la consulta): no hay evidencia de validación por parte de la comunidad ni de mantenimiento a largo plazo.
+- Fechas del repositorio inusuales (creado en 2026-09-23 y actualizado en 2026-10-26): conviene verificar la vigencia de los artefactos antes de desplegarlos.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/OkayAli/Nuosu-Yi-handwriting-recognizer
-- Aplicación de teclado (IME) para yi en Android, «819彝文输入法»: https://aleeyoung.github.io/aliyiime/
+- Modelo en Hugging Face: https://huggingface.co/OkayAli/Nuosu-Yi-handwriting-recognizer
+- Aplicación IME oficial (819彝文输入法): https://aleeyoung.github.io/aliyiime/
+- Contacto del autor: aleezizhe551@163.com

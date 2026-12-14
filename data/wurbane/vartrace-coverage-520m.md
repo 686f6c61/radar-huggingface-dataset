@@ -2,48 +2,48 @@
 
 ## Resumen
 
-vartrace-coverage-520m es un modelo de lenguaje de tipo causal (arquitectura transformer, segun la libreria `transformers` declarada) con aproximadamente 520 millones de parametros, publicado por el usuario WUrbane en Hugging Face. Se trata de un ajuste fino (fine-tuning) de un modelo base preentrenado, identificado en la model card como perteneciente a la familia `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*`, lo que sugiere que forma parte de un estudio comparativo de optimizadores (AdamW frente a Muon) sobre arquitecturas de ese tamano.
+VarTrace coverage 520m es una coleccion de modelos de lenguaje de 520 millones de parametros publicados por el usuario WUrbane en Hugging Face, etiquetados como fine-tuned y compatibles con la libreria transformers. El repositorio agrupa 16 subcarpetas, cada una con un modelo completo e independiente que parte de una base preentrenada de la familia `OptimizerStudy` (variantes `adamw_*` o `muon_*`) y se ajusta con distintos optimizadores, tasas de aprendizaje y variantes de cobertura (`anchor_cov`, `anchor_unc`, `perm_cov`, `perm_unc`).
 
-El repositorio contiene una unica variante (`rrvt3-520m-w0-anchor_cov-A-adamw-lr3e-5`), entrenada con el optimizador AdamW a una tasa de aprendizaje principal de 3e-05 durante 682 pasos, con semilla 20261022 y clase de host `a100`. La variante se denomina "anchor_cov" y el modelo se enmarca en lo que el autor llama "VarTrace coverage", un termino que no se explica en la informacion disponible.
+El interes del modelo es fundamentalmente experimental: se trata de un estudio comparativo sobre el efecto del optimizador (AdamW frente a Muon) y de la variante de cobertura en el ajuste fino de un modelo de 520M, todo con 682 pasos de entrenamiento y semilla fija (20261022). No es un modelo orientado a produccion ni a tareas generales, sino a reproducir y analizar resultados de entrenamiento.
 
-La relevancia de este modelo es limitada y de caracter experimental: no dispone de pipeline declarado, no tiene descargas ni interacciones, no se especifican idiomas ni licencia, y no se han publicado resultados de benchmarks. Su interes principal reside en el contexto de investigacion sobre optimizadores y en el formato de exportacion (`EXPORT.json` con hiperparametros, hashes y modelo base) que el autor incluye en cada subcarpeta.
+La informacion disponible es muy escasa: la model card solo documenta la tabla de subcarpetas, hiperparametros y un ejemplo de carga con transformers. No se especifican arquitectura, contexto, licencia, idiomas ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (inferida de `AutoModelForCausalLM`); detalles no disponibles |
-| Parametros totales | ~520 millones (segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo de lenguaje causal, segun `AutoModelForCausalLM`) |
+| Parametros totales | 520 millones (según el nombre del modelo) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (tag del repo); tamano del repo 3.2 GB |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que es un modelo causal compatible con `AutoModelForCausalLM` de la libreria `transformers`. El modelo es un ajuste fino de un base preentrenado de la familia `OptimizerStudy/adamw_*` (en esta variante, el base fue preentrenado con AdamW), y el propio ajuste fino se realizo tambien con AdamW, a una tasa de aprendizaje principal de 3e-05, durante 682 pasos, con semilla 20261022 y precision de matmul `tf32` sobre GPU A100.
+No se detalla la arquitectura interna en la informacion proporcionada. El identificador y la carga mediante `AutoModelForCausalLM` indican que se trata de un modelo de lenguaje causal basado en transformers, de 520 millones de parametros. El repositorio contiene 16 subcarpetas, cada una un modelo completo con su propia model card y un fichero `EXPORT.json` con hiperparametros, hashes y modelo base.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO u otras tecnicas de alineamiento. El autor incluye un fichero `EXPORT.json` por subcarpeta con hiperparametros, hashes y modelo base, lo que facilita la reproducibilidad del ajuste, pero su contenido no se ha detallado. La innovacion destacable, en la medida en que la informacion lo permite, es el marco de comparacion de optimizadores (AdamW frente a Muon) y la nomenclatura "VarTrace coverage", cuyo significado tecnico no se explica.
+El proceso de entrenamiento documentado es un ajuste fino de 682 pasos sobre bases preentrenadas de la familia `OptimizerStudy` (base preentrenada con AdamW o con Muon), combinando dos optimizadores de ajuste (AdamW y Muon), tasas de aprendizaje especificas (3e-5, 1e-3, 3e-6 y 1e-4 segun la combinacion), precision matmul `tf32` y clase de host `a100`. Las variantes de cobertura son cuatro: `anchor_cov`, `anchor_unc`, `perm_cov` y `perm_unc`, con rotacion `k0` y semilla 20261022. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: el modelo se carga como `AutoModelForCausalLM`, por lo que la capacidad esperada es la generacion de texto condicionada por prompt.
-- No se documentan capacidades especificas de razonamiento, codigo o matematicas.
+- Generacion de texto autoregresiva (segun la clase `AutoModelForCausalLM`).
+- No se documentan capacidades especificas de razonamiento, codigo, matematicas o vision.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
 - No se documentan capacidades multilingues ni idiomas soportados.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- No se documentan capacidades especiales (modo thinking, vision, audio, etc.).
 
 ## Casos de uso
 
-- Experimentacion academica sobre optimizadores: el modelo sirve como punto de comparacion en estudios que contrastan AdamW y Muon sobre arquitecturas de ~520M, ya que el autor publica variantes con ambos optimizadores y metadatos de entrenamiento en `EXPORT.json`.
-- Reproduccion de ajustes finos: al incluir hiperparametros, hashes y modelo base, permite replicar el proceso de fine-tuning en entornos de investigacion con GPUs A100 y precision tf32.
-- Pruebas de integracion con la libreria `transformers`: util para validar pipelines de carga con `subfolder` en repositorios que agrupan multiples variantes de un mismo modelo.
-- Evaluacion de infraestructura de inferencia: un modelo de ~520M en safetensors (repo de 3.2 GB) es adecuado para probar despliegues ligeros en entornos de desarrollo antes de escalar a modelos mayores.
-- Docencia y formacion: sirve para ilustrar el ciclo completo de preentrenamiento, ajuste fino y publicacion de artefactos con metadatos reproducibles.
-- Baseline interno en proyectos de investigacion: puede emplearse como referencia de tamano medio en experimentos controlados, siempre que se validen sus capacidades reales, no documentadas.
+- Reproduccion de experimentos de optimizacion: cargar cada subcarpeta con el ejemplo de transformers de la model card para comparar el efecto de AdamW frente a Muon en el ajuste fino de un modelo de 520M con los mismos 682 pasos y semilla.
+- Analisis de variantes de cobertura: evaluar las cuatro variantes (`anchor_cov`, `anchor_unc`, `perm_cov`, `perm_unc`) sobre una misma tarea para estudiar como afecta la cobertura de datos al resultado del ajuste.
+- Investigacion academica sobre optimizadores: usar los 16 modelos como conjunto controlado para medir diferencias de perdida o de generacion entre combinaciones de optimizador y tasa de aprendizaje.
+- Punto de partida para ajuste adicional: emplear cualquiera de los modelos de 520M como base para un ajuste posterior en una tarea concreta, dado que el tamano permite experimentar en una sola GPU A100.
+- Validacion de pipelines de carga: probar el mecanismo `subfolder` de `from_pretrained` en transformers con un repositorio que contiene multiples modelos completos.
+- Estudio de reproducibilidad: comparar hashes y `EXPORT.json` de cada subcarpeta para verificar que el entrenamiento es reproducible con los hiperparametros documentados.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +51,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~520M parametros en precision FP16 requiere del orden de 1-1,5 GB solo para pesos, mas memoria para el contexto y activaciones; en cuantizacion de 8 bits o 4 bits el requisito seria menor, aunque no se documentan formatos de cuantizacion.
-- GPU recomendadas: el autor indica clase de host `a100` para el entrenamiento; para inferencia no se especifica hardware.
-- GPU de consumo: por tamano, es plausible que quepa en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 3060 12 GB o superiores), pero no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: al ser compatible con `transformers`, puede cargarse con esa libreria; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 520M en safetensors, el peso en precision completa (fp32) ronda los 2 GB y en fp16/bf16 alrededor de 1 GB, sin contar cache de atencion ni overhead.
+- GPU recomendadas: el entrenamiento documentado se realizo en clase de host `a100` con precision `tf32`; para inferencia no se especifican GPU.
+- Cabe en GPU de consumo: previsiblemente si en GPUs consumer con al menos 4-8 GB de VRAM en fp16, aunque no esta confirmado en la informacion disponible.
+- Opciones de despliegue: la model card solo muestra carga con `transformers` (`AutoModelForCausalLM` y `AutoTokenizer` con `subfolder`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones completas (contexto, licencia, idiomas) que permitan una comparativa rigurosa con alternativas. La informacion disponible solo permite senalar que existen variantes hermanas del mismo autor dentro de la familia `OptimizerStudy` (base preentrenado con AdamW o Muon, y ajustes finos con distintos optimizadores y tasas de aprendizaje), que constituyen el termino de comparacion natural, pero sus resultados no se han publicado en la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Licencia | Datos de rendimiento |
-|---|---|---|---|---|
-| vartrace-coverage-520m | ~520M | no disponible | no disponible | no disponible |
-| Variantes `OptimizerStudy/adamw_*` | no disponible | no disponible | no disponible | no disponible |
-| Variantes `OptimizerStudy/muon_*` | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas (contexto, licencia, idiomas) que permitan una comparativa rigurosa con alternativas de 520M. La informacion disponible no permite establecer comparaciones fiables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en tareas de lenguaje, razonamiento o codigo.
-- Model card minima: no se documentan idiomas, contexto, licencia ni composicion del dataset, lo que impide evaluar sesgos y cobertura linguistica.
-- Licencia no especificada: no puede asumirse uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de alineamiento (RLHF/DPO) documentados, el riesgo no puede acotarse.
-- Origen experimental: el nombre y la estructura del repositorio indican un artefacto de investigacion sobre optimizadores, no un modelo listo para producto.
-- Sin descargas ni validacion comunitaria: cero descargas y cero likes en el momento de la consulta, sin senales externas de uso o evaluacion.
-- Fecha de creacion futura en los metadatos (2026-11-22): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
-- El termino "VarTrace coverage" y la variante "anchor_cov" no se explican; su impacto en el comportamiento del modelo es desconocido.
+- La model card no documenta licencia, por lo que el uso comercial queda sin definir y debe consultarse con el autor antes de cualquier despliegue.
+- No se especifican idiomas soportados ni datos de entrenamiento, lo que impide evaluar sesgos y cobertura linguistica.
+- No hay resultados de benchmarks, por lo que no se puede valorar la calidad de generacion ni el riesgo de alucinacion mas alla de lo esperable en un modelo de 520M.
+- El modelo parece ser un artefacto de investigacion sobre optimizadores, no un modelo afinado para tareas de produccion.
+- El repositorio ocupa 51.2 GB al contener 16 modelos completos; la descarga y el almacenamiento requieren planificacion.
+- No se documenta longitud de contexto, por lo que no se debe asumir una ventana concreta en produccion.
+- No se documentan cuantizaciones ni formatos alternativos a safetensors (GGUF, etc.), lo que limita el despliegue en entornos sin transformers.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WUrbane/vartrace-coverage-520m
-- Repositorio de variantes del autor (referenciado en la model card): `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporciona URL directa)
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada
+- Hugging Face: https://huggingface.co/WUrbane/vartrace-coverage-520m

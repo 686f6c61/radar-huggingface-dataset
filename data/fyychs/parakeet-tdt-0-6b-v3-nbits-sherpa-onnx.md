@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 (nbits) es una exportación cuantizada del encoder del modelo de reconocimiento automático del habla (ASR) `nvidia/parakeet-tdt-0.6b-v3`, preparada por el usuario `fyychs` para su uso con la librería sherpa-onnx. El modelo original lo desarrolla NVIDIA y emplea una arquitectura TDT (Token-and-Duration Transducer), una variante de los transductores RNN que predice conjuntamente tokens y duraciones, lo que permite decodificación no autorregresiva rápida. Con 0,6 mil millones de parámetros, está diseñado para transcripción multilingüe en 25 idiomas europeos.
+Parakeet TDT 0.6B v3 nbits sherpa-onnx es una exportación cuantizada en bloques del encoder del modelo de reconocimiento automático del habla (ASR) nvidia/parakeet-tdt-0.6b-v3, publicada por el usuario fyychs. El modelo base lo desarrolla NVIDIA y emplea una arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer). Esta variante redistribuye únicamente el encoder en formato ONNX con cuantización de bloques de 32 (`MatMulNBits` simétrico) a 8 y 4 bits, manteniendo convoluciones e interfaces en fp32 para poder sustituir al encoder fp32 o int8 en sherpa-onnx sin cambios en el pipeline.
 
-La aportación de este repositorio no es un modelo nuevo, sino una cuantización por bloques de 32 elementos (operador `MatMulNBits` de onnxruntime) de las 217 matrices de pesos constantes del encoder, en versiones de 8 y 4 bits. El resto de la red (convoluciones, entradas y salidas) permanece en fp32, de modo que cada fichero sustituye directamente al encoder fp32 o int8 en un pipeline sherpa-onnx existente.
+El interés de esta publicación radica en resolver un problema práctico: el encoder int8 dinámico del export oficial de sherpa-onnx pierde gran parte del habla lejana (acuerdo del 28 % y 7 % frente al 72 % y 65 % del fp32 en una prueba con audio de aula), mientras que el fp16 no ahorra memoria en el proveedor CPU de onnxruntime y no carga en dispositivos con 4 GB de RAM. La cuantización en bloques de 32 reduce el tamaño del encoder a 0,95 GB (8 bits) o 0,68 GB (4 bits) manteniendo la precisión del fp32, lo que permite ejecutar ASR multilingüe en CPU de portátiles, tablets y móviles.
 
-Es relevante porque resuelve un problema práctico de despliegue: la cuantización int8 dinámica del export original degrada gravemente el habla lejana (acuerdo de transcripción del 28 % y 7 % frente al 72-73 % del fp32 en la prueba del autor), mientras que la cuantización por bloques mantiene la precisión con un tercio de la memoria (1,5 GB de pico frente a 3,0 GB del fp32).
+El modelo cubre 25 idiomas europeos (incluido el español) y se distribuye bajo licencia CC BY 4.0, con el decoder, joiner y tokens tomados del export int8 de csukuangfj.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer), encoder basado en transformer con convoluciones; export ONNX |
-| Parametros totales | 0,6 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | FastConformer + TDT (Token-and-Duration Transducer) |
+| Parámetros totales | 0,6 B (modelo base) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Encoder en 8 bits y 4 bits con `MatMulNBits` (bloques de 32, simetrico); decoder y joiner en int8 (export de referencia) |
+| Tipos de cuantización | 8 bits y 4 bits en bloques de 32 (`MatMulNBits` simétrico, 217 de 289 MatMuls); convoluciones y entradas/salidas en fp32 |
 | Idiomas soportados | 25: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (encoder q8 y q4; decoder y joiner int8; tokens.txt) |
+| Formato de pesos | ONNX (encoder.onnx en q8/q4; decoder.int8.onnx, joiner.int8.onnx y tokens.txt del export int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transductor TDT de NVIDIA: un encoder (transformer con capas convolucionales) que procesa el audio, un decoder de predicción y un joiner que combina ambos para emitir tokens y duraciones de forma conjunta. Esta formulación TDT permite emitir varios tokens por paso y decodificar de manera más eficiente que un transductor RNN-T clásico. El modelo base tiene 0,6 mil millones de parámetros y está entrenado para ASR multilingüe en 25 idiomas europeos.
+El modelo base es Parakeet TDT 0.6B v3 de NVIDIA, un sistema ASR end-to-end de tipo transducer con encoder FastConformer y decodificación TDT, que predice simultáneamente tokens y duraciones para emitir transcripciones sin necesidad de modelos de lenguaje externos ni alineamientos forzados. Esta publicación no reentrena el modelo: parte del export fp32 para sherpa-onnx de csukuangfj y aplica `MatMulNBitsQuantizer` de onnxruntime 1.32 con `bits=8` o `bits=4`, `block_size=32`, `is_symmetric=True` y `op_types_to_quantize=("MatMul",)`. Solo se cuantizan los MatMul con pesos constantes; el resto de operaciones permanece en fp32.
 
-Este repositorio no reentrena ni modifica el modelo: parte del export fp32 para sherpa-onnx (`csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3`) y aplica `MatMulNBitsQuantizer(model, bits=8|4, block_size=32, is_symmetric=True, op_types_to_quantize=("MatMul",))` de onnxruntime 1.32 a las 217 de las 289 MatMuls con pesos constantes. Las convoluciones y el resto de operaciones se mantienen en fp32, igual que las entradas y salidas, lo que garantiza compatibilidad directa con sherpa-onnx. No se dispone de información sobre el dataset de entrenamiento original, número de tokens ni si hubo RLHF o DPO.
+La innovación técnica relevante es la cuantización en bloques pequeños frente a la cuantización dinámica por tensor del export int8. Al mantener una escala por cada bloque de 32 pesos, se preserva la precisión en habla lejana y con ruido, algo que el int8 dinámico no consigue. El operador `MatMulNBits` requiere onnxruntime con soporte para él; sherpa-onnx 2.0.1 incluye onnxruntime 1.28.2 con soporte en Linux, Android e iOS. No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) en 25 idiomas europeos.
-- Decodificación TDT con predicción conjunta de tokens y duraciones, orientada a inferencia rápida en CPU.
-- Funcionamiento en tiempo real: factor de tiempo real (RTF) de 0,06-0,08 en CPU x86 con 4 hilos según las mediciones del autor.
-- Integración con VAD externo (Silero VAD) para segmentación de audio en aplicaciones de dictado.
-- Sustitución directa del encoder en pipelines sherpa-onnx existentes (mismo contrato de entradas y salidas).
-- Compatible con onnxruntime 1.28.2 (incluido en sherpa-onnx 2.0.1) en Linux, Android e iOS.
-- No soporta tool calling, agentes, visión ni audio generativo; es exclusivamente ASR.
+- Reconocimiento automático del habla (ASR) en 25 idiomas europeos, incluido español, con un único modelo multilingüe.
+- Transcripción de audio en tiempo real o por lotes en CPU, con factores de tiempo real entre 0,06 y 0,23 en los dispositivos medidos.
+- Robusto en habla lejana y grabaciones de aula o sala con micrófono de móvil, según las pruebas del autor.
+- Compatible con VAD externo (Silero VAD) para segmentar dictado por regiones.
+- Integración directa en sherpa-onnx sustituyendo el encoder fp32 o int8 sin modificar decoder, joiner ni tokens.
+- Ejecución en dispositivos móviles y tablets (Android, iOS) y en CPU x86.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y clases: el encoder de 8 bits mantiene el acuerdo de transcripción del fp32 (73/65 frente a 72/65 en la prueba del autor) con 1,5 GB de memoria pico, lo que permite ejecutarlo en portátiles sin GPU.
-- Dictado en aplicaciones de escritorio: con un RTF de 0,08 en CPU x86 de 4 hilos, el modelo transcribe audio en tiempo real con latencia despreciable, adecuado para integrarse en editores de texto mediante sherpa-onnx.
-- Subtitulado y transcripción en dispositivos Android: el operador `MatMulNBits` está disponible en onnxruntime para Android, y la versión de 4 bits (0,68 GB) reduce el uso de memoria a 1,4 GB pico, viable en móviles de gama media.
-- Procesamiento por lotes de archivos de audio multilingües: al cubrir 25 idiomas europeos, un único pipeline puede transcribir contenido en alemán, francés, polaco o griego sin cambiar de modelo.
-- Transcripción de audio lejano (salas, conferencias): la cuantización por bloques evita la pérdida de calidad del int8 dinámico en habla captada a distancia, según la comparativa del autor.
-- Despliegue en entornos con memoria limitada: la versión de 4 bits cabe en dispositivos con 4 GB de RAM donde el encoder fp16 no carga (el autor reporta que falla en un iPad de 4 GB).
-- Integración en servicios de accesibilidad: transcripción en tiempo real de conversaciones para personas con discapacidad auditiva, con bajo consumo de CPU.
+- Transcripción de clases y conferencias: el modelo mantiene precisión en habla lejana captada con el micrófono de un móvil desde una butaca, con acuerdo del 72-73 % frente a otras transcripciones de referencia y un factor de tiempo real de 0,06-0,08 en CPU x86, lo que permite transcribir una clase de dos horas en menos de diez minutos.
+- Aplicaciones de notas por dictado en tablets y móviles: el encoder de 4 bits ocupa 0,68 GB y el proceso completo ronda 0,95-1,8 GB de pico, por lo que cabe en un iPad Air 4 de 4 GB o en un Pixel 9 Pro Fold donde el fp32 no carga.
+- Subtitulado y transcripción offline en portátiles: con 4 hilos en un Ryzen AI 9 HX 370 el factor de tiempo real es 0,23 con 1,2 GB de pico, adecuado para procesar grabaciones sin GPU.
+- Asistentes de voz multilingües en producción: al cubrir 25 idiomas con un solo modelo y licencia CC BY 4.0, se puede desplegar un único pipeline ASR para usuarios de distintos países sin seleccionar modelo por idioma.
+- Análisis de llamadas y atención al cliente: la cuantización en bloques preserva la precisión en audio telefónico o de sala mejor que el int8 dinámico, que degrada el acuerdo al 7-28 % en habla lejana.
+- Integración en pipelines de sherpa-onnx existentes: basta sustituir `encoder.onnx` por la versión q4 o q8 manteniendo `decoder.int8.onnx`, `joiner.int8.onnx` y `tokens.txt`, sin recompilar la aplicación.
+- Procesamiento embebido en Android e iOS: sherpa-onnx 2.0.1 con onnxruntime 1.28.2 soporta `MatMulNBits` en ambas plataformas, con factores de tiempo real de 0,16-0,67 según dispositivo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa sobre una clase universitaria alemana grabada con un teléfono (sherpa-onnx 2.0.1, CPU x86, 4 hilos, Silero VAD con umbral 0,2, acuerdo de palabras con doce transcripciones de referencia):
+Prueba del autor con una clase universitaria en alemán grabada con móvil desde una butaca (sherpa-onnx 2.0.1 en CPU x86, 4 hilos, Silero VAD con umbral 0,2, acuerdo de palabras con doce transcripciones de referencia):
 
-| Encoder | Acuerdo A / B | Tamano fichero | Memoria pico | RTF |
+| Encoder | Acuerdo A / B | Tamaño de fichero | Memoria pico | Factor de tiempo real |
 |---|---|---|---|---|
 | fp32 (export sherpa-onnx) | 72 / 65 | 2,5 GB | 3,0 GB | 0,07 |
 | fp16 | 73 / 65 | 1,3 GB | 4,2 GB | 0,06 |
@@ -59,38 +59,50 @@ El autor publica una comparativa sobre una clase universitaria alemana grabada c
 | 4 bits, bloques de 32 (este repo) | 72 / 65 | 0,68 GB | 1,4 GB | 0,06 |
 | int8 (export sherpa-onnx) | 28 / 7 | 0,65 GB | 1,3 GB | 0,05 |
 
-No se han publicado resultados de benchmarks estándar (WER en LibriSpeech, Common Voice, etc.) en la información disponible, ni mediciones de velocidad en dispositivos ARM.
+Prueba en dispositivos con un clip alemán de 119 segundos de FLEURS (`bench/fleurs-de-120s.wav`), sherpa-onnx 2.0.1 en CPU:
+
+| Dispositivo | int8 (export sherpa) | 4 bits | 8 bits | fp32 |
+|---|---|---|---|---|
+| iPad Air 4 (A14, 4 GB, 3 hilos) | 0,07 · 0,9 GB | 0,16 · 0,95 GB | 0,18 · 1,3 GB | no cabe |
+| Xiaomi Pad 6 Max 14 (Snapdragon 8+ Gen 1, 4 hilos) | 0,12 · 1,3 GB | 0,18 · 1,8 GB | 0,20 · 1,9 GB | 0,19 · 3,2 GB |
+| Portátil Ryzen AI 9 HX 370 (x86, 4 hilos) | 0,19 · 1,2 GB | 0,23 · 1,2 GB | 0,35 · 1,5 GB | 0,22 · 3,0 GB |
+| Pixel 9 Pro Fold (Tensor G4, 4 hilos) | 0,31 · 1,6 GB | 0,67 · 1,8 GB | 0,95 · 2,4 GB | 0,64 · 3,6 GB |
+
+Palabras erróneas en el clip: int8 3,5-4,5 %, 4 bits 1,5-3 %, 8 bits y fp32 2,5-3,5 %. El Pixel aplica throttling térmico durante ejecuciones consecutivas; las cifras de Android se muestrean cada medio segundo y pueden perder picos cortos.
+
+No se publican resultados de benchmarks estándar (WER por idioma, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 1,5 GB de memoria pico con el encoder de 8 bits y 1,4 GB con el de 4 bits (medido en CPU x86); el fp32 requiere 3,0 GB.
-- GPU: no se requiere GPU; el modelo está pensado para inferencia en CPU mediante onnxruntime.
-- Cabe en GPUs de consumo y en dispositivos móviles: el encoder de 4 bits funciona en equipos con 4 GB de RAM donde el fp16 no carga.
-- Despliegue: sherpa-onnx 2.0.1 o superior (incluye onnxruntime 1.28.2 con soporte de `MatMulNBits` en Linux, Android e iOS). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: RTF de 0,06-0,08 en CPU x86 con 4 hilos, es decir, entre 12 y 16 veces más rápido que el tiempo real. Sin mediciones en ARM.
+- VRAM/RAM para inferencia: encoder de 0,95 GB (8 bits) o 0,68 GB (4 bits), más decoder y joiner int8 y tokens. Memoria pico del proceso medida entre 0,95 GB y 2,4 GB según dispositivo y cuantización.
+- Cabe en GPUs de consumo y en CPU: no requiere GPU; está pensado para CPU con onnxruntime. No se proporcionan requisitos de VRAM en GPU.
+- Dispositivos verificados: iPad Air 4 (A14, 4 GB), Xiaomi Pad 6 Max 14 (Snapdragon 8+ Gen 1), Pixel 9 Pro Fold (Tensor G4), portátil con Ryzen AI 9 HX 370.
+- Opciones de despliegue: sherpa-onnx 2.0.1 o superior (incluye onnxruntime 1.28.2 con `MatMulNBits` en Linux, Android e iOS). No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: factor de tiempo real de 0,06-0,08 en CPU x86 con 4 hilos; 0,16-0,67 en dispositivos móviles con la versión de 4 bits; 0,18-0,95 con 8 bits. El 4 bits es más rápido que el 8 bits en todos los dispositivos medidos porque los kernels CPU de onnxruntime están optimizados para `MatMulNBits` de 4 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Memoria pico (encoder) | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento (acuerdo en prueba del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (8 bits) | 0,6 B | 25 europeos | ONNX q8 | 1,5 GB | CC BY 4.0 |
-| Este repo (4 bits) | 0,6 B | 25 europeos | ONNX q4 | 1,4 GB | CC BY 4.0 |
-| Export int8 sherpa-onnx | 0,6 B | 25 europeos | ONNX int8 | 1,3 GB | CC BY 4.0 |
-| Export fp32 sherpa-onnx | 0,6 B | 25 europeos | ONNX fp32 | 3,0 GB | CC BY 4.0 |
-| Export fp16 sherpa-onnx | 0,6 B | 25 europeos | ONNX fp16 | 4,2 GB | CC BY 4.0 |
+| Este repo (encoder 4 bits, bloques de 32) | 0,6 B | no disponible | 72 / 65; 1,5-3 % palabras erróneas | CC BY 4.0 | ONNX para sherpa-onnx |
+| Este repo (encoder 8 bits, bloques de 32) | 0,6 B | no disponible | 73 / 65; 2,5-3,5 % palabras erróneas | CC BY 4.0 | ONNX para sherpa-onnx |
+| Export int8 sherpa-onnx (csukuangfj) | 0,6 B | no disponible | 28 / 7; 3,5-4,5 % palabras erróneas | CC BY 4.0 | ONNX para sherpa-onnx |
+| Export fp32 sherpa-onnx (csukuangfj) | 0,6 B | no disponible | 72 / 65; 2,5-3,5 % palabras erróneas | CC BY 4.0 | ONNX para sherpa-onnx |
+| Export fp16 sherpa-onnx (fyychs) | 0,6 B | no disponible | 73 / 65; 2,5-3,5 % palabras erróneas | CC BY 4.0 | ONNX para sherpa-onnx |
 
-No se dispone de datos para comparar con otros modelos ASR de tamaño similar (por ejemplo, Whisper large-v3 o Canary) en la información proporcionada.
+No se dispone de comparativas con otros modelos ASR de tamaño similar (por ejemplo Whisper) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se han cuantizado las MatMuls con pesos constantes; el resto del encoder permanece en fp32, por lo que el ahorro de memoria es parcial respecto a una cuantización completa.
-- Las mediciones de velocidad y precisión provienen de una única prueba del autor (una clase en alemán), no de un conjunto de evaluación estandarizado.
-- No hay mediciones de rendimiento en dispositivos ARM; el comportamiento en móviles y tablets no está verificado.
-- La cuantización a 4 bits muestra un acuerdo ligeramente inferior al fp32 (72/65 frente a 72/65 en A y 65 en B, prácticamente idéntico, pero sin margen de mejora).
-- Requiere onnxruntime con el operador `MatMulNBits`; versiones antiguas de sherpa-onnx u onnxruntime no cargarán el modelo.
-- El modelo base puede presentar sesgos propios de los datos de entrenamiento de NVIDIA, no documentados en esta ficha.
-- Riesgo de alucinación en audio con ruido extremo o fuera de los 25 idiomas cubiertos; el comportamiento en idiomas no soportados no está documentado.
-- Licencia CC BY 4.0: permite uso comercial con atribución a NVIDIA (modelo base) y al proyecto k2-fsa (export), pero no se especifican restricciones adicionales del autor de la cuantización.
+- Es un modelo exclusivamente ASR: no genera texto libre, no hace razonamiento ni tool calling.
+- La cuantización en bloques de 32 solo afecta a los 217 MatMul con pesos constantes; el resto de operaciones permanece en fp32, por lo que el ahorro de memoria es menor que una cuantización total.
+- Requiere onnxruntime con soporte para `MatMulNBits`; versiones de sherpa-onnx anteriores a 2.0.1 o con onnxruntime sin ese operador no podrán cargar el encoder.
+- El encoder de 4 bits puede ser ligeramente menos preciso que el fp32 en algunos dominios (1,5-3 % de palabras erróneas frente a 2,5-3,5 % en la prueba del autor, sin diferencia significativa), pero no hay evaluación independiente por idioma.
+- El modelo base está entrenado para 25 idiomas europeos; no se documenta cobertura de otros idiomas ni de acentos fuera de ese conjunto.
+- Licencia CC BY 4.0: permite uso comercial con atribución a NVIDIA (modelo base), al proyecto k2-fsa (export sherpa-onnx) y al autor de esta cuantización.
+- Los datos de rendimiento provienen de pruebas del autor con un único clip de FLEURS y una grabación de aula; no hay benchmarks estandarizados publicados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria adicional.
+- Las mediciones en Android pueden subestimar picos de memoria por el muestreo cada medio segundo y verse afectadas por throttling térmico.
 
 ## Enlaces
 
@@ -98,4 +110,5 @@ No se dispone de datos para comparar con otros modelos ASR de tamaño similar (p
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 - Export fp32 para sherpa-onnx: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3
 - Export int8 para sherpa-onnx: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+- Export fp16 para sherpa-onnx: https://huggingface.co/fyychs/parakeet-tdt-0.6b-v3-fp16-sherpa-onnx
 - Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

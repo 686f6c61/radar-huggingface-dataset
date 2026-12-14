@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "alphaedge-ai/embeddinggemma-pms-32768",
+  "slug": "alphaedge-ai-embeddinggemma-pms-32768",
+  "author": "alphaedge-ai",
+  "url": "https://huggingface.co/alphaedge-ai/embeddinggemma-pms-32768",
+  "created_at": "2025-12-04T07:57:07.000Z",
+  "updated_at": "2026-12-14T19:39:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "pms"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma3_text",
+    "feature-extraction",
+    "trimmed",
+    "fill-mask",
+    "pms",
+    "dataset:Lumberjackk/fineweb-2-trimming",
+    "base_model:google/embeddinggemma-300m",
+    "base_model:quantized:google/embeddinggemma-300m",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 126702336,
+  "parameters_human": "126.7M",
+  "storage_bytes": 525717208,
+  "storage_human": "526 MB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-300m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

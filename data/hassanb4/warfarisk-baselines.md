@@ -2,92 +2,99 @@
 
 ## Resumen
 
-WarfaRisk Phase 1 Baselines es un conjunto de tres modelos de regresión tabular publicados por el equipo WarfaRisk de la Universidad Alfaisal (Riad, Arabia Saudí) para la predicción de la dosis semanal estable de warfarina. El repositorio, alojado en Hugging Face bajo el identificador `HassanB4/warfarisk-baselines`, establece el suelo de rendimiento (performance floor) para un pipeline reproducible de nueve fases que combina características clínicas y farmacogenómicas. Los tres baselines son: un predictor ingenuo basado en la mediana de la dosis, una regresión lineal solo con variables clínicas y una implementación manual de la ecuación farmacogenética publicada por el IWPC (International Warfarin Pharmacogenetics Consortium) en 2009.
+WarfaRisk baselines es un conjunto de tres modelos de referencia (baselines) de regresión tabular para la predicción de la dosis semanal estable de warfarina, un anticoagulante con un margen terapéutico estrecho. Lo desarrolla un equipo de la Universidad Alfaisal (Riad) en colaboración con varias instituciones sanitarias saudíes, y se publica como artefacto de investigación asociado al artículo *Beyond Mean Absolute Error: Ancestry-Stratified Calibration and Explainability for Warfarin Dosing Models* en el *Journal of Personalized Medicine*.
 
-El modelo es relevante porque la warfarina tiene un índice terapéutico muy estrecho: la dosis estable varía hasta diez veces entre pacientes, y el margen entre infradosificación (tromboembolismo) y sobredosificación (hemorragia mayor) es clínicamente decisivo. Este repositorio proporciona una referencia reproducible y transparente para evaluar cualquier modelo posterior del proyecto, que solo se considera una mejora si supera el MAE de 9,177 mg/semana de la ecuación IWPC. Está implementado con scikit-learn y joblib, no es un modelo de lenguaje ni de redes neuronales, y su tamaño es despreciable (0,0 GB).
+No es un modelo de lenguaje ni una red neuronal: son tres estimadores clásicos implementados con scikit-learn y una ecuación farmacogenética publicada. Sirven como suelo de rendimiento del proyecto: ningún modelo posterior se considera una mejora si no supera la ecuación del IWPC (MAE 9,177 mg/semana). El repositorio incluye una regresión lineal solo clínica serializada en joblib y la ecuación del IWPC implementada como función Python.
+
+Su relevancia es metodológica: fija una línea base reproducible sobre la cohorte IWPC-6256 (n=6.037 tras limpieza, n_test=1.207, partición 80/20 a nivel de paciente con semilla 20260725) y hace explícito que ninguno de los tres baselines alcanza el umbral de aceptabilidad clínica del IWPC (PW20 = 0,50).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion lineal (OLS) y ecuacion farmacogenetica publicada (IWPC 2009); predictor ingenuo por mediana |
-| Parametros totales | No aplica (modelos estadisticos clasicos, no redes neuronales) |
+| Arquitectura | Modelos tabulares clásicos: predictor de mediana, regresión lineal OLS y ecuación farmacogenética del IWPC (raíz cuadrada de dosis) |
+| Parametros totales | No disponible (no aplica; modelos no neuronales) |
 | Parametros activos | No aplica |
-| Longitud de contexto | No aplica (entrada tabular, no texto) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Ingles (etiquetas y documentacion; los datos son numericos) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | joblib (scikit-learn) para la regresion lineal; funcion Python para la ecuacion IWPC |
+| Longitud de contexto | No aplica (entrada tabular de features clínicas y genéticas) |
+| Tipos de cuantizacion | No aplica (no hay pesos cuantizables; artefacto joblib) |
+| Idiomas soportados | Inglés (documentación y etiquetas de features) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | joblib (estimador de scikit-learn) y función Python para la ecuación del IWPC |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene tres baselines independientes, no un unico modelo. El primero es un predictor ingenuo que siempre devuelve la mediana de la dosis del conjunto de entrenamiento, sirviendo como cota inferior de rendimiento. El segundo es una regresion lineal por minimos cuadrados ordinarios (OLS) que utiliza exclusivamente caracteristicas clinicas: edad, peso, altura, indicacion, comorbilidades y flags de medicacion concomitante, sin informacion genetica. El tercero es una implementacion manual de la ecuacion farmacogenetica publicada por el IWPC en *New England Journal of Medicine* (2009;360:753-64), que incorpora genotipos de CYP2C9 y VKORC1 mediante una transformacion de raiz cuadrada de la dosis.
+Los tres baselines son de naturaleza distinta. El primero es un predictor trivial que devuelve siempre la mediana de dosis del pliegue de entrenamiento. El segundo es una regresión lineal por mínimos cuadrados ordinarios sobre features exclusivamente clínicas (edad, peso, altura, indicación, comorbilidades y comedicaciones), sin información genética. El tercero es la ecuación farmacogenética publicada por el IWPC (*N Engl J Med* 2009;360:753-64), implementada a mano como función Python, y es el único que incorpora genotipo (CYP2C9 y VKORC1).
 
-El entrenamiento se realizo sobre el cohorte IWPC-6256, con 4.830 muestras de entrenamiento y 1.207 de test tras una particion a nivel de paciente (80/20) con semilla fija `20260725`. Se audito la fuga de datos con 11 comprobaciones, todas superadas, y el preprocesado se ajusto solo con el fold de entrenamiento. Los coeficientes de la ecuacion IWPC se transcribieron de la forma publica ampliamente citada (la misma que usan calculadoras como warfarindosing.org), no directamente de la Tabla 2 del articulo original, y esta limitacion se declara explicitamente en la documentacion.
+El entrenamiento se realizó sobre la cohorte IWPC-6256 con una partición 80/20 a nivel de identificador de paciente (no de fila), semilla 20260725, con 4.830 muestras de entrenamiento y 1.207 de test. El preprocesamiento se ajustó únicamente sobre el pliegue de entrenamiento y se superó una auditoría de fuga de datos de 11 comprobaciones. Los coeficientes de la ecuación del IWPC se transcribieron de la forma pública ampliamente citada (la misma que usan calculadoras como warfarindosing.org) y no se verificaron directamente contra la tabla 2 del artículo original.
 
 ## Capacidades
 
-- Prediccion de dosis semanal estable de warfarina en mg/semana a partir de caracteristicas clinicas y farmacogenomicas.
-- Regresion tabular clasica con interpretabilidad total: los coeficientes de la regresion lineal y de la ecuacion IWPC son directamente inspeccionables.
-- Reproducibilidad rigurosa: particion fija, semilla documentada y auditoria de fugas.
-- Comparacion de rendimiento con tres metricas: MAE, R2 y PW20 (proporcion de predicciones dentro del 20% de la dosis real).
-- No soporta generacion de texto, tool calling, agentes, vision ni audio. Es exclusivamente un modelo de regresion numerica.
+- Predicción de dosis semanal estable de warfarina en mg/semana a partir de variables clínicas y, en el caso de la ecuación del IWPC, también genéticas.
+- Regresión tabular sobre datos estructurados con valores ausentes tratados en el preprocesamiento.
+- Aportación de una línea base cuantitativa reproducible para comparar modelos posteriores del proyecto.
+- Implementación de referencia de la ecuación farmacogenética del IWPC como función Python reutilizable.
+- Serialización y carga del estimador lineal mediante joblib para integración en pipelines de Python.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Investigacion en farmacogenomica: sirve como referencia obligatoria para evaluar cualquier modelo de prediccion de dosis de warfarina en el proyecto WarfaRisk; ningun modelo se reporta como mejora si no supera el MAE de 9,177 de la ecuacion IWPC.
-- Auditoria de modelos clinicos: permite comparar rapidamente el rendimiento de un modelo nuevo contra tres baselines establecidos, identificando si la complejidad anadida (p. ej., redes neuronales o gradient boosting) aporta una ventaja real.
-- Educacion en metodos de regresion: los tres baselines ilustran la progresion desde un predictor ingenuo hasta una ecuacion farmacogenetica, util para ensenar conceptos de sesgo, varianza y seleccion de caracteristicas.
-- Desarrollo de pipelines reproducibles: el codigo fuente en GitHub (`HasanBGit/WarfaRisk`) documenta el flujo completo de nueve fases, y estos baselines son el punto de partida para reproducir el pipeline en otros cohortes.
-- Evaluacion de la brecha clinica: el PW20 de 0,429 (por debajo del umbral de aceptabilidad clinica de 0,50) cuantifica la distancia entre los metodos actuales y la precision necesaria para uso clinico, orientando futuras investigaciones.
-- Integracion en sistemas de soporte a la decision (solo investigacion): la funcion `iwpc_published_equation_predict()` puede integrarse en entornos de investigacion para generar predicciones de referencia sin necesidad de entrenar un modelo.
+- Evaluación comparativa de modelos de dosificación: la ecuación del IWPC con MAE 9,177 y R² 0,413 actúa como umbral objetivo que cualquier modelo nuevo debe superar en la cohorte IWPC-6256.
+- Investigación en farmacogenómica: permite reproducir el análisis del artículo y comparar el efecto de añadir genotipo CYP2C9 y VKORC1 frente a un modelo solo clínico (MAE 10,860 frente a 9,177).
+- Docencia y formación en bioinformática clínica: los tres modelos ilustran con datos reales la diferencia entre un baseline trivial, un modelo clínico y una ecuación farmacogenética validada.
+- Auditoría de pipelines de machine learning sanitario: la partición a nivel de paciente, el ajuste de preprocesamiento solo en entrenamiento y las 11 comprobaciones de fuga sirven como plantilla de buenas prácticas.
+- Desarrollo de herramientas de apoyo a la decisión: la ecuación implementada en Python puede integrarse en prototipos de calculadora de dosis para investigación, nunca para uso clínico directo.
+- Análisis de calibración por ascendencia: los baselines permiten estudiar cómo varía el error entre subgrupos, aunque la codificación de etiquetas de pacientes negros y afroamericanos en IWPC-6256 está repartida en tres etiquetas solapadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card, evaluados sobre IWPC-6256 (n_test=1.207):
+Resultados declarados por el autor sobre IWPC-6256 (n_test=1.207):
 
-| Baseline | MAE (mg/semana) | R2 | PW20 |
+| Baseline | MAE (mg/semana) | R² | PW20 |
 |---|---|---|---|
-| Naive mediana | 12,339 | -0,048 | 0,342 |
-| Regresion lineal solo clinica | 10,860 | 0,222 | 0,354 |
-| Ecuacion IWPC publicada | 9,177 | 0,413 | 0,429 |
+| Mediana ingenua de dosis | 12,339 | -0,048 | 0,342 |
+| Regresión lineal solo clínica | 10,860 | 0,222 | 0,354 |
+| Ecuación farmacogenética publicada del IWPC | 9,177 | 0,413 | 0,429 |
 
-El model-index oficial reporta para la ecuacion IWPC un MAE de 9,177 y un R2 de 0,413, coincidiendo con la tabla anterior. El umbral de aceptabilidad clinica del propio IWPC (PW20 >= 0,50) no se alcanza en ninguno de los tres baselines. No se han publicado resultados de benchmarks en la informacion disponible para otros conjuntos de datos.
+PW20 es la proporción de predicciones dentro del 20 % de la dosis real. El umbral de aceptabilidad clínica del IWPC es 0,50 y ninguno de los tres baselines lo alcanza.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: los tres baselines son modelos estadisticos clasicos con decenas de parametros, ejecutables en cualquier maquina, incluidos portatiles o entornos de CI.
-- VRAM: no requiere GPU. La regresion lineal y la ecuacion IWPC se ejecutan en memoria RAM convencional (menos de 100 MB).
-- GPU recomendadas: ninguna. Si se desea comparar con modelos mas complejos del proyecto (p. ej., AutoGluon), se puede usar una GPU modesta, pero no es necesaria para estos baselines.
-- Opciones de despliegue: carga directa con `joblib.load()` tras descargar el archivo desde Hugging Face Hub; la ecuacion IWPC es una funcion Python pura. No requiere vLLM, llama.cpp ni Ollama.
-- Latencia: del orden de microsegundos por prediccion, dado el tamano trivial de los modelos.
+- No requiere GPU: la inferencia es una multiplicación de matrices o una evaluación de fórmula en CPU.
+- VRAM estimada: 0 GB; el artefacto joblib ocupa unos pocos kilobytes.
+- Cualquier CPU moderna es suficiente; no se publican cifras de latencia ni throughput.
+- Despliegue mediante Python con scikit-learn y joblib, o mediante la función Python de la ecuación del IWPC incluida en el repositorio de código.
+- No aplica soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables directamente en el mismo repositorio, pero el proyecto WarfaRisk publica modelos mas avanzados en la misma coleccion de Hugging Face. Segun la informacion disponible:
+| Modelo | Tipo | Cohorte | MAE (mg/semana) | R² | Licencia |
+|---|---|---|---|---|---|
+| warfarisk-baselines (IWPC) | Ecuación farmacogenética | IWPC-6256 | 9,177 | 0,413 | Apache-2.0 |
+| warfarisk-autogluon-6256 | AutoML tabular | IWPC-6256 | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
+| warfarisk-autogluon-1780 | AutoML tabular | Segunda cohorte | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
 
-| Modelo | Tipo | MAE (mg/semana) | R2 | Licencia |
-|---|---|---|---|---|
-| warfarisk-baselines (ecuacion IWPC) | Regresion clasica | 9,177 | 0,413 | Apache 2.0 |
-| warfarisk-autogluon-6256 (mencionado en la model card) | AutoML (gradient boosting, etc.) | No disponible en la informacion | No disponible | Apache 2.0 (presumible) |
-| warfarisk-autogluon-1780 (segundo cohorte) | AutoML | No disponible | No disponible | Apache 2.0 (presumible) |
-
-La comparativa directa con otros modelos de regresion tabular para dosis de warfarina no esta disponible en la informacion proporcionada. El propio repositorio indica que el mejor modelo del proyecto alcanza MAE 8,55 y R2 0,475 en IWPC-6256 (segun el README de GitHub), pero ese dato no esta verificado en la model card de este repositorio.
+Los dos modelos AutoML del mismo proyecto se citan en la model card como alternativas del pipeline, pero sus métricas no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion, no una herramienta clinica validada: no ha sido evaluado prospectivamente y no tiene estatus regulatorio.
-- Proveniencia de los coeficientes: la ecuacion IWPC se transcribio de la forma publica ampliamente citada, no se verifico directamente contra la Tabla 2 del articulo original de 2009.
-- Unico cohorte: evaluado exclusivamente sobre IWPC-6256; la generalizacion a otras poblaciones no esta establecida.
-- Etiquetas de ascendencia fragmentadas: en IWPC-6256, los pacientes de ascendencia negra/afroamericana estan divididos en tres etiquetas solapadas, lo que puede afectar a analisis estratificados.
-- Rendimiento insuficiente para uso clinico: ninguno de los baselines alcanza el umbral PW20 >= 0,50 del IWPC, por lo que no deben usarse para decisiones de dosificacion reales.
-- Sin soporte para caracteristicas no tabulares: no procesa texto, imagenes ni datos longitudinales.
+- Artefacto de investigación: no ha sido evaluado de forma prospectiva y carece de estatus regulatorio; no debe usarse en decisiones clínicas.
+- Los coeficientes de la ecuación del IWPC no se verificaron contra la tabla 2 del artículo original, solo contra la forma pública ampliamente citada.
+- Evaluado únicamente sobre IWPC-6256; existe una segunda cohorte tratada en otro repositorio del proyecto.
+- La cohorte IWPC-6256 reparte a los pacientes negros y afroamericanos en tres etiquetas solapadas, lo que afecta a la interpretación de resultados por subgrupo.
+- Ninguno de los baselines alcanza el umbral PW20 de 0,50 del IWPC, por lo que su utilidad clínica directa es nula.
+- Riesgo de sesgo por composición de la cohorte y por las variables clínicas disponibles, que no cubren todos los factores que modulan la dosis de warfarina.
+- La licencia Apache-2.0 cubre el artefacto y el código, pero no los datos del IWPC, que no se redistribuyen.
+- Solo cargar archivos joblib de repositorios de confianza, dado que la deserialización puede ejecutar código arbitrario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HassanB4/warfarisk-baselines
-- Codigo fuente en GitHub: https://github.com/HasanBGit/WarfaRisk
-- Coleccion WarfaRisk en Hugging Face: https://huggingface.co/collections/HassanB4/warfarisk-ancestry-stratified-warfarin-dose-prediction-6a79b7f715e8533e72db4b4e
-- Repositorio de baselines de revision (variante): https://huggingface.co/HassanB4/warfarin-review-phase1-baselines
-- Modelo AutoGluon IWPC-6256 (mencionado en la model card): https://huggingface.co/HassanB4/warfarisk-autogluon-6256
-- Modelo AutoGluon IWPC-1780 (mencionado en la model card): https://huggingface.co/HassanB4/warfarisk-autogluon-1780
+- Modelo en Hugging Face: https://huggingface.co/HassanB4/warfarisk-baselines
+- Repositorio de código: https://github.com/HasanBGit/WarfaRisk
+- Implementación de los baselines: https://github.com/HasanBGit/WarfaRisk/blob/main/src/warfarisk/phase1_baselines.py
+- Instrucciones de obtención de datos: https://github.com/HasanBGit/WarfaRisk/blob/main/data/DATA.md
+- Colección del proyecto en Hugging Face: https://huggingface.co/collections/HassanB4/beyond-mae-ancestry-stratified-warfarin-dose-prediction-6a79b7f715e8533e72db4b4e
+- Modelo AutoML sobre IWPC-6256: https://huggingface.co/HassanB4/warfarisk-autogluon-6256
+- Modelo AutoML sobre la segunda cohorte: https://huggingface.co/HassanB4/warfarisk-autogluon-1780
+- Artículo: https://doi.org/10.3390/jpm16100531
+- PharmGKB: https://www.pharmgkb.org/
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

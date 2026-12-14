@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4",
   "created_at": "2026-12-13T00:04:17.000Z",
-  "updated_at": "2026-12-13T10:04:26.000Z",
+  "updated_at": "2026-12-13T21:57:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 46,
+  "downloads_30d": 133,
   "trending_score": 0,
   "parameters": 72983623827,
   "parameters_human": "72.98B",

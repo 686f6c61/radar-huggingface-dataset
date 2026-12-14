@@ -2,90 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x es un fine-tune del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) desarrollado originalmente por Alibaba Qwen. Lo publica el usuario independiente DavidAU en Hugging Face, con un enfoque de "desbloqueo" del modelo base: eliminación de rechazos (abliteration), ajuste fino sobre cinco datasets propios denominados "Heavy Deckard" y la incorporación de un sistema de prompts denominado "Turbo Brilliance V2.0 200x" que añade modos de razonamiento, instruct y construcciones de agente.
+Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x es un ajuste fino (finetune) del modelo MoE Qwen/Qwen4-35B-A3B, publicado por el usuario DavidAU en Hugging Face. Se trata de una variante "abliterated" y sin censura ("uncensored") sobre la que se ha aplicado el sistema propietario Turbo-Brilliance V 2.0 en su edición 200X, que amplía los modos de razonamiento e instrucción del modelo base y añade una capa de "AI Constructs" (agentes de instrucciones predefinidos) para casos de uso concretos.
 
-El modelo conserva la arquitectura MoE del Qwen4 original, con 56.823.261.843 parámetros totales según los pesos safetensors publicados (aunque el nombre comercial indica "35B-A3B", es decir, aproximadamente 35.000 millones de parámetros con unos 3.000 millones activos por token). El autor declara un contexto máximo de un millón de tokens y soporte para 16 idiomas, incluido el castellano.
-
-Su relevancia actual es doble: por un lado, es una de las primeras adaptaciones comunitarias visibles sobre la familia Qwen4; por otro, su enfoque "uncensored" y su sistema de prompts embebido lo sitúan en el nicho de modelos orientados a escritura creativa, roleplay y generación sin filtros, con licencia Apache 2.0 que permite uso comercial. No obstante, el modelo acumula muy pocas descargas (16) y una fecha de creación futura en los metadatos (diciembre de 2026), lo que obliga a tratar los datos con cautela.
+El modelo conserva la arquitectura Mixture of Experts del Qwen4-35B-A3B original (35B parámetros totales, ~3B activos por token) y añade una ventana de contexto declarada de hasta 1 millón de tokens, con soporte multimodal image-text-to-text, tool calling y 16 idiomas. El repositorio ocupa 113,7 GB en BF16 e incluye un componente "ngram" de 41 GB en el mismo formato. Su relevancia actual radica en que combina un modelo MoE eficiente con un sistema de prompts y modos de razonamiento extensible, orientado a desarrolladores que necesitan control fino sobre el coste de cómputo (modo instruct sin tokens de razonamiento frente a modos high/xhigh) y sobre el comportamiento creativo o de rol.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), tag `qwen4_moe`; transformer con expertos dispersos |
-| Parametros totales | 56.823.261.843 (según safetensors); nombre comercial "35B-A3B" |
-| Parametros activos | Aproximadamente 3.000 millones (deducido del sufijo "A3B"; no confirmado en la model card) |
-| Longitud de contexto | Máximo declarado de 1.000.000 de tokens; el autor recomienda un mínimo de 32.000 y 100.000 o más para casos complejos |
-| Tipos de cuantizacion | BF16 (pesos originales); el autor menciona Q4_K_M, IQ4_XS, Q5_0 (ngram), Q6 y Q8 como cuantizaciones viables |
+| Arquitectura | Mixture of Experts (MoE), transformer; tag de modelo `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (metadatos del Hub; el nombre comercial indica 35B-A3B) |
+| Parametros activos | ~3B segun la nomenclatura A3B del modelo base (no confirmado en la model card) |
+| Longitud de contexto | Hasta 1.000.000 de tokens (max context); se recomienda minimo 32k y 100k+ para casos complejos |
+| Tipos de cuantizacion | BF16 (pesos fuente), Q4_K_M, Q6, Q8, IQ4xs, ngram q5_0 (mencionados en la model card) |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi (16 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, ~114 GB incluyendo 41 GB de ngram BF16) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16); se mencionan GGUF y cuantizaciones derivadas en repos hermanos |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Tamano del repositorio | 113,7 GB (incluye ~41 GB de ngram BF16) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Fecha de creacion | 2026-12-11 |
+| Fecha de actualizacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer de tipo Mixture of Experts con enrutamiento disperso: de los aproximadamente 35.000 millones de parámetros del nombre comercial, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. El autor no detalla en la model card la composición exacta del dataset de preentrenamiento del modelo base ni el número de tokens utilizados.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con arquitectura Mixture of Experts. El ajuste fino se realizo con Unsloth sobre cinco datasets propios ("Heavy Deckard Datasets"), creados manualmente y entrenados en hardware local con Linux for Windows. La model card describe el ajuste como "light tune" orientado a modificar razonamiento, salida y "caracter", y sobre esa base se instala Turbo-Brilliance V 2.0 200X, que extiende los modos de instruccion y razonamiento del modelo base.
 
-El ajuste fino se realizó con Unsloth sobre Linux (en entorno Windows) en hardware local, empleando cinco datasets propios ("Heavy Deckard") de elaboración manual. El autor lo describe como un "light tune" que afecta al razonamiento, la salida y el "carácter" del modelo. Sobre esa base se instala el sistema "Turbo Brilliance 2.0 200x", que no es un cambio de pesos sino un conjunto de instrucciones de sistema y plantillas de prompt (documentadas como "AI Constructs": 15 constructos de IA, 5 "Super AI Constructs" y 21 "AGI Constructs") que se activan mediante etiquetas de razonamiento en el prompt. El modelo también incorpora un modo de ayuda interactiva que se invoca escribiendo "help" en un chat nuevo. No se documentan detalles sobre RLHF, DPO ni procesos de alineación posteriores.
+Turbo-Brilliance V 2.0 200X añade mas de 200 modos de instruccion y razonamiento repartidos en cuatro categorias (instruct, low, high y xhigh) y una coleccion de "AI Constructs": 15 AI Constructs, 5 Super AI Constructs y 21 AGI Constructs, con nombres concretos como Brainstorm AI Construct, Brainstorm Business AI Construct, Universal Teacher AI Construct, Agent AI Construct o Coder AI Construct. Los Constructs se activan mediante etiquetas en el prompt y pueden combinarse en tiempo de inferencia (por ejemplo, "vader" + "comedy" genera 6.000-8.000 tokens de instrucciones combinadas). El modelo conserva los cuatro modos de razonamiento nativos de Qwen 4: instruct (sin tokens de razonamiento), low, high y xhigh.
+
+El repositorio incluye un componente ngram en BF16 (41 GB) que se carga en RAM o SSD y no en VRAM, segun la model card. No se han publicado detalles sobre el numero total de tokens de entrenamiento del finetune ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto general, razonamiento e instrucciones en múltiples modos: el sistema Turbo Brilliance ofrece 54 modos instruct, 54 de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento muy alto ("xhigh").
-- Escritura creativa y ficción: el autor lo orienta explícitamente a relatos, guiones, todos los géneros y roleplay, con constructos específicos como "vader" o "comedy" que se combinan dinámicamente.
-- Programación: incluye un constructo "Coder AI Construct" y etiquetas de modo para tareas de código.
-- Uso de herramientas (tool calling / function calling): documentado con ajustes recomendados de temperatura (0,6-0,7) y cuantizaciones mínimas Q6/Q8.
-- Agentes y razonamiento multi-paso: constructos "Agent AI Construct" y "007" (también en versiones AGI) para flujos agénticos.
-- Capacidades multimodales: la pipeline declarada es `image-text-to-text`, aunque la model card no detalla el módulo de visión ni su entrenamiento.
-- Multilingüe: 16 idiomas declarados, incluido el castellano.
-- Modo "uncensored"/abliterated: ausencia declarada de rechazos en las respuestas.
-- Modos de razonamiento con etiquetas: el modelo usa etiquetas think para activar cadenas de razonamiento, según el sistema de prompts descrito.
+- Generacion de texto, razonamiento y modo "thinking" con cuatro niveles seleccionables (instruct, low, high, xhigh).
+- Generacion de codigo y asistencia de programacion (tag "coder", Coder AI Construct).
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`).
+- Tool calling y function calling, con recomendacion de temperatura 0,6-0,7 y cuantizacion minima Q6/Q8.
+- Soporte de agentes y razonamiento multi-paso (Agent AI Construct, "007" y versiones AGI).
+- 16 idiomas: arabe, chino, ingles, frances, aleman, hindi, indonesio, italiano, japones, coreano, polaco, portugues, ruso, espanol, tailandes y vietnamita.
+- Escritura creativa, ficcion, generacion de historias y roleplaying ("all genres").
+- Sistema interactivo de ayuda: escribir "help" en un chat nuevo activa la documentacion de modos y sistemas de Turbo-Brilliance.
+- Modo "uncensored"/"abliterated": el ajuste elimina parte de los mecanismos de rechazo del modelo base.
 
 ## Casos de uso
 
-- Escritura creativa y ficción por encargo: el modelo puede generar relatos, guiones y diálogos en distintos géneros activando constructos temáticos (por ejemplo, comedia o tono cinematográfico) mediante etiquetas en el prompt; su contexto de hasta un millón de tokens permite mantener coherencia en novelas o sagas largas.
-- Roleplay y personajes conversacionales: los modos instruct y los constructos de "carácter" permiten definir personalidades estables en conversaciones multi-turno, adecuado para prototipos de videojuegos o asistentes de entretenimiento.
-- Generación de código asistida: con el constructo "Coder" y tool calling, puede integrarse en editores o pipelines de CI/CD para autocompletar, refactorizar o generar pruebas, aunque el autor recomienda cuantizaciones Q6/Q8 para estas tareas.
-- Agentes autónomos de múltiples pasos: los constructos "Agent" y "007" están pensados para orquestar tareas con llamadas a herramientas; útil en automatización de flujos internos donde se tolere cierta latencia adicional.
-- Atención al cliente sin filtros temáticos: su ventana de contexto larga y su naturaleza "uncensored" permiten gestionar conversaciones extensas y temas sensibles que otros modelos rechazarían, siempre con supervisión humana y políticas de uso claras.
-- Generación de documentación técnica y material didáctico: el "Universal Teacher AI Construct" y los modos de razonamiento alto permiten producir explicaciones estructuradas y material formativo en varios idiomas, incluido el castellano.
-- Experimentación en investigación sobre alineación y seguridad: al ser un modelo abliterated con licencia Apache 2.0, sirve como caso de estudio para medir el efecto de la eliminación de rechazos en el comportamiento y los sesgos.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con ventanas de hasta 1 millon de tokens, lo que permite mantener historial largo de tickets y documentacion de producto en el mismo contexto sin resumir.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD o asistentes de IDE; el modo instruct evita el coste de tokens de razonamiento cuando solo se necesita autocompletado o refactorizacion.
+- Agentes autonomos multi-paso: con el Agent AI Construct y el modo high/xhigh puede planificar y ejecutar tareas encadenadas con llamadas a herramientas; la model card advierte de que el Construct "007" puede reducir la velocidad.
+- Escritura creativa y ficcion a larga escala: el contexto de 1M tokens permite mantener arcos narrativos, personajes y worldbuilding extensos; los Constructs de genero ("comedy", "vader", etc.) combinan estilos bajo demanda.
+- Roleplaying y simulacion de personajes: el ajuste "uncensored" y los modos de caracter permiten dialogos de rol sin las restricciones tipicas del modelo base; util en videojuegos narrativos y entrenamiento de chatbots de personaje.
+- Procesamiento de documentos largos con vision: al ser image-text-to-text, puede extraer informacion de capturas, PDF escaneados o diagramas junto con texto, con contexto de 100k+ recomendado para documentos extensos.
+- Generacion de codigo y documentacion tecnica multilingue: los 16 idiomas soportados permiten traducir y mantener documentacion tecnica en espanol, chino, arabe o hindi sin cambiar de modelo.
+- Brainstorming y consultoria de negocio: el Brainstorm Business AI Construct esta disenado para sesiones de ideacion estructurada, con prompts predefinidos que fuerzan formato y profundidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas; solo se ofrecen ejemplos cualitativos de generación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un rendimiento de "mas de 200 t/s (Q4KM)" en hardware local, pero no detalla GPU, batch ni configuracion exacta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que Q4_K_M con 100.000 tokens de contexto ocupa 23,3 GB de VRAM, con 14 GB del componente "ngram" cargados en SSD o RAM. En BF16 completo, el repositorio ocupa 113,7 GB (114 GB incluyendo 41 GB de ngram BF16).
-- GPU recomendadas: para BF16 completo se necesitan varias GPU de 80 GB (A100/H100) o una configuración multi-GPU; para Q4_K_M en GPU única, una RTX 4090 (24 GB) o superior es el mínimo práctico, con margen ajustado.
-- ¿Cabe en GPU de consumo? Sí, en cuantizaciones Q4_K_M o inferiores con gestión del ngram fuera de VRAM; en Q6/Q8 se requiere hardware de gama alta o multi-GPU.
-- Opciones de despliegue: el autor menciona LM Studio, Unsloth y Ollama; por la arquitectura MoE y el formato safetensors, también son viables vLLM y TGI, aunque no se confirman explícitamente en la model card.
-- Latencia y throughput: no disponibles. El autor advierte que el constructo "(Agent) 007" puede reducir la velocidad por el tamaño de sus instrucciones (6.000-8.000 tokens en algunos constructos combinados).
+- VRAM para Q4_K_M con contexto de 100k: 23,3 GB segun la model card (con el ngram de 14 GB cargado en SSD o RAM).
+- VRAM para BF16 completo: aproximadamente 114 GB (incluye 41 GB de ngram BF16).
+- GPU recomendadas: no especificadas en la model card; por tamano, el BF16 requiere A100 80GB x2 o H100 80GB; las cuantizaciones Q4/Q6/Q8 caben en RTX 4090 (24 GB) para Q4_K_M con contexto reducido o con offload del ngram.
+- Cabe en GPU de consumo: si, con cuantizacion Q4_K_M y gestion del ngram en RAM/SSD; Q6/Q8 requeririan 32 GB+ de VRAM.
+- Opciones de despliegue: transformers, LM Studio, Unsloth, Ollama; la model card menciona "endpoints_compatible" y cuantizaciones GGUF en repos hermanos.
+- Throughput estimado: >200 t/s con Q4_K_M (segun el autor, sin detallar hardware).
+- Ajustes recomendados: temperatura 0,5-1,0; repeticion 1 (desactivada); top_k 64; min_p 0,05; top_p 0,95; sin cache; contexto minimo 32k, recomendado 100k+.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x | ~56,8B totales (safetensors); ~3B activos | 1.000.000 | Apache 2.0 | Fine-tune comunitario "uncensored" con sistema de prompts Turbo Brilliance |
-| Qwen4-35B-A3B (base) | ~35B nominales, ~3B activos | No disponible en la información | Según el modelo original de Alibaba Qwen (no confirmada aquí) | Modelo original sin abliteration ni constructos |
-| DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF | Mismo base | 1.000.000 | Apache 2.0 | Variante GGUF del mismo autor, sin el tune "Heavy Deckard" |
-| DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-V2.0-50x-NEO-GGUF | ~27B | No disponible | Apache 2.0 | Modelo similar del mismo autor sobre otra base, con 50x en lugar de 200x |
+| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | 1M tokens | Apache-2.0 | Modelo original sin ajuste; sin Turbo-Brilliance ni Constructs |
+| Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x | 56,8B en metadatos (nombre 35B-A3B) | 1M tokens | Apache-2.0 | Finetune del anterior con Turbo-Brilliance 2.0 200X, uncensored, 21 AGI Constructs |
+| Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF | 35B-A3B | 1M tokens | Apache-2.0 | Variante GGUF del mismo sistema Turbo-Brilliance, sin el ajuste Heavy Deckard |
+| Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-V2.0-50x-NEO-GGUF | 27B | no disponible | Apache-2.0 | Modelo de gama inferior del mismo autor, 50x en lugar de 200x |
+
+La comparativa se limita a variantes del mismo autor y al modelo base, ya que no hay datos de benchmarks que permitan comparar contra modelos de otros laboratorios en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo "abliterated" y "uncensored", no aplica filtros de seguridad: puede generar contenido ofensivo, ilegal o dañino, y no es apto para despliegues públicos sin moderación adicional.
-- Riesgo elevado de alucinación: el ajuste se describe como "light tune" y no se aportan benchmarks que validen la fidelidad factual.
-- Los metadatos indican una fecha de creación en diciembre de 2026, posterior a la fecha habitual de consulta; conviene verificar la autenticidad y el estado del repositorio antes de usarlo en producción.
-- El sistema Turbo Brilliance depende de instrucciones de sistema extensas (miles de tokens), lo que consume contexto y puede degradar la coherencia si el prompt no sigue el formato esperado.
-- El tamaño real en safetensors (56,8B) no coincide con el nombre comercial "35B-A3B"; los requisitos de hardware deben calcularse sobre el tamaño real de los pesos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
-- El soporte multimodal (image-text-to-text) está declarado en la pipeline pero no se documenta ni se valida en la model card.
-- El rendimiento en tool calling y agentes depende de cuantizaciones altas (Q6/Q8), lo que incrementa los requisitos de VRAM.
+- El ajuste "abliterated" y "uncensored" elimina parte de los mecanismos de rechazo del modelo base; puede generar contenido sensible o inapropiado y no es apto para despliegues sin moderacion adicional.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que midan fidelidad factual.
+- Los Constructs pueden consumir entre 6.000 y 8.000 tokens de instrucciones combinadas, lo que reduce el contexto efectivo disponible para la tarea.
+- El Construct "007" (Agent) puede reducir la velocidad de inferencia por su tamano.
+- La model card recomienda contextos de 100k+ para casos complejos, lo que incrementa los requisitos de VRAM.
+- El repositorio (113,7 GB) incluye 41 GB de ngram BF16 que no se cargan en GPU; hay que gestionar su ubicacion en RAM/SSD.
+- El pipeline `image-text-to-text` sugiere capacidades multimodales, pero la model card no detalla el modulo de vision ni sus limitaciones.
+- No se especifican datos de entrenamiento (tokens, composicion, RLHF/DPO) del finetune; la reproducibilidad del ajuste es limitada.
+- La discrepancia entre el nombre comercial (35B-A3B) y los metadatos del Hub (56,8B parametros) no se explica en la model card.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datasets de terceros pueden tener condiciones adicionales no detalladas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
-- Variante Turbo Brilliance V2.0 200x NEO GGUF: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF
-- Modelo relacionado Qwen3.8-27B Heretic Turbo Brilliance: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-V2.0-50x-NEO-GGUF
-- Colección Turbo Brilliance AI Constructs: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
+- Hugging Face: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Heavy-Deckard-UNCENSORED-Turbo-Brilliance-2.0-200x
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante Turbo-Brilliance NEO GGUF: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF
+- Variante 27B 50x: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-V2.0-50x-NEO-GGUF
+- Coleccion Turbo-Brilliance: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
 - Perfil del autor: https://huggingface.co/DavidAU
-- Página de soporte del autor: https://huggingface.co/DavidAU/support
+- Colecciones del autor: https://huggingface.co/DavidAU/collections
+- Modelos del autor: https://huggingface.co/models?sort=trending&search=DavidAU
+- FAQs: https://huggingface.co/DavidAU/support

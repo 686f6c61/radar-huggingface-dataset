@@ -2,125 +2,125 @@
 
 ## Resumen
 
-whisper-tiny-sk es un ajuste fino completo (full fine-tuning) del modelo openai/whisper-tiny para reconocimiento automatico del habla (ASR) en eslovaco. Lo desarrolla el equipo de KInIT (Kempelen Institute of Intelligent Technologies) y esta publicado en Hugging Face bajo licencia Apache 2.0. El modelo conserva la arquitectura encoder-decoder de tipo transformer propia de la familia Whisper, con aproximadamente 37,76 millones de parametros (unos 38 M), lo que lo situa como la variante mas ligera de la familia.
+`kinit/whisper-tiny-sk` es un ajuste fino completo de `openai/whisper-tiny` desarrollado por el equipo KInIT para reconocimiento automático del habla (ASR) en eslovaco. Parte de la arquitectura encoder-decoder de Whisper con aproximadamente 37,8 millones de parámetros y se distribuye bajo licencia Apache 2.0 en formato safetensors para la librería `transformers`.
 
-El problema que resuelve es concreto: Whisper Tiny original apenas funciona en eslovaco, con una tasa de error de palabra (WER) del 105,14 % en Common Voice 24.0 y del 99,47 % en el conjunto interno de KInIT. Tras el ajuste fino, esas cifras bajan al 38,24 % y al 20,04 % respectivamente, lo que supone una reduccion del 64 % y del 80 % en WER. El modelo incorpora ademas aumentacion de ruido aplicada en el 75 % de los lotes de entrenamiento, pensada para condiciones de grabacion reales (ruido telefonico, ruido de fondo, perdida de paquetes).
+El modelo aborda un problema concreto: el Whisper Tiny original obtiene un WER del 105,14 % en eslovaco sobre Common Voice 24.0, lo que lo hace inutilizable en la práctica. Tras el ajuste fino con un corpus eslovaco curado y aumentación de ruido, el WER baja al 33,63 % en ese mismo conjunto y al 18,97 % en la evaluación interna de KInIT. Es relevante ahora porque demuestra que incluso el tamaño más pequeño de la familia Whisper puede volverse funcional para un idioma de recursos medios cuando se entrena con datos específicos y aumentación de ruido.
 
-Es relevante ahora porque cubre un hueco de recursos linguisticos para una lengua con pocos modelos ASR especificos y porque esta integrado en el catalogo SLAIH de recursos de PLN eslovacos, junto al resto de la coleccion ASR de KInIT con los seis tamanos de Whisper. Su licencia permisiva y su tamano reducido lo hacen desplegable en hardware muy modesto, incluido CPU.
+El modelo está pensado para transcripción en eslovaco en condiciones de grabación reales, con soporte degradado pero controlado para checo, inglés, polaco, ucraniano, húngaro y alemán. Está catalogado en SLAIH, el catálogo de recursos de PLN eslovacos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper encoder-decoder (transformer seq2seq) |
-| Parametros totales | 37.760.640 (~38 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 30 segundos de audio por segmento (ventana fija del encoder); para audios mas largos se requiere chunking |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | eslovaco (sk) unicamente |
+| Arquitectura | Whisper encoder-decoder |
+| Parametros totales | ~37,76 millones (37.760.640 según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos propia de Whisper) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | eslovaco (principal); checo, inglés, polaco, ucraniano, húngaro y alemán con precisión cercana al modelo base |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tarea | automatic-speech-recognition (ASR) |
-| Modelo base | openai/whisper-tiny |
-| Metodo de ajuste | full fine-tuning (todos los parametros) |
-| Libreria | transformers |
-| Tamano del repositorio | 0,2 GB |
-| Framework de entrenamiento | Hugging Face Transformers `Seq2SeqTrainer` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper Tiny: un encoder-decoder transformer con procesamiento de audio en ventanas fijas de 30 segundos, que convierte caracteristicas mel-espectrales en tokens de texto. No hay innovaciones arquitectonicas propias; el valor del modelo esta enteramente en el ajuste fino. El entrenamiento se realizo sobre todos los parametros del modelo base (no LoRA ni adaptadores), durante 2 epocas, con learning rate 5e-5, scheduler lineal con warmup, optimizador AdamW, batch efectivo de 64 y precision fp16, usando el `Seq2SeqTrainer` de Hugging Face. El computo se ejecuto en el cluster HPC Devana (SAV).
+El modelo mantiene la arquitectura encoder-decoder de Whisper Tiny, con aproximadamente 38 millones de parámetros. El ajuste fue completo (full fine-tuning), no mediante adaptadores, sobre un corpus interno de habla eslovaca compilado en KInIT que combina datos públicos e internos. Las fuentes incluyen SloPalSpeech, grabaciones de sesiones de consejos municipales, literatura leída, Mozilla Common Voice 24.0, los corpus TEDxSK y JumpSK, FLEURS (solo eslovaco) e grabaciones internas de KInIT. Las grabaciones con datos personales se anonimizaron y las muestras se filtraron por calidad mediante un umbral basado en CER validado con varios modelos ASR.
 
-El corpus de entrenamiento es un conjunto interno de voz en eslovaco compilado en KInIT, que combina datos publicos con grabaciones internas. Las fuentes incluyen SloPalSpeech, grabaciones de sesiones de plenos municipales, literatura leida, Mozilla Common Voice 24.0, el corpus de conferencias TEDxSK y JumpSK (KEMT NLP), lectura de FLEURS y grabaciones internas de KInIT. Las grabaciones con datos personales se anonimizaron antes de su uso y las muestras se filtraron por calidad mediante un umbral basado en CER validado contra varios modelos ASR. El 75 % de los lotes se aumento en caliente con ruido sintetico (ruido telefonico, habla de fondo, ruido ambiental, ruido blanco y perdida de paquetes). No se documenta RLHF, DPO ni ninguna etapa de alineacion, algo esperable en un modelo puramente ASR.
+Durante el entrenamiento, el 75 % de los lotes se aumentó en línea con ruido sintético de fondo para mejorar la robustez ante condiciones de grabación reales. Además, se mezcló una pequeña proporción de habla con transcripciones humanas en checo, inglés, polaco, ucraniano, húngaro y alemán (datos de replay) para preservar el rendimiento multilingüe del modelo base. No se menciona el uso de RLHF, DPO ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en eslovaco (monolingue), con salida de texto plano.
-- Reconocimiento robusto en condiciones de grabacion degradadas, gracias a la aumentacion de ruido aplicada en el 75 % de los lotes de entrenamiento.
-- Cobertura de multiples dominios dentro del eslovaco: habla espontanea de plenos municipales, lectura de literatura, conferencias, corpus de voz colaborativa y grabaciones internas.
-- Procesamiento de audio por segmentos de hasta 30 segundos; para entradas mas largas es necesario aplicar chunking o ventanas deslizantes.
-- Puntuacion y capitalizacion generadas por el decodificador de Whisper (sin confirmacion explicita en la model card).
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje conversacional.
-- No soporta vision ni audio multimodal mas alla de la entrada de audio para ASR.
-- No hay modo "thinking" ni capacidades de agente.
-- Idiomas: unicamente eslovaco. El ajuste monolingue degrada gravemente el rendimiento en el resto de idiomas (olvido catastrofico explicito en la model card).
+- Reconocimiento automático del habla en eslovaco con robustez ante ruido de fondo gracias a la aumentación durante el entrenamiento.
+- Transcripción de habla leída y espontánea en diversos dominios (conversacional, institucional, literario, conferencias).
+- Soporte degradado pero controlado para checo, inglés, polaco, ucraniano, húngaro y alemán, con precisión cercana a la del modelo base en cinco de esos seis idiomas.
+- No dispone de soporte de tool calling ni function calling: es un modelo específico de ASR, no un modelo generativo de propósito general.
+- No dispone de capacidades de agente, razonamiento multi-paso ni modo de pensamiento.
+- No es multimodal más allá del audio: no procesa visión ni genera audio.
+- No se ha entrenado para traducción de voz a texto entre idiomas; la tarea es transcripción en el idioma hablado.
 
 ## Casos de uso
 
-- Transcripcion de sesiones de plenos municipales: es una de las fuentes del corpus de entrenamiento, por lo que el modelo esta expuesto al vocabulario y las condiciones acusticas de este dominio. Permite generar actas o buscadores de intervenciones a partir de grabaciones de sala, aplicando chunking sobre el audio completo.
-- Subtitulado de video divulgativo y educativo: dado que el corpus incluye TEDxSK y JumpSK, el modelo es adecuado para transcribir charlas y generar subtitulos en eslovaco, con la ventaja de un coste de inferencia muy bajo al ser un modelo de 38 M de parametros.
-- Preprocesado de corpus de voz para PLN: util como primer paso de pipelines de anotacion, mineria de datos o construccion de datasets en eslovaco, donde el volumen a procesar es alto y el coste por hora de audio importa mas que el WER absoluto.
-- Atencion al cliente por voz en eslovaco: transcripcion de llamadas telefonicas para su analisis o enrutado posterior; la aumentacion con ruido telefonico y perdida de paquetes encaja con las condiciones de audio de telefonia. El modelo no genera respuestas, solo transcribe.
-- Prototipado y evaluacion en investigacion: al ser un checkpoint pequeno y con licencia Apache 2.0, sirve como linea base rapida para comparar tecnicas de ASR en eslovaco sin necesidad de GPU de gama alta.
-- Aplicaciones embebidas o de escritorio con transcripcion local: 38 M de parametros permiten ejecucion en CPU o en dispositivos con recursos limitados, con privacidad total al no requerir envio de audio a servicios externos.
-- Generacion de transcripciones para indexacion y busqueda en archivos sonoros: transcripcion por lotes de entrevistas, podcast o archivos historicos en eslovaco para hacerlos consultables por texto.
+- Transcripción de sesiones de consejos municipales: el modelo se entrenó con grabaciones de este tipo, por lo que puede transcribir actas institucionales en eslovaco con un WER interno del 18,97 %, adecuado para generar borradores que luego revise un humano.
+- Subtitulado y accesibilidad de contenido audiovisual en eslovaco: transcripción de conferencias y charlas (TEDxSK, JumpSK) para generar subtítulos en plataformas educativas o de vídeo.
+- Atención al cliente en eslovaco: transcripción de llamadas o mensajes de voz para su posterior análisis o indexación, aprovechando la robustez ante ruido ambiental en grabaciones telefónicas.
+- Archivado y búsqueda de literatura hablada: digitalización de audiolibros o lecturas de literatura eslovaca para crear índices de búsqueda textual.
+- Investigación lingüística y de PLN: generación de transcripciones para estudios de corpus eslovacos, dado que el modelo está catalogado en SLAIH y disponible bajo Apache 2.0.
+- Prototipado en entornos con recursos limitados: al tener solo ~38 millones de parámetros, puede ejecutarse en CPU o GPU de gama baja para validar pipelines de ASR antes de escalar a modelos mayores.
+- Evaluación de calidad de grabaciones: uso del CER/WER como señal para detectar segmentos problemáticos en corpus de audio antes de entrenar modelos más grandes.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. La metrica es WER (word error rate) y CER (character error rate); menor es mejor. Los conjuntos de evaluacion son CV24 (test split de Common Voice 24.0, 5.239 muestras) e Internal (conjunto reservado de KInIT, 9.317 muestras, estratificado por dominio y genero del hablante, un tercio limpio y dos tercios con aumentacion de ruido).
+WER y CER (menor es mejor). Eslovaco evaluado en Common Voice 24.0 (5.239 muestras) y en el conjunto interno de KInIT (9.317 muestras, un tercio limpio y dos tercios con ruido aumentado).
 
-| Modelo | CV24 WER | CV24 CER | Internal WER | Internal CER |
-|---|---|---|---|---|
-| kinit/whisper-tiny-sk | 38,24 % | 13,53 % | 20,04 % | 8,86 % |
+| Modelo | CV24 WER ↓ | CV24 CER ↓ | Interno WER ↓ | Interno CER ↓ |
+|---|---:|---:|---:|---:|
+| kinit/whisper-tiny-sk | 33,63 % | 10,04 % | 18,97 % | 7,98 % |
 | openai/whisper-tiny | 105,14 % | 38,31 % | 99,47 % | 47,34 % |
 
-Comparativa interna entre tamanos de Whisper, antes y despues del ajuste fino en eslovaco (WER sobre el conjunto interno de KInIT):
+Otros idiomas, WER en FLEURS test (sin datos de entrenamiento de esos idiomas):
 
-| Modelo | Ajustado: WER | Base: WER |
-|---|---|---|
-| Whisper Large v3 | 5,67 % | 16,22 % |
-| Whisper Large v3 Turbo | 5,60 % | 18,35 % |
-| Whisper Medium | 6,28 % | 29,19 % |
-| Whisper Small | 8,64 % | 47,90 % |
-| Whisper Base | 14,01 % | 76,38 % |
-| Whisper Tiny | 20,04 % | 99,47 % |
+| Idioma | Base: WER ↓ | Fine-tuned: WER ↓ |
+|---|---:|---:|
+| Checo | 91,0 % | 55,4 % |
+| Inglés | 14,6 % | 25,1 % |
+| Polaco | 55,1 % | 53,0 % |
+| Ucraniano | 61,7 % | 61,0 % |
+| Húngaro | 97,3 % | 67,1 % |
+| Alemán | 31,3 % | 34,5 % |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar tipo MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR.
+Comparativa entre tamaños de Whisper en el conjunto interno de eslovaco (antes y después del ajuste):
+
+| Modelo | Base: WER ↓ | Fine-tuned: WER ↓ |
+|---|---:|---:|
+| Whisper Large v3 | 16,22 % | 4,98 % |
+| Whisper Large v3 Turbo | 18,35 % | 5,46 % |
+| Whisper Medium | 29,19 % | 6,02 % |
+| Whisper Small | 47,90 % | 7,90 % |
+| Whisper Base | 76,38 % | 13,64 % |
+| Whisper Tiny | 99,47 % | 18,97 % |
+
+En los otros 31 idiomas de FLEURS, el WER medio empeora de 97,7 % (base) a 141,1 % (ajustado).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB incluyendo el runtime. Los pesos en fp16 ocupan aproximadamente 76 MB y en fp32 unos 151 MB (coherente con el repositorio de 0,2 GB).
-- GPU recomendadas: cualquier GPU moderna es suficiente, incluidas RTX 3060, RTX 4090, A100 o H100; el modelo no satura ninguna de ellas y el cuello de botella sera el preprocesado de audio, no la GPU.
-- Cabe en GPU de consumo: si, en practicamente todas, incluso en iGPU y en aceleradores de gama baja. Tambien es viable en CPU.
-- Opciones de despliegue: pipeline de Transformers (`pipeline("automatic-speech-recognition")`), Hugging Face Inference Endpoints (el modelo lleva la etiqueta `endpoints_compatible`), CTranslate2/faster-whisper, WhisperX y whisper.cpp previa conversion de pesos. Para vLLM o TGI no se confirma soporte especifico de este checkpoint en la informacion disponible.
-- Latencia y throughput estimados: no disponible. La model card no publica medidas de latencia ni de factor de tiempo real. Cualquier cifra concreta requeriria una prueba propia sobre el hardware objetivo.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (fp32) para un modelo de ~38 millones de parámetros; en fp16 aproximadamente 80 MB de pesos. El tamaño del repositorio es de 0,3 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada; también funciona en GPU integradas y en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en hardware embebido.
+- Opciones de despliegue: `transformers` (librería nativa), y en general cualquier runtime compatible con Whisper (llama.cpp, whisper.cpp, faster-whisper) si se convierte el formato; no se especifican en la información disponible.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idioma | WER interno (KInIT) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | WER eslovaco (interno) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kinit/whisper-tiny-sk | ~38 M | eslovaco | 20,04 % | Apache 2.0 | Hugging Face |
-| kinit/whisper-base-sk | ~74 M (Whisper Base) | eslovaco | 14,01 % | no disponible en la informacion consultada | Hugging Face (coleccion KInIT) |
-| kinit/whisper-small-sk | ~244 M (Whisper Small) | eslovaco | 8,64 % | no disponible en la informacion consultada | Hugging Face (coleccion KInIT) |
-| openai/whisper-tiny | ~38 M | multilingue (99 idiomas) | 99,47 % | Apache 2.0 | Hugging Face |
+| kinit/whisper-tiny-sk | ~38 M | ventana de audio de 30 s | 18,97 % | Apache 2.0 | Hugging Face |
+| openai/whisper-tiny | ~38 M | ventana de audio de 30 s | 99,47 % | Apache 2.0 | Hugging Face |
+| kinit/whisper-base-sk (tamaño Base ajustado) | ~74 M | ventana de audio de 30 s | 13,64 % | Apache 2.0 | colección KInIT |
+| kinit/whisper-large-v3-turbo-sk-lora | ~809 M (base Turbo) | ventana de audio de 30 s | 6,62 % | Apache 2.0 | Hugging Face |
 
-El compromiso es claro: whisper-tiny-sk es la opcion de menor coste computacional de la coleccion KInIT, pero su WER interno (20,04 %) es 6 puntos peor que Whisper Base ajustado (14,01 %) y mas del doble que Whisper Small ajustado (8,64 %). Si el caso de uso tolera algo mas de computo, Whisper Base o Small ajustados ofrecen una calidad notablemente superior con la misma licencia y el mismo pipeline de despliegue. Frente a openai/whisper-tiny, la mejora en eslovaco es de 79 puntos de WER en el conjunto interno, a cambio de perder por completo el soporte multilingue.
+La colección KInIT ASR incluye los seis tamaños de Whisper ajustados y los fine-tunes de NVIDIA NeMo (Canary, Parakeet). Si se necesita multilingüismo amplio, el adaptador LoRA `kinit/whisper-large-v3-turbo-sk-lora` mantiene los 31 idiomas adicionales de FLEURS dentro de 5 puntos del base.
 
 ## Limitaciones y advertencias
 
-- Olvido catastrofico: el ajuste exclusivo con datos en eslovaco degrada significativamente el rendimiento en otros idiomas. Si se necesita transcripcion multilingue, hay que usar openai/whisper-tiny o un modelo ajustado con datos multilingues.
-- WER del 38,24 % en Common Voice 24.0: aunque la mejora respecto al modelo base es enorme, la calidad absoluta sigue siendo limitada para usos que requieran transcripcion muy precisa sin revision humana.
-- Degradacion previsible con acentos marcados, variantes dialectales o dominios poco representados en el corpus de entrenamiento.
-- Longitud maxima fiable de 30 segundos por segmento; sin chunking, los audios mas largos no se transcriben correctamente.
-- Uso fuera de alcance declarado por el autor: audio no eslovaco, streaming en tiempo real sin un chunking adecuado y transcripcion en entornos criticos para la seguridad sin revision humana.
-- Riesgo de alucinacion de texto en segmentos con silencio, musica o ruido extremo, un comportamiento conocido de la familia Whisper; conviene aplicar umbrales de confianza o deteccion de voz.
-- El conjunto de evaluacion interno no es publico, por lo que sus cifras de WER no son reproducibles de forma independiente por terceros.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con obligacion de conservar el aviso de licencia y el fichero de cambios si se modifica.
-- El corpus de entrenamiento incluye grabaciones internas no publicas y datos personales anonimizados; no se detalla el volumen total de horas ni la composicion exacta por fuente.
-- Datos no disponibles en la informacion consultada: numero total de tokens/horas de audio de entrenamiento, medidas de latencia, y cuantizaciones oficiales publicadas.
+- El WER en eslovaco (33,63 % en Common Voice 24.0) sigue siendo alto para transcripción de precisión; no es adecuado para usos sensibles sin revisión humana.
+- En inglés el rendimiento empeora 10,5 puntos respecto al base (25,1 % frente a 14,6 %); en los otros 31 idiomas de FLEURS el WER medio pasa de 97,7 % a 141,1 %, por lo que no debe usarse fuera de los siete idiomas previstos.
+- El modelo base Tiny ya es débil en varios de los seis idiomas de replay; para esos idiomas se recomienda un tamaño mayor.
+- Riesgo de alucinación en segmentos de audio ruidosos o con habla no eslovaca, comportamiento típico de los modelos Whisper pequeños.
+- No apto para transcripción en tiempo real sin un troceado (chunking) adecuado, ni para transcripción crítica para la seguridad sin revisión humana.
+- Sesgos: no se documentan sesgos específicos en la información disponible; el corpus incluye grabaciones institucionales y de conferencias, lo que puede sesgar hacia registro formal.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; no hay restricciones adicionales documentadas.
+- El conjunto de evaluación interno no es público, por lo que sus cifras no son reproducibles de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kinit/whisper-tiny-sk
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Coleccion ASR de KInIT (seis tamanos de Whisper mas los ajustes de NVIDIA NeMo): https://huggingface.co/collections/kinit/automatic-speech-recognition-6a42684efb87315cc9da3247
-- Ficha en el catalogo SLAIH (es): https://www.slaih.sk/sk/catalog/whisper-tiny-sk
-- Ficha en el catalogo SLAIH (en): https://www.slaih.sk/en/catalog/whisper-tiny-sk
-- Endpoint de inferencia en FriendliAI: https://friendli.ai/models/kinit/whisper-tiny-sk
-- Registro en free2aitools: https://free2aitools.com/model/kinit/whisper-tiny-sk
+- Equipo KInIT en Hugging Face: https://huggingface.co/kinit
+- Adaptador LoRA multilingüe: https://huggingface.co/kinit/whisper-large-v3-turbo-sk-lora
+- Colección KInIT ASR: https://huggingface.co/collections/kinit/automatic-speech-recognition
+- Ficha en SLAIH: https://slaih.sk/en/catalog/whisper-tiny-sk
 - Dataset SloPalSpeech: https://huggingface.co/datasets/NaiveNeuron/SloPalSpeech
-- Dataset Mozilla Common Voice 24.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_24_0
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Corpus TEDxSK y JumpSK (KEMT NLP): https://nlp.kemt.fei.tuke.sk/speech/tedx
-- Documentacion del cluster HPC Devana: https://userdocs.hpc.sav.sk/devana/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Corpus TEDxSK y JumpSK: https://nlp.kemt.fei.tuke.sk/speech/tedx
+- FLEURS: https://huggingface.co/datasets/google/fleurs
+- Common Voice 24.0 changelog: https://github.com/common-voice/cv-dataset/blob/main/datasets/scripted-speech/CHANGELOG.md#corpus-240
+- ParCzech4Speech: https://huggingface.co/datasets/ufal/parczech4speech-segmented
+- VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli

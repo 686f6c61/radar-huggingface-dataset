@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "qrv0/mnsm-memnls-70m-enwik8",
+  "slug": "qrv0-mnsm-memnls-70m-enwik8",
+  "author": "qrv0",
+  "url": "https://huggingface.co/qrv0/mnsm-memnls-70m-enwik8",
+  "created_at": "2026-05-16T00:55:21.000Z",
+  "updated_at": "2026-12-14T20:08:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "sequence-modeling",
+    "state-space-models",
+    "byte-level",
+    "structural-realism",
+    "memory-augmented",
+    "anti-collapse",
+    "text-generation",
+    "en",
+    "dataset:enwik8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": 71069544,
+  "parameters_human": "71.1M",
+  "storage_bytes": 284292592,
+  "storage_human": "284 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

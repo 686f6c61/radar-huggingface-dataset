@@ -2,109 +2,101 @@
 
 ## Resumen
 
-NDM Gym es un entorno de investigación para el modelado de dinámicas neuronales aplicado al control de robots humanoides. El repositorio `frankzydou/ndm-gym` en Hugging Face contiene los pesos entrenados de las políticas y modelos del mundo asociados al benchmark G1 / LAFAN1 motion tracking, desarrollado por Frank-ZY-Dou y publicado bajo el paraguas del proyecto NDM Gym. No se trata de un modelo de lenguaje, sino de un conjunto de checkpoints de políticas de control (9,1 M de parámetros) y modelos del mundo (MLP de 8,8 M o RigidFormer de 0,88 M) entrenados para que el robot humanoide Unitree G1 (29 grados de libertad) reproduzca los 40 clips de movimiento del dataset LAFAN1.
+NDM Gym weights es un repositorio de pesos entrenados del proyecto NDM Gym (Neural Dynamics Model Gym), un framework de investigacion para control robótico basado en world models. El repositorio lo publica el autor frankzydou en Hugging Face y contiene checkpoints de politicas de control y world models para tareas de motion tracking en el robot humanoide Unitree G1 (29 grados de libertad) sobre el conjunto de clips LAFAN1 (40 clips).
 
-El interés actual del artefacto reside en que separa explícitamente la política del modelo del mundo y publica los resultados de forma reproducible: cuatro configuraciones algorítmicas (SuperTrack y SuperMimic, cada una con modelo del mundo MLP o RigidFormer), tres semillas por configuración y 12 ejecuciones en total, todas entrenadas durante 3 horas en una única GPU A100. Cada checkpoint incluye la política, el modelo del mundo, los argumentos de entrenamiento, la iteración, el tiempo de pared y los pasos de simulación, lo que facilita la comparación entre variantes sin necesidad de reentrenar.
+El contenido principal son los resultados del benchmark G1 / LAFAN1 motion tracking, con 19 ejecuciones que cubren dos algoritmos (SuperTrack y SuperMimic) y dos arquitecturas de world model (MLP y RigidFormer). Cada checkpoint incluye la politica (`pi`, 9,1 M de parametros) y el world model asociado (MLP de 8,8 M de parametros o RigidFormer de 0,88 M), junto con los argumentos de entrenamiento y metadatos de la ejecucion.
 
-La relevancia práctica es doble: por un lado, ofrece una línea base cuantitativa para investigación en motion tracking de humanoides con métricas como retorno normalizado, MPJPE, error de ángulo articular y robustez frente a empujes; por otro, la licencia de los pesos está atada a la licencia de los datos de entrenamiento (LAFAN1, CC BY-NC-ND 4.0), lo que restringe su uso a investigación no comercial. El tamaño total del repositorio es de 0,7 GB y los pesos se distribuyen en formato PyTorch (`.pt`).
+Es relevante para investigadores en robotica y aprendizaje por refuerzo basado en modelos, ya que publica los pesos exactos detras de los resultados del leaderboard del proyecto y facilita la reproducibilidad y la comparacion con otros metodos de world models en control de humanoides. No es un modelo de lenguaje ni tiene capacidades de generacion de texto: es un conjunto de checkpoints de politicas y modelos dinamicos para simulacion y control.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de tracking (MLP) + modelo del mundo (MLP o RigidFormer); no es un transformer de lenguaje |
-| Parametros totales | Política: 9,1 M; modelo del mundo MLP: 8,8 M; modelo del mundo RigidFormer: 0,88 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto textual; usa `goal_frames` e `hist` como ventanas de observación) |
-| Tipos de cuantizacion | No disponible (pesos en punto flotante PyTorch, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | `ndm-gym-weights` (licencia propia); los pesos de `g1_lafan1_tracking/` heredan CC BY-NC-ND 4.0 de LAFAN1, solo investigación no comercial |
-| Formato de pesos | PyTorch `.pt` (cargables con `torch.load(..., weights_only=True)`) |
-| Pipeline | robotics |
-| Libreria | pytorch |
-| Tamano del repositorio | 0,7 GB |
-| Robot objetivo | Unitree G1, 29 DoF |
-| Benchmark | G1 / LAFAN1 motion tracking (40 clips) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Politica MLP (TrackingPolicy) + world model MLP o RigidFormer (transformer geometrico) |
+| Parametros totales | Politica: 9,1 M; world model MLP: 8,8 M; world model RigidFormer: 0,88 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; ventana de observacion de control) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en punto flotante) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | ndm-gym-weights (licencia personalizada, enlazada en LICENSE) |
+| Formato de pesos | PyTorch `.pt` (cargables con `torch.load` y `weights_only=True`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto combina dos componentes diferenciados. La política (`TrackingPolicy`) es una red MLP que recibe observaciones de dimensión `OBS_DIM` y produce acciones; su tamaño es de 9,1 M de parámetros y se instancia con `goal_frames` e `hist` como parámetros de ventana temporal. El modelo del mundo puede ser un MLP de 8,8 M de parámetros o un RigidFormer de 0,88 M, seleccionable mediante `world_model_from_args`. Las variantes SuperTrack y SuperMimic difieren en el algoritmo de entrenamiento, mientras que los sufijos `-RF` indican el uso del modelo del mundo RigidFormer en lugar del MLP.
+Cada ejecucion combina una politica de seguimiento de movimiento (`TrackingPolicy`, MLP de 9,1 M de parametros) con un world model que predice la dinamica del entorno. Se evaluan dos world models: un MLP de tres capas de 1.024 unidades (2,3 M de parametros en la configuracion `-accurate`) y RigidFormer, una arquitectura basada en transformer con sesgo geometrico de 0,88 M de parametros. En SuperMimic el world model es semi-implicito (`--wm_structured`).
 
-El entrenamiento se realizó sobre los 40 clips de LAFAN1 retargetizados al Unitree G1 (LAFAN1 Retargeting Dataset), con 3 horas de cómputo por ejecución en una única A100. El número de iteraciones alcanzadas en esas 3 horas varía según configuración: entre 12.610 y 12.740 para SuperTrack-MLP, entre 13.326 y 13.688 para SuperMimic-MLP, entre 12.654 y 12.696 para SuperTrack-RF y entre 10.694 y 10.726 para SuperMimic-RF. No se especifican en la información disponible el número total de tokens, la composición exacta del dataset más allá de LAFAN1, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). Los checkpoints no incluyen estados del optimizador, por lo que no es posible reanudar el entrenamiento desde ellos.
+El entrenamiento se realiza en simulacion sobre el Unitree G1 (29 DoF) con los 40 clips de LAFAN1, durante 3 horas en una unica A100 por ejecucion. Las configuraciones `-accurate` aplican un decaimiento coseno del learning rate a lo largo de las 3 horas y alcanzan entre 63.200 y 67.208 iteraciones, frente a las 10.694-13.688 iteraciones de las configuraciones estandar. Los checkpoints no incluyen estados de optimizador, por lo que no permiten reanudar el entrenamiento.
 
 ## Capacidades
 
-- Reproducción de movimiento (motion tracking) de 40 clips de LAFAN1 sobre el humanoide Unitree G1 de 29 DoF.
-- Control de política MLP con ventana de observación configurable (`goal_frames`, `hist`).
-- Modelado del mundo con dos alternativas: MLP (8,8 M) y RigidFormer (0,88 M).
-- Evaluación estandarizada mediante la herramienta `ndm-eval`, con salida JSON y grabación en `.npz` para comparación de vídeos.
-- Robustez frente a perturbaciones: evaluación bajo empujes de raíz de 1 m/s y 2 m/s cada 2 s.
-- Carga directa en Python con `torch.load(weights_only=True)` e integración con `ndm_gym.algos`, `ndm_gym.policies.tracking_policy` y `ndm_gym.tasks.tracking`.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües, visión, audio ni modo de razonamiento: es un artefacto de robótica, no un modelo de lenguaje.
+- Seguimiento de movimiento (motion tracking) en el humanoide Unitree G1 de 29 grados de libertad sobre los 40 clips de LAFAN1.
+- Control de politica entrenada por aprendizaje por refuerzo basado en world models (SuperTrack y SuperMimic).
+- Prediccion de dinamica mediante world model (MLP o RigidFormer) para planificacion y evaluacion offline.
+- Evaluacion de robustez frente a perturbaciones: empujes en la raiz de 1 m/s y 2 m/s cada 2 s.
+- Grabacion de transiciones para benchmarks offline de world models (`ndm_gym.wmbench.collect`).
+- Exportacion de videos de evaluacion (`--record` y `tools/compare_videos.py`).
+- No soporta generacion de texto, codigo, vision, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigación en motion tracking de humanoides: usar los checkpoints como línea base reproducible para comparar nuevas políticas o modelos del mundo contra SuperTrack y SuperMimic con las mismas semillas y métricas.
-- Estudio comparativo de modelos del mundo: enfrentar MLP (8,8 M) contra RigidFormer (0,88 M) en el mismo benchmark para medir el compromiso entre capacidad y coste computacional (MPJPE de 20,0 mm frente a 21,0 mm en SuperTrack, con 10 veces menos parámetros en RigidFormer).
-- Evaluación de robustez: reproducir los tests de empujes de raíz a 1 m/s y 2 m/s cada 2 s para analizar la degradación de la política bajo perturbaciones (por ejemplo, 7,7 clips fallidos con SuperTrack-MLP a 1 m/s frente a 5,3 con SuperTrack-RF).
-- Docencia y divulgación en robótica: el flujo `scripts/setup.sh` + `ndm-eval` permite montar un entorno completo con los movimientos y el G1 descargados en `data/`, útil para prácticas guiadas.
-- Desarrollo de pipelines de evaluación: integrar `ndm-eval` con salida JSON en sistemas de CI para detectar regresiones al modificar políticas o modelos del mundo.
-- Análisis de vídeo comparativo: usar `tools/compare_videos.py` sobre las grabaciones `.npz` para inspeccionar cualitativamente el comportamiento de cada configuración y semilla.
-- Reproducción de resultados publicados: cada carpeta contiene los checkpoints exactos detrás de los resultados del benchmark, lo que permite verificar las tablas publicadas sin reentrenar.
+- Reproduccion de resultados del leaderboard: cargar los checkpoints `-accurate` y ejecutar `ndm-eval` para verificar las metricas publicadas (retorno normalizado, MPJPE, error de angulo articular) con las semillas 7, 8 y 9.
+- Comparacion de world models: evaluar MLP frente a RigidFormer sobre las mismas ventanas de replay grabadas con la politica `supertrack-mlp-recording/seed7.pt`, midiendo el coste computacional frente a Steel.
+- Investigacion en control de humanoides: usar las politicas SuperTrack y SuperMimic como linea base para nuevos algoritmos de RL basado en modelos sobre el Unitree G1.
+- Estudio de robustez ante perturbaciones: analizar el porcentaje de clips fallidos bajo empujes de 1 y 2 m/s para caracterizar la estabilidad de cada algoritmo.
+- Generacion de datos offline para entrenamiento de world models: recolectar transiciones con `python -m ndm_gym.wmbench.collect` a partir de la politica de grabacion.
+- Analisis de ablated configurations: comparar configuraciones estandar (12.000-13.700 iteraciones) frente a `-accurate` (63.000-67.000 iteraciones) para estudiar el efecto del presupuesto de entrenamiento.
+- Validacion de pipelines de simulacion: integrar los checkpoints en el entorno `ndm-gym` para pruebas de regresion de controladores antes de desplegar en hardware.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para G1 / LAFAN1 motion tracking (media ± desviación estándar sobre tres semillas; cada semilla promedia tres evaluaciones estándar, salvo las filas de empujes que usan un único test):
+World model MLP, configuraciones seleccionadas (semillas 1-3, media ± desviacion tipica):
 
-| Metrica | SuperTrack (MLP) | SuperMimic (MLP) | SuperTrack-RF | SuperMimic-RF |
-|---|---|---|---|---|
-| Retorno normalizado | 0,832 ± 0,009 | 0,824 ± 0,013 | 0,832 ± 0,003 | 0,804 ± 0,007 |
-| Clips fallidos (de 40) | 0,9 ± 0,8 | 1,2 ± 1,2 | 0,4 ± 0,5 | 0,8 ± 0,4 |
-| MPJPE relativo a la raíz (mm) | 20,0 ± 0,7 | 28,4 ± 0,5 | 21,0 ± 1,3 | 33,1 ± 0,5 |
-| Error de ángulo articular (grados) | 2,32 ± 0,06 | 4,89 ± 0,03 | 2,24 ± 0,05 | 6,05 ± 0,62 |
-| Clips fallidos con empujes de 1 m/s cada 2 s | 7,7 ± 2,3 | 1,7 ± 0,6 | 5,3 ± 1,2 | 1,3 ± 0,6 |
-| Clips fallidos con empujes de 2 m/s cada 2 s | 24,7 ± 1,2 | 9,3 ± 1,2 | 24,3 ± 3,1 | 9,0 ± 2,0 |
+| Metrica | SuperTrack | SuperMimic |
+|---|---|---|
+| Retorno normalizado | 0,832 ± 0,009 | 0,824 ± 0,013 |
+| Clips fallidos (de 40) | 0,9 ± 0,8 | 1,2 ± 1,2 |
+| MPJPE relativo a la raiz (mm) | 20,0 ± 0,7 | 28,4 ± 0,5 |
+| Error de angulo articular (grados) | 2,32 ± 0,06 | 4,89 ± 0,03 |
+| Clips fallidos con empujes de 1 m/s cada 2 s | 7,7 ± 2,3 | 1,7 ± 0,6 |
+| Clips fallidos con empujes de 2 m/s cada 2 s | 24,7 ± 1,2 | 9,3 ± 1,2 |
 
-No se han publicado en la información disponible resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K u otros), por no ser aplicables a este artefacto.
+World model RigidFormer, configuraciones finales con todas las opciones de velocidad (semillas 7-9):
+
+| Metrica | SuperTrack-RF | SuperMimic-RF |
+|---|---|---|
+| Retorno normalizado | 0,832 ± 0,003 | 0,804 ± 0,007 |
+| Clips fallidos (de 40) | 0,4 ± 0,5 | 0,8 ± 0,4 |
+| MPJPE relativo a la raiz (mm) | 21,0 ± 1,3 | 33,1 ± 0,5 |
+| Error de angulo articular (grados) | 2,24 ± 0,05 | 6,05 ± 0,62 |
+| Clips fallidos con empujes de 1 m/s cada 2 s | 5,3 ± 1,2 | 1,3 ± 0,6 |
+| Clips fallidos con empujes de 2 m/s cada 2 s | 24,3 ± 3,1 | 9,0 ± 2,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los componentes (política de 9,1 M y modelo del mundo de 8,8 M o 0,88 M de parámetros) la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
-- GPU de entrenamiento de referencia: una única NVIDIA A100 por ejecución, con 3 horas de cómputo por run.
-- GPU recomendadas para inferencia: cualquier GPU NVIDIA con soporte CUDA; no se especifican modelos concretos en la información disponible.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna, dado el reducido número de parámetros; no se detalla el modelo mínimo.
-- Opciones de despliegue: el flujo oficial es el repositorio `ndm-gym` con `scripts/setup.sh`, `ndm-eval` y carga en Python vía `torch.load`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: reducida; los checkpoints individuales ocupan entre 45,6 MB (`-accurate`) y 71,5 MB (`recording`), por lo que caben en cualquier GPU consumer.
+- GPU recomendadas: no se especifican requisitos minimos; el entrenamiento se realizo en una A100 por ejecucion durante 3 horas.
+- Cabe en GPU consumer: si, dado el tamano de los checkpoints (decenas de MB).
+- Opciones de despliegue: el proyecto usa el entorno Python `ndm-gym` con `ndm-eval` y `torch.load`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NDM Gym (SuperTrack-MLP) | Política 9,1 M + WM 8,8 M | No aplica (`goal_frames`/`hist`) | Retorno 0,832; MPJPE 20,0 mm; 0,9 clips fallidos de 40 | `ndm-gym-weights` (CC BY-NC-ND 4.0 por LAFAN1) | Hugging Face `frankzydou/ndm-gym` |
-| NDM Gym (SuperTrack-RF) | Política 9,1 M + WM 0,88 M | No aplica (`goal_frames`/`hist`) | Retorno 0,832; MPJPE 21,0 mm; 0,4 clips fallidos de 40 | `ndm-gym-weights` (CC BY-NC-ND 4.0 por LAFAN1) | Hugging Face `frankzydou/ndm-gym` |
-| Otras políticas de motion tracking para G1 | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la información proporcionada de modelos comparables de terceros con métricas equiparables sobre el mismo benchmark; la comparativa interna entre variantes del propio NDM Gym es la única sustentada por datos.
+No disponible. El repositorio no incluye comparativas con otros modelos de world models o politicas de motion tracking mas alla de la comparacion interna entre SuperTrack y SuperMimic y entre world models MLP y RigidFormer.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos de `g1_lafan1_tracking/` heredan CC BY-NC-ND 4.0 de LAFAN1 (© 2018 Ubisoft Entertainment), por lo que solo se permite investigación no comercial y no se autorizan obras derivadas de los pesos.
-- La licencia de los pesos no es la MIT del código de NDM Gym; cada carpeta sigue los términos de los datos con los que se entrenó.
-- Los checkpoints no incluyen estados del optimizador: no se puede reanudar el entrenamiento desde ellos.
-- Dominio muy acotado: solo cubre el benchmark G1 / LAFAN1 motion tracking; no hay pesos publicados para otros benchmarks en el momento de la información.
-- Dependencia del robot objetivo: los pesos están entrenados para el Unitree G1 de 29 DoF; no son transferibles directamente a otras morfologías.
-- Robustez limitada bajo perturbaciones fuertes: con empujes de 2 m/s cada 2 s, entre 9,0 y 24,7 clips de 40 fallan según configuración.
-- Sin datos publicados sobre sesgos, alucinación o comportamiento fuera de distribución más allá de los tests de empujes.
-- Sin métricas de latencia o throughput en producción.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de adopción comunitaria ni validación externa.
-- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento multi-paso.
+- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, codigo, vision ni multilingues.
+- Los checkpoints no incluyen estados de optimizador, por lo que no se puede reanudar el entrenamiento desde ellos.
+- Los pesos estan ligados a la simulacion del Unitree G1 (29 DoF) y al conjunto LAFAN1; no se garantiza su transferencia a otros robots o tareas.
+- Licencia personalizada `ndm-gym-weights`: es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
+- Los resultados se obtienen con 3 semillas por configuracion; la varianza en algunas metricas (clips fallidos bajo empujes) es elevada.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un proyecto de investigacion reciente sin validacion externa amplia.
+- No se proporcionan datos de sesgo ni de alucinacion porque no aplican a un modelo de control; el riesgo principal es el sobreajuste al simulador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/frankzydou/ndm-gym
-- Repositorio NDM Gym: https://github.com/Frank-ZY-Dou/ndm-gym
-- Resultados del benchmark: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/g1_lafan1_tracking/results.md
-- Resultados (sección README): https://github.com/Frank-ZY-Dou/ndm-gym#-results
-- Dataset LAFAN1 (Ubisoft La Forge): https://github.com/ubisoft/ubisoft-laforge-animation-dataset
-- Licencia de los pesos: https://huggingface.co/frankzydou/ndm-gym/blob/main/LICENSE
+- Repositorio GitHub: https://github.com/Frank-ZY-Dou/ndm-gym
+- Resultados G1 / LAFAN1: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/g1_lafan1_tracking/results.md
+- Resultados Steel: https://github.com/Frank-ZY-Dou/ndm-gym/blob/main/benchmarks/steel/results.md
+- README con resultados: https://github.com/Frank-ZY-Dou/ndm-gym#-results

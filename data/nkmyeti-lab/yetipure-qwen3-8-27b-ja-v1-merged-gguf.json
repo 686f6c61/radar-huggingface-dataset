@@ -5,7 +5,7 @@
   "author": "nkmyeti-lab",
   "url": "https://huggingface.co/nkmyeti-lab/yetipure-qwen3.8-27b-ja-v1-merged-gguf",
   "created_at": "2026-12-12T17:23:02.000Z",
-  "updated_at": "2026-12-13T09:41:23.000Z",
+  "updated_at": "2026-12-13T13:02:58.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 980,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

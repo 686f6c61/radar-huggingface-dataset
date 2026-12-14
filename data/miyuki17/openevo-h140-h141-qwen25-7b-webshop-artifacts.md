@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje independiente, sino un **archivo histórico de artefactos científicos**: 24 adaptadores SD-LoRA/PEFT (48 archivos safetensors) derivados de los experimentos OpenEvo H1.40 y H1.41, todos ellos construidos sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. El autor, miyuki17, publica estos adaptadores con fines de reproducibilidad y auditoría byte a byte, no como un modelo listo para uso en producción.
+`miyuki17/openevo-h140-h141-qwen25-7b-webshop-artifacts` es un archivo de artefactos cientificos, no un modelo independiente. Contiene 24 adaptadores PEFT de tipo SD-LoRA (48 ficheros safetensors en total) generados en los experimentos H1.40 y H1.41 del proyecto OpenEvo, todos ellos sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. El repositorio ocupa 3,0 GB y se publica con el objetivo declarado de reproducibilidad byte a byte y auditoria posterior.
 
-El proyecto OpenEvo parece investigar mecanismos de actualización y transferencia de conocimiento en modelos de lenguaje mediante adaptadores de bajo rango (LoRA) aplicados a tareas de compra en línea (WebShop). Sin embargo, el propio autor advierte que H1.41 fue un *magnitude screen* (prueba de magnitud del mecanismo actualizador) y que su reconciliación formal quedó marcada como `MEASUREMENT_INVALID`, por lo que estos pesos **no deben interpretarse como un resultado de eficacia exitoso**. El repositorio es, en esencia, un registro verificable de estados intermedios de entrenamiento, con manifiestos SHA256 y metadatos de procedencia.
+El autor (miyuki17) documenta explicitamente que estos pesos no deben interpretarse como una demostracion de eficacia de OpenEvo: la reconciliacion formal de H1.41 marca el selector como `MEASUREMENT_INVALID`, y las afirmaciones de adquisicion, retencion, preservacion, T2 y multigeneracion de H1.40 quedaron sin evaluar. El propio repositorio se clasifica como `LEGACY_UNRESOLVED` y no redistribuye los pesos base de Qwen, las trayectorias originales, los JSONL de replay, el estado del optimizador/RNG ni los datasets.
 
-Para cualquier uso práctico, es necesario obtener por separado los pesos del modelo base Qwen2.5-7B-Instruct (licencia Apache-2.0) y cargar los adaptadores mediante la librería PEFT. No se redistribuyen los pesos base, ni los datasets, ni el código fuente de OpenEvo.
+Su relevancia es, por tanto, forense y metodologica: sirve para auditar un experimento concreto de adaptacion sobre Qwen2.5-7B en el entorno WebShop, no para desplegar un asistente o un agente en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores SD-LoRA/PEFT sobre Qwen2.5-7B-Instruct (Transformer decoder) |
-| Parametros totales | No disponible (el adaptador añade un número reducido de parámetros; el modelo base tiene 7.6B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | 32 768 tokens (heredada del modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | No aplicable (los adaptadores se publican en safetensors de precisión completa; el modelo base admite cuantización) |
-| Idiomas soportados | Inglés (según metadatos del repositorio; el modelo base soporta múltiples idiomas) |
-| Licencia | `other` (archivo mixto de artefactos científicos; el modelo base es Apache-2.0) |
-| Formato de pesos | safetensors (adaptadores PEFT) |
+| Arquitectura | Adaptadores SD-LoRA/PEFT sobre transformer Qwen2.5-7B-Instruct (arquitectura del base no detallada en la informacion disponible) |
+| Parametros totales | No disponible (el base Qwen2.5-7B-Instruct tiene 7,6B; el repositorio solo contiene adaptadores) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | No disponible; los artefactos son safetensors en precision de entrenamiento |
+| Idiomas soportados | zh, en (segun tags de la model card; el campo `language` de HF solo lista en) |
+| Licencia | other (el base Qwen2.5-7B-Instruct se identifica como Apache-2.0; el archivo usa `other` por ser un registro cientifico mixto) |
+| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors` y `openevo_sd_lora_state.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente **adaptadores de tipo SD-LoRA** (una variante de LoRA con posible descomposición en sub-espacios) entrenados sobre el modelo base Qwen2.5-7B-Instruct. No se incluyen los pesos del modelo base, ni los datos de entrenamiento, ni el código fuente de OpenEvo. Según la model card, los adaptadores provienen de dos fases experimentales:
+El repositorio no entrena un modelo desde cero: publica estados de adaptadores SD-LoRA (PEFT) aplicados sobre `Qwen/Qwen2.5-7B-Instruct`, con identidad de contenido base registrada como `0c32faf81d8f2f83cf79860d2a48111f166348d6dd38cd348576d8b3a0141c1e`. Se distribuyen 24 directorios de adaptador: 8 estados secuenciales G2 de la ejecucion `phase-h140-g2-r2-20260820` (procedentes de `formal-g2-training-retry12`), 8 estados `C0_exact_h140` y 8 estados `C1_reset_magnitude` de la ejecucion `phase-h141-magnitude-screen-20260821`.
 
-- **H1.40**: 8 estados secuenciales de entrenamiento de adaptadores G2 (generación 2) procedentes de la ejecución `phase-h140-g2-r2-20260820` y del sub-entrenamiento `formal-g2-training-retry12`. Se registró que el entrenamiento pasó estructuralmente, pero no se evaluaron adquisición, retención, preservación, T2 ni generaciones múltiples.
-- **H1.41**: 16 estados adicionales (8 `C0_exact_h140` y 8 `C1_reset_magnitude`) de un *magnitude screen* del mecanismo actualizador. La reconciliación formal marcó estos resultados como `MEASUREMENT_INVALID`, por lo que no constituyen evidencia de eficacia.
-
-Cada directorio de adaptador contiene `adapter_config.json`, `adapter_model.safetensors`, `openevo_sd_lora_state.json` y `openevo_sd_lora_state.safetensors`. El manifiesto de publicación (`provenance/publication-manifest.json`) registra rutas, tamaños, SHA256 y comprobaciones estructurales de cada archivo.
+Cada directorio de adaptador incluye `adapter_config.json`, `adapter_model.safetensors`, `openevo_sd_lora_state.json` y `openevo_sd_lora_state.safetensors`. El manifiesto de nivel superior (`provenance/publication-manifest.json`) registra ruta relativa original, tamano, SHA256 y comprobacion estructural de cabecera safetensors de cada fichero. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. H1.41 se describe como una criba de magnitud del mecanismo actualizador, no como una prueba de transferencia a tareas nuevas, y su selector quedo marcado como `MEASUREMENT_INVALID`.
 
 ## Capacidades
 
-- **No es un modelo autónomo**: los adaptadores requieren cargarse sobre Qwen2.5-7B-Instruct mediante PEFT.
-- **Capacidades del modelo base**: el modelo base Qwen2.5-7B-Instruct ofrece generación de texto, razonamiento, código, matemáticas, tool calling y soporte multilingüe (aunque el repositorio declara solo inglés).
-- **Capacidades específicas de los adaptadores**: no documentadas. El propósito experimental parece relacionado con tareas de compra en línea (WebShop), pero no hay evidencia de rendimiento funcional.
-- **Reproducibilidad**: los adaptadores permiten reproducir exactamente los estados intermedios de los experimentos H1.40 y H1.41, gracias a los manifiestos SHA256.
+- No es un modelo autonomo: las capacidades efectivas dependen del modelo base `Qwen/Qwen2.5-7B-Instruct` sobre el que se cargue el adaptador.
+- Los adaptadores estan asociados al entorno WebShop y a tareas de artefactos historicos (`historical-artifact`), segun los tags del repositorio.
+- Soporte de tool calling, function calling y agentes: no disponible como capacidad verificada en la informacion proporcionada; depende del base y no hay evaluacion publicada aqui.
+- Capacidades multilingues: tags zh y en; el campo `language` de Hugging Face solo declara en.
+- Modo thinking, vision o audio: no disponible.
+- Carga mediante PEFT contra el base fijado por hash; el estado historico exacto se determina por la ruta del adaptador elegida y los hashes del manifiesto.
 
 ## Casos de uso
 
-- **Auditoría científica y reproducibilidad**: investigadores pueden verificar los hashes SHA256 de cada adaptador y reproducir los estados exactos de los experimentos OpenEvo, lo que permite auditar la metodología y los resultados.
-- **Estudio de mecanismos de actualización en modelos de lenguaje**: los adaptadores de H1.41 (C0 y C1) permiten analizar cómo varía la magnitud de las actualizaciones de pesos en un escenario controlado, aunque los resultados sean inválidos como prueba de eficacia.
-- **Investigación sobre adaptadores LoRA en tareas de compra en línea**: los estados de H1.40 pueden servir como punto de partida para estudiar el comportamiento de adaptadores en el entorno WebShop, siempre que se respete la advertencia de que no hay evaluación de eficacia.
-- **Desarrollo de pipelines de verificación de integridad**: el esquema de publicación con manifiestos y verificación posterior puede servir como modelo para otros repositorios de artefactos de entrenamiento.
-- **Comparación de estrategias de entrenamiento de adaptadores**: los 24 estados permiten comparar diferentes configuraciones (secuencial vs. reset de magnitud) en términos de estructura de pesos, aunque no de rendimiento.
-- **Formación en uso de PEFT**: el repositorio es un ejemplo práctico de cómo cargar adaptadores LoRA sobre un modelo base, útil para fines educativos.
+- Auditoria de reproducibilidad cientifica: cargar cada adaptador contra el base fijado por el hash `0c32faf8...` y verificar que los SHA256 del manifiesto coinciden, para reconstruir el estado exacto de H1.40 y H1.41 en una revision posterior.
+- Analisis forense de experimentos fallidos: inspeccionar los estados `C0_exact_h140` y `C1_reset_magnitude` para estudiar por que el selector de H1.41 se marco como `MEASUREMENT_INVALID`, comparando magnitudes de actualizacion entre ambos brazos.
+- Estudio de tecnicas SD-LoRA: usar los 24 estados como corpus de referencia para medir como evolucionan los deltas de adaptador a lo largo de 8 pasos secuenciales de entrenamiento G2.
+- Comparacion de metodos de actualizacion: contrastar el brazo de reinicio de magnitud frente al brazo exacto sobre el mismo base y el mismo entorno WebShop, con el manifiesto como control de integridad.
+- Docencia e investigacion en adaptacion eficiente: emplear el archivo como ejemplo documentado de publicacion de artefactos con procedimiento de verificacion (lectura de vuelta desde Hugging Face y recalculo de SHA256 antes de aceptar la publicacion).
+- Trazabilidad de linaje de modelos: enlazar cada adaptador con su ejecucion de origen (`phase-h140-g2-r2-20260820`, `phase-h141-magnitude-screen-20260821`) y con la gobernanza `mykcs/openevo-experiment@bb57c88...` para reconstruir la cadena de custodia.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes desplegados ni ninguna aplicacion de cara al usuario: el propio autor advierte de que no es un modelo independiente ni una prueba de eficacia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que H1.40 no evaluó adquisición, retención, preservación, T2 ni generaciones múltiples, y que H1.41 fue un *magnitude screen* con reconciliación `MEASUREMENT_INVALID`. Por tanto, no existen métricas de rendimiento (MMLU, HumanEval, GSM8K, etc.) asociadas a estos adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las afirmaciones de adquisicion, retencion, preservacion, T2 y multigeneracion de H1.40 quedaron sin evaluar, y que la reconciliacion de H1.41 marca el selector como `MEASUREMENT_INVALID`.
 
 ## Requisitos de hardware
 
-- **Modelo base**: Qwen2.5-7B-Instruct requiere aproximadamente 15 GB de VRAM en FP16 para inferencia. Con cuantización (por ejemplo, 4-bit) puede ejecutarse en GPUs con 8 GB de VRAM.
-- **Adaptadores**: los adaptadores PEFT añaden una sobrecarga mínima de memoria (del orden de cientos de MB), por lo que los requisitos de hardware son esencialmente los del modelo base.
-- **GPUs recomendadas**: para inferencia con el modelo base en FP16, una GPU con al menos 16 GB de VRAM (RTX 4090, A100 40GB, etc.). Para cuantización 4-bit, una RTX 3080/3090 o similar con 10-12 GB puede ser suficiente.
-- **Opciones de despliegue**: vLLM, llama.cpp, Ollama, TGI, o cualquier framework que soporte PEFT (transformers + peft).
-- **Latencia y throughput**: no disponibles para este repositorio específico; dependerán del hardware y del modelo base.
+- VRAM estimada para inferencia: no disponible para los adaptadores en si; al cargar sobre el base Qwen2.5-7B-Instruct en BF16 se situa en torno a 15-16 GB de pesos, mas overhead de contexto y KV cache (estimacion orientativa, no publicada en la informacion proporcionada).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del base, cabria en A100 40GB, H100 80GB y, con cuantizacion, en RTX 4090 24GB.
+- Cabe en GPU de consumo: si, con el base cuantizado (por ejemplo, 4 bits) en tarjetas de 24 GB; los adaptadores anaden una fraccion minima de memoria.
+- Opciones de despliegue: carga de adaptadores mediante PEFT contra el base fijado; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables en el mismo repositorio o en la misma línea de investigación (OpenEvo). Los adaptadores son específicos de un experimento concreto y no existe una familia de modelos públicos equivalente. Como referencia, el modelo base Qwen2.5-7B-Instruct se puede comparar con otros modelos de 7B como Llama 3.1 8B o Mistral 7B, pero los adaptadores aquí publicados no alteran esa comparativa de forma significativa.
-
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen2.5-7B-Instruct (base) | 7.6B | 32 768 | Apache-2.0 | Modelo base sobre el que se aplican los adaptadores |
-| Llama 3.1 8B Instruct | 8B | 128 000 | Llama 3.1 Community License | Alternativa de tamaño similar |
-| Mistral 7B Instruct | 7.3B | 32 768 | Apache-2.0 | Alternativa de tamaño similar |
+| Aspecto | Este archivo (OpenEVO H1.40/H1.41) | Qwen2.5-7B-Instruct (base) | Otros archivos de adaptadores PEFT |
+|---|---|---|---|
+| Tipo | Archivo de 24 adaptadores SD-LoRA | Modelo completo instruct | Adaptadores LoRA genericos |
+| Parametros | No disponible (solo adaptadores) | 7,6B | Variable |
+| Contexto | Heredado del base (no disponible aqui) | No disponible en la informacion proporcionada | Depende del base |
+| Rendimiento | Sin evaluacion valida (`MEASUREMENT_INVALID`) | Publicado por el autor del base | Habitualmente sin evaluacion |
+| Licencia | other | Apache-2.0 | Variable |
+| Disponibilidad | Publico en Hugging Face, 0 descargas, 0 likes | Publico en Hugging Face | Variable |
 
 ## Limitaciones y advertencias
 
-- **No es un modelo funcional**: este repositorio no contiene un modelo completo ni un adaptador listo para uso en producción. Es un archivo de artefactos experimentales.
-- **Resultados inválidos**: los adaptadores de H1.41 tienen reconciliación `MEASUREMENT_INVALID`; no deben interpretarse como evidencia de eficacia del mecanismo OpenEvo.
-- **Falta de evaluación**: H1.40 no evaluó las métricas clave de adquisición, retención, preservación, T2 ni generaciones múltiples.
-- **Licencia ambigua**: el repositorio usa `license: other` porque es un archivo mixto; no se infiere licencia para el código fuente de OpenEvo (que no se redistribuye). El modelo base es Apache-2.0, pero los adaptadores pueden tener restricciones adicionales no especificadas.
-- **Idioma limitado**: los metadatos declaran solo inglés, aunque el modelo base soporta más idiomas.
-- **Riesgo de alucinación y sesgos**: al ser un adaptador sobre Qwen2.5-7B-Instruct, hereda los sesgos y limitaciones del modelo base, pero no hay información específica sobre los adaptadores.
-- **Dependencia de la integridad**: el uso correcto requiere verificar los SHA256 y cargar los adaptadores sobre el modelo base exacto (identidad de contenido `0c32faf81d8f2f83cf79860d2a48111f166348d6dd38cd348576d8b3a0141c1e`).
+- No es un modelo independiente: requiere descargar por separado `Qwen/Qwen2.5-7B-Instruct` y verificar el hash de contenido base `0c32faf81d8f2f83cf79860d2a48111f166348d6dd38cd348576d8b3a0141c1e`.
+- Los resultados cientificos no son validos como evidencia de eficacia: H1.41 esta marcado como `MEASUREMENT_INVALID` y H1.40 dejo sin evaluar adquisicion, retencion, preservacion, T2 y multigeneracion.
+- Clasificacion del propio autor: `LEGACY_UNRESOLVED`, con retencion `PRESERVE_PENDING_RESOLUTION`; el estado canonico es `unresolved`.
+- Licencia `other`: es un registro cientifico mixto y no infiere licencia para el codigo fuente de OpenEvo, que no se redistribuye. Revisar los terminos antes de cualquier uso comercial.
+- El campo `language` de Hugging Face solo declara en, mientras que los tags incluyen zh; la cobertura real de idiomas no esta verificada.
+- No se publican trayectorias originales, JSONL de replay, estado de optimizador/RNG, W&B ni datasets, por lo que no es posible reproducir el entrenamiento completo solo con este repositorio.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al depender del base Qwen2.5-7B-Instruct, hereda los sesgos y limitaciones de este.
+- Los bytes publicados no se reemplazan bajo la misma ruta; las correcciones se anaden en commits posteriores, lo que exige fijar revisiones concretas para auditoria.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/miyuki17/openevo-h140-h141-qwen25-7b-webshop-artifacts)
-- [Repositorio relacionado: openevo-qwen25-7b-webshop-sd-lora](https://huggingface.co/miyuki17/openevo-qwen25-7b-webshop-sd-lora)
-- [Repositorio relacionado: openevo-adapter-archive](https://huggingface.co/miyuki17/openevo-adapter-archive)
-- [Modelo base Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct)
+- Repositorio en Hugging Face: https://huggingface.co/miyuki17/openevo-h140-h141-qwen25-7b-webshop-artifacts
+- Coleccion OpenEvo WebShop: https://huggingface.co/collections/miyuki17/openevo-webshop-6a91a3b9f4b19ace3f777e30
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Gobernanza del experimento: `mykcs/openevo-experiment@bb57c88eb5de3036dee3ea9b095bc550dd6882c8`
+- Estandar de lenguaje: `mykcs/openevo-experiment@a1994980f16a922374f25442a599031825b2cf03`

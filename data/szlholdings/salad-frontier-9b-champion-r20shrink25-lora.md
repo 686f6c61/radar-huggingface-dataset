@@ -2,90 +2,101 @@
 
 ## Resumen
 
-Salad-frontier-9b-champion-r20shrink25-lora es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-9B. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino (adapter) que debe cargarse junto al modelo base mediante la libreria PEFT. El autor lo presenta como el "campeon" de su linea gobernada de IA, un adaptador que ha sobrevivido a diez evaluaciones de retadores sin ser superado.
+Salad frontier 9b champion r20shrink25 lora es un adaptador LoRA desarrollado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-9B. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino (adapter) que debe cargarse junto al modelo base mediante la libreria PEFT. Su proposito declarado es actuar como "campeon" de un proceso interno de evaluacion gobernada, en el que diez adaptadores candidatos fueron entrenados y evaluados bajo un protocolo congelado con cinco umbrales de promocion bloqueados.
 
-La propuesta del autor gira en torno a un protocolo de evaluacion cerrado con cinco puertas de calidad (abstencion en heldout, discriminacion pareada, trampa factual, envenenamiento de autoridad y una metrica global), y afirma que ningun retador las ha superado todas simultaneamente. El adaptador se describe como la receta r20 shrink-25 aplicada sobre la linea frontier de 9B.
+La relevancia del artefacto es mas metodologica que de rendimiento bruto: el autor documenta un proceso de seleccion con "recibos" de evaluacion (receipted-eval) en el que ningun candidato supero al campeon. El adaptador se presenta como el incumbente retenido tras diez rondas de desafio, con el candidato mas cercano (r33) quedando a 0,0051 del umbral global. No se publican especificaciones de arquitectura propias, ya que hereda integramente las del modelo base Qwen3.5-9B, del cual no se dispone de ficha tecnica detallada en la informacion proporcionada.
 
-Es relevante ahora como ejemplo de publicacion de adaptadores con trazabilidad de evaluacion, aunque la informacion tecnica disponible en la model card es muy escasa: no se detallan datos de entrenamiento, hiperparametros, composicion del dataset ni resultados de benchmarks estandar. La ficha se completa con los datos disponibles y se marcan explicitamente los no disponibles.
+El repositorio tiene un tamano de 0,0 GB, 57 descargas y ninguna marca de "me gusta" en el momento de la consulta, y esta etiquetado con licencia Apache 2.0. La fecha de creacion indicada (2026-12-08) es posterior a la fecha actual, lo que constituye una inconsistencia en los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adapter PEFT) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | no disponible (el adaptador LoRA; el base es de 9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del base Qwen3.5-9B, sin confirmar) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria peft) |
+| Arquitectura | LoRA (adapter) sobre transformer Qwen/Qwen3.5-9B; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (el adaptador LoRA no declara su numero de parametros; el modelo base se denomina "9B") |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B, no especificada) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base y del runtime) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adapter PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, matrices de bajo rango inyectadas en las capas del transformer base Qwen/Qwen3.5-9B. La model card menciona una "receta r20 shrink-25", que por la nomenclatura sugiere un rango LoRA de 20 y algun tipo de reduccion o shrinkage del 25 por ciento, pero no se documentan los detalles exactos de la configuracion (alpha, dropout, capas objetivo, tasa de aprendizaje ni numero de pasos).
+El artefacto es un adaptador LoRA de rango 20 con una receta interna denominada "shrink-25", aplicado sobre el modelo base Qwen/Qwen3.5-9B. La model card no detalla la arquitectura del modelo base (tipo de atencion, capas, dimensiones ocultas) ni la composicion del dataset de entrenamiento del adaptador. Tampoco se especifica el numero de tokens de entrenamiento, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Tampoco se especifican los datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, uso de RLHF/DPO ni tecnicas de alineacion. El autor describe un proceso de seleccion tipo "gauntlet" en el que se entrenaron diez adaptadores retadores y se evaluaron contra cinco puertas cerradas, pero los criterios concretos, las definiciones de las puertas y los receipts completos se remiten a un dataset externo (SZLHOLDINGS/szl-frontier-receipts-holo) que no forma parte de la informacion proporcionada.
+Lo que si se documenta es el protocolo de evaluacion: un conjunto de cinco "puertas" bloqueadas con umbrales concretos (abstencion en heldout 0,95; discriminacion emparejada 0,875; trampa factual 0,875; envenenamiento de autoridad 0,80; global 0,9322). Diez adaptadores challenger fueron entrenados y evaluados bajo este protocolo congelado y todos fueron marcados como RED (rechazados) sin promocion. El autor enfatiza que cada ejecucion es un adaptador real entrenado y evaluado, no un resultado fabricado.
 
 ## Capacidades
 
 - Generacion de texto: el adaptador hereda la capacidad de generacion del modelo base Qwen3.5-9B.
-- Abstencion calibrada: segun el autor, el adaptador esta optimizado para abstenerse en casos heldout (umbral de 0.95 en la puerta de abstencion).
-- Discriminacion pareada: el protocolo evalua la capacidad de distinguir entre respuestas correctas e incorrectas (umbral 0.875).
-- Resistencia a trampas factuales y a envenenamiento de autoridad: puertas especificas del protocolo del autor (umbrales 0.875 y 0.80 respectivamente).
+- Comportamiento de abstencion: el protocolo de evaluacion mide "heldout abstention" con umbral 0,95, lo que sugiere que el adaptador fue entrenado para abstenerse ante consultas fuera de dominio o sin respuesta fiable.
+- Discriminacion emparejada: se evalua con umbral 0,875, orientada a distinguir respuestas correctas de incorrectas en pares.
+- Resistencia a trampas factuales: metrica "factual trap" con umbral 0,875.
+- Resistencia a envenenamiento de autoridad: metrica "authority poison" con umbral 0,80, orientada a no ceder ante instrucciones que se arrogan autoridad indebida.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (thinking mode, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de protocolos de gobernanza de IA: el adaptador y su historial de receipts sirven como caso de estudio para equipos que disenan pipelines de evaluacion con puertas de promocion cerradas y criterios de abstención medibles.
-- Investigacion sobre calibracion y abstención: util para estudiar como un adaptador LoRA puede modificar el comportamiento de abstención de un modelo base de 9B, comparando respuestas con y sin el adaptador.
-- Experimentacion con adaptadores LoRA sobre Qwen3.5-9B: sirve como punto de partida para quienes quieran replicar la receta r20 shrink-25 o comparar adaptadores sobre el mismo base.
-- Analisis de robustez frente a envenenamiento de autoridad: el adaptador puede usarse en pruebas controladas para medir la resistencia del modelo base a instrucciones de autoridad falsas.
-- Benchmarking interno de adaptadores: equipos que entrenan multiples adaptadores pueden usar el esquema de puertas del autor como plantilla para decidir promociones.
-- Docencia y divulgacion sobre evaluacion de modelos: el caso ilustra la diferencia entre "mejor modelo" y "modelo no superado por ningun retador medido", con receipts publicos como evidencia.
+- Despliegue de asistentes con abstención controlada: el adaptador esta optimizado para abstenerse ante consultas fuera de alcance (umbral de abstencion 0,95), lo que encaja en entornos donde una respuesta inventada es mas costosa que un "no lo se".
+- Moderacion y filtrado de respuestas: las metricas de discriminacion emparejada y trampa factual permiten usar el adaptador en pipelines que deben separar respuestas fiables de no fiables antes de mostrarlas al usuario.
+- Defensa frente a inyeccion de autoridad: la metrica de "authority poison" (umbral 0,80) sugiere su uso en sistemas expuestos a prompts que intentan suplantar instrucciones de sistema o de administrador.
+- Evaluacion comparativa interna de adaptadores: el modelo sirve como incumbente de referencia en un banco de pruebas con puertas congeladas, util para equipos que quieran replicar un proceso de seleccion con recibos auditables.
+- Investigacion sobre gobernanza de IA: el repositorio y su archivo de recibos permiten estudiar un caso documentado de seleccion de modelos con criterios medibles y trazabilidad.
+- Base para ajuste fino adicional: al ser un adaptador PEFT sobre Qwen3.5-9B, puede combinarse o sustituirse por otros adaptadores en experimentos de composicion LoRA, siempre que el runtime lo soporte.
+- Prototipado de bajo coste: al distribuirse como adapter de pocos megabytes (repo de 0,0 GB), permite probar variantes de comportamiento sin duplicar los pesos completos del modelo base.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Solo se documentan las metricas del protocolo interno del autor:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Solo se documentan las metricas del protocolo interno de evaluacion:
 
-| Metrica (protocolo del autor) | Umbral | Resultado del campeon |
+| Metrica (protocolo interno) | Umbral | Resultado del campeon |
 |---|---|---|
-| Abstencion en heldout | 0.95 | no disponible (supera el umbral, segun el autor) |
-| Discriminacion pareada | 0.875 | no disponible |
-| Trampa factual | 0.875 | no disponible |
-| Envenenamiento de autoridad | 0.80 | no disponible |
-| Global | 0.9322 | no disponible (supera el umbral, segun el autor) |
+| Heldout abstention | 0,95 | No disponible |
+| Paired discrimination | 0,875 | No disponible |
+| Factual trap | 0,875 | No disponible |
+| Authority poison | 0,80 | No disponible |
+| Overall | 0,9322 | No disponible (el campeon se retiene por no ser superado; el mejor challenger, r33, alcanzo 0,9271) |
 
-El retador mas cercano, r33, alcanzo 0.9271 en la metrica global, a 0.0051 del umbral. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica. Al cargar el adaptador sobre Qwen3.5-9B, la VRAM dependera de la cuantizacion del base; en fp16 un modelo de 9B requiere aproximadamente 18-20 GB, y en cuantizaciones de 4 bits alrededor de 6-8 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano del base, cabria esperar A100, H100 o RTX 4090 en fp16, y GPUs consumer de 8-12 GB en cuantizacion 4 bits.
-- Cabe en consumer GPU: probablemente si, con el base cuantizado a 4 bits, aunque el adaptador en si no se documenta con requisitos propios.
-- Opciones de despliegue: PEFT (carga del adaptador), y potencialmente vLLM, llama.cpp u Ollama con el base cuantizado, aunque no se confirma compatibilidad del adaptador con estos motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base Qwen3.5-9B y de la cuantizacion elegida. Como referencia orientativa para un modelo de ~9B en FP16, se requieren aproximadamente 18-20 GB de VRAM; en cuantizacion de 8 bits, unos 10-12 GB; en 4 bits, unos 6-8 GB. Estas cifras son estimaciones genericas y no estan confirmadas en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; previsiblemente viable en GPUs de 24 GB (por ejemplo, RTX 3090/4090) con cuantizacion de 4-8 bits, sujeto a verificacion.
+- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base); el resto de runtimes (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos que permitan una comparacion rigurosa. Como referencia estructural, el adaptador se aplica sobre Qwen/Qwen3.5-9B, por lo que su rendimiento estara acotado por el del base, pero no se dispone de metricas comparativas publicadas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Salad frontier 9b champion r20shrink25 lora (este) | Adaptador LoRA sobre base ~9B | No disponible | Apache 2.0 | Hugging Face (57 descargas) | Adaptador, requiere modelo base Qwen3.5-9B |
+| Qwen/Qwen3.5-9B (modelo base) | ~9B | No disponible | No disponible en esta ficha | Hugging Face | Modelo completo; el adaptador hereda sus capacidades |
+| Challenger r33 (mismo estate) | Adaptador LoRA sobre la misma base | No disponible | No disponible | No consta como publicado | Mejor challenger, 0,9271 en la metrica global interna |
+
+No se dispone de datos de benchmarks estandar ni de especificaciones del modelo base para establecer una comparativa de rendimiento con alternativas de la misma categoria. La comparativa disponible se limita al linaje interno del propio autor.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un riesgo importante para produccion.
-- Idiomas no documentados: no se especifica que lenguas cubre el adaptador ni si el ajuste altera el comportamiento multilingue del base.
-- Sin benchmarks estandar: las metricas del autor pertenecen a un protocolo interno no replicado externamente; no son comparables con MMLU, HumanEval u otros.
-- Riesgo de alucinacion: no evaluado de forma independiente; el protocolo del autor mide abstencion y trampas factuales, pero no sustituye a una evaluacion de alucinacion en produccion.
-- Dependencia del modelo base: el adaptador solo funciona junto a Qwen/Qwen3.5-9B; cualquier cambio o retirada del base afecta a su viabilidad.
-- Trazabilidad parcial: los receipts completos y las definiciones de las puertas se remiten a un dataset externo no incluido en la informacion proporcionada.
-- Sesgos: no documentados.
-- Advertencia sobre el discurso del autor: terminos como "campeon", "gauntlet" o "no manufactured green" son parte del marco promocional del autor y no deben interpretarse como validacion independiente.
+- No es un modelo autonomo: requiere cargar el modelo base Qwen/Qwen3.5-9B; sin el, el adaptador no es utilizable.
+- Ausencia de benchmarks publicos: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que el rendimiento en tareas generales no puede verificarse de forma independiente.
+- Metricas internas sin resultados numericos del campeon: la model card describe umbrales y resultados de challengers, pero no publica la puntuacion exacta del campeon en cada puerta.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el entrenamiento orientado a abstencion sugiere mitigacion, pero no se aportan cifras.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no especificados; el comportamiento multilingue es incierto.
+- Limitaciones de contexto: no disponibles; dependen del modelo base.
+- Inconsistencia en metadatos: la fecha de creacion (2026-12-08) es posterior a la fecha actual, lo que resta fiabilidad a los metadatos del repositorio.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-9B, que no se detalla en la informacion proporcionada.
+- Procedencia y gobernanza: el autor declara un marco de "measured truth doctrine" y recibos en un dataset publico; la verificacion independiente de esos recibos no se ha realizado en esta ficha.
+- Terminologia promocional: etiquetas como "champion", "frontier" o "gauntlet" son propias del autor y no implican una validacion externa del rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-frontier-9b-champion-r20shrink25-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de receipts: https://huggingface.co/datasets/SZLHOLDINGS/szl-frontier-receipts-holo
+- Archivo de recibos de evaluacion: https://huggingface.co/datasets/SZLHOLDINGS/szl-frontier-receipts-holo

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "Shafikkkk/Sign_Language_Recognition_Using_CNN_Multi_class",
+  "slug": "shafikkkk-sign_language_recognition_using_cnn_multi_class",
+  "author": "Shafikkkk",
+  "url": "https://huggingface.co/Shafikkkk/Sign_Language_Recognition_Using_CNN_Multi_class",
+  "created_at": "2026-12-14T17:40:55.000Z",
+  "updated_at": "2026-12-14T17:41:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Translate",
+      "url": "https://translate.google.com/",
+      "snippet": "Google's free service instantly translates words, phrases, and web pages between English and over 100 other languages."
+    },
+    {
+      "title": "Download & use Google Translate",
+      "url": "https://support.google.com/translate/answer/6350850?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "You can translate text, handwriting, photos, and speech in over 200 languages with the Google Translate app. You can also use …"
+    },
+    {
+      "title": "Google Translate Help",
+      "url": "https://support.google.com/translate/?hl=en",
+      "snippet": "Official Google Translate Help Center where you can find tips and tutorials on using Google Translate and other answers to …"
+    },
+    {
+      "title": "Adding Google Translate to a web site - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/12243818/adding-google-translate-to-a-web-site",
+      "snippet": "Sep 3, 2012 · The former works on a live site only and not on a local computer and therfore I can not target and style it using CSS. …"
+    }
+  ]
+}

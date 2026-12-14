@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Kitten TTS 2 text es un paquete de datos auxiliares publicado por el usuario dewan-sl en Hugging Face, no un modelo de síntesis de voz propiamente dicho. Contiene los recursos de procesamiento de texto (lexicones, reglas de tokenización, etiquetado gramatical y datos de espeak-ng) que el SDK de React Native de KittenTTS descarga para fonemizar texto exactamente igual que el paquete Python `kittenml` cuando se usan los modelos Kitten TTS 2 Nano, Pico y Mini.
+`dewan-sl/kitten-tts-2-text` no es un modelo de lenguaje generativo, sino un paquete de datos de procesamiento de texto publicado en Hugging Face para el SDK de React Native de KittenTTS. Su funcion es permitir que el SDK de React Native realice la fonemizacion del texto de forma identica al paquete Python `kittenml`, descargando los recursos linguisticos necesarios (lexicones, diccionarios de pronunciacion, tokenizadores y datos de espeak-ng) para los modelos de sintesis de voz Kitten TTS 2 Nano, Pico y Mini.
 
-El repositorio se presenta como un artefacto de soporte para el SDK móvil: incluye lexicones de inglés americano de misaki 0.9.4, CMUdict adaptado al alfabeto de misaki, reglas del tokenizador y etiquetador de spaCy `en_core_web_sm` 3.8.0 exportadas a ONNX en float16, y los datos compilados de espeak-ng 1.52.0. El paquete incluye un `manifest.json` con el tamaño y el sha256 de cada fichero, y los ficheros comprimibles se almacenan en gzip.
+El repositorio contiene ficheros de datos auxiliares (JSON, binarios y versiones comprimidas con gzip) generados por el script `tools/kitten-tts-2-tiny/build_text_pack.py`, junto con un `manifest.json` que lista cada fichero con su tamano y hash SHA-256. Los recursos provienen de proyectos open source consolidados como misaki, CMUdict, spaCy, espeak-ng, unidic-lite y cutlet.
 
-Es relevante para desarrolladores que integren TTS en aplicaciones React Native y necesiten paridad de pronunciación con el pipeline Python de KittenTTS. No contiene pesos de red neuronal de síntesis, sino recursos deterministas de preprocesamiento lingüístico; su tamaño de repositorio reportado es de 0.0 GB, lo que sugiere que los ficheros se cargan de forma diferida o que las métricas de tamaño no están actualizadas.
+Su relevancia radica en que resuelve un problema de paridad de inferencia entre plataformas: garantiza que la conversion texto-a-fonemas en React Native coincida exactamente con la del entorno Python, algo critico para la calidad y consistencia de la sintesis de voz. Conviene senalar que el repositorio aparece con 0.0 GB de tamano y sin descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete de datos de preprocesamiento de texto (no es un modelo neuronal); incluye tokenizador y POS tagger spaCy exportados a ONNX y datos compilados de espeak-ng |
-| Parametros totales | no disponible (no es un modelo de parametros; los pesos ONNX de spaCy son de `en_core_web_sm` en float16) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos ONNX de spaCy se distribuyen en float16) |
-| Idiomas soportados | Inglés americano (lexicones misaki y CMUdict); espeak-ng aporta datos multilingües, pero la cobertura declarada del paquete es el inglés |
-| Licencia | other (compuesta: Apache-2.0 para misaki, BSD-style para CMUdict, MIT para spaCy, GPL-3.0-or-later para espeak-ng) |
-| Formato de pesos | JSON, ONNX (float16) y datos compilados de espeak-ng; ficheros comprimibles en `.gz` |
+| Arquitectura | No aplica (paquete de datos linguisticos para fonemizacion, no un modelo neuronal entrenado) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica; los pesos ONNX de spaCy se distribuyen como float16 |
+| Idiomas soportados | Ingles (misaki US, CMUdict, spaCy), japones (unidic-lite, cutlet) y datos de espeak-ng para otros idiomas |
+| Licencia | other (licencia compuesta por los recursos incluidos: Apache-2.0, BSD, MIT, GPL-3.0-or-later, LGPL-2.1) |
+| Formato de pesos | JSON, binarios y ficheros `.gz`; ONNX para el tokenizador/etiquetador de spaCy |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, sino de un paquete de recursos lingüísticos generado por el script `tools/kitten-tts-2-tiny/build_text_pack.py`. Su función es replicar en el entorno React Native la cadena de fonemización del paquete Python `kittenml`: normalización y tokenización con reglas de spaCy `en_core_web_sm` 3.8.0, etiquetado gramatical mediante una red ONNX en float16, consulta de lexicones de misaki 0.9.4 y CMUdict en el alfabeto de misaki, y respaldo con los datos compilados de espeak-ng 1.52.0.
+No se trata de un modelo entrenado con una arquitectura transformer o similar, sino de un conjunto de datos y recursos de procesamiento de lenguaje natural empaquetados para su descarga en tiempo de ejecucion. El contenido incluye lexicones de misaki 0.9.4 para ingles americano, CMUdict en el alfabeto de misaki, reglas del tokenizador y etiquetador morfologico de spaCy `en_core_web_sm` 3.8.0 (red como ONNX con pesos float16), datos compilados de espeak-ng 1.52.0, entradas y matriz de conexion de unidic-lite 1.0.8 para japones, y tablas de cutlet y de Unicode 15.0.
 
-La innovación técnica es la paridad de comportamiento entre plataformas: al empaquetar las mismas reglas y lexicones que usa el pipeline Python, se evita que la pronunciación difiera entre la SDK móvil y el entorno de referencia. El `manifest.json` con tamaños y hashes sha256 permite verificar la integridad de cada fichero descargado, y el uso de gzip reduce el peso de los recursos que comprimen bien.
+El proceso de generacion es reproducible mediante el script `build_text_pack.py`, y el `manifest.json` documenta tamano y SHA-256 de cada fichero para verificacion de integridad. Los ficheros que comprimen bien se almacenan con extension `.gz`. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones tecnicas de inferencia, ya que el repositorio no entrena ningun modelo.
 
 ## Capacidades
 
-- Fonemización de texto en inglés americano con las mismas reglas que el paquete Python `kittenml`.
-- Tokenización y etiquetado de partes de la oración mediante spaCy `en_core_web_sm` 3.8.0 exportado a ONNX.
-- Consulta de lexicones de misaki 0.9.4 y de CMUdict adaptado al alfabeto de misaki.
-- Respaldo multilingüe mediante los datos compilados de espeak-ng 1.52.0.
-- Verificación de integridad de ficheros mediante `manifest.json` (tamaño y sha256).
-- Descarga diferida de recursos desde el SDK de React Native de KittenTTS.
-- No incluye generación de audio, tool calling, razonamiento ni capacidades de agente.
+- Fonemizacion de texto en ingles americano mediante lexicones de misaki y CMUdict, replicando el comportamiento del paquete Python `kittenml`.
+- Tokenizacion y etiquetado morfologico (part-of-speech) en ingles mediante spaCy `en_core_web_sm` en formato ONNX.
+- Soporte de datos de espeak-ng para fonemizacion en multiples idiomas.
+- Procesamiento de texto en japones mediante unidic-lite y tablas de cutlet.
+- Verificacion de integridad de ficheros mediante `manifest.json` con tamano y SHA-256.
+- Integracion con el SDK de React Native de KittenTTS para los modelos Nano, Pico y Mini.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Integración de TTS en aplicaciones React Native: el SDK descarga este paquete para fonemizar texto antes de invocar los modelos Kitten TTS 2 Nano, Pico o Mini, garantizando que la pronunciación coincida con la del paquete Python.
-- Paridad entre plataformas en pipelines de voz: equipos que generan audio en servidor con `kittenml` y en cliente con React Native pueden usar los mismos lexicones y reglas para evitar discrepancias de pronunciación.
-- Verificación de integridad en despliegues móviles: el `manifest.json` con sha256 permite validar cada recurso descargado en el arranque de la aplicación o en un proceso de CI.
-- Reducción del tamaño de la aplicación: al almacenar los ficheros comprimibles en gzip y descargarlos bajo demanda, se evita empaquetar los lexicones y datos de espeak-ng en el binario inicial.
-- Normalización de texto previa a TTS en inglés americano: tokenización, etiquetado gramatical y expansión de abreviaturas y números mediante las reglas de spaCy y misaki.
-- Investigación sobre fonemización multilingüe: los datos de espeak-ng permiten experimentar con otros idiomas dentro del mismo pipeline, aunque la cobertura declarada del paquete es el inglés.
+- Sintesis de voz en aplicaciones React Native: el SDK descarga este paquete para fonemizar texto en el dispositivo antes de pasarlo a los modelos Kitten TTS 2 Nano, Pico o Mini, garantizando resultados identicos al paquete Python.
+- Paridad entre plataformas en produccion: equipos que despliegan TTS tanto en backend Python como en apps moviles usan estos datos para que la pronunciacion sea consistente entre ambos entornos.
+- Aplicaciones de lectura en voz alta offline: al empaquetar los recursos linguisticos, la app puede funcionar sin conexion una vez descargado el paquete.
+- Asistentes de voz embebidos en movil: la fonemizacion local con spaCy ONNX y misaki reduce la dependencia de servicios remotos y la latencia de red.
+- Soporte multilingue en TTS: los datos de espeak-ng y unidic-lite permiten fonemizar texto en idiomas distintos del ingles dentro de la misma app.
+- Verificacion de integridad en pipelines de distribucion: el `manifest.json` con SHA-256 permite validar que los recursos descargados no se han corrompido en CDN o mirror.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un paquete de datos de preprocesamiento de texto.
-- El consumo de CPU y memoria depende del runtime ONNX que ejecute el tokenizador y el POS tagger de spaCy en float16, y de la carga de los lexicones JSON.
-- Almacenamiento: el tamaño real depende de los ficheros listados en `manifest.json`; la métrica de tamaño del repositorio en Hugging Face figura como 0.0 GB y no es fiable.
-- Despliegue: se integra en el SDK de React Native de KittenTTS y en el paquete Python `kittenml`; no aplica a servidores de inferencia como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica; es un paquete de datos linguisticos, no un modelo neuronal de gran tamano. El unico componente con pesos es el tokenizador/etiquetador de spaCy en ONNX float16, de tamano reducido.
+- GPU recomendadas: no aplica; el procesamiento de texto y la fonemizacion se ejecutan en CPU.
+- Cabe en consumer GPU: no aplica; el paquete esta pensado para ejecutarse en dispositivos moviles y CPU.
+- Opciones de despliegue: descarga directa desde Hugging Face por parte del SDK de React Native de KittenTTS; el componente spaCy ONNX puede ejecutarse con ONNX Runtime.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Paquete | Contenido | Idiomas | Licencia | Formato |
-|---|---|---|---|---|
-| dewan-sl/kitten-tts-2-text | Lexicones misaki, CMUdict, spaCy ONNX, espeak-ng | Inglés americano (con respaldo espeak-ng) | other (Apache-2.0, BSD, MIT, GPL-3.0-or-later) | JSON, ONNX, datos compilados |
-| Paquete Python `kittenml` | Pipeline de referencia de fonemización de KittenTTS | Inglés americano | no disponible | Python |
-| misaki (hexgrad) | Lexicones y reglas G2P para inglés americano | Inglés americano | Apache-2.0 | JSON |
-| espeak-ng | Motor de síntesis y datos fonéticos multilingües | Múltiples | GPL-3.0-or-later | Datos compilados |
-
-No se dispone de datos de rendimiento comparativo entre estos paquetes en la informacion proporcionada.
+No disponible. El repositorio no es un modelo de lenguaje comparable con otros modelos de la misma categoria; es un paquete de datos auxiliares especifico del SDK de KittenTTS.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de TTS: no genera audio por sí mismo; solo prepara texto para los modelos Kitten TTS 2 Nano, Pico y Mini.
-- La licencia es compuesta y no uniforme: espeak-ng se distribuye bajo GPL-3.0-or-later, lo que puede imponer obligaciones de copyleft si se redistribuye el paquete dentro de una aplicación propietaria; conviene revisar cada componente antes de uso comercial.
-- La cobertura declarada es el inglés americano; el respaldo de espeak-ng no garantiza la misma calidad de fonemización en otros idiomas.
-- El repositorio muestra 0 descargas y 0 likes, y el tamaño reportado es 0.0 GB, lo que sugiere que el artefacto podría estar incompleto o que las métricas no reflejan su contenido real.
-- Depende de versiones concretas (misaki 0.9.4, spaCy 3.8.0, espeak-ng 1.52.0); cambios de versión en el SDK pueden romper la paridad de pronunciación.
-- No se han publicado benchmarks ni evaluaciones de calidad de fonemización en la informacion disponible.
-- Riesgo de desactualización: el paquete se generó con un script interno del proyecto y no se documenta un proceso de mantenimiento.
+- No es un modelo de lenguaje: no genera texto, no razona y no debe evaluarse con benchmarks de LLM.
+- La licencia es "other" y agrega componentes con licencias dispares (Apache-2.0, BSD, MIT, GPL-3.0-or-later, LGPL-2.1); el uso comercial debe revisarse componente a componente, especialmente por la presencia de espeak-ng bajo GPL-3.0-or-later.
+- El repositorio aparece con 0.0 GB de tamano y sin descargas ni likes, lo que sugiere que los ficheros pueden no estar subidos o que el paquete esta incompleto en el momento de la consulta.
+- La cobertura linguistica depende de los recursos incluidos: ingles americano y japones estan bien soportados, pero otros idiomas dependen de espeak-ng y su calidad puede variar.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto porque no aplica a un paquete de datos.
+- Depende de la version concreta de los recursos (misaki 0.9.4, spaCy 3.8.0, espeak-ng 1.52.0, unidic-lite 1.0.8); cambios de version en el SDK pueden requerir actualizar el paquete.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dewan-sl/kitten-tts-2-text
 - SDK React Native de KittenTTS: https://github.com/KittenML/KittenTTS-react-native
-- misaki (hexgrad): https://github.com/hexgrad/misaki
-- spaCy models (explosion): https://github.com/explosion/spacy-models
+- misaki: https://github.com/hexgrad/misaki
+- spaCy models: https://github.com/explosion/spacy-models
 - espeak-ng: https://github.com/espeak-ng/espeak-ng
+- unidic-lite: https://github.com/polm/unidic-lite
+- cutlet: https://github.com/polm/cutlet

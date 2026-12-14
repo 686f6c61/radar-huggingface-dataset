@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Accueil - Montpellier - Lycée privé Notre-Dame de la Merci",
-      "url": "https://www.lamerci.com/montpellier/accueil/",
-      "snippet": "COURSE LA MONTPELLIER REINE La Merci remporte le trophée du lycée le plus représenté ! Félicitations aux élèves, parents, …"
-    },
-    {
-      "title": "Lycée privé Notre-Dame de la Merci",
-      "url": "https://www.lamerci.com/",
-      "snippet": "L'Institution Notre-Dame de la Merci accueille plus de 1800 élèves et étudiants sur les sites de Montpellier et de La Grande Motte : La …"
-    },
-    {
-      "title": "Inscriptions - Lycée privé Notre-Dame de la Merci",
-      "url": "https://www.lamerci.com/montpellier/inscriptions/",
-      "snippet": "– le souhait de faire ses études à Notre-Dame de la Merci de la part d’élèves habitant trop loin de Montpellier, – le souhait de trouver …"
-    },
-    {
-      "title": "Les CPGE La Merci - Lycée privé Notre-Dame de la Merci",
-      "url": "https://www.lamerci.com/montpellier/les-cpge-la-merci/",
-      "snippet": "Le lycée Notre-Dame de La Merci a pour mission de lui donner les moyens d’être acteur de sa réussite. Notre pédagogie repose sur …"
-    },
-    {
-      "title": "Accueil - Littoral - Lycée privé Notre-Dame de la Merci",
-      "url": "https://www.lamerci.com/littoral/accueil/",
-      "snippet": "Le Lycée La Merci Littoral en Partenariat avec le Cégep de Saint-Félicien Dans le cadre d’une dynamique croissante de coopération …"
-    }
-  ]
+  "sources": []
 }

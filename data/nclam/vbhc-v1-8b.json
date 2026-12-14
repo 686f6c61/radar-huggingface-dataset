@@ -5,7 +5,7 @@
   "author": "nclam",
   "url": "https://huggingface.co/nclam/vbhc-v1-8b",
   "created_at": "2026-12-12T10:07:28.000Z",
-  "updated_at": "2026-12-12T10:07:35.000Z",
+  "updated_at": "2026-12-14T10:11:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

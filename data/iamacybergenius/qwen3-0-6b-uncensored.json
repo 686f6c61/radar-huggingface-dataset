@@ -24,11 +24,10 @@
     "base_model:quantized:Qwen/Qwen3-0.6B",
     "license:apache-2.0",
     "endpoints_compatible",
-    "region:us",
-    "imatrix"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 402,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",
@@ -41,7 +40,7 @@
   ],
   "is_conversational": true,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

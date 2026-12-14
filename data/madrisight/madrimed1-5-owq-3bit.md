@@ -2,84 +2,87 @@
 
 ## Resumen
 
-madrimed1.5-OWQ-3bit es una cuantización de 3 bits del modelo multimodal madrimed1.5, publicada por el usuario madrisight en Hugging Face. El identificador interno del repositorio apunta a la familia Qwen3-VL, por lo que se trata de un modelo de lenguaje con capacidades de visión construido sobre la arquitectura transformer de Qwen3-VL, aunque el autor no documenta en la model card el modelo base exacto ni los detalles del proceso de cuantización más allá de la etiqueta OWQ (Optimal Weight Quantization) y la precisión de 3 bits.
+Madrimed1.5-OWQ-3bit es una version cuantizada a 3 bits del modelo multimodal medico Madrimed1.5-2B, desarrollado por madrisight. Se trata de un modelo vision-lenguaje basado en la arquitectura Qwen3VLForConditionalGeneration, orientado a tareas de medical VQA (preguntas y respuestas sobre imagenes medicas), con un backbone de lenguaje de 28 capas y un codificador visual de 24 bloques.
 
-El dato objetivo disponible es el número de parámetros almacenados en los pesos safetensors: 1.589.948.416 parámetros, es decir, aproximadamente 1,59 mil millones. El repositorio ocupa 2,7 GB, un tamaño coherente con una cuantización de 3 bits de un modelo de ese orden, que en precisión completa rondaría los 3,2 GB en bf16. La licencia declarada es Apache 2.0.
+La version OWQ-3bit aplica tecnicas de cuantizacion consciente de valores atipicos (Outlier-Aware Weight Quantization) en precision mixta: comprime las capas lineales del modelo de lenguaje a 3 bits con un 1% de columnas mantenidas en FP16, mientras que el codificador visual, los mergers multimodales, los embeddings y el lm_head permanecen en precision completa para preservar detalles diagnosticos finos.
 
-La relevancia de esta ficha es limitada por la escasez de información publicada: la model card se reduce a la línea de licencia, sin descripción, sin datos de entrenamiento, sin benchmarks y sin indicación de idiomas. Cualquier evaluación de capacidades debe hacerse por tanto de forma empírica por parte del usuario, tomando como referencia el comportamiento esperado de la familia Qwen3-VL en su variante de ~1,5-2B parámetros.
+Es relevante porque permite desplegar un modelo medico multimodal de ~1.590 millones de parametros en hardware con recursos limitados (GPU consumer, Apple Silicon o CPU), reduciendo el peso del repositorio a 2,7 GB con una anchura efectiva de 3,38 bits por peso en las capas cuantizadas, sin sacrificar la rama visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (etiqueta qwen3_vl en Hugging Face) |
+| Arquitectura | Transformer multimodal (Qwen3VLForConditionalGeneration) con backbone de lenguaje de 28 capas y codificador visual de 24 bloques |
 | Parametros totales | 1.589.948.416 (~1,59 B) |
-| Parametros activos | No aplica (no es MoE segun los datos disponibles) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 3 bits (OWQ, Optimal Weight Quantization) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | 3 bits (OWQ, precision mixta: 3-bit + 1% FP16 en columnas sensibles a Hessian), group_size=128, escalas asimetricas por grupo, actorder=True, MSE clipping |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (uint8 empaquetado a 3 bits + submatrices FP16 densas) |
 
 ## Arquitectura y entrenamiento
 
-La única información estructural fiable es la etiqueta `qwen3_vl`, que sitúa el modelo dentro de la familia Qwen3-VL de Alibaba: un transformer decoder-only con un codificador visual acoplado para tareas de imagen y texto. El repositorio es una cuantización de 3 bits mediante OWQ, una técnica de cuantización de pesos que busca preservar los canales o elementos más sensibles del modelo asignándoles mayor precisión, lo que suele permitir reducir el tamaño a costa de una degradación controlada de la perplejidad.
+El modelo sigue la arquitectura Qwen3VLForConditionalGeneration, un modelo vision-lenguaje compuesto por un codificador visual de 24 bloques y un backbone de lenguaje de 28 capas. En esta version cuantizada, las capas lineales del lenguaje (`model.language_model.layers[0..27]`) se comprimen a 3 bits mediante OWQ, mientras que el codificador visual (`model.visual.blocks[0..23]`), los mergers (`visual.merger`, `deepstack_merger_list`), los embeddings y el `lm_head` se mantienen en FP16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones técnicas del modelo base. Tampoco se documenta el proceso exacto de cuantización aplicado (grupos, calibración, tratamiento de las capas visuales). Todo ello debe considerarse no disponible.
+El metodo OWQ identifica las columnas de entrada mas sensibles a la cuantizacion mediante la matriz Hessiana de activaciones de calibracion (H = 2X^T X), puntuando cada columna con lambda_j = H_jj * ||W_:,j - Q(W_:,j)||_2^2. El 1% de columnas mas sensibles se permuta al final del orden de eliminacion de Cholesky de GPTQ y se mantiene en FP16 como buffer absorbente de error, mientras el 99% restante se cuantiza a 3 bits. El empaquetado es exacto (8 valores en 3 bytes uint8 sin bits desperdiciados). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen3-VL.
-- Procesamiento de imágenes: la etiqueta qwen3_vl implica soporte de entrada visual junto con texto, aunque el autor no lo detalla.
-- Generación de código y matemáticas: capacidad esperable en la familia Qwen3, sin confirmación documentada.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Capacidades multilingües: los idiomas no están declarados en el repositorio.
-- Modo de razonamiento explícito (etiquetas think): no confirmado para esta variante.
+- Generacion de texto y razonamiento multimodal sobre imagenes medicas.
+- Respuesta a preguntas visuales (medical VQA): descripcion de hallazgos clinicos, interpretacion de radiografias y otras imagenes diagnosticas.
+- Soporte de conversaciones multi-turno mediante plantilla de chat (chat template).
+- Procesamiento conjunto image-text-to-text con alineacion multimodal via vision mergers y DeepStack.
+- Capacidad de ejecucion en CUDA, Apple Silicon MPS y CPU.
+- No se documentan capacidades de tool calling, function calling, agentes ni modo thinking en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Inferencia en hardware de gama baja: con ~1,59 B parámetros en 3 bits y un repositorio de 2,7 GB, el modelo puede cargarse en GPUs de consumo con 4-6 GB de VRAM, lo que permite desplegarlo en portátiles con GPU discreta o en equipos de escritorio modestos.
-- Prototipado de aplicaciones multimodales: la combinación de texto e imagen permite construir demos de descripción de imágenes o extracción de información de documentos sin infraestructura dedicada.
-- Pruebas de cuantización agresiva: útil para investigadores que quieran medir la degradación de un modelo Qwen3-VL de ~1,5B al pasar a 3 bits con OWQ frente a otras técnicas.
-- Procesamiento por lotes en CPU o GPU integrada: el tamaño reducido permite ejecutar tareas de clasificación o resumen de texto en entornos sin acelerador dedicado, aunque con latencia mayor.
-- Evaluación comparativa de familias Qwen3-VL: sirve como punto de referencia de la variante pequeña frente a los modelos de 7B o 30B de la misma familia.
-- Entornos con restricciones de memoria: en despliegues edge o contenedores con límites estrictos de RAM, la huella de 2,7 GB facilita la integración frente a versiones en bf16.
+- Investigacion en medical VQA: evaluacion comparativa de modelos vision-lenguaje en tareas de preguntas y respuestas sobre imagenes clinicas, usando el modelo como referencia cuantizada.
+- Experimentos de compresion de modelos: analisis del impacto de la cuantizacion OWQ a 3 bits en la calidad de respuestas multimodales frente al modelo base en FP16.
+- Prototipado en hardware consumer: despliegue en GPU de gama media o Apple Silicon para pruebas de concepto de asistencia radiologica, aprovechando el peso reducido (~2,7 GB) y la opcion de mantener pesos empaquetados en RAM.
+- Educacion medica: generacion de descripciones de hallazgos en imagenes de ejemplo para material docente, siempre con supervision humana y sin uso diagnostico.
+- Benchmarking de cuantizacion en dominios especializados: comparacion de tecnicas (OWQ, GPTQ, AWQ) sobre un modelo medico con rama visual sensible.
+- Desarrollo de pipelines de inferencia multimodal: integracion en entornos de investigacion con `transformers` y la libreria `metalliger` para evaluar latencia y consumo de memoria en distintos modos de carga (`merge_weights=True/False`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen comparativa externa (grafico de comparacion de Madrimed 1.5 3-bit OWQ) pero no se proporcionan cifras numericas en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 2,5-3,5 GB para los pesos en 3 bits, más overhead de activaciones y KV cache (dependiente de la longitud de contexto, no documentada).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, A100 o H100; cualquier GPU con al menos 6 GB de VRAM debería ser suficiente para contextos moderados.
-- Cabe en GPU de consumo: sí, en modelos con 6 GB o más de VRAM; también es viable en CPU con suficiente RAM.
-- Opciones de despliegue: al estar en safetensors y no en GGUF, requiere frameworks que soporten cuantización de 3 bits en ese formato (por ejemplo, variantes de vLLM o transformers con kernels compatibles); no se garantiza compatibilidad directa con llama.cpp u Ollama sin conversión.
+- VRAM estimada: el repositorio ocupa 2,7 GB en disco; con `merge_weights=False` los pesos se mantienen empaquetados a 3 bits en memoria (~1,6 B parametros a 3,38 bits/peso mas las capas FP16 no cuantizadas), reduciendo el pico de RAM frente a la reconstruccion a FP16.
+- Con `merge_weights=True` los pesos se reconstruyen a FP16 nativo al cargar, lo que incrementa el uso de memoria (~3,2 GB solo de pesos FP16) pero permite inferencia mas rapida con kernels estandar.
+- GPU recomendadas: no se especifican modelos concretos; por tamano, cabe en GPU consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en Apple Silicon via MPS.
+- Cabe en GPU consumer y en CPU, segun la model card (soporta CUDA, MPS y CPU).
+- Opciones de despliegue: `transformers` con la libreria `metalliger` (`load_owq_model`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| madrimed1.5-OWQ-3bit | ~1,59 B | No disponible | Apache 2.0 | safetensors (3 bits) | Cuantización OWQ, etiqueta qwen3_vl |
-| Qwen3-VL (variante pequeña) | ~1,5-2 B (no confirmado) | No disponible | Apache 2.0 (habitual en Qwen) | safetensors bf16 | Modelo base de referencia |
-| Otras cuantizaciones de Qwen3-VL | ~1,59 B | No disponible | Apache 2.0 | GGUF / AWQ / GPTQ | Alternativas de cuantización con distinta compatibilidad de despliegue |
+| Madrimed1.5-OWQ-3bit | ~1,59 B | No disponible | 3-bit OWQ mixta | Apache 2.0 | Hugging Face |
+| Madrimed1.5-2B (base) | ~2 B | No disponible | FP16/BF16 | Apache 2.0 | Hugging Face |
+| Qwen3-VL (familia base) | No disponible | No disponible | Multiples | No disponible | Hugging Face |
 
-La comparación cuantitativa con benchmarks no es posible porque no hay datos publicados para esta variante.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información mínima: la model card no describe el modelo, el proceso de cuantización ni los datos de entrenamiento, lo que dificulta evaluar su fiabilidad en producción.
-- Degradación por cuantización: 3 bits es una precisión agresiva; es esperable cierta pérdida de calidad frente al modelo base en tareas de razonamiento o generación de código, aunque no está cuantificada.
-- Sesgos: no documentados; al heredar el modelo base, puede reproducir sesgos presentes en los datos de entrenamiento de Qwen3-VL.
-- Riesgo de alucinación: no evaluado; en modelos pequeños y cuantizados el riesgo suele ser mayor.
-- Idiomas: no declarados; no se puede garantizar un rendimiento adecuado en castellano sin pruebas empíricas.
-- Contexto: longitud no disponible, lo que impide planificar despliegues con ventanas largas.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL y de la técnica OWQ.
-- Compatibilidad: al no ofrecerse en GGUF, la integración con herramientas como llama.cpp u Ollama puede requerir conversión manual.
-- Repositorio sin descargas ni likes: no hay evidencia de uso o validación por parte de la comunidad.
+- Uso exclusivamente de investigacion: no es un dispositivo medico certificado y no debe emplearse para diagnostico clinico, triaje ni decisiones de tratamiento.
+- La precision de la cuantizacion a bajo bit depende de la cobertura de calibracion; el rendimiento puede degradarse en modalidades de imagen poco representadas durante la calibracion (domain shift).
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: inherente a modelos de lenguaje; en dominio medico el riesgo es critico y requiere supervision experta.
+- Idioma: solo ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto: no disponible, lo que limita la planificacion de casos de uso con entradas largas.
+- Dependencia de una libreria externa (`metalliger`) para cargar el modelo; no hay soporte documentado en frameworks de inferencia estandar como vLLM o llama.cpp.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la advertencia de uso investigacion y no dispositivo medico prevalece para aplicaciones clinicas.
 
 ## Enlaces
 
-- https://huggingface.co/madrisight/madrimed1.5-OWQ-3bit
+- Hugging Face: https://huggingface.co/madrisight/madrimed1.5-OWQ-3bit
+- Modelo base: https://huggingface.co/madrisight/madrimed1.5-2B
+- Libreria metalliger: https://github.com/krrish-v/metalliger
+- Grafico comparativo: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/model_evaluation/madrimed1.53bit_OWQ_comp.png

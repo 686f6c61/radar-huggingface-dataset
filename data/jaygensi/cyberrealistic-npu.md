@@ -2,102 +2,92 @@
 
 ## Resumen
 
-CyberRealistic NPU es una conversión del modelo de difusión texto-a-imagen CyberRealistic v9 (un fine-tune fotorrealista de Stable Diffusion 1.5 desarrollado por Cyberdelia) a binarios de contexto QNN para la NPU Hexagon de los chips Snapdragon recientes. El autor de la conversión es jaygensi, y el objetivo es permitir la generación de imágenes fotorrealistas en el propio dispositivo (on-device) en teléfonos Android, sin depender de la nube ni de GPUs dedicadas. Los binarios están pensados para la opción de imagen "NPU CyberRealistic" de la aplicación Android LATAS, aunque cualquier runtime QNN capaz de ejecutar la exportación oficial de SD 1.5 de Qualcomm puede cargarlos de la misma forma.
+CyberRealistic NPU es una conversión del modelo de difusión CyberRealistic v9 (un fine-tune fotorrealista de Stable Diffusion 1.5) a binarios de contexto QNN para la NPU Hexagon de los chips Snapdragon recientes. Lo publica el usuario jaygensi en Hugging Face y está pensado para ejecutarse en el dispositivo, sin GPU dedicada, dentro de la app Android LATAS, aunque cualquier runtime QNN capaz de ejecutar la exportación oficial de SD 1.5 de Qualcomm puede cargar los mismos ficheros.
 
-Técnicamente se trata de Stable Diffusion 1.5 (arquitectura UNet + CLIP ViT-L/14 + VAE) con pesos cuantizados a 8 bits y activaciones de 16 bits (w8a16), compilados a binarios HTP para cuatro generaciones de Hexagon (v73, v75, v79 y v81). El modelo solo genera imágenes de 512 × 512 píxeles y requiere ejecutar el UNet dos veces por paso para el classifier-free guidance. El repositorio ocupa 3,7 GB e incluye un zip por chip, cada uno con `text_encoder.bin`, `unet.bin`, `vae.bin` y los ficheros de licencia.
+El modelo resuelve un problema de despliegue concreto: llevar generación de imagen texto-a-imagen de calidad fotorrealista a móviles con NPU, cuantizando pesos a 8 bits y activaciones a 16 bits mediante las herramientas QAIRT 2.51 de Qualcomm. Se distribuye un zip por generación de chip (SM8550, SM8650, SM8750, SM8850 y, de forma experimental, SM8845), ya que un binario de contexto solo carga en la generación de NPU para la que fue compilado. El repositorio ocupa 4,6 GB y la licencia es CreativeML Open RAIL-M.
 
-La relevancia actual radica en que demuestra un flujo completo de conversión de un modelo de difusión popular a la NPU de un móvil, con métricas de error de cuantización medidas en el simulador HTP de Qualcomm. No obstante, conviene subrayar que ninguno de los binarios se ha ejecutado todavía en un teléfono real: todas las cifras provienen del simulador x86.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion 1.5 (UNet + CLIP ViT-L/14 + VAE), exportada a ONNX y compilada a QNN HTP |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens (contexto de texto de CLIP) |
-| Tipos de cuantización | w8a16: pesos 8 bits por canal de salida, activaciones 16 bits; GPTQ en los pesos del UNet con las 12 convoluciones más sensibles a 16 bits; tablas de embedding del text encoder a 16 bits |
-| Idiomas soportados | no disponible (el prompt de texto depende del tokenizador CLIP de SD 1.5) |
-| Licencia | CreativeML Open RAIL-M (con aviso MIT para el text encoder CLIP) |
-| Formato de pesos | binarios de contexto QNN (`.bin`) empaquetados en zips por chip; no se distribuyen safetensors ni GGUF |
+| Arquitectura | Stable Diffusion 1.5 (UNet + CLIP text encoder + VAE decoder), exportada a ONNX y compilada a QNN HTP context binaries |
+| Parametros totales | no disponible (modelo base SD 1.5; el repositorio no declara el recuento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 77 tokens de CLIP (75 de texto util); resolución de imagen fija 512 x 512 |
+| Tipos de cuantizacion | w8a16: pesos 8 bits por canal de salida, activaciones 16 bits en punto fijo; GPTQ en el UNet y 12 convoluciones sensibles mantenidas a 16 bits; embedding del text encoder en 16 bits |
+| Idiomas soportados | no disponible (los prompts se procesan con CLIP, entrenado principalmente en inglés; la model card recomienda listas cortas de etiquetas) |
+| Licencia | CreativeML Open RAIL-M |
+| Formato de pesos | binarios QNN context (.bin): `text_encoder.bin`, `unet.bin`, `vae.bin`, empaquetados en zips por chip |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es CyberRealistic v9, un fine-tune fotorrealista de Stable Diffusion 1.5. La conversión parte del fichero `CyberRealistic_V9_FP16.safetensors` (SHA-256 `22c789604729ed346f745497b99eb62df116e7b50f671e4edf4058d382b0a235`) y aplica tres etapas: exportación de los pesos de diffusers a ONNX con entradas y salidas en NHWC (el wrapper del VAE divide por el factor de escalado latente y mapea la salida a [0, 1]; la máscara causal de CLIP se pliega en constantes de -100), cuantización con las herramientas QAIRT 2.51 de Qualcomm y compilación a binarios de contexto HTP para Hexagon v73, v75, v79 y v81.
+El modelo es una conversión, no un entrenamiento nuevo. Parte de `CyberRealistic_V9_FP16.safetensors` de Cyberdelia (SHA-256 `22c789604729ed346f745497b99eb62df116e7b50f671e4edf4058d382b0a235`), un fine-tune fotorrealista de SD 1.5, y lo exporta a ONNX con entradas y salidas NHWC. El wrapper del VAE divide por el factor de escalado latente (0,18215) y mapea la salida a [0, 1]; la máscara causal de CLIP se pliega en constantes de -100.
 
-La calibración min-max se hizo sobre salidas propias de CyberRealistic (96 muestras del UNet, 64 de ellas con prompts de personas y el negative prompt de la app). El text encoder es el propio de CyberRealistic (difiere del de SD 1.5 base, con coseno por token de 0,95 frente a este) y emite la última capa (clip skip 1). El decoder del VAE es el del checkpoint, mientras que el encoder del VAE es bit a bit idéntico al de SD 1.5, por lo que image-to-image puede usar el encoder compartido de SD 1.5. Los scripts de conversión están en el repositorio LATAS (`tools/npu_finetune/`, guía en `docs/npu-finetune.md`).
-
-Los binarios presentan estas interfaces: `text_encoder.bin` recibe `tokens` int32 `[1, 77]` (ids CLIP, relleno con 49407) y devuelve `text_embedding` uint16 `[1, 77, 768]`; `unet.bin` recibe `latent` uint16 `[1, 64, 64, 4]` (NHWC, ya multiplicado por 1/√(σ²+1)), `timestep` uint16 `[1, 1]` (0-999) y `text_emb` uint16 `[1, 77, 768]`, y devuelve epsilon uint16 `[1, 64, 64, 4]`; `vae.bin` recibe `latent` uint16 `[1, 64, 64, 4]` y devuelve `image` uint16 `[1, 512, 512, 3]` en RGB [0, 1]. Todas las entradas y salidas son de coma fija de 16 bits, con escala y offset almacenados en los propios binarios.
+La cuantización se realizó con QAIRT 2.51: calibración min-max sobre salidas del propio CyberRealistic (96 muestras de UNet, 64 con prompts de personas y el prompt negativo de la app), redondeo GPTQ de los pesos del UNet y conservación a 16 bits de las 12 convoluciones más sensibles. El text encoder es el propio del checkpoint (difiere del de SD 1.5 base, con similitud coseno por token de 0,95) y emite la última capa (clip skip 1). El VAE encoder del checkpoint es bit-idéntico al de SD 1.5, por lo que image-to-image puede usar el encoder compartido de SD 1.5. Los scripts de conversión están en el repositorio LATAS (`tools/npu_finetune/`).
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas a partir de prompts de texto, a resolución fija de 512 × 512.
-- Ejecución del pipeline completo de Stable Diffusion 1.5 (text encoder, UNet y VAE) en la NPU Hexagon, sin GPU.
-- Classifier-free guidance mediante doble pasada del UNet por paso (prompt y negative prompt).
-- Soporte de image-to-image reutilizando el encoder del VAE de SD 1.5, bit a bit idéntico al del checkpoint.
-- Ejecución en cuatro generaciones de Snapdragon: SM8550 (8 Gen 2), SM8650 (8 Gen 3), SM8750 (8 Elite) y SM8850 (8 Elite Gen 5).
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
-- Capacidad multilingüe: no disponible; depende del tokenizador CLIP de SD 1.5 y de la calidad del fine-tune para cada idioma.
+- Generación de imagen texto-a-imagen fotorrealista a 512 x 512 píxeles.
+- Inferencia en NPU Hexagon de Snapdragon (sin GPU dedicada), con todos los tensores de entrada y salida en punto fijo de 16 bits.
+- Classifier-free guidance mediante doble ejecución del UNet por paso (prompt y prompt negativo).
+- Compatible con el sampler DPM++ 2M Karras sobre predicción epsilon, alrededor de 28 pasos y CFG 6,5.
+- Prompts en formato de lista corta de etiquetas; CLIP solo lee los primeros 77 tokens del prompt y del prompt negativo.
+- No soporta tool calling, agentes, visión de entrada, audio ni modos de razonamiento: es un pipeline de difusión puro.
 
 ## Casos de uso
 
-- Generación de imágenes fotorrealistas on-device en Android: la app LATAS carga los tres binarios con su propio motor y ejecuta el pipeline completo en la NPU, sin enviar prompts ni imágenes a servidores externos.
-- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo, resulta adecuado para generar retratos o imágenes personales sin que los datos salgan del teléfono.
-- Prototipado de funciones de cámara o edición fotográfica: el soporte de image-to-image con el encoder de SD 1.5 permite variaciones y retoques de fotos existentes en el propio móvil.
-- Demostración de conversión de modelos de difusión a NPU: los scripts de `tools/npu_finetune/` sirven de referencia para portar otros fine-tunes de SD 1.5 a QNN.
-- Investigación sobre cuantización w8a16 en aceleradores móviles: las métricas de error relativo y PSNR publicadas permiten estudiar el impacto de GPTQ y la calibración min-max en un UNet de difusión.
-- Generación de avatares o ilustraciones para apps de mensajería: la resolución de 512 × 512 y el estilo fotorrealista encajan con iconos y avatares de tamaño medio.
-- Integración en flujos de creación de contenido offline: útil en entornos sin conectividad donde se requiera generar imágenes a partir de descripciones textuales.
+- Generación de retratos y fotografía realista en móvil: la app LATAS usa los binarios en su opción "NPU CyberRealistic" para producir imágenes 512 x 512 sin conexión y sin GPU, aprovechando la NPU Hexagon del chip.
+- Prototipado de apps Android de texto-a-imagen: cualquier desarrollador con un runtime QNN que ejecute la exportación oficial de SD 1.5 de Qualcomm puede cargar los tres binarios y obtener el mismo pipeline.
+- Creación de avatares y contenido para redes desde el dispositivo: al ejecutarse localmente, las imágenes no salen del teléfono, lo que resulta adecuado para datos personales.
+- Generación de fondos e ilustraciones bajo demanda en apps de edición: el modelo produce imágenes fotorrealistas con prompts de etiquetas cortas, integrables en flujos de edición con image-to-image usando el VAE encoder de SD 1.5.
+- Evaluación de cuantización w8a16 en NPU: los binarios y las métricas publicadas (error relativo del UNet de 0,99 % a 2,73 % frente a fp32) sirven como referencia para medir el impacto de la cuantización en modelos de difusión.
+- Investigación sobre despliegue en dispositivo: el repositorio LATAS incluye los scripts de exportación, calibración y compilación, útiles para replicar el pipeline con otros checkpoints de SD 1.5.
+- Demostraciones offline en ferias o entornos sin red: al no requerir servidor, el modelo permite generar imágenes en un teléfono compatible sin conectividad.
 
 ## Benchmarks y rendimiento
 
-Las únicas métricas publicadas provienen del simulador HTP x86 de Qualcomm ejecutando los binarios compilados para v73 (Snapdragon 8 Gen 2). No hay mediciones en teléfono real.
+No se han publicado resultados de benchmarks estándar (FID, CLIP score) en la información disponible. La model card sí aporta métricas de fidelidad frente al modelo fp32, medidas en el simulador HTP x86 de Qualcomm con los binarios v73 (SM8550); ninguno de los ficheros se ha ejecutado en un teléfono.
 
-| Componente | Métrica | Valor |
+| Componente | Metrica | Valor |
 |---|---|---|
-| UNet | Error relativo frente al modelo fp32 en timesteps 299 / 37 / 3 | 0,99 % / 1,59 % / 2,73 % |
-| UNet | Coseno frente al modelo fp32 en timesteps 299 / 37 / 3 | 1,0000 / 0,9999 / 0,9996 |
+| UNet | Error relativo vs fp32 (timesteps 299 / 37 / 3) | 0,99 % / 1,59 % / 2,73 % |
+| UNet | Similitud coseno vs fp32 (timesteps 299 / 37 / 3) | 1,0000 / 0,9999 / 0,9996 |
 | Text encoder | Similitud coseno media (peor caso) en 10 prompts | 0,994 (0,988) |
-| VAE decoder | PSNR frente al decoder fp32 en dos imágenes reservadas | 52,7 dB y 59,4 dB |
-
-Las muestras empleadas para el UNet son prompts y semillas reservados, nunca usados en calibración ni en GPTQ, con el negative prompt de la app. Para los chips v75, v79 y v81 solo se simuló el text encoder (4 prompts, resultados idénticos a v73); el UNet y el VAE no se simularon. Los binarios de esos chips se compilaron a partir de los mismos modelos cuantizados. No se han publicado resultados de benchmarks estándar (FID, CLIP score, MMLU, HumanEval, GSM8K) en la información disponible.
+| VAE decoder | PSNR vs decoder fp32 en dos imágenes reservadas | 52,7 y 59,4 dB |
+| Text encoder en SM8650, SM8750 y SM8850 | Similitud con v73 en 4 prompts | idéntica |
 
 ## Requisitos de hardware
 
-- Hardware imprescindible: NPU Hexagon de un Snapdragon compatible; un binario de contexto solo carga en la generación de NPU para la que fue compilado (v73/SM8550, v75/SM8650, v79/SM8750 o v81/SM8850).
-- Runtime: se necesita el runtime QNN de Qualcomm (no incluido en el repositorio, con licencia propia); cualquier runtime QNN capaz de ejecutar la exportación oficial de SD 1.5 de Qualcomm puede cargar estos binarios.
-- VRAM estimada: no aplica; la inferencia ocurre en la NPU y en la memoria del dispositivo. El tamaño del repositorio es de 3,7 GB, repartido entre los cuatro zips.
-- GPU: no se requiere GPU; no se documenta soporte para A100, H100, RTX 4090 ni otras GPU de escritorio.
-- Compatibilidad con GPU de consumo: no aplica, al ser binarios específicos de NPU.
-- Opciones de despliegue: app LATAS (AGPL v3) con su motor propio, o cualquier runtime QNN compatible con la exportación de SD 1.5 de Qualcomm. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles; no se han ejecutado en teléfono y no se publican cifras de tiempo por paso ni de imágenes por segundo.
+- NPU Hexagon v73 (Snapdragon 8 Gen 2, SM8550), v75 (8 Gen 3, SM8650), v79 (8 Elite, SM8750) o v81 (8 Elite Gen 5, SM8850). El zip para SM8845 (soc 97) es experimental y nunca se ha ejecutado en dispositivo.
+- Un binario de contexto solo carga en la generación de NPU para la que se compiló; no hay compatibilidad cruzada.
+- No cabe en GPU de consumo ni en CPU convencional: requiere runtime QNN con soporte HTP.
+- Despliegue mediante runtime QNN; la app LATAS incorpora su propio motor. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (son herramientas de LLM, no aplicables a este pipeline).
+- VRAM y memoria: no disponible. El repositorio completo ocupa 4,6 GB, pero el tamaño en memoria de cada zip no se detalla.
+- Latencia y throughput: no disponibles; no se han hecho pruebas en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución | Cuantización | Plataforma | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| cyberrealistic-npu (este) | SD 1.5 fine-tune a QNN | 512 × 512 | w8a16 (GPTQ en UNet) | NPU Hexagon Snapdragon | CreativeML Open RAIL-M | Binarios compilados, sin probar en teléfono |
-| CyberRealistic v9 (cyberdelia) | SD 1.5 fine-tune en safetensors | 512 × 512 (SD 1.5) | fp16 / fp32 | GPU o CPU | CreativeML Open RAIL-M (metadatos) / Open RAIL++-M (texto) | Modelo original, ampliamente usado |
-| Exportación oficial SD 1.5 de Qualcomm | SD 1.5 en QNN | 512 × 512 | Según exportación de Qualcomm | NPU Hexagon Snapdragon | CreativeML Open RAIL-M | Referencia de compatibilidad de runtime |
+| Modelo | Parametros | Contexto / resolucion | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CyberRealistic NPU (este) | no disponible (base SD 1.5) | 77 tokens CLIP; 512 x 512 | QNN context binaries w8a16 | CreativeML Open RAIL-M | Hugging Face, 0 descargas |
+| CyberRealistic v9 (original) | no disponible (base SD 1.5) | 77 tokens CLIP; 512 x 512 | safetensors fp16 | CreativeML Open RAIL-M / RAIL++-M segun el autor | Hugging Face (cyberdelia/CyberRealistic) |
+| Exportacion oficial SD 1.5 de Qualcomm | no disponible | 77 tokens CLIP; 512 x 512 | QNN context binaries | CreativeML Open RAIL-M | Qualcomm AI Hub / QAIRT |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
+La diferencia clave frente al original es el formato y el destino: el checkpoint fp16 se ejecuta en GPU o CPU, mientras que esta versión solo corre en NPU Hexagon y con cuantización w8a16 que introduce pequeñas diferencias numéricas.
 
 ## Limitaciones y advertencias
 
-- Ninguno de los binarios se ha ejecutado en un teléfono real; todas las métricas proceden del simulador HTP x86 de Qualcomm.
-- Para SM8650, SM8750 y SM8850 solo se simuló el text encoder; el UNet y el VAE no se simularon, por lo que su comportamiento en hardware real es incierto.
-- Un binario de contexto solo funciona en la generación de NPU para la que fue compilado; no hay compatibilidad cruzada entre chips.
-- Resolución fija de 512 × 512; no se documenta soporte para otras resoluciones ni para aspect ratios distintos.
-- El classifier-free guidance duplica la ejecución del UNet por paso, lo que incrementa el coste computacional.
-- Las salidas difieren ligeramente del modelo fp32 original debido a la cuantización; el error relativo del UNet llega al 2,73 % en el timestep 3.
-- Riesgo de sesgos y de alucinación visual inherente a Stable Diffusion 1.5 y a su dataset de entrenamiento; no se documentan evaluaciones de sesgo.
-- La licencia CreativeML Open RAIL-M impone restricciones de uso del párrafo 5 y del anexo A; el uso comercial está permitido dentro de esos términos y quien redistribuya los ficheros debe quedar sujeto a las mismas restricciones.
-- La procedencia de las partes fusionadas en el checkpoint no puede verificarse desde fuera, según advierte el propio autor.
-- El runtime QNN de Qualcomm tiene licencia propia y no se incluye en el repositorio.
-- El modelo está pensado para la app LATAS; su integración en otras aplicaciones requiere un runtime QNN compatible.
+- Ninguno de los binarios se ha ejecutado en un teléfono; todas las métricas provienen del simulador HTP x86 de Qualcomm. El zip SM8845 es explícitamente experimental y podría ser rechazado por el dispositivo (un binario SM8850 ya se ha visto rechazado en SM8845).
+- Resolución fija de 512 x 512 y ventana de 77 tokens de CLIP: los prompts y prompts negativos largos se truncan a los 75 tokens de texto; hay que colocar lo importante al principio.
+- La cuantización provoca diferencias de salida respecto al modelo fp32 (error relativo del UNet de hasta 2,73 % en el timestep 3).
+- Riesgo de sesgos y de contenido inapropiado propio de los modelos de difusión entrenados con datos web; la licencia Open RAIL-M impone restricciones de uso.
+- La procedencia de las partes fusionadas en el checkpoint original no se puede verificar desde fuera, según la propia model card.
+- La model card de CyberRealistic declara `creativeml-openrail-m` en los metadatos pero menciona "CreativeML Open RAIL++-M" en el texto; el autor aplica el texto OpenRAIL-M. Ambas permiten uso comercial con restricciones.
+- El modelo no está pensado para tareas de texto, código ni razonamiento: es exclusivamente texto-a-imagen.
+- Repositorio con 0 descargas y 0 likes: sin validación de la comunidad ni soporte documentado más allá de la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jaygensi/cyberrealistic-npu
+- Hugging Face: https://huggingface.co/jaygensi/cyberrealistic-npu
 - Modelo base CyberRealistic: https://huggingface.co/cyberdelia/CyberRealistic
-- Repositorio LATAS (app, motor y scripts de conversión): https://github.com/joglezn/LATAS
+- Repositorio LATAS (scripts en `tools/npu_finetune/`, guía en `docs/npu-finetune.md`): no disponible como URL en la información proporcionada

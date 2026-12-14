@@ -2,57 +2,58 @@
 
 ## Resumen
 
-tinyfix-ar es un modelo compacto de corrección ortográfica del árabe diseñado para ejecutarse íntegramente en el navegador. Lo desarrolla el autor independiente ali77a y aborda un problema específico que los correctores convencionales no cubren: errores en los que la palabra escrita existe realmente en el léxico o es una variante ortográfica frecuente, como `الى` en lugar de `إلى`, `المدرسه` en lugar de `المدرسة` o `الرياظ` en lugar de `الرياض`. El modelo se publica en formato ONNX con pesos cuantizados a int8 y un tamaño de 9 MB, lo que permite su despliegue en cliente sin infraestructura de servidor.
+tinyfix-ar es un modelo compacto de corrección ortográfica del árabe diseñado para funcionar en el navegador. Lo desarrolla ali77a y se publica en Hugging Face bajo licencia MIT. Su objetivo es detectar y corregir errores que los correctores habituales pasan por alto: palabras que existen pero están mal escritas en contexto (`الى` → `إلى`) o errores frecuentes que producen una palabra real distinta (`المدرسه` → `المدرسة`).
 
-La arquitectura no es un transformer: se trata de una red recurrente ligera con vectores de palabra de 64 dimensiones y dos GRU de 512 unidades (una para el contexto izquierdo y otra para el derecho), que puntúa la palabra escrita frente a un conjunto precalculado de candidatos y sustituye solo cuando el margen supera un umbral calibrado. Cuenta con 8,9 millones de parámetros y un vocabulario de 100.000 palabras. La licencia MIT y la disponibilidad de un paquete npm lo hacen directamente integrable en aplicaciones web.
+El modelo tiene 8,9 millones de parámetros y un archivo ONNX int8 de 9,0 MB, lo que permite ejecutarlo en cliente sin servidor. La arquitectura es una red neuronal recurrente ligera: vectores de palabra de 64 dimensiones y dos GRU de 512 unidades (contexto izquierdo y derecho) que puntúan la palabra escrita frente a una lista precalculada de hasta 8 candidatos por entrada de vocabulario.
 
-Su relevancia radica en el equilibrio entre tamaño y utilidad práctica: corrige entre el 54,8 % y el 62,4 % de los errores objetivo en conjuntos de referencia como QALB-2014, QALB-2015 y ZAEBUC, con una tasa de cambios incorrectos de entre 0,35 y 0,63 por cada 1.000 palabras correctas, manteniendo el modelo por debajo de los 10 MB.
+Es relevante porque demuestra que la corrección ortográfica contextual puede resolverse con un modelo de menos de 10 MB y latencia de navegador, en lugar de depender de un LLM grande o de un servicio en la nube. El vocabulario cubre 100.000 palabras y el modelo lee 16 palabras a la izquierda y 4 a la derecha para decidir si sustituye la palabra escrita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red recurrente con vectores de palabra de 64 dimensiones y dos GRU de 512 unidades (contexto izquierdo y derecho) |
+| Arquitectura | Red neuronal recurrente: embeddings de palabra de 64 dimensiones, dos GRU de 512 unidades (contexto izquierdo y derecho) y producto escalar contra vectores de candidatos |
 | Parametros totales | 8,9 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16 palabras a la izquierda y 4 a la derecha |
-| Tipos de cuantizacion | int8 (modelo distribuido ya cuantizado) |
-| Idiomas soportados | Árabe (incluye texto en dialecto saudí como entrada, aunque con menor rendimiento) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 20 palabras (16 a la izquierda, 4 a la derecha de la palabra objetivo) |
+| Tipos de cuantizacion | int8 (modelo ONNX publicado); no se indican otras variantes |
+| Idiomas soportados | arabe (`ar`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`), acompañado de `vocab.txt`, `neighbors.u32`, `neighbor_kinds.u8`, `valid.u8`, `kinds.json` y `manifest.json` |
+| Formato de pesos | ONNX (`model.onnx`) mas ficheros auxiliares de vocabulario y candidatos (`vocab.txt`, `neighbors.u32`, `neighbor_kinds.u8`, `valid.u8`, `kinds.json`, `manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un corrector de palabras aisladas con contexto local. Cada una de las 100.000 palabras del vocabulario dispone de hasta 8 candidatos precalculados: confusiones curadas, variantes ortográficas, palabras de sonido similar y erratas a una edición de distancia. La red procesa la palabra escrita junto con 16 palabras de contexto a la izquierda y 4 a la derecha mediante dos GRU, y calcula un producto escalar contra los vectores de los candidatos. Solo aplica la sustitución cuando el margen de la puntuación supera un umbral calibrado por tipo de edición, con umbrales separados para palabras válidas y para erratas conocidas. Las palabras en dialecto saudí sin candidatos asociados nunca se modifican.
+El modelo no es un transformer: es una red recurrente de dos direcciones. Cada palabra del vocabulario tiene un vector de 64 dimensiones; dos GRU de 512 unidades procesan el contexto izquierdo (16 palabras) y derecho (4 palabras) y producen una representación que se compara mediante producto escalar con los vectores de hasta 8 candidatos precalculados para la palabra escrita. Los candidatos se generan a partir de confusiones curadas, variantes ortográficas, homófonos y errores de edición a distancia 1. La decisión de sustituir se toma solo si el margen entre el candidato mejor puntuado y la palabra original supera un umbral calibrado, con umbrales distintos según el tipo de edición y según si la palabra original es válida o un error conocido. Los umbrales se publican en `manifest.json` y están calibrados para cometer aproximadamente un cambio incorrecto por cada 2.000 palabras correctas.
 
-El entrenamiento emplea aproximadamente 165 millones de tokens procedentes de Wikipedia árabe (CC BY-SA 3.0), FineWeb2-HQ y sitios saudíes de FineWeb2 (ODC-By), libros de Hindawi (CC BY 4.0), conjuntos de chat árabe y Aya (Apache-2.0), noticias de Al Jazeera, texto de la Asamblea General de la ONU, texto corregido de QALB-2014 y unas 8.500 frases revisadas manualmente. Los errores sintéticos se generan sustituyendo palabras por sus candidatos y por erratas conocidas. Los conjuntos de evaluación proceden del repositorio `arabic-gec` del CAMeL Lab y no se usaron en el entrenamiento.
+El entrenamiento usó unos 165 millones de tokens: Wikipedia árabe (CC BY-SA 3.0), FineWeb2-HQ y sitios saudíes de FineWeb2 (ODC-By), libros de Hindawi (CC BY 4.0), conjuntos de chat árabes y Aya (Apache-2.0), noticias de Al Jazeera, texto de la Asamblea General de la ONU, texto corregido de QALB-2014 y unas 8.500 frases revisadas a mano. Durante el entrenamiento se introducen errores sustituyendo palabras por sus candidatos y por errores de ortografía conocidos. Los conjuntos de prueba provienen del repositorio `arabic-gec` de CAMeL Lab y no se usaron en el entrenamiento. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Corrección ortográfica del árabe en tiempo real mientras se escribe, orientada a despliegue en navegador.
-- Detección de errores que los correctores convencionales pasan por alto: palabras reales mal empleadas, variantes ortográficas y erratas frecuentes.
-- Puntuación contextual de candidatos mediante ventana local de 16 palabras a la izquierda y 4 a la derecha.
-- Umbrales calibrados por tipo de edición para limitar los falsos positivos.
-- Protección del dialecto saudí: las palabras sin candidatos no se modifican.
-- API JavaScript mediante el paquete npm `tinyfix-ar` con función `loadTinyfixAr()` y método `fix()`.
-- Ejecución local en cliente mediante ONNX Runtime, sin llamadas a servidor.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Corrección ortográfica contextual del árabe palabra a palabra, limitada a su lista de candidatos.
+- Detección de errores que producen palabras válidas pero incorrectas en contexto (`الى` → `إلى`, `المدرسه` → `المدرسة`, `الرياظ` → `الرياض`).
+- Tratamiento de errores de edición a distancia 1, variantes ortográficas, homófonos y confusiones curadas.
+- Funcionamiento en navegador mediante ONNX, con API en TypeScript (`loadTinyfixAr`, método `fix`).
+- Paquete npm publicado (`tinyfix-ar`).
+- No es un modelo generativo: no produce texto libre, no razona, no ejecuta tool calling ni soporta agentes.
+- No soporta visión, audio ni modo de razonamiento.
+- No corrige gramática, orden de palabras ni palabras fuera del vocabulario de 100.000 entradas.
+- Preserva las palabras de dialecto saudí sin candidatos: no las modifica.
 
 ## Casos de uso
 
-- Corrección en tiempo real en formularios web: el modelo se carga como ONNX en el navegador y corrige cada palabra al escribirla, sin latencia de red ni envío de texto a un servidor, lo que resulta adecuado para aplicaciones que manejan datos sensibles.
-- Procesadores de texto y editores árabes: integración mediante el paquete npm para ofrecer autocorrección contextual en campos de entrada, con la ventana de 16+4 palabras suficiente para desambiguar variantes como `الى` frente a `إلى`.
-- Moderación y normalización de comentarios: el rendimiento en QALB-2014 (59,1 % de errores corregidos, 95,7 % de cambios acertados) lo hace apto para limpiar texto generado por usuarios en plataformas de noticias y foros.
-- Normalización previa a pipelines de NLP: al corregir variantes ortográficas frecuentes, reduce la dispersión del vocabulario antes de tareas de búsqueda, indexación o análisis, con un coste de 9 MB por instancia.
-- Aplicaciones educativas de escritura árabe: la baja tasa de cambios incorrectos (0,35 a 0,63 por 1.000 palabras correctas) permite señalar errores a estudiantes sin introducir correcciones falsas que confundan el aprendizaje.
-- Procesamiento de ensayos académicos: el rendimiento en ZAEBUC (54,8 % de errores corregidos, 95,2 % de precisión en los cambios) lo hace utilizable en herramientas de revisión de textos universitarios.
-- Extensiones de navegador y widgets ligeros: el tamaño total de 14 MB de la carpeta y la licencia MIT permiten distribuirlo dentro de extensiones sin dependencias externas.
+- Corrección en tiempo real en formularios web árabes: el modelo se carga como ONNX en el cliente y corrige mientras el usuario escribe, sin enviar texto a un servidor y sin coste de inferencia en la nube.
+- Editores de texto y cuadros de comentarios en navegador: integración mediante el paquete npm `tinyfix-ar`, con una llamada `fix` sobre la frase completa y sustitución de la palabra solo cuando el margen supera el umbral calibrado.
+- Normalización de textos de entrada en pipelines de datos árabes: limpieza previa de comentarios, reseñas o formularios antes de indexarlos o de pasarlos a un modelo mayor, reduciendo ruido ortográfico con un coste de 9 MB de modelo.
+- Procesamiento por lotes en el borde (edge): al ser int8 y de 9 MB, puede ejecutarse en dispositivos con recursos limitados para corregir corpus árabes recogidos sin depender de servicios externos.
+- Aplicaciones educativas de escritura árabe: el modelo señala errores frecuentes de estudiantes en ensayos, con una tasa de acierto del 95,2 % en el conjunto ZAEBUC de ensayos universitarios y 0,54 cambios incorrectos por cada 1.000 palabras correctas.
+- Integración en extensiones de navegador para corrección de comentarios y publicaciones: el modelo está pensado explícitamente para el navegador y acepta texto de 20 palabras de contexto, suficiente para desambiguar errores locales.
+- Filtrado previo en sistemas de búsqueda árabe: corregir la consulta del usuario antes de recuperar documentos, con la ventaja de que el modelo no cambia palabras de dialecto saudí que no están en su lista de candidatos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el modelo int8 con los umbrales publicados, contando solo las palabras que el modelo está diseñado para corregir:
+Resultados medidos sobre el modelo int8 con los umbrales publicados, contando solo las palabras que el modelo está diseñado para corregir.
 
-| Conjunto de prueba | Errores corregidos | Cambios acertados | Cambios incorrectos por 1.000 palabras correctas |
+| Conjunto de prueba | Errores corregidos | Cambios correctos | Cambios incorrectos por 1.000 palabras correctas |
 |---|---:|---:|---:|
 | QALB-2014 test (comentarios de noticias) | 59,1 % | 95,7 % | 0,35 |
 | QALB-2015 L1 test | 62,4 % | 96,0 % | 0,63 |
@@ -60,35 +61,40 @@ Resultados medidos sobre el modelo int8 con los umbrales publicados, contando so
 | Escritura saudí, árabe estándar | 60,5 % | 97,1 % | 0,00 |
 | Texto limpio reservado | no disponible | no disponible | 0,38 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo y no aplica a esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB en cualquier configuración; el modelo ONNX ocupa 9,0 MB y la carpeta completa 14 MB.
-- GPU: no requiere GPU; está diseñado para ejecución en CPU dentro del navegador mediante ONNX Runtime.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles y navegadores sin aceleración por hardware.
-- Opciones de despliegue: ONNX Runtime en navegador, paquete npm `tinyfix-ar`, o cualquier runtime compatible con ONNX en servidor.
-- Latencia y throughput: no disponibles en la información proporcionada; el diseño orientado a corrección al teclear sugiere latencias de milisegundos por palabra, pero no se publican cifras.
+- VRAM estimada para inferencia: menos de 100 MB; el archivo `model.onnx` int8 ocupa 9,0 MB y la carpeta completa 14 MB.
+- GPU recomendadas: no requiere GPU; está pensado para ejecución en CPU en el navegador. Puede ejecutarse en cualquier CPU moderna.
+- Cabe en cualquier GPU de consumo, y también en dispositivos sin GPU (móviles, portátiles, navegadores). No hay requisito de VRAM relevante.
+- Opciones de despliegue: runtime ONNX en navegador (WebAssembly/WebGPU según el entorno), Node.js con ONNX Runtime, y el paquete npm `tinyfix-ar` como envoltorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato y arquitectura.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los correctores ortográficos árabes habituales (por ejemplo, los basados en CAMeL Tools o en modelos transformer de corrección gramatical) difieren en arquitectura y tamaño, pero no se han incluido datos de comparación en la información disponible, por lo que no se presenta tabla comparativa.
+No se dispone de datos de modelos comparables en la información proporcionada. tinyfix-ar es un corrector ortográfico específico de árabe basado en GRU y ONNX, una categoría distinta de los correctores basados en transformers o de los modelos generativos, por lo que una comparación directa de parámetros y contexto no sería homogénea.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tinyfix-ar | 8,9 M | 20 palabras | MIT | ONNX + npm + demo web |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo corrige una palabra por otra de su lista de candidatos; no corrige gramática, orden de palabras ni palabras fuera de su vocabulario de 100.000 entradas.
-- En texto en dialecto saudí corrige menos errores (24 %) y acierta menos en los cambios (73 %) que en árabe estándar.
-- Prioriza no alterar palabras correctas: deja pasar aproximadamente 4 de cada 10 errores objetivo.
-- La ventana de contexto es corta (16 palabras a la izquierda y 4 a la derecha), lo que limita la desambiguación en construcciones que dependen de contexto más amplio.
-- No se han publicado análisis de sesgos; al operar sobre léxico y candidatos precalculados, las sustituciones quedan restringidas a esa lista, pero no hay evaluación independiente disponible.
-- Riesgo de alucinación no aplica en el sentido generativo, ya que el modelo no genera texto libre, sino que selecciona entre candidatos.
-- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, si bien conviene verificar las licencias de los datos de entrenamiento (CC BY-SA 3.0, ODC-By, CC BY 4.0, Apache-2.0) si se redistribuyen derivados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente del rendimiento declarado.
+- Solo sustituye una palabra por otra de su lista de candidatos; no corrige gramática, orden de palabras ni palabras fuera del vocabulario de 100.000 entradas.
+- En texto de dialecto saudí corrige menos errores (24 %) y acierta menos (73 %) que en árabe estándar.
+- Prefiere no cambiar antes que cambiar mal: deja pasar aproximadamente 4 de cada 10 errores que tiene como objetivo.
+- La tasa de cambios incorrectos es de 0,35 a 0,63 por cada 1.000 palabras correctas según el conjunto, y de 0,38 en texto limpio reservado; en producción conviene revisar el umbral si el dominio es sensible.
+- El modelo no genera texto ni razona; no debe usarse para tareas de comprensión, resumen o generación.
+- Licencia MIT: permite uso comercial, modificación y redistribución, con la obligación de conservar el aviso de copyright y la licencia.
+- Los conjuntos de entrenamiento incluyen materiales con licencias CC BY-SA 3.0, ODC-By, CC BY 4.0 y Apache-2.0; conviene revisar las obligaciones de atribución si se redistribuye el modelo o derivados.
+- El modelo está entrenado y evaluado principalmente en árabe estándar y en escritura saudí; su comportamiento en otros dialectos árabes no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ali77a/tinyfix-ar
-- Demo en navegador: https://tinyfix-ar.ali77dhamen.workers.dev
+- Hugging Face: https://huggingface.co/ali77a/tinyfix-ar
+- Demo en navegador: https://tinyfix.dahaleez.ai
 - Paquete npm: https://www.npmjs.com/package/tinyfix-ar
 - Código fuente: https://github.com/y0u-0/tinyfix-ar
-- Repositorio de conjuntos de evaluación CAMeL Lab `arabic-gec`: no disponible como enlace directo en la información proporcionada
+- Repositorio de conjuntos de evaluación (CAMeL Lab, `arabic-gec`): no se proporciona URL en la información disponible.

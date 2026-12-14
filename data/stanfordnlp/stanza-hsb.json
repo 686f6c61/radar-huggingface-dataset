@@ -5,7 +5,7 @@
   "author": "stanfordnlp",
   "url": "https://huggingface.co/stanfordnlp/stanza-hsb",
   "created_at": "2022-08-08T16:35:00.000Z",
-  "updated_at": "2026-12-06T18:34:05.000Z",
+  "updated_at": "2026-12-10T00:39:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

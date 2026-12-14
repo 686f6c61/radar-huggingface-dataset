@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "TigreGotico/opus-mt-mwl-pt",
+  "slug": "tigregotico-opus-mt-mwl-pt",
+  "author": "TigreGotico",
+  "url": "https://huggingface.co/TigreGotico/opus-mt-mwl-pt",
+  "created_at": "2026-12-14T16:57:34.000Z",
+  "updated_at": "2026-12-14T16:57:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "mwl",
+    "pt"
+  ],
+  "tags": [
+    "safetensors",
+    "marian",
+    "translation",
+    "mwl",
+    "pt",
+    "dataset:TigreGotico/mwl-text",
+    "base_model:Helsinki-NLP/opus-mt-itc-itc",
+    "base_model:finetune:Helsinki-NLP/opus-mt-itc-itc",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 62887107,
+  "parameters_human": "62.9M",
+  "storage_bytes": 253173487,
+  "storage_human": "253 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-itc-itc",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

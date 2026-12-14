@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Agrar-Wetter vom Maschinenring",
-      "url": "https://www.maschinenring.de/wetter",
-      "snippet": "Dein zuverlässiges Agrar-Wetter für Deutschland mit ️ Wetterprognosen ️ Niederschlagswerte ️ Windgeschwindigkeit für …"
-    },
-    {
-      "title": "Maschinenring",
-      "url": "https://www.maschinenring.de/",
-      "snippet": "Maschinenringe Deutschland – landwirtschaftliche Selbsthilfe, digitale Lösungen (MeinAcker), Energieversorgung (LandEnergie), …"
-    },
-    {
-      "title": "THG-Prämie | E-Fahrzeug | Maschinenring",
-      "url": "https://thg.maschinenring.de/?itm_source=wetter&itm_medium=banner&itm_content=landenergie",
-      "snippet": "In nur wenigen Schritten können Sie Ihren Zuschuss fürs E-Auto beantragen. Einfach Fahrzeugschein hochladen und profitieren!"
-    },
-    {
-      "title": "Maschinenringe KFZ Neuwagen Konfigurator",
-      "url": "https://neuwagen.maschinenring.de/",
-      "snippet": "Mit dem KFZ Konfigurator der Maschinenringe wählen Sie aus über 30 Herstellern und konfigurieren ganz individuell Ihr neues …"
-    },
-    {
-      "title": "Direktvermarktung: Erfolgsfaktoren & Preisgestaltung",
-      "url": "https://akademie.maschinenring.de/kurs/direktvermarktung-erfolgsfaktoren-preisgestaltung/?itm_source=wetter&itm_medium=banner&itm_content=akademie",
-      "snippet": "Du hast eine Direktvermarktung bereits aufgebaut und weißt, dass noch mehr Potenzial drinsteckt. In diesem dreiteiligen Kurs …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "robrrrrt",
   "url": "https://huggingface.co/robrrrrt/flint-oQ2h-v2-tf32",
   "created_at": "2026-12-12T03:11:57.000Z",
-  "updated_at": "2026-12-12T20:52:06.000Z",
+  "updated_at": "2026-12-14T15:49:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -19,6 +19,8 @@
     "quantized",
     "omlx",
     "oqh",
+    "oqh-trellis",
+    "cuda-built",
     "text-generation",
     "conversational",
     "base_model:RecursiveSI/flint",
@@ -28,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": 4880865760,
   "parameters_human": "4.88B",
@@ -46,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "robrrrrt/flint-oQ2h-tf32",
+  "renamed_at": "2026-12-14T18:00:37.717Z",
   "benchmarks": [],
   "sources": []
 }

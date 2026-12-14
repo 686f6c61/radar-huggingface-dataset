@@ -2,90 +2,80 @@
 
 ## Resumen
 
-Qwen3-8B-BioRE-ENTITY-SFT es un adaptador LoRA publicado por el usuario jarodzr sobre el modelo base Qwen/Qwen3-8B. Se trata de un ajuste fino supervisado (SFT) orientado a la extraccion de relaciones biomedicas (BioRE, *biomedical relation extraction*) y al reconocimiento de entidades en texto cientifico. El repositorio contiene unicamente los pesos del adaptador PEFT (1,1 GB), no el modelo completo, por lo que su uso requiere descargar por separado el modelo base Qwen3-8B.
+Qwen3-8B-BioRE-ENTITY-SFT es un adaptador LoRA que ajusta el modelo base Qwen3-8B para la tarea ENTITY_RE de extracción de relaciones causales biomoleculares dirigidas con especificación explícita de entidades. Lo desarrolla el usuario jarodzr y se publica como un PEFT adapter sobre Qwen/Qwen3-8B, orientado a procesamiento de lenguaje natural biomédico.
 
-El modelo hereda la arquitectura transformer causal densa de Qwen3-8B, con aproximadamente 8 mil millones de parametros y una ventana de contexto nativa de 32 768 tokens (extensible hasta 131 072 en la familia Qwen3). El ajuste LoRA modifica una fraccion reducida de los pesos para especializar al modelo en tareas de etiquetado de entidades y relaciones en dominios biomedicos, un nicho donde los modelos generalistas suelen fallar por falta de vocabulario y estructura de datos especificos.
+El modelo recibe una frase precedida por una lista de entidades (formato `ENTITY: A, B——...`) y devuelve relaciones causales dirigidas en tres formatos posibles: `A--up->B` para activación, upregulación o fosforilación, `A--down->B` para inhibición, downregulación o degradación, y `null` cuando no existe una relación causal directa entre las entidades indicadas. Es relevante porque aborda una tarea muy específica de extracción de relaciones en literatura biomédica, un dominio donde los modelos genéricos suelen fallar al distinguir dirección y tipo de causalidad.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un adaptador de investigacion, con cero descargas y cero *likes* en el momento de la consulta, publicado sin model card detallada, sin licencia declarada y sin resultados de evaluacion. Resulta util como punto de partida para quienes trabajen en extraccion de informacion biomedica y quieran experimentar con un Qwen3-8B especializado, pero no debe considerarse un artefacto listo para produccion sin validacion adicional.
+El adaptador se entrenó con LoRA de rango 8 sobre todas las capas lineales, lo que supone en torno al 0,1 % de parámetros entrenables, durante 3 épocas en una única NVIDIA RTX 4090 de 24 GB. El repositorio ocupa 1,1 GB y la model card no proporciona datos de benchmarks ni de licencia en la ficha de Hugging Face, aunque el README declara CC BY 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (modelo base Qwen3-8B) con adaptador LoRA (PEFT) |
-| Parametros totales | ~8 000 millones (modelo base Qwen3-8B); el adaptador LoRA ocupa 1,1 GB en el repositorio |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32 768 tokens nativos en Qwen3-8B (extensible a 131 072 mediante configuracion; no confirmado para este adaptador) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en precision de entrenamiento; el modelo base admite cuantizacion GGUF/AWQ/INT8 por su cuenta) |
-| Idiomas soportados | no disponible (heredados del modelo base Qwen3, multilingue, sin lista declarada en la model card) |
-| Licencia | no disponible (la model card no declara licencia; el modelo base Qwen3-8B se distribuye bajo Apache 2.0) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base en safetensors |
+| Arquitectura | Transformer causal (Qwen3-8B) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible (modelo base Qwen3-8B; adaptador LoRA ~0,1 % entrenables) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY 4.0 (segun el README); campo de licencia vacio en la ficha de Hugging Face |
+| Formato de pesos | PEFT/LoRA adapter sobre safetensors del modelo base (repositorio de 1,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-8B, un transformer decoder-only causal con atencion por cabezas agrupadas (GQA), normalizacion RMSNorm y activacion SwiGLU, entrenado por Alibaba Qwen con un corpus multilingue masivo y sometido a un pipeline de post-entrenamiento que incluye SFT y aprendizaje por refuerzo. Qwen3-8B incorpora ademas un modo de "thinking" (razonamiento extendido) que puede activarse o desactivarse segun la tarea.
+El modelo es un adaptador LoRA de rango 8 aplicado sobre todas las capas lineales del modelo base Qwen/Qwen3-8B, un transformer causal de 8 mil millones de parámetros. El ajuste se realizó con LLaMA-Factory en precisión bf16 durante 3 épocas, con aproximadamente un 0,1 % de parámetros entrenables, sobre una única GPU NVIDIA RTX 4090 de 24 GB.
 
-Sobre esa base, jarodzr ha aplicado un ajuste fino supervisado con LoRA orientado a BioRE (extraccion de relaciones biomedicas) y reconocimiento de entidades. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, los hiperparametros del LoRA (rango, alpha, capas objetivo) ni si se aplicaron tecnicas adicionales como DPO o RLHF. Tampoco se documenta el esquema de anotacion ni los corpus utilizados (por ejemplo, BC5CDR, ChemProt, GAD o BioRED), lo que limita la reproducibilidad del ajuste.
+Los datos de entrenamiento provienen del subconjunto ENTITY_RE del dataset BioCausal-SFT (2.684 instancias de instrucción), orientado a la tarea de extracción de relaciones causales biomoleculares dirigidas con especificación explícita de entidades. El formato de salida esperado es `A--up->B`, `A--down->B` o `null`. No se documenta en la información disponible si hubo etapas adicionales de RLHF, DPO u otro tipo de alineación.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada de Qwen3-8B, con calidad conversacional y de redaccion propias del modelo base.
-- Extraccion de relaciones biomedicas: identificacion de pares entidad-relacion en texto cientifico (farmaco-enfermedad, gen-enfermedad, proteina-proteina, etc.).
-- Reconocimiento de entidades nombradas (NER) en dominio biomedico, segun el nombre del adaptador (ENTITY-SFT).
-- Razonamiento en modo "thinking" disponible a traves del modelo base, aunque no se documenta si el adaptador preserva esta capacidad.
-- Soporte multilingue heredado de Qwen3 (mas de 100 idiomas en el modelo base), sin evaluacion especifica para este adaptador.
-- Tool calling y function calling: disponibles en el modelo base Qwen3, no verificados tras el ajuste LoRA.
-- Capacidades de agente y razonamiento multi-paso: heredadas del modelo base, no evaluadas en este adaptador.
+- Generación de texto con foco en extracción de relaciones causales biomoleculares dirigidas.
+- Clasificación de relaciones en tres clases: activación/upregulación/fosforilación (`--up->`), inhibición/downregulación/degradación (`--down->`) y ausencia de relación causal directa (`null`).
+- Manejo de entradas con lista explícita de entidades prefijada (`ENTITY: A, B——...`).
+- Capacidades generales heredadas de Qwen3-8B (generación de texto, razonamiento, código y matemáticas), aunque el ajuste LoRA puede degradar el rendimiento fuera de la tarea objetivo; no hay evaluación publicada que lo confirme.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Extraccion de relaciones en literatura biomedica: el adaptador puede procesar resumenes de PubMed y devolver tripletas entidad-relacion para alimentar bases de conocimiento como CTD o DisGeNET. Su ventana de 32 768 tokens permite manejar articulos completos sin truncar.
-- Anotacion asistida de corpus clinicos: util para pre-etiquetar conjuntos de datos de NER y RE antes de la revision humana, reduciendo el coste de anotacion manual en proyectos de NLP clinico.
-- Construccion de grafos de conocimiento farmacologicos: a partir de fichas tecnicas y estudios, el modelo puede extraer interacciones farmaco-farmaco y farmaco-diana para su posterior validacion.
-- Vigilancia de literatura cientifica: integrado en un pipeline que consuma feeds de bioRxiv o PubMed, el adaptador puede clasificar y estructurar hallazgos relevantes sobre dianas terapeuticas.
-- Enriquecimiento de bases de datos internas de I+D: en entornos farmaceuticos, el modelo puede extraer relaciones de informes internos no publicos, siempre que se valide la salida y se gestione la confidencialidad.
-- Prototipado de asistentes de investigacion: combinado con el modo thinking de Qwen3, puede servir como base para un asistente que responda preguntas sobre relaciones biomedicas citando las entidades detectadas.
-- Investigacion academica en BioRE: como punto de partida para *fine-tuning* adicional o para comparar estrategias LoRA frente a ajuste completo en tareas de extraccion de informacion.
+- Extracción de relaciones causales en literatura biomédica: dado un fragmento de artículo con entidades biomoleculares identificadas, el modelo devuelve la relación dirigida entre pares, útil para construir grafos de conocimiento mecanístico.
+- Anotación asistida de corpus SIGNOR: el formato de salida (`--up->`, `--down->`, `null`) encaja con la estructura de SIGNOR, lo que permite preanotar relaciones antes de revisión humana.
+- Minería de vías de señalización: a partir de frases con listas de proteínas o metabolitos, el modelo indica qué pares tienen relación causal directa y en qué dirección, acelerando el montaje de cascadas de señalización.
+- Clasificación de pares de entidades en pipelines de NER + RE: tras un paso de reconocimiento de entidades, el adaptador resuelve la fase de relación causal sobre los pares candidatos.
+- Filtrado de falsos positivos en extracción de relaciones: el modelo está entrenado para emitir `null` cuando no hay relación directa, lo que sirve como filtro para descartar asociaciones espurias antes de curar.
+- Integración en flujos de curación de bases de datos biomoleculares: el modelo puede actuar como componente de un sistema de extracción y validación con revisión humana posterior, gracias a su salida estructurada y determinista en tres clases.
+- Prototipado en entornos con recursos limitados: al ser un adaptador LoRA sobre un modelo de 8B, el despliegue se puede hacer en una GPU de 24 GB (como la RTX 4090 usada en entrenamiento) combinando el adaptador con el modelo base cuantizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall ni F1 sobre conjuntos como BC5CDR, ChemProt, GAD o BioRED, ni comparaciones con otros modelos de extraccion de relaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia del modelo base en FP16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV (20-24 GB en la practica con contexto moderado).
-- VRAM en cuantizacion INT8: ~9-10 GB; en INT4 (GGUF Q4_K_M): ~5-6 GB, lo que permite ejecucion en GPUs de consumo.
-- GPUs recomendadas: A100 40/80 GB o H100 para despliegue en FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090, RTX 4080 o RTX 4070 Ti para cuantizaciones INT8/INT4.
-- Cabe en GPU de consumo: si, en cuantizacion INT4 o INT8, con contexto reducido. El adaptador LoRA anade un overhead minimo (1,1 GB en el repositorio, menos en VRAM tras fusion).
-- Opciones de despliegue: vLLM, TGI y llama.cpp/Ollama admiten carga de adaptadores LoRA sobre el modelo base; tambien es posible fusionar el adaptador con `peft` y desplegar el modelo fusionado.
-- Latencia y throughput: no disponibles; dependen del hardware, la cuantizacion y la longitud de contexto. Como referencia orientativa del modelo base Qwen3-8B en A100, se situa en decenas de tokens por segundo por peticion en FP16.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia razonable, un modelo base de 8 mil millones de parámetros en bf16 requiere del orden de 16 GB de VRAM más overhead, y en cuantización de 8 bits o 4 bits puede reducirse a rangos de 8-12 GB y 5-7 GB respectivamente; el adaptador LoRA añade una sobrecarga pequeña.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) fue la GPU usada para el entrenamiento del adaptador; cabe esperar que A100, H100, L40S y RTX 4090 sean adecuadas para inferencia en bf16.
+- Cabe en consumer GPU: sí, en GPUs de 24 GB como la RTX 4090 en bf16; en GPUs de 16 GB o menos será necesario cuantizar el modelo base.
+- Opciones de despliegue: PEFT (cargando el adaptador sobre Qwen/Qwen3-8B), vLLM con soporte LoRA, llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, TGI con soporte de adaptadores.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-8B-BioRE-ENTITY-SFT (este) | ~8 000 M + LoRA | 32 768 (heredado) | Extraccion de relaciones biomedicas (SFT LoRA) | no disponible | Hugging Face, 0 descargas |
-| Qwen3-8B (base) | ~8 000 M | 32 768 (extensible a 131 072) | Modelo generalista multilingue | Apache 2.0 | Hugging Face, ampliamente usado |
-| BioBERT / PubMedBERT | ~110 M | 512 | NER y RE biomedica clasica | Apache 2.0 / MIT | Hugging Face, muy extendido |
-| Llama 3.1 8B | ~8 000 M | 128 000 | Modelo generalista multilingue | Llama 3.1 Community License | Hugging Face, ampliamente usado |
-
-La comparacion con BioBERT y PubMedBERT es la mas directa en la tarea: estos modelos estan especificamente preentrenados en corpus biomedicos y son el estandar en BioRE, aunque con ventanas de contexto mucho menores (512 tokens). El adaptador de jarodzr ofrece la ventaja de un contexto de 32 768 tokens y capacidades generativas, a costa de una especializacion menos documentada y sin metricas publicadas.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base subyacente es Qwen/Qwen3-8B, y el adaptador se compara implícitamente con el propio Qwen3-8B sin ajustar y con otros sistemas de extracción de relaciones biomédicas, pero no hay datos de evaluación publicados que permitan una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni metricas de F1, ni validacion sobre conjuntos estandar de BioRE, lo que impide estimar su calidad real.
-- Model card incompleta: no se documentan datos de entrenamiento, hiperparametros del LoRA, esquema de anotacion ni corpus utilizados.
-- Licencia no declarada: la model card no especifica licencia del adaptador; aunque el modelo base Qwen3-8B es Apache 2.0, la ausencia de licencia explicita en el adaptador genera incertidumbre para uso comercial.
-- Riesgo de alucinacion: como todo modelo generativo, puede inventar relaciones o entidades no presentes en el texto; requiere validacion contra la fuente original.
-- Sesgos del modelo base: Qwen3-8B puede arrastrar sesgos de su corpus de entrenamiento, especialmente en dominios cientificos donde la representacion geografica y de genero es desigual.
-- Especializacion estrecha: el ajuste se centra en entidades y relaciones biomedicas; su rendimiento en otras tareas de extraccion de informacion no esta documentado y probablemente sea inferior al del modelo base.
-- Idiomas: no se declara que idiomas cubre el adaptador; el modelo base es multilingue, pero el ajuste puede haber degradado el rendimiento en idiomas distintos del ingles biomedico.
-- Cero adopcion: con 0 descargas y 0 likes, no hay evidencia de uso comunitario ni de validacion independiente.
-- Fecha de creacion futura: el repositorio figura creado el 2026-04-23, lo que sugiere que los metadatos pueden ser inconsistentes o que el modelo es extremadamente reciente.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de extracción de relaciones con salida restringida a tres clases, el riesgo se manifiesta principalmente como falsos positivos o falsos negativos en la clasificación, no como texto inventado.
+- Limitaciones de contexto o idioma: no disponible en la información proporcionada; el adaptador está entrenado específicamente para la tarea ENTITY_RE y es probable que su rendimiento fuera de ese dominio sea inferior al del modelo base sin ajustar.
+- Restricciones de licencia para uso comercial: el README declara CC BY 4.0, en coherencia con la licencia de la fuente SIGNOR; la ficha de Hugging Face no tiene el campo de licencia relleno, por lo que conviene verificar la licencia del modelo base Qwen3-8B antes de uso comercial.
+- Caveats para producción: el modelo es un adaptador LoRA, no un modelo autónomo; requiere cargar el modelo base Qwen/Qwen3-8B junto con el adaptador. No hay benchmarks, evaluación de robustez ni documentación de idiomas. El repositorio tiene 0 descargas y 0 likes, lo que sugiere ausencia de validación externa. El dataset de entrenamiento tiene 2.684 instancias, un tamaño moderado que puede limitar la generalización.
+- El modelo está orientado a un formato de entrada muy concreto (`ENTITY: A, B——...`) y a un formato de salida de tres clases; desviaciones del formato pueden degradar los resultados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jarodzr/Qwen3-8B-BioRE-ENTITY-SFT
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Repositorio de Qwen3 en GitHub: https://github.com/QwenLM/Qwen3
+- Hugging Face: https://huggingface.co/jarodzr/Qwen3-8B-BioRE-ENTITY-SFT
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset: https://huggingface.co/datasets/jarodzr/BioCausal-SFT
+- DOI del dataset en Zenodo: https://doi.org/10.5281/zenodo.24419977
+- Paper de BioCausal-SFT (Database, Oxford; en preparación): no disponible como URL directa en la información proporcionada.

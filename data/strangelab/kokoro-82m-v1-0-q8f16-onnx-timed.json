@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 106,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,6 +49,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Timed graph (MB)",
+      "value": 86.03
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Timed graph plus standard voice bank (MB)",
+      "value": 114.25
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Official INT8 graph plus standard voice bank (MB)",
+      "value": 142.33
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Whisper read-back word errors (count)",
+      "value": 54
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Reference words (count)",
+      "value": 880
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Ordered phoneme spans over eight readings (count)",
+      "value": 5084
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Official timed INT8 graph (MB)",
+      "value": 114.12
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Apple M4 CPU. Four passages and two voices. Whisper read-back measures transcription errors.",
+      "metric": "Reference graph read-back errors over the same 880 words (count)",
+      "value": 52
+    }
+  ],
+  "sources": [
+    {
+      "title": "Plataforma de IA de DeepL: traducción de texto, voz y API",
+      "url": "https://www.deepl.com/es",
+      "snippet": "Explora nuestra suite de IA y haz más en menos tiempo: traduce voz, texto y contenido multimedia, o integra la API de DeepL."
+    }
+  ]
 }

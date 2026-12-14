@@ -2,96 +2,102 @@
 
 ## Resumen
 
-HHEM 2.1 Open fp16-storage es un checkpoint derivado del modelo HHEM 2.1 Open de Vectara, un clasificador de texto diseñado especificamente para detectar alucinaciones en respuestas generadas por sistemas RAG (retrieval-augmented generation). El modelo original, publicado por Vectara, evalua si un pasaje de contexto respalda factualmente una afirmacion dada, devolviendo una puntuacion de consistencia. Este checkpoint, mantenido por el usuario strangelab, no modifica la arquitectura ni los pesos en cuanto a valores, sino unicamente el formato de almacenamiento: guarda los tensores grandes en float16 y los carga como float32 en inferencia, reduciendo la descarga de pesos de 438,54 MB a 219,32 MB.
+HHEM 2.1 Open FP16 Storage es un checkpoint derivado del modelo HHEM 2.1 Open de Vectara, un clasificador de texto disenado especificamente para detectar alucinaciones en respuestas generadas por sistemas de generacion aumentada por recuperacion (RAG). El modelo original, del que este es una variante de almacenamiento, resuelve el problema de verificar si un pasaje fuente respalda factualmente una afirmacion generada, devolviendo una puntuacion de consistencia factual. Este checkpoint, publicado por el usuario strangelab, no modifica la arquitectura ni los pesos en terminos de computo: se limita a almacenar los tensores grandes en float16 y cargarlos como float32 en inferencia, reduciendo la descarga de pesos de 438,54 MB a 219,32 MB.
 
-El modelo se basa en FLAN-T5-base (aproximadamente 110 millones de parametros) y hereda la implementacion Python del repositorio original de Vectara. Su relevancia practica radica en que permite desplegar deteccion de alucinaciones en entornos con ancho de banda o almacenamiento limitados sin cambiar las decisiones de clasificacion: segun la model card, las decisiones coinciden con el modelo original en 40 pares pregunta-respuesta y 40 pares de resumen del conjunto de test de RAGTruth, con una diferencia maxima de puntuacion de 0,00056.
+La relevancia de esta variante es practica: permite desplegar un detector de alucinaciones en entornos con restricciones de ancho de banda o almacenamiento manteniendo, segun las mediciones del autor, decisiones identicas a las del modelo original en el panel de prueba evaluado. El modelo base emplea una arquitectura basada en FLAN-T5-base, con aproximadamente 109,6 millones de parametros, y se distribuye bajo licencia Apache 2.0.
 
-Es importante subrayar que este checkpoint no es un modelo generativo ni un LLM conversacional, sino un clasificador binario (o de puntuacion) de consistencia factual. No debe confundirse con un modelo de chat ni usarse para generar texto.
+Es importante subrayar que este checkpoint no es un modelo generativo ni un LLM conversacional: es un clasificador de pares (pasaje, afirmacion) que emite una puntuacion. Su uso esta pensado para integrarse en pipelines de RAG como capa de verificacion posterior a la generacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (FLAN-T5-base), adaptado como clasificador de secuencia |
+| Arquitectura | Transformer encoder-decoder basado en FLAN-T5-base (configuracion HHEMv2Config, implementacion Python original de Vectara) |
 | Parametros totales | 109.630.082 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | almacenamiento en float16; carga e inferencia en float32 |
+| Tipos de cuantizacion | Almacenamiento en float16 con carga en float32 para inferencia; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Tamano del repo | 0,2 GB |
+| Descarga de pesos | 219,32 MB (frente a 438,54 MB del modelo de referencia) |
+| Modelo base | vectara/hallucination_evaluation_model |
+| Libreria | transformers (requiere transformers==5.0.0) |
+| Codigo remoto | Si (trust_remote_code=True, code_revision fijada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado del HHEM 2.1 Open de Vectara, que a su vez se construye sobre FLAN-T5-base. La tarea consiste en recibir un par (pasaje de contexto, afirmacion) y producir una puntuacion que indica si el pasaje respalda la afirmacion. La implementacion Python procede del repositorio original de Vectara y se carga mediante `trust_remote_code=True`, con una revision de codigo fijada (`de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8`).
+El modelo hereda la arquitectura del HHEM 2.1 Open de Vectara, construida sobre FLAN-T5-base. Se trata de un modelo de clasificacion de secuencias que recibe un par formado por un pasaje fuente y una afirmacion, y produce una puntuacion de consistencia factual. La implementacion Python procede del repositorio original de Vectara y se carga mediante codigo remoto con una revision fijada (de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8). El cargador tambien recupera la configuracion y el tokenizador originales de FLAN-T5-base.
 
-Este checkpoint concreto no introduce cambios en los pesos ni en el entrenamiento: solo modifica el almacenamiento de los tensores grandes a float16, cargandolos como float32 para la inferencia. Segun la model card, Vectara utilizo la particion de entrenamiento de RAGTruth para entrenar el modelo original; este derivado no aporta informacion adicional sobre datos de entrenamiento, RLHF o DPO. No se documentan innovaciones tecnicas propias mas alla del cambio de formato de almacenamiento.
+Este checkpoint concreto no introduce cambios en el entrenamiento ni en la arquitectura: la unica modificacion es el almacenamiento de los tensores grandes en float16, que se convierten a float32 en el momento de la carga para la inferencia. Segun la model card, el modelo base fue entrenado por Vectara utilizando la particion de entrenamiento del conjunto RAGTruth. No se documentan en la informacion disponible detalles adicionales sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de consistencia factual: evalua si un pasaje de contexto respalda una afirmacion.
-- Deteccion de alucinaciones en respuestas RAG: puntua pares contexto-respuesta.
-- Puntuacion de pares pregunta-respuesta y de pares de resumen (evaluados en el panel RAGTruth).
-- Integracion con Ragas mediante el ID de modelo upstream fijo para su metrica HHEM.
-- Carga via `AutoModelForSequenceClassification` con `trust_remote_code=True`.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues, de vision ni de audio.
+- Deteccion de alucinaciones: evalua si un pasaje fuente respalda una afirmacion, devolviendo una puntuacion de consistencia factual.
+- Clasificacion de pares (pasaje, afirmacion): el modelo recibe ambos textos de forma conjunta y emite una puntuacion.
+- Verificacion en pipelines RAG: actua como capa de control de calidad sobre respuestas generadas antes de mostrarlas al usuario.
+- Evaluacion de resumenes: segun las pruebas del autor, se aplico a pares de resumen y obtuvo 30 aciertos sobre 40 en el panel evaluado.
+- Evaluacion de pares pregunta-respuesta: obtuvo 27 aciertos sobre 40 en el mismo panel.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Monitorizacion de calidad en pipelines RAG: puntuar cada respuesta generada contra el contexto recuperado y marcar como sospechosas aquellas con baja puntuacion antes de mostrarlas al usuario.
-- Evaluacion offline de sistemas de retrieval: comparar distintas estrategias de recuperacion midiendo la consistencia factual de las respuestas resultantes con el panel de referencia.
-- Filtrado previo en atencion al cliente automatizada: descartar o reescribir respuestas no respaldadas por la documentacion recuperada antes de enviarlas.
-- Integracion en metricas de evaluacion (Ragas): usar el modelo como componente de la metrica HHEM para medir fidelidad en experimentos de evaluacion de LLMs.
-- Despliegue en entornos con almacenamiento limitado: al reducir la descarga de pesos a 219,32 MB, es viable en contenedores ligeros o dispositivos con poco espacio.
-- Verificacion de resumenes generados: comprobar si un resumen esta respaldado por el documento fuente, usando los pares de resumen del panel RAGTruth como referencia de calibracion.
-- Control de regresiones en produccion: ejecutar el clasificador sobre un conjunto fijo de pares y detectar cambios de decision tras actualizaciones del pipeline.
+- Verificacion de respuestas en RAG: tras generar una respuesta con un LLM, se pasa el pasaje recuperado y la afirmacion generada al modelo para obtener una puntuacion de respaldo; si la puntuacion cae por debajo de un umbral (por ejemplo, 0,5), se marca la respuesta para revision o se regenera.
+- Control de calidad en resumenes automaticos: se compara cada frase del resumen con el documento fuente para detectar afirmaciones no respaldadas antes de publicar el resumen.
+- Moderacion de contenido factual en atencion al cliente: en un chatbot basado en base de conocimiento, se valida que las respuestas sobre politicas o productos esten respaldadas por la documentacion oficial.
+- Evaluacion offline de sistemas RAG: se utiliza como metrica automatica de fidelidad factual sobre conjuntos de prueba tipo RAGTruth para comparar versiones de un pipeline.
+- Filtrado en generacion de informes: en la produccion de informes tecnicos o financieros asistidos por LLM, se verifica cada afirmacion contra las fuentes citadas antes de la entrega.
+- Despliegue en entornos con recursos limitados: al reducir la descarga a 219,32 MB y requerir solo CPU para las pruebas documentadas, es adecuado para entornos edge o contenedores con restricciones de tamano.
+- Integracion como metrica en herramientas de evaluacion: la model card menciona que Ragas usa un ID de modelo fijo para su metrica HHEM, por lo que este checkpoint puede servir en flujos de evaluacion que requieran un detector de alucinaciones ligero.
 
 ## Benchmarks y rendimiento
 
-Segun la model card, en el panel de test de RAGTruth (CPU, float32, corte de puntuacion 0,5):
+Los datos disponibles provienen del model-index declarado por el autor. Las pruebas se ejecutaron en CPU, en float32, con un umbral de corte de 0,5, sobre una muestra del conjunto de prueba RAGTruth.
 
-| Metrica | Vectara stock | Checkpoint compacto |
-|---|---|---|
-| Descarga de pesos | 438,54 MB | 219,32 MB |
-| Pares pregunta-respuesta que coinciden con etiquetas | 27/40 | 27/40 |
-| Pares de resumen que coinciden con etiquetas | 30/40 | 30/40 |
-| Diferencia maxima de puntuacion | — | 0,00056 |
+| Metrica | Valor |
+|---|---|
+| Descarga de pesos (MB) | 219,32 |
+| Descarga de pesos del modelo de referencia (MB) | 438,54 |
+| Pares pregunta-respuesta que coinciden con las etiquetas | 27/40 |
+| Pares de resumen que coinciden con las etiquetas | 30/40 |
+| Decisiones que coinciden con el modelo original | 80/80 |
+| Diferencia maxima de puntuacion respecto al original | 0,00056 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no son aplicables a un clasificador de este tipo.
+El autor indica que ambas versiones coincidieron en las 80 decisiones evaluadas (40 pares de pregunta-respuesta y 40 de resumen) y que la diferencia maxima de puntuacion fue de 0,00056. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, lo cual es coherente con la naturaleza de clasificador del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene unos 110 millones de parametros; en float32 ocupa aproximadamente 0,44 GB, y en float16 unos 0,22 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas (GTX 1050, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: transformers con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card indica que el tiempo de ejecucion, la memoria y el comportamiento fuera de las muestras evaluadas no se han medido.
+- VRAM estimada para inferencia: el modelo tiene 109,6 millones de parametros; en float32 ocupa aproximadamente 440 MB de pesos, y en float16 alrededor de 220 MB. La carga en float32 implica que la memoria de trabajo en inferencia ronda los 440 MB de pesos mas el overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; el autor documento pruebas en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (por ejemplo, GTX 1650, RTX 3060, RTX 4090), e incluso en CPU.
+- Opciones de despliegue: transformers (version 5.0.0 requerida), con trust_remote_code=True y la revision de codigo fijada. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El autor indica explicitamente que el tiempo de ejecucion, la memoria y el comportamiento fuera de las muestras evaluadas no se midieron.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Descarga de pesos |
 |---|---|---|---|---|---|
-| strangelab/hhem-2.1-open-fp16-storage | 109.630.082 | no disponible | Deteccion de alucinaciones (clasificacion) | Apache 2.0 | Hugging Face |
-| vectara/hallucination_evaluation_model (HHEM 2.1 Open) | no disponible (base FLAN-T5-base) | no disponible | Deteccion de alucinaciones (clasificacion) | Apache 2.0 | Hugging Face |
+| strangelab/hhem-2.1-open-fp16-storage | 109,6 M | no disponible | Deteccion de alucinaciones (clasificador) | Apache 2.0 | 219,32 MB |
+| vectara/hallucination_evaluation_model (HHEM 2.1 Open) | 109,6 M (misma base) | no disponible | Deteccion de alucinaciones (clasificador) | Apache 2.0 | 438,54 MB |
 
-No se dispone de informacion sobre otros modelos comparables en la documentacion proporcionada.
+La unica diferencia documentada entre ambas variantes es el tamano de descarga y el formato de almacenamiento de pesos; las decisiones de clasificacion coincidieron en las 80 muestras evaluadas. No se dispone de informacion sobre otros modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, solo puntuaciones de consistencia.
-- El beneficio medido es unicamente el tamano de descarga; el rendimiento en tiempo de ejecucion, memoria y comportamiento fuera de las muestras evaluadas no se ha medido.
-- La evaluacion se limita a 40 pares pregunta-respuesta y 40 pares de resumen de RAGTruth; la generalizacion a otros dominios o idiomas no esta documentada.
-- La coincidencia con las etiquetas es parcial (27/40 y 30/40), por lo que el modelo comete errores de clasificacion incluso en el panel de referencia.
-- Requiere `trust_remote_code=True` y una revision de codigo fijada, lo que implica ejecutar codigo remoto; conviene auditar el repositorio antes de usarlo en produccion.
-- No se documentan sesgos conocidos ni idiomas soportados; el uso en idiomas distintos del ingles no esta validado.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribucion correspondiente.
-- El modelo depende del ID upstream fijo que usa Ragas para su metrica HHEM; cambios en ese ID pueden romper la integracion.
+- El beneficio medido es unicamente el tamano de descarga de pesos; el tiempo de ejecucion, la memoria y el comportamiento fuera de las muestras evaluadas no se han medido.
+- Las pruebas se limitaron a 40 pares de pregunta-respuesta y 40 pares de resumen del conjunto RAGTruth; el rendimiento en otros dominios o idiomas no esta documentado.
+- La precision del panel es limitada: 27/40 en pregunta-respuesta y 30/40 en resumen, lo que indica que el modelo base comete errores de clasificacion en una parte relevante de los casos.
+- No es un modelo generativo: no puede producir texto, razonar de forma autonoma ni ejecutar herramientas.
+- Requiere transformers==5.0.0 y carga de codigo remoto (trust_remote_code=True) con una revision fijada; esto implica confiar en el codigo del autor y en la implementacion original de Vectara.
+- El cargador descarga tambien la configuracion y el tokenizador originales de FLAN-T5-base, lo que anade dependencias externas al despliegue.
+- No se documentan sesgos conocidos, limitaciones de idioma ni restricciones adicionales de licencia mas alla de Apache 2.0; el uso comercial esta permitido por la licencia, pero la ausencia de evaluacion fuera del panel indica que debe validarse en el dominio de produccion antes de desplegarlo.
+- La model card advierte que Ragas utiliza un ID de modelo fijo para su metrica HHEM, por lo que la sustitucion directa por este checkpoint puede no ser trivial en ese flujo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/hhem-2.1-open-fp16-storage
-- Modelo base (Vectara HHEM 2.1 Open): https://huggingface.co/vectara/hallucination_evaluation_model
-- Revision del modelo base: https://huggingface.co/vectara/hallucination_evaluation_model/tree/de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8
-- Dataset RAGTruth (particion de test): https://github.com/ParticleMedia/RAGTruth/tree/c103204b9ce28d6bbad859304bf30de72b8ed8fe
-- Repositorio original de Vectara: no disponible en la informacion proporcionada
+- Model card (revision fijada): https://huggingface.co/strangelab/hhem-2.1-open-fp16-storage/blob/140e8e8a5f67aad06e53d9ccf963b00535b935d7/README.md
+- Modelo base (Vectara HHEM 2.1 Open): https://huggingface.co/vectara/hallucination_evaluation_model/tree/de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8
+- Conjunto de datos RAGTruth (revision usada): https://github.com/ParticleMedia/RAGTruth/tree/c103204b9ce28d6bbad859304bf30de72b8ed8fe

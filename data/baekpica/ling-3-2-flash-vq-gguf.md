@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Ling-3.2-flash VQ GGUF es una cuantización experimental de muy bajo bit del modelo multimodal Ling-3.2-flash de inclusionAI, publicada por el usuario Baekpica. El modelo base es un transformer híbrido de tipo mezcla de expertos (MoE) con 560B parámetros totales y 25B activos, diseñado para aceptar texto, imagen y vídeo y para trabajar con contextos de hasta 1.048.576 tokens. Esta conversión concreta reduce los pesos a unos 116 GB mediante una técnica de cuantización vectorial (VQ) con realimentación de error, pensada para caber en una única DGX Spark con 128 GB de memoria unificada.
+Ling-3.2-flash-VQ-GGUF es una cuantización experimental de bajos bits del modelo Ling-3.2-flash de inclusionAI, un modelo de mezcla de expertos (MoE) de 560B parámetros totales con 25B activos, diseñado para caber en una única DGX Spark de 128 GB. Esta conversión, publicada por el usuario Baekpica, aplica una técnica propia de cuantización vectorial (hVQ) sobre los expertos enrutados, almacenándolos a 1,5 bits por peso, muy por debajo de los 4 bits habituales en GGUF.
 
-La relevancia de esta ficha no está en el modelo original, sino en la receta de compresión: los expertos enrutados, que concentran el 96% de los pesos, se almacenan a 1,5 bits por peso mediante libros de códigos vectoriales de 8 dimensiones y 12 bits por vector, muy por debajo de los cuantizados GGUF de 4 bits habituales. El autor la presenta explícitamente como investigación exploratoria y no como sustituto directo del modelo fuente.
+El modelo base combina 63 capas de atención recurrente KDA (Kimi Delta Attention) con 9 capas de MLA con compuertas, además de una torre de visión de estilo Qwen3-VL que permite entrada de imagen y vídeo. Soporta hasta 1.048.576 tokens de contexto mediante YaRN (factor 4 sobre los 262.144 tokens nativos) y una capa MTP para decodificación especulativa. La licencia es MIT.
 
-Arquitectura, tamaño y contexto están documentados en la model card: 72 capas con atención recurrente KDA y atención MLA con compuertas, 512 expertos enrutados con top-8, una capa MTP para decodificación especulativa y una torre de visión estilo Qwen3-VL. La licencia es MIT, heredada del modelo base.
+La relevancia de esta ficha radica en que demuestra la viabilidad de servir un modelo de casi 600B parámetros en hardware de consumo profesional (GB10) con contexto de un millón de tokens, a costa de una degradación notable de la calidad. Es material de investigación en cuantización, no un sustituto directo del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con 63 capas KDA (atención delta recurrente) y 9 capas MLA con compuertas; capa MTP; torre de visión ViT |
-| Parametros totales | 15.694.332.224 según safetensors del repo de cuantización; el modelo fuente declara 572,6B parámetros (incluyendo MTP y visión) |
-| Parametros activos | 25B (560B-A25B en el modelo fuente) |
-| Longitud de contexto | 262.144 tokens nativos; 1.048.576 con YaRN (factor 4, θ = 6.000.000) |
-| Tipos de cuantizacion | Expertos enrutados en VQ de 8 dimensiones y 12 bits por vector (1,5 bits por peso); cuerpo en Q4_K; visión en BF16/F32; embeddings en BF16 |
-| Idiomas soportados | en, zh, ko |
+| Arquitectura | MoE híbrida: 72 capas (63 KDA recurrentes + 9 MLA con compuertas), transformer con atención lineal y completa; torre de visión ViT estilo Qwen3-VL |
+| Parametros totales | 574,7B en el modelo fuente (572,6B incluyendo MTP y visión); 15.694.332.224 parámetros declarados en metadatos del Hub para esta conversión |
+| Parametros activos | Aproximadamente 25B (top-8 de 512 expertos enrutados en 4 de 8 grupos, más 1 experto compartido) |
+| Longitud de contexto | 1.048.576 tokens con YaRN (factor 4, theta = 6.000.000); 262.144 sin YaRN; imagen y vídeo hasta 262.144 |
+| Tipos de cuantizacion | GGUF con expertos enrutados a 1,5 bits/peso (VQ de 8 dimensiones, 12 bits por vector, K=4.096); cuerpo en Q4_K; visión y MTP en BF16/F16/F32 según tensor; FP8 en caché MLA |
+| Idiomas soportados | Inglés (en), chino (zh), coreano (ko) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF (73 partes, 116,14 GB) |
+| Formato de pesos | GGUF (73 partes, 116,14 GB), safetensors en el modelo base; código personalizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo fuente sigue una arquitectura híbrida poco común: de las 72 capas, 63 usan Kimi Delta Attention (KDA), un mecanismo de atención recurrente con estado fijo, y solo 9 usan atención MLA completa sobre un latente de 512 dimensiones. Las capas 0 a 3 tienen FFN densa y de la 4 a la 71 hay MoE con 512 expertos enrutados, top-8 dentro de 4 de 8 grupos, router sigmoide con sesgo por experto y un experto compartido. El hidden es de 4.096, la FFN de experto de 1.280 y el vocabulario de 157.184 tokens. La capa 72 es una cabeza MTP con MLA y sus propios 512 expertos, usada para decodificación especulativa. La parte de visión es un ViT de 27 bloques con hidden 1.152, parche 16, parche temporal 2 y fusión 2×2, más un proyector de dos capas a 4.096; el modelo emplea M-RoPE con reparto [8, 12, 12].
+El modelo base Ling-3.2-flash emplea una arquitectura híbrida poco convencional: de sus 72 capas, 63 usan KDA (Kimi Delta Attention, un mecanismo recurrente con estado) y solo 9 usan MLA (Multi-head Latent Attention) con compuertas, distribuidas en las capas 7, 15, ..., 71, donde la atención es completa sobre un latente de 512 dimensiones. Las capas 0 a 3 tienen FFN densa y las capas 4 a 71 son MoE con 512 expertos enrutados (top-8 dentro de 4 de 8 grupos, router sigmoide con sesgo por experto) más un experto compartido. La dimensión oculta es 4.096 y la FFN de cada experto es 1.280, con vocabulario de 157.184 tokens. La capa 72 es una capa MTP (MLA con sus propios 512 expertos) destinada a decodificación especulativa.
 
-Esta conversión no reentrena el modelo: recalibra los pesos. Los expertos enrutados se comprimen con hVQ, que construye libros de códigos Lloyd ponderados por importancia y asigna los índices mediante realimentación de error por bloques de 8 columnas a través del segundo momento de entrada de cada experto, con ganancias por fila resueltas por mínimos cuadrados bajo la misma métrica. El cuerpo va en Q4_K con importancia de columna derivada de calibración, y las matrices grandes de visión conservan BF16. El autor no documenta el volumen ni la composición del dataset de entrenamiento original.
+La innovación de esta conversión concreta es la receta hVQ (hybrid Vector Quantization): cada experto enrutado se cuantiza con un codebook E4M3 de 12 bits compartido por capa, más una ganancia F16 por fila, lo que resulta en 1,5 bits de índice por peso. Los codebooks se calibran con Lloyd ponderado por importancia y los índices se asignan mediante realimentación de error por bloques de 8 columnas a través del segundo momento de la entrada de cada experto, con ganancias por mínimos cuadrados bajo la misma métrica. El cuerpo (proyecciones KDA y MLA, expertos compartidos, FFN densa, cabeza de salida) va en Q4_K con importancia de columna derivada de calibración. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo.
-- Entrada de imagen y vídeo mediante pipeline image-text-to-text.
-- Razonamiento multi-paso y modo de pensamiento (etiquetas think en el modelo fuente).
-- Generación de código y matemáticas, aunque degradadas por la cuantización agresiva.
-- Soporte de tool calling y function calling heredado del modelo base.
-- Capacidades de agente con decodificación especulativa mediante la capa MTP.
-- Multilingüe en inglés, chino y coreano.
-- Codificación de contexto de hasta 1M tokens con YaRN.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) y decodificación especulativa mediante la capa MTP.
+- Entrada multimodal: imágenes y vídeo a través de la torre ViT (27 bloques, hidden 1.152, patch 16, patch temporal 2, fusión 2x2) y proyector de dos capas a 4.096.
+- Contexto extremadamente largo: hasta 1.048.576 tokens en texto con YaRN.
+- Capacidades multilingües limitadas a inglés, chino y coreano.
+- Soporte de tool calling y function calling según las capacidades del modelo base (no detallado en la información disponible).
+- Capacidad de agente y razonamiento multi-paso (no detallado en la información disponible).
+- Caché MLA en FP8 (641 bytes por token y capa, 5,63 GiB a 1M tokens) y estado recurrente KDA de 276 MiB por secuencia independientemente del contexto.
 
 ## Casos de uso
 
-- Análisis de documentos largos: el modelo puede procesar hasta 1M tokens de texto en una sola secuencia, útil para revisar contratos, informes o bases de código completas en una única pasada.
-- Comprensión de vídeo y vídeo-resumen: al aceptar entrada de vídeo hasta 262.144 tokens, sirve para generar descripciones, transcripciones o índices de contenido audiovisual.
-- Asistente de investigación multimodal: combinación de imagen, texto y contexto largo para responder preguntas sobre figuras, tablas o capturas dentro de un corpus extenso.
-- Prototipado de agentes con tool calling: la capa MTP permite decodificación especulativa y acelera bucles de razonamiento con llamadas a herramientas en entornos de desarrollo.
-- Despliegue en hardware de memoria unificada: pensado para una DGX Spark (GB10) con 128 GB, encaja en escenarios de laboratorio o edge con presupuesto de VRAM limitado.
-- Evaluación de técnicas de cuantización: útil para investigadores que comparan VQ, GPTQ e imatrix en modelos MoE de gran tamaño antes de adoptar una receta en producción.
-- Traducción y generación multilingüe entre inglés, chino y coreano en entornos con recursos restringidos.
+- Investigación en cuantización extrema: servir un MoE de 560B a 1,5 bits por peso en una DGX Spark permite estudiar el límite práctico de la compresión vectorial y la realimentación de error en modelos de gran escala.
+- Procesamiento de documentos largos en inglés, chino o coreano: con 1M tokens de contexto se pueden analizar contratos, informes o expedientes completos en una sola pasada, aunque con la advertencia de calidad degradada.
+- Análisis de vídeo y imagen en local: la torre de visión en 0,85 GiB permite clasificar, describir o extraer información de material audiovisual sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
+- Prototipado de agentes con contexto masivo: la combinación de MTP para decodificación especulativa y 1M de contexto permite experimentar con pipelines de agentes que mantienen historiales muy largos.
+- Evaluación comparativa de técnicas de cuantización: la receta hVQ frente a iVQ (release anterior de la misma línea) ofrece un banco de pruebas para medir el impacto de la realimentación de error en la calidad final.
+- Despliegue en hardware de borde profesional: una única DGX Spark GB10 con 128 GB puede servir texto, imagen y vídeo, lo que resulta adecuado para demostraciones y entornos de laboratorio con espacio y presupuesto limitados.
+- Docencia e investigación académica: al ser MIT y caber en hardware accesible, sirve para estudiar arquitecturas híbridas KDA/MLA y MoE con expertos cuantizados.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de throughput de prefill y decode entre 2K y 64K tokens en una DGX Spark (GB10), pero no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que la cuantización a 1,5 bits por peso puede degradar el rendimiento frente al modelo fuente.
-
-No se han publicado resultados de benchmarks de calidad en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye mediciones de throughput de prefill y decode en DGX Spark (GB10) para contextos de 2K a 64K, pero los valores numéricos no están disponibles en el extracto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 116,14 GB de pesos en disco; el tronco ocupa 104,56 GiB, MTP 1,56 GiB, visión 0,85 GiB y embeddings mapeados 1,20 GiB.
-- Hardware de referencia: una DGX Spark (GB10) con 128 GB de memoria unificada.
-- Cabe en GPU de consumo: no; el tamaño excede cualquier GPU consumer actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB).
-- GPU profesionales: requiere A100 80 GB en configuraciones multi-GPU o H100/H200 con suficiente memoria agregada; el autor lo dimensiona para memoria unificada de 128 GB.
-- Caché: MLA latente en FP8 a 641 B por token y capa (5,63 GiB a 1M tokens); estado recurrente KDA de 276 MiB por secuencia independientemente del contexto.
-- Despliegue: runtime ds4-dfm-rs (PR #172 y #173) con soporte GB10; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: el autor publica gráficas de prefill y decode de 2K a 64K tokens en DGX Spark, sin cifras textuales en la información disponible.
+- VRAM/almacenamiento: el release ocupa 116,14 GB en disco (cuerpo 104,56 GiB, MTP opcional 1,56 GiB, visión 0,85 GiB, embedding mapeado 1,20 GiB). Diseñado para una DGX Spark GB10 de 128 GB.
+- GPU recomendadas: DGX Spark (GB10) es el objetivo declarado. No se documenta compatibilidad con A100, H100 ni RTX 4090; por tamaño, no cabe en GPU de consumo de 24 GB.
+- Cabe en GPU de consumo: no, salvo configuraciones multi-GPU o con swap a SSD, no documentadas.
+- Opciones de despliegue: runtime ds4-dfm-rs (PR #172 introduce soporte GB10, PR #174 las mediciones de diciembre). El formato GGUF sugiere compatibilidad con llama.cpp, pero no se confirma en la información disponible.
+- Latencia y throughput: medidos en DGX Spark con chunks de prefill de 512 o 1.024 filas (suelo de 4 GiB) o de 4.096 filas (suelo de 2 GiB); los valores concretos no están disponibles en el extracto. El embedding se lee por filas desde SSD (8.192 bytes por token) y la visión se mapea desde SSD solo durante la codificación.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ling-3.2-flash VQ GGUF (esta ficha) | 560B totales / 25B activos (fuente); 15,7B en safetensors del repo | 1.048.576 con YaRN | MIT | Hugging Face, runtime ds4-dfm-rs |
-| Ling-3.2-flash (fuente) | 560B totales / 25B activos | 262.144 nativo, 1M con YaRN | MIT | Hugging Face, FP8 |
-| Ling-3.1-flash-1019 VQ GGUF | no disponible | no disponible | MIT | Hugging Face (release anterior de la misma línea) |
+| Ling-3.2-flash-VQ-GGUF (esta ficha) | 574,7B totales / ~25B activos, cuantizado a 116 GB | 1.048.576 (YaRN) | MIT | Hugging Face |
+| Ling-3.2-flash (modelo base) | 574,7B totales / ~25B activos, FP8 574,7 GB | 262.144 nativo | MIT | Hugging Face |
+| Ling-3.1-flash-1019-VQ-GGUF (release anterior, iVQ) | Similar, sin visión | No disponible | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks para comparar el rendimiento relativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Cuantización experimental: los expertos a 1,5 bits por peso pueden provocar razonamiento en bucle, respuestas sin conclusión, texto roto a mitad de carácter (mostrado como �) y cambio de idioma a mitad de palabra.
-- No es un sustituto directo del modelo fuente; el autor lo califica de investigación exploratoria.
-- Los archivos pueden cambiar entre revisiones; se recomienda fijar un commit para builds reproducibles.
-- Riesgo elevado de alucinación y de degradación en tareas de código y matemáticas por la compresión agresiva.
+- Cuantización experimental: los expertos enrutados (96% de los pesos) están a 1,5 bits por peso, lo que provoca fallos que el modelo fuente rara vez muestra: razonamiento en bucle, respuestas que nunca concluyen, texto roto a mitad de carácter (mostrado como �), cambio de idioma a mitad de palabra y respuestas en general más débiles.
+- No es un sustituto directo del modelo fuente; es investigación exploratoria en cuantización.
+- Los archivos pueden cambiar: la línea de conversiones sigue en investigación y cualquier archivo puede ser reemplazado por una nueva revisión. Para fijar una versión, descargar un commit concreto.
 - Idiomas limitados a inglés, chino y coreano; no se documenta soporte de castellano.
-- La licencia MIT permite uso comercial, pero la calidad degradada hace desaconsejable su uso en producción sin validación previa.
-- El despliegue depende de un runtime específico (ds4-dfm-rs) y de hardware con memoria unificada de 128 GB; no hay soporte documentado para stacks estándar.
-- La torre de visión se mapea desde SSD y solo reside en memoria durante la codificación, lo que puede introducir latencia adicional.
+- Riesgo de alucinación agravado por la cuantización de bajos bits.
+- La caché MLA en FP8 y el estado recurrente KDA imponen requisitos de memoria específicos (5,63 GiB a 1M tokens más 276 MiB por secuencia).
+- Aunque la licencia es MIT, el uso comercial de esta conversión concreta debe valorarse con cautela dada la degradación de calidad documentada.
+- El modelo base tiene 574,7B parámetros; la cifra de 15.694.332.224 en metadatos del Hub no refleja el tamaño real y debe interpretarse como un artefacto del registro.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Baekpica/Ling-3.2-flash-VQ-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
 - Commit del modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash/tree/e3042e5f03c61d012b1574a0956bb03b16f464fc
-- Release anterior de la línea: https://huggingface.co/Baekpica/Ling-3.1-flash-1019-VQ-GGUF
+- Release anterior (iVQ): https://huggingface.co/Baekpica/Ling-3.1-flash-1019-VQ-GGUF
 - Runtime ds4-dfm-rs: https://github.com/Baekpica/ds4-dfm-rs
 - PR de soporte GB10: https://github.com/Baekpica/ds4-dfm-rs/pull/172
-- PR de mediciones: https://github.com/Baekpica/ds4-dfm-rs/pull/173
-- Discusiones: https://huggingface.co/Baekpica/Ling-3.2-flash-VQ-GGUF/discussions
+- PR de mediciones de rendimiento: https://github.com/Baekpica/ds4-dfm-rs/pull/174
+- Tab de discusión: https://huggingface.co/Baekpica/Ling-3.2-flash-VQ-GGUF/discussions

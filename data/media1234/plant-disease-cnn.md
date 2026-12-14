@@ -2,85 +2,93 @@
 
 ## Resumen
 
-`Media1234/plant-disease-cnn` es un clasificador de imágenes basado en una red neuronal convolucional (CNN) desarrollado por el usuario Media1234 en el marco de un proyecto académico de grupo (KCL 5CCSAGAP). El modelo resuelve una tarea de clasificación cerrada: dada una fotografía de una hoja, asigna una de 39 clases que combinan especie vegetal y estado fitosanitario (enfermedad concreta o estado saludable). Está entrenado sobre un split estratificado del 70 % del dataset PlantVillage alojado en Hugging Face (`DScomp380/plant_village`).
+`Media1234/plant-disease-cnn` es un clasificador de imagenes basado en ResNet-18, desarrollado por el usuario Media1234 en el contexto de un proyecto de grupo de la asignatura KCL 5CCSAGAP. El modelo predice una de 39 clases del conjunto PlantVillage (combinaciones de planta y enfermedad, o estado sano) a partir de una fotografia de hoja. Se entrenó con fine-tuning desde pesos de ImageNet sobre un split estratificado del 70% del dataset `DScomp380/plant_village`.
 
-Arquitectura y tamaño son modestos: una CNN con 32 canales base, profundidad 4, dropout de 0,3 y batch normalization, que opera sobre imágenes RGB de 128x128 píxeles normalizadas con media y desviación estándar de ImageNet. La mejor precisión de validación reportada por el autor es 0,9898. El repositorio tiene un tamaño de 0,0 GB y registra 0 descargas y 0 likes en el momento de la consulta, lo que refleja que se trata de un artefacto recién publicado y de alcance educativo.
+La relevancia del modelo es acotada: se trata de un proyecto academico con 0 descargas y 0 likes en el momento de la consulta, y el propio autor lo describe como "no una herramienta de diagnostico". Su interes es principalmente como ejemplo reproducible de clasificacion de imagenes en PyTorch con una arquitectura CNN clasica y un dataset de referencia en vision agricola.
 
-Su relevancia es limitada fuera del contexto docente: no es un modelo de lenguaje ni un sistema multimodal general, sino un clasificador de visión por computador de dominio muy restringido. Resulta útil como referencia para quienes quieran reproducir un pipeline de clasificación de enfermedades foliares o comparar aproximaciones CNN frente a modelos de visión más modernos sobre PlantVillage.
+El modelo no es un modelo de lenguaje: no tiene parametros activos, contexto de texto ni capacidades generativas. La ficha se adapta a su naturaleza de clasificador de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN convolucional (num_classes=39, base_channels=32, depth=4, dropout=0.3, use_batchnorm=True) |
-| Parametros totales | no disponible |
+| Arquitectura | ResNet-18 (CNN, `num_classes=39`, `pretrained=False`, `freeze_backbone=False`) |
+| Parametros totales | no disponible (ResNet-18 estandar ronda 11,7 M, pero el dato no se indica en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 128x128 RGB) |
+| Longitud de contexto | no aplica (clasificador de imagenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; las etiquetas estan en ingles) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`cnn.pt`) |
+| Formato de pesos | PyTorch (`resnet18.pt`) |
+| Entrada | Imagen RGB redimensionada a 128x128, normalizada con media/desviacion estandar de ImageNet |
+| Salida | Distribucion sobre 39 clases (top-k disponible en la API de ejemplo) |
+| Dataset de entrenamiento | `DScomp380/plant_village`, split estratificado del 70% |
+| Libreria | PyTorch |
+| Tamano del repo | 0.0 GB (segun metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional de cuatro niveles de profundidad con 32 canales en la primera capa, normalización por lotes y dropout de 0,3 como regularización. La entrada es una imagen RGB redimensionada a 128x128 y normalizada con la media y desviación estándar de ImageNet. La salida es una distribución sobre 39 clases que codifican especie y estado fitosanitario, incluyendo una clase explícita de "fondo sin hojas".
+El modelo emplea ResNet-18, una red neuronal convolucional residual de 18 capas, configurada con 39 clases de salida. Segun la model card, se parte de pesos preentrenados en ImageNet y se hace fine-tuning completo (`freeze_backbone=False`). El autor aclara que `pretrained=False` en la carga no significa que se entrene desde cero, sino que los pesos de ImageNet no se vuelven a descargar porque el fichero `resnet18.pt` ya contiene los pesos ajustados.
 
-El entrenamiento se realizó sobre un split estratificado del 70 % del dataset PlantVillage (`DScomp380/plant_village`). La model card no especifica el número de imágenes de entrenamiento, el número de épocas, la función de pérdida, el optimizador ni si se aplicaron técnicas de aumento de datos. Tampoco se documenta ninguna innovación técnica destacable (atención, decodificación especulativa, destilación, etc.). La única métrica reportada es la mejor precisión de validación: 0,9898.
+El entrenamiento se realizo sobre un split estratificado del 70% del dataset `DScomp380/plant_village`. La model card no detalla el numero de epocas, el optimizador, la tasa de aprendizaje, el tamano de batch ni si hubo aumento de datos. La mejor precision de validacion reportada es 0,9925. No se menciona el uso de tecnicas como RLHF, DPO ni decodificacion especulativa, que no aplican a un clasificador de imagenes.
 
 ## Capacidades
 
-- Clasificación de imágenes de hojas en 39 clases predefinidas (especie + enfermedad o estado saludable).
-- Detección de una clase de "fondo sin hojas" para descartar imágenes sin hoja.
-- Salida de top-k predicciones mediante el método `top_k` del `Predictor` incluido en el repositorio del proyecto.
-- Procesamiento de imágenes RGB de 128x128 píxeles con normalización ImageNet.
-- Cobertura de cultivos como manzana, arándano, cereza, maíz, uva, naranja, melocotón, pimiento, patata, frambuesa, soja, calabaza, fresa y tomate.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, visión general, audio ni modo de pensamiento.
+- Clasificacion de imagenes de hojas en 39 clases de PlantVillage (planta y enfermedad, o estado sano).
+- Prediccion top-k (el ejemplo de uso muestra `predictor.top_k(pil_image, k=5)`).
+- Incluye una clase especifica "Background without leaves" para imagenes sin hoja.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Prototipado educativo de visión por computador: sirve como ejemplo reproducible de un pipeline de clasificación de imágenes con PyTorch, desde la descarga de pesos vía `hf_hub_download` hasta la inferencia con `Predictor`, para cursos y proyectos de aprendizaje automático.
-- Comparación de arquitecturas sobre PlantVillage: al ser una CNN pequeña con precisión de validación conocida (0,9898), permite contrastar resultados frente a ResNet, EfficientNet o modelos de visión transformer en el mismo dataset.
-- Preetiquetado de imágenes en condiciones controladas: en laboratorio o invernadero, con hojas individuales sobre fondo liso y luz homogénea, puede usarse para generar etiquetas iniciales que un revisor humano valide después.
-- Filtrado de imágenes sin hoja: la clase "Background without leaves" permite descartar capturas irrelevantes en un conjunto de fotografías antes de pasarlas a un modelo más costoso.
-- Docencia sobre limitaciones de generalización: el propio autor advierte que el rendimiento cae en fotos de campo, lo que lo convierte en un caso práctico para ilustrar el sesgo de dominio en datasets controlados.
-- Base para fine-tuning experimental: al estar publicado con licencia MIT y en formato PyTorch, puede servir como punto de partida para reentrenar sobre imágenes de campo y evaluar la brecha entre dominios.
+- Clasificacion de hojas en entornos controlados: el modelo puede etiquetar fotografias de una sola hoja sobre fondo plano, que es exactamente la distribucion de PlantVillage, con una precision de validacion reportada de 0,9925.
+- Prototipado academico de pipelines de vision: sirve como punto de partida para asignaturas o proyectos que necesiten un clasificador CNN funcional en PyTorch con pesos ya entrenados.
+- Filtrado previo en aplicaciones agricolas: puede usarse como primer filtro para descartar imagenes sin hoja (clase "Background without leaves") antes de pasar a un modelo mas costoso.
+- Demo educativa de fine-tuning: el codigo de inferencia (`src.inference.Predictor`) y el fichero `resnet18.pt` permiten reproducir el flujo de carga y prediccion en un notebook.
+- Evaluacion comparativa de arquitecturas CNN: al ser ResNet-18 con entrada 128x128, es un baseline ligero para comparar con modelos mas grandes en tareas de clasificacion de enfermedades de plantas.
+- Integracion en un servicio de inferencia sencillo: al ser un unico fichero PyTorch y una arquitectura pequena, se puede desplegar en CPU o en una GPU consumer para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Precisión de validación (mejor) | 0,9898 | Split estratificado del 70 % de PlantVillage |
+| Metrica | Valor |
+|---|---|
+| Precision de validacion (mejor) | 0,9925 |
+| Split de evaluacion | 30% restante del split estratificado del 70% sobre `DScomp380/plant_village` |
+| Comparacion con otros modelos | no disponible |
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la model card). La única métrica disponible es la precisión de validación indicada arriba.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño declarado del repositorio (0,0 GB) y una CNN de 32 canales base con profundidad 4, cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de memoria; una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo. También puede ejecutarse en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en hardware de gama baja.
-- Opciones de despliegue: PyTorch nativo mediante el `Predictor` del repositorio del proyecto; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imágenes de este tipo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser ResNet-18 con entrada 128x128, el consumo es bajo y cabe holgadamente en GPU consumer.
+- GPU recomendadas: no se indican en la model card; por tamano de arquitectura, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente, aunque el dato no esta confirmado por el autor.
+- Cabe en consumer GPU: si, por la naturaleza de ResNet-18 y la resolucion de entrada de 128x128, aunque no se aporta una cifra concreta.
+- Opciones de despliegue: carga directa con PyTorch y `huggingface_hub.hf_hub_download`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Media1234/plant-disease-cnn | no disponible (CNN 32 canales, depth 4) | Imagen 128x128 RGB | Precisión validación 0,9898 | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Media1234/plant-disease-cnn | ResNet-18 | no disponible | 128x128 RGB | MIT | Hugging Face (0 descargas, 0 likes) |
+| ResNet-18 ImageNet (torchvision) | ResNet-18 | ~11,7 M | 224x224 RGB | BSD-3-Clause | torchvision |
+| Otros clasificadores PlantVillage | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada. La comparativa con ResNet-18 de torchvision es estructural (misma arquitectura base), no de rendimiento en la tarea.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: PlantVillage contiene hojas individuales sobre fondos lisos y en condiciones controladas; el rendimiento en fotos de campo (varias hojas, fondos desordenados, iluminación variable) será inferior, tal como advierte el autor.
-- Clasificación cerrada: solo conoce las 39 clases listadas; cualquier otra planta o enfermedad se fuerza a una de ellas, generando predicciones incorrectas sin señal de incertidumbre calibrada.
-- No es una herramienta de diagnóstico: el autor indica explícitamente que es un proyecto de estudiante y no un instrumento de diagnóstico fitosanitario.
-- Riesgo de alucinación en sentido clasificatorio: al no poder rechazar clases fuera de distribución, puede asignar con alta confianza etiquetas erróneas a imágenes no representativas.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías; conviene conservar el aviso de copyright y no presentar el modelo como herramienta profesional.
-- Falta de documentación: no se detallan datos de entrenamiento, hiperparámetros, composición exacta del split ni métricas por clase, lo que dificulta la reproducibilidad y la evaluación rigurosa.
-- Idiomas: no aplica, ya que el modelo no procesa texto.
+- El propio autor indica que las fotos de PlantVillage son hojas individuales sobre fondos planos en condiciones controladas; la precision en fotos de campo (varias hojas, fondos desordenados, otra iluminacion) sera menor.
+- Solo se conocen las 39 clases listadas: cualquier otra planta o enfermedad se fuerza a una de ellas, lo que produce predicciones incorrectas sin aviso.
+- El autor declara explicitamente que es un proyecto de estudiante y no una herramienta de diagnostico.
+- No se detallan sesgos conocidos ni riesgos de alucinacion en el sentido de modelos generativos; el riesgo principal es la clasificacion erronea fuera de la distribucion de entrenamiento.
+- La licencia MIT permite uso comercial, pero las limitaciones tecnicas anteriores desaconsejan su uso en produccion sin validacion adicional.
+- El repositorio tiene 0 descargas y 0 likes, y un tamano reportado de 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o no haberse subido correctamente; conviene verificar antes de depender del modelo.
+- No se indica el numero de parametros ni detalles de entrenamiento (epocas, optimizador, aumento de datos), lo que dificulta reproducir el resultado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Media1234/plant-disease-cnn
-- Dataset de entrenamiento: https://huggingface.co/datasets/DScomp380/plant_village
+- Hugging Face: https://huggingface.co/Media1234/plant-disease-cnn
+- Dataset: https://huggingface.co/datasets/DScomp380/plant_village
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

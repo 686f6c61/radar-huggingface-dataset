@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/TinyCode2-150M-Python-Base-GGUF",
+  "slug": "mradermacher-tinycode2-150m-python-base-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/TinyCode2-150M-Python-Base-GGUF",
+  "created_at": "2026-12-14T15:29:09.000Z",
+  "updated_at": "2026-12-14T15:30:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 151879680,
+  "parameters_human": "151.9M",
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

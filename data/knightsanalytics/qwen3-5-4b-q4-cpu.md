@@ -2,105 +2,88 @@
 
 ## Resumen
 
-KnightsAnalytics/qwen3.5-4B-q4-cpu es un repositorio de pesos publicado en Hugging Face por el usuario KnightsAnalytics el 25 de octubre de 2026, con un unico tag tecnico (`onnx`) y licencia Apache 2.0. El nombre del repositorio sugiere una variante cuantizada a 4 bits (`q4`) de un modelo de aproximadamente 4.000 millones de parametros de la familia Qwen, empaquetada en formato ONNX y orientada a inferencia en CPU (`cpu`). Ninguna de estas caracteristicas esta confirmada en la model card, que se limita a declarar la licencia.
+KnightsAnalytics/qwen3.5-4B-q4-cpu es una distribucion cuantizada a 4 bits del modelo Qwen3.5 de 4.000 millones de parametros, publicada por el usuario KnightsAnalytics en Hugging Face. El repositorio contiene pesos en formato ONNX (tag `onnx`) pensados para inferencia en CPU, con un tamano total de 2,9 GB y licencia Apache 2.0. La model card apenas aporta informacion tecnica: se limita a declarar la licencia, sin descripcion, sin datos de entrenamiento y sin resultados de evaluacion.
 
-El problema que resolveria es el de servir un modelo de ~4B en hardware sin GPU mediante ONNX Runtime, un escenario habitual en despliegues en el borde, entornos corporativos con virtualizacion sin passthrough de GPU o estaciones de trabajo convencionales. El tamano del repositorio (2,9 GB) es coherente con un tensor de pesos de 4 bits para 4B de parametros mas los ficheros auxiliares de tokenizer y configuracion.
+La relevancia de esta ficha es limitada y conviene ser explicito: se trata de una publicacion sin descargas ni likes en el momento de la consulta, creada el 25 de octubre de 2026 y actualizada un dia despues, sin pipeline declarado y sin idiomas indicados. No hay evidencia en la informacion proporcionada de que el autor haya validado la calidad de la cuantizacion ni de que exista una model card del modelo base Qwen3.5-4B accesible desde este repositorio.
 
-La relevancia practica es limitada por ahora: el repositorio registra 0 descargas y 0 likes, no incluye pipeline declarado, no documenta idiomas y no publica ningun dato de evaluacion. Cualquier evaluacion seria de este artefacto exige descargarlo y caracterizarlo directamente.
+Por tanto, esta ficha documenta lo que se puede verificar del artefacto (formato, tamano, licencia, autor, fechas) y marca como "no disponible" todo aquello que la informacion no cubre: arquitectura exacta, contexto, composicion del dataset, benchmarks y requisitos de hardware medidos. Cualquier uso en produccion deberia acompanarse de una evaluacion propia sobre el modelo base y de una verificacion de integridad de los pesos ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no declarada en la model card) |
-| Parametros totales | no disponible; el nombre del repositorio indica 4B (sin confirmar) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (presumiblemente transformer, familia Qwen3.5; no confirmado en la informacion) |
+| Parametros totales | 4B (segun el nombre del repositorio) |
+| Parametros activos | no aplica segun la informacion disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el sufijo `q4` del nombre sugiere 4 bits (sin confirmar) |
-| Idiomas soportados | no disponible (campo de idiomas vacio en Hugging Face) |
+| Tipos de cuantizacion | q4 (4 bits), segun el nombre del repositorio; no se detalla el esquema exacto |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (tag `onnx`); ficheros concretos no disponibles |
-| Tamano del repositorio | 2,9 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-10-25 |
-| Ultima actualizacion | 2026-10-25 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | ONNX (tag `onnx`); repo de 2,9 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura en la model card: no se especifica si el modelo base es un transformer denso, un MoE o una arquitectura hibrida, ni se detalla el mecanismo de atencion, la funcion de activacion o el esquema de normalizacion. Tampoco se documenta el proceso de cuantizacion aplicado (si es GPTQ, AWQ, RTN, o una conversion directa a ONNX con pesos de 4 bits), ni las herramientas y versiones empleadas en la conversion.
+No hay informacion en la model card sobre la arquitectura interna del modelo, los datos de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF, DPO o ajuste por preferencias. El nombre del repositorio sugiere que se trata de una cuantizacion a 4 bits del modelo Qwen3.5-4B, pero el autor no documenta el metodo de cuantizacion (GPTQ, AWQ, RTN, Q4_K_M u otro), ni el calibrado utilizado, ni el proceso de exportacion a ONNX.
 
-Respecto a los datos de entrenamiento, no se aporta ninguna cifra: se desconoce el numero de tokens, la composicion del corpus, la existencia de fases de RLHF, DPO o RL con verificadores, y cualquier innovacion tecnica asociada al modelo original. Dado que el repositorio parece ser una redistribucion cuantizada de un tercero, es probable que el autor no haya participado en el entrenamiento, pero esto es una inferencia y no un dato confirmado.
+La unica innovacion tecnica verificable es el propio empaquetado: pesos ONNX cuantizados a 4 bits orientados a ejecucion en CPU, lo que reduce el peso del repositorio a 2,9 GB y permite desplegar el modelo sin GPU. No se documentan tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, pero esperable en un modelo de ~4B de la familia indicada por el nombre.
+- Generacion de texto: capacidad esperable en un modelo de la familia Qwen, pero no verificada en la informacion proporcionada.
 - Razonamiento y matematicas: no disponible.
 - Generacion de codigo: no disponible.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas esta vacio).
-- Capacidades multimodales (vision, audio): no disponible; no se declaran modulos de proyeccion ni procesadores de imagen.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Inferencia en CPU via ONNX Runtime: unica capacidad tecnicamente implicita por el tag `onnx` y el sufijo `cpu`.
-
-No se debe asumir ninguna capacidad concreta sin verificacion empirica: la model card no contiene ni una sola afirmacion funcional.
+- Capacidades multilingues: no disponible (el repositorio no declara idiomas).
+- Modo thinking: no disponible; la model card no menciona etiquetas think ni modos de razonamiento extendido.
+- Vision o audio: no disponible; no se indican modalidades adicionales.
 
 ## Casos de uso
 
-Los siguientes escenarios son plausibles dada la combinacion de tamano (~4B), cuantizacion a 4 bits y formato ONNX, pero ninguno esta validado por el autor:
+- Despliegue en CPU sin GPU: el formato ONNX a 4 bits y los 2,9 GB del repositorio permiten ejecutar el modelo en servidores sin acelerador, usando ONNX Runtime como backend. Es el caso de uso principal que sugiere el propio nombre del artefacto.
+- Prototipado local en equipos de desarrollo: al caber en memoria de un portatil convencional, sirve para probar prompts y flujos antes de migrar a una version mayor o a un endpoint en GPU.
+- Procesamiento por lotes de texto en entornos con restricciones de hardware: tareas de clasificacion, resumen o extraccion sobre volumenes moderados de documentos donde no hay GPU disponible.
+- Evaluacion comparativa de cuantizaciones: util como referencia para medir la perdida de calidad de un q4 frente al modelo base en tareas concretas del equipo.
+- Educacion y experimentacion: permite estudiar el comportamiento de un modelo de 4B cuantizado en un entorno controlado y reproducible con ONNX Runtime.
+- Componente en pipelines de CI: integrable como paso de generacion o validacion en flujos automatizados donde el coste de GPU no esta justificado.
 
-- Inferencia en servidores sin GPU: el artefacto esta empaquetado en ONNX y el nombre apunta a CPU, por lo que encajaria en entornos virtualizados o contenedores sin passthrough de GPU, donde ONNX Runtime ofrece ejecucion con `intra_op_num_threads` ajustable.
-- Clasificacion y extraccion de informacion en lote: un modelo de ~4B cuantizado permite procesar grandes volumenes de documentos en CPU con coste marginal bajo, siempre que la calidad se valide contra un conjunto etiquetado propio.
-- Enrutamiento y preprocesado en pipelines RAG: uso como modelo auxiliar para reescritura de consultas, generacion de metadatos o filtrado previo antes de llamar a un modelo mayor.
-- Prototipado en estaciones de trabajo de desarrollo: 2,9 GB de repositorio caben en RAM convencional, lo que facilita pruebas locales sin infraestructura dedicada.
-- Despliegue en el borde o en instalaciones aisladas: escenarios con requisitos de soberania del dato donde no se puede recurrir a APIs externas ni a aceleradores.
-- Evaluacion comparativa interna de cuantizaciones: util como punto de referencia para medir la perdida de calidad de 4 bits frente al modelo en precision completa, si se dispone del original.
-- Tareas de baja latencia exigente: no recomendado sin medir, ya que la inferencia en CPU de un 4B suele quedar por debajo de los requisitos interactivos.
+En todos los casos, la idoneidad depende de una evaluacion previa: el autor no publica ninguna validacion de calidad de la cuantizacion.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra metrica. Tampoco hay datos de perplejidad tras la cuantizacion, que es la medida critica para juzgar una variante `q4`. Cualquier cifra que se atribuya a este repositorio sin medirla directamente seria especulativa.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamano del repositorio (2,9 GB) se puede estimar un peso en memoria del orden de 2-3 GB, a lo que habria que sumar la cache KV, cuyo tamano depende de una longitud de contexto no declarada.
-- RAM estimada: los mismos 2-3 GB de pesos mas overhead del runtime; un sistema con 8 GB de RAM deberia poder cargarlo, con 16 GB como margen comodo.
-- GPU recomendadas: no disponibles. El repositorio esta orientado a CPU, por lo que no se documenta soporte CUDA, ROCm ni ninguna GPU concreta.
-- Compatibilidad con GPU de consumo: no confirmada. Si los operadores ONNX empleados son estandar, podria ejecutarse en una RTX 4090 o similar via `onnxruntime-gpu`, pero no hay evidencia en el repositorio.
-- Opciones de despliegue: ONNX Runtime es la unica via implicita por el tag. No hay confirmacion de compatibilidad con vLLM, llama.cpp, Ollama, TGI ni TensorRT-LLM; el formato ONNX excluye de entrada a llama.cpp y Ollama en su configuracion habitual.
-- Latencia y throughput: no disponibles. Dependen del numero de hilos, del juego de instrucciones disponible (AVX2, AVX-512) y de la longitud de contexto.
+- VRAM estimada para inferencia: no aplica en el caso CPU; el repositorio ocupa 2,9 GB en disco y la memoria RAM necesaria sera del orden del peso de los pesos mas el estado de ejecucion, aunque no se documenta una cifra oficial.
+- GPU recomendadas: no disponible; el artefacto esta orientado a CPU.
+- Compatibilidad con GPU de consumo: no documentada; al ser ONNX, podria ejecutarse con proveedores de ejecucion CUDA o DirectML, pero el autor no lo confirma.
+- Opciones de despliegue: ONNX Runtime es el backend natural dado el formato; llama.cpp, Ollama, vLLM y TGI no son compatibles directamente con pesos ONNX sin conversion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Datos publicos |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KnightsAnalytics/qwen3.5-4B-q4-cpu | 4B (segun nombre) | no disponible | ONNX | apache-2.0 | ninguno |
-| Alternativa A (modelo base sin confirmar) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| KnightsAnalytics/qwen3.5-4B-q4-cpu | 4B | no disponible | ONNX q4 | apache-2.0 | Repositorio con 0 descargas |
+| Modelo base Qwen3.5-4B | 4B | no disponible en la informacion | no disponible | no disponible en la informacion | No referenciado desde este repositorio |
+| Otras cuantizaciones GGUF de modelos 4B | ~4B | variable | GGUF | variable | Ampliamente distribuidas en Hugging Face |
 
-No es posible establecer una comparativa fiable: la model card no identifica el modelo base, no declara contexto ni idiomas, y no publica evaluaciones. Sin confirmar el origen de los pesos, cualquier comparacion con modelos de ~4B como Qwen2.5-3B, Llama 3.2 3B o Phi-3.5-mini seria especulativa y no verificable.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo declara la licencia Apache 2.0. No hay descripcion, ni instrucciones de uso, ni ejemplos de codigo.
-- Cero validacion social: 0 descargas y 0 likes en el momento de la consulta. No hay evidencia de que el artefacto haya sido probado por terceros.
-- Procedencia no trazable: no se enlaza el modelo original, ni la receta de cuantizacion, ni el commit del que derivan los pesos.
-- Riesgo de degradacion por cuantizacion: no se publica ninguna comparacion de perplejidad o de tareas frente al modelo en FP16/BF16; la perdida de calidad a 4 bits puede ser significativa en razonamiento y matematicas.
-- Riesgo de alucinacion: inherente a los modelos de ~4B, sin que exista documentacion de mitigaciones.
-- Idiomas no declarados: no se puede asumir un rendimiento correcto en castellano ni en ningun otro idioma sin evaluacion propia.
-- Contexto desconocido: impide planificar despliegues que dependan de ventanas largas.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no garantiza que los pesos base no arrastren condiciones adicionales; conviene verificar la licencia del modelo original antes de explotarlo en produccion.
-- Superficie de seguridad: no se documenta el grafo ONNX ni las dependencias de conversion, lo que dificulta auditar el artefacto antes de ejecutarlo en infraestructura propia.
-- Nombre potencialmente enganoso: `qwen3.5` no corresponde a ninguna version publica verificable en la informacion consultada, por lo que la denominacion podria no reflejar el contenido real.
+- Ausencia total de documentacion: la model card no describe el modelo, el proceso de cuantizacion ni los datos de entrenamiento, lo que impide auditar su comportamiento.
+- Riesgo de degradacion por cuantizacion: al ser un q4 sin validacion publicada, la perdida de calidad frente al modelo base es desconocida y podria ser significativa en tareas de razonamiento o codigo.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones que lo acoten en esta version.
+- Sesgos: no documentados; se heredarian los del modelo base, que tampoco se detalla.
+- Idiomas: no declarados; no se puede asumir soporte multilingue sin verificacion.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no aclara si los pesos derivan de un modelo base con condiciones adicionales que pudieran aplicar.
+- Repositorio sin traccion: cero descargas y cero likes en la fecha de consulta, sin senales de mantenimiento ni de comunidad.
+- Verificacion de integridad: al no haber checksums ni firmas publicadas, conviene validar los pesos antes de usarlos en produccion.
+- Fecha de creacion en 2026: la informacion disponible no permite contrastar la procedencia exacta del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/KnightsAnalytics/qwen3.5-4B-q4-cpu
-- Model card del autor: no disponible (vacia, solo contiene la declaracion de licencia)
-- Paper o informe tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo o space: no disponible
-- Documentacion de ONNX Runtime: no disponible en la informacion proporcionada
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

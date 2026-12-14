@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 81,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,6 +45,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "ONNX graph (bytes)",
+      "value": 635493
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "Pipeline word error rate (%)",
+      "value": 20.07
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "Clips matching stock v6.3 timestamps and captions (count out of 70)",
+      "value": 69
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "Denominator for clips matching stock v6.3 timestamps and captions",
+      "value": 70
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "AMI word midpoints outside detected speech (count out of 1519)",
+      "value": 76
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "Denominator for ami word midpoints outside detected speech",
+      "value": 1519
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "Reference ONNX graph (bytes)",
+      "value": 1250932
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 70 held-out LibriSpeech and AMI speech clips. Same CPU INT8 Parakeet recognizer.",
+      "metric": "Official v6.3 pipeline word error rate (%)",
+      "value": 20.03
+    }
+  ],
   "sources": []
 }

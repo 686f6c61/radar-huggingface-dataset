@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "gradients-io-tournaments/tournament-tourn_95ae2efdd813416d_20261214-9b6b3168-e3ec-479e-bfa4-a0c4fe668db4-5FCef4ZE",
+  "slug": "gradients-io-tournaments-tournament-tourn_95ae2efdd813416d_20261214-9b6b3168-e3ec-479e-bfa4-a0c4fe668db4-5fcef4ze",
+  "author": "gradients-io-tournaments",
+  "url": "https://huggingface.co/gradients-io-tournaments/tournament-tourn_95ae2efdd813416d_20261214-9b6b3168-e3ec-479e-bfa4-a0c4fe668db4-5FCef4ZE",
+  "created_at": "2026-12-14T15:54:24.000Z",
+  "updated_at": "2026-12-14T15:54:51.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma2",
+    "text-generation",
+    "unsloth",
+    "gemma",
+    "conversational",
+    "en",
+    "license:gemma",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2614341888,
+  "parameters_human": "2.61B",
+  "storage_bytes": 5250483768,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

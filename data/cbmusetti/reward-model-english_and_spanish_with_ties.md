@@ -2,92 +2,90 @@
 
 ## Resumen
 
-El modelo `cbmusetti/reward-model-english_and_spanish_with_ties` es un modelo de recompensa (reward model) de tipo pairwise desarrollado por Carlos Musetti (usuario `cbmusetti`) en el contexto de una tesis sobre generación de humor mediante aprendizaje por refuerzo. Su función es puntuar pares de chistes candidatos para una misma noticia, de forma que el chiste preferido por humanos reciba una recompensa mayor. Está afinado a partir de `google-bert/bert-base-multilingual-cased`, por lo que hereda la arquitectura encoder de BERT y su naturaleza multilingüe, aunque el entrenamiento se limita al inglés y al español.
+`cbmusetti/reward-model-english_and_spanish_with_ties` es un modelo de recompensa por pares (pairwise reward model) especializado en humor, desarrollado por cbmusetti como parte de una tesis sobre generacion de humor con aprendizaje por refuerzo. Dado un texto de noticia y dos chistes candidatos, el modelo puntua cada chiste de forma que el preferido por humanos recibe una recompensa mayor. Se construye sobre el encoder `microsoft/mdeberta-v3-base` y anade una cabeza de clasificacion por pares con un umbral de empate aprendido (variante `RewardModelWithTies`, basada en Bradley-Terry).
 
-La variante `with_ties` implementa un modelo Bradley-Terry con un umbral de empate aprendido: cuando dos chistes se consideran igual de graciosos, el par se trata como empate en lugar de forzar una preferencia estricta. Esto es relevante en tareas de preferencia subjetiva, donde las anotaciones humanas suelen contener empates y forzar una ordenación binaria introduce ruido. El modelo se distribuye como checkpoint de clasificación de secuencias de `transformers` más un wrapper de configuración propio, y requiere el código de la tesis para restaurar parámetros como la longitud máxima o el umbral de empate.
-
-El repositorio ocupa 6,5 GB e incluye dos carpetas: `best_trial/` (el mejor ensayo individual de Optuna) y `ensemble/` (el modelo final, media de recompensas de varios miembros reentrenados sobre train + validación). La licencia es MIT y el modelo tiene, en el momento de la consulta, 0 descargas y 0 likes, lo que indica que es un artefacto de investigación de nicho más que un modelo de producción ampliamente adoptado.
+Su relevancia es acotada pero concreta: sirve como funcion de recompensa en pipelines de RLHF o generacion aumentada con busqueda para tareas de humor en ingles y espanol, un dominio donde los reward models genericos suelen fallar. El repositorio incluye dos variantes: el mejor trial individual de una busqueda de hiperparametros con Optuna (`best_trial/`) y un ensamblado final de tres semillas (`ensemble/`), que es el recomendado por el autor. El modelo se distribuye en formato `safetensors` bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base multilingual) con cabeza de clasificación de secuencias y wrapper de reward model pairwise |
-| Parametros totales | no disponible (modelo base BERT-base multilingual-cased, ~178 M de parámetros; el total del wrapper no se especifica) |
+| Arquitectura | Transformer encoder (mDeBERTa-v3-base) con cabeza de clasificacion por pares |
+| Parametros totales | no disponible (heredados de mdeberta-v3-base; no se indica cifra en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (`max_length` del mejor trial) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | inglés (en) y español (es) |
+| Longitud de contexto | 256 tokens (`max_length` en la configuracion de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en), espanol (es) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, con config de wrapper propia cargada mediante el código de la tesis |
-| Modelo base | google-bert/bert-base-multilingual-cased |
-| Variante | RewardModelWithTies (Bradley-Terry con umbral de empate aprendido) |
-| Tamano del repositorio | 6,5 GB |
+| Formato de pesos | safetensors (checkpoint de `transformers` con wrapper de configuracion propio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-multilingual-cased`, un encoder transformer de tipo BERT en su variante multilingüe con casing preservado. Sobre él se añade una cabeza de clasificación de secuencias que produce una puntuación de recompensa para cada par (noticia, chiste). La variante `with_ties` implementa un esquema Bradley-Terry con un umbral de empate aprendido, de modo que la función de pérdida permite que pares igualmente graciosos se clasifiquen como empate en lugar de imponer una preferencia estricta. El wrapper propio del repositorio encapsula la longitud máxima, el umbral de empate y otros parámetros necesarios para reproducir la inferencia exactamente como en entrenamiento.
+El modelo parte de `microsoft/mdeberta-v3-base`, un encoder transformer multilingue, y le anade una cabeza de recompensa que implementa Bradley-Terry con un umbral de empate aprendido: los pares igualmente graciosos se clasifican como empates en lugar de forzar una preferencia. La variante se denomina `RewardModelWithTies`. El checkpoint es un `sequence-classification` estandar de `transformers` mas un wrapper de configuracion que restaura `max_length`, umbral de empate y demas parametros de entrenamiento.
 
-El entrenamiento se realizó sobre un corpus de pares anotados: 5.081 pares de entrenamiento, 823 de validación y 2.605 de test, con semilla de partición 42 y empates conservados. El mejor ensayo de Optuna (trial 9) usó batch size 64, dropout 0,1591, learning rate del encoder 3,422e-05, learning rate de la cabeza 4,117e-05, 3 épocas, estrategia de congelación `last_6` (solo se ajustan las seis últimas capas del encoder), decaimiento de learning rate por capa 0,8642, scheduler lineal con warmup ratio 0,02265 y weight decay 0. El objetivo de validación del mejor trial fue 0,4751. El modelo final (`ensemble/`) reentrena la configuración ganadora sobre train + validación una vez por semilla y promedia las recompensas entre miembros. No se documenta en la información disponible el uso de RLHF, DPO ni datos de preferencia adicionales más allá de los pares anotados.
+El entrenamiento se realizo sobre un conjunto de datos de pares de chistes con etiquetas de preferencia humana: 5081 pares de entrenamiento y 3428 de test (semilla de particion 42), conservando los empates. La busqueda de hiperparametros se hizo con Optuna; el mejor trial (trial 16, objetivo cross-validated 0.5022) uso `batch_size` 64, `dropout` 0.1744, `encoder_learning_rate` 1.814e-05, `head_learning_rate` 0.0002694, 6 epocas, `freeze_strategy` "all", `layer_lr_decay` 0.9614, `max_length` 256, `micro_batch_size` 16, scheduler lineal, `warmup_ratio` 0.08578 y `weight_decay` 0. El ensamblado final reentrena la configuracion ganadora sobre todo el split de entrenamiento con tres semillas (42, 43, 44) y promedia las recompensas entre miembros.
 
 ## Capacidades
 
-- Puntuación de recompensa pairwise: dado un texto de noticia y dos chistes candidatos, asigna una puntuación a cada uno para determinar cuál es preferible.
-- Modelado de empates: el umbral aprendido permite clasificar pares como empate cuando la diferencia de recompensa es pequeña.
-- Comprensión bilingüe inglés-español heredada del modelo base multilingüe.
-- Clasificación de secuencias: la cabeza de salida produce una puntuación escalar por par (noticia, chiste).
-- Integración en pipelines de aprendizaje por refuerzo como función de recompensa para generación de humor.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad de razonamiento general y matemáticas: no evaluada ni documentada en la información disponible.
+- Puntuacion de pares de chistes: dado un texto de noticia y dos chistes candidatos, devuelve una recompensa por chiste que refleja la preferencia humana.
+- Manejo de empates: la variante `RewardModelWithTies` clasifica pares igualmente graciosos como empates mediante un umbral aprendido.
+- Multilingue limitado: ingles y espanol.
+- Uso como funcion de recompensa en RLHF y en generacion aumentada con busqueda (best-of-N, reranking).
+- No es un modelo generativo: no produce texto, solo puntuaciones.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (no aplica a un reward model).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Entrenamiento por refuerzo de generadores de chistes: el modelo actúa como función de recompensa en un bucle RL, puntuando cada chiste generado frente a una noticia y guiando al generador hacia salidas preferidas por humanos. Es su propósito original y el escenario para el que fue diseñado.
-- Filtrado y ranking de candidatos en sistemas de generación de humor: dado un conjunto de chistes generados para una noticia, el modelo los ordena por recompensa estimada y permite seleccionar el mejor antes de publicarlo.
-- Evaluación automática de sistemas de generación de humor: sirve como métrica aprendida de preferencia humana para comparar variantes de un generador sin recurrir a anotación manual en cada iteración.
-- Investigación en modelado de preferencias con empates: la variante `with_ties` permite estudiar cómo afecta el tratamiento de empates al entrenamiento de reward models en tareas subjetivas.
-- Reentrenamiento y ajuste fino sobre dominios periodísticos: al recibir una noticia como contexto, puede adaptarse a dominios concretos (noticias deportivas, políticas, tecnológicas) reentrenando sobre pares anotados de ese dominio.
-- Reproducción de experimentos académicos: el repositorio incluye el mejor trial y el ensemble, lo que permite reproducir resultados de la tesis y comparar configuraciones de hiperparámetros.
-- Despliegue en entornos con recursos limitados: al partir de BERT-base (~178 M de parámetros) y una longitud máxima de 256 tokens, la inferencia es viable en GPU de gama media, aunque el repositorio completo ocupa 6,5 GB por incluir múltiples artefactos.
+- RLHF para generacion de humor: usar el modelo como funcion de recompensa en un bucle de aprendizaje por refuerzo para ajustar un LLM generador de chistes, comparando candidatos generados contra el texto de noticia de contexto.
+- Reranking de chistes en produccion: generar N candidatos con un LLM y seleccionar el de mayor recompensa antes de mostrarlo al usuario, reduciendo la probabilidad de chistes fallidos.
+- Evaluacion automatica de sistemas de generacion de humor: puntuar pares de salidas de dos modelos para comparar su calidad sin anotacion humana adicional.
+- Filtrado de datos de entrenamiento: descartar chistes de baja calidad en un corpus antes de usarlos para entrenar o ajustar un modelo generativo.
+- Investigacion academica en humor computacional: reproducir o extender los experimentos de la tesis con los logs y codigo publicados en el repositorio.
+- Deteccion de preferencias en espanol e ingles: aplicar el modelo a pares de respuestas en tareas de generacion creativa fuera del dominio estricto de chistes, siempre que el formato de entrada (noticia + dos candidatos) se respete.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento documentado es el objetivo de validación del mejor trial de Optuna (0,4751), que no es directamente comparable con métricas estándar como MMLU, HumanEval o GSM8K.
+Metricas del ensamblado final (`ensemble/`, 3 semillas: 42, 43, 44) sobre el conjunto de test:
+
+| Modelo | `non_tied_preference_accuracy` | `three_way_accuracy` | `tie_recall` | `tie_precision` | `eval_loss` | `mean_margin` |
+|---|---|---|---|---|---|---|
+| `RewardModelWithTies_seed_42` | 0.6016 | 0.4927 | 0 | 0 | 1.044 | 0.1726 |
+| `RewardModelWithTies_seed_43` | 0.6105 | 0.4988 | 0.01939 | 0.2353 | 1.042 | 0.2424 |
+| `RewardModelWithTies_seed_44` | 0.608 | 0.4977 | 0.01131 | 0.3043 | 1.053 | 0.216 |
+| `seeds_mean` | 0.6067 | 0.4964 | 0.01023 | 0.1799 | 1.046 | 0.2103 |
+| `seeds_std` | 0.003749 | 0.002656 | 0.007951 | 0.1303 | 0.004745 | 0.02875 |
+| `RewardModelWithTies_ensemble` | 0.6173 | 0.5058 | 0.004847 | 0.3 | 1.029 | 0.2103 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas anteriores son especificas de la tarea de preferencia de chistes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al derivar de BERT-base (~178 M de parámetros), la inferencia en fp32 requiere del orden de 1 GB o menos, y en fp16 aproximadamente la mitad, aunque el wrapper y el ensemble pueden aumentar el consumo.
-- GPU recomendadas: no documentadas por el autor; por tamaño del modelo base, cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia en fp16.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, dado el tamaño del encoder base.
-- Opciones de despliegue: el autor indica cargar el modelo mediante el código de la tesis (`load_ensemble_from_hub` y `load_best_trial_from_hub`), que restaura el wrapper. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Al estar basado en `mdeberta-v3-base` (encoder de tamano base) y con `max_length` 256, la inferencia cabe con holgura en GPUs consumer, pero no se proporcionan cifras concretas.
+- GPU recomendadas: no disponible. Por el tamano del encoder base, cualquier GPU con al menos 8 GB de VRAM deberia ser suficiente para inferencia en precision completa o mixta.
+- Cabe en GPU consumer: previsiblemente si (RTX 3060, RTX 4090, etc.), aunque no se confirma en la documentacion.
+- Opciones de despliegue: carga mediante el codigo de la tesis (`load_ensemble_from_hub` / `load_best_trial_from_hub`), que restaura el wrapper de configuracion. Al ser un checkpoint de `transformers`, puede servirse con frameworks estandar de inferencia de `transformers`, aunque no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota: el tamano del repositorio es de 21.7 GB, lo que sugiere que incluye multiples checkpoints y artefactos ademas de los pesos del ensamblado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| cbmusetti/reward-model-english_and_spanish_with_ties | no disponible (base BERT-base ~178 M) | 256 tokens | en, es | MIT | Reward model pairwise con empates, orientado a humor |
-| cbmusetti/reward-model-english_and_spanish_without_ties | no disponible (base BERT-base ~178 M) | no disponible | en, es | no disponible | Variante sin empates del mismo autor |
-| google-bert/bert-base-multilingual-cased | ~178 M | 512 tokens | multilingüe | Apache 2.0 | Modelo base; no es un reward model por sí mismo |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de modelos comparables en la informacion proporcionada (no hay benchmarks de referencia de otros reward models de humor en la model card ni en los resultados de busqueda). No disponible.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo está entrenado específicamente para puntuar chistes asociados a noticias; su uso fuera de ese dominio no está validado.
-- Sesgos: al entrenarse sobre anotaciones humanas de humor, puede heredar sesgos culturales, de género o de tema presentes en los datos de anotación; no se documenta un análisis de sesgos.
-- Riesgo de alucinación: al ser un modelo de puntuación y no generativo, el riesgo de alucinación se manifiesta como puntuaciones poco fiables fuera de la distribución de entrenamiento.
-- Limitación de contexto: `max_length` de 256 tokens, insuficiente para noticias largas o chistes extensos sin truncado.
-- Cobertura lingüística limitada a inglés y español, aunque el modelo base sea multilingüe.
-- Dependencia del código de la tesis: los pesos requieren el wrapper del repositorio `carlos-musetti/tesis` para cargarse correctamente; no es un checkpoint estándar de `transformers` autónomo.
-- Adopción mínima: 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la licencia del modelo base (Apache 2.0) para cumplimiento.
-- Tamaño del repositorio de 6,5 GB: incluye múltiples artefactos (best trial y ensemble), lo que puede complicar el despliegue en entornos con almacenamiento limitado.
+- Rendimiento modesto: la `non_tied_preference_accuracy` del ensamblado es 0.6173 y la `three_way_accuracy` 0.5058, cerca del azar en la clasificacion de tres vias; no es un modelo de alta precision.
+- Manejo de empates muy debil: `tie_recall` de 0.004847 y `tie_precision` de 0.3 en el ensamblado; el umbral de empate apenas detecta empates reales.
+- Dominio muy acotado: entrenado exclusivamente sobre pares de chistes con noticias como contexto; su uso fuera de ese dominio no esta validado.
+- Cobertura linguistica limitada a ingles y espanol.
+- Ventana de contexto de 256 tokens: noticias y chistes mas largos se truncan.
+- Riesgo de sesgo: el modelo aprende preferencias humanas del dataset de entrenamiento, que puede contener sesgos culturales o de anotacion no documentados.
+- Restricciones de licencia: MIT, permisiva para uso comercial, pero el autor no ofrece garantias ni soporte.
+- Uso en produccion: el modelo requiere cargarse a traves del codigo de la tesis para restaurar el wrapper de configuracion; no es un checkpoint plug-and-play de `transformers` sin ese paso.
+- Repositorio con 0 descargas y 0 likes: ecosistema minimo, sin validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/cbmusetti/reward-model-english_and_spanish_with_ties
-- Variante sin empates: https://huggingface.co/cbmusetti/reward-model-english_and_spanish_without_ties
-- Perfil del autor: https://huggingface.co/cbmusetti
-- Repositorio de la tesis (código y logs): https://github.com/carlos-musetti/tesis
-- Modelo base: https://huggingface.co/google-bert/bert-base-multilingual-cased
+- Hugging Face: https://huggingface.co/cbmusetti/reward-model-english_and_spanish_with_ties
+- Repositorio de la tesis (codigo y logs): https://github.com/carlos-musetti/tesis
+- Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base

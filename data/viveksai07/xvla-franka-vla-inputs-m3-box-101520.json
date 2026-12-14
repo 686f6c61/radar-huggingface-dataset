@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "VivekSai07/xvla-franka-vla-inputs-m3-box-101520",
+  "slug": "viveksai07-xvla-franka-vla-inputs-m3-box-101520",
+  "author": "VivekSai07",
+  "url": "https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m3-box-101520",
+  "created_at": "2026-12-12T19:13:22.000Z",
+  "updated_at": "2026-12-14T18:48:13.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "xvla",
+    "franka-panda",
+    "robosuite",
+    "force-torque-state",
+    "target-box-overlay",
+    "simulation",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 879738545,
+  "parameters_human": "879.7M",
+  "storage_bytes": 3519074676,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

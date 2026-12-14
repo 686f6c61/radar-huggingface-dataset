@@ -2,109 +2,104 @@
 
 ## Resumen
 
-PoP (Pointer Policy) es una política de imitación para robótica manipulativa desarrollada por el usuario khanhnd61, publicada en Hugging Face bajo licencia Apache 2.0. El modelo resuelve el control de un brazo robótico SO-101 de 6 articulaciones a partir de dos cámaras (una fija tras la base y otra en la muñeca) y de una condiciуn de referentes: un punto 2D sobre el objeto, un punto 2D sobre el destino y un código de habilidad. No recibe instrucciones en lenguaje natural, lo que lo diferencia de las políticas condicionadas por frases.
+PoP (Pointer Policy) es una política de imitación para brazos robóticos de bajo coste SO-100 y SO-101, desarrollada por el usuario khanhnd61 y publicada en Hugging Face. A diferencia de las políticas condicionadas por lenguaje, PoP recibe la instrucción como referentes espaciales: un punto 2D sobre el objeto, otro punto 2D sobre el destino y un pequeño código de habilidad. El repositorio contiene un checkpoint de preentrenamiento sobre datos comunitarios de SO-100 sin condicionamiento, junto con los checkpoints de una comparativa en robot real sobre cuatro tareas de SO-101 frente a una política baseline condicionada por frases.
 
-El repositorio contiene dos artefactos: un checkpoint de preentrenamiento (27,74 M de parámetros) entrenado por comportamiento clonado sobre el dataset comunitario SO-100 (`HuggingFaceVLA/community_dataset_v2`, 289 datasets, 10.639 episodios, 1.774.216 fotogramas a 10 Hz) y varios checkpoints de ajuste fino sobre cuatro tareas reales de SO-101 (doblar toalla, abrir cajón, apilar vasos y empujar una taza). El tronco visual es DINOv2 ViT-S/14 y la cabeza es un decodificador transformer con adaLN-zero.
-
-Su relevancia actual es metodológica: el autor publica una comparación controlada entre PoP y una política condicionada por frases con la misma red, inicialización, datos y pasos de entrenamiento, midiendo error L1 de imitación sobre 20 demostraciones retenidas. Es un caso poco habitual de ablación honesta en robótica open source, aunque ninguno de los checkpoints se ha evaluado todavía en el robot real, por lo que no hay tasas de éxito.
+El modelo se construye sobre el tronco de visión `facebook/dinov2-small` y se entrenó con LeRobot 0.7.0 sobre datasets de `tmhoanggg` y `HuggingFaceVLA/community_dataset_v2`. El repositorio ocupa 2,0 GB y se distribuye bajo licencia Apache 2.0. Es relevante porque propone una interfaz de condicionamiento más precisa y ligera que el lenguaje natural para tareas de manipulación robótica de precisión, y porque publica la comparativa completa con la baseline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tronco DINOv2 ViT-S/14 congelado en fine-tuning + cabeza transformer decoder adaLN-zero; condicionamiento por referentes (puntos 2D y código de habilidad) |
-| Parametros totales | 27,74 M (checkpoint de preentrenamiento); 28 M aprox. en PoP con referentes; 39,2 M en la variante condicionada por frases |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de 2 vistas a 224 px y horizonte de acción de 16 pasos) |
+| Arquitectura | Política de imitación basada en tronco DINOv2-small con condicionamiento por referentes (puntos 2D y código de habilidad) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre observaciones de imagen y estado articular) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica; la variante con frases usa T5-Efficient-Tiny) |
+| Idiomas soportados | no disponible (modelo de robótica, sin salida textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`); tamaño del repo 2,0 GB |
+| Formato de pesos | PyTorch (`.pt`) |
+| Tamano del repositorio | 2,0 GB |
+| Modelo base | `facebook/dinov2-small` |
+| Libreria | PyTorch / LeRobot 0.7.0 |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un tronco visual DINOv2 ViT-S/14 (22,06 M de parámetros) que procesa dos vistas a 224 px, la fija tras la base y la de la muñeca, con una cabeza de control de 5,68 M parámetros: un decodificador transformer de anchura 224, 4 capas y 7 cabezas que emite 16 objetivos articulares relativos a las articulaciones actuales a 10 Hz. El condicionamiento PoP codifica, por rol (objeto y destino), características de Fourier de la posición del punto en la vista fija y de su desplazamiento respecto a la punta del gripper proyectada, pasa por un MLP y un vector de rol; un destino ausente se representa con un vector nulo. El código de habilidad se elige entre 5 filas de un embedding. La variante base condicionada por frases sustituye los referentes por T5-Efficient-Tiny (11,4 M, ajustado) con mean-pooling proyectado al slot de habilidad.
+PoP es una política de imitación que combina un tronco de visión DINOv2-small con un cabezal de acción que predice chunks de 16 pasos de acciones normalizadas. La condición de tarea no es texto sino referentes: un punto 2D sobre el objeto a manipular, un punto 2D sobre el destino y un código de habilidad. En el entrenamiento, cada punto corresponde a la posición del punto medio entre los dedos del gripper en el momento de cerrar (objeto) o abrir (destino).
 
-El preentrenamiento se hizo por behavior cloning sobre 289 datasets de un solo brazo de 6 articulaciones (10.639 episodios, 1.774.216 fotogramas a 10 Hz, 49,28 h), 200.000 pasos con batch 256 y L1 final de entrenamiento de 0,125. Se entrenó sin lenguaje y sin referentes: los slots de referente contienen vectores nulos aprendidos y el código de habilidad usa una entrada reservada "unspecified". El ajuste fino usa 40.000 pasos con batch 64, AdamW (0,9, 0,95), weight decay 0,05, LR 3e-4 (3e-5 para tronco y codificador de texto), 2.000 pasos de warmup y coseno hasta el 10%, EMA 0,9995, bf16 y random crop (escala 0,8–1) en la vista fija con desplazamiento de los puntos. Los datos se convierten a 10 Hz y 256 × 256 sin mantener relación de aspecto, con una normalización común a las cuatro tareas.
+El preentrenamiento se realizó sobre datos comunitarios de SO-100 sin condicionamiento. El ajuste fino se hizo sobre cuatro tareas de SO-101 grabadas por `tmhoanggg` (plegar toalla, abrir cajón, apilar vasos y empujar), con 293 episodios de entrenamiento, de los cuales 287 tienen etiquetas de referentes. La comparativa incluye dos semillas por configuración y una baseline condicionada por frases con la misma red, inicialización, datos y pasos. Se reporta error L1 de validación sobre 20 demostraciones retenidas (5 por tarea), no tasa de éxito en robot.
 
 ## Capacidades
 
-- Control de brazo robótico SO-101 de 6 articulaciones a partir de dos cámaras (fija y de muñeca).
-- Política de imitación multi-tarea: una única política conjunta para doblar toallas, abrir cajones, apilar vasos y empujar objetos.
-- Condicionamiento por referentes espaciales: punto 2D sobre el objeto, punto 2D sobre el destino y código de habilidad, sin lenguaje natural.
-- Generación de chunks de 16 acciones articulares relativas a las articulaciones actuales a 10 Hz.
-- Preentrenamiento reutilizable como inicialización para nuevas tareas de manipulación con SO-100/SO-101.
-- Variante condicionada por frases (baseline) incluida en el repositorio para comparación controlada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente motor.
+- Generación de acciones de manipulación robótica en chunks de 16 pasos a partir de observaciones de cámara fija y de muñeca.
+- Condicionamiento por referentes espaciales (puntos 2D sobre objeto y destino) y código de habilidad, sin lenguaje natural.
+- Ejecución de cuatro tareas concretas en SO-101: plegar toalla, abrir cajón, apilar vasos y empujar.
+- Integración con LeRobot 0.7.0 mediante el script `scripts/rollout.py` y el robot `SO101Follower`.
+- Soporte de cámaras OpenCV a 640 × 480 (vista fija `front` y vista de muñeca `wrist`).
+- Ejecución en CPU (0,15 s por llamada en i5-12400F) y en GPU (0,03 s en RTX 3090).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: usar el checkpoint de preentrenamiento como inicialización y comparar contra entrenamiento desde cero (DINOv2 solo) para medir la transferencia del preentrenamiento comunitario en tareas nuevas.
-- Manipulación con instrucciones espaciales: en entornos donde el operario puede señalar el objeto y el destino en la imagen de la cámara fija, PoP evita depender de instrucciones en lenguaje y reduce la ambigüedad de la tarea.
-- Automatización de tareas de pick-and-place en laboratorio: apilar vasos o colocar bloques en un cajón con la política multi-tarea ajustada, siempre que se disponga de las etiquetas de referente generadas por el pipeline del autor.
-- Doblado de toallas y tareas deformables: el checkpoint `so101-fold-towel` se entrenó con 89 episodios y 10.226 fotogramas y sirve como base para experimentos con objetos deformables.
-- Benchmarking de condicionamientos: el repositorio incluye la baseline con frases con el mismo tronco y receta, útil para publicar comparaciones reproducibles entre condicionamiento por lenguaje y por puntos.
-- Docencia y prototipado con hardware asequible: SO-101 es un brazo de bajo coste; el modelo (28 M de parámetros) se puede ejecutar en GPU de consumo y sirve para prácticas de aprendizaje por imitación.
-- Empujar objetos hacia un objetivo: el checkpoint `so101-push` (45 episodios, 5.352 fotogramas) cubre una habilidad de contacto continuo útil para estudiar control de fuerza.
+- Manipulación robótica de precisión en laboratorio: el modelo permite indicar exactamente dónde agarrar y dónde depositar mediante clics sobre la imagen en vivo, lo que resulta adecuado para tareas donde el lenguaje natural es ambiguo.
+- Plegado de toallas con SO-101: el checkpoint `261121-so101-pop-s0` ejecuta la tarea `towel` con un error L1 de validación de 0,281, y el script de rollout permite repetir trials con los mismos puntos mediante `--points`.
+- Apertura de cajones: la tarea `drawer` se ejecuta con el checkpoint entrenado, con error L1 de 0,354 en la semilla 0.
+- Apilado de vasos: la tarea `cups` obtiene el menor error L1 del conjunto (0,205 en la semilla 0), lo que la convierte en el caso más favorable para validar el pipeline completo.
+- Empuje de objetos: la tarea `push` se ejecuta con error L1 de 0,414, útil para estudiar los límites de la política en tareas de contacto.
+- Investigación comparativa de interfaces de condicionamiento: el repositorio incluye la baseline condicionada por frases con la misma red e inicialización, lo que permite reproducir la comparativa PoP frente a lenguaje en igualdad de condiciones.
+- Reentrenamiento en otro montaje: el repositorio documenta que otro rig necesita sus propias demostraciones, ajuste de cámaras y fine-tuning, lo que sirve como plantilla para adaptar la política a nuevos brazos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son errores L1 de imitación sobre chunks de 16 pasos con pesos EMA, evaluados en 20 demostraciones retenidas (5 por tarea). No son tasas de éxito y ningún checkpoint se ha ejecutado en el robot real.
+Error L1 de los pesos EMA sobre chunks de acción normalizados de 16 pasos, evaluado en 20 demostraciones retenidas (5 por tarea). Es un error de imitación, no una tasa de éxito en robot.
 
-| Run | Modelo | Inicialización | Fotogramas | Semilla | L1 val (paso 40k) | drawer | towel | push | cups | L1 mínimo (paso) |
+| Run | Modelo | Inicialización | Frames | Semilla | Val L1 paso 40k | drawer | towel | push | cups | Mejor Val L1 (paso) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `261121-so101-pop-s0` | PoP | preentrenamiento | labelled | 0 | 0,298 | 0,354 | 0,281 | 0,414 | 0,205 | 0,278 (4k) |
 | `261121-so101-pop-s1` | PoP | preentrenamiento | labelled | 1 | 0,292 | 0,349 | 0,272 | 0,390 | 0,206 | 0,276 (6k) |
 | `261121-so101-pop-scratch-s0` | PoP sin preentrenamiento | solo tronco DINOv2 | labelled | 0 | 0,284 | 0,310 | 0,289 | 0,423 | 0,198 | 0,271 (4k) |
-| `261121-so101-sent-lab-s0` | Baseline con frases | preentrenamiento | labelled | 0 | 0,292 | 0,335 | 0,288 | 0,406 | 0,205 | 0,277 (4k) |
-| `261121-so101-sent-lab-s1` | Baseline con frases | preentrenamiento | labelled | 1 | 0,294 | 0,328 | 0,301 | 0,414 | 0,208 | 0,277 (6k) |
-| `261121-so101-sent-s0` | Baseline con frases | preentrenamiento | all | 0 | 0,294 | 0,341 | 0,286 | 0,409 | 0,205 | 0,276 (4k) |
-| `261121-so101-sent-s1` | Baseline con frases | preentrenamiento | all | 1 | 0,298 | 0,337 | 0,283 | 0,419 | 0,217 | 0,277 (4k) |
+| `261121-so101-sent-lab-s0` | Baseline frase | preentrenamiento | labelled | 0 | 0,292 | 0,335 | 0,288 | 0,406 | 0,205 | 0,277 (4k) |
+| `261121-so101-sent-lab-s1` | Baseline frase | preentrenamiento | labelled | 1 | 0,294 | 0,328 | 0,301 | 0,414 | 0,208 | 0,277 (6k) |
+| `261121-so101-sent-s0` | Baseline frase | preentrenamiento | all | 0 | 0,294 | 0,341 | 0,286 | 0,409 | 0,205 | 0,276 (4k) |
+| `261121-so101-sent-s1` | Baseline frase | preentrenamiento | all | 1 | 0,298 | 0,337 | 0,283 | 0,419 | 0,217 | 0,277 (4k) |
 
-Observación del autor: el error L1 mínimo se alcanza en los pasos 4k–6k, no en el checkpoint final de 40k, y ningún checkpoint se seleccionó por pérdida de validación. Las diferencias entre PoP, baseline con frases y entrenamiento desde cero son pequeñas (0,284–0,298 en el paso 40k), por lo que estos números no permiten concluir superioridad de un condicionamiento sobre otro.
+Latencia medida: 0,15 s por llamada de política en CPU de 6 núcleos (i5-12400F) y 0,03 s en RTX 3090 (mediana de 20 mediciones).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene ~28 M de parámetros; en fp32 ocupa unos 112 MB de pesos y en bf16 unos 56 MB. Con dos vistas a 224 px y batch pequeño, la inferencia cabe holgadamente en menos de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU con soporte CUDA, incluida una RTX 3060 o superior; para entrenamiento de ajuste fino conviene una RTX 4090, A100 o H100 por el batch 64 y los 40k pasos.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo para inferencia; el entrenamiento completo también es viable en una GPU de consumo con 8–12 GB.
-- Opciones de despliegue: el repositorio usa PyTorch puro con checkpoints `.pt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de robótica). El ecosistema natural es LeRobot, dado el etiquetado `lerobot` del repo.
-- Latencia y throughput: no disponibles. El control opera a 10 Hz (100 ms por paso) según la frecuencia de los datos, pero no se publican mediciones de latencia en hardware concreto.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,0 GB y el tronco es DINOv2-small, por lo que cabe en GPUs de consumo.
+- GPU recomendadas: RTX 3090 (0,03 s por llamada de política, medido). No se han publicado mediciones para A100, H100 ni otras GPUs.
+- Cabe en GPU de consumo: sí, el modelo se ejecuta en RTX 3090 y también en CPU.
+- CPU: 0,15 s por llamada en i5-12400F de 6 núcleos, con opción `--device cpu`.
+- Opciones de despliegue: script `scripts/rollout.py` con LeRobot 0.7.0 y robot `SO101Follower`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,15 s por llamada en CPU y 0,03 s en RTX 3090.
+- Requisitos de entorno: Python 3.12, `lerobot[feetech]==0.7.0`, OpenCV con build GUI (`opencv-python<4.14`) para la ventana de selección de puntos; en SSH sin display usar `--no-window`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / horizonte | Condicionamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PoP (este repo) | 27,74 M (pretrain) / 28 M (PoP) / 39,2 M (frases) | 16 acciones a 10 Hz | Puntos 2D + código de habilidad o frases | Apache 2.0 | Hugging Face |
-| Baseline con frases (mismo repo) | 39,2 M | 16 acciones a 10 Hz | T5-Efficient-Tiny | Apache 2.0 | Hugging Face |
-| PoP sin preentrenamiento (mismo repo) | ~28 M | 16 acciones a 10 Hz | Puntos 2D + código de habilidad | Apache 2.0 | Hugging Face |
-| Otras políticas para SO-100/SO-101 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Condicionamiento | Tronco | Error L1 val (paso 40k) | Licencia |
+|---|---|---|---|---|
+| PoP (este modelo) | Puntos 2D y código de habilidad | DINOv2-small | 0,292–0,298 | Apache 2.0 |
+| Baseline condicionada por frases | Frase en lenguaje natural | DINOv2-small | 0,292–0,298 | Apache 2.0 |
+| PoP sin preentrenamiento | Puntos 2D y código de habilidad | DINOv2-small | 0,284 | Apache 2.0 |
 
-No se dispone en la información proporcionada de comparaciones con ACT, Diffusion Policy, OpenVLA u otras políticas de imitación para SO-100/SO-101, por lo que la comparativa externa queda como no disponible.
+La comparativa incluida en el repositorio muestra errores L1 muy próximos entre PoP y la baseline condicionada por frases, y un resultado ligeramente mejor para PoP sin preentrenamiento en la semilla 0. No se dispone de comparación con políticas de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ningún checkpoint se ha evaluado en el robot real: los números publicados son errores de imitación L1, no tasas de éxito. No hay evidencia de que las políticas funcionen fuera de las demostraciones retenidas.
-- El error L1 mínimo aparece en los pasos 4k–6k y crece hasta el paso 40k: el checkpoint final no es el mejor en validación y se publicó sin selección por pérdida.
-- Las diferencias entre PoP, baseline con frases y entrenamiento desde cero son de 0,01–0,014 en L1, dentro del ruido esperable con solo dos semillas; no se puede afirmar superioridad de un condicionamiento.
-- Dependencia fuerte de las etiquetas de referente: el pipeline de etiquetado (ajuste de cámara con URDF, cinemática directa, detección por color) tiene un residuo de unos 3 px a 256 px y solo cubre 39 de 45 episodios en `drawer-v3`; en otras tareas u objetos los puntos pueden ser incorrectos.
-- El preentrenamiento se hizo sin lenguaje ni referentes (slots nulos y código "unspecified"), lo que limita lo que la inicialización aporta a tareas con condicionamiento real.
-- Resolución fija de 256 × 256 sin mantener relación de aspecto y normalización común a las cuatro tareas: el modelo no recibe señal de qué tarea ejecuta salvo por los referentes y la habilidad.
-- Entrenado exclusivamente para el brazo SO-100/SO-101 de 6 articulaciones con dos cámaras concretas; no es transferible directamente a otras morfologías o configuraciones de cámara.
-- Sin datos sobre sesgos, alucinación o multilingüismo: no aplican en el sentido habitual, pero tampoco hay análisis de robustez ante cambios de iluminación, fondos u oclusiones.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el tamaño del repo (2,0 GB) incluye checkpoints intermedios y logs.
-- El resultado de búsqueda web proporcionado no guarda relación con el modelo y no aporta información adicional.
+- Los checkpoints no se han ejecutado en robot real: los números publicados son error de imitación (L1), no tasa de éxito.
+- El montaje esperado es muy específico: un SO-101, cámara fija `front` a unos 40 cm detrás y 60 cm por encima de la base, cámara de muñeca `wrist`, ambas a 640 × 480, y los objetos de las grabaciones de `tmhoanggg`. Otro rig requiere demostraciones propias, ajuste de cámaras y fine-tuning.
+- La calibración de las articulaciones debe coincidir con la del brazo de grabación; un cero distinto desplaza todas las articulaciones que ve la política.
+- Los puntos deben colocarse donde estaba el punto medio entre los dedos al cerrar o abrir el gripper, no en el centro del objeto.
+- No se seleccionó checkpoint por pérdida de validación; se usa el paso 40k como final.
+- El script de rollout es independiente y no es una política `lerobot-rollout`, porque esa orden espera políticas condicionadas por cadena de tarea.
+- No hay datos sobre sesgos, alucinación o comportamiento fuera de las cuatro tareas entrenadas.
+- La licencia Apache 2.0 permite uso comercial, pero la validez del modelo fuera del montaje documentado no está demostrada.
+- Al desconectar, LeRobot desactiva el par del brazo; el repositorio indica sujetar el brazo antes de pulsar Enter.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/khanhnd61/pop-pretrain-so100-community
-- Modelo base DINOv2: https://huggingface.co/facebook/dinov2-small
-- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceVLA/community_dataset_v2
-- Dataset de ajuste fino (doblar toalla): https://huggingface.co/datasets/tmhoanggg/so101-fold-towel
-- Dataset de ajuste fino (cajón): https://huggingface.co/datasets/tmhoanggg/so101-drawer-v3
-- Dataset de ajuste fino (apilar vasos): https://huggingface.co/datasets/tmhoanggg/so101-stack-cup-v4
-- Dataset de ajuste fino (empujar): https://huggingface.co/datasets/tmhoanggg/so101-push
-- URDF del brazo SO-101: https://github.com/TheRobotStudio/SO-ARM100
-- LeRobot (framework de robótica asociado): https://github.com/huggingface/lerobot
-- Paper o blog de PoP: no disponible
-- Demo o espacio interactivo: no disponible
+- Hugging Face: https://huggingface.co/khanhnd61/pop-pretrain-so100-community
+- Repositorio de rollout (referenciado en la model card): `khanhnd61/pop-so101`
+- Modelo base: https://huggingface.co/facebook/dinov2-small
+- Datasets citados: `HuggingFaceVLA/community_dataset_v2`, `tmhoanggg/so101-fold-towel`, `tmhoanggg/so101-drawer-v3`, `tmhoanggg/so101-stack-cup-v4`, `tmhoanggg/so101-push`

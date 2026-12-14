@@ -2,90 +2,107 @@
 
 ## Resumen
 
-π0.5-yam-sharpa-spoon-scoop-astra-block-tray-1cmd es un checkpoint de política robótica de tipo vision-language-action (VLA) publicado por el usuario Superstar111 en Hugging Face. Se trata de un fine-tuning del modelo base π0.5 de Physical Intelligence, realizado con la herramienta openpi, para una tarea concreta: recoger una cuchara y servir garbanzos con un brazo YAM Ultra 2 equipado con una mano Sharpa Wave de 28 articulaciones. El modelo sigue una única instrucción de lenguaje natural durante todo el episodio ("pick up the spoon and scoop the beans") y fue entrenado exclusivamente en simulación mediante Isaac Lab, sin validación en el robot físico.
+π0.5-yam-sharpa-spoon-scoop es una política de visión-lenguaje-acción (VLA) desarrollada por el usuario Superstar111 y derivada del modelo base π0.5 de Physical Intelligence. Está especializada en una única tarea de manipulación robótica: coger una cuchara de su soporte y usarla para recoger garbanzos de una bandeja, todo ello con un único comando de lenguaje ("pick up the spoon and scoop the beans"). El modelo se ha entrenado exclusivamente en simulación mediante Isaac Lab y el framework openpi, sobre un brazo YAM Ultra 2 equipado con una mano Sharpa Wave de 28 articulaciones.
 
-El interés técnico de este checkpoint reside en su metodología de generación de datos: el profesor (teacher) que produjo las trayectorias no es un humano ni un planificador scriptado, sino un controlador escrito por un agente de código (Codex, apodado "Astra"), cuya versión tras 100 rollouts de ajuste alcanzó 390 de 390 episodios aceptados. La model card documenta con detalle inusual los criterios de aceptación, la cobertura de layouts y las comprobaciones previas al entrenamiento, lo que lo convierte en un caso interesante para estudiar pipelines de destilación de políticas en robótica.
+La relevancia de esta ficha es acotada: no es un modelo de propósito general, sino un checkpoint de investigación con una tarea fija, entrenado con 300 episodios aceptados generados por un controlador profesor escrito por un agente de código (denominado "Astra"). Su interés técnico reside en la metodología: verificación de cobertura del dataset antes del entrenamiento, un profesor con nueve condiciones de aceptación y una política resultante que, según el autor, generaliza sobre variaciones de altura del lecho de garbanzos, orientación de la cuchara y posición de la bandeja.
 
-El repositorio ocupa 12,4 GB y contiene el checkpoint y el bundle de serving. La evaluación en bucle cerrado está en curso según el autor y los resultados numéricos aún no se han publicado. No hay descargas ni likes, y la licencia no está especificada, lo que limita su uso comercial sin aclaración previa del autor.
+El repositorio ocupa 12,4 GB y contiene pesos en formato openpi. No se ha ejecutado en el robot real, no declara licencia y no tiene descargas ni interacciones en el momento de redactar esta ficha. Cualquier evaluación de su rendimiento en hardware físico está, por tanto, pendiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en π0.5 (openpi) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Vision-language-action (VLA) π0.5, fine-tuning de openpi |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (instrucción de entrenamiento en inglés) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (comando de ejemplo en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (bundle de serving openpi; tamaño de repo 12,4 GB) |
+| Formato de pesos | pesos openpi (repositorio de 12,4 GB); no se especifica safetensors ni GGUF |
+| Config de entrenamiento | `pi05_maggie_2skill_hcw_nojit`, 6000 pasos, batch 32, seed 43 |
+| Hardware de entrenamiento | 2 x RTX PRO 6000 Blackwell |
+| Entrada sensorial | vistas head, wrist y cam1 a 284 x 160 |
+| Salida | acciones articulares para brazo YAM Ultra 2 + mano Sharpa Wave (28 articulaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de π0.5, la política VLA de Physical Intelligence implementada en openpi. π0.5 combina un backbone de visión-lenguaje con un cabezal de acción que genera comandos motores condicionados por la observación visual y la instrucción textual. El checkpoint está especializado para un embodiment concreto: brazo YAM Ultra 2 con mano Sharpa Wave de 28 articulaciones, con cámara de muñeca además de las cámaras externas.
+El modelo parte de la base π0.5 y se ajusta con openpi (commit d197906) bajo la configuración `pi05_maggie_2skill_hcw_nojit`, durante 6000 pasos con batch 32 y semilla 43, sobre 2 x RTX PRO 6000 Blackwell. La política consume tres vistas de cámara renderizadas en simulación (head, wrist y cam1) a resolución 284 x 160 y produce acciones para las 28 articulaciones de la mano Sharpa Wave junto con el brazo YAM Ultra 2.
 
-El entrenamiento se realizó íntegramente en el simulador dextool (commit e90e6f5) sobre Isaac Lab, con 300 episodios de entrenamiento aceptados y 25 starts de validación separados. Las trayectorias provienen de un controlador profesor escrito por un agente de código, que completa la tarea en episodios de 32,9 s. Los criterios de aceptación son estrictos: agarre de potencia cerrado sobre el mango en al menos el 80 % de los frames de sujeción, 5 a 20 mm del extremo del mango libres más allá de la mano, mano a al menos 30 mm de la mesa y 10 mm del soporte durante la recogida, sin solapamiento entre eslabones no adyacentes superior a 1,0 mm, todos los eslabones del robot a al menos 10 mm de la bandeja durante todo el episodio y al menos un garbanzo transportado. La escena varía la altura del lecho de garbanzos (uniforme entre 4,5 y 6,0 capas), coloca entre 12 y 36 garbanzos sueltos y activa la autocolisión entre eslabones. La posición del soporte, la bandeja y el quemador se perturban hasta 20 mm y 5 grados de forma independiente; la cuchara se gira hasta 20 grados y se desplaza hasta 10 mm sobre su soporte. Las poses de cámara, la iluminación, la posición inicial del brazo y la mesa no se variaron.
-
-La innovación metodológica destacable es el uso de un profesor generado por agente de código con un noveno criterio de aceptación (distancia mínima de 10 mm a la bandeja), que corrige el fallo del checkpoint anterior astra-block-bed-1cmd, cuyo profesor presionaba con el pulgar la pared de la bandeja en 38 de sus 390 episodios de recolección. La comprobación de cobertura previa al entrenamiento pasa en todos los bins de layout para este modelo, frente a varios bins por debajo del umbral del 90 % en el checkpoint anterior.
+El dataset de entrenamiento, empaquetado como `astra_p1_n300`, contiene 300 episodios aceptados y 98.700 filas. No procede de teleoperación humana ni de un planificador scripted, sino de un controlador profesor escrito por un agente de código (Codex, "Astra"), cuya versión tras 100 rollouts de ajuste superó 390 de 390 episodios en arranques nuevos. Cada episodio aceptado cumple un conjunto estricto de condiciones: agarre de potencia cerrado sobre el mango en al menos el 80 % de los fotogramas sostenidos, 5 a 20 mm del extremo del mango libres más allá de la mano, mano a al menos 30 mm de la mesa y 10 mm del soporte durante la recogida, sin solapamiento superior a 1,0 mm entre eslabones no adyacentes de la mano, todos los eslabones del robot a al menos 10 mm de la bandeja durante todo el episodio, y al menos un garbanzo transportado. La innovación metodológica destacable es la verificación de cobertura previa al entrenamiento: el conjunto de este modelo alcanza el 100 % en todos los bins de layout (posición del mango respecto a la bandeja, giro de la cuchara, altura del lecho), frente a los déficits del conjunto anterior b1_v1.
 
 ## Capacidades
 
-- Ejecución de una tarea robótica de manipulación completa a partir de una única instrucción en lenguaje natural: recoger la cuchara y servir garbanzos.
-- Control de un brazo de 28 articulaciones (YAM Ultra 2 + Sharpa Wave) con agarre de potencia cerrado sobre el mango de la cuchara.
-- Percepción visual condicionada por cámara de muñeca y cámaras externas para localizar cuchara, bandeja y lecho de garbanzos.
-- Adaptación a variaciones de altura del lecho de garbanzos (4,5 a 6,0 capas), número de garbanzos (12 a 36) y perturbaciones de posición y orientación de los objetos.
-- Evitación de colisiones con la bandeja y autocolisión entre eslabones del robot, entrenada explícitamente.
-- No dispone de tool calling, function calling, razonamiento multi-paso simbólico ni capacidades de audio o visión general más allá del condicionamiento visual para la política.
-- Capacidades multilingües: no disponibles; la instrucción de entrenamiento está en inglés.
+- Ejecución de una tarea de manipulación fija: recoger una cuchara de su soporte y usarla para scoopar garbanzos de una bandeja, en un único episodio de 32,9 s.
+- Control de una mano antropomórfica de 28 articulaciones (Sharpa Wave) con agarre de potencia cerrado sobre el mango.
+- Percepción multimodal a partir de tres vistas de cámara (head, wrist, cam1).
+- Generalización sobre variaciones de layout: posición del mango respecto a la bandeja (dentro de 40 mm, 40-65 mm, más de 65 mm), giro de la cuchara (±10° y más), altura del lecho de garbanzos (4,5 a 6,0 capas), y desplazamientos de la bandeja, el soporte y el quemador de hasta 20 mm y 5°.
+- Condición de seguridad integrada: mantiene todos los eslabones del robot a al menos 10 mm de la bandeja durante todo el episodio.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, diálogo multilingüe, visión general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación en destilación de políticas VLA: sirve como caso de estudio de cómo un profesor generado por agente de código puede producir datasets de manipulación con criterios de aceptación verificables y cobertura controlada por bins de layout.
-- Benchmark de manipulación en simulación: útil para comparar pipelines de fine-tuning de π0.5 con openpi sobre tareas de scooping con variabilidad de altura de material granular.
-- Estudio de robustez a perturbaciones de placement: el modelo está entrenado con perturbaciones independientes de hasta 20 mm y 5 grados en soporte, bandeja y quemador, lo que permite evaluar generalización a configuraciones no vistas.
-- Desarrollo de criterios de aceptación automáticos: los umbrales documentados (agarre al 80 % de frames, 10 mm de separación a la bandeja, 1,0 mm de solapamiento máximo) son reutilizables como especificación de tests en pipelines de generación de datos sintéticos.
-- Transferencia sim-to-real como objeto de estudio: el modelo incluye notas explícitas sobre el offset de la articulación 6 y la pose de la cámara de muñeca sin calibrar, lo que lo hace adecuado para investigar los pasos de calibración necesarios antes de desplegar en el robot físico.
-- Docencia en robótica de manipulación: la model card detalla la escena, el profesor y las comprobaciones, lo que facilita reproducir el experimento con openpi e Isaac Lab en un curso avanzado.
+- Investigación en políticas VLA para manipulación con manos antropomórficas: sirve como checkpoint de referencia para estudiar cómo una política π0.5 se comporta en una tarea de scooping con 28 articulaciones, comparando su cobertura de layout con la de b1_v1.
+- Generación de datos sintéticos y aumento de dataset: los 300 episodios aceptados con sus 98.700 filas y las tres vistas a 284 x 160 pueden reutilizarse para entrenar o evaluar otras políticas en el mismo simulador dextool.
+- Validación de metodologías de verificación de cobertura: el modelo es un caso práctico de cómo comprobar la distribución del dataset antes del entrenamiento y descartar bins infrarrepresentados, replicable en otros pipelines de openpi.
+- Estudio de profesores generados por agentes de código: permite analizar si un controlador escrito por un agente (Astra) produce datos de calidad suficiente para destilar una política, comparando la tasa de aceptación (390 de 390) con la de profesores previos.
+- Pruebas de transferencia sim-a-real en brazos YAM Ultra 2 con mano Sharpa Wave: el checkpoint incluye indicaciones sobre el montaje de la mano y el offset de la articulación 6, útil para equipos que preparen el despliegue en el rig físico.
+- Benchmark de robustez ante variaciones de escena: al cubrir alturas de lecho de 4,5 a 6,0 capas y orientaciones de cuchara de hasta ±20°, puede emplearse para medir la sensibilidad de políticas VLA a cambios geométricos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que la evaluación en bucle cerrado está en curso y que los números se añadirán en una versión posterior. Como datos de proceso, el profesor completó 390 de 390 episodios aceptados (340 de 340 en starts de entrenamiento) y mantuvo la mano a 73,1 mm de media sobre la mesa durante la recogida (69,9 mm en el percentil indicado, dato truncado en la información disponible).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. El autor reporta métricas internas de la recolección de datos y de la cobertura del dataset:
+
+| Metrica | Este modelo | b1_v1 |
+|---|---|---|
+| Mango a menos de 40 mm de pared de bandeja (aceptados) | 12 de 12 (100 %) | 0 de 12 (0 %) |
+| Mango a 40-65 mm de pared de bandeja | 42 de 42 (100 %) | 18 de 42 (43 %) |
+| Mango a más de 65 mm de pared de bandeja | 286 de 286 (100 %) | 286 de 286 (100 %) |
+| Cuchara girada más de 10° horario | 92 de 92 (100 %) | 59 de 92 (64 %) |
+| Cuchara girada 0-10° horario | 69 de 69 (100 %) | 66 de 69 (96 %) |
+| Cuchara girada 0-10° antihorario | 93 de 93 (100 %) | 93 de 93 (100 %) |
+| Cuchara girada más de 10° antihorario | 86 de 86 (100 %) | 86 de 86 (100 %) |
+| Lecho 4,5-5,0 capas | 98 de 98 (100 %) | 85 de 98 (87 %) |
+| Lecho 5,0-5,5 capas | 134 de 134 (100 %) | 124 de 134 (92 %) |
+| Lecho 5,5-6,0 capas | 108 de 108 (100 %) | 95 de 108 (88 %) |
+
+Métricas del profesor durante la recolección: mano a 73,1 mm de media sobre la mesa en la recogida (mínimo 69,9 mm) y solapamiento máximo de 0,45 mm entre eslabones no adyacentes de la mano. No se reportan tasas de éxito de la política entrenada en simulación ni en el robot real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño de repo es de 12,4 GB, lo que sugiere pesos en precisión de 16 bits para un modelo del orden de miles de millones de parámetros, pero no se confirma el número de parámetros.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del bundle, es previsible que requiera GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090), pero no hay confirmación del autor.
-- Compatibilidad con GPU consumer: no confirmada.
-- Opciones de despliegue: el bundle de serving está preparado para openpi (repositorio Physical-Intelligence/openpi). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a una política VLA de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 12,4 GB y no se especifica cuantización ni tamaño de parámetros.
+- GPU recomendadas: no disponible para inferencia. El entrenamiento se realizó con 2 x RTX PRO 6000 Blackwell.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (12,4 GB) sugiere que podría caber en GPUs con 16-24 GB de VRAM en precisión reducida, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: openpi (framework de Physical Intelligence); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un modelo de acciones robóticas.
+- Latencia y throughput: no disponible.
+- Requisito operativo: el autor indica ejecutar la recogida con una persona en el paro de emergencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| π0.5-yam-sharpa-spoon-scoop-astra-block-tray-1cmd | no disponible | no disponible | Scooping con YAM Ultra 2 + Sharpa Wave, simulación | no disponible | Hugging Face (0 descargas) |
-| astra-block-bed-1cmd (mismo autor) | no disponible | no disponible | Tarea equivalente, profesor anterior | no disponible | Hugging Face |
-| π0.5 base (Physical Intelligence) | no disponible en la información | no disponible | Política VLA generalista | no disponible en la información | openpi / Physical Intelligence |
+| π0.5-yam-sharpa-spoon-scoop (este) | no disponible | no disponible | Scooping con cuchara, YAM Ultra 2 + Sharpa Wave | no disponible | Hugging Face, 0 descargas |
+| b1_v1 (referencia del autor) | no disponible | no disponible | Misma tarea, profesor previo | no disponible | No referenciado en la información |
+| π0.5 base (Physical Intelligence) | no disponible | no disponible | VLA generalista | no disponible en la información | openpi |
 
-La comparativa con modelos de la misma categoría (políticas VLA generalistas como π0.5 base u OpenVLA) no puede completarse con datos verificables a partir de la información proporcionada; los parámetros, contexto y resultados de benchmarks de las alternativas no están disponibles en esta ficha.
+La comparación con b1_v1 se limita a la cobertura del dataset (tabla anterior); no hay datos de rendimiento de la política entrenada para ninguno de los dos. No se dispone de información sobre otros modelos comparables de la misma categoría con la que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulación (Isaac Lab); no se ha ejecutado en el robot físico según el autor.
-- La evaluación en bucle cerrado está en curso y no hay métricas de éxito publicadas; no debe asumirse un rendimiento determinado.
-- Licencia no especificada: no se puede garantizar el uso comercial sin contactar con el autor.
-- La instrucción está fijada en inglés y la tarea es única; no es un modelo generalista.
-- El offset de la articulación 6 en el montaje girado no está verificado en el rig; el autor advierte de que no debe aplicarse la conversión usada en los cinco checkpoints anteriores.
-- La pose de la cámara de muñeca en entrenamiento es geométrica y no calibrada, y no está verificada en el rig.
-- El solapamiento entre eslabones no adyacentes de la mano se midió en simulación (máximo 0,45 mm en entrenamiento); el valor del propio modelo en evaluación está pendiente.
-- Riesgo de alucinación y sesgos lingüísticos: no aplica en el sentido habitual de LLM, pero la política puede fallar silenciosamente ante configuraciones fuera de la distribución de entrenamiento (cámaras, iluminación y mesa no variadas).
-- El autor recomienda ejecutar la recogida con una persona en el botón de parada de emergencia.
+- Entrenado exclusivamente en simulación (Isaac Lab); no se ha ejecutado en el robot real, por lo que el rendimiento físico es desconocido.
+- Tarea única y fija: no es un modelo generalista; solo ejecuta la recogida y scooping descritos.
+- Montaje de la mano y articulación 6: entrenado con el montaje girado como modelo principal; no debe aplicarse la conversión de la articulación 6 que necesitan los cinco checkpoints anteriores. En simulación la articulación 6 lee +7,9° en la postura de reposo con la palma hacia abajo, sin offset; no verificado en el rig.
+- Cámara de muñeca: su pose en entrenamiento es geométrica (según el asiento del montaje), no calibrada, y no está verificada en el rig.
+- Colisión entre eslabones de la mano: el simulador tiene autocolisión activada y cada episodio mantiene dos eslabones no adyacentes a menos de 1,0 mm de solapamiento (máximo 0,45 mm); el solapamiento propio del modelo no se detalla en los resultados.
+- Licencia no disponible: no puede asumirse uso comercial sin confirmación del autor.
+- Idiomas no declarados; el único comando documentado está en inglés.
+- Sin descargas ni validación externa: no hay evidencia independiente de su comportamiento.
+- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de modelos de lenguaje, pero la política puede fallar ante layouts fuera de la distribución cubierta (posiciones de cámara, iluminación, brazo y mesa no variaron en el entrenamiento).
+- Requiere supervisión humana con paro de emergencia durante la ejecución en hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Superstar111/pi05-yam-sharpa-spoon-scoop-astra-block-tray-1cmd
-- Repositorio openpi: https://github.com/Physical-Intelligence/openpi
-- Physical Intelligence (π0.5): no disponible en la información proporcionada
-- Paper o blog del modelo: no disponible
-- Demo: no disponible
+- Framework openpi: https://github.com/Physical-Intelligence/openpi
+- Simulador dextool (commit e90e6f5): no disponible como enlace directo en la información proporcionada
+- Modelo base π0.5: no disponible como enlace directo en la información proporcionada

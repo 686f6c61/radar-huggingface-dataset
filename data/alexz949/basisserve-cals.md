@@ -2,122 +2,95 @@
 
 ## Resumen
 
-BasisServe-CALS es una colección de checkpoints de investigación publicada por el usuario alexz949 en Hugging Face, asociada al repositorio de código abierto del mismo nombre. No es un modelo de lenguaje en el sentido habitual: no contiene pesos completos ni se puede cargar con `AutoModelForCausalLM.from_pretrained()`. Lo que distribuye son factores de compresión de bajo rango (low-rank) para las proyecciones Value de la atención, la comunicación tensor-parallel y las proyecciones `down_proj` de la MLP de varios modelos base conocidos: Llama-3.1-8B, Llama-3.1-70B, Qwen3-8B-Base, Qwen3-32B y DeepSeek-V2-Lite.
+BasisServe-CALS es una colección de checkpoints de investigación publicada por el usuario alexz949 en Hugging Face, orientada a la compresión de bajo rango de la caché KV y de las comunicaciones en tensor parallelism para modelos transformer de gran tamaño. No es un modelo entrenado desde cero, sino un conjunto de factores derivados (proyecciones de rango reducido) que se instalan sobre modelos base ya existentes mediante cargadores específicos del proyecto BasisServe-CALS.
 
-El interés técnico de la colección está en que publica tanto una línea base PaLU (con asignación de rango uniforme y basada en Fisher) como los checkpoints de los métodos propios C1, conscientes del coste de comunicación en despliegues con tensor parallelism. Los artefactos se acompañan de manifiestos con revisiones exactas del modelo base y hashes de configuración, lo que permite reproducir las condiciones de evaluación. El tamaño del repositorio es de 471,6 GB, coherente con almacenar factores BF16 por capa para cinco familias de modelos.
+La colección cubre cinco familias de modelos base: Llama-3.1-8B, Llama-3.1-70B, Qwen3-8B-Base, Qwen3-32B y DeepSeek-V2-Lite. Incluye una línea base PaLU (compresión de la proyección Value de la atención, manteniendo Key densa) y métodos propios C1 con conciencia de comunicación, además de un experimento KQ-SVD post-RoPE y una variante MLP C1 para la comunicación row-parallel de `down_proj`.
 
-La relevancia actual es de nicho pero clara: la compresión de la caché KV y la reducción del tráfico de AllGather en inferencia multi-GPU son dos de los cuellos de botella dominantes al servir modelos de 8B a 70B con contexto largo. Los números publicados en la propia model card (por ejemplo, 25% de reducción total de caché KV con los checkpoints V64 de Qwen3, o 50% de reducción de comunicación en la salida de atención de DeepSeek-V2-Lite con rank 128 medio) son medibles y acotados, aunque la validación externa es nula por ahora: el repositorio acumula 0 descargas y 0 likes.
+Su relevancia radica en que aborda un cuello de botella real en el despliegue de modelos grandes: el coste de memoria de la caché KV y el tráfico de comunicación en AllGather/Reduce-Scatter dentro de tensor parallelism. Los checkpoints no redistribuyen pesos completos y no son cargables directamente con `AutoModelForCausalLM.from_pretrained()`; requieren descargar el modelo base correspondiente e instalar los factores con los cargadores del proyecto.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No es un modelo completo. Son factores de compresión de bajo rango aplicables a las proyecciones Value de la atención, a la salida de atención en tensor parallelism y a `down_proj` de la MLP de transformadores densos (Llama-3.1, Qwen3) y de un modelo con MLA (DeepSeek-V2-Lite) |
-| Parámetros totales | No aplica a los factores. Los modelos base cubiertos van de 8B a 70B: Llama-3.1-8B, Llama-3.1-70B, Qwen3-8B-Base, Qwen3-32B y DeepSeek-V2-Lite |
-| Parámetros activos | No disponible en la información proporcionada (DeepSeek-V2-Lite emplea MLA según la model card, pero no se detallan cifras de parámetros activos) |
-| Longitud de contexto | No especificada. La calibración de los checkpoints C1 de Qwen3 usa 256 documentos de C4 para ajuste y 64 retenidos, con las 2048 posiciones de token contribuyendo mediante estadísticos suficientes en streaming |
-| Tipos de cuantización | No se publican variantes cuantizadas. Los factores se distribuyen en BF16 Safetensors |
-| Idiomas soportados | No disponible (los hereda del modelo base correspondiente) |
-| Licencia | No disponible. El texto de la model card está truncado en la indicación de que el uso de cada checkpoint queda sujeto a la licencia del modelo base |
-| Formato de pesos | Safetensors BF16 acompañados de `manifest.json` o `result.json`. Los directorios no son directamente cargables con `AutoModelForCausalLM.from_pretrained()` |
-
-Contenido de la release:
-
-| Familia | Modelo base | Variantes publicadas | Objeto comprimido |
-|---|---|---|---|
-| PaLU | Llama-3.1-8B | V25 uniform, V25 Fisher | Proyección/caché Value; Key permanece densa |
-| PaLU | Llama-3.1-70B | V25 uniform, V25 Fisher | Proyección/caché Value; Key permanece densa |
-| PaLU | Qwen3-8B-Base | V25 uniform, V25 Fisher, V64 Fisher | Proyección/caché Value; Key permanece densa |
-| PaLU | Qwen3-32B | V25 uniform, V25 Fisher, V64 Fisher | Proyección/caché Value; Key permanece densa |
-| Attention C1 | Qwen3-8B-Base | uniform V64 ALS5, per-layer Global-KL avg64 ALS5 | Caché Value y comunicación TP de la salida de atención |
-| Attention C1 | Qwen3-32B | uniform V64 ALS5, per-layer Global-KL avg64 ALS5 | Caché Value y comunicación TP de la salida de atención |
-| Attention-output C1 | DeepSeek-V2-Lite | per-layer Global-KL avg128 ALS5 | AllGather denso de la salida de atención; el KV latente MLA no se modifica |
-| KQ-SVD | Qwen3-8B-Base | post-RoPE K/Q rank64 | Caché Key; pensado para emparejarse con Qwen3-8B C1 V64 |
-| MLP C1 | Qwen3-8B-Base | per-layer Global-KL mean-DP avg2560 | Comunicación de `down_proj` en row-parallel |
+| Arquitectura | Transformer decoder-only (modelos base: Llama 3.1, Qwen3, DeepSeek-V2-Lite con MLA); los artefactos son factores de bajo rango, no arquitecturas completas |
+| Parámetros totales | No disponible (depende del modelo base: 8B, 32B, 70B, DeepSeek-V2-Lite) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base; calibración con posiciones de 2048 tokens) |
+| Tipos de cuantización | BF16 en los artefactos Safetensors publicados |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (sujeta a la licencia de cada modelo base) |
+| Formato de pesos | Safetensors BF16 + `manifest.json` / `result.json`; no cargable con `AutoModelForCausalLM.from_pretrained()` |
 
 ## Arquitectura y entrenamiento
 
-La colección agrupa cuatro líneas de trabajo. PaLU comprime la proyección y la caché Value mediante blanqueado (whitening) y asignación de rango basada en Fisher; la clave queda densa, de modo que `V25` (reducción del 25% del ancho Value, típicamente rango 96 sobre una dimensión física de cabeza de 128) implica un 12,5% de reducción total de la caché KV, y `V64` (rango Value medio de 64) implica aproximadamente un 50% de reducción Value y un 25% de reducción total de caché KV. Los checkpoints Attention C1 de Qwen3 mantienen la Key densa, ajustan conjuntamente todas las fuentes Value físicas y el decodificador de salida completo, y cierran el decodificador después de cada barrido ALS. El pipeline asociado incluye recolección de covarianzas de C4 en streaming, perfilado Global-KL de logits terminales y programación dinámica con presupuesto exacto, según se describe en el repositorio de código.
+Los artefactos no son modelos entrenados de forma convencional, sino factores de bajo rango obtenidos mediante procedimientos de ajuste y calibración sobre los modelos base. La línea PaLU comprime la proyección/caché Value manteniendo la Key densa: la variante V25 reduce un 25 % el ancho de Value (típicamente rango 96 sobre una dimensión física de cabeza de 128), lo que supone un 12,5 % de reducción total de la caché KV; la variante V64 usa un rango medio de 64, aproximadamente un 50 % de reducción de Value y un 25 % de la caché KV total.
 
-La variante para DeepSeek-V2-Lite no comprime la caché KV latente de MLA ni la altera: comprime únicamente el AllGather de tensor-parallel posterior a la atención, con un rango fuente medio de 128, lo que corresponde a un 50% de reducción de comunicación frente al AllGather denso. El checkpoint MLP C1 de Qwen3-8B usa un rango medio de 2560 con una reducción teórica del 37,5% de comunicación para la salida row-parallel de la MLP; se exporta el esquema `mean_dp` seleccionado de forma independiente y se omite deliberadamente la copia de factores UCB no utilizada. La release KQ-SVD contiene solo los factores de despliegue y su manifiesto de resultados (se omite un artefacto de gramianas/estadísticos post-RoPE de 144 MiB) y aplica una SVD sobre K y Q en espacio post-RoPE con rango 64. No se documentan en la información disponible fases de RLHF, DPO ni un entrenamiento generativo propio: se trata de ajustes de compresión sobre pesos ya entrenados.
+Los checkpoints Attention C1 de Qwen3 mantienen la Key densa, ajustan conjuntamente todas las fuentes físicas de Value y el decodificador de salida completo, y cierran el decodificador tras cada barrido ALS. La calibración emplea 256 documentos C4 de ajuste y 64 documentos C4 reservados, con las 2048 posiciones de token contribuyendo mediante estadísticas suficientes en streaming. El checkpoint C1 de DeepSeek-V2-Lite no comprime la KV latente MLA ni altera la caché KV: comprime únicamente el AllGather post-atención en tensor parallelism, con rango medio de fuente 128 (50 % de reducción de comunicación de salida de atención). El checkpoint MLP C1 mean-DP tiene rango medio 2560 y una reducción teórica del 37,5 % de comunicación para la salida MLP row-parallel.
 
 ## Capacidades
 
-- Compresión de caché KV en las proyecciones Value: 12,5% de reducción total con los checkpoints V25 y aproximadamente 25% con los V64, manteniendo la Key densa.
-- Compresión de la caché Key mediante KQ-SVD post-RoPE a rango 64, que retiene el 50% del ancho KV denso completo cuando se empareja con Qwen3-8B C1 V64.
-- Reducción de comunicación tensor-parallel: 50% en el AllGather de salida de atención de DeepSeek-V2-Lite con rango medio 128 y 37,5% teórico en la salida row-parallel de la MLP de Qwen3-8B con rango medio 2560.
-- Ajuste conjunto de todas las fuentes Value físicas y del decodificador de salida completo en los checkpoints Attention C1 de Qwen3, con cierre del decodificador tras cada barrido ALS.
-- Dos políticas de asignación de rango comparables entre sí: uniforme y Global-KL por capa, lo que permite estudiar el reparto de presupuesto de rango.
-- Trazabilidad: cada manifiesto registra la revisión exacta del modelo base y hashes de configuración; se incluyen diagnósticos por capa y manifiestos autenticados de resultados.
-- No incorpora capacidades generativas propias: generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes y multilingüismo dependen exclusivamente del modelo base sobre el que se instalen los factores.
+- Generación de texto mediante el modelo base correspondiente (Llama-3.1, Qwen3 o DeepSeek-V2-Lite), con los factores aplicados en inferencia.
+- Compresión de caché KV en la dimensión Value (PaLU y Attention C1) y en la dimensión Key (KQ-SVD post-RoPE).
+- Reducción de comunicación en tensor parallelism: AllGather post-atención (Attention C1 en DeepSeek-V2-Lite) y comunicación row-parallel de `down_proj` (MLP C1).
+- Perfilado Global-KL por capas para asignación dinámica de presupuesto de rango.
+- Ajuste ALS con decodificador cerrado y estadísticas suficientes en streaming sobre C4.
+- Carga de factores mediante los cargadores específicos del repositorio BasisServe-CALS.
+- No es un modelo autónomo: no se carga con la API estándar de Transformers ni tiene capacidades propias más allá de las del modelo base sobre el que se instala.
 
 ## Casos de uso
 
-- Servicio de Qwen3-32B con contexto largo en clústeres con memoria limitada: los factores V64 reducen aproximadamente un 25% el ancho total de la caché KV, lo que permite alojar más secuencias concurrentes o ampliar la longitud efectiva sin cambiar el modelo base.
-- Optimización de inferencia tensor-parallel: los checkpoints C1 rebajan el volumen del AllGather de salida de atención en un 50% en DeepSeek-V2-Lite, un escenario típico de despliegue multi-GPU donde la comunicación entre nodos domina el tiempo por token.
-- Reducción de tráfico en la MLP row-parallel: el checkpoint MLP C1 de Qwen3-8B ofrece un 37,5% teórico de reducción de comunicación en `down_proj`, útil para clústeres con interconnect limitado (por ejemplo, Ethernet de 100 GbE frente a InfiniBand).
-- Investigación reproducible en compresión de bajo rango: la publicación conjunta de la línea base PaLU y de los métodos C1, con manifiestos y hashes de revisión, permite reproducir comparaciones controladas entre asignación uniforme y asignación Global-KL.
-- Estudio del compromiso precisión/comunicación: el par de checkpoints KQ-SVD rank64 y C1 V64 con Key densa (12,18063 frente a 8,42927 de perplejidad en WikiText-2) sirve como caso de análisis cuantitativo de cuánta calidad se cede por reducir la caché Key.
-- Evaluación de métodos de compresión en modelos con MLA: el checkpoint de DeepSeek-V2-Lite permite medir el efecto de comprimir únicamente la comunicación de salida de atención dejando el KV latente intacto, con una perplejidad de WikiText-2 de 6,69518 frente a 6,65635 del control uniforme.
-- Despliegue de Llama-3.1-70B en GPUs con memoria ajustada: los factores PaLU V25 reducen el ancho Value un 25% sin tocar la Key, lo que alivia la presión de memoria de la caché KV en servicios de chat multi-turno de larga duración.
-- Generación de artefactos para pipelines internos de CI: los manifiestos con revisión del modelo base y hashes permiten validar automáticamente que un checkpoint de factores corresponde a la revisión esperada antes de desplegarlo.
+- Investigación en compresión de caché KV: evaluar el compromiso entre reducción de rango y perplejidad (por ejemplo, WikiText-2) para decidir configuraciones V25 o V64 en despliegues con memoria limitada.
+- Despliegue de Llama-3.1-70B con memoria de caché reducida: aplicar los factores PaLU V25 sobre el modelo base para disminuir el ancho Value en un 25 % manteniendo la Key densa, útil en servidores con VRAM ajustada.
+- Servicio de Qwen3-32B con tensor parallelism: usar Attention C1 V64 para reducir en torno al 25 % la caché KV total y aliviar el tráfico de AllGather entre GPUs.
+- Optimización de comunicación en DeepSeek-V2-Lite: aplicar el checkpoint C1 que comprime solo el AllGather post-atención (rango medio 128, 50 % de reducción) sin tocar la KV latente MLA.
+- Reducción de comunicación MLP en Qwen3-8B: emplear el checkpoint MLP C1 mean-DP (rango 2560, 37,5 % teórico) para disminuir el coste de la salida row-parallel de `down_proj`.
+- Experimentos de KQ-SVD post-RoPE: combinar el checkpoint KQ-SVD rank 64 con Qwen3-8B C1 V64 para estudiar la retención del 50 % del ancho KV denso y su impacto en perplejidad.
+- Reproducción de resultados: usar los manifiestos con hashes de revisión y configuración del modelo base junto con el código del repositorio (commit `e9252e7`) para replicar los experimentos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos cuantitativos publicados en la información disponible son perplejidades de WikiText-2 para dos de los checkpoints. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras tareas en la información disponible.
+| Configuración | Métrica | Valor |
+|---|---|---|
+| DeepSeek-V2-Lite C1 (rango medio 128) | Perplejidad WikiText-2 | 6,69518 |
+| DeepSeek-V2-Lite C1 uniforme rango 128 (control) | Perplejidad WikiText-2 | 6,65635 |
+| Qwen3-8B C1 V64 + KQ-SVD rank 64 | Perplejidad WikiText-2 | 12,18063 |
+| Qwen3-8B C1 V64 con Key densa | Perplejidad WikiText-2 | 8,42927 |
 
-| Checkpoint | Modelo base | Perplejidad WikiText-2 | Referencia de comparación | Perplejidad de la referencia |
-|---|---|---|---|---|
-| Attention-output C1 per-layer Global-KL avg128 ALS5 | DeepSeek-V2-Lite | 6,69518 | Control C1 uniforme rango 128 | 6,65635 |
-| C1 V64 con KQ-SVD rank64 | Qwen3-8B | 12,18063 | C1 V64 con Key densa | 8,42927 |
-
-El checkpoint C1 de DeepSeek-V2-Lite se sitúa un 0,58% por encima del control uniforme en perplejidad, mientras que la combinación C1 V64 más KQ-SVD rank64 empeora un 44,5% respecto al mismo checkpoint C1 V64 con Key densa. Para el resto de variantes (PaLU V25/V64 sobre Llama-3.1 y Qwen3, Attention C1 de Qwen3-32B y MLP C1) no se proporcionan valores numéricos en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Espacio en disco: el repositorio ocupa 471,6 GB, cantidad que hay que sumar al almacenamiento de los modelos base correspondientes.
-- VRAM estimada de los modelos base (cálculo derivado del recuento de parámetros, no publicado por el autor): Llama-3.1-8B y Qwen3-8B-Base en BF16 alrededor de 16 GB; Qwen3-32B en BF16 alrededor de 64 GB; Llama-3.1-70B en BF16 alrededor de 140 GB. En cuantización de 4 bits, las cifras bajarían aproximadamente a 5 GB, 18-20 GB y 35-40 GB respectivamente.
-- GPUs recomendadas: los modelos de 8B caben en RTX 4090 (24 GB) en BF16 con margen justo y en 4 bits con holgura; Qwen3-32B requiere A100 40/80 GB, H100 o dos GPUs de 24-48 GB; Llama-3.1-70B requiere A100 80 GB, H100 o configuraciones multi-GPU. Para los experimentos de tensor parallelism descritos (Qwen3 y DeepSeek) es necesario al menos un nodo multi-GPU.
-- Cabe en GPU de consumo: sí para las variantes de 8B (RTX 4090, RTX 3090, y GPUs de 16 GB solo en cuantización de 4 bits). Las variantes de 32B y 70B no caben en una GPU de consumo única sin cuantización agresiva.
-- Opciones de despliegue: los runtimes documentados son los específicos de Qwen3 y DeepSeek con tensor parallelism incluidos en el repositorio BasisServe-CALS. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, y los directorios no son cargables mediante `AutoModelForCausalLM.from_pretrained()`.
-- Latencia y throughput: no disponible. El autor declara reducciones de comunicación (50% en la salida de atención de DeepSeek-V2-Lite y 37,5% teórico en la MLP de Qwen3-8B), pero no se publican medidas de latencia ni de tokens por segundo en la información disponible.
+- VRAM estimada: no disponible de forma explícita; depende del modelo base (8B, 32B, 70B o DeepSeek-V2-Lite) y de la configuración de compresión aplicada.
+- GPU recomendadas: no disponible; los modelos base de 70B requieren despliegues multi-GPU con tensor parallelism, escenario para el que están diseñados los checkpoints C1.
+- Cabe en GPU consumer: no disponible; los modelos base de 8B podrían caber en GPUs consumer con cuantización, pero los artefactos publicados son BF16 y no se documenta compatibilidad con cuantización.
+- Opciones de despliegue: cargadores específicos del repositorio BasisServe-CALS; no compatible con `AutoModelForCausalLM.from_pretrained()`, por lo que no se documenta soporte directo de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Esta publicación no es un modelo, por lo que la comparación pertinente es entre las variantes de compresión que incluye y frente al modelo base sin comprimir. No se han publicado comparaciones con otras herramientas o publicaciones de compresión de caché KV en la información disponible.
-
-| Variante | Modelo base | Objeto comprimido | Reducción declarada | Perplejidad WikiText-2 |
-|---|---|---|---|---|
-| PaLU V25 / V25 Fisher | Llama-3.1-8B, Llama-3.1-70B, Qwen3-8B-Base, Qwen3-32B | Value (proyección y caché); Key densa | 12,5% de caché KV total | No disponible |
-| PaLU V64 Fisher | Qwen3-8B-Base, Qwen3-32B | Value (proyección y caché); Key densa | ~25% de caché KV total | No disponible |
-| Attention C1 V64 ALS5 | Qwen3-8B-Base, Qwen3-32B | Caché Value y comunicación TP de salida | ~25% de caché KV total | 8,42927 (Qwen3-8B, Key densa) |
-| Attention-output C1 avg128 ALS5 | DeepSeek-V2-Lite | AllGather de salida de atención; MLA intacto | 50% de comunicación | 6,69518 |
-| KQ-SVD rank64 | Qwen3-8B-Base | Caché Key post-RoPE | 50% del ancho KV denso al emparejar con C1 V64 | 12,18063 |
-| MLP C1 mean-DP avg2560 | Qwen3-8B-Base | `down_proj` row-parallel | 37,5% teórico de comunicación | No disponible |
-| Modelo base sin comprimir | Los cinco modelos citados | Ninguno | 0% | 8,42927 (referencia C1 V64 con Key densa) |
+| Aspecto | BasisServe-CALS (factores) | Modelos base originales (Llama-3.1, Qwen3, DeepSeek-V2-Lite) | Otras técnicas de compresión KV (no disponibles en la información) |
+|---|---|---|---|
+| Parámetros | Factores de bajo rango sobre el modelo base | 8B a 70B según familia | No disponible |
+| Contexto | Heredado del modelo base | Según modelo base | No disponible |
+| Rendimiento | Perplejidad WikiText-2 medida en configuraciones concretas (ver tabla) | Referencia densa | No disponible |
+| Licencia | No disponible; sujeta a la del modelo base | Licencias propias de cada familia | No disponible |
+| Disponibilidad | Repositorio de investigación privado con 0 descargas y 1 like | Ampliamente disponible en Hugging Face | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el modelo base en la revisión exacta indicada en el manifiesto, los factores no son utilizables. Las rutas absolutas de los manifiestos apuntan al entorno original de generación y deben sustituirse por los campos de repositorio y revisión de Hugging Face adyacentes.
-- Licencia no disponible y texto de model card truncado. El uso comercial queda condicionado por las licencias de los modelos base (Llama-3.1, Qwen3 y DeepSeek-V2-Lite), que el autor no reproduce en la información proporcionada. Verificar antes de cualquier despliegue en producción.
-- Degradación de calidad medible en al menos una configuración: la combinación de KQ-SVD rank64 con C1 V64 eleva la perplejidad de WikiText-2 de 8,42927 a 12,18063, un 44,5% peor. La compresión de la caché Key no es gratuita.
-- Cobertura de evaluación muy estrecha: solo se publican perplejidades de WikiText-2 para dos checkpoints. No hay MMLU, HumanEval, GSM8K, ni evaluaciones de razonamiento, código, matemáticas o multilingüismo, por lo que no puede caracterizarse el impacto en tareas downstream.
-- El checkpoint de DeepSeek-V2-Lite no reduce la caché KV en absoluto: solo comprime la comunicación del AllGather de salida de atención. La ganancia en memoria es nula en ese caso.
-- La reducción del 37,5% en MLP C1 y la del 25% de caché KV en V64 son cifras derivadas del presupuesto de rango, no medidas de extremo a extremo en producción; dependen del grado de solapamiento real de la comunicación en el runtime.
-- Sesgos: no evaluados ni documentados. Al ser factores de compresión, los sesgos del modelo base se mantienen y podrían amplificarse o desplazarse de forma no medida.
-- Riesgo de alucinación: no medido. La perplejidad es un indicador indirecto; un aumento de perplejidad no cuantifica por sí solo el incremento de alucinación en generación abierta.
-- Idiomas soportados: no disponibles. La calibración usa documentos de C4 en inglés, lo que puede sesgar el ajuste hacia ese idioma con independencia de las capacidades multilingües del modelo base.
-- Sin validación externa: 0 descargas y 0 likes en el repositorio, y la propia model card indica que se trata de un repositorio privado de checkpoints de investigación. No hay evidencia independiente de que los factores funcionen fuera del pipeline del autor.
-- Requisitos de almacenamiento elevados (471,6 GB) y ausencia de variantes cuantizadas o formatos ligeros, lo que dificulta su uso en entornos con disco limitado.
-- Ausencia de integración con los runtimes de inferencia más habituales (vLLM, TGI, llama.cpp, Ollama); el despliegue depende de los runtimes propios del repositorio de código.
+- No son modelos autónomos: requieren descargar el modelo base y la revisión exacta indicada en cada manifiesto, e instalar los factores con los cargadores de BasisServe-CALS.
+- No son cargables con `AutoModelForCausalLM.from_pretrained()`.
+- El repositorio se describe como privado y de investigación, con 0 descargas; no hay garantía de soporte ni mantenimiento.
+- La licencia no está disponible en la información proporcionada; el uso queda sujeto a los términos del modelo base correspondiente, lo que puede restringir el uso comercial.
+- Los campos `path` absolutos de los manifiestos apuntan al entorno original de generación; deben usarse los campos de repositorio y revisión de Hugging Face adyacentes.
+- El checkpoint KQ-SVD muestra un aumento notable de perplejidad (12,18063 frente a 8,42927 con Key densa), por lo que su uso en producción requiere validación adicional.
+- El checkpoint C1 de DeepSeek-V2-Lite no altera la caché KV MLA; solo reduce comunicación, por lo que no debe esperarse ahorro de memoria de caché en ese caso.
+- El checkpoint MLP C1 omite intencionadamente la copia de factores UCB no utilizada; solo se exporta la programación `mean_dp`.
+- No hay información sobre sesgos, alucinación o cobertura idiomática más allá de la heredada del modelo base.
+- El tamaño del repositorio (496,9 GB) implica requisitos de almacenamiento considerables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexz949/BasisServe-CALS
+- Repositorio en Hugging Face: https://huggingface.co/alexz949/BasisServe-CALS
 - Repositorio de código BasisServe-CALS: https://github.com/alexz949/BasisServe-CALS
-- Commit de preparación de la release: https://github.com/alexz949/BasisServe-CALS/commit/e9252e74431ffa91bcd1d2966287db6455bf1a57
-- Modelo base Llama-3.1-8B: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Modelo base Llama-3.1-70B: https://huggingface.co/meta-llama/Llama-3.1-70B
-- Modelo base Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
-- Modelo base DeepSeek-V2-Lite: https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite
+- Commit de la release: https://github.com/alexz949/BasisServe-CALS/commit/e9252e74431ffa91bcd1d2966287db6455bf1a57

@@ -2,83 +2,80 @@
 
 ## Resumen
 
-Inkling-2-Mini-pi-token-budget-harness-adapter es un adaptador LoRA de rango 32 entrenado sobre el modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario `idoru` en Hugging Face. No se trata de un modelo completo, sino de un conjunto de pesos delta (1,6 GB en safetensors) que debe cargarse junto al checkpoint base para modificar su comportamiento en tareas de agente y razonamiento multi-paso con presupuesto de tokens controlado. El entrenamiento se ha realizado con GRPO (Group Relative Policy Optimization) sobre 16 microbatches de referencia de hasta 65.536 tokens de prefijo distintos, usando el backend nativo de SkyRL sobre vLLM.
+Inkling-2-Mini-pi-token-budget-harness-adapter es un adaptador LoRA de rango 32 entrenado mediante aprendizaje por refuerzo (GRPO) sobre el modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario idoru. El adaptador está pensado para funcionar dentro de un arnés (harness) de agente con presupuesto de tokens, y se distribuye en formato safetensors con librería vllm y licencia Apache 2.0.
 
-La relevancia del artefacto es metodologica: forma parte de un experimento público sobre "harness adapters at scale" que mide precisión emparejada, llamadas a herramientas y tokens generados en verificadores held-out. El autor indica que el especialista ha completado 1 de 160 actualizaciones programadas, por lo que se trata de un checkpoint intermedio, no de un modelo final. La licencia es Apache 2.0 y el formato de pesos es safetensors con el layout nativo del adaptador on-policy de SkyRL para vLLM.
+Se trata de un experimento archivado: el autor indica que la ejecución SkyRL/Megatron se detuvo tras la primera actualización con presupuesto de tokens, de las 160 programadas. Por tanto, el adaptador refleja un único paso de optimización (1 de 160 updates), con 16 microbatches de referencia de hasta 65.536 tokens de prefijo distintos cada uno, learning rate de 0,00002, temperatura 0,8 y ventajas de grupo con ocho intentos. La revisión base fijada es `ed40e7da625f594fc9c4990f5f66be24873c22d7`.
 
-La informacion disponible sobre el modelo base (arquitectura, numero de parametros, contexto nativo, idiomas) no se detalla en la model card del adaptador; solo se infiere un contexto de al menos 131.072 tokens por los parametros de servicio de vLLM (`--max-model-len 131072`) y la existencia de parsers especificos de tool calling y razonamiento (`inkling`).
+Su relevancia es metodológica más que de rendimiento: documenta el layout de tensores del adaptador on-policy de SkyRL sobre vLLM, el protocolo de evaluación emparejada (precisión, llamadas a herramientas y tokens generados) y los artefactos de trazabilidad (`training.json` con paso, revisión y SHA-256). No hay datos públicos de parámetros totales, contexto nativo del base ni benchmarks en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA (rango 32) sobre transformer base `thinkingmachines/Inkling-2-Mini`; arquitectura del base no disponible |
-| Parametros totales | no disponible (adaptador LoRA de 1,6 GB en safetensors; parametros del base no disponibles) |
-| Parametros activos | no disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | al menos 131.072 tokens (segun `--max-model-len` en el ejemplo de servicio); contexto nativo del base no disponible |
-| Tipos de cuantizacion | el adaptador se distribuye en safetensors; el base admite el layout nativo SkyRL on-policy vLLM; cuantizaciones concretas (GGUF, AWQ, GPTQ) no disponibles |
+| Arquitectura | Adaptador LoRA (rango 32) sobre el modelo base thinkingmachines/Inkling-2-Mini; layout de tensores del adaptador on-policy de SkyRL para vLLM |
+| Parámetros totales | no disponible (el adaptador LoRA no declara recuento; el modelo base no lo especifica en la información proporcionada) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible en el adaptador; el ejemplo de servicio usa `--max-model-len 131072` |
+| Tipos de cuantización | no disponible (el ejemplo de ejecución fija `SKYRL_INKLING2_ROLLOUT_EXPERTS=bf16` para los expertos en rollout) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout nativo del adaptador SkyRL on-policy vLLM) |
+| Formato de pesos | safetensors (adaptador LoRA; tamaño del repo 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre el checkpoint `thinkingmachines/Inkling-2-Mini` en la revision `ed40e7da625f594fc9c4990f5f66be24873c22d7`. El entrenamiento usa GRPO con las siguientes caracteristicas: 16 microbatches de referencia por actualizacion, cada uno con hasta 65.536 tokens de prefijo distintos; el backend nativo de Inkling ejecuta cada ruta causal de forma independiente; el optimizador promedia las perdidas token-mean de los 16 microbatches. La perdida con clipping utiliza log-probabilidades de muestreo medidas, ventajas de grupo con ocho intentos, cotas del ratio de importancia de 0,5 y 5, y centrado de score desactivado. Se consumen muestras elegibles en orden fijo de tarea, repeticion y ruta, con hasta 16 actualizaciones de policy lag. Hiperparametros: temperatura 0,8, learning rate 0,00002 y rango LoRA 32.
+El artefacto es un adaptador LoRA de rango 32 acoplado a thinkingmachines/Inkling-2-Mini, con el layout de tensores específico del adaptador on-policy de SkyRL para vLLM. El entrenamiento empleó GRPO con pérdida recortada usando log-probabilidades de muestreo medidas, ventajas de grupo de ocho intentos, cotas de ratio de importancia de 0,5 y 5, y centrado de puntuaciones desactivado. El optimizador promedia las 16 pérdidas GRPO por microbatch (media por tokens), cada una con hasta 65.536 tokens de prefijo distintos; el backend nativo de Inkling ejecuta cada ruta causal de forma independiente.
 
-El artefacto incluye un fichero `training.json` que registra el paso entrenado, la revision de origen y el checksum SHA-256 de los pesos. El autor indica que se han completado 1 de 160 actualizaciones programadas, por lo que el adaptador representa una fase temprana del entrenamiento. El pipeline de evaluacion se apoya en un build de vLLM especifico para Inkling, con parsers de tool calling y razonamiento propios (`--tool-call-parser inkling`, `--reasoning-parser inkling`) y `--enable-auto-tool-choice`.
+El consumo de datos sigue un orden fijo de tarea, repetición y ruta, con hasta 16 actualizaciones de retraso de política (policy lag). Se completó 1 de las 160 actualizaciones programadas, por lo que el adaptador está en un estado muy temprano. El fichero `training.json` registra el paso entrenado, la revisión de origen y el checksum SHA-256 de los pesos. El autor remite a una réplica separada solo del modelo con el learner del arnés fijado por los autores de Hugging Face.
 
 ## Capacidades
 
-- Generacion de texto condicionada por el modelo base; el adaptador modula el comportamiento hacia tareas de agente.
-- Soporte de tool calling / function calling mediante el parser `inkling` integrado en vLLM (`--enable-auto-tool-choice`).
-- Soporte de razonamiento multi-paso con parser de razonamiento dedicado (`--reasoning-parser inkling`) y control de `reasoning_effort` en la plantilla de chat.
-- Entrenamiento orientado a presupuesto de tokens ("token-budget harness"), es decir, a operar dentro de limites de tokens en entornos de agente.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
-- Modo "thinking": el ejemplo de servicio fija `reasoning_effort: none` por defecto, lo que sugiere que el base soporta distintos niveles de esfuerzo de razonamiento.
+- Generación de texto condicionada por el modelo base Inkling-2-Mini (pipeline `text-generation`).
+- Soporte de tool calling y function calling en el servidor vLLM de ejemplo, con `--enable-auto-tool-choice` y parser `--tool-call-parser inkling`.
+- Soporte de modo de razonamiento configurable mediante `--reasoning-parser inkling` y `--default-chat-template-kwargs '{"reasoning_effort":"none"}'`; la model card menciona etiquetas think en el formato del parser.
+- Uso orientado a agentes y razonamiento multi-paso dentro de un arnés con presupuesto de tokens (el adaptador se denomina "pi-token-budget harness adapter").
+- Capacidades multilingües: no disponible.
+- Visión, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores de agente a escala: el adaptador se integra en el experimento publico del autor para medir precision emparejada, llamadas a herramientas y tokens generados frente al modelo base, usando verificadores held-out.
-- Investigacion en RL para agentes: sirve como referencia reproducible de un entrenamiento GRPO con ventajas de grupo de ocho intentos y cotas de ratio de importancia, util para comparar recetas de RL sobre el mismo base.
-- Despliegue de agentes con tool calling en vLLM: el ejemplo de servicio con `--enable-auto-tool-choice` y parser `inkling` permite levantar un endpoint compatible con la API de chat completions para prototipos de agentes que invocan funciones.
-- Control de coste por tokens en produccion: el enfoque de "token budget harness" es adecuado para escenarios donde el agente debe respetar un presupuesto de tokens por peticion, como asistentes de codigo o pipelines de automatizacion.
-- Experimentacion con LoRA sobre modelos de razonamiento: al ser un adaptador de rango 32 y 1,6 GB, permite iterar rapidamente sobre el base sin reentrenar el modelo completo.
-- Benchmarking de infraestructura de inferencia: util para validar builds personalizados de vLLM (SkyRL, parsers propios) y comparar latencia y throughput frente al base sin adaptador.
+- Evaluación de agentes con presupuesto de tokens: el adaptador está diseñado para un arnés que controla el gasto de tokens por tarea; sirve para reproducir el protocolo del experimento y medir precisión emparejada, llamadas a herramientas y tokens generados frente al base sin adaptar.
+- Investigación en RL on-policy con vLLM: permite inspeccionar el layout de tensores del adaptador SkyRL, el efecto de un único paso GRPO con lr 0,00002 y rango 32, y validar pipelines de entrenamiento antes de lanzar ejecuciones completas de 160 actualizaciones.
+- Servicio de chat con tool calling sobre vLLM: el ejemplo de la model card levanta el base con el LoRA cargado (`--served-model-name inkling-base`, módulo `inkling-adapted`) y habilita elección automática de herramientas con parser específico de Inkling, útil para prototipos de asistentes que invocan funciones.
+- Reproducibilidad y auditoría de artefactos: `training.json` con paso, revisión base y SHA-256 permite verificar qué pesos se evaluaron y con qué revisión del modelo base (`ed40e7da...`), adecuado para trazabilidad en experimentos comparativos.
+- Comparación de protocolos de evaluación: el autor publica resultados emparejados identificando política y protocolo; el adaptador sirve como referencia de política entrenada para contrastar con la réplica solo del modelo.
+- Pruebas de integración de LoRA en despliegues vLLM: con `--enable-lora --max-lora-rank 32` y `--max-model-len 131072`, es un caso de prueba concreto para validar carga de adaptadores, parsers de razonamiento y tool calling en builds personalizados de vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el experimento publico reportara precision emparejada, llamadas a herramientas y tokens generados a medida que los verificadores held-out finalicen, pero no incluye cifras en el momento de redactar esta ficha.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el experimento público reportará precisión emparejada, llamadas a herramientas y tokens generados cuando terminen los verificadores de validación, pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: aproximadamente 1,6 GB adicionales sobre el modelo base, mas el overhead de vLLM (KV cache, activaciones).
-- VRAM total: depende del tamano del base `thinkingmachines/Inkling-2-Mini`, que no se especifica en la informacion disponible.
-- GPU recomendadas: no disponibles de forma explicita; el ejemplo usa `--enforce-eager` y un build especifico de vLLM, lo que sugiere GPUs de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM para el base.
-- Compatibilidad con consumer GPU: no confirmada; depende del tamano y cuantizacion del base.
-- Opciones de despliegue: vLLM con soporte de LoRA (`--enable-lora --max-lora-rank 32 --lora-modules`), usando el build de Inkling referenciado en la model card. Otros runners (llama.cpp, Ollama, TGI) no se mencionan.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador pesa 1,6 GB en el repo y se carga junto al checkpoint base, cuyo tamaño no se especifica en la información proporcionada.
+- GPU recomendadas: no disponibles; la model card solo indica "a supported GPU" y menciona un build de vLLM con soporte específico para Inkling.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM con soporte LoRA (`--enable-lora --max-lora-rank 32`), build de vLLM con Inkling y SkyRL (`SKYRL_INKLING2_ROLLOUT_EXPERTS=bf16`, `--enforce-eager`). No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de agente sobre modelos de razonamiento) ni datos de rendimiento que permitan una comparacion cuantitativa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA de RL para agentes) ni datos de rendimiento del modelo base.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: solo se ha completado 1 de 160 actualizaciones programadas, por lo que el adaptador no representa el resultado final del entrenamiento.
-- Dependencia estricta del base: requiere el checkpoint `thinkingmachines/Inkling-2-Mini` en la revision `ed40e7da625f594fc9c4990f5f66be24873c22d7`; no es un modelo autonomo.
-- Dependencia de infraestructura: necesita un build especifico de vLLM con soporte nativo de Inkling y los parsers `inkling`; no funciona con vLLM estandar sin ese build.
-- Sesgos conocidos: no disponibles; al heredar el base, los sesgos del modelo original se mantienen.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo propio del base.
-- Limitaciones de contexto o idioma: el contexto maximo del base no se documenta; los idiomas soportados no se especifican.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base por separado.
-- Uso en produccion: al ser un artefacto de investigacion con 0 descargas y 0 likes en el momento de la ficha, no hay evidencia de validacion externa.
+- Experimento incompleto: solo se completó 1 de 160 actualizaciones programadas; el adaptador no representa una política convergida y su rendimiento puede ser marginal o inestable.
+- Dependencia de un build específico de vLLM con soporte Inkling y del layout de tensores SkyRL; no es portable a servidores vLLM estándar sin ese build.
+- Requiere fijar la revisión base `ed40e7da625f594fc9c4990f5f66be24873c22d7`; usar otra revisión puede invalidar el adaptador.
+- Sin datos de idiomas, sesgos, alucinación ni evaluación de seguridad en la información disponible.
+- Licencia Apache 2.0 en el adaptador; las condiciones del modelo base deben verificarse por separado en su propia ficha.
+- El ejemplo de servicio desactiva el razonamiento por defecto (`reasoning_effort: none`) y usa `--enforce-eager`, lo que puede afectar al rendimiento y al comportamiento del parser de razonamiento.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/idoru/Inkling-2-Mini-pi-token-budget-harness-adapter
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Experimento en vivo (Space): https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters
+- Espacio de estado de réplica: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters
 - Blog de referencia del experimento: https://huggingface.co/blog/harness-adapters-at-scale
 - Script de build del runtime: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters/blob/main/jobs/build-runtime.sh
-- Configuracion de evaluacion: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters/blob/main/jobs/native-eval.sh
+- Ajustes de lanzamiento de evaluación: https://huggingface.co/spaces/idoru/inkling-2-mini-harness-adapters/blob/main/jobs/native-eval.sh

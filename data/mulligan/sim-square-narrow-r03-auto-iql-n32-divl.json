@@ -44,29 +44,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "sim-square-narrow-c03-auto-iql-success-bc-n32-policy-rollouts",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-narrow-c03-auto-iql-success-bc-n32-policy-rollouts",
-      "snippet": "Policy rollout dataset for the sim-square-narrow task, part of the Mulligan benchmark collection. Contains 100 episodes of state-only observations from an auto-iql-success-bc-n32 policy variant."
+      "title": "Mulligan (games) - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Mulligan_(games)",
+      "snippet": "Mulligan (games) A mulligan is a second chance to perform an action, usually after the first chance went wrong through bad luck or a …"
     },
     {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-narrow",
-      "snippet": "mulligan/sim-square-narrow-c03-auto-iql-n32-policy-rollouts Viewer •Updated 3 days ago•21.7k• 57"
+      "title": "Qu’est-ce qu’un Mulligan au golf ? Définition, origines et règles",
+      "url": "https://swingtalks.com/fr/quest-ce-quun-mulligan-au-golf/",
+      "snippet": "Jan 23, 2024 · Découvrez la définition et les origines d’un Mulligan au golf, les règles officielles, les alternatives telles que les balles …"
     },
     {
-      "title": "mulligan/sim-square-narrow-c03-mulligan-policy-rollouts at refs/convert ...",
-      "url": "https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-mulligan-policy-rollouts/tree/refs%2Fconvert%2Fparquet/default",
-      "snippet": "mulligan sim-square-narrow Libraries: Datasets pandas Polars + 2 License: apache-2.0 Dataset card Data Studio FilesFiles and versions xet Community refs/convert/parquet sim-square-narrow-c03-mulligan-policy-rollouts /default 3.59 MB Ctrl+K Ctrl+K 1 contributor History:1 commit parquet-converter Update parquet files ed288ef 5 days ago ..."
+      "title": "MulliganTV.fr",
+      "url": "https://www.mulligantv.fr/fr",
+      "snippet": "La reférence pour tous les tournois Lorcana en France et dans le monde, Site de la Mulligan French League"
     },
     {
-      "title": "Websim",
-      "url": "https://websim.com/",
-      "snippet": "Create, share, and explore interactive games and web pages using WebSim&#x27;s AI-powered simulation platform."
+      "title": "Mulligan — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Mulligan",
+      "snippet": "Jock Mulligan, personnage de SOS Fantômes, le jeu vidéo ; Patrick \"Pat\" Mulligan, véritable identité de Toxin, personnage de …"
     },
     {
-      "title": "sim-square-narrow-c03-baseline-policy-rollouts - claru.ai",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-narrow-c03-baseline-policy-rollouts",
-      "snippet": "Policy rollout dataset from the Mulligan project for the sim-square-narrow task, containing 100 episodes of baseline uniform policy executions in simulation."
+      "title": "Mulligan Concept - Manual Therapy",
+      "url": "https://bmulligan.com/",
+      "snippet": "First developed by Brian Mulligan ONZM, F.N.Z.S.P. (Hon), Dip. M.T., in Wellington, New Zealand, this simple yet effective manual …"
     }
   ]
 }

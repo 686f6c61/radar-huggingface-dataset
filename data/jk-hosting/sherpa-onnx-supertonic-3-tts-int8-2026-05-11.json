@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "jk-hosting/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+  "slug": "jk-hosting-sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+  "author": "jk-hosting",
+  "url": "https://huggingface.co/jk-hosting/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+  "created_at": "2026-12-14T12:17:54.000Z",
+  "updated_at": "2026-12-14T12:17:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "arxiv:2503.23108",
+    "arxiv:2509.11084",
+    "arxiv:2509.19091",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 145287515,
+  "storage_human": "145 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Pillo: Pill & Medication Reminder App with Talking Alarms",
+      "url": "https://pillo.care/",
+      "snippet": "Jan 1, 2026 · Pillo is the free pill reminder and medication reminder app for iPhone and Android, with a real alarm instead of a quiet …Read more"
+    }
+  ]
+}
